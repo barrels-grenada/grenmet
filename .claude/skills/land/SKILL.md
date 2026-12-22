@@ -36,7 +36,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 
 4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by bots or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
-5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. Run exactly:
+5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. First look at Staging Smoke: once it has been red for more than two hours, only its fix, a repair of a red `dev` or a hotfix the owner has called may be queued (`docs/agents/workflow.md` → Merging into dev); the script does not check this. Run exactly:
 
    ```bash
    node scripts/agents/land.mjs <pr> --merge

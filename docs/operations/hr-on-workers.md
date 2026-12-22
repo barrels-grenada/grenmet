@@ -88,14 +88,10 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
 Why `hr.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
 does not exempt the host. The production Worker `hr-web` exists since 22 December
-2026 but has no public address yet. On `dev` the allowlist in
-`scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
-do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
-`deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
-`AUTH_ALLOWED_RETURN_HOSTS` with hr and ops) are in `v1.28.0`. So the rule must be applied
-**from a release tag that contains the allowlist**: applying from `main` before the release is
-a no-op and the drift check passes falsely; applying from `dev` makes the daily
-`cloudflare-drift.yml` (it runs on `main`) fail until the release lands.
+2026 but has no public address yet. `dev`, `main` and
+the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
+`scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
+The rule is applied from a release tag that lists them, `v1.28.1` or later (step 6).
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
@@ -132,11 +128,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
      `production`; confirm the API container has them (`render-env.py` writes them).
-   - Release contents (run by the author on 21 Dec): `git show v1.28.0:` has
-     `scripts/production/cloudflare-hosts.json` **without** `hr` and `ops`, has **no**
-     `.github/workflows/deploy-hr-workers.yml` or `deploy-ops-workers.yml`, and **has**
-     `HR_APP_URL`, `OPS_APP_URL` and both hosts in `AUTH_ALLOWED_RETURN_HOSTS` in
-     `infra/docker/docker-compose.deploy.yml`. A new release is therefore required.
+   - Release contents (checked 22 Dec): `v1.28.1` has `hr` and `ops` in
+     `scripts/production/cloudflare-hosts.json`, `deploy-hr-workers.yml`,
+     `deploy-ops-workers.yml`, and `HR_APP_URL`, `OPS_APP_URL` and both hosts in
+     `AUTH_ALLOWED_RETURN_HOSTS` in `infra/docker/docker-compose.deploy.yml`.
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
@@ -214,8 +209,7 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
-planned v1.28.1): without `TRUSTED_WEB_SECRET`,
+Go-live blocker (N1), fixed in code by #4583 (released in `v1.28.1`): without `TRUSTED_WEB_SECRET`,
 every HR sign-in redeem on Workers (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by
 `handoff_redeem_address` in `rate_limit.py`, which honours `X-Visitor-IP` only from a secret
 holder) shares Cloudflare's connecting address, so anyone spamming the callback could lock

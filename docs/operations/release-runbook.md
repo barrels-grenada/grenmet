@@ -674,9 +674,9 @@ fallback: merge it into dev first.
 1. Find the last good release and its promotion run: `gh release list --limit 3`,
    then `gh run list --workflow=pipeline-prod.yml --limit 5`. The run summary lists
    the image digests it deployed.
-2. Dispatch **Deploy** (`deploy.yml`) with `environment=production`,
-   `image_tag=production-sha-<commit>` of the last good release (the images already
-   exist) and `image_digests` copied from that run summary. Only when no digest list
+2. Dispatch **Deploy** (`deploy.yml`) from the last good release's tag (`vX.Y.Z`) with
+   `environment=production`, `image_tag=sha-<commit>` (the full commit of that tag;
+   the images already exist) and `image_digests` copied from that run summary. Only when no digest list
    is available, tick `manual_redeploy`; `core.sh` then accepts the commit label or
    a `gd.barrels.build-once=true` image.
 3. Watch `gh run watch`, then run section 5, "Verify prod".

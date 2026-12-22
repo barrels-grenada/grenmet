@@ -129,7 +129,7 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
    deploy job runs only from a `v*` tag, so a run from the default branch does
    nothing; `.github/workflows/deploy.yml`, `deployment.md`, "Rollback to
    previous version"). Set `environment=production`,
-   `image_tag=production-sha-<commit>` of the last good release, and
+   `image_tag=sha-<commit>` (the full commit of that release tag), and
    `image_digests` copied from that run summary. Tick `manual_redeploy` only when
    no digest list exists (`release-runbook.md`, "Rollback by digest"). **[phone]**
 5. Approve the deployment as in section 1, step 4. **[phone]**

@@ -121,6 +121,13 @@ green on its head and a fresh-context review has no open blocking finding. The
 owner's first approval is production. Work lands by PR into `dev`; agents never
 push `dev`.
 
+**While Staging Smoke is red.** Once it has been red for more than two hours,
+only three things enter the merge queue: the fix for the smoke failure, a repair
+of a red `dev`, and a hotfix the owner has called. Everything else waits until it
+is green; a merge already in the queue may finish. No script checks this, so look
+before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
+(`docs/scrum.md` → Release).
+
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after

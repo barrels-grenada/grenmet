@@ -49,8 +49,8 @@ changing anything.
 ## Rollback
 
 Follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy):
-dispatch the Deploy workflow with the production environment, the last good
-release's `production-sha-<commit>` tag and the image digests from its promotion
+dispatch the Deploy workflow from the last good release's tag (`vX.Y.Z`), with the
+production environment, `image_tag=sha-<commit>` (the full commit of that tag) and the image digests from its promotion
 run summary (rollback by digest). Rolling back does not undo database migrations; if the failing
 change included an irreversible migration, go to the backup gate in the
 [release runbook](release-runbook.md#irreversible-data-migrations-need-a-verified-backup-first)

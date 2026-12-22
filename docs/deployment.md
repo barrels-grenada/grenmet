@@ -638,10 +638,11 @@ Known gaps, accepted for the interim:
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
-`pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
-and `scripts/verify-static-export.mjs`. The check fails the build when a page or header is
-missing, when a sign-in or runtime-config route was produced, or when `NEXT_PUBLIC_SENTRY_DSN`
-is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner decision,
+`pnpm build` runs `scripts/pages-headers.mjs` (with `NEXT_PUBLIC_SENTRY_DSN` set, it adds
+Sentry's ingest origin to `connect-src`; the policy names no report address) and
+`scripts/verify-static-export.mjs`. The check fails the build when a page or header is
+missing, when a sign-in or runtime-config route was produced, or when `out/_headers`
+names a report address. Sign-in is removed for now (owner decision,
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
@@ -698,9 +699,9 @@ not, so sign-up fails there.
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
-report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
-endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
-when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (with a Sentry DSN, it adds
+Sentry's ingest origin to `connect-src`; no report address) and `scripts/verify-static-export.mjs`,
+which fails the build when a page or header is missing, a report address is named, a sign-in, API or runtime-config route was produced, or a
 source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
 than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
 

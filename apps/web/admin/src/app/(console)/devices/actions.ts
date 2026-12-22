@@ -5,17 +5,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canOpen } from "@/lib/console-access";
 import { parseOrganisationId } from "@/lib/organisation-form";
-import type { PairingResult, RevokeResult } from "@/lib/push-agents";
+import type { PairingResult, RowResult } from "@/lib/push-agents";
 import {
   DEVICES_PAIR_KEY,
   DEVICES_REVOKE_KEY,
   grenadaTime,
+  parseCodeId,
   parseDeviceId,
   parsePairingFields,
   TWO_STEP_DETAIL,
   TWO_STEP_TEXT,
 } from "@/lib/push-agents";
-import { createPairingCode, revokeDevice } from "@/lib/push-agents-api";
+import {
+  cancelPairingCode,
+  createPairingCode,
+  revokeDevice,
+} from "@/lib/push-agents-api";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
 import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
@@ -26,6 +31,7 @@ import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
 const SERVER_ERROR = 500;
 
 function refused(message: string): PairingResult {
@@ -62,6 +68,8 @@ export async function createPairingCodeAction(
       label: fields.label,
       expires_in_minutes: fields.minutes,
     });
+    // The list of unused codes gains a row; the form keeps its own state.
+    revalidatePath("/devices");
     return {
       status: "created",
       code: made.code,
@@ -81,29 +89,46 @@ export async function createPairingCodeAction(
   }
 }
 
+/** What a refused revoke or cancel says; `missing`, `forbidden` and `failed` differ. */
+function failureNotice(
+  error: unknown,
+  words: {
+    missing: RowResult["notice"];
+    forbidden: RowResult["notice"];
+    failed: RowResult["notice"];
+  }
+): RowResult["notice"] {
+  if (stepUpRequired(error)) return STEP_UP_NOTICE;
+  const failure = isAuthApiError(error) ? error : undefined;
+  const status = failure?.status;
+  if (status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
+  if (status === NOT_FOUND) return words.missing;
+  if (status === CONFLICT) return "code-used";
+  if (status === FORBIDDEN) {
+    return TWO_STEP_DETAIL.test(failure?.detail ?? "")
+      ? "device-two-step"
+      : words.forbidden;
+  }
+  reportError(error, "admin-devices");
+  // No status is a timeout or a lost connection.
+  return status === undefined || status >= SERVER_ERROR
+    ? "device-unconfirmed"
+    : words.failed;
+}
+
 async function revokeNotice(
   accessToken: string,
   deviceId: string
-): Promise<RevokeResult["notice"]> {
+): Promise<RowResult["notice"]> {
   try {
     await revokeDevice(accessToken, deviceId);
     return "device-revoked";
   } catch (error) {
-    if (stepUpRequired(error)) return STEP_UP_NOTICE;
-    const failure = isAuthApiError(error) ? error : undefined;
-    const status = failure?.status;
-    if (status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
-    if (status === NOT_FOUND) return "device-missing";
-    if (status === FORBIDDEN) {
-      return TWO_STEP_DETAIL.test(failure?.detail ?? "")
-        ? "device-two-step"
-        : "device-forbidden";
-    }
-    reportError(error, "admin-devices");
-    // No status is a timeout or a lost connection.
-    return status === undefined || status >= SERVER_ERROR
-      ? "device-unconfirmed"
-      : "device-failed";
+    return failureNotice(error, {
+      missing: "device-missing",
+      forbidden: "device-forbidden",
+      failed: "device-failed",
+    });
   }
 }
 
@@ -113,7 +138,7 @@ async function revokeNotice(
  */
 export async function revokeDeviceAction(
   formData: FormData
-): Promise<RevokeResult> {
+): Promise<RowResult> {
   const gate = await requireGate("/devices");
   if (gate.status !== "staff" || !canOpen(gate, DEVICES_REVOKE_KEY)) {
     return { notice: "device-forbidden" };
@@ -126,4 +151,31 @@ export async function revokeDeviceAction(
     revalidatePath("/devices");
   }
   return { notice };
+}
+
+/**
+ * No re-read: the row would leave the list while its dialog is closing, and take
+ * the answer with it. It goes on the next refresh.
+ */
+export async function cancelPairingCodeAction(
+  formData: FormData
+): Promise<RowResult> {
+  const gate = await requireGate("/devices");
+  if (gate.status !== "staff" || !canOpen(gate, DEVICES_PAIR_KEY)) {
+    return { notice: "code-forbidden" };
+  }
+  const codeId = parseCodeId(String(formData.get("code_id") ?? ""));
+  if (!codeId) return { notice: "code-missing" };
+  try {
+    await cancelPairingCode(gate.accessToken, codeId);
+    return { notice: "code-cancelled" };
+  } catch (error) {
+    return {
+      notice: failureNotice(error, {
+        missing: "code-missing",
+        forbidden: "code-forbidden",
+        failed: "code-failed",
+      }),
+    };
+  }
 }

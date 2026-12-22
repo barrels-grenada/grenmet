@@ -1391,6 +1391,8 @@ export type { PushAgentHeartbeatRequest } from "./PushAgentHeartbeatRequest.js";
 export type { PushAgentPaired } from "./PushAgentPaired.js";
 export type { PushAgentPairingCodeCreate } from "./PushAgentPairingCodeCreate.js";
 export type { PushAgentPairingCodeCreated } from "./PushAgentPairingCodeCreated.js";
+export type { PushAgentPairingCodeListPublic } from "./PushAgentPairingCodeListPublic.js";
+export type { PushAgentPairingCodePublic } from "./PushAgentPairingCodePublic.js";
 export type { PushAgentPairingRequest } from "./PushAgentPairingRequest.js";
 export type { PushKeys } from "./PushKeys.js";
 export type { PushSubscribeRequest } from "./PushSubscribeRequest.js";

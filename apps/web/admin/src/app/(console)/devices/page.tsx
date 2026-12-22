@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DevicesSection } from "@/components/devices/devices-section";
 import { PairingCodeForm } from "@/components/devices/pairing-code-form";
+import { UnusedCodesSection } from "@/components/devices/unused-codes-section";
 import { PageHeader } from "@/components/page-header";
 import { StaffOnly } from "@/components/staff-only";
 import { canOpen } from "@/lib/console-access";
@@ -163,6 +164,19 @@ export default async function DevicesPage({
                   be made and its devices are refused.
                 </p>
               )}
+              <Suspense
+                fallback={
+                  <p className="text-muted-foreground text-sm" role="status">
+                    Loading unused codes…
+                  </p>
+                }
+                key={`codes-${organisation.id}`}
+              >
+                <UnusedCodesSection
+                  accessToken={gate.accessToken}
+                  organisationId={organisation.id}
+                />
+              </Suspense>
             </section>
           ) : null}
           <section aria-labelledby="list-heading" className="space-y-3">

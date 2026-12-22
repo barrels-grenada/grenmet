@@ -355,7 +355,8 @@ class PushAgentPairingCode(Base):
     """A one-time code that pairs one on-site push agent with an organisation (#1314).
 
     Only the SHA-256 of the code is stored. A code is short-lived (``expires_at``)
-    and single-use (``used_at``, with the device it became in ``device_id``).
+    and single-use (``used_at``, with the device it became in ``device_id``). An
+    unused code can be cancelled (``cancelled_at``); it is then refused.
     """
 
     __tablename__ = "push_agent_pairing_code"
@@ -376,6 +377,10 @@ class PushAgentPairingCode(Base):
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
     device_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    cancelled_at: Mapped[datetime | None]
+    cancelled_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 

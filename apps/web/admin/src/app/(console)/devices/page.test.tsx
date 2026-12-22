@@ -15,6 +15,9 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/push-agents-api", () => api);
+vi.mock("@/components/devices/unused-codes-section", () => ({
+  UnusedCodesSection: () => <p>unused codes</p>,
+}));
 vi.mock("@/lib/staff-gate", () => gate);
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/report-error", () => report);
@@ -289,6 +292,17 @@ function list(rows: ReturnType<typeof device>[]) {
 const row = () => document.getElementById("device-dev_0123456789abcdef");
 const revokedRow = () => device({ revoked_at: "2026-12-21T18:27:00Z" });
 
+describe("the page's parts", () => {
+  it("have keys of their own", async () => {
+    const errors = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    await renderPage({ organisation: ORG });
+    expect(errors.mock.calls.join(" ")).not.toContain("the same key");
+    errors.mockRestore();
+  });
+});
+
 describe("revoke", () => {
   it("is not offered without the key", () => {
     renderList([device()], false);
@@ -361,6 +375,7 @@ describe("revoke", () => {
     const other = device({ id: "dev_other", label: "Terminal 2" });
     // An exit animation, which jsdom does not have.
     const proto = Element.prototype as { getAnimations?: () => unknown[] };
+    const real = proto.getAnimations;
     proto.getAnimations = function (this: Element) {
       if (!this.hasAttribute("data-ending-style")) return [];
       const finished = new Promise((resolve) => setTimeout(resolve, 100));
@@ -387,7 +402,7 @@ describe("revoke", () => {
       await closed();
       await waitFor(() => expect(row()).toHaveFocus());
     } finally {
-      proto.getAnimations = undefined;
+      proto.getAnimations = real;
     }
   });
 

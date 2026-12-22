@@ -65,7 +65,7 @@ export function organisationsPairPushAgentMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/organisations/public/push-agents/pairings`
- * @description No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired one, 403 for a suspended organisation (the code is not spent).
+ * @description No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation (the code is not spent).
  * @summary Pair an on-site push agent with its one-time code
  */
 export function useOrganisationsPairPushAgent<TContext>(

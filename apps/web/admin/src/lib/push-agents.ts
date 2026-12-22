@@ -12,7 +12,7 @@ export const LABEL_MAX = 120;
 
 /**
  * How long a code may work, in minutes. The API allows up to 48 hours; the screen
- * offers 24 at most while an unused code cannot be cancelled.
+ * offers 24 at most: a code is a credential, so it should not outlive the job.
  */
 export const EXPIRY_CHOICES = [
   { minutes: 60, label: "1 hour" },
@@ -85,6 +85,7 @@ export function contactText(device: DeviceTimes, now: Date): string {
 /** Where the focus goes after a revoke: the device's row, else the list heading. */
 export const LIST_HEADING_ID = "list-heading";
 export const deviceRowId = (deviceId: string) => `device-${deviceId}`;
+export const codeRowId = (codeId: string) => `code-${codeId}`;
 
 export function pageNumber(value: string | undefined): number {
   const parsed = Number.parseInt(value ?? "1", 10);
@@ -98,6 +99,9 @@ const DEVICE_ID = /^[\w-]{1,100}$/u;
 export function parseDeviceId(value: string): string | undefined {
   return DEVICE_ID.test(value) ? value : undefined;
 }
+
+/** A pairing code's id (not the code) has the same shape. */
+export const parseCodeId = parseDeviceId;
 
 export type PairingFields =
   | { ok: true; label: string; minutes: number }
@@ -153,11 +157,19 @@ export const DEVICE_NOTICES = {
   // A 5xx, a timeout or a lost connection: the revoke may have been saved.
   "device-unconfirmed":
     "Problem: we couldn't confirm it. Check the list, then try again.",
+  "code-cancelled": "The code is cancelled. It can no longer pair a device.",
+  "code-used":
+    "Problem: the code has already paired a device. Refresh, then revoke that device.",
+  "code-missing": "Problem: that code no longer exists. Refresh the list.",
+  "code-forbidden":
+    "Problem: you are not allowed to cancel codes. Nothing was changed.",
+  "code-failed":
+    "Problem: the code was not cancelled. Nothing was changed. Try again.",
 } as const;
 
 export type DeviceNoticeCode = keyof typeof DEVICE_NOTICES;
 
-/** What a revoke ended with, shown at the device's own row. */
-export interface RevokeResult {
+/** What a revoke or a cancel ended with, shown at its own row. */
+export interface RowResult {
   notice: DeviceNoticeCode | "step-up-required";
 }

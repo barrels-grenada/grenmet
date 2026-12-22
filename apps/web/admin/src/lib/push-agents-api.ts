@@ -5,6 +5,8 @@ import {
   pushAgentDeviceListPublicSchema,
   pushAgentDevicePublicSchema,
   pushAgentPairingCodeCreatedSchema,
+  pushAgentPairingCodeListPublicSchema,
+  pushAgentPairingCodePublicSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -54,6 +56,30 @@ export function createPairingCode(
     "/organisations/admin/push-agents/pairing-codes",
     pushAgentPairingCodeCreatedSchema,
     { accessToken, method: "POST", body }
+  );
+}
+
+/** Needs `organisations.push_agents.read`. Never returns a code. */
+export function listUnusedCodes(accessToken: string, organisationId: string) {
+  const params = new URLSearchParams({
+    organisation_id: organisationId,
+    size: String(DEVICES_PAGE_SIZE),
+  });
+  return authApiFetch(
+    getAuthConfig(),
+    `/organisations/admin/push-agents/pairing-codes?${params}`,
+    pushAgentPairingCodeListPublicSchema,
+    { accessToken }
+  );
+}
+
+/** Needs `organisations.push_agents.pair` and a step-up. Idempotent. */
+export function cancelPairingCode(accessToken: string, codeId: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/organisations/admin/push-agents/pairing-codes/${encodeURIComponent(codeId)}/cancel`,
+    pushAgentPairingCodePublicSchema,
+    { accessToken, method: "POST" }
   );
 }
 

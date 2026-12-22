@@ -180,6 +180,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /printix/admin/events` that sends an `organisation_id` (not null) | Creating an event for an organisation gives its organisers the event, the same grant as the route below. Creation without an organisation stays ungated. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /organisations/admin/push-agents/pairing-codes` | A pairing code issues an on-site device credential for an organisation. |
+| `POST /organisations/admin/push-agents/pairing-codes/{code_id}/cancel` | Cancelling decides whether an issued code can still make a device. |
 | `POST /organisations/admin/push-agents/{device_id}/revoke` | Revoking ends that device's credential. |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
 | `POST /auth/onboarding/{user_id}/admin-activate`, `POST .../activation` | Vouching for a person and issuing their activation link change who can sign in. The step-up may sit on the console or the GMS portal session (`PortalStepUpAdmin`, #3424). |

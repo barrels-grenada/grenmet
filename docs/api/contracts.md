@@ -1359,6 +1359,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
 - **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
   admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
   code for one organisation, default one hour, at most 48 hours; step-up),
+  `GET /organisations/admin/push-agents/pairing-codes` (unused codes, never the
+  code; `.read`) and `POST .../pairing-codes/{code_id}/cancel` (#4652; `.pair`
+  with step-up; idempotent, 409 once a device is paired, 410 at pairing),
   `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
   the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
   (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`

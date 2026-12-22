@@ -174,6 +174,15 @@ export interface ReadinessChecklistProps {
   status: CapStatus;
 }
 
+/** Only what the status decides. Who sees a warning also depends on its scope. */
+const STATUS_MEANING: Record<CapStatus, string> = {
+  Actual: "a real warning",
+  Draft: "not shown to the public",
+  Exercise: "practice, not a real warning",
+  System: "not shown to the public",
+  Test: "practice, not a real warning",
+};
+
 export function ReadinessChecklist({
   hasEventTerm,
   hasLevel,
@@ -191,13 +200,7 @@ export function ReadinessChecklist({
     { ok: riskAssessed, text: "Severity, urgency, certainty assessed" },
     { ok: hasArea, text: "At least one area selected" },
     // Information, always ticked: an unticked Exercise invites a switch to Actual.
-    {
-      ok: true,
-      text:
-        status === "Actual"
-          ? "Status is Actual: this goes to the public"
-          : `Status is ${status}: practice only`,
-    },
+    { ok: true, text: `Status is ${status}: ${STATUS_MEANING[status]}` },
   ];
   return (
     <div className="border-gm-border bg-card shadow-card rounded-xl border p-4">

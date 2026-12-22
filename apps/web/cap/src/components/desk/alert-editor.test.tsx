@@ -137,13 +137,13 @@ describe("creating a warning", () => {
 
   it("names the chosen status in the ready-to-submit list", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
-    expect(
-      screen.getByText("Status is Actual: this goes to the public")
-    ).toBeVisible();
+    expect(screen.getByText("Status is Actual: a real warning")).toBeVisible();
     fireEvent.change(screen.getByLabelText(PATTERN_3), {
       target: { value: "Exercise" },
     });
-    expect(screen.getByText("Status is Exercise: practice only")).toBeVisible();
+    expect(
+      screen.getByText("Status is Exercise: practice, not a real warning")
+    ).toBeVisible();
   });
 });
 

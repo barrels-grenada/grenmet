@@ -33,9 +33,11 @@ describe("LivePreview contact line (#1365)", () => {
 
 describe("ReadinessChecklist status line", () => {
   it.each([
-    ["Actual", "Status is Actual: this goes to the public"],
-    ["Exercise", "Status is Exercise: practice only"],
-    ["Test", "Status is Test: practice only"],
+    ["Actual", "Status is Actual: a real warning"],
+    ["Exercise", "Status is Exercise: practice, not a real warning"],
+    ["Test", "Status is Test: practice, not a real warning"],
+    ["System", "Status is System: not shown to the public"],
+    ["Draft", "Status is Draft: not shown to the public"],
   ] as const)("shows %s as information, never as missing", (status, text) => {
     render(
       <ReadinessChecklist

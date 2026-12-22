@@ -41,6 +41,9 @@ export function CmsAccessControl({
     }
   }, [open, user.cms_access]);
 
+  // Locked while it saves or waits for its code: what is shown is what is sent.
+  const locked = updateUserMutation.isPending || stepUp.waiting;
+
   async function saveCmsAccess(afterStepUp = false) {
     setCmsError(null);
     try {
@@ -79,6 +82,7 @@ export function CmsAccessControl({
               <Field>
                 <FieldLabel htmlFor="cms-access">CMS access</FieldLabel>
                 <NativeSelect
+                  disabled={locked}
                   id="cms-access"
                   onChange={(event) => {
                     const value = event.target.value;
@@ -103,7 +107,7 @@ export function CmsAccessControl({
               {cmsError ? <p role="alert">{cmsError}</p> : null}
               {stepUp.prompt}
               <Button
-                disabled={updateUserMutation.isPending}
+                disabled={locked}
                 onClick={() => saveCmsAccess()}
                 type="button"
               >

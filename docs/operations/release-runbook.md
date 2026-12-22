@@ -10,21 +10,26 @@ How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
 (owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
-train). Agents never open, edit or merge it by hand while that is on, and do
+weekday cuts (08:17 to 17:17 Grenada) (while `PROMOTE_STAGING_ENABLED` is `true`,
+read with `gh variable get PROMOTE_STAGING_ENABLED`; `docs/scrum.md` → Daily release train).
+Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Production has one owner approval a day (owner,
 15 Dec 2026, replacing the 21:00 nightly call): see "Daily release approval"
-below. Automatic rollback is on. Main merges and
+below. Automatic rollback depends on
+`AUTO_ROLLBACK_ENABLED` ("Automatic rollback" below). Main merges and
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
 Before anyone asks the owner for a release, run the readiness check
 (`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
 staging has something new, the blog post and release notes are there, CI and the
-`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+`Staging Smoke` run (smoke and journeys) are green on that exact commit, no
+journey skipped outside the written list
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -207,7 +212,9 @@ is how to recover from a bad one.
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+- Merges into `dev` carry on at any time, except while Staging Smoke has been
+  red for more than two hours, when only what rule 2 allows is queued
+  (`docs/scrum.md` → Release); the automatic cuts take whatever is on
   `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
   land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
@@ -346,7 +353,8 @@ job and nothing writes the new tag. To let that release through:
 ## 4. Publish the release (deploys prod)
 
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
-  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
+  before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag (not the `image_tag` of
+  Deploy) — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
   It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
   owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
@@ -358,16 +366,42 @@ job and nothing writes the new tag. To let that release through:
 - Publishing triggers `pipeline-prod.yml`: promotes the staging-verified
   digests for the tagged commit's git tree (nothing is rebuilt; it fails if
   staging never deployed that tree), then deploys via `deploy.yml` on the
-  self-hosted `production` runner. `main` must carry exactly what staging ran:
+  self-hosted `production` runner, and builds and deploys each Worker from the
+  tagged commit. `main` must carry exactly what staging ran:
   no commits on `main` or `staging` that did not come from `dev`. The runner
   must be online or the job queues silently — check with
   `gh run list --workflow=pipeline-prod.yml --limit 1`.
-- **Approve the production deployment.** The `production` GitHub environment
-  has a required reviewer and accepts only `v*` tags, so the deploy job waits
-  in "Waiting for review" until the owner approves it (the run page, **Review
+- **Approve the production deployment, once.** The `production` GitHub
+  environment has a required reviewer and accepts only `v*` tags. The one
+  `Production Pipeline` run of the release holds the droplet deploy and every
+  Cloudflare Worker (`worker-<app>`, ADR-0073), and they wait in "Waiting for
+  review" together until the owner approves (the run page, **Review
   deployments**, tick `production`, **Approve and deploy**). Nothing reaches
-  production before that click; a run left unapproved stays pending and does
-  not deploy. Agents do not approve it.
+  production before that click, and no job reads a production secret before it;
+  a run left unapproved stays pending and does not deploy. Agents do not approve
+  it.
+  - Wait until the `Deploy production core` job and the Worker jobs all show
+    "Waiting" before approving. A job that starts waiting after an approval can
+    ask again, for example when a manual deploy of the same target is still
+    running and holds its concurrency lock.
+  - The approval covers everything that is waiting, and so does a rejection:
+    there is no per-app choice. To take one Worker back, redeploy it from an
+    earlier tag.
+  - Workers deploy only after `release-scope` and `promote` pass, like the
+    droplet. After that they are independent: a failed Worker stops no other
+    Worker, the droplet deploy, its automatic rollback or the image tags, but
+    the run ends red. Expect **Re-run failed jobs** to ask for approval again.
+  - The automatic rollback never touches a Worker ("Automatic rollback"
+    below).
+  - Never cancel the run while the server is deploying: cancelling stops every
+    job in it and interrupts that deploy, with no rollback and no incident. A
+    running Worker job ends by itself after 30 minutes; a waiting one does not.
+  - Approve or reject every waiting Worker before the next release: one left
+    waiting keeps the run open and holds the `prod-pipeline` lock.
+- **Redeploy one Worker alone:** Actions, `Deploy <app> to Cloudflare Workers`,
+  **Run workflow** on the release tag (or `gh workflow run
+  deploy-<app>-workers.yml --ref vX.Y.Z`). That run asks for its own approval.
+  To redeploy one Worker use its own workflow, not **Re-run failed jobs**.
 
 ### Release notes checklist
 
@@ -384,6 +418,16 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 
 - API readiness: `curl -fsS https://api.barrels.gd/api/v1/utils/ready/` (the liveness `health-check/` always answers `true`, so it proves only that the process runs)
 - Spot-check app domains: `auth` / `admin` / `account` / `gms` / `weather` / `cap` / `gmsdash` / `cms` / `docs` / `signal` / `mbia` / `events` / `bookings` `.barrels.gd`.
+
+## 6. Review after the release
+
+Within two days of a production release the lead re-reads the actions of the
+previous review first and says for each whether it was done, and why. Then the
+lead has the repository, the agent rules and the measured delivery numbers read
+afresh, and gives the owner one plan with at most five actions, each with one
+owner, a date and a check. At least one is something only a person can do. An
+action not started twice in a row is dropped. Private notes are never quoted in
+this repository.
 
 ## Irreversible data migrations need a verified backup first
 
@@ -632,10 +676,11 @@ fallback: merge it into dev first.
 
 1. Find the last good release and its promotion run: `gh release list --limit 3`,
    then `gh run list --workflow=pipeline-prod.yml --limit 5`. The run summary lists
-   the image digests it deployed.
-2. Dispatch **Deploy** (`deploy.yml`) with `environment=production`,
-   `image_tag=production-sha-<commit>` of the last good release (the images already
-   exist) and `image_digests` copied from that run summary. Only when no digest list
+   the image digests it deployed. To find the commit of a tag: `git fetch --tags`, then 
+   `git rev-parse vX.Y.Z^{commit}`.
+2. Dispatch **Deploy** (`deploy.yml`) from the last good release's tag (`vX.Y.Z`) with
+   `environment=production`, `image_tag=sha-<commit>` (the full commit of that tag;
+   the images already exist) and `image_digests` copied from that run summary. Only when no digest list
    is available, tick `manual_redeploy`; `core.sh` then accepts the commit label or
    a `gd.barrels.build-once=true` image.
 3. Watch `gh run watch`, then run section 5, "Verify prod".
@@ -684,9 +729,9 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can
-redeploy the previous release (issue #2338). It is **on**: the owner set the
-repository variable `AUTO_ROLLBACK_ENABLED` to `true` on 2 Dec 2026
-(`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
+redeploy the previous release (issue #2338). It runs only while the
+repository variable `AUTO_ROLLBACK_ENABLED` is `true` (read it with
+`gh variable get AUTO_ROLLBACK_ENABLED`). To turn it off, delete the
 variable or set it to anything else; a failed release then waits for a person,
 as before.
 
@@ -761,6 +806,13 @@ What a person still does:
   once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
+- **Put the Workers back.** The rollback deploys the server only (API and
+  Docker web apps). Every `Worker <app>` job of the failed run that succeeded or
+  is still running puts that app on the failed release. If the server is back on
+  an earlier release, reject any still waiting and put each back from that tag
+  (`gh workflow run deploy-<app>-workers.yml --ref vX.Y.Z`, or the workflow's
+  **Run workflow** button), each with its own approval. If the server stays on
+  the failed release, leave the Workers there until you decide.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 

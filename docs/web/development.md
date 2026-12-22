@@ -53,10 +53,10 @@ The token and key are the owner's; never commit them or put them in an env file.
 | gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Pro (point meteograms) |
 | babydoll | `pnpm dev:web:babydoll` | 3014 | No | Static client site |
 | bookings | `pnpm dev:web:bookings` | 3015 | Yes | Public booking pages and the `/studio` staff area; Playwright e2e |
-| hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
+| hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Deployed on Cloudflare Workers, no public address yet |
 | account | `pnpm dev:web:account` | 3018 | Yes (every page) | Profile and profile photo (ADR-0057) |
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
-| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; not deployed |
+| ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; deployed on Cloudflare Workers, no public address yet |
 | games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
@@ -179,7 +179,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
-| cap | `e2e/desk-a11y.spec.ts` | Every signed-in desk page has no serious or critical axe (WCAG 2.1 A/AA) violation (#3190). Read-only; not `@smoke`, so it runs on `dev` and release runs. |
+| cap | `e2e/desk-a11y.spec.ts` | `@smoke`. Checks 12 signed-in desk pages for serious or critical axe violations (WCAG 2.1 A/AA) on pull requests that affect CAP (#3190, #4750). The read-only checks sign in once per worker. |
 | cap | `e2e/cap-forecaster-cycle.signed-in.spec.ts` | `@smoke`. A forecaster who is not a superuser and holds only `cap-author`, `cap-approver` and `cap-publisher` (seeded by `scripts/seed_e2e_cap.py`) drafts, requests review, approves, publishes and cancels an Exercise warning on the desk (#4566). The superuser journey (`cap-publish`) cannot catch a missing role key. Local privileged two-step checks are off, so staging covers that. |
 | gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |

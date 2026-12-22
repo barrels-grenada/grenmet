@@ -193,7 +193,9 @@ describe("DashShell viewer", () => {
     expect(screen.queryByText("Eugine G.")).toBeNull();
     expect(
       screen.getByRole("button", { name: RE_ACCOUNT_MENU })
-    ).toHaveAccessibleName(`Account menu for ${VIEWER}`);
+    ).toHaveAccessibleName(
+      `Account menu for AB ${VIEWER} Feel Free Promotions`
+    );
   });
 
   it("does not render a notifications bell", () => {

@@ -238,7 +238,8 @@ async def create_suggestion(
 async def get_my_profile(
     *, session: EventsSession, user: EventsMember
 ) -> schemas.MyProfile:
-    return service.my_profile(await service.get_or_create_profile(session, user))
+    profile = await service.get_or_create_profile(session, user)
+    return await service.my_profile(session, profile)
 
 
 @router.patch(
@@ -252,7 +253,8 @@ async def get_my_profile(
 async def update_my_profile(
     *, session: EventsSession, user: EventsMember, body: schemas.ProfileUpdate
 ) -> schemas.MyProfile:
-    return service.my_profile(await service.update_profile(session, user, body))
+    profile = await service.update_profile(session, user, body)
+    return await service.my_profile(session, profile)
 
 
 @router.get(

@@ -2,7 +2,7 @@
 
 Last verified against the code: 2026-12-21.
 
-Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access; production go-live planned 23 Dec 2026 (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
+Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access; production go-live planned 28 Dec 2026 (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
 
 ## Boundary
 
@@ -26,7 +26,7 @@ Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit`
 
 ## Env and tests
 
-Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS`; Report-Only until a clean report window, reports go to `/csp-report`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, e2e journeys (Worker only, no Docker).
+Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS` and `ENFORCED_APPS`: the policy is enforced; no inline script without the nonce). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, e2e journeys (Worker only, no Docker).
 
 ## Cloudflare Workers (slice O1 of #4265)
 

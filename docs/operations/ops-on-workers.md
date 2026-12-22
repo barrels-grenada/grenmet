@@ -1,8 +1,8 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). No production Worker exists yet; production go-live is planned for Wed 23 Dec 2026 (section below). No Docker service exists for ops.  
+**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -35,7 +35,7 @@ lists what differs.
 - **No Sentry and no `RESEND_API_KEY`.** Ops does not send mail, so the build and
   the Worker need no placeholder key (gaa-admin needs one).
 - **The nonce CSP runs on workerd as on Node.** `src/proxy.ts` sets a per-request
-  nonce CSP (Report-Only, reports to `/csp-report`) and turns off Cloudflare's HTML
+  nonce CSP (enforced, `ENFORCED_APPS`) and turns off Cloudflare's HTML
   rewrites with `Cache-Control: ... no-transform`, so the rewrites do not add
   scripts without the nonce. Nothing ops-specific is needed for workerd.
 
@@ -83,19 +83,17 @@ put them in a file, a chat or a shell history line.
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
 
-## Production go-live (planned Wed 23 Dec 2026, #4265)
+## Production go-live (planned Mon 28 Dec 2026, #4265)
 
-Why `ops.barrels.gd` redirects to the homepage today (checked 21 Dec 2026): the zone's
+Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
-does not exempt the host, and no production Worker `ops-web` exists (the staging
-Worker `ops-web-staging` and its staging host do). On `dev` the allowlist in
-`scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
-do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
-`deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
-`AUTH_ALLOWED_RETURN_HOSTS` with hr and ops) are in `v1.28.0`. So the rule must be applied
-**from a release tag that contains the allowlist**: applying from `main` before the release is
-a no-op and the drift check passes falsely; applying from `dev` makes the daily
-`cloudflare-drift.yml` (it runs on `main`) fail until the release lands.
+does not exempt the host. The production Worker `ops-web` exists since 22 December
+2026 but has no public address yet. `dev`, `main` and
+the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
+`scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
+The go-live release is the first release after `v1.28.1` at the earliest: it must
+contain their production deploy jobs. The rule is applied from that release's tag
+(step 6).
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
@@ -132,11 +130,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
      `production`; confirm the API container has them (`render-env.py` writes them).
-   - Release contents (run by the author on 21 Dec): `git show v1.28.0:` has
-     `scripts/production/cloudflare-hosts.json` **without** `hr` and `ops`, has **no**
-     `.github/workflows/deploy-hr-workers.yml` or `deploy-ops-workers.yml`, and **has**
-     `HR_APP_URL`, `OPS_APP_URL` and both hosts in `AUTH_ALLOWED_RETURN_HOSTS` in
-     `infra/docker/docker-compose.deploy.yml`. A new release is therefore required.
+   - Release contents (checked 22 Dec): `v1.28.1` has `hr` and `ops` in
+     `scripts/production/cloudflare-hosts.json`, `deploy-hr-workers.yml`,
+     `deploy-ops-workers.yml`, and `HR_APP_URL`, `OPS_APP_URL` and both hosts in
+     `AUTH_ALLOWED_RETURN_HOSTS` in `infra/docker/docker-compose.deploy.yml`.
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
@@ -150,10 +147,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut `v1.28.1` (or the next tag), approve the `production` environment for the
-   Docker deploy and for `deploy-hr-workers.yml` and `deploy-ops-workers.yml`, and wait for
-   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: both
-   Worker runs green; `hr-web` and `ops-web` appear in
+3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
+   production deploy jobs), approve
+   `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
+   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
+   `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/hr`;
    `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's
@@ -189,7 +187,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `curl -sI https://<host>/` answers 307 to `/signin`.
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
-   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - Security headers and the enforcing `Content-Security-Policy` header are present
+     (`curl -sI`), and the browser console shows no policy violation.
    - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).
@@ -206,8 +205,7 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
-planned v1.28.1): HR now forwards the visitor address as ops does, but only when
+Go-live blocker (N1), fixed in code by #4583 (released in `v1.28.1`): HR now forwards the visitor address as ops does, but only when
 `TRUSTED_WEB_SECRET` is set, so it must be a production Worker secret on `hr-web` in step 4
 (details in `docs/operations/hr-on-workers.md`).
 
@@ -228,18 +226,19 @@ stay signed in after a rollback.
 - `/` answers 307 to `/signin?returnTo=%2F` with the nonce CSP header.
 - `/signin?sign_in=expired` answers 200. In that one response, the nonce in the
   `content-security-policy-report-only` header matches every script and preload tag
-  (18 of 18), and none lacks it.
+  (18 of 18), and none lacks it. That build predates enforcement: without error
+  reporting, `ops` now sends only the enforcing `content-security-policy` header.
 - A `/_next/static` chunk carries the baseline headers (HSTS, nosniff, frame and
   referrer) from `public/_headers`.
 
 **Not verified:** a real deploy, custom domains, the R2 cache under load, sign-in
 through auth.barrels.gd on workerd, a signed-in picture (needs a staff session),
 `/csp-report` reached on the Worker, and the Worker bundle size against the plan
-limit. Enforcing CSP is not on; it waits for a clean Report-Only window.
+limit. CSP enforcement came after this check (`docs/security.md`).
 
 ## Deploy workflow and edge (#1887)
 
-`.github/workflows/deploy-ops-workers.yml` builds and deploys on a `staging` push and a published release (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment; no Sentry). `ops` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`) and the staging host has an Access application in `infra/cloudflare/tofu/staging`.
+`.github/workflows/deploy-ops-workers.yml` builds and deploys on a `staging` push and, called by the `Production Pipeline`, on a published release (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment; no Sentry). `ops` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`) and the staging host has an Access application in `infra/cloudflare/tofu/staging`.
 
 ## Later slices (not in O1)
 

@@ -42,7 +42,7 @@ export function WarningLevelPicker({
         <legend className="text-gm-text-primary text-label mb-1.5">
           Product *
         </legend>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-1.5">
           {catalogue.products.map((item) => {
             const option = item.key as GmsProduct;
             return (

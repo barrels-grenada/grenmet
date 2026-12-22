@@ -92,24 +92,22 @@ async def _cards(
     )
     preview_rows = (
         await db.execute(
-            select(
-                Rsvp.listing_id,
-                Rsvp.user_id,
-                MemberProfile.handle,
-                MemberProfile.display_name,
-            )
+            select(Rsvp.listing_id, Rsvp.user_id)
             .join(MemberProfile, MemberProfile.user_id == Rsvp.user_id)
             .where(Rsvp.listing_id.in_(ids))
             .order_by(Rsvp.created_at)
         )
     ).all()
-    previews: dict[uuid.UUID, list[schemas.PersonChip]] = defaultdict(list)
-    for listing_id, user_id, handle, name in preview_rows:
-        if user_id in hidden or len(previews[listing_id]) >= GOING_PREVIEW:
+    preview_ids: dict[uuid.UUID, list[uuid.UUID]] = defaultdict(list)
+    for listing_id, user_id in preview_rows:
+        if user_id in hidden or len(preview_ids[listing_id]) >= GOING_PREVIEW:
             continue
-        previews[listing_id].append(
-            schemas.PersonChip(handle=handle, display_name=name)
-        )
+        preview_ids[listing_id].append(user_id)
+    chips = await _chips(db, [id_ for shown in preview_ids.values() for id_ in shown])
+    previews = {
+        listing_id: [chips[user_id] for user_id in shown]
+        for listing_id, shown in preview_ids.items()
+    }
 
     going: set[uuid.UUID] = set()
     saved: set[uuid.UUID] = set()
@@ -535,25 +533,28 @@ async def get_group(
     hidden = await blocked_ids(db, viewer_id)
     member_rows = (
         await db.execute(
-            select(GroupMember.user_id, GroupMember.role, MemberProfile)
+            select(GroupMember.user_id, GroupMember.role, MemberProfile.headline)
             .join(MemberProfile, MemberProfile.user_id == GroupMember.user_id)
             .where(
                 GroupMember.group_id == group.id,
                 GroupMember.status == GroupMemberStatus.ACTIVE.value,
             )
-            .order_by(GroupMember.role.desc(), MemberProfile.display_name)
         )
     ).all()
+    chips = await _chips(db, [row.user_id for row in member_rows])
     members = [
         schemas.GroupMemberPublic(
-            handle=profile.handle,
-            display_name=profile.display_name,
-            headline=profile.headline,
+            handle=chips[user_id].handle,
+            display_name=chips[user_id].display_name,
+            headline=headline,
             role=role,
         )
-        for user_id, role, profile in member_rows
+        for user_id, role, headline in member_rows
         if user_id not in hidden
     ]
+    # By role, then by the name shown (the saved one must not decide the order).
+    members.sort(key=lambda member: (member.display_name.casefold(), member.handle))
+    members.sort(key=lambda member: member.role, reverse=True)
     announcements = (
         await db.scalars(
             select(Announcement)

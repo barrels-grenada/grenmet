@@ -129,14 +129,18 @@ function ProfileEditor({
   onSaved: (profile: CapProfilePublic) => void;
 }) {
   const catalogue = useGmsCatalogue();
-  /** GMS products from the catalogue; Advisory is the Small Craft Advisory. */
-  const levels = catalogue.products.map((item) => item.key as GmsProduct);
+  const offered = catalogue.products.map((item) => item.key as GmsProduct);
   const [key, setKey] = useState(source?.key ?? "");
   const [definition, setDefinition] = useState<CapProfileDefinition>(
     () => source?.definition ?? starterProfile()
   );
   const [error, setError] = useState<DeskError | null>(null);
   const [pending, startTransition] = useTransition();
+  // A stored template for a retired product stays visible until it is removed.
+  const retired = (definition.templates ?? [])
+    .map((t) => t.level as GmsProduct)
+    .filter((level) => !offered.includes(level));
+  const levels = [...retired, ...offered];
 
   const keyLocked = source !== null;
   const trimmedKey = key.trim();
@@ -303,7 +307,8 @@ function ProfileEditor({
                       })
                     }
                   />
-                  {level} template
+                  {retired.includes(level) ? `${level} (retired)` : level}{" "}
+                  template
                 </Label>
                 {template
                   ? (["headline", "description", "instruction"] as const).map(

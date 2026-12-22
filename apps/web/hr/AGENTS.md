@@ -1,6 +1,6 @@
 # hr (`@barrelsgd/web-hr`) — agent context
 
-Port **3016**. Host `hr.barrels.gd`: staging live behind Access, production go-live planned 23 Dec 2026 (#4265; `docs/operations/hr-on-workers.md`). Barrels HR is a separate multi-organisation app: the organisation is in the path (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin` (`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract: `apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation ownership").
+Port **3016**. Host `hr.barrels.gd`: staging live behind Access, production go-live planned 28 Dec 2026 (#4265; `docs/operations/hr-on-workers.md`). Barrels HR is a separate multi-organisation app: the organisation is in the path (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin` (`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract: `apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation ownership").
 
 This file holds the rules in short form. The route-by-route map (every page, its API calls and what stays in the portal) is in [`docs/web/hr-reference.md`](../../../docs/web/hr-reference.md): read the section for the area you change before editing it, and update it in the same PR.
 

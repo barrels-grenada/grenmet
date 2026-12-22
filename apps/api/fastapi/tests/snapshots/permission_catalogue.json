@@ -1638,7 +1638,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations"
+      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations, and the scores of the organisation's TAFs"
     },
     "gmsdash.access.review": {
       "binding": "global",
@@ -1823,6 +1823,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Confirm tax, social insurance and deduction tables someone else created; needs two-step verification"
+    },
+    "hr.profile_photo.remove": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remove an unsuitable profile photo of a person you manage in HR"
     },
     "hr.setup.manage": {
       "binding": "global",
@@ -3427,6 +3435,7 @@
         "hr.employment.end",
         "hr.employment.manage",
         "hr.employment.transfer",
+        "hr.profile_photo.remove",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -3477,6 +3486,7 @@
         "hr.employment.end",
         "hr.employment.manage",
         "hr.employment.transfer",
+        "hr.profile_photo.remove",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -3688,6 +3698,7 @@
         "hr.employment.grade",
         "hr.employment.manage",
         "hr.employment.transfer",
+        "hr.profile_photo.remove",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
@@ -4047,6 +4058,7 @@
     "hr.employment.manage",
     "hr.employment.transfer",
     "hr.employment.end",
+    "hr.profile_photo.remove",
     "roster.manage",
     "roster.period.publish",
     "roster.period.close",

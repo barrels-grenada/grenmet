@@ -396,7 +396,7 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | --- | --- | --- | --- |
 | API: `test_account_invite`, `test_mail_drain` (deploy compose file and Dockerfile), `wxproducts/test_synop_codes`, `wxproducts/test_forecast_pdf` (monorepo packages), `test_email_code` and `monitoring/test_client_errors` (Redis), `bookings/test_row_level_security` (superuser login), `iwxxm_support` (XSD schemas) | the API-only container lacks the file, service or role | `API Tests (shard i/8)` in `ci-api.yml`: full checkout, the Redis and Postgres (`app`, a superuser) services, the fetched IWXXM schemas | fails: `tests/dependency_policy.py` (`missing_dependency`) |
 | API: `almanac/test_astro.py::test_sun_and_moon_match_usno_within_tolerance` | `tests/almanac/fixtures/usno_oneday_grenada.json` is missing | nowhere until the fixture is committed (#4340: the US Naval Observatory API refused every connection from both build machines on 19 Dec 2026) | still skips |
-| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
+| Journeys: cap and GMS Admin specs, `*.setup.ts`, `tests/journeys/ops` (reason "Not the browser-journeys API") | the API on `E2E_API_URL` is not the journeys stack | `Browser journeys` in `e2e.yml`. A pull request runs only the `@smoke` journeys of the apps it touches (cap: `cap-desk-board`, `cap-forecaster-cycle` and all 12 pages of `desk-a11y`; GMS Admin: both setups and `eregister-wis2`, none skipped in the run of 19 Dec 2026); the other cap and GMS Admin specs run when the workflow is dispatched by hand (all apps, no `@smoke` filter) | fails: `isJourneyStack` throws when the marker is absent and `CI` is set (`scripts/guardrails/e2e-kit.test.mjs`). `tests/journeys/ops` is not wired into `e2e.yml` yet |
 | Staging: every signed-in spec in `tests/staging` (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`) | the account secrets are unset | `Staging journeys` in `staging-smoke.yml`, the release gate; it requires the secrets and sets `STAGING_REQUIRE_ACCOUNT=1` | fails (`requireAccount`) |
 | Staging: the three admin console specs (`STAGING_ADMIN_EMAIL`, `STAGING_ADMIN_PASSWORD`) | the admin account secrets are unset | `Staging journeys` in `staging-smoke.yml` passes them; the run sets `STAGING_REQUIRE_ADMIN_ACCOUNT=1` whenever `STAGING_ADMIN_EMAIL` is set, so the specs run once the owner adds the secrets (#3535) | skips with a reason (named in the job summary, with an every-journey-skipped warning) while the secrets are unset; fails once they are set. The test account holds only the `console-auditor` role (read-only: `app.barrels-admin.access`, `user.read.all`, `audit.entries.read`); never `console-staff` or `console-admin`, which carry write keys. The account is staging-only, holds an authenticator (privileged console members need MFA), and its secrets live only in the `staging-e2e` environment |
 | Staging: `a11y.spec.ts` for `admin` | the host redirects to Cloudflare Access and the journeys hold no service token for it | never (accepted exception: the other six maintained sites are checked) | skips; any other host behind Access fails |
@@ -405,6 +405,36 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
 | GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
 | API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
+
+**Skips and the release.** `scripts/ops/release-readiness.mjs` reads the
+`Staging journeys` log of the commit and says NOT READY when any journey skipped,
+whatever the reason, unless it is listed in
+`scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
+date that has not passed. A quarantine tag anywhere in
+`tests/staging` or `tests/kit` is NOT READY (`quarantine > <file>`) and cannot
+be accepted, because the excluded journeys cannot be named. Only runs that leave
+quarantined tests out list them (CI and the local target): a hand run against
+staging runs them. A log whose listed skips do not match the
+reporter's `journey counts` line is NOT READY, as is a run made before the
+reporter printed that line. A deleted spec is not a skip: nothing here reports
+it, so removing a journey is for review to catch. The list is read at the judged
+commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
+most 120 days ahead. It names every skipped journey, and the job summary
+labels each missing-account skip as accepted or not. Adding or extending an entry
+is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
+journeys, which skip when their sign-in secrets are not set, and the Printix
+rehearsal, which is run by hand.
+
+**Parked products warn (#1634).** The staging journeys of the specs in
+`scripts/ops/parked-journeys.json` run on every smoke but do not stop a release.
+When they are all that failed, `safe-list-reporter.ts` passes the run and names
+each one "warning, parked product" in the log and the job summary, and
+`release-readiness.mjs` lists them as `WARN`. Only the parked products listed
+here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
+Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
+or any other name parks nothing. Each entry names an issue and a review date.
+Any run-level error still fails the run, and skips are judged as above. The
+local target parks nothing. Adding an entry is owner-merge.
 
 ## Current gaps and follow-up
 

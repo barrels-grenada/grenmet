@@ -11,6 +11,7 @@ import {
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { env } from "@/lib/env";
+import { PREVIEW_NOTICE } from "@/lib/preview";
 
 const notoSans = Noto_Sans({
   subsets: ["latin"],
@@ -63,6 +64,9 @@ export default function RootLayout({
         <PublicEnvScript />
         <PostHogProvider app="signal" privacyHref="/privacy">
           <SkipLink />
+          <p className="bg-signal-gold text-signal-ink px-4 py-2 text-center text-sm font-semibold sm:px-8">
+            {PREVIEW_NOTICE}
+          </p>
           <SiteHeader />
           <main className="outline-none" id={MAIN_CONTENT_ID} tabIndex={-1}>
             {children}

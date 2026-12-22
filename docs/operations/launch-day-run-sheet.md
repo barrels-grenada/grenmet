@@ -71,8 +71,10 @@ A missed public warning is a P1 for the client (see severity levels in the
 ## Rolling back
 
 Follow [rollback by digest](release-runbook.md#rollback--redeploy): dispatch **Deploy**
-for production with the last good release's `production-sha-<commit>` tag and its
-digest list. This does not undo database migrations; the current CMS migrations are
+from the last good release's tag (`vX.Y.Z`) for production, with `image_tag=sha-<commit>`
+(the full commit of that tag) and its digest list. To find the commit of a tag: `git fetch
+--tags`, then `git rev-parse vX.Y.Z^{commit}`. This does not undo database migrations; the
+current CMS migrations are
 additive and the old image runs against them
 ([CMS migrations table](release-runbook.md#cms-migrations-payload-database-gmscms)).
 If data is wrong, stop and ask the owner before any restore. Do not roll back to an

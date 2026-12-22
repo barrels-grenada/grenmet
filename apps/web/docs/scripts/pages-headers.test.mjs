@@ -40,7 +40,7 @@ test("the policy lets the browser reach the feedback API", () => {
   assert.match(policy, STAGING_CONNECT);
 });
 
-test("the Sentry DSN adds report-uri, the reporting endpoint and the ingest origin", () => {
+test("a Sentry DSN adds the ingest origin and no report address (#2348)", () => {
   const reporting = contentSecurityPolicyHeaders({
     app: "docs",
     dsn: DSN,
@@ -53,13 +53,9 @@ test("the Sentry DSN adds report-uri, the reporting endpoint and the ingest orig
     line.startsWith("  Content-Security-Policy-Report-Only:")
   );
   assert.equal(policyLines.length, 1);
-  assert.match(policyLines[0] ?? "", REPORT_URI_PATTERN);
+  assert.doesNotMatch(policyLines[0] ?? "", REPORT_URI_PATTERN);
   assert.match(policyLines[0] ?? "", CONNECT_SENTRY_PATTERN);
-  assert.ok(
-    lines.some((line) =>
-      line.startsWith("  Reporting-Endpoints: csp-endpoint=")
-    )
-  );
+  assert.ok(!lines.some((line) => line.includes("Reporting-Endpoints")));
   assert.ok(lines.includes("  X-Frame-Options: DENY"));
 });
 

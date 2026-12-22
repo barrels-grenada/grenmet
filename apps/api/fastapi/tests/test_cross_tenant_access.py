@@ -1054,7 +1054,7 @@ async def profile_photo(w: World) -> Params:
     person = await w.db.get(User, w.a.person.id)
     assert person is not None
     await make_employee(w.db, user=person, department_id=home.id)
-    role, _ = await make_role_with_permission(w.db, "hr.employment.manage")
+    role, _ = await make_role_with_permission(w.db, "hr.profile_photo.remove")
     for tenant, department in ((w.a, home), (w.b, elsewhere)):
         owner = await w.db.get(User, tenant.owner.id)
         assert owner is not None

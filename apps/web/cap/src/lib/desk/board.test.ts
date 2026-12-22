@@ -36,7 +36,10 @@ describe("endedAlerts", () => {
 describe("boardSections", () => {
   it("builds one section per stage, keyed by its first state", () => {
     const draft = deskAlert({ id: "d" });
-    const sections = boardSections([[[draft]], [[]], [[]], [[]], [[], []]]);
+    const sections = boardSections(
+      [[[draft]], [[]], [[]], [[]], [[], []]],
+      NOW
+    );
     expect(sections.map((s) => s.state)).toEqual([
       "DRAFT",
       "SUBMITTED",
@@ -50,8 +53,183 @@ describe("boardSections", () => {
   });
 
   it("keeps an empty stage with its empty message", () => {
-    const sections = boardSections([]);
+    const sections = boardSections([], NOW);
     expect(sections[0]).toMatchObject({ alerts: [], empty: "No drafts." });
+  });
+});
+
+const NOW_ISO = "2026-12-22T12:00:00Z";
+const NOW = Date.parse(NOW_ISO);
+
+/** A published Cancel message: no information block, one reference. */
+function cancelOf(identifier: string, id = "id-cancel") {
+  return deskAlert({
+    id,
+    identifier: "cancel-of-",
+    info: [],
+    lifecycle_state: "PUBLISHED",
+    msg_type: "Cancel",
+    references: [
+      { identifier, sender: "meteorology@gaa.gd", sent: NOW_ISO },
+    ] as never,
+    sent: "2026-12-21T14:00:00Z",
+  });
+}
+
+describe("Cancel messages on the board", () => {
+  const cancelled = deskAlert({
+    id: "id-warning",
+    identifier: "gms-rain",
+    lifecycle_state: "CANCELLED",
+  });
+
+  it("are never in effect, and the warning they cancel says when and links to them", () => {
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[cancelOf("gms-rain")]], [[], [cancelled]]],
+      NOW
+    );
+    expect(sections[3]?.alerts).toEqual([]);
+    expect(sections[4]?.alerts).toEqual([cancelled]);
+    expect(sections[4]?.marks?.["id-warning"]).toEqual({
+      cancelled: { at: "2026-12-21T14:00:00Z", messageId: "id-cancel" },
+    });
+  });
+
+  it("go under Ended, marked as such, when no ended warning matches", () => {
+    const orphan = cancelOf("not-here");
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[orphan]], [[], []]],
+      NOW
+    );
+    expect(sections[3]?.alerts).toEqual([]);
+    expect(sections[4]?.alerts).toEqual([orphan]);
+    expect(sections[4]?.marks?.["id-cancel"]).toEqual({ loneCancel: true });
+  });
+});
+
+describe("alerts awaiting review that are older than the lists", () => {
+  const ended = deskAlert({
+    expired_at: "2026-10-01T00:00:00Z",
+    id: "id-old",
+    identifier: "gms-old",
+    lifecycle_state: "CANCELLED",
+    review_pending: true,
+  });
+  const cancel = { ...cancelOf("gms-old"), review_pending: true };
+
+  it("have a card outside the cap, once each", () => {
+    const newest = Array.from({ length: ENDED_LIMIT }, (_, n) =>
+      deskAlert({
+        expired_at: "2026-12-20T00:00:00Z",
+        id: `id-${n}`,
+        identifier: `gms-${n}`,
+        lifecycle_state: "EXPIRED",
+      })
+    );
+    for (const published of [[], [cancel]]) {
+      const section = boardSections(
+        [[[]], [[]], [[]], [published], [newest, []]],
+        NOW,
+        undefined,
+        [cancel, ended]
+      )[4];
+      expect(section?.alerts.map((a) => a.id)).toEqual([
+        ...newest.map((a) => a.id),
+        "id-cancel",
+        "id-old",
+      ]);
+      expect(section?.marks?.["id-cancel"]).toEqual({ awaitingReview: true });
+    }
+  });
+
+  it("leave the other stages alone", () => {
+    const draft = deskAlert({ id: "id-draft", review_pending: true });
+    const sections = boardSections([], NOW, undefined, [draft]);
+    expect(sections.flatMap((s) => s.alerts)).toEqual([]);
+  });
+});
+
+describe("an older API that ignores exclude_cancel", () => {
+  it("never lets a full page of Cancel messages read as none in force", () => {
+    const data = [cancelOf("a", "id-a"), cancelOf("b", "id-b")];
+    const sections = boardSections([[[]], [[]], [[]], [data], [[], []]], NOW, {
+      count: 2,
+      data,
+      size: 2,
+    });
+    expect(sections[3]?.alerts).toEqual([]);
+    expect(sections[3]?.empty).toBe(
+      "Not every published alert could be loaded."
+    );
+  });
+});
+
+describe("unpublished warnings past their end time", () => {
+  const past = deskAlert({
+    id: "id-past",
+    info: [deskInfo({ expires: "2026-12-21T12:00:00Z" })],
+  });
+  const current = deskAlert({
+    id: "id-current",
+    info: [deskInfo({ expires: "2026-12-23T12:00:00Z" })],
+  });
+  const open = deskAlert({
+    id: "id-open",
+    info: [deskInfo({ expires: null })],
+  });
+
+  it("are marked and sorted last in drafts, submitted and approved", () => {
+    const sections = boardSections(
+      [[[past, current, open]], [[past]], [[past]], [[]], [[], []]],
+      NOW
+    );
+    expect(sections[0]?.alerts.map((a) => a.id)).toEqual([
+      "id-current",
+      "id-open",
+      "id-past",
+    ]);
+    for (const index of [0, 1, 2]) {
+      expect(sections[index]?.marks?.["id-past"]).toEqual({ expired: true });
+    }
+    expect(sections[0]?.marks?.["id-current"]).toBeUndefined();
+  });
+});
+
+describe("delivery job chip", () => {
+  const job = (status: string, at: string, extra = {}) => ({
+    created_at: at,
+    kind: "publish.email",
+    status,
+    updated_at: at,
+    ...extra,
+  });
+
+  it("says since when, which channel failed last, and links to that alert", () => {
+    const [chip] = channelChips(
+      {
+        job_events: [
+          job("SUCCEEDED", "2026-12-01T09:00:00"),
+          job("FAILED", "2026-12-21T14:00:00", { alert_id: "abc" }),
+          job("FAILED", "2026-12-20T14:00:00", { kind: "publish.push" }),
+        ],
+      },
+      NOW
+    );
+    expect(chip).toEqual({
+      href: "/desk/alerts/abc",
+      label:
+        "Delivery jobs: 2 of the last 3 failed, jobs since 1 Dec 2026. Newest failure: Email, 21 Dec 2026, 10:00 AST",
+      tone: "bad",
+    });
+  });
+
+  it("is not coloured as a present problem after seven days", () => {
+    const [chip] = channelChips(
+      { job_events: [job("FAILED", "2026-12-14T12:00:00")] },
+      NOW
+    );
+    expect(chip?.tone).toBe("neutral");
+    expect(chip?.href).toBe("/desk/integrations");
   });
 });
 
@@ -78,26 +256,35 @@ describe("cardSeverity", () => {
 
 describe("channelChips", () => {
   it("reports webhook status and failed jobs in words", () => {
-    const chips = channelChips({
-      job_events: [{ status: "FAILED" }, { status: "SUCCEEDED" }],
-      webhooks: [
-        { name: "Radio", status: "ACTIVE" },
-        { name: "Old", status: "INACTIVE" },
-        { name: "Broken", status: "FAILED" },
-      ],
-    });
+    const chips = channelChips(
+      {
+        job_events: [{ status: "FAILED" }, { status: "SUCCEEDED" }],
+        webhooks: [
+          { name: "Radio", status: "ACTIVE" },
+          { name: "Old", status: "INACTIVE" },
+          { name: "Broken", status: "FAILED" },
+        ],
+      },
+      NOW
+    );
     expect(chips).toEqual([
       { label: "Webhook Radio: enabled", tone: "ok" },
       { label: "Webhook Old: disabled", tone: "neutral" },
       { label: "Webhook Broken: failed", tone: "bad" },
-      { label: "Delivery jobs: 1 of the last 2 failed", tone: "bad" },
+      {
+        href: "/desk/integrations",
+        label: "Delivery jobs: 1 of the last 2 failed",
+        tone: "bad",
+      },
     ]);
   });
 
   it("says nothing failed only when jobs exist, and is empty with no data", () => {
-    expect(channelChips({ job_events: [{ status: "SUCCEEDED" }] })).toEqual([
+    expect(
+      channelChips({ job_events: [{ status: "SUCCEEDED" }] }, NOW)
+    ).toEqual([
       { label: "Delivery jobs: none of the last 1 failed", tone: "ok" },
     ]);
-    expect(channelChips({})).toEqual([]);
+    expect(channelChips({}, NOW)).toEqual([]);
   });
 });

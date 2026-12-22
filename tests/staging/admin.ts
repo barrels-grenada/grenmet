@@ -49,5 +49,3 @@ export function requireAdminTestAccount(
   );
   return adminAccount !== undefined;
 }
-
-export const ADMIN_ERROR_BOUNDARY = /something went wrong/iu;

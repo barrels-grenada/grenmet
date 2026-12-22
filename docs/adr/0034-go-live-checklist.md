@@ -1,5 +1,10 @@
 # ADR-0034: A simple go-live checklist
 
+> **Note, 22 December 2026:** "Nothing on Barrels is live today" under Context
+> described 20 October 2026. Production now runs
+> ([v1.28.1](../releases/v1.28.1.md)). The two checks and the rules below are
+> unchanged.
+
 ## Status
 
 Accepted (owner decision, 2026-10-20).

@@ -47,7 +47,7 @@ Where a secret lives, by place:
 
 | Class | Names | Stored in | Read by | What users see when it changes |
 | --- | --- | --- | --- | --- |
-| API signing key | `SECRET_KEY` | GitHub environment secret | API, worker | Short-lived access tokens stop verifying. Subscription-confirm links, bookings manage links and pending booking email codes stop working. Events QR tickets stop scanning (typed codes still work). The browser CSRF token changes. Printed janitorial QR labels stop working. See section 1 |
+| API signing key | `SECRET_KEY` | GitHub environment secret | API, worker | Short-lived access tokens stop verifying. Subscription-confirm links, bookings manage links and pending booking email codes stop working. Events QR tickets stop scanning (typed codes still work). The browser CSRF token changes. Printed janitorial QR labels stop working. The neutral page addresses shown for some Events members change; their saved addresses still open. See section 1 |
 | Database passwords | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` (`CMS`, `EREGISTER`, `JANITORIAL`, `TRANSPORT`, `WXPRODUCTS`, `WXWATCH`) | GitHub environment secret; the role password inside PostgreSQL | API, worker, prestart, CMS, weather | Wrong pair: the service cannot log in to the database, readiness fails, the site errors |
 | Object storage, application | `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (with `STORAGE_BUCKET`, `STORAGE_ENDPOINT_URL`) | GitHub environment secret; DigitalOcean Spaces access key | API, worker | Uploads and downloads fail (HTTP 403 on the bucket) until the new key is deployed |
 | Object storage, backup write | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY` | `production-backup` environment (and `staging`/`production` where the deploy reads them) | `backup-database.yml`, `backup-freshness.yml`, `deploy-weather.yml`, backup scripts | Nightly backup upload fails and the freshness alert fires |
@@ -512,37 +512,87 @@ each old `.age` file stays readable only with the private key it was made for. S
 
 Steps (owner, on an offline machine for 1 and 5):
 
-1. Make a new age key pair with the age tools (`age-keygen`); store the private key in two
-   offline places; copy only the public line (starts `age1`).
+1. Make a new age key pair: `age-keygen -o <new key file on the offline medium>`. It prints
+   only the public line (starts `age1`); without `-o` it prints the private key on the
+   screen. Store the private key in two offline places; copy only the public line.
 2. In a pull request, **add** the new public line to `infra/backups/age-recipients.txt`
    (age encrypts to every line, so new backups are readable by both keys); for a routine
    rotation keep the old line for now. **This file is owner-merge only**: the hook
    `.claude/hooks/block-dangerous-git.mjs` lists `infra/backups/` as owner-only, so an
    agent cannot merge the change; the owner does. The repository is public: only a public
-   recipient goes in.
-3. After the merge, the next nightly backup (`backup-database.yml`, 02:00 UTC with a
-   14:00 fallback) uses both lines. Run it by hand if you do not want to wait. The same
-   recipients file is used by the core, file and weather archives
-   (`scripts/production/backup-core.py`, `backup-files.py`, `weather-backup.py`;
-   `docs/infrastructure.md`, retention table), so they change at the same time.
-4. Verify with the **new** private key, as in `restore-drill.md`: download the newest
-   `.age` object and decrypt it (`age -d -i <new key file> -o app_prod.dump
-   <object>.age`), then restore it by the instructions on that page. The scheduled drill
-   only checks the age header, not that a key opens it, so this manual step is the real
-   proof. Put the decrypted dump and the key file outside the repository, on an encrypted
-   disk, never in a synced folder, and delete both when done (`restore-drill.md` says the
-   same).
+   recipient goes in. The same pull request also changes the public line in
+   `scripts/production/backup-encryption.test.mjs`, and its description needs the
+   `Security review:` line. That test demands exactly the lines of the file: in this step it
+   must hold both, in the same order (`[PUBLIC_RECIPIENT, "<new public line>"]`).
+3. Once the line is on `main`, the next nightly backup (`backup-database.yml`, 02:00 UTC
+   with a 14:00 fallback) uses both lines. Run it by hand if you do not want to wait. The
+   other backups get the line later: see "When each backup gets the new line" below.
+4. Verify with the **new** private key: do the
+   [monthly manual decrypt test](restore-drill.md#encrypted-backups) on a backup made
+   after step 3. The key file stays on its offline medium, and no file is written. The
+   scheduled drill only checks the age header, not that a key opens it, so
+   this manual step is the real proof.
 5. **Routine rotation:** after 30 days, when no live backup is encrypted only to the old
-   key, remove the old line in a second pull request (owner-merge) and retire the old
-   private key per your offline policy.
-   **After a leak of the old private key:** do not wait. As soon as step 4 works with the
-   new key, remove the old line in a pull request the owner merges at once, so no new
-   backup is readable with the leaked key. Backups already made to it stay readable by
-   whoever holds that key and a copy of the object; rotation cannot fix that.
+   key, remove the old line in a second pull request (owner-merge; the test then holds only
+   the new line, and the description needs the `Security review:` line again) and retire the
+   old private key per your offline policy. After a leak, follow the list below instead.
 
-**Go back:** remove the new line (backups then use the old key again). Never remove the
-old line before step 4 succeeds with the new key, and never delete the old private key
-until you have decided the old backups can go.
+**Go back:** remove the new line (backups then use the old key again), but never after a
+leak: then correct the new line. Except after a leak, never remove the old line before
+step 4 succeeds with the new key. Never delete the old private key until you have decided
+the old backups can go.
+
+### After a leak of the backup key
+
+Also when the key was only shown or pasted by mistake. Do not wait, and do not keep both
+lines:
+
+1. Make the new pair as in step 1 above and try it on a word, with exactly the line that
+   goes into the pull request:
+   `echo test | age -r <new public line> | age -d -i <new key file>` prints `test`.
+2. **Replace** the old line in a pull request into `dev`, which the owner merges at once.
+   The same pull request also changes the public line in
+   `scripts/production/backup-encryption.test.mjs` (`PUBLIC_RECIPIENT`), and its description
+   needs the `Security review:` line. The repository is public: the branch, the commits and
+   the pull request say only "rotate the backup key", never why.
+3. **Get the new line on `main`.** The nightly backup runs from `main` and reads the file
+   there, so until then every new backup is still made for the leaked key. `main` takes only
+   what staging ran. The fast way is a hotfix: a release that the owner calls at any time,
+   with the same checks
+   ([release runbook](release-runbook.md#daily-release-approval-and-the-sunday-snapshot),
+   point 4). The owner starts the cut to staging with
+   `gh workflow run promote-staging.yml --ref main`, and merges `staging` into `main` when
+   staging is green (section 3 there; somebody must open that pull request). That is enough
+   for the nightly backup. The command does nothing when the automation is off, on hold or
+   stopped by a red smoke: [staging promotion](staging-promotion-automation.md#operating-it).
+   Publish the release as well: the other backups need it. Leave the nightly backup on
+   meanwhile: a backup for the leaked key is better than none.
+4. Look at
+   [the file on `main`](https://github.com/barrels-grenada/grenmet/blob/main/infra/backups/age-recipients.txt):
+   the new line must be the only one that starts with `age1`. Only then start a backup:
+   `gh workflow run backup-database.yml --ref main`.
+5. Test that new backup with the new key, as in step 4 above. An older one opens only with
+   the old key, so `FAILED` with the new key does not mean that the older backups are lost.
+   If the new key fails on the new backup, correct the new line in the same way and test
+   again. Never bring the old line back.
+6. Backups already made for the leaked key stay readable by whoever holds that key and a
+   copy of the object; rotation cannot fix that. Limit who can reach them, or delete them
+   sooner than after 30 days.
+
+### When each backup gets the new line
+
+Every backup reads the file in the checkout that it runs from:
+
+| Backup | It uses the new line |
+| --- | --- |
+| Nightly database backup (`backup-database.yml`) | As soon as the line is on `main`; it needs no release |
+| Weather archives before a weather deploy (`weather-backup.py`) | From the first weather deploy of a release that has the line |
+| Timers on a machine: files, Sutron, CMS media and weather (`grenmet-files-backup@`, `grenmet-weather-backup`) | When the checkout `/opt/grenmet` on that machine is at such a release. No workflow updates the file there: the operator does it by hand |
+| `monitoring-maintenance.yml`, and backups started by hand (`core.sh backup`) | When `MONITORING_REVISION`, or the checkout they are started from, has the line |
+
+Check it on each machine that has such a timer:
+`grep '^age1' /opt/grenmet/infra/backups/age-recipients.txt`. After a leak it prints only the
+new line.
 
 The separate point-in-time-recovery backup uses a different key type (`WALG_PGP_KEY`,
 public half on the host, private half offline) and is not yet enabled for production

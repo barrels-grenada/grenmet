@@ -558,3 +558,53 @@ async def test_a_warning_from_the_real_builder_is_written_unchanged(
         sent=alert.sent,
     )
     assert (configured / result["key"]).read_bytes() == document.encode("utf-8")
+
+
+async def test_a_configured_cancel_is_written_end_to_end(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    original, _snapshot = await publish_new(db_async, user)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=original.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, original.identifier)
+    job = await db_async.scalar(
+        select(CapJobEvent).where(
+            CapJobEvent.alert_id == cancel.id, CapJobEvent.kind == KIND
+        )
+    )
+    assert job is not None
+    stored = await db_async.get(CapSnapshot, job.snapshot_id)
+    assert stored is not None
+    await _run(db_async, job)
+    assert job.status == CapJobStatus.SUCCEEDED
+    files = _files(configured)
+    assert len(files) == 1
+    assert files[0].name.startswith("cancel_")
+    assert files[0].read_bytes() == stored.xml.encode("utf-8")
+
+
+@pytest.mark.parametrize("field", ["msg_type", "sent"])
+async def test_job_fails_for_good_when_msgtype_or_sent_changed_after_queueing(
+    db_async: AsyncSession, configured: Path, field: str
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    if field == "msg_type":
+        alert.msg_type = CapMessageType.UPDATE
+    else:
+        alert.sent = alert.sent + timedelta(minutes=1)
+    db_async.add(alert)
+    await db_async.commit()
+    with pytest.raises(PublishError) as raised:
+        await _handler(db_async, job)
+    assert raised.value.details["error"] == "XmlMismatch"
+    assert raised.value.details["field"] == (
+        "msgType" if field == "msg_type" else "sent"
+    )
+    assert raised.value.details["permanent"] is True
+    assert _files(configured) == []

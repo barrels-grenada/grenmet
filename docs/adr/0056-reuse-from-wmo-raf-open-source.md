@@ -148,6 +148,7 @@ not by the one-message MQTT format. No MQTT client and no new dependency are nee
 - **Open decision (policy, for the service):** alerts imported from another sender
   (`import_source` set) are left out. Publishing another sender's warning under the
   GMS topic is a choice for GMS; until it is made the answer is no.
+- Known limit, order of hand-off (to be settled before the two settings are switched on): the dispatcher never skips an Update (#4250), so if an Update's hand-off is still being retried when that Update is cancelled, the Cancel can be written first and the Update after it. Skipping the late Update would not be enough: receivers may still hold the warning it replaced, because the Cancel the service makes lists only the message it cancels in its `references` (a single reference) and an Update issued at the desk lists only the message it replaces. The next slice has to hold a Cancel or Update while a message it refers to still has an unfinished hand-off job, with a time limit so a Cancel is never blocked for good, and to decide whether an Update or Cancel should list the whole chain.
 - Not settled by the documentation: how wis2box treats an Update or a Cancel (each
   message is written as its own file), and the folder layout of a CAP dataset.
 

@@ -13,6 +13,7 @@ from src.hr import organisations
 from src.hr.constants import (
     ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED,
     ERROR_LEAVE_REQUEST_NOT_DRAFT,
+    ERROR_LEAVE_REQUEST_NOT_SUBMITTED,
 )
 from src.hr.dependencies import get_leave_request_or_404
 from src.hr.exceptions import (
@@ -624,6 +625,14 @@ async def action_leave_request(
     await ledger.lock_employee(session, leave_request.user_id)
     # Re-read under the lock: a concurrent action may have resolved the request.
     await session.refresh(leave_request, attribute_names=["status"])
+    if leave_request.status in EDITABLE_STATUSES:
+        # Its author has not sent it, and sending it is what starts its workflow.
+        raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_SUBMITTED)
+    if (
+        payload.status == RequestStatus.APPROVED
+        and leave_request.user_id == current_user.id
+    ):
+        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
     if (
         leave_request.status == RequestStatus.CANCELLED
         and payload.status == RequestStatus.CANCELLED

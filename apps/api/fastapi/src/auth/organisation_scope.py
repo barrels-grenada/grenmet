@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
 from src.staff.models import Department, EmploymentRecord, Organisation
+from src.utils.timezones import local_today
 
 DEPARTMENT_NOT_FOUND = "Department not found"
 
@@ -105,6 +106,7 @@ async def resolve_organisation(
 # that let staff see their department's roster, calendar and workflow items, and the
 # keys that let staff file into their own department (calendar entry, status report).
 # Every other key at SELF means the holder's own records only (as in training).
+# It widens only while the person's employment is live: ACTIVE and not past its last day.
 SELF_WIDENS_TO_DEPARTMENT_KEYS = frozenset(
     {
         "roster.view",
@@ -179,6 +181,9 @@ async def permitted_departments(
         elif (
             assignment.scope == RoleAssignmentScope.SELF
             and employment
+            # The staff role outlives employment for the person's own records (#2361);
+            # the department is theirs only while they work there.
+            and employment.is_live(local_today())
             and key.lower() in SELF_WIDENS_TO_DEPARTMENT_KEYS
         ):
             permitted.add(employment.department_id)

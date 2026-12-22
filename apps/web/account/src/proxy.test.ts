@@ -65,6 +65,14 @@ describe("proxy", () => {
     }
   });
 
+  it("knows a router fetch from Sec-Fetch-Dest, all that Next leaves a proxy (#2348)", () => {
+    const response = proxy(
+      request("/signin", undefined, { "sec-fetch-dest": "empty" })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
   it("lets a request with the account session cookie through", () => {
     expect(proxy(request("/", "account_session=abc")).status).toBe(200);
   });

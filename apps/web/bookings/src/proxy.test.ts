@@ -249,6 +249,8 @@ describe("proxy: sign-in is never a client fetch (#2348)", () => {
   it("answers a client fetch of sign-in with a plain page so Next loads it in full", async () => {
     for (const [path, headers] of [
       ["/signin?returnTo=%2Fstudio%2Fsignup", { rsc: "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/signin", { "sec-fetch-dest": "empty" }],
       ["/auth/start?returnTo=%2Fstudio%2Fsignup&_rsc=abc12", {}],
       [
         "/auth/start?returnTo=%2Fstudio",

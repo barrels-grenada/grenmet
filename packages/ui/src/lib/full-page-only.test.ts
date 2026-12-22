@@ -14,10 +14,25 @@ describe("isClientFetch", () => {
     ).toBe(true);
   });
 
-  it("is false for a browser navigation", () => {
+  it("is true for a script's fetch, which is all a proxy can see", () => {
     expect(
-      isClientFetch({ headers: new Headers(), url: "https://x.test/me" })
-    ).toBe(false);
+      isClientFetch({
+        headers: new Headers({ "sec-fetch-dest": "empty" }),
+        url: "https://x.test/me",
+      })
+    ).toBe(true);
+  });
+
+  it("is false for a browser navigation", () => {
+    const cases: HeadersInit[] = [{}, { "sec-fetch-dest": "document" }];
+    for (const headers of cases) {
+      expect(
+        isClientFetch({
+          headers: new Headers(headers),
+          url: "https://x.test/me",
+        })
+      ).toBe(false);
+    }
   });
 });
 

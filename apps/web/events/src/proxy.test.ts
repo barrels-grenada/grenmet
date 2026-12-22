@@ -96,6 +96,8 @@ describe("proxy: event pages", () => {
       ["/sign-in?returnTo=%2Fme", { RSC: "1" }],
       ["/sign-in?returnTo=%2Fme&_rsc=abc", {}],
       ["/auth/start?returnTo=%2Fme", { RSC: "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/sign-in", { "sec-fetch-dest": "empty" }],
     ] as const) {
       const response = await proxy(request(address, headers));
       expect(response.status, address).toBe(200);

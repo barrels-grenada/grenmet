@@ -268,6 +268,8 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
     for (const [path, headers] of [
       ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
       ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/cap/areas", { "sec-fetch-dest": "empty" }],
     ] as const) {
       const response = clientFetch(path, headers);
       expect(response.status).toBe(200);

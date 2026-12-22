@@ -79,6 +79,12 @@ describe("proxy", () => {
         "text/plain"
       );
     }
+    // All that Next leaves a proxy of a router fetch.
+    const stripped = call("/signin", undefined, false, {
+      "sec-fetch-dest": "empty",
+    });
+    expect(stripped.status).toBe(200);
+    expect(stripped.headers.get("location")).toBeNull();
     const prefetch = call("/signin?_rsc=abc");
     expect(prefetch.status).toBe(200);
     expect(prefetch.headers.get("location")).toBeNull();

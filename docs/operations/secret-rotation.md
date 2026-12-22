@@ -410,7 +410,7 @@ Use a separate key and certificate for staging.
    first, and redeploy. A changed PEM value needs the api and worker containers
    recreated, which a deploy does (`cap-signing-key.md`).
 4. Keep the **old** key and certificate (PEM files on an encrypted disk, outside the
-   repository, or the password manager) until step 5 passes in production, then delete
+   repository, or the password manager) until a signed test alert is checked on production the same way as step 5 (step 5 is written for staging; no separate production check is documented, so use an Exercise alert there if the CAP desk allows it, and treat that as not verified), then delete
    them and the new local key file as well; the GitHub secret now holds the key.
 5. Verify on staging: publish a test alert in an Exercise and check the feed is signed
    (no "publishing unsigned" warning in the API log). The signature is verified right
@@ -420,7 +420,7 @@ Use a separate key and certificate for staging.
 and redeploy. Put a calendar entry 30 days before the certificate's end date.
 
 **If the key leaked** (ADR-0089, "Compromise"; this is a security incident, `docs/security.md`):
-switch the key at once (steps 1 and 3, no waiting for the overlap), make sure the api and
+switch the key at once (steps 1, 2 and 3: publish the new certificate and fingerprint at once, or receivers that pin certificates will reject genuine warnings; no waiting for the overlap), make sure the api and
 worker are recreated so the new key is live, **record an audit entry**, and only then tell
 every verifying party directly (partners, aggregators, the WMO register contact) that the
 old certificate is revoked and from when. A leaked key can sign false warnings. Do not keep
@@ -610,6 +610,7 @@ These could not be confirmed from the repository. Do not guess; check on staging
 - **Production point-in-time-recovery key pair** (`WALG_PGP_KEY`) is documented as a plan;
   production does not use it yet.
 - **`CF_ACCESS_GMSDASH_CLIENT_*` readers and the Scan-device effect of rotating `EVENTS_SCAN_SIGNING_KEY`.** Named in workflows and `docs/env.md`, not traced further.
+- **A production check for the CAP key rotation.** Section 10 step 5 is a staging check; no production signed-alert check is documented.
 - **Which runner host, user and path** hold `runtime/.env.local`. The file is rebuilt on
   every deploy, so you never edit it; its location was not looked up.
 

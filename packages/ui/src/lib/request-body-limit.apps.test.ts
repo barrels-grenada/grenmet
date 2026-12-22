@@ -21,24 +21,28 @@ const CONSTANT_OVERRIDES: Record<string, { constant: string; module: string }> =
 /** Removes // and block comments outside strings, then trailing commas. */
 function stripJsonc(source: string): string {
   let out = "";
-  let inString = false;
+  // The quote that opened the current string (", ' or `), or "" outside one.
+  let quote = "";
   for (let i = 0; i < source.length; i += 1) {
     const char = source.charAt(i);
     const next = source.charAt(i + 1);
-    if (inString) {
+    if (quote) {
       out += char;
       if (char === "\\") {
         out += next;
         i += 1;
-      } else if (char === '"') inString = false;
-    } else if (char === '"') {
-      inString = true;
+      } else if (char === quote) quote = "";
+    } else if (char === '"' || char === "'" || char === "`") {
+      quote = char;
       out += char;
     } else if (char === "/" && next === "/") {
       while (i < source.length && source.charAt(i) !== "\n") i += 1;
       out += "\n";
     } else if (char === "/" && next === "*") {
-      i = source.indexOf("*/", i + 2) + 1;
+      const end = source.indexOf("*/", i + 2);
+      // An unclosed block comment runs to the end of the file.
+      if (end === -1) break;
+      i = end + 1;
     } else out += char;
   }
   return out.replace(/,(\s*[}\]])/gu, "$1");

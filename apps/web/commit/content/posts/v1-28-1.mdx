@@ -13,7 +13,7 @@ highlights:
   - "The station register sends only accepted readings to WIS2 and refuses impossible observation dates."
 ---
 
-Version 1.28.1 carries the work merged after v1.28.0: about 362 commits in 123
+Version 1.28.1 carries the work merged after v1.28.0: about 364 commits in 124
 merges. It includes two database migrations; both are additive and neither
 removes data. The focus was the warning desk acceptance cycle on staging.
 
@@ -72,6 +72,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Took a deployed app's own address only from the host it was routed to, and passed the API only the platform's visitor address from apps on Workers. #4629 #4619</Entry>
 <Entry app="api">Gave the background worker container only the settings its code reads, with a test that checks each container's list. #4605</Entry>
 <Entry app="api">Made the restore drill refuse an unencrypted recent backup and stop before downloading an oversized set, and added tests for four gaps in the daily backup alert. #4600 #4604</Entry>
+<Entry app="api">Updated the editorial CMS to Payload 3.97.0, an upstream security release. #4640</Entry>
 </Improved>
 
 <Fixed>

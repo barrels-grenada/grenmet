@@ -279,7 +279,7 @@ assert "no Alembic version table" in drill.check_database(**(args | {"version_ta
 // A fake `docker` on PATH lets the real drill script run end to end. It records every
 // command line (and the value of every `-e NAME` pass-through) and answers from env.
 const FAKE_DOCKER = `#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 args = sys.argv[1:]
 log = os.environ["FAKE_LOG"]
 def record(kind, value):
@@ -304,6 +304,7 @@ elif head == "run":
     print("apiid")
 elif head == "exec" and "pg_restore" in args:
     sys.stdin.buffer.read()
+    time.sleep(float(os.environ.get("FAKE_SLOW_RESTORE", "0")))
 elif head == "exec" and "psql" in args:
     sql = args[-1]
     if "is_superuser" in sql:
@@ -314,7 +315,7 @@ elif head == "exec" and "psql" in args:
     elif "pg_stat_user_tables" in sql:
         print("public.staff|5")
     elif "version_num" in sql:
-        print("h1")
+        print(os.environ.get("FAKE_REVISION", "h1"))
 elif head == "inspect":
     print("false" if os.environ.get("FAKE_EXITED") else "true")
 elif head == "exec" and "curl" in args:
@@ -332,7 +333,9 @@ elif head == "exec" and "DRILL_TOKEN" in args:
 `;
 
 // A fake `aws` on PATH serves the same folder as a bucket, so the real command lines
-// run. FAKE_SIZES maps part of a key to the size the bucket reports for it.
+// run. FAKE_SIZES maps part of a key to the size the bucket reports for it, FAKE_CHANGED
+// names an object that is uploaded again just before it is downloaded, and FAKE_WAIT a
+// command that hangs.
 const FAKE_AWS = `#!/usr/bin/env python3
 import json, os, shutil, sys, time
 from pathlib import Path
@@ -342,6 +345,8 @@ with open(os.environ["FAKE_AWS_LOG"], "a") as out:
     out.write(json.dumps(args) + "\\n")
 def option(name):
     return args[args.index(name) + 1] if name in args else None
+if args[1] == os.environ.get("FAKE_WAIT"):
+    time.sleep(10)
 if args[:2] == ["s3api", "list-objects-v2"]:
     keys = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
     keys = [k for k in keys if k.startswith(option("--prefix"))]
@@ -361,7 +366,10 @@ elif args[:2] == ["s3api", "head-object"]:
     sizes = json.loads(os.environ.get("FAKE_SIZES", "{}"))
     print(next((v for k, v in sizes.items() if k in option("--key")), path.stat().st_size))
 elif args[:2] == ["s3", "cp"]:
-    shutil.copyfile(root / args[2].removeprefix("s3://drill-bucket/"), args[3])
+    source = root / args[2].removeprefix("s3://drill-bucket/")
+    if os.environ.get("FAKE_CHANGED", "/") in source.name:
+        os.utime(source)
+    shutil.copyfile(source, args[3])
 else:
     sys.exit(2)
 `;
@@ -438,9 +446,19 @@ function writeCore(
   writeFileSync(join(core, "latest-success.json"), text);
 }
 
+const WITH_LIMITS = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
+drill = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(drill)
+vars(drill).update(json.loads(sys.argv[1]))
+sys.exit(drill.main(sys.argv[2:]))
+`;
+
 // Runs restore-drill.py against a fake bucket and fake docker; returns what it left.
 // `key: false` runs it as the scheduled job does, without the private key. `aws: true`
-// reads the bucket through the fake `aws` instead of --source-dir.
+// reads the bucket through the fake `aws` instead of --source-dir. `limits` replaces
+// constants of the script.
 function drillRun({
   flags = [],
   env = {},
@@ -449,6 +467,7 @@ function drillRun({
   populate = (root) => writeDay(root, 0),
   key = true,
   aws = false,
+  limits = null,
 } = {}) {
   const work = mkdtempSync(join(tmpdir(), "drill-test-"));
   try {
@@ -470,7 +489,9 @@ function drillRun({
     const run = spawnSync(
       "python3",
       [
-        "scripts/production/restore-drill.py",
+        ...(limits
+          ? ["-c", WITH_LIMITS, JSON.stringify(limits)]
+          : ["scripts/production/restore-drill.py"]),
         environment,
         "--heads",
         join(work, "heads.json"),
@@ -966,6 +987,86 @@ test("--pick oldest reads the upload time in the form either AWS CLI version pri
   }
 });
 
+test("--pick oldest refuses an unencrypted dump that changes before it is downloaded", () => {
+  const oldest = (env) =>
+    drillRun({
+      aws: true,
+      env,
+      flags: ["--pick", "oldest"],
+      populate: (root) =>
+        writeDay(root, daysSince("2026-12-12T16:08:05Z"), DATABASES, PLAIN),
+    });
+  const same = oldest({});
+  if (same.code !== 0) {
+    fail(same.stdout + same.stderr);
+  }
+  const changed = oldest({ FAKE_CHANGED: "eregister" });
+  if (changed.code === 0 || !changed.stdout.includes("not encrypted: ")) {
+    fail(changed.stdout + changed.stderr);
+  }
+  if (changed.argv.some((a) => a[0] === "run")) {
+    fail("nothing may be restored");
+  }
+});
+
+test("choosing and downloading the backup stops at a time limit", () => {
+  for (const [pick, waits] of [
+    ["newest", "list-objects-v2"],
+    ["oldest", "head-object"],
+    ["newest", "cp"],
+  ]) {
+    const started = Date.now();
+    const run = drillRun({
+      aws: true,
+      env: { FAKE_WAIT: waits },
+      flags: ["--pick", pick],
+      limits: { DOWNLOAD_SECONDS: 1 },
+    });
+    if (
+      run.code === 0 ||
+      !run.stdout.includes("Choosing and downloading the backup took longer") ||
+      run.argv.some((a) => a[0] === "run") ||
+      Date.now() - started > 9000
+    ) {
+      fail(run.stdout + run.stderr);
+    }
+  }
+  python("assert drill.DOWNLOAD_SECONDS == 15 * 60");
+});
+
+test("the time limit ends with the download", () => {
+  const run = drillRun({
+    aws: true,
+    limits: { DOWNLOAD_SECONDS: 5 },
+    env: { FAKE_SLOW_RESTORE: "2" },
+  });
+  if (run.code !== 0) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("a migration revision that is not a plain name fails the drill and is not shown", () => {
+  for (const revision of ["h1 | **PASSED**", "<b>h1</b>", "h1`"]) {
+    for (const pick of ["newest", "oldest"]) {
+      const run = drillRun({
+        env: { FAKE_REVISION: revision },
+        flags: ["--pick", pick],
+      });
+      if (
+        run.code === 0 ||
+        !run.stdout.includes(
+          "has a migration revision that is not a plain name"
+        )
+      ) {
+        fail(run.stdout + run.stderr);
+      }
+      if ((run.stdout + JSON.stringify(run.result)).includes(revision)) {
+        fail("the revision may not be shown");
+      }
+    }
+  }
+});
+
 const HALF_MIB = SEALED + "x".repeat(512 * 1024);
 const threeHalves = (root) =>
   writeDay(root, 0, DATABASES, { suffix: ".age", content: HALF_MIB });
@@ -1059,6 +1160,23 @@ test("a set with far more databases than exist is refused before any size is rea
   }
   if (run.aws.some((a) => a[1] === "head-object" || a[1] === "cp")) {
     fail("nothing may be measured or downloaded");
+  }
+  const oldest = drillRun({
+    aws: true,
+    flags: ["--pick", "oldest"],
+    populate: (root) =>
+      writeDay(
+        root,
+        daysSince("2026-12-12T16:08:05Z"),
+        [...DATABASES, ...extra],
+        PLAIN
+      ),
+  });
+  if (
+    !oldest.stdout.includes("lists 51 databases") ||
+    oldest.aws.some((a) => a[1] === "head-object" || a[1] === "cp")
+  ) {
+    fail(oldest.stdout + oldest.stderr);
   }
 });
 

@@ -28,6 +28,7 @@ import re
 import resource
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,7 @@ from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
+REVISION = re.compile(r"[0-9A-Za-z_]+")
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
 MIB = 1024 * 1024
@@ -44,6 +46,8 @@ MIB = 1024 * 1024
 DEFAULT_MAX_DOWNLOAD_MIB = 512
 MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
 MAX_DATABASES = 50  # there are seven
+# Choosing and downloading the backup takes seconds; it runs on the production host.
+DOWNLOAD_SECONDS = 15 * 60
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -148,6 +152,16 @@ DAILY_REQUIRED = (
 
 def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
+
+
+def start_time_limit(seconds, task):
+    """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
+
+    def stop(_signal, _frame):
+        raise TimeoutError(f"{task} took longer than {seconds // 60} minutes")
+
+    signal.signal(signal.SIGALRM, stop)
+    signal.alarm(seconds)
 
 
 class NoCompleteSet(ValueError):
@@ -965,6 +979,10 @@ class ThrowawayPostgres:
                 self.psql(database, f"SELECT version_num FROM public.{version_table}")
                 or [None]
             )[0]
+        if revision and not REVISION.fullmatch(revision):
+            raise ValueError(
+                f"{database} has a migration revision that is not a plain name"
+            )
         return counts, version_table, revision
 
     def stop(self):
@@ -1286,6 +1304,7 @@ def drill(args):
     required = tuple(item for item in args.required.split(",") if item)
     try:
         started = time.monotonic()
+        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
@@ -1341,11 +1360,6 @@ def drill(args):
             raise ValueError(f"No backup marker found for {environment}")
         if oldest:
             taken, entries, skipped = oldest
-            # A plaintext set counts only if the bucket got it before backups were
-            # encrypted (#2356).
-            plain = [key for _, key in entries if not key.endswith(".age")]
-            if any(source.uploaded_at(key) >= ENCRYPTED_SINCE for key in plain):
-                require_encrypted(entries)
             backup |= {
                 "taken_at": taken.isoformat(),
                 "age_days": max(0, (now - taken).days),
@@ -1355,6 +1369,15 @@ def drill(args):
         backup["source"] = "core" if core else "daily"
         if len(entries) > MAX_DATABASES:
             raise ValueError(f"The backup set lists {len(entries)} databases")
+        # Only the oldest pick can hold a plaintext dump, and only one that the bucket
+        # got before backups were encrypted (#2356).
+        plain = [key for _, key in entries if not key.endswith(".age")]
+
+        def refuse_later_plaintext():
+            if any(source.uploaded_at(key) >= ENCRYPTED_SINCE for key in plain):
+                require_encrypted(entries)
+
+        refuse_later_plaintext()
         # The whole set is measured before the first dump is downloaded.
         sizes = {key: source.size(key) for _, key in entries}
         size = sum(sizes.values())
@@ -1369,7 +1392,6 @@ def drill(args):
         dumps, sealed = {}, []
         for name, key in entries:
             if not key.endswith(".age"):
-                # Only the oldest pick gets here: a set from before encryption (#2356).
                 dumps[name] = work / f"{name}.dump"
                 source.fetch(key, dumps[name], sizes[key])
                 continue
@@ -1388,6 +1410,9 @@ def drill(args):
                 problems.append(
                     "the API check needs --age-identity: encrypted backups cannot be restored without the private key"
                 )
+        # Again, for an object that changed after the first look.
+        refuse_later_plaintext()
+        signal.alarm(0)
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
@@ -1449,6 +1474,7 @@ def drill(args):
     ) as error:
         problems.append(f"drill stopped: {describe(error)}")
     finally:
+        signal.alarm(0)
         if api:
             api.stop()
         postgres.stop()

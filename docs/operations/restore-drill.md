@@ -194,8 +194,10 @@ it during the download the run fails; dispatch it again.
 
 The drill adds up the sizes of the set it picked and stops before downloading any dump if
 the total is over **512 MiB**, or if the set lists more than 50 databases. A download
-that turns out larger than the size read for it is stopped too. The seven production dumps were 3.0 MiB together on 21
-December 2026 and 2.3 MiB a month earlier, so the limit is about 170 times today's size.
+that turns out larger than the size read for it (or 1 MiB, if that is larger) is stopped
+too, and choosing and downloading the backup may take 15 minutes at most. The seven
+production dumps were 3.0 MiB together on 21 December 2026 and 2.3 MiB a month earlier,
+so the limit is about 170 times today's size.
 The summary shows "Download: … MiB of the 512 MiB limit" and the result file has
 `download_bytes`, so growth is visible long before it matters.
 

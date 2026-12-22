@@ -94,15 +94,28 @@ describe("POST /api/org/<org>/incident", () => {
     expect(cookie?.secure).toBe(true);
   });
 
-  it("marks the flash cookie plain http only when the proxy says so", async () => {
+  it("marks the flash cookie Secure from the request URL, with no forwarded-proto header", async () => {
     reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
     const response = await POST(
       post(new URLSearchParams({ title: "x" }), {
         origin: "https://ops.barrels.gd",
-        "x-forwarded-proto": "http",
       }),
       { params }
     );
+    expect(response.cookies.get("ops_flash")?.secure).toBe(true);
+  });
+
+  it("leaves the flash cookie non-Secure only for a plain-http request outside production", async () => {
+    reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
+    const response = await POST(
+      new Request("http://localhost:3000/api/org/gaa/incident", {
+        body: new URLSearchParams({ title: "x" }),
+        headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+        method: "POST",
+      }),
+      { params }
+    );
+    expect(response.status).toBe(303);
     expect(response.cookies.get("ops_flash")?.secure).not.toBe(true);
   });
 

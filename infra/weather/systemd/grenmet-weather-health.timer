@@ -1,0 +1,11 @@
+[Unit]
+Description=Weather server health check, every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+RandomizedDelaySec=15
+Unit=grenmet-weather-health.service
+
+[Install]
+WantedBy=timers.target

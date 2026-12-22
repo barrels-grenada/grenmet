@@ -33,6 +33,7 @@ from . import (
     ingest,
     metar,
     missing_hours,
+    observation_date,
     public,
     qc,
     qc_limits,
@@ -272,17 +273,25 @@ async def validate_synop_observation(
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
+    impossible = (
+        []
+        if body.observed_at is None
+        else observation_date.check(body.observed_at, now=datetime.now(UTC))
+    )
     # The saved observations of the previous hours, for the hour-to-hour warnings.
     history = (
         {}
-        if body.observed_at is None
+        if body.observed_at is None or impossible
         else await entries.history_for(
             register, body.workbook.station_id, body.observed_at
         )
     )
     issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
-        issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
+        issues = [
+            *issues,
+            *(impossible or rules.check_observation_time(workbook, body.observed_at)),
+        ]
     valid = all(issue.severity != "error" for issue in issues)
     return SynopValidationResponse(
         valid=valid,

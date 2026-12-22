@@ -33,3 +33,4 @@ export {
   requestPasswordRecovery,
   resetPassword,
 } from "./session";
+export { addressHeaders } from "./visitor-forward";

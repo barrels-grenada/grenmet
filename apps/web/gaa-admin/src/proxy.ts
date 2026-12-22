@@ -1,4 +1,8 @@
-import { startAppSignIn } from "@barrelsgd/auth/server";
+import {
+  addressHeaders,
+  isCloudflareWorker,
+  startAppSignIn,
+} from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -125,6 +129,24 @@ function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
   });
 }
 
+/**
+ * A rewrite to the API relays the incoming request headers. Behind our own proxy
+ * they are passed on as they are. On Cloudflare Workers the address headers are
+ * replaced by the ones `authApiFetch` sends (#4265).
+ */
+function rewriteToApi(request: NextRequest, target: URL): NextResponse {
+  if (!isCloudflareWorker()) {
+    return NextResponse.rewrite(target);
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  for (const [name, value] of Object.entries(addressHeaders(request.headers))) {
+    headers.set(name, value);
+  }
+  return NextResponse.rewrite(target, { request: { headers } });
+}
+
 function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname, search } = request.nextUrl;
   const path = pathname === "" ? "/" : pathname;
@@ -166,7 +188,7 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
       getAuthApiBaseUrl()
     );
     target.search = search;
-    return NextResponse.rewrite(target);
+    return rewriteToApi(request, target);
   }
   const sessionToken = request.cookies.get(getSessionCookieName())?.value;
 

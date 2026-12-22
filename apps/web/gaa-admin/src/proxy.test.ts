@@ -105,6 +105,44 @@ it("routes archive downloads to FastAPI without stripping their path", () => {
   );
 });
 
+describe("address headers on the rewrites to FastAPI", () => {
+  const paths = [
+    "/_backend/weather/products",
+    "/_backend/wxwatch/assets/asset-1",
+  ];
+  const call = (path: string) =>
+    proxy(
+      new NextRequest(`https://admin.test${path}`, {
+        headers: {
+          "cf-connecting-ip": "198.51.100.9",
+          cookie: "test-session=abc",
+          "x-forwarded-for": "203.0.113.7, 198.51.100.9",
+          "x-real-ip": "203.0.113.7",
+        },
+      })
+    );
+
+  it.each(paths)("sends only Cloudflare's address on a Worker: %s", (path) => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const { headers } = call(path);
+    vi.unstubAllGlobals();
+
+    const kept = headers.get("x-middleware-override-headers")?.split(",");
+    expect(kept).not.toContain("x-forwarded-for");
+    expect(kept).toContain("cookie");
+    expect(headers.get("x-middleware-request-x-real-ip")).toBe("198.51.100.9");
+  });
+
+  it.each(paths)(
+    "leaves the headers to our own proxy elsewhere: %s",
+    (path) => {
+      expect(
+        call(path).headers.get("x-middleware-override-headers")
+      ).toBeNull();
+    }
+  );
+});
+
 describe("single sign-on routes", () => {
   it("lets the start and callback routes through without a session", () => {
     for (const path of ["/auth/start", "/auth/callback"]) {

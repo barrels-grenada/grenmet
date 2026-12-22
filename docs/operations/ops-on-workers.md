@@ -107,6 +107,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      apps need the header sent from the Worker (a Worker secret and a header in
      `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
      change and a new release, so it moves the date.
+   - In the same pass, check the address headers (the release must carry `addressHeaders` in
+     `packages/auth`, #4265): sign in once on `hr.staging` with a header-editing extension
+     adding `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation
+     address), then open the sessions list in the account center. It must show your own
+     address. If it shows `203.0.113.7`, stop and report on #4265.
    - Production API hand-off is not 503: with `HR_SSO_CLIENT_SECRET` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in

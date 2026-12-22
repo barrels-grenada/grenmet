@@ -83,7 +83,7 @@ describe("createPairingCodeAction", () => {
       status: "created",
       code: CODE,
       label: "Terminal 1",
-      expiresInMs: 3_600_000,
+      lifetimeMs: 3_600_000,
       expiresText: expect.stringContaining("15:00"),
     });
     expect(api.createPairingCode).toHaveBeenCalledWith("tok", {
@@ -153,6 +153,16 @@ describe("revokeDeviceAction", () => {
       "tok",
       "dev_0123456789abcdef"
     );
+    expect(nav.revalidatePath).toHaveBeenCalledWith("/devices");
+  });
+
+  it("comes back to the page the device was on", async () => {
+    api.revokeDevice.mockResolvedValue({});
+    const data = revokeForm();
+    data.set("page", "2");
+    await expect(revokeDeviceAction(data)).rejects.toThrow(
+      "/devices?organisation=org_0123456789abcdef&page=2&notice=device-revoked"
+    );
   });
 
   it("refuses a person without the revoke key before calling the API", async () => {
@@ -167,7 +177,10 @@ describe("revokeDeviceAction", () => {
     [failure(403, "step_up_required"), "step-up-required"],
     [failure(403), "device-forbidden"],
     [failure(404), "device-missing"],
-    [failure(500), "device-failed"],
+    [failure(422), "device-failed"],
+    [failure(500), "device-unconfirmed"],
+    [new Error("Auth API did not respond"), "device-unconfirmed"],
+    [new TypeError("fetch failed"), "device-unconfirmed"],
   ])("maps an API refusal to a fixed notice (%#)", async (error, notice) => {
     api.revokeDevice.mockRejectedValue(error);
     await expect(revokeDeviceAction(revokeForm())).rejects.toThrow(

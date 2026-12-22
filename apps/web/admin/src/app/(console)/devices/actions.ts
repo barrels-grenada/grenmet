@@ -11,6 +11,7 @@ import {
   DEVICES_PAIR_KEY,
   DEVICES_REVOKE_KEY,
   grenadaTime,
+  pageNumber,
   parseDeviceId,
   parsePairingFields,
 } from "@/lib/push-agents";
@@ -64,7 +65,7 @@ export async function createPairingCodeAction(
     return {
       status: "created",
       code: made.code,
-      expiresInMs: Date.parse(made.expires_at) - Date.parse(made.created_at),
+      lifetimeMs: Date.parse(made.expires_at) - Date.parse(made.created_at),
       expiresText: grenadaTime(made.expires_at, new Date()),
       label: made.label,
     };
@@ -88,12 +89,15 @@ async function revokeNotice(
     return "device-revoked";
   } catch (error) {
     if (stepUpRequired(error)) return STEP_UP_NOTICE;
-    if (!isAuthApiError(error)) throw error;
-    if (error.status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
-    if (error.status === NOT_FOUND) return "device-missing";
-    if (error.status === FORBIDDEN) return "device-forbidden";
+    const status = isAuthApiError(error) ? error.status : undefined;
+    if (status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
+    if (status === NOT_FOUND) return "device-missing";
+    if (status === FORBIDDEN) return "device-forbidden";
     reportError(error, "admin-devices");
-    return "device-failed";
+    // No status is a timeout or a lost connection.
+    return status === undefined || status >= SERVER_ERROR
+      ? "device-unconfirmed"
+      : "device-failed";
   }
 }
 
@@ -112,7 +116,9 @@ export async function revokeDeviceAction(formData: FormData): Promise<never> {
       : "device-missing";
   }
   revalidatePath("/devices");
-  redirect(
-    `/devices?organisation=${encodeURIComponent(organisationId)}&notice=${notice}` as Route
-  );
+  const query = new URLSearchParams({ organisation: organisationId });
+  const page = pageNumber(String(formData.get("page") ?? ""));
+  if (page > 1) query.set("page", String(page));
+  query.set("notice", notice);
+  redirect(`/devices?${query}` as Route);
 }

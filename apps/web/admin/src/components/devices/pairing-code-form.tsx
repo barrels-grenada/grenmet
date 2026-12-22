@@ -14,7 +14,11 @@ import { EXPIRY_CHOICES, LABEL_MAX } from "@/lib/push-agents";
 
 const TARGET = "pointer-coarse:min-h-11";
 
-type Made = Extract<PairingResult, { status: "created" }>;
+type Made = Extract<PairingResult, { status: "created" }> & {
+  /** When the code stops working, on this browser's clock. */
+  deadline: number;
+};
+type Outcome = Made | Exclude<PairingResult, { status: "created" }>;
 
 const subscribeNever = () => () => undefined;
 
@@ -48,11 +52,13 @@ function CodePanel({
   }, []);
 
   useEffect(() => {
-    const deadline = Date.now() + made.expiresInMs;
-    const timer = window.setTimeout(onExpire, made.expiresInMs);
+    const timer = window.setTimeout(
+      onExpire,
+      Math.max(0, made.deadline - Date.now())
+    );
     // A sleeping laptop stalls timers: check again when the page is looked at.
     function check() {
-      if (Date.now() >= deadline) onExpire();
+      if (Date.now() >= made.deadline) onExpire();
     }
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -77,7 +83,7 @@ function CodePanel({
       ref={panel}
       tabIndex={-1}
     >
-      <h3 className="font-medium break-words" id="code-heading">
+      <h3 className="font-medium wrap-anywhere" id="code-heading">
         Pairing code for {made.label}
       </h3>
       <p className="text-sm">
@@ -115,7 +121,7 @@ export function PairingCodeForm({
 }: {
   organisationId: string;
 }) {
-  const [result, setResult] = useState<PairingResult | null>(null);
+  const [result, setResult] = useState<Outcome | null>(null);
   const [expired, setExpired] = useState(false);
   const [pending, setPending] = useState(false);
   // Set before React re-renders, so a double click sends one request.
@@ -141,8 +147,18 @@ export function PairingCodeForm({
     setPending(true);
     setExpired(false);
     const data = new FormData(event.currentTarget);
+    // Counted from before the request, so a slow answer only shortens it: the
+    // API's expiry is never earlier than this, whatever this clock says.
+    const sentAt = Date.now();
     try {
-      setResult(await createPairingCodeAction(data));
+      const answer = await createPairingCodeAction(data);
+      if (answer.status !== "created") {
+        setResult(answer);
+      } else if (Date.now() >= sentAt + answer.lifetimeMs) {
+        expire();
+      } else {
+        setResult({ ...answer, deadline: sentAt + answer.lifetimeMs });
+      }
     } catch (error) {
       // A redirect to sign in must still happen.
       unstable_rethrow(error);

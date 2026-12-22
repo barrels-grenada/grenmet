@@ -3,13 +3,13 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Route } from "next";
 import Link from "next/link";
-import { revokeDeviceAction } from "@/app/(console)/devices/actions";
-import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { ConsolePager } from "@/components/console-pager";
+import { RevokeDevice } from "@/components/devices/revoke-device";
 import type { DeviceState } from "@/lib/push-agents";
 import {
   contactText,
   DEVICES_PAGE_SIZE,
+  deviceRowId,
   deviceState,
   grenadaTime,
 } from "@/lib/push-agents";
@@ -31,22 +31,28 @@ function DeviceRow({
   canRevoke,
   device,
   now,
+  page,
 }: {
   canRevoke: boolean;
   device: PushAgentDevicePublic;
   now: Date;
+  page: number;
 }) {
   const state = deviceState(device, now);
   const badge = STATE_BADGE[state];
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 p-3">
+    <li
+      className="focus-visible:ring-ring flex flex-wrap items-start justify-between gap-3 p-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      id={deviceRowId(device.id)}
+      tabIndex={-1}
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-medium break-words">{device.label}</h3>
+          <h3 className="min-w-0 font-medium wrap-anywhere">{device.label}</h3>
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </div>
         <p className="text-sm">{contactText(device, now)}</p>
-        <p className="text-muted-foreground text-xs break-words">
+        <p className="text-muted-foreground text-xs wrap-anywhere">
           Token <span className="font-mono">{device.token_prefix}</span>
           {device.agent_version ? `, version ${device.agent_version}` : ""}
           {device.revoked_at
@@ -55,16 +61,12 @@ function DeviceRow({
         </p>
       </div>
       {canRevoke && state !== "revoked" ? (
-        <ConfirmActionDialog
-          action={revokeDeviceAction}
-          confirmLabel="Revoke device"
-          description={`${device.label} (token ${device.token_prefix}) is refused from its next call. To connect it again, pair it with a new code. This cannot be undone.`}
-          fields={{
-            device_id: device.id,
-            organisation_id: device.organisation_id,
-          }}
-          title={`Revoke ${device.label}?`}
-          triggerLabel="Revoke"
+        <RevokeDevice
+          deviceId={device.id}
+          label={device.label}
+          organisationId={device.organisation_id}
+          page={page}
+          tokenPrefix={device.token_prefix}
         />
       ) : null}
     </li>
@@ -121,6 +123,7 @@ export function DeviceList({
               device={device}
               key={device.id}
               now={now}
+              page={page}
             />
           ))}
         </ul>

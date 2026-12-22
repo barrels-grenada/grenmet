@@ -80,6 +80,17 @@ export function contactText(device: DeviceTimes, now: Date): string {
   return `Last contact ${grenadaTime(last, now)}`;
 }
 
+/** Where the focus goes after a revoke: the device's row, else the list heading. */
+export const LIST_HEADING_ID = "list-heading";
+export const deviceRowId = (deviceId: string) => `device-${deviceId}`;
+
+export function pageNumber(value: string | undefined): number {
+  const parsed = Number.parseInt(value ?? "1", 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 10_000
+    ? parsed
+    : 1;
+}
+
 const DEVICE_ID = /^[\w-]{1,100}$/u;
 
 export function parseDeviceId(value: string): string | undefined {
@@ -113,8 +124,8 @@ export type PairingResult =
   | {
       status: "created";
       code: string;
-      /** Measured by the API's two times, so a wrong device clock does not matter. */
-      expiresInMs: number;
+      /** The API's `expires_at` less its `created_at`, so no clock is compared. */
+      lifetimeMs: number;
       expiresText: string;
       label: string;
     }
@@ -127,7 +138,10 @@ export const DEVICE_NOTICES = {
   "device-forbidden":
     "Problem: you are not allowed to revoke devices. Nothing was changed.",
   "device-failed":
-    "Problem: the device could not be revoked. Nothing was changed. Try again.",
+    "Problem: the device was not revoked. Nothing was changed. Try again.",
+  // A 5xx, a timeout or a lost connection: the revoke may have been saved.
+  "device-unconfirmed":
+    "Problem: we couldn't confirm it. Check the list, then try again.",
 } as const;
 
 export type DeviceNoticeCode = keyof typeof DEVICE_NOTICES;

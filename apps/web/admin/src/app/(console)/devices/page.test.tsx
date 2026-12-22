@@ -16,7 +16,12 @@ const actions = vi.hoisted(() => ({
 
 vi.mock("@/lib/push-agents-api", () => api);
 vi.mock("@/lib/staff-gate", () => gate);
-vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+const report = vi.hoisted(() => ({ reportError: vi.fn() }));
+vi.mock("@/lib/report-error", () => report);
+vi.mock("@barrelsgd/auth", () => ({
+  isAuthApiError: (error: unknown) =>
+    typeof error === "object" && error !== null && "status" in error,
+}));
 vi.mock("./actions", () => actions);
 vi.mock("@/app/(console)/step-up-actions", () => ({
   redeemPasskeyStepUpAction: vi.fn(),
@@ -43,6 +48,8 @@ const STAFF_ONLY = /staff only/iu;
 const SUSPENDED = /is suspended/u;
 const NONE_PAIRED = /No devices are paired/u;
 const NO_DEVICES = /No devices/u;
+const PICKER_CUT = /can be chosen here/u;
+const REVOKE = /^Revoke Terminal/u;
 const NOW = new Date("2026-12-21T18:30:00Z");
 const ORG = "org_0123456789abcdef";
 const STAFF = {
@@ -164,6 +171,29 @@ describe("devices page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
   });
 
+  it("explains a missing organisation permission without a report", async () => {
+    api.listDeviceOrganisations.mockRejectedValue(
+      Object.assign(new Error("no"), { status: 403 })
+    );
+    await renderPage();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "cannot list organisations"
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(report.reportError).not.toHaveBeenCalled();
+  });
+
+  it("says when the picker is cut short", async () => {
+    api.listDeviceOrganisations.mockResolvedValue({
+      count: 1003,
+      data: [{ id: ORG, name: "Example Airfield", status: "active" }],
+    });
+    await renderPage();
+    expect(screen.getByText(PICKER_CUT)).toHaveTextContent(
+      "1002 more are not listed"
+    );
+  });
+
   it("shows the revoke notice and the step-up form", async () => {
     await renderPage({ notice: "step-up-required" });
     expect(
@@ -209,7 +239,7 @@ describe("device states", () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     // A revoked device cannot be revoked again.
-    expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: REVOKE })).toHaveLength(2);
   });
 
   it("has an empty state", () => {
@@ -241,7 +271,11 @@ describe("revoke", () => {
       })
     );
     renderList([device()]);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Revoke Terminal 1, arrivals hall",
+      })
+    );
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Revoke Terminal 1, arrivals hall?");
     expect(actions.revokeDeviceAction).not.toHaveBeenCalled();
@@ -255,6 +289,21 @@ describe("revoke", () => {
     finish();
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    );
+  });
+});
+
+describe("uncertain revoke in the browser", () => {
+  it("says it could not be confirmed instead of failing the page", async () => {
+    actions.revokeDeviceAction.mockRejectedValue(new TypeError("offline"));
+    renderList([device()]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Revoke Terminal 1, arrivals hall" })
+    );
+    await screen.findByRole("alertdialog");
+    fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "couldn't confirm it"
     );
   });
 });

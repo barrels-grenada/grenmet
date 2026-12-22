@@ -17,7 +17,7 @@ const CODE = "bpc_test-pairing-code-01";
 const MADE = {
   status: "created",
   code: CODE,
-  expiresInMs: 3_600_000,
+  lifetimeMs: 3_600_000,
   expiresText: "15:00",
   label: "Terminal 1",
 };
@@ -92,6 +92,25 @@ describe("PairingCodeForm", () => {
     expect(shown()).toBe(true);
     act(() => {
       vi.advanceTimersByTime(3_600_000);
+    });
+    expect(shown()).toBe(false);
+    expect(screen.getByRole("alert")).toHaveTextContent("has expired");
+  });
+
+  it.each([
+    [3_600_000, false],
+    [3_000_000, true],
+  ])("counts a slow answer of %i ms against the code", async (slow, shows) => {
+    vi.useFakeTimers();
+    actions.createPairingCodeAction.mockImplementation(() => {
+      vi.advanceTimersByTime(slow);
+      return Promise.resolve(MADE);
+    });
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    expect(shown()).toBe(shows);
+    act(() => {
+      vi.advanceTimersByTime(3_600_000 - slow);
     });
     expect(shown()).toBe(false);
     expect(screen.getByRole("alert")).toHaveTextContent("has expired");

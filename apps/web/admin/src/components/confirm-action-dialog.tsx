@@ -35,6 +35,7 @@ export function ConfirmActionDialog({
   destructive = true,
   fields,
   title,
+  triggerAriaLabel,
   triggerLabel,
 }: {
   action: (formData: FormData) => void | Promise<void>;
@@ -47,6 +48,8 @@ export function ConfirmActionDialog({
   destructive?: boolean;
   fields: Record<string, string>;
   title: string;
+  /** The trigger's full name where rows repeat one label; start it with that label. */
+  triggerAriaLabel?: string;
   triggerLabel: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -70,6 +73,7 @@ export function ConfirmActionDialog({
       <AlertDialogTrigger
         render={
           <Button
+            aria-label={triggerAriaLabel}
             className={cn(
               destructive && "border-destructive/40 text-destructive",
               COARSE_TARGET,
@@ -85,8 +89,10 @@ export function ConfirmActionDialog({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
+          <AlertDialogDescription className="wrap-anywhere">
+            {description}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <form onSubmit={confirm}>
           {Object.entries(fields).map(([name, value]) => (

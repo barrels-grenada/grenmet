@@ -154,4 +154,18 @@ describe("Worker entries cap request bodies", () => {
     );
     expect(parsed).toEqual({ a: "https://x.test", b: [1] });
   });
+
+  it("keeps comment markers inside single-quoted and template strings", () => {
+    expect(stripJsonc("const a = 'x // y'; // gone")).toBe(
+      "const a = 'x // y'; \n"
+    );
+    expect(stripJsonc("const b = `p /* q */`;")).toBe("const b = `p /* q */`;");
+    expect(stripJsonc("const c = 'it\\'s'; /* gone */ d")).toBe(
+      "const c = 'it\\'s';  d"
+    );
+  });
+
+  it("stops at an unclosed block comment instead of looping", () => {
+    expect(stripJsonc('{ "a": 1 } /* never closed')).toBe('{ "a": 1 } ');
+  });
 });

@@ -29,7 +29,9 @@ def _code(secret: str, at: datetime) -> str:
 
 
 def test_a_code_matches_its_own_step_and_one_either_side() -> None:
-    secret = totp.generate_secret()
+    # Fixed, so the five codes around the moment are always different: with a random
+    # secret a step outside the window can share its code with one inside it.
+    secret = "A" * 32
     moment = datetime(2026, 12, 7, 12, 0, 15, tzinfo=UTC)
     current = pyotp.TOTP(secret).timecode(moment)
     for offset in (-1, 0, 1):
@@ -37,12 +39,9 @@ def test_a_code_matches_its_own_step_and_one_either_side() -> None:
         assert totp.matching_step(secret=secret, code=code, now=moment) == (
             current + offset
         )
-    assert (
-        totp.matching_step(
-            secret=secret, code=_code(secret, moment + 2 * STEP), now=moment
-        )
-        is None
-    )
+    for offset in (-2, 2):
+        code = _code(secret, moment + offset * STEP)
+        assert totp.matching_step(secret=secret, code=code, now=moment) is None
     assert totp.matching_step(secret=secret, code="", now=moment) is None
     assert totp.matching_step(secret=secret, code="٠٠٠٠٠٠", now=moment) is None
     assert totp.matching_step(secret="", code="123456", now=moment) is None

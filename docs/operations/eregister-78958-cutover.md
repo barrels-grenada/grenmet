@@ -25,7 +25,7 @@ How the three records work together (Barrels project lead, 22 Dec 2026):
 - eRegister is compared with the Excel sheet for every UTC day, when the sheet for that day is
   complete, because that one can be saved as a file. The paper register settles any difference.
 - When eRegister starts to send, the EDIS email of the SYNOP goes on. It stops only when the GMS
-  lead says so, after the reports have been seen from outside our own systems and WMO has agreed
+  lead says "Stop the email from hour X", after the reports have been seen from outside our own systems and WMO has agreed
   (runbook, section 5). That the same hours go by both ways until then is proposed, and still to be
   decided by the owner and the GMS lead.
 - What stops, stops in this order: the EDIS email, the Excel sheet, the paper register. The EDIS

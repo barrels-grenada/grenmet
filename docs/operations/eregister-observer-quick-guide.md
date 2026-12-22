@@ -17,11 +17,15 @@ the Excel sheet and the email through EDIS. For the run you also record every ho
 78958 here, in the new eRegister in GMS Admin. That is the only addition.
 
 **Do not stop after the last hour.** Keep all of it going, every hour, also when the new eRegister
-starts to send. **The SYNOP email through EDIS goes on until your GMS lead tells you to stop it**:
-never stop it by the clock. From the hour that your GMS lead names, do not send it any more, unless
-they ask you to. Only after that may the Excel sheet stop, and the paper register last of all, each
-when your GMS lead says so. METAR, SPECI and TAF stay on EDIS. This guide names no person and no
-contact: your GMS lead gives you those.
+starts to send.
+
+**The SYNOP email through EDIS stops only when your GMS lead says: "Stop the email from hour X."**
+From that hour you do not send it. Until you have had that word, send it every hour. If you are not
+sure, call your GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF stay on
+EDIS.
+
+The Excel sheet may stop only after that email, and the paper register last of all, each when your
+GMS lead says so. This guide names no person and no contact: your GMS lead gives you those.
 
 ## Before your first hour
 
@@ -99,9 +103,10 @@ contact: your GMS lead gives you those.
   register, with the right observation hour, then Save and approve each. Tell your GMS lead which
   hours were entered late so the daily check can explain them.
 - **The page or the whole app is down after your GMS lead has stopped the EDIS email:** write the
-  hour in the paper register and **call your GMS lead at once**. They decide how the hour goes out.
-  Do not send an email on your own, and do not enter or approve a missed hour, also when the app is
-  back, until they say so: WMO could get it twice.
+  hour in the paper register and **call your GMS lead at once, before you send or leave out the
+  hour**. They decide how it goes out. If you cannot reach them within 30 minutes, have this hour
+  sent by EDIS email and write that down. Do not enter or approve a missed hour, also when the app
+  is back, until they say so: WMO would get it twice.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
   earlier hour, and never press a send button for one. Approving it would send a second
   report.

@@ -22,11 +22,11 @@ page always calls them by these names:
 | --- | --- | --- | --- |
 | **Paper register** | The manual register, filled in by hand | As today. It settles any difference between the other two | Stays longest, as the fallback |
 | **Excel sheet** | The eRegister in Excel: the month's workbook with one row per hour (the CL1 sheet) | As today. eRegister is compared with it, day by day | Stops after the EDIS email, never before it, when the GMS lead says so |
-| **eRegister** | The new one, in GMS Admin (`/wxproducts/hourly`) | The only addition. It records every hour; it sends nothing | Sends from the agreed hour on (section 5) |
+| **eRegister** | The new one, in GMS Admin (`/wxproducts/hourly`) | The only addition. It records; it sends nothing. | Sends from the agreed hour on (section 5) |
 
 The **EDIS email** is not a record: it is how the hourly SYNOP report of 78958 goes to WMO
-today. It is the only sender during the run, and **it goes on until the GMS lead tells you to stop
-it**, also for a time after eRegister has started to send (section 5).
+today. It is the only sender during the run, and it goes on for a time after eRegister has started
+to send. It stops only when the GMS lead says: **"Stop the email from hour X"** (section 5).
 
 **After the last hour, observers go on with all of it.** The GMS lead says when each thing stops, in
 this order: the EDIS email, the Excel sheet, the paper register (section 5). The two weeks are what
@@ -70,7 +70,7 @@ Decisions this runbook relies on:
 | Switch holder | Any account with `eregister.stations.sending` (granted with `eregister-qc`). Two people hold it, so the flip never waits for one person |
 | Reviewer (duty or senior forecaster, `eregister-qc`) | Does daily checks 1 and 3, reviews the day (check 4), explains each difference of check 5 and logs the results |
 | Observers (`eregister-observer`) | Keep the paper register and the Excel sheet as today; enter and approve each hour in eRegister as in the observers' guide |
-| EDIS sender (whoever sends the hourly SYNOP by EDIS email today; the GMS lead says who that is) | Sends every hour as today, also after eRegister has started to send. Stops only when the GMS lead says so (section 5, step 8), and starts again on the GMS lead's word (section 7) |
+| EDIS sender (whoever sends the hourly SYNOP by EDIS email today; the GMS lead says who that is) | Sends every hour as today, also after eRegister has started to send. Stops only when the GMS lead says "Stop the email from hour X" (section 5, step 8), and starts again on the GMS lead's word (section 7) |
 | GMS lead (`gms-lead`) | Does daily check 2 and the QC flags of check 4; hands the platform runtime the Excel sheet for check 5; says when the Excel sheet and the paper register may stop; weekly review, calls rollback, recommends go or no-go |
 | Owner | Approves the go decision and the cutover hour |
 
@@ -273,8 +273,12 @@ The cutover has **two moments, never in one step**:
 | **A. Sending goes on** | eRegister starts to send on WIS2. The EDIS email goes on | At an agreed hour after the owner's go (steps 1 to 6) |
 | **B. The EDIS email stops** | Only the SYNOP email. **METAR, SPECI and TAF go on through EDIS:** eRegister does not send them | When the GMS lead says so (steps 7 and 8) |
 
-**One rule for everybody: the EDIS email goes on until the GMS lead tells you to stop it.** Nobody
-stops it by the clock, because an agreed hour has come, or because eRegister says `sent`.
+**One word for everybody.** The SYNOP email through EDIS stops only when the GMS lead says: **"Stop
+the email from hour X."** From that hour it is not sent. Until that word, it is sent every hour.
+Whoever is not sure whether the word was given calls the GMS lead, and sends the hour if they cannot
+reach them. Nobody stops the email by the clock, because an agreed hour has come, or because
+eRegister says `sent`. The GMS lead gives the word only after step 8, names hour X in UTC and in
+Grenada time, and decides every doubt by one rule: a missing hour is worse than a double one.
 
 **`sent` does not prove that WMO has the report.** It only says that the file was stored for
 wis2box. With the wrong wis2box, or a conversion that fails, every hour reads `sent` and nobody
@@ -394,10 +398,10 @@ Grenada, on Wednesday 20 January".
      `"gts"`. wis2box has to restart for it: do that right after an hour has been seen, never just
      before the next one.
 
-   The GMS lead names the **last hour that goes by email** and the first one without it, tells the
-   EDIS sender and the observers on duty in person or by phone, and has the EDIS sender repeat both
-   hours. Then the staff notice. Until the EDIS sender has heard it from the GMS lead, the
-   email goes on: one email too many does no harm, one too few loses an hour.
+   The GMS lead then says it, in person or by phone, to the EDIS sender and the observers on duty:
+   **"Stop the email from hour X"**, with X in UTC and in Grenada time. The EDIS sender repeats the
+   hour. Then the staff notice. Until the EDIS sender has heard it from the GMS lead, the email
+   goes on.
 
    The Excel sheet may stop from this hour on, never before, when the GMS lead says so.
 9. **Declare** the cutover in the issue once three hours without the email are seen from outside.
@@ -565,8 +569,9 @@ The observers go on as in the run, and a new first hour starts again at section 
 outage loses nothing: observers go on as in the guide. After B:
 
 1. **The observer** writes the hour in the paper register, and in the Excel sheet if it is still
-   kept, and calls the GMS lead at once. Nobody enters or approves a missed hour before the GMS lead
-   says so.
+   kept, and calls the GMS lead at once, before sending or leaving out the hour. If they cannot reach
+   the GMS lead within 30 minutes, they have the hour sent by EDIS email and write that down. Nobody
+   enters or approves a missed hour before the GMS lead says so.
 2. **The platform runtime** tells the GMS lead how long it will take, and which hours were approved
    before the outage but not seen from outside. Such a file can still go out when the system comes
    back, so it is settled first: that hour is not sent by email before the platform runtime has
@@ -582,8 +587,8 @@ outage loses nothing: observers go on as in the guide. After B:
      on until sending is on again from a new agreed hour and three hours are seen from outside
      (section 5, steps 3 to 8, without asking WMO again).
 
-If nobody can settle within three hours whether an hour went out, the GMS lead may have it sent by
-email all the same, with the same values: twice is better than not at all.
+If nobody can settle within three hours whether an hour went out, the GMS lead has it sent by email
+all the same, with the same values.
 
 ## 8. Communications
 
@@ -599,7 +604,7 @@ email all the same, with the same values: twice is better than not at all.
 | Before the cutover hour | GMS lead | Observers, EDIS sender, reviewers, switch holders | The first hour eRegister sends, in UTC and in Grenada time, and that **the EDIS email goes on**. Approve every hour as soon as it is observed | Staff notice |
 | At the flip | GMS lead | Observer on duty, EDIS sender, reviewers, switch holders | Sending is on and stays on, so check 1 ends. The EDIS email goes on. Ask before entering or changing an earlier hour | In person or by phone, then staff notice |
 | Cutover hour | Platform runtime | GMS lead, reviewers, switch holders, EDIS sender, wis2box operator | Switch flipped, first hour reference | Issue comment, plus a call at the first hour |
-| When the EDIS email stops (section 5, step 8) | GMS lead | EDIS sender, observers, reviewers, platform runtime, wis2box operator | The last hour that goes by email and the first without it, in UTC and in Grenada time; METAR, SPECI and TAF go on; what to do when GMS Admin is down (section 7) | In person or by phone, repeated back, then staff notice |
+| When the EDIS email stops (section 5, step 8) | GMS lead | EDIS sender, observers, reviewers, platform runtime, wis2box operator | "Stop the email from hour X", in UTC and in Grenada time; METAR, SPECI and TAF go on; what to do when GMS Admin is down (section 7) | In person or by phone, repeated back, then staff notice |
 | After the EDIS email has stopped | GMS lead | Observers, platform runtime | The day the Excel sheet stops. The paper register goes on | Staff notice |
 | Any rollback | GMS lead | Owner, observers, reviewers, switch holders, platform runtime, EDIS sender | Reason, first hour of the EDIS email again, in UTC and in Grenada time | Same day, issue comment and staff notice |
 | After declaring | GMS lead | Observers | eRegister is the one that sends; keep the paper register until the GMS lead says to stop | Staff notice |
@@ -621,9 +626,13 @@ contact them.
 > - **The two weeks that are checked** end with the 19:00 observation on Sunday 17 January,
 >   Grenada time (23:00 UTC).
 > - **Do not stop there.** Keep all of it going, every hour, also when the new eRegister starts to
->   send. **The SYNOP email through EDIS goes on until your GMS lead tells you to stop it.** Only
->   after that may the Excel sheet stop, and the paper register last of all, each when your GMS lead
->   says so. METAR, SPECI and TAF stay on EDIS.
+>   send.
+> - **When the SYNOP email stops:** only when your GMS lead says: **"Stop the email from hour X."**
+>   From that hour you do not send it. Until you have had that word, send it every hour. If you are
+>   not sure, call your GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF
+>   stay on EDIS.
+> - **The Excel sheet** may stop only after that email, and **the paper register** last of all, each
+>   when your GMS lead says so.
 >
 > How to do it:
 >

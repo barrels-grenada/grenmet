@@ -59,18 +59,22 @@ export function RevokeDevice({
   // The code form waits for the dialog to close, or the dialog takes its focus.
   const held = useRef<RevokeResult | null>(null);
   const sent = useRef(false);
+  // The dialog stays until it has closed, even once the row is revoked: unmounted
+  // mid-close, it sends the focus to another device's button.
+  const [dialogUp, setDialogUp] = useState(false);
+  const gone = revoked && !dialogUp;
 
   // The button leaves the row once revoked and takes the focus with it. Only then:
   // focus the person has put elsewhere stays there.
   useEffect(() => {
-    if (!(revoked && sent.current)) return;
+    if (!(gone && sent.current)) return;
     const timer = window.setTimeout(() => {
       if (document.activeElement === document.body) {
         document.getElementById(deviceRowId(deviceId))?.focus();
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [deviceId, revoked]);
+  }, [deviceId, gone]);
 
   async function revoke(data: FormData) {
     sent.current = true;
@@ -88,22 +92,25 @@ export function RevokeDevice({
 
   // A tick after the close: the dialog first gives the focus back to the button, then
   // the code form takes it, and Cancel returns it to that button.
-  function showHeld() {
+  function afterClose() {
     const answer = held.current;
-    if (!answer) return;
     held.current = null;
-    window.setTimeout(() => setResult(answer), 0);
+    window.setTimeout(() => {
+      setDialogUp(false);
+      if (answer) setResult(answer);
+    }, 0);
   }
 
   return (
     <>
-      {revoked ? null : (
+      {gone ? null : (
         <ConfirmActionDialog
           action={revoke}
           confirmLabel="Revoke device"
           description={`${label} (token ${tokenPrefix}) is refused from its next call. To connect it again, pair it with a new code. This cannot be undone.`}
           fields={{ device_id: deviceId }}
-          onClosed={showHeld}
+          onClosed={afterClose}
+          onOpened={() => setDialogUp(true)}
           title={`Revoke ${label}?`}
           triggerAriaLabel={`Revoke ${label}`}
           triggerLabel="Revoke"

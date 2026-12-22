@@ -355,6 +355,42 @@ describe("revoke", () => {
     expect(row()).toHaveTextContent("The device is revoked.");
   });
 
+  // The list can be re-read while the dialog is still closing. Unmounted then, the
+  // dialog sends the focus to the last button it remembers: another device's.
+  it("never moves focus to another device when the row changes mid-close", async () => {
+    const other = device({ id: "dev_other", label: "Terminal 2" });
+    // An exit animation, which jsdom does not have.
+    const proto = Element.prototype as { getAnimations?: () => unknown[] };
+    proto.getAnimations = function (this: Element) {
+      if (!this.hasAttribute("data-ending-style")) return [];
+      const finished = new Promise((resolve) => setTimeout(resolve, 100));
+      return [{ finished, pending: false, playState: "running" }];
+    };
+    try {
+      actions.revokeDeviceAction.mockResolvedValue({
+        notice: "device-revoked",
+      });
+      const view = render(list([device(), other]));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Revoke Terminal 2" })
+      );
+      await screen.findByRole("alertdialog");
+      fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+      await closed();
+      await confirmRevoke();
+      await waitFor(() =>
+        expect(screen.getByRole("alertdialog")).toHaveAttribute(
+          "data-ending-style"
+        )
+      );
+      view.rerender(list([revokedRow(), other]));
+      await closed();
+      await waitFor(() => expect(row()).toHaveFocus());
+    } finally {
+      proto.getAnimations = undefined;
+    }
+  });
+
   it("leaves focus alone when it is somewhere else", async () => {
     actions.revokeDeviceAction.mockResolvedValue({ notice: "device-revoked" });
     const tree = (rows: ReturnType<typeof device>[]) => (

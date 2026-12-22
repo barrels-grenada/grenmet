@@ -39,7 +39,7 @@ Confirm the current preview before applying: these figures describe the inspecte
 6. In **Workflows**, configure each GMS request type. Verify supervisor approval → manager review → nonblocking HR recording, distinct approvers and no self-approval. Existing templates are preserved by imports; save their desired configuration explicitly. New baseline templates include these three stages. HR can be assigned later without blocking final approval.
 7. Verify an ordinary staff account, a supervisor, a manager and an HR recorder through submission, review and recording. Confirm CAP author/approver/publisher access separately. The inspected GMS seed already grants those CAP roles to manager, assistant manager and seven senior technicians; the organisation import neither broadens nor revokes them.
 
-CLI alternative, from `apps/api/fastapi` with the target environment already configured:
+CLI alternative, from `apps/api/fastapi` in a checkout with the target environment already configured (inside a deployed API container, which has no `uv`, start each command at `python`):
 
 ```bash
 uv run --frozen --package fast-back python scripts/seed_gaa_organisation.py --environment staging --actor <superuser-username>

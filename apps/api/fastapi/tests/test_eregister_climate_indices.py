@@ -525,7 +525,7 @@ def counted():
 
     async def build():
         calls.append(1)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)  # let the other callers in
         return []
 
     return calls, build
@@ -569,16 +569,20 @@ async def test_redis_entry_is_shared_and_the_lock_released(monkeypatch):
 
 
 async def test_another_process_calculating_is_waited_for(monkeypatch):
-    redis = FakeRedis()
+    class FinishesLater(FakeRedis):
+        """The other process stores its result just after our claim is refused."""
+
+        async def set(self, key, value, *, ex, nx=False):
+            claimed = await super().set(key, value, ex=ex, nx=nx)
+            if nx and not claimed:
+                self.data[climate_cache.KEY] = "[]"
+            return claimed
+
+    redis = FinishesLater()
     redis.data[climate_cache.LOCK_KEY] = "1"
     monkeypatch.setattr(climate_cache, "_get_client", lambda: redis)
     calls, build = counted()
-
-    async def finish():
-        await asyncio.sleep(0.05)
-        redis.data[climate_cache.KEY] = "[]"
-
-    await asyncio.gather(climate_cache.cached_years(build), finish())
+    assert await climate_cache.cached_years(build) == []
     assert calls == []
 
 
@@ -603,7 +607,7 @@ async def test_a_failing_calculation_is_answered_at_once_and_recovers(monkeypatc
 
     async def failing():
         calls.append(1)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)  # let the other callers in
         raise OSError("register down")
 
     results = await asyncio.gather(

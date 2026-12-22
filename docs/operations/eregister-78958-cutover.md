@@ -9,7 +9,8 @@ The hourly observations of station 78958 (MBIA, manual, 24 hours a day) are
 recorded in another system today. The owner has decided (14, 15 and 16 Dec 2026):
 
 - The observers run eRegister **alongside the old method from Monday 4 January
-  2027**, with the old method kept as the fallback.
+  2027, 00 UTC** (20:00 on Sunday 3 January in Grenada), with the old method kept as the
+  fallback.
 - If the run is clean for **two weeks** (to Sunday 17 January), eRegister becomes the
   only method; the decision is taken on Monday 18 January.
 - eRegister is the source of truth that publishes 78958 to WIS2 (#619, #2221), and the old
@@ -95,7 +96,7 @@ needs an account, and every entry is audited to a person).
 | Each observer                            | `eregister-observer` | Create entries, validate, accept, reject, reopen, review and correct their own entries; cannot send or review a whole day |
 | Sender (any observer who also hands off) | `eregister-sender`   | Adds email and WIS2 publish (`eregister.observations.email`, `.publish`)                                                  |
 | Duty or senior forecaster                | `eregister-qc`       | Everything above plus the BUFR override, station management and review of a whole day (`eregister.days.review`)           |
-| GMS lead                                 | `gms-lead`           | Reads missing hours, QMS metrics, QC limits, and the export                                                               |
+| GMS lead                                 | `gms-lead`           | Reads missing hours and can recover one (queues its WIS2 file), QMS metrics, QC limits and sets them, and the export      |
 
 Rules the plan relies on:
 
@@ -131,8 +132,9 @@ Sunday 3 January in Grenada.
    on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
    every role, observers included.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST
-   /observations/review-day`, `GET /org/missing-hours` (every hour accepted) and
-   `GET /eregister/wmo-deliveries` (every hour "sending off", nothing sent).
+   /observations/review-day` and `GET /eregister/wmo-deliveries` (every hour "sending off",
+   nothing sent). A GMS lead reads `GET /org/missing-hours` (every hour accepted), because
+   only that role holds its key. Who does which check: runbook, sections 1 and 3.
 5. Daily comparison of each hour with the old method's record. Follow
    `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
    #4227): it compares the old sheet with `GET /eregister/export` and lists every
@@ -146,7 +148,7 @@ Sunday 3 January in Grenada.
 
 ## 4. Go / no-go
 
-### 4.1 Daily during the run (the reviewer)
+### 4.1 Daily during the run (the reviewer and a GMS lead)
 
 All true, else log the reason:
 
@@ -210,11 +212,13 @@ repair.
    eRegister (or continue record-only). Nothing to undo in the old system.
 2. **Stop publishing from eRegister:** turn the sending switch off (runbook, section 6).
    Approvals then queue nothing, waiting files and emails are cancelled and hand sends are
-   refused; no role needs to change. A WIS2 file already sent cannot be unsent: send a
-   correction (`.../correct`, which labels `COR`) and tell the GMS lead.
+   refused; no role needs to change. A WIS2 file already sent cannot be unsent, and a
+   correction made while sending is off is recorded only: tell the GMS lead, who has the old
+   route send the correction.
 3. **Silence the alert:** disable the flag `eregister-observation-alerts`.
-4. **Wrong data kept in the register:** reject it (`.../reject`, reason 3+
-   characters); rejected rows are never public or sent. Do not delete. Imported or
+4. **Wrong data kept in the register:** reject a draft (`.../reject`, reason 3+
+   characters); rejected rows are never public or sent. Correct an approved hour
+   (`.../correct`): reject is refused for it. Do not delete. Imported or
    archive data is `historical` and is unaffected.
 5. **After the cutover** (after 18 January): the same steps, plus the GMS lead names
    the date the old method resumes and the gap hours are entered later from the
@@ -230,7 +234,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Step                              | Signs                                                                |
 | --------------------------------- | -------------------------------------------------------------------- |
 | Prerequisites ticked (section 1)  | Barrels platform runtime, then the owner                             |
-| Start of the run (4 January)      | GMS lead agrees; owner confirms the flag decision                    |
+| Start of the run (4 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
 | Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster                           |
 | Go to cutover (18 January)        | Owner, on the GMS lead's recommendation                              |
 | What happens to the old method    | Owner with the GMS lead                                              |

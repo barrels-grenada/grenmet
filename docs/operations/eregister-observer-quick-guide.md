@@ -84,7 +84,9 @@ gives you those.
   Do not wait for the app. Note each missed hour with its UTC time and the reason.
 - **When it is back:** key the missed hours in order from your paper record, with
   the right observation hour, then Save and approve each. Tell your GMS lead which
-  hours were entered late so the daily check can explain them.
+  hours were entered late so the daily check can explain them. After 17 January ask your GMS
+  lead before you enter or change any hour of the run: sending may be on again, and approving
+  it would send a second report.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.

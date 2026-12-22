@@ -62,12 +62,17 @@ function fakeGit({
   marked = [],
   grepError = null,
   guarded = true,
+  prestart = "",
 } = {}) {
   const calls = [];
   const git = (args) => {
     calls.push(args);
     if (args[0] === "show" && args[1].endsWith(":.github/workflows/deploy.yml"))
       return guarded ? GUARDED_DEPLOY : UNGUARDED_DEPLOY;
+    if (args[0] === "show" && args[1].endsWith("/scripts/prestart.sh")) {
+      if (prestart === null) throw new Error("no such file");
+      return prestart;
+    }
     if (args[0] === "diff") return changed.map((path) => `${path}\n`).join("");
     if (args[0] === "grep") {
       if (grepError) throw grepError;
@@ -199,6 +204,31 @@ test("a new migration in another database stops the rollback and names the datab
   assert.equal(result.previousTag, "v1.16.0");
   assert.ok(result.reason.includes("v1.16.0 does not start"));
   assert.ok(result.reason.includes("(eregister, wxwatch)"));
+});
+
+test("a new migration in another database rolls back when the previous release can skip it", () => {
+  const prestart = "python -m src.operations.schema_release ahead-others";
+  const { git, calls } = fakeGit({ changed: [DOMAIN], prestart });
+  assert.equal(decide({ ...base, git }).decision, "rollback");
+  assert.ok(calls.some(([, path]) => path?.startsWith("v1.16.0:")));
+  const unreadable = fakeGit({ changed: [DOMAIN], prestart: null }).git;
+  assert.equal(decide({ ...base, git: unreadable }).decision, "stop");
+});
+
+test("an added migration at an unusual path stops the rollback and is named", () => {
+  for (const path of [
+    DOMAIN.replace("/versions/", "/versions/old/"),
+    DOMAIN.replace("src/wxwatch/", "src/weather/wxwatch/"),
+    MAIN.replace("/versions/", "/versions/old/"),
+    `"${MAIN.replace("add_table", "caf\\303\\251")}"`,
+  ]) {
+    const prestart = "python -m src.operations.schema_release ahead-others";
+    const { git } = fakeGit({ changed: [MAIN, path], prestart });
+    const result = decide({ ...base, git });
+    assert.equal(result.decision, "stop", path);
+    assert.ok(result.reason.includes("cannot tell which database"));
+    assert.ok(result.reason.includes(path));
+  }
 });
 
 test("a contract migration in another database is still reported as one", () => {

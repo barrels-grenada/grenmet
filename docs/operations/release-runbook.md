@@ -490,7 +490,7 @@ daily monitoring receipts).
   production only.
 
 Migrations are not detected as pending: `prestart` runs `alembic upgrade head`
-for seven histories plus the Payload CMS, with no cheap reliable comparison in
+for six histories plus the Payload CMS, with no cheap reliable comparison in
 `core.sh`. The gate therefore checks on every deploy that has migration
 services, not only ones that change the schema.
 
@@ -704,20 +704,24 @@ How the older release starts on the newer schema: each prestart records its
 migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
+It does the same for each of the other five databases (weather products, wxwatch,
+eRegister, janitorial and transport). Their record is one table in the main database,
+`public.schema_history_release`. A database counts as ahead only when it is exactly at
+the revision that the newer release recorded, and when no contract migration removed
+something that the older image needs.
 Two limits:
 
-- **Main database only, for the skip.** The weather products, wxwatch, eRegister,
-  janitorial and transport databases migrate unconditionally. In images that
-  include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
+- **Main database only, for the skip, in older images.** An image whose
+  `scripts/prestart.sh` does not call `ahead-others` accepts a newer revision only in the
+  main database. Images with the preflight (PR #2120, for #2073) check all databases before any
+  migration (`src/operations/rollback_preflight.py`). If one of the other five is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
   forward or restore from backup (this section). An image from before #2120 has no
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
-  Per-database lineage, which would let such a rollback start, is later work.
-  Check the release's migration list before rolling back.
+  Check the release's migration list before rolling back to such an image.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
@@ -758,9 +762,15 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
 4. If the failed release added a migration to one of the other five databases
-   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
-   the database. The previous release refuses to start on it ("Main database only, for
-   the skip" above), so its deploy would fail in the `migrations` phase.
+   (weather products, wxwatch, eRegister, janitorial, transport) and the previous
+   release's `scripts/prestart.sh` does not call `ahead-others`, it stops and names the
+   database. Such a release refuses to start on it ("Main database only, for the skip,
+   in older images" above), so its deploy would fail in the `migrations` phase.
+   It also stops when it cannot tell which database an added migration file changes,
+   because the file is in an unusual folder or has a letter outside English in its name.
+   It does not look at the CMS database: before you approve a rollback, read "CMS
+   migrations" below for every file the failed release added in
+   `apps/web/cms/src/migrations/`.
 5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot

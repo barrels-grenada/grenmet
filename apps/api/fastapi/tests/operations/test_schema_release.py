@@ -13,8 +13,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.operations import schema_release
+from src.operations import histories, schema_release
 
 HEADS = frozenset({"ours"})
 KNOWN = frozenset({"ours", "older", "expand1"})
@@ -105,7 +107,9 @@ def _stub(directory: Path, name: str, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
-async def _run_prestart(tmp_path: Path, *, ahead: bool) -> str:
+async def _run_prestart(
+    tmp_path: Path, *, ahead: bool, skip: str = "", fail: str = ""
+) -> str:
     """Run prestart.sh with stub ``python`` and ``alembic`` that log their arguments."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -116,6 +120,8 @@ async def _run_prestart(tmp_path: Path, *, ahead: bool) -> str:
         "python",
         f'echo "python $*" >> "{log}"\n'
         f'if [ "$*" = "-m src.operations.schema_release ahead" ]; then exit {ahead_code}; fi\n'
+        f'if [ "$3" = "{fail}" ] && [ -n "$3" ]; then exit 2; fi\n'
+        f'if [ "$3" = "ahead-others" ]; then echo "{skip}"; fi\n'
         "exit 0\n",
     )
     _stub(bin_dir, "alembic", f'echo "alembic $*" >> "{log}"\nexit 0\n')
@@ -123,6 +129,7 @@ async def _run_prestart(tmp_path: Path, *, ahead: bool) -> str:
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "ENVIRONMENT": "local",
         "HOME": str(tmp_path),
+        **{h.url_env: "configured" for h in histories.OTHERS if h.url_env},
     }
     process = await asyncio.create_subprocess_exec(
         BASH,
@@ -133,7 +140,7 @@ async def _run_prestart(tmp_path: Path, *, ahead: bool) -> str:
         stderr=asyncio.subprocess.STDOUT,
     )
     output, _ = await process.communicate()
-    assert process.returncode == 0, output.decode()
+    assert process.returncode == (2 if fail else 0), output.decode()
     return log.read_text()
 
 
@@ -141,9 +148,9 @@ async def test_prestart_skips_the_migration_and_the_record_when_ahead(
     tmp_path: Path,
 ) -> None:
     calls = await _run_prestart(tmp_path, ahead=True)
-    assert "python -m src.operations.schema_release ahead" in calls
+    assert "python -m src.operations.schema_release ahead" in calls.splitlines()
     assert "alembic upgrade head" not in calls
-    assert "schema_release record" not in calls
+    assert "python -m src.operations.schema_release record" not in calls.splitlines()
 
 
 async def test_prestart_migrates_and_records_when_not_ahead(tmp_path: Path) -> None:
@@ -154,3 +161,113 @@ async def test_prestart_migrates_and_records_when_not_ahead(tmp_path: Path) -> N
     assert lines.index("alembic upgrade head") < lines.index(
         "python -m src.operations.schema_release record"
     )
+
+
+@pytest.mark.parametrize("skip", ["eregister", ""])
+async def test_prestart_upgrades_only_remaining_histories_then_records_before_seeding(
+    tmp_path: Path, skip: str
+) -> None:
+    lines = (await _run_prestart(tmp_path, ahead=False, skip=skip)).splitlines()
+    check = "python -m src.operations.schema_release ahead-others"
+    record = "python -m src.operations.schema_release record-others"
+    assert lines.count(check) == lines.count(record) == 1
+    assert lines.index("alembic upgrade head") < lines.index(check)
+    upgrades = [
+        f"alembic -c src/{h.name}/alembic.ini upgrade head"
+        for h in histories.OTHERS
+        if h.name != skip
+    ]
+    assert [line for line in lines if line.startswith("alembic -c")] == upgrades
+    assert lines.index(check) < lines.index(upgrades[0])
+    assert (
+        lines.index(upgrades[-1])
+        < lines.index(record)
+        < lines.index("python scripts/seed_catalogues.py --apply")
+    )
+
+
+@pytest.mark.parametrize("command", ["ahead-others", "record-others"])
+async def test_prestart_stops_on_a_history_command_error(
+    tmp_path: Path, command: str
+) -> None:
+    calls = await _run_prestart(tmp_path, ahead=False, fail=command)
+    assert "seed_" not in calls
+    if command == "ahead-others":
+        assert "alembic -c" not in calls
+
+
+@pytest.mark.parametrize("names", [[], ["wxwatch", "eregister"]])
+def test_ahead_others_prints_only_names(
+    names: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with (
+        patch.object(schema_release, "create_engine"),
+        patch.object(
+            histories,
+            "other_revisions",
+            return_value=[(h, frozenset({"newer"})) for h in histories.OTHERS],
+        ),
+        patch.object(
+            schema_release,
+            "history_ahead",
+            side_effect=lambda _, h, _current: h.name in names,
+        ),
+    ):
+        assert schema_release.main(["schema_release", "ahead-others"]) == 0
+    assert capsys.readouterr().out == " ".join(names) + "\n"
+
+
+def test_record_others_leaves_a_newer_history_untouched() -> None:
+    history = histories.OTHERS[0]
+    with (
+        patch.object(schema_release, "create_engine") as engine,
+        patch.object(
+            histories, "other_revisions", return_value=[(history, frozenset({"newer"}))]
+        ),
+    ):
+        assert schema_release.main(["schema_release", "record-others"]) == 0
+    connection = engine.return_value.begin.return_value.__enter__.return_value
+    connection.execute.assert_not_called()
+
+
+async def test_an_older_image_accepts_a_finished_release_and_preserves_its_heads_and_floor(
+    db_async: AsyncSession,
+) -> None:
+    history = next(h for h in histories.OTHERS if h.name == "wxwatch")
+    newer = frozenset({"future_revision"})
+    floor = next(iter(history.heads()))
+    shipped = history.known() | newer
+    try:
+        with (
+            patch.object(histories, "other_revisions", return_value=[(history, newer)]),
+            patch.object(histories.History, "heads", return_value=newer),
+            patch.object(histories.History, "known", return_value=shipped),
+            patch.object(
+                schema_release, "contract_floor", return_value={floor}
+            ) as floors,
+        ):
+            await db_async.run_sync(
+                lambda s: schema_release.record_others(s.connection())
+            )
+            floors.return_value = set()
+            await db_async.run_sync(
+                lambda s: schema_release.record_others(s.connection())
+            )
+        with patch.object(
+            histories, "other_revisions", return_value=[(history, newer)]
+        ):
+            await db_async.run_sync(
+                lambda s: schema_release.record_others(s.connection())
+            )
+        assert await db_async.run_sync(
+            lambda s: schema_release.history_ahead(s.connection(), history, newer)
+        )
+        assert await db_async.scalar(
+            text(
+                "SELECT is_floor FROM public.schema_history_release "
+                "WHERE history = 'wxwatch' AND revision = :floor"
+            ),
+            {"floor": floor},
+        )
+    finally:
+        await db_async.rollback()

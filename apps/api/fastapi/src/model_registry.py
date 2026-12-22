@@ -94,7 +94,7 @@ TRACKED_SCHEMAS: set[str | None] = {
 # ``schema_release_head``, ``schema_known_revision`` and ``schema_contract_floor``
 # record which release last migrated, every revision any release shipped and the
 # contract floor (``src/operations/schema_release.py``); raw SQL only, like
-# alembic_version.
+# alembic_version. The other histories share ``schema_history_release``.
 # ``approval_authority`` (hr) lost its model in #3257 but stays in the database so the
 # previous release can still read it during a rolling deploy; a later migration drops it.
 UNMODELLED_TABLES: frozenset[str] = frozenset(
@@ -103,6 +103,7 @@ UNMODELLED_TABLES: frozenset[str] = frozenset(
         "schema_release_head",
         "schema_known_revision",
         "schema_contract_floor",
+        "schema_history_release",
         "approval_authority",
     }
 )

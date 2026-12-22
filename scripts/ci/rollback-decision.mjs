@@ -12,13 +12,19 @@
 //     (`CONTRACT = ` marker, docs/api/development.md). Expand-only migrations
 //     leave a schema the previous code still runs on;
 //   - no other database (weather products, wxwatch, eRegister, janitorial,
-//     transport) got a new migration: the previous release accepts a newer
-//     revision only in the main database, so its prestart refuses to start
-//     (src/operations/rollback_preflight.py) and the rollback deploy fails;
+//     transport) got a new migration, unless the previous release can accept a
+//     newer revision there (its prestart calls `ahead-others`). Without that,
+//     its prestart refuses to start (src/operations/rollback_preflight.py) and
+//     the rollback deploy fails;
+//   - every added migration file is at a path this script knows. For any other
+//     it cannot tell which database it changes, so it stops;
 //   - this failed release was not already rolled back once.
 //
 // Every failure outside the acceptance phase (or in an unknown phase) is a
 // `stop`: the pipeline reports it in an incident issue but never rolls back.
+//
+// It does not look at the CMS database, whose migrations are Payload's own. The
+// person who approves the rollback reads those (release runbook, "CMS migrations").
 //
 //   rollback-decision.mjs decide    FAILED_TAG, FAILED_PHASE, ALREADY_ROLLED_BACK
 //   rollback-decision.mjs digests   PREVIOUS_TAG: repo@digest of each release image
@@ -35,8 +41,11 @@ export const MIGRATION_PATHS = [
   "apps/api/fastapi/alembic/versions/*.py",
   "apps/api/fastapi/src/*/migrations/versions/*.py",
 ];
+const PRESTART = "apps/api/fastapi/scripts/prestart.sh";
+const SKIP_COMMAND = "src.operations.schema_release ahead-others";
+const MAIN_MIGRATION = /^apps\/api\/fastapi\/alembic\/versions\/[^/]+\.py$/u;
 const DOMAIN_MIGRATION =
-  /^apps\/api\/fastapi\/src\/([^/]+)\/migrations\/versions\//u;
+  /^apps\/api\/fastapi\/src\/([^/]+)\/migrations\/versions\/[^/]+\.py$/u;
 
 /**
  * The Deploy input that makes core.sh refuse a stale rollback. The rollback runs
@@ -129,12 +138,31 @@ function addedMigrations(previousTag, failedTag, git) {
     .filter(Boolean);
 }
 
+/**
+ * Added migration files that this script cannot match to a database: in a deeper
+ * folder, or with a name that git prints quoted (a letter outside ASCII).
+ */
+export function unknownMigrations(previousTag, failedTag, git) {
+  return addedMigrations(previousTag, failedTag, git).filter(
+    (path) => !(MAIN_MIGRATION.test(path) || DOMAIN_MIGRATION.test(path))
+  );
+}
+
 /** The databases other than the main one that got a new migration, by name. */
 export function otherDatabasesAhead(previousTag, failedTag, git) {
   const names = addedMigrations(previousTag, failedTag, git)
     .map((path) => DOMAIN_MIGRATION.exec(path)?.[1])
     .filter(Boolean);
   return [...new Set(names)].sort();
+}
+
+/** Whether a release's prestart can skip another database that is ahead of it. */
+export function acceptsOtherDatabasesAhead(tag, git) {
+  try {
+    return git(["show", `${tag}:${PRESTART}`]).includes(SKIP_COMMAND);
+  } catch {
+    return false;
+  }
 }
 
 /** The added migrations that carry a CONTRACT marker. */
@@ -222,6 +250,15 @@ export function decide({
       previousTag: "",
       contracts: [],
     };
+  // First: the checks below would leave such a file out.
+  const unknown = unknownMigrations(previousTag, failedTag, git);
+  if (unknown.length > 0)
+    return {
+      decision: "stop",
+      reason: `cannot tell which database these added migrations change: ${unknown.join(", ")}`,
+      previousTag,
+      contracts: [],
+    };
   const contracts = contractMigrations(previousTag, failedTag, git);
   if (contracts.length > 0)
     return {
@@ -231,7 +268,7 @@ export function decide({
       contracts,
     };
   const ahead = otherDatabasesAhead(previousTag, failedTag, git);
-  if (ahead.length > 0)
+  if (ahead.length > 0 && !acceptsOtherDatabasesAhead(previousTag, git))
     return {
       decision: "stop",
       reason: `${previousTag} does not start on the databases that ${failedTag} migrated (${ahead.join(", ")}): it accepts a newer revision only in the main database, so its deploy would fail in phase 'migrations'`,

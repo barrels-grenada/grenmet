@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { aviationIssueSchema } from "./aviationIssueSchema.js";
 import { tafForecastSchema } from "./tafForecastSchema.js";
 import { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
 import { tafStatusSchema } from "./tafStatusSchema.js";
@@ -60,6 +61,10 @@ export const tafPublicSchema = z.object({
    * Text
    */
   text: z.string(),
+  /**
+   * Findings
+   */
+  findings: z.array(aviationIssueSchema),
   /**
    * Drafted By
    */

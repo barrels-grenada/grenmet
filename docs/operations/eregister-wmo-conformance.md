@@ -7,9 +7,9 @@
 What the eRegister (SYNOP workbook) and the aviation composer (METAR, SPECI,
 TAF) check against WMO-No. 306 (Manual on Codes, Vol. I.1 and I.2) and ICAO
 Annex 3 / WMO-No. 49 Vol. II. Code: `apps/api/fastapi/src/eregister/rules.py`
-(SYNOP), `apps/api/fastapi/src/aviation_reports/aviation_rules.py` (METAR/SPECI/TAF).
+(SYNOP), `apps/api/fastapi/src/iwxxm/aviation_rules.py` (METAR/SPECI/TAF).
 Tests: `tests/test_eregister_validation.py`, `tests/test_eregister_public.py`,
-`tests/aviation_reports/test_aviation_rules.py`, and gaa-admin
+`tests/test_aviation_rules.py`, and gaa-admin
 `eregister-metar.test.ts`, `eregister-readings.test.ts`.
 
 Severity: `error` is a code violation (SYNOP: blocks saving); `warning` is
@@ -242,7 +242,7 @@ The register builds the METAR the observation implies (`expected_metar` in the v
 | Temperature, dew point | Whole degrees, 0.5 rounds up; observed below zero but rounded to zero is written M00 (00 also accepted). The dew point is the decoded value, so a 2 9UUU humidity group gives the calculated dew point                                                                                                                                                                                                                                                    |
 | QNH                    | Whole hPa, rounded down                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-The token parser here duplicates some of `aviation_reports/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
+The token parser here duplicates some of `iwxxm/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
 
 ## METAR / SPECI (FM 15/16), `POST /api/v1/wxproducts/aviation/drafts/validate`
 
@@ -269,15 +269,17 @@ trend, RMK.
 
 | Element                      | Rules checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header                       | TAF [AMD/COR] CCCC YYGGggZ; location matches; issue time equals the entered issue time; NIL                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Validity                     | YYG1G1/YYG2G2, hours 00-24, length 6 to 30 h, equals the entered validity; issued after validity start (warning)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Header | TAF [AMD/COR] CCCC YYGGggZ; AMD or COR before the location; location matches; issue time equals the entered issue time; NIL |
+| Validity | YYG1G1/YYG2G2, hours 00-24, length 6 to 30 h, equals the entered validity (hour 24 is hour 00 of the next day); issued after validity start (warning; a TAF issued the evening before is on time) |
 | CNL                          | `TAF AMD ... CNL` ends the message                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Base forecast                | Wind, visibility (or CAVOK) and cloud (or NSC/VV/CAVOK) required; no RVR, Q, temperature or wind variation groups                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | TX/TN                        | Format, one of each, TX not below TN, TX before TN (warning)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| BECMG, TEMPO                 | YYG1G1/YYG2G2 inside the validity, ends after it starts, at most 4 h; at least one change element; NSW allowed                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| BECMG, TEMPO | YYG1G1/YYG2G2 inside the validity, ends after it starts; BECMG at most 4 h (a TEMPO or PROB period has no longest length); at least one change element; NSW allowed |
 | PROB30/40                    | With TEMPO or alone with a period; not combined with BECMG                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FMYYGGgg                     | Inside the validity, ascending, complete (wind, visibility, cloud)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Change criteria (App. 5 1.3) | Advisory `taf_change_criteria` warning when a BECMG, FM, TEMPO or PROB group meets none of: wind change (60 degrees at 10 kt, 10 kt speed, gust excess 10 kt at 15 kt), visibility through 150/350/600/800/1500/3000/5000 m, onset or end of freezing/moderate or heavy precipitation, thunderstorm, duststorm/sandstorm, funnel cloud, squall, lowest BKN/OVC base through 100/200/500/1000/1500 ft or cloud below 1500 ft changing amount class. The reference is the base forecast, updated by each BECMG and FM; TEMPO and PROB do not move it |
+| Change criteria (App. 5 1.3) | `taf_change_criteria` warning (the group can be left out) when a BECMG, FM, TEMPO or PROB group meets none of: wind change (60 degrees at 10 kt, 10 kt speed, gust excess up or down 10 kt at 15 kt), visibility through 150/350/600/800/1500/3000/5000 m, onset or end of freezing/moderate or heavy precipitation, thunderstorm, duststorm/sandstorm, funnel cloud, squall, lowest BKN/OVC base through 100/200/500/1000/1500 ft or cloud below 1500 ft changing amount class, CB or TCU that begins or ends (ours: the list names only the thunderstorm). The reference is the base forecast, updated by each BECMG and FM; TEMPO and PROB do not move it |
+| Thunderstorm | `ts_without_cb` warning when TS is forecast and no CB or TCU stands in the group or, for a BECMG, TEMPO or PROB that restates no cloud, in the prevailing forecast |
+| Groups together | `changes_overlap` warning when two groups of one kind overlap in time and state the same element; `many_changes` warning above five groups |
 
 Month roll-over of day numbers is resolved from the entered issue/validity
 times; when no time is entered and the days wrap, period-length checks are
@@ -286,9 +288,20 @@ skipped rather than guessed.
 Not covered: half-period limits for TEMPO, maximum/minimum temperature windows
 against the validity, aerodrome-specific criteria (wind through runway limits,
 minimum-sector altitude for CAVOK), and national remarks. The change criteria
-and SPECI comparison live in `aviation_reports/aviation_changes.py`; the thresholds
-are Annex 3 values written from memory of the 2020s editions, so confirm them
-against the edition GMS works to.
+and SPECI comparison live in `iwxxm/aviation_changes.py`. The TAF thresholds, the
+4 hours of BECMG and the 10 kt of a gust were compared on 22 December 2026 with
+[MET.TR.220 of Regulation (EU) 2017/373](https://www.legislation.gov.uk/eur/2017/373/annex/V/division/SPECIFIC/adopted)
+and [EASA's TAF tables](https://www.aerovfr.com/wp-content/uploads/2020/04/TafEASA.pdf), which
+copy Annex 3; the 21st edition moved these details to PANS-MET (Doc 10157), which we
+have not read. Five change groups is a recommendation quoted by
+[EUMETSAT's training](https://training.tools.eumetsat.int/asmet/Asmet-7/ASMET7FogKenya_EN/aviation_resources.htm).
+
+**Where the findings show.** The message composer (the route above) and, since
+December 2026, the TAF desk: every TAF answer carries `findings` for its text
+(`service_taf.findings_of`), and the desk lists them under the text of a draft or a
+checked TAF. They never block a check or an issue. `tests/test_aviation_real_corpus.py`
+holds the rules against 218 real TAFs of twelve aerodromes: an error appears on exactly
+the messages the IWXXM reader refuses.
 
 ## Register preview (gaa-admin)
 

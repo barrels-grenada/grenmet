@@ -36,6 +36,7 @@ import {
   validateReason,
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { CodingFindings } from "./coding-findings";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
@@ -79,6 +80,8 @@ function Summary({
   now: Date;
   taf: TafPublic;
 }) {
+  // Once issued the text can no longer change, so its findings are no longer shown.
+  const isOpen = taf.status === "draft" || taf.status === "checked";
   return (
     <>
       <div>
@@ -96,6 +99,16 @@ function Summary({
           {taf.text}
         </pre>
       </section>
+      {isOpen ? (
+        <section aria-label="Coding check" className="space-y-1">
+          <CodingFindings issues={taf.findings} />
+          {taf.findings.length > 0 ? (
+            <p className="text-muted-foreground text-xs">
+              Findings are advice. You can still check and issue this TAF.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {taf.delta ? (
         <div>
           <h3 className="text-sm font-medium">

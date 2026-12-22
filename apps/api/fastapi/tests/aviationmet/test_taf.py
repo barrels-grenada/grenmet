@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.aviationmet import transitions
 from src.aviationmet.models import Taf, TafStatus
+from src.aviationmet.rendering_taf import render_taf
 from src.organisations.role_bundles import ROLE_BUNDLES
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_warning_routes import (
@@ -350,7 +351,7 @@ async def test_cnl_cancels_an_issued_taf_and_is_archived(
     assert cnl["reason"] == "Aerodrome closed"
     assert cnl["issued_by"] == str(world.forecaster.id)
     assert " CNL=" in cnl["text"]
-    assert cnl["text"].startswith("TAF CNL TGPY ")
+    assert cnl["text"].startswith("TAF AMD TGPY ")
 
     old = await async_client.get(
         f"{TAFS}/{original}", headers=world.h(world.forecaster)
@@ -691,3 +692,88 @@ def test_next_window_arithmetic(now: str, issue_at: str, valid_from: str) -> Non
     window = next_window(datetime.fromisoformat(now).replace(tzinfo=UTC))
     assert window["issue_at"].replace(tzinfo=None).isoformat() == issue_at
     assert window["valid_from"].replace(tzinfo=None).isoformat() == valid_from
+
+
+# --- coding findings (#4102) ----------------------------------------------------------
+
+
+async def test_a_sound_draft_has_no_findings_and_a_weak_group_is_named(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    sound = await _draft(async_client, world)
+    assert sound["findings"] == []
+    body = _body()
+    tempo = body["forecast"]["changes"][0]
+    tempo.update({"visibility_m": None, "weather": []})
+    # The main forecast has CB already: this group adds nothing significant.
+    tempo["clouds"] = [{"amount": "SCT", "height_ft": 1800, "cloud_type": "CB"}]
+    body["forecast"]["base"]["weather"] = ["ABCD"]
+    weak = await _draft(async_client, world, forecast=body["forecast"])
+    found = {(f["severity"], f["code"], f["group"]) for f in weak["findings"]}
+    start = datetime.fromisoformat(body["valid_from"]) + timedelta(hours=2)
+    period = f"{start:%d%H}/{start + timedelta(hours=3):%d%H}"
+    assert found == {
+        ("error", "unknown_group", "ABCD"),
+        ("warning", "taf_change_criteria", f"TEMPO {period}"),
+    }
+
+
+async def test_findings_never_stop_a_check_or_an_issue(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    body = _body()
+    body["forecast"]["base"]["wind_direction_deg"] = 95
+    taf_id = await _issued(async_client, world, forecast=body["forecast"])
+    shown = await async_client.get(
+        f"{TAFS}/{taf_id}", headers=world.h(world.forecaster)
+    )
+    assert shown.json()["status"] == "issued"
+    assert [f["code"] for f in shown.json()["findings"]] == ["wind_direction"]
+
+
+async def test_a_fault_in_the_rules_is_a_finding_not_a_failed_request(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("rule fault")
+
+    monkeypatch.setattr("src.aviationmet.service_taf.validate_aviation", broken)
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    assert [f["code"] for f in draft["findings"]] == ["check_failed"]
+
+
+@pytest.mark.parametrize(
+    ("valid_from", "text"),
+    [
+        ("2026-12-18T00:00", "1800/1824"),
+        ("2026-12-18T06:00", "1806/1906"),
+        ("2026-12-31T00:00", "3100/3124"),
+    ],
+)
+async def test_a_period_that_ends_at_midnight_is_written_with_hour_24(
+    valid_from: str, text: str
+) -> None:
+    start = datetime.fromisoformat(valid_from)
+    forecast = _body()["forecast"]
+    midnight = (start + timedelta(days=1)).replace(hour=0)
+    forecast["changes"][0].update(
+        {
+            "from_time": (midnight - timedelta(hours=3)).isoformat() + "Z",
+            "to_time": midnight.isoformat() + "Z",
+        }
+    )
+    taf = Taf(
+        message_type="TAF",
+        aerodrome="TGPY",
+        valid_from=start,
+        valid_to=start + timedelta(hours=24),
+        forecast=forecast,
+    )
+    written = render_taf(taf, now=start - timedelta(hours=2))
+    assert f"Z {text} " in written
+    assert f"TEMPO {start:%d}21/{start:%d}24 " in written

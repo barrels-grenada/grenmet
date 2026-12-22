@@ -14,6 +14,8 @@ import { TafDesk } from "./taf-desk";
 
 const RE_ROW = /TAF TGPY/u;
 const RE_DENIED = /TAF access needed/u;
+const RE_ADVICE = /Findings are advice/u;
+const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NEXT = /Next routine TAF/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
@@ -48,6 +50,7 @@ function taf(over: Record<string, unknown> = {}) {
     created_at: "2026-12-17T08:00:00Z",
     delta: null,
     drafted_by: "alice",
+    findings: [],
     forecast: null,
     id: "t1",
     issued_at: null,
@@ -225,6 +228,45 @@ describe("TafDesk check and issue", () => {
       (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
         .disabled
     ).toBe(true);
+  });
+
+  it("shows the coding findings of a draft, and they do not stop the check", async () => {
+    rows = [
+      taf({
+        findings: [
+          {
+            code: "gust",
+            group: "09012G15KT",
+            message: "Gusts are reported only from 10 KT above the mean.",
+            rule: "ICAO Annex 3 App. 5",
+            severity: "error",
+          },
+        ],
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    const list = await screen.findByRole("list", { name: "Coding findings" });
+    expect(list.textContent).toContain("09012G15KT");
+    expect(list.textContent).toContain("Gusts are reported only");
+    expect(screen.getByText(RE_ADVICE)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+  });
+
+  it("says when a draft has no findings, and shows none once issued", async () => {
+    rows = [taf()];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_NO_FINDINGS)).toBeTruthy();
+    cleanup();
+    rows = [taf({ issued_at: "2026-12-17T10:00:00Z", status: "issued" })];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText("Timeline")).toBeTruthy();
+    expect(screen.queryByText(RE_NO_FINDINGS)).toBeNull();
   });
 
   it("another forecaster checks, sending the revision they read", async () => {

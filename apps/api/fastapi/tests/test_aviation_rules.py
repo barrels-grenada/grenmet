@@ -1,6 +1,6 @@
 """METAR/SPECI/TAF coding rules (FM 15/16/51, ICAO Annex 3 App. 3 and 5)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import uuid4
 
@@ -11,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.aviation_reports import dependencies
-from src.aviation_reports.aviation_rules import Kind, validate_aviation
 from src.aviation_reports.dependencies import require_aviation_author
 from src.dependencies import get_db
 from src.exceptions import AuthorizationError
+from src.iwxxm.aviation_rules import Kind, validate_aviation
 from src.main import app
 
+DAY = timedelta(days=1)
 METAR = "METAR TGPY 181200Z 08012KT 9999 FEW020 SCT120 31/24 Q1014 NOSIG="
 TAF = (
     "TAF TGPY 180500Z 1806/1906 08012KT 9999 FEW020 SCT120 "
@@ -36,7 +37,7 @@ def errors(message: str, kind: Kind = "METAR", **kwargs) -> set[str]:
 def test_routine_metar_and_taf_are_clean() -> None:
     assert codes(METAR) == {}
     # The BECMG only turns the wind 30 degrees: advisory change-criteria warning.
-    assert codes(TAF, "TAF") == {"warning:taf_change_criteria": "BECMG"}
+    assert codes(TAF, "TAF") == {"warning:taf_change_criteria": "BECMG 1822/1824"}
 
 
 def test_station_type_and_time_must_match_draft() -> None:
@@ -287,6 +288,54 @@ def test_taf_month_rollover_is_not_a_false_error() -> None:
     assert found == set()
 
 
+def test_taf_that_ends_at_midnight_matches_the_entered_validity() -> None:
+    message = "TAF TGPY 172200Z 1800/1824 08012KT 9999 FEW020="
+    start = datetime(2026, 9, 18, tzinfo=UTC)
+    assert codes(message, "TAF", valid_from=start, valid_to=start + DAY) == {}
+    # The same validity written the other way, and a wrong end, are still told apart.
+    other = message.replace("1800/1824", "1800/1900")
+    assert codes(other, "TAF", valid_from=start, valid_to=start + DAY) == {}
+    wrong = message.replace("1800/1824", "1800/1823")
+    assert "time_mismatch" in errors(
+        wrong, "TAF", valid_from=start, valid_to=start + DAY
+    )
+
+
+@pytest.mark.parametrize(
+    ("issued", "validity", "late"),
+    [
+        ("172200Z", "1800/1824", False),  # the evening before
+        ("312200Z", "0100/0124", False),  # the evening before, in another month
+        ("180559Z", "1806/1906", False),
+        ("180900Z", "1806/1906", True),
+    ],
+)
+def test_taf_issued_after_its_start_is_noted(
+    issued: str, validity: str, late: bool
+) -> None:
+    found = codes(f"TAF TGPY {issued} {validity} 08012KT 9999 FEW020=", "TAF")
+    assert ("warning:issue_after_start" in found) is late
+
+
+def test_taf_issued_late_across_a_month_end_is_noted_when_the_time_is_known() -> None:
+    message = "TAF TGPY 010300Z 3118/0118 08012KT 9999 FEW020="
+    issued = datetime(2027, 1, 1, 3, tzinfo=UTC)
+    assert "warning:issue_after_start" in codes(message, "TAF", issued_at=issued)
+
+
+def test_taf_issue_time_without_z_is_named_once_and_the_rest_still_checked() -> None:
+    assert codes("TAF TGPY 180500 1806/1906 08012KT 9999 FEW020=", "TAF") == {
+        "error:issue_time": "180500"
+    }
+    late = "TAF TGPY 180500 1806/1906 08512KT 9999 FEW020="
+    assert errors(late, "TAF") == {"issue_time", "wind_direction"}
+
+
+def test_taf_status_after_the_location_is_named_and_the_rest_still_checked() -> None:
+    found = errors("TAF TGPY COR 180500Z 1806/1906 08512KT 9999 FEW020=", "TAF")
+    assert found == {"status_place", "wind_direction"}
+
+
 def test_taf_amend_cancel_and_nil() -> None:
     assert errors("TAF AMD TGPY 181100Z 1812/1912 CNL=", "TAF") == set()
     assert "cnl_content" in errors("TAF AMD TGPY 181100Z 1812/1912 CNL 08012KT=", "TAF")
@@ -303,7 +352,10 @@ def test_taf_base_forecast_is_complete() -> None:
 
 
 def test_taf_change_group_periods() -> None:
-    assert "change_length" in errors(TAF.replace("1810/1814", "1810/1816"), "TAF")
+    # Only BECMG has a longest length (4 h); six-hour TEMPO groups are in real use.
+    assert "change_length" not in errors(TAF.replace("1810/1814", "1810/1816"), "TAF")
+    assert "change_length" not in errors(TAF.replace("1822/1824", "1820/1824"), "TAF")
+    assert "change_length" in errors(TAF.replace("1822/1824", "1819/1824"), "TAF")
     assert "change_outside" in errors(TAF.replace("1810/1814", "1804/1808"), "TAF")
     assert "change_period" in errors(TAF.replace("1810/1814", "1814/1810"), "TAF")
     assert "change_period" in errors(
@@ -536,15 +588,54 @@ def test_taf_change_group_with_a_criterion_is_not_flagged() -> None:
 
 
 def test_taf_change_group_without_a_criterion_is_flagged() -> None:
-    assert taf("BECMG 1810/1812 06014KT")["warning:taf_change_criteria"] == "BECMG"
+    flagged = taf("BECMG 1810/1812 06014KT")
+    assert flagged["warning:taf_change_criteria"] == "BECMG 1810/1812"
     assert "warning:taf_change_criteria" in taf("TEMPO 1810/1814 8000")
     assert "warning:taf_change_criteria" in taf("TEMPO 1810/1814 -RA")
     assert "warning:taf_change_criteria" in taf("PROB30 1810/1814 SCT030")
 
 
+def test_taf_gusts_that_ease_and_cb_that_comes_justify_a_group() -> None:
+    gusty = TAF_BASE.replace("08012KT", "08020G35KT")
+    eased = codes(f"{gusty} BECMG 1810/1812 08020KT=", "TAF")
+    assert "warning:taf_change_criteria" not in eased
+    assert "warning:taf_change_criteria" not in taf("TEMPO 1810/1814 FEW018CB")
+
+
+def test_taf_thunderstorm_without_cb_is_noted() -> None:
+    assert taf("TEMPO 1810/1814 TSRA") == {"warning:ts_without_cb": "TEMPO 1810/1814"}
+    assert taf("TEMPO 1810/1814 TSRA SCT018CB") == {}
+    # The CB of the main forecast still stands when the group does not restate the cloud.
+    with_cb = TAF_BASE.replace("FEW020", "FEW020CB")
+    assert codes(f"{with_cb} TEMPO 1810/1814 TSRA=", "TAF") == {}
+    base = TAF_BASE.replace("9999", "9999 TSRA")
+    assert codes(f"{base}=", "TAF") == {"warning:ts_without_cb": ""}
+    assert "warning:ts_without_cb" not in taf("TEMPO 1810/1814 4000 VCTS")
+
+
+def test_taf_groups_of_one_kind_that_overlap_on_one_element_are_noted() -> None:
+    first = "TEMPO 1810/1814 4000 SHRA"
+    assert taf(f"{first} TEMPO 1812/1816 2000 SHRA") == {
+        "warning:changes_overlap": "TEMPO 1812/1816"
+    }
+    # Touching periods, other elements and another kind of group are all clear.
+    for other in (
+        "TEMPO 1814/1818 2000 SHRA",
+        "TEMPO 1812/1816 08025KT",
+        "PROB30 1812/1816 2000 SHRA",
+    ):
+        assert "warning:changes_overlap" not in taf(f"{first} {other}")
+
+
+def test_taf_with_more_than_five_change_groups_is_noted() -> None:
+    groups = [f"TEMPO {hour}/{hour + 1} 4000 SHRA" for hour in range(1807, 1819, 2)]
+    assert taf(" ".join(groups[:5])) == {}
+    assert taf(" ".join(groups)) == {"warning:many_changes": ""}
+
+
 def test_taf_becmg_updates_the_prevailing_forecast_but_tempo_does_not() -> None:
     after_becmg = taf("BECMG 1810/1812 26012KT TEMPO 1814/1816 24012KT")
-    assert after_becmg["warning:taf_change_criteria"] == "TEMPO"
+    assert after_becmg["warning:taf_change_criteria"] == "TEMPO 1814/1816"
     after_tempo = taf("TEMPO 1810/1814 26012KT BECMG 1816/1818 24012KT")
     # The TEMPO left the prevailing wind at 080, so 240 is a 160 degree change.
     assert "warning:taf_change_criteria" not in after_tempo
@@ -555,4 +646,4 @@ def test_taf_fm_group_replaces_the_prevailing_forecast() -> None:
     assert "warning:taf_change_criteria" not in taf(complete)
     assert "warning:taf_change_criteria" in taf("FM181200 08012KT 9999 FEW020")
     follow = taf(f"{complete} BECMG 1814/1816 24012KT")
-    assert follow["warning:taf_change_criteria"] == "BECMG"
+    assert follow["warning:taf_change_criteria"] == "BECMG 1814/1816"

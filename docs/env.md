@@ -221,6 +221,7 @@ the API image and the local source mount contain the same migration assets.
 | `API_V1_STR` | API version prefix (default: `/api/v1`) |
 | `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. The browser-only apps (Printix, Shop Keeper, Salesbus, Janitor) are listed per environment in `infra/docker/production.env` and `infra/docker/staging.env`: each file names its own hosts and never the other environment's (`tests/test_browser_app_cors.py`). Origins are exact; a `*.pages.dev` preview address is never listed. Staging has no Barrels site origin yet; add one when it exists |
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
+| `AUTH_PREVIOUS_SECRET_KEYS` | Secret, API. JSON array of retired `SECRET_KEY` values that still verify the JWTs they signed (access tokens, subscription links); only `SECRET_KEY` signs (#2919). Default empty: only `SECRET_KEY` verifies. Each value needs 32 or more characters outside local. Not yet passed through by the deploy; see [secret rotation, section 1](operations/secret-rotation.md) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
 | `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
@@ -1040,7 +1041,7 @@ never a value).
 
 | Secret | Interval | Last rotated | Owner of the step | How to rotate |
 |---|---|---|---|---|
-| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after |
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after. `AUTH_PREVIOUS_SECRET_KEYS` keeps JWTs working only, once the deploy passes it through ([runbook](operations/secret-rotation.md), section 1) |
 | `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
 | `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
 | `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |

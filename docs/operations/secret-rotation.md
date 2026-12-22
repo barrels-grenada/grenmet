@@ -3,7 +3,7 @@
 **Status:** Written from the repository, not yet practised. No rotation has been run from this page. Do the drill in "Order to practise" first.  
 **Owner:** Barrels Grenada engineering (the steps are the repository owner's)  
 **Last updated:** 2026-12-22  
-**Issues:** [#2484](https://github.com/barrels-grenada/grenmet/issues/2484) (yearly reminder), [#2919](https://github.com/barrels-grenada/grenmet/issues/2919) (two-key signing window, not built yet)
+**Issues:** [#2484](https://github.com/barrels-grenada/grenmet/issues/2484) (yearly reminder), [#2919](https://github.com/barrels-grenada/grenmet/issues/2919) (retired keys are accepted by the API; the deployment does not pass them through yet)
 
 This page tells the owner how to change a secret, alone, in order, and how to check it
 worked. It lists names only. It never holds a value, and you must never paste one into
@@ -132,28 +132,47 @@ It does **not** sign password-reset links: the only reset token signed with it
 (`generate_password_reset_token` in `auth/utils.py`) is redeemed by nothing, and real
 resets use a one-time challenge (`auth/modern.py` does not use `SECRET_KEY`).
 
-**What rotating it does today.** There is one key and no key id: a rotation is a hard
-cut. Every access token issued before the deploy fails verification at once. Browsers
-holding a valid session cookie should get a new token on the next request and stay signed
-in (`docs/operations/account-on-workers.md` says sessions are host-only cookies exchanged
-for API tokens); apps or scripts that hold a bearer token must sign in again. Links and
-subscription-confirm links, bookings manage links and booking email codes issued before
-the deploy stop working, and printed janitorial QR labels must be reprinted (`docs/env.md`
-schedule row). Events QR tokens carry a tag under `SECRET_KEY` and are refused after a
-rotation ("That QR code isn't a valid ticket"); a typed ticket code still works
-(`events/tickets.py`, `code_from_scan`). The CSRF token is derived from the key, so a page
-loaded before the deploy may need a reload before its next change request
-(`auth/browser.py`; the reload need is from the code, not from a drill).
-[#2919](https://github.com/barrels-grenada/grenmet/issues/2919) adds a key id and two keys
-during a rotation window, so old tokens keep working; until it merges, rotate at a quiet
-hour and tell staff.
+**Key id, issuer and audience (#2919).** The API accepts JWTs (access tokens and
+subscription links) in two forms: today's, and a new one carrying a key id (`kid`), an
+issuer bound to the environment and an audience, each checked when present
+(`src/auth/signed_jwt.py`). It still issues today's form; switching to the new form is a
+later release. Only `SECRET_KEY` signs. Verification also accepts the retired values listed
+in `AUTH_PREVIOUS_SECRET_KEYS` (a JSON array).
 
-1. Do the common procedure on staging (steps 1 to 4) for `SECRET_KEY`.
+**Not wired into the deployment yet.** `render-env.py`, `deploy.yml` and the deploy compose
+file do not pass `AUTH_PREVIOUS_SECRET_KEYS` to the API, so setting it has no effect on
+staging or production, and a rotation there is still a hard cut. That wiring is the next
+slice of #2919.
+
+**What rotating it does.** With the old value listed, JWTs signed before the deploy keep
+verifying. Without it (today's deployments), they all fail at once: browsers holding a valid
+session cookie should get a new access token on the next request and stay signed in
+(`docs/operations/account-on-workers.md` says sessions are host-only cookies exchanged for
+API tokens), apps or scripts that hold a bearer token must sign in again, and subscription
+links stop working. The list covers **only** those JWTs. Either way, bookings manage links
+and booking email codes issued before the deploy stop working, and printed janitorial QR
+labels must be reprinted (`docs/env.md` schedule row). Events QR tokens carry a tag under
+`SECRET_KEY` and are refused after a rotation ("That QR code isn't a valid ticket"); a
+typed ticket code still works (`events/tickets.py`, `code_from_scan`). The CSRF token is
+derived from the key, so a page loaded before the deploy may need a reload before its next
+change request (`auth/browser.py`; the reload need is from the code, not from a drill).
+Rotate at a quiet hour and tell staff.
+
+**Retiring a listed key.** A listed key verifies every token type, access tokens
+included, so it must not stay listed. Remove it no later than one day after the longest
+confirmation-link lifetime has passed since the rotation: `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`
+plus one, 8 days at the default of 7. It must not stay listed after that. Unsubscribe links
+have no expiry, so those the old key signed stop working when it is removed. After a
+suspected leak, do not list the leaked value at all.
+
+1. Once the deployment passes it through, first set `AUTH_PREVIOUS_SECRET_KEYS` to a JSON
+   array holding the current value. Then do the common procedure on staging (steps 1 to 4)
+   for `SECRET_KEY`.
 2. Check `ready/` (see above). Then, on staging: sign out and sign in again; open a
-   subscription-confirm link made before the deploy (it should now fail) and one made
-   after (it should work); open a bookings manage link made before the deploy (it should
-   now fail); scan an Events QR ticket made before the deploy (refused) and type its code
-   (accepted).
+   subscription-confirm link made before the deploy (it should work only if the old value
+   is listed) and one made after (it should work); open a bookings manage link made before
+   the deploy (it should now fail); scan an Events QR ticket made before the deploy
+   (refused) and type its code (accepted).
 3. Repeat on production at a quiet hour. Reprint janitorial QR labels afterwards
    (the supervisor QR endpoint, `docs/env.md` schedule row).
 4. Revoke nothing: there is no provider. Keep the old value until you are sure.
@@ -634,5 +653,5 @@ Fix these in the pull request that next touches the document.
   inventory with last-rotation dates stays in `/private/`.
 - `docs/env.md` says the database passwords have "No runbook yet"; this page explains why
   there is no safe script, but it still has no tested procedure.
-- The schedule says `SECRET_KEY` rotation is a one-line "update, redeploy"; #2919 (two
-  keys, `kid`, `iss`, `aud`) is the work that makes it safe for users.
+- The schedule says `SECRET_KEY` rotation is a one-line "update, redeploy"; section 1 lists
+  what else it breaks.

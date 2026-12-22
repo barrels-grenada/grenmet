@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ vi.mock("next/navigation", () => ({
 
 const BASE = "http://localhost";
 const NEW_USER_LABEL = /New user/u;
+const OPEN_ACTIONS = /^Open actions for /u;
 const ALL_101 = /^101 people/u;
 const FIRST_100 = /^100 of 101 people loaded/u;
 
@@ -607,6 +609,64 @@ function search(value: string) {
     target: { value },
   });
 }
+
+async function openManageDialog(table: HTMLElement) {
+  server.use(
+    http.get(`${BASE}/api/v1/auth/onboarding/:id`, () =>
+      HttpResponse.json({ apps: [] })
+    ),
+    http.get(`${BASE}/api/v1/hr/employment/:id`, () =>
+      HttpResponse.json({ department_id: "dept_met", status: "ACTIVE" })
+    )
+  );
+  const user = userEvent.setup();
+  const actions = within(table).getAllByRole("button", { name: OPEN_ACTIONS });
+  await user.click(actions[0] as HTMLElement);
+  fireEvent.click(await screen.findByText("Manage roles & access"));
+  return within(await screen.findByRole("dialog"));
+}
+
+it("distinguishes unknown roles from none and warns in both role dialogs", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () =>
+      HttpResponse.json({ ...ROLES, data: ROLES.data.slice(0, 1) })
+    )
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  expect(within(table).getByText("Unknown role")).toBeInTheDocument();
+  expect(within(table).getByText("staff")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
+  const create = within(await screen.findByRole("dialog"));
+  expect(create.getByText("Some roles may be missing.")).toBeInTheDocument();
+  fireEvent.click(create.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  const manage = await openManageDialog(table);
+  await manage.findByRole("button", { name: "Revoke staff" });
+  expect(manage.getByText("Some roles may be missing.")).toBeInTheDocument();
+  expect(manage.queryByText("No roles left to add.")).toBeNull();
+});
+
+it("refreshes the Role cell when a role is revoked in Manage", async () => {
+  let assignments = ROLE_ASSIGNMENTS.data.slice(0, 1);
+  server.use(
+    http.get(`${BASE}/api/v1/auth/role-assignments`, () =>
+      HttpResponse.json({ data: assignments, count: assignments.length })
+    ),
+    http.delete(`${BASE}/api/v1/auth/role-assignments/a-1`, () => {
+      assignments = [];
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const cell = within(table).getByRole("cell", { name: "staff" });
+  const manage = await openManageDialog(table);
+  fireEvent.click(await manage.findByRole("button", { name: "Revoke staff" }));
+  await manage.findByRole("checkbox", { name: "staff" });
+  await waitFor(() => expect(cell).toHaveTextContent("—"));
+});
 
 it("counts and finds the person after the first hundred", async () => {
   serveMany(() => true);

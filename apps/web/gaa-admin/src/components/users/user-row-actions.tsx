@@ -36,9 +36,11 @@ import { useStepUpRetry } from "./use-step-up-retry";
 export function UserRowActions({
   row,
   roles,
+  rolesIncomplete,
 }: {
   row: { user: UserPublic; name: string };
   roles: RolePublic[];
+  rolesIncomplete?: boolean;
 }) {
   const actor = useSessionUser();
   const { user, name } = row;
@@ -136,6 +138,7 @@ export function UserRowActions({
         onOpenChange={setManageOpen}
         open={manageOpen}
         roles={roles}
+        rolesIncomplete={rolesIncomplete}
         user={user}
       />
     </>

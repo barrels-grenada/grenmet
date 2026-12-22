@@ -30,8 +30,35 @@ describe("readPages", () => {
     expect(seen.most).toBe(4);
   });
 
+  it("retries only the failed page and never retries a refusal", async () => {
+    const { read } = server(101);
+    const pages: number[] = [];
+    function failOnce(status: number) {
+      pages.length = 0;
+      return readPages((page, size) => {
+        pages.push(page);
+        if (page === 2 && pages.length === 2) {
+          throw Object.assign(new Error("failed"), { status });
+        }
+        return read(page, size);
+      });
+    }
+    await expect(failOnce(503)).resolves.toEqual({
+      gap: null,
+      items: rows(1, 101),
+      total: 101,
+    });
+    expect(pages).toEqual([1, 2, 2]);
+    for (const status of [401, 403]) {
+      await expect(failOnce(status)).rejects.toMatchObject({ status });
+      expect(pages).toEqual([1, 2]);
+    }
+  });
+
   it("keeps what it has and says a later page failed", async () => {
-    const result = await readPages(server(101, [2]).read);
+    const { read, seen } = server(101, [2]);
+    const result = await readPages(read);
+    expect(seen.pages).toEqual([1, 2, 2]);
     expect(result).toEqual({ gap: "failed", items: rows(1, 100), total: 101 });
     await expect(readAllPages(server(101, [2]).read)).rejects.toThrow("failed");
   });

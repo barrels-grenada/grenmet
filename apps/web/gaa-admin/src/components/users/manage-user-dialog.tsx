@@ -141,6 +141,26 @@ type RoleOutcome =
  * Per-role result of a batch. Successes and refusals are shown together, so a
  * refusal never hides the roles that were assigned.
  */
+/** Never says that no role is left when some roles were not loaded. */
+function RoleListState({
+  empty,
+  incomplete,
+}: {
+  empty: boolean;
+  incomplete?: boolean;
+}) {
+  if (incomplete) {
+    return (
+      <p className="text-sm" role="alert">
+        Some roles may be missing.
+      </p>
+    );
+  }
+  return empty ? (
+    <span className="text-muted-foreground text-sm">No roles left to add.</span>
+  ) : null;
+}
+
 function RoleResults({ results }: { results: RoleOutcome[] }) {
   const assigned = results.filter((result) => result.assigned);
   const refused = results.filter((result) => !result.assigned);
@@ -200,12 +220,14 @@ interface ManageUserDialogProps {
   /** Controlled open state. When provided, the built-in trigger is hidden. */
   open?: boolean;
   roles: RolePublic[];
+  rolesIncomplete?: boolean;
   user: UserPublic;
 }
 
 export function ManageUserDialog({
   user,
   roles,
+  rolesIncomplete,
   open: controlledOpen,
   onOpenChange,
 }: ManageUserDialogProps) {
@@ -292,12 +314,9 @@ export function ManageUserDialog({
   });
 
   async function refresh() {
+    // The table uses the base key. The dialog adds the user filter to it.
     await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({
-        query: {
-          user_id: user.id,
-        },
-      }),
+      queryKey: authGetRoleAssignmentsQueryKey({}),
     });
   }
 
@@ -635,11 +654,10 @@ export function ManageUserDialog({
               data-slot="role-checkboxes"
             >
               <legend className="text-sm font-medium">Roles to add</legend>
-              {assignableRoles.length === 0 ? (
-                <span className="text-muted-foreground text-sm">
-                  No roles left to add.
-                </span>
-              ) : null}
+              <RoleListState
+                empty={assignableRoles.length === 0}
+                incomplete={rolesIncomplete}
+              />
               {assignableRoles.map((r) => (
                 <label className="flex items-center gap-2 text-sm" key={r.id}>
                   <Checkbox

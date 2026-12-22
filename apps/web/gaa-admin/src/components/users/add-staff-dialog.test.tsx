@@ -1,6 +1,12 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { toast } from "sonner";
@@ -149,14 +155,12 @@ function holdCodeCheck() {
   return { started, answered, answer: () => answer() };
 }
 
-/** Fill the whole form, tick the role and press Add staff; the prompt opens. */
-async function addPersonWithRole() {
+async function fillStaffForm() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <AddStaffDialog />
     </QueryClientProvider>
   );
@@ -169,6 +173,12 @@ async function addPersonWithRole() {
   fireEvent.change(await screen.findByLabelText("Department and grade"), {
     target: { value: "GRADE_ONE" },
   });
+  return client;
+}
+
+/** Fill the whole form, tick the role and press Add staff; the prompt opens. */
+async function addPersonWithRole() {
+  await fillStaffForm();
   fireEvent.click(await screen.findByLabelText("reader"));
   fireEvent.click(
     screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
@@ -232,6 +242,39 @@ it("sends an empty role list when no role is ticked, which needs no code", async
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ role_ids: [] });
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("sends only roles still visible at submission and after the code", async () => {
+  const sent = serveRoleNeedingCode(1);
+  const reviewer = "00000000-0000-4000-8000-0000000000a3";
+  const roles = [
+    { id: ROLE_ID, name: "reader" },
+    { id: reviewer, name: "reviewer" },
+    { id: "00000000-0000-4000-8000-0000000000a4", name: "editor" },
+  ];
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () =>
+      HttpResponse.json({ data: roles, count: roles.length })
+    )
+  );
+  const client = await fillStaffForm();
+  for (const role of roles) {
+    fireEvent.click(await screen.findByLabelText(role.name));
+  }
+  roles.pop();
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(screen.queryByLabelText("editor")).toBeNull());
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  const code = await screen.findByLabelText("Authenticator code");
+  expect(sent[0]).toMatchObject({ role_ids: [ROLE_ID, reviewer] });
+  roles.pop();
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(screen.queryByLabelText("reviewer")).toBeNull());
+  fireEvent.change(code, { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await waitFor(() => expect(sent[1]).toMatchObject({ role_ids: [ROLE_ID] }));
 });
 
 it("says so, and stops, when Add staff is refused again after the code", async () => {

@@ -25,6 +25,7 @@ declare module "@tanstack/react-table" {
   > {
     /** Live role list, threaded to the actions cell for the manage dialog. */
     roles?: RolePublic[];
+    rolesIncomplete?: boolean;
   }
 }
 
@@ -243,6 +244,7 @@ export const usersColumns: LegacyColumnDef<UserRow>[] = [
       <div className="text-right">
         <UserRowActions
           roles={table.options.meta?.roles ?? []}
+          rolesIncomplete={table.options.meta?.rolesIncomplete}
           row={row.original}
         />
       </div>

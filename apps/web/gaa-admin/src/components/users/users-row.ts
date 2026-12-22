@@ -72,8 +72,7 @@ export function toUserRows(
   const roleNamesByUserId = new Map<string, string[]>();
   for (const assignment of assignments) {
     if (assignment.is_effective === false) continue;
-    const roleName = roleNameById.get(assignment.role_id);
-    if (!roleName) continue;
+    const roleName = roleNameById.get(assignment.role_id) ?? "Unknown role";
     const list = roleNamesByUserId.get(assignment.user_id) ?? [];
     if (!list.includes(roleName)) list.push(roleName);
     roleNamesByUserId.set(assignment.user_id, list);

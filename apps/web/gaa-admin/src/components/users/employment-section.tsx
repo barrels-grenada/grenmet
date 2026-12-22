@@ -422,7 +422,7 @@ export function EmploymentSection({
     });
     // A transfer, a status change or a last day ends roles, so the role list changes too.
     await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } }),
+      queryKey: authGetRoleAssignmentsQueryKey({}),
     });
     toast.success(`Updated employment for ${user.username}`);
   }

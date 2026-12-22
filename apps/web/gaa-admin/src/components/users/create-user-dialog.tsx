@@ -40,6 +40,7 @@ const ROLES_NOT_GIVEN_MESSAGE =
 
 interface CreateUserDialogProps {
   roles: RolePublic[];
+  rolesIncomplete: boolean;
 }
 
 const INITIAL_FORM = {
@@ -93,7 +94,10 @@ async function assignOnboardingRoles({
   }
 }
 
-export function CreateUserDialog({ roles }: CreateUserDialogProps) {
+export function CreateUserDialog({
+  roles,
+  rolesIncomplete,
+}: CreateUserDialogProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -152,7 +156,9 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     if (!canSubmit) return;
     if (!hasAllRoles(form.role, roles)) {
       toast.error(
-        "Required roles are missing. Initialise the role catalogue before onboarding."
+        rolesIncomplete
+          ? "Required roles could not be loaded. Refresh the role list before onboarding."
+          : "Required roles are missing. Initialise the role catalogue before onboarding."
       );
       return;
     }
@@ -341,6 +347,11 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="cu-role">System role</FieldLabel>
+                {rolesIncomplete && (
+                  <p className="text-sm" role="alert">
+                    Some roles may be missing.
+                  </p>
+                )}
                 <NativeSelect
                   id="cu-role"
                   onChange={(e) => set("role", e.target.value)}

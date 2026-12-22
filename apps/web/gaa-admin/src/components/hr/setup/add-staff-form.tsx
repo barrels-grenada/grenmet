@@ -1,9 +1,13 @@
 "use client";
 
-import type { GradeSetup, StaffAddResult } from "@barrelsgd/api-client";
+import type {
+  GradeSetup,
+  StaffAddInput,
+  StaffAddResult,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useId, useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { PagesNotice } from "@/components/users/pages-notice";
 import {
@@ -50,9 +54,11 @@ export function AddStaffForm({
     () => (rolesQuery.data?.items ?? []).filter((r) => r.name !== STAFF_ROLE),
     [rolesQuery.data]
   );
-  const rolesGap = rolesQuery.isError
-    ? "failed"
-    : (rolesQuery.data?.gap ?? null);
+  // A retry without cached data is pending again. Keep its button mounted.
+  const rolesGap =
+    rolesQuery.isError || (rolesQuery.isPending && rolesQuery.isFetched)
+      ? "failed"
+      : (rolesQuery.data?.gap ?? null);
   const active = grades.filter((grade) => grade.is_active);
   const [gradeId, setGradeId] = useState(defaultGradeId);
   const [roleIds, setRoleIds] = useState<string[]>([]);
@@ -67,9 +73,19 @@ export function AddStaffForm({
     setMessage(text);
   }
 
-  // The retry after a code sends this same body. The fields are locked until then,
-  // so that is always what the form shows.
-  async function send(body: Parameters<typeof addStaff>[0], afterCode = false) {
+  // The role list can refresh even while the fields are locked for a code.
+  const visibleRoles = useRef(roles);
+  useLayoutEffect(() => {
+    visibleRoles.current = roles;
+  }, [roles]);
+
+  async function send(input: StaffAddInput, afterCode = false) {
+    const body = {
+      ...input,
+      role_ids: input.role_ids?.filter((id) =>
+        visibleRoles.current.some((role) => role.id === id)
+      ),
+    };
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -176,7 +192,7 @@ export function AddStaffForm({
               busy={rolesQuery.isFetching}
               gaps={[["roles", rolesGap]]}
               onRetry={() => {
-                rolesQuery.refetch();
+                rolesQuery.refetch({ cancelRefetch: false });
               }}
             />
           )}

@@ -42,7 +42,9 @@ Uses `@barrelsgd/auth/server` directly; sign-in goes through auth.barrels.gd.
 
 Consumes FastAPI endpoints (HR, auth, CAP, wxproducts, wxwatch, stores, transport, janitorial) via `@barrelsgd/api-client`. Initialised in `src/components/providers/ApiProvider.tsx`. Configured via `src/lib/api.ts`.
 
-Lists of people, roles and permissions are read whole with `src/lib/read-pages.ts` (page 1, then the rest four at a time, at most 100 pages of 100). Never read page 1 only. `readPages` returns what it got with a `gap` (a later page failed, the list changed between reads, or it is over the maximum), and the screen must say so (`users/pages-notice.tsx`) and must not claim that nobody matches; `readAllPages` throws instead, for screens that must not work on part of a list. The staff table and Add staff use the hooks in `users/use-all-pages.ts`, whose query keys start with the generated ones so an invalidation refreshes them.
+Lists of people, roles and permissions use `src/lib/read-pages.ts` (page 1, then the rest four at a time, at most 100 pages of 100). `readPages` retries a failed page once. A 401 or 403 stops the read immediately. If a later page still fails, the list changes or the limit is reached, it returns the rows it has with a `gap`. The staff table shows the loaded count and a notice instead of claiming nobody matches. During a retry, `users/pages-notice.tsx` keeps keyboard focus on the button and clears the alert so the same warning can be announced again. Screens that require a complete list use `readAllPages`, which throws on a gap.
+
+The staff table and Add staff share the role query in `users/use-all-pages.ts`. An effective assignment without a loaded role name shows as “Unknown role”. New user, Manage and Add staff warn when the role list is incomplete. Add staff sends only checked roles still visible, including after code verification. Role changes in Manage, including those caused by employment changes, refresh both the person's assignments and the table through the shared query key.
 
 ## Route groups
 

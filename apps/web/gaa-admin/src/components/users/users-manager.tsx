@@ -60,7 +60,7 @@ import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
-import { PagesNotice } from "./pages-notice";
+import { PagesNotice, RetryNotice } from "./pages-notice";
 import { useAllRoles, useAllUsers } from "./use-all-pages";
 import { usersColumns } from "./users-columns";
 import {
@@ -102,6 +102,46 @@ function useLastPageLimit(
   }, [matching, setPagination]);
 }
 
+function UsersLoadError({
+  accessDenied,
+  queries,
+}: {
+  accessDenied: boolean;
+  queries: {
+    isFetched: boolean;
+    isFetching: boolean;
+    refetch: (options: { cancelRefetch: boolean }) => unknown;
+  }[];
+}) {
+  const message = accessDenied
+    ? "You do not have permission to manage users. Contact your administrator if you need access."
+    : "Unable to load user management. Please try again.";
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h1>Users</h1>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {accessDenied ? (
+          <p role="alert">{message}</p>
+        ) : (
+          <RetryNotice
+            busy={queries.some((query) => query.isFetching && query.isFetched)}
+            message={message}
+            onRetry={() => {
+              for (const query of queries) {
+                query.refetch({ cancelRefetch: false });
+              }
+            }}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function UsersManager() {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
@@ -109,6 +149,8 @@ export function UsersManager() {
   const assignmentsQuery = useAuthGetRoleAssignments({});
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
+  const rolesGap = rolesQuery.data?.gap ?? null;
+  const rolesIncomplete = Boolean(rolesGap);
   const rows = useMemo(
     () =>
       toUserRows(
@@ -136,7 +178,7 @@ export function UsersManager() {
   const table = useLegacyTable({
     data: rows,
     columns: usersColumns,
-    meta: { roles },
+    meta: { roles, rolesIncomplete },
     state: {
       rowSelection,
       sorting,
@@ -162,7 +204,6 @@ export function UsersManager() {
   useLastPageLimit(table.getFilteredRowModel().rows.length, setPagination);
 
   const peopleGap = usersQuery.data?.gap ?? null;
-  const rolesGap = rolesQuery.data?.gap ?? null;
   const incomplete = Boolean(peopleGap || rolesGap);
   const peopleCount = countLabel(rows.length, usersQuery.data?.total ?? 0);
 
@@ -210,35 +251,13 @@ export function UsersManager() {
 
   const queries = [usersQuery, rolesQuery, assignmentsQuery];
   const accessDenied = queries.some((query) => query.error?.status === 403);
-  const loadFailed = queries.some((query) => query.isError);
+  const loadFailed = queries.some(
+    (query) => query.isError || (query.isPending && query.isFetched)
+  );
   const loading = queries.some((query) => query.isPending);
 
   if (accessDenied || loadFailed) {
-    const message = accessDenied
-      ? "You do not have permission to manage users. Contact your administrator if you need access."
-      : "Unable to load user management. Please try again.";
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>Users</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p role="alert">{message}</p>
-          {loadFailed && !accessDenied && (
-            <Button
-              onClick={async () => {
-                await Promise.all(queries.map((query) => query.refetch()));
-              }}
-              variant="outline"
-            >
-              Try again
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-    );
+    return <UsersLoadError accessDenied={accessDenied} queries={queries} />;
   }
 
   if (loading) {
@@ -301,7 +320,10 @@ export function UsersManager() {
           {actor?.is_superuser && (
             <>
               <CreateAccountDialog />
-              <CreateUserDialog roles={roles} />
+              <CreateUserDialog
+                roles={roles}
+                rolesIncomplete={rolesIncomplete}
+              />
             </>
           )}
         </CardAction>
@@ -316,8 +338,8 @@ export function UsersManager() {
                 ["roles", rolesGap],
               ]}
               onRetry={() => {
-                usersQuery.refetch();
-                rolesQuery.refetch();
+                usersQuery.refetch({ cancelRefetch: false });
+                rolesQuery.refetch({ cancelRefetch: false });
               }}
             />
           </div>

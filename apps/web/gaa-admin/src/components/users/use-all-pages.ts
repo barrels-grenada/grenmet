@@ -14,10 +14,12 @@ import type { Pages } from "@/lib/read-pages";
 import { readPages } from "@/lib/read-pages";
 
 // The keys start with the generated ones, so invalidating a list refreshes these.
+// readPages retries each page itself. Never replay a refused list.
 
 export function useAllUsers() {
   return useQuery<Pages<UserPublic>, ResponseError>({
     queryKey: [...authGetUsersQueryKey({}), "all-pages"],
+    retry: false,
     queryFn: ({ signal }) =>
       readPages((page, size) =>
         authGetUsers({
@@ -32,6 +34,7 @@ export function useAllUsers() {
 export function useAllRoles() {
   return useQuery<Pages<RolePublic>, ResponseError>({
     queryKey: [...authGetRolesQueryKey({}), "all-pages"],
+    retry: false,
     queryFn: ({ signal }) =>
       readPages((page, size) =>
         authGetRoles({

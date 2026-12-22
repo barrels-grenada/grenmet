@@ -14,9 +14,10 @@ const HEADINGS = {
   evening: "Tonight",
 };
 
-// This is the issued copy. Keep the original precision, units and wording.
+// This is the issued copy. Keep the original precision, units and wording. The space
+// before the unit does not break, so a narrow cell keeps "31.5 °C" on one line.
 function temperature(value?: string) {
-  return value?.trim() ? `${value} °C` : undefined;
+  return value?.trim() ? `${value}\u00a0°C` : undefined;
 }
 
 function ForecastFacts({ values }: { values: ProductValues }) {
@@ -52,7 +53,7 @@ function NextDays({ values }: { values: ProductValues }) {
     const date = values[`${prefix}Date`];
     if (!date?.trim()) return [];
     const cells = [
-      wallDateLabel(date, "day") || date,
+      wallDateLabel(date, "day").replaceAll(" ", "\u00a0") || date,
       values[`${prefix}Weather`],
       temperature(values[`${prefix}Max`]),
       temperature(values[`${prefix}Min`]),
@@ -112,7 +113,7 @@ export function ForecastReading({
             className="text-body-base text-gm-blue-ink leading-body-base mt-3 inline-block underline"
             href="/alerts"
           >
-            Alerts in effect
+            Alerts in effect now
           </Link>
         </PageSection>
       )}

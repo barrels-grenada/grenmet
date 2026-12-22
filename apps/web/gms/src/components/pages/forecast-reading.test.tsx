@@ -32,7 +32,9 @@ describe("ForecastReading", () => {
       word: "Drizzle",
       definition: "Very small drops of rain.",
     };
-    const days = ["Mon 21 Dec", "Tue 22 Dec", "Wed 23 Dec", "Thu 24 Dec"];
+    const days = ["Mon 21 Dec", "Tue 22 Dec", "Wed 23 Dec", "Thu 24 Dec"].map(
+      (day) => day.replaceAll(" ", "\u00a0")
+    );
     days.forEach((_, index) => {
       const prefix = `day${index + 1}`;
       values[`${prefix}Date`] = `2026-12-${21 + index}`;
@@ -48,8 +50,8 @@ describe("ForecastReading", () => {
     );
     expect(container.querySelector("p")?.textContent).toBe(values.summary);
     expect(texts(container, "section:first-child > dl dd")).toEqual([
-      `${values.maxTemperature} °C`,
-      `${values.minTemperature} °C`,
+      `${values.maxTemperature}\u00a0°C`,
+      `${values.minTemperature}\u00a0°C`,
       values.rainChance,
       values.wind,
       values.seaState,
@@ -67,8 +69,8 @@ describe("ForecastReading", () => {
       const expected = [
         days[index],
         values[`${prefix}Weather`],
-        `${values[`${prefix}Max`]} °C`,
-        `${values[`${prefix}Min`]} °C`,
+        `${values[`${prefix}Max`]}\u00a0°C`,
+        `${values[`${prefix}Min`]}\u00a0°C`,
         values[`${prefix}Wind`],
         values[`${prefix}SeaState`],
         values[`${prefix}RainChance`],
@@ -128,7 +130,7 @@ describe("ForecastReading", () => {
     expect(screen.getByText("This afternoon and tonight")).toBeVisible();
     expect(container.querySelector("section:first-child > dl")).toBeNull();
     expect(texts(container, "td")).toEqual([
-      "Mon 21 Dec",
+      "Mon\u00a021\u00a0Dec",
       "—",
       "—",
       "—",
@@ -150,7 +152,7 @@ describe("ForecastReading", () => {
     ).toBeVisible();
     expect(screen.getByText("High seas: Waves on the road.")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Alerts in effect" })
+      screen.getByRole("link", { name: "Alerts in effect now" })
     ).toHaveAttribute("href", "/alerts");
   });
 });

@@ -36,7 +36,7 @@ COPY --chmod=0755 gosu.sh /usr/local/bin/gosu
 # script exits 0, and `sh` exits 0 on a script that is empty or cut short, which a full
 # disk or a copy in progress leaves behind. So what the drill tested is what runs, and a
 # change to a script needs a new image.
-COPY --chmod=0755 pitr-env.sh walg-archive.sh pitr-health.sh pitr-base-backup.sh /opt/grenmet/pitr/
+COPY --chmod=0755 pitr-env.sh walg-archive.sh pitr-health.sh pitr-base-backup.sh pitr-fetch.sh /opt/grenmet/pitr/
 
 # The first links the published package to this repository.
 LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet \
@@ -44,11 +44,13 @@ LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet
 
 # Stop the build, not the database, if the binary cannot run on this base. Text indexes
 # depend on the C library's sort order, so a base with another version must not slip in.
-# The start scripts must still call gosu the one way ours understands.
+# The start scripts must still call gosu the one way ours understands, and pitr-fetch.sh
+# needs Perl's JSON reader, which comes with the base.
 RUN wal-g --version | grep -F 'v3.0.10' \
   && postgres --version | grep -F ' 18.7 ' \
   && getconf GNU_LIBC_VERSION | grep -Fx 'glibc 2.41' \
   && test -s /etc/ssl/certs/ca-certificates.crt \
+  && perl -MJSON::PP -e 1 \
   && test "$(grep -h gosu /usr/local/bin/docker-*.sh | sed 's/^[[:space:]]*//' | sort -u)" = 'exec gosu postgres "$BASH_SOURCE" "$@"' \
   && test "$(gosu postgres sh -c 'echo "$(id -un):$(id -gn) $HOME"')" = 'postgres:postgres /var/lib/postgresql' \
   && gosu postgres grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status

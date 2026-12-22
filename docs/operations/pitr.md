@@ -49,7 +49,7 @@ the PostgreSQL 18 image staging already runs, pinned by the same digest:
 - **[`gosu.sh`](../../infra/postgres/pitr/gosu.sh)** in place of the base image's `gosu`, which its
   start scripts use only to go from root to the `postgres` user. Ours calls `setpriv`, which gets
   Debian's fixes. The build stops if a new base's `docker-*.sh` scripts call `gosu` in another way.
-- **The three scripts below**, at `/opt/grenmet/pitr/`. They are not mounted from the server: a
+- **The scripts [below](#config-in-the-repository)**, at `/opt/grenmet/pitr/`. They are not mounted from the server: a
   copy that is empty or cut short, as a full disk leaves it, would tell PostgreSQL that a segment
   is stored when it is not. A change to a script needs a new image.
 
@@ -110,7 +110,8 @@ then restores to that time with a read-only key. It fails unless only the first 
 there. The base backups come from the [weekly script](#weekly-base-backup); the drill also
 makes one fail, runs one while nothing is archived, damages data pages and takes one by hand,
 and expects the health check to report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
-refused write only when the stored copy is that same segment, and switches recovery off and
+refused write only when the stored copy is that same segment, adds a file to a base backup's
+folder and then replaces one, which must each stop the restore, and switches recovery off and
 on again to see the gap reported. After any
 change to the image, the overlay or these scripts, build the image again and run it.
 CI does not run the drill; it runs [`pitr-recovery.test.mjs`](../../scripts/guardrails/pitr-recovery.test.mjs), which
@@ -125,6 +126,8 @@ enough under load, or how long a server takes.
 - `infra/postgres/pitr/pitr-env.sh`: builds the archive prefix `<base>/<generation>/<system identifier>`; source it (`. /opt/grenmet/pitr/pitr-env.sh`) before any manual `wal-g` command. The identifier does **not** make a restore a new cluster: `backup-fetch` copies `pg_control`, so a restored copy has its source's identifier. The **generation** (`PITR_WALG_GENERATION`: `g1`, then `g2`, ...) is what separates them. Raise it whenever a restore or a volume swap goes into production, and take a base backup first under the new prefix. Never enable the overlay on an older copy of a volume, and never point two clusters at one prefix.
 - `infra/postgres/pitr/walg-archive.sh`: the `archive_command`. It switches off WAL-G's background uploads. With them, WAL-G marks the next segments on the data volume as uploaded and later answers "done" without asking the store. On a volume that was put back, or in a new generation, such a segment would be stored nowhere (seen with v3.0.10, 21 Dec 2026).
 - `infra/postgres/pitr/pitr-health.sh`: the health check.
+- `infra/postgres/pitr/pitr-base-backup.sh`: the [weekly base backup](#weekly-base-backup).
+- `infra/postgres/pitr/pitr-fetch.sh`: fetches a base backup for a [restore](#restore-to-a-timestamp-staging-test-procedure), and checks its folder first.
 
 Settings (names only; values go in the environment's variables and secrets, never in Git). The image is not one of them: it comes from [`recovery-image.txt`](../../scripts/production/recovery-image.txt).
 
@@ -218,15 +221,16 @@ Rules:
 
 ## Preconditions for enabling production
 
-Do not switch production on until 1, 2, 3, 5 and 6 are true (staging may run without 2 and 3 while drilling). Points 4 and 7 need the production archive running: do 7 straight after the connection check ([Enable, step 3](#enable-staging-first)) and 4 after the first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
+Do not switch production on until 1, 2, 3, 5, 6 and 8 are true (staging may run without 2 and 3 while drilling). Points 4 and 7 need the production archive running: do 7 straight after the connection check ([Enable, step 3](#enable-staging-first)) and 4 after the first base backup. Until both pass, production recovery is not proven: keep relying on the nightly dumps.
 
 1. A full staging drill has passed and its RTO is recorded, and production runs PostgreSQL 18.
 2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change, which the owner merges. A host timer that posts to the existing alert channel is the alternative.
 3. The disk check is live: a failing archive keeps every WAL segment on disk, a full disk makes PostgreSQL PANIC and stops the whole site. With `archive_timeout=300` and steady writes that is at least 4.6 GB a day. `pitr-health.sh` alerts at 2 GB in `pg_wal` or under 20% free; confirm those limits suit the production volume before enabling.
-4. The owner has opened a production backup with the production private key: after the first production base backup, `wal-g backup-fetch` and one `wal-g wal-fetch`, off the server. Then delete the container, the volume and the secrets file. Repeat it with the [monthly decrypt test](restore-drill.md).
+4. The owner has opened a production backup with the production private key: after the first production base backup, `pitr-fetch.sh` and one `wal-g wal-fetch`, off the server. Then delete the container, the volume and the secrets file. Repeat it with the [monthly decrypt test](restore-drill.md).
 5. The production recovery procedure is written and rehearsed. The [outline below](#restore-to-a-timestamp-staging-test-procedure) does not say how the restored volume reaches the core host without the private key, which volume name to use, or when to raise the generation.
 6. The production bucket's lock rule has been read back, because a mistyped prefix protects nothing and shows no error: in the bucket's Settings, or with `npx wrangler r2 bucket lock list grenmet-pitr-production`. Its prefix and 28 days match [Cloudflare details](#cloudflare-details).
 7. The lock test ([pass criterion 5](#restore-to-a-timestamp-staging-test-procedure)) has passed on production's container. If it fails, correct the rule and run it again before relying on the archive; a rule also protects objects that are already there.
+8. The release that runs in production, and the image it names, hold the folder check of a restore ([`pitr-fetch.sh`](../../infra/postgres/pitr/pitr-fetch.sh)).
 
 ## Enable (staging first)
 
@@ -284,8 +288,8 @@ back up and remove, and changes nothing. With `--confirm` it:
 
 It also keeps a list of the base backups it made in `/var/lib/postgresql/pitr-base-backups`:
 `made` once one exists, `good` once its pages are checked. Before a restore, compare: start only
-from one that is marked `good` there. If the server is gone, its list is too: keep a copy of the
-names with the private key.
+from one that is marked `good` there. If the server is gone, its list is too: keep a copy of it
+with the private key.
 
 **How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
 gives no number: choose the interval by the storage the WAL takes, and by how long you accept
@@ -355,7 +359,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | --- | --- |
 | `settings` | `archive_mode is not on`: the database runs without the recovery overlay, or did not answer; see [the switch](#the-switch). `data_checksums is not on`: switch it on with [`pg_checksums`](https://www.postgresql.org/docs/18/app-pgchecksums.html) while the database is stopped, in a quiet window |
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
-| `push` | The same check first. If it passes, look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
+| `push` | The same check first. If the journal says that the name was already taken, go on as in the last sentence of `unknown`. Otherwise look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
 | `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
@@ -365,14 +369,20 @@ Then start the service again. The next good run clears the alert.
 
 ### One of ours that is not on the list
 
-`wal-g backup-list` shows the names and times. A base backup of ours can be missing from the list
-in three ways:
+This shows the names and times in the bucket:
+
+```bash
+docker exec -u postgres grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-list'
+```
+
+A base backup of ours can be missing from the server's list in three ways:
 
 - somebody here made it by hand (take base backups only with the script);
 - a run was killed just after it reached the bucket: its time matches a run in the journal
   that did not finish. If the journal says that the name was already taken, it is not ours;
-- the list itself was lost: then every one is unknown, and each time matches a finished run in
-  the journal.
+- the list itself was lost: then every one is unknown. Compare with the copy of the list that is
+  kept with the private key, then with the finished runs in the journal, which may not go back
+  six weeks.
 
 A real name is `base_` and 24 characters from `0-9` and `A-F`. Never paste anything else into a
 command: it is not ours. Ask the person who made one by hand, because adding a name silences
@@ -458,17 +468,19 @@ export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker run --rm -e WALG_S3_PREFIX --env-file <(grep -v "^WALG_PGP_KEY" ~/pitr-restore-secrets) "$PITR_POSTGRES_IMAGE" wal-g backup-list   # needs no key
 BASE=base_...                                    # the newest one BEFORE T that is "good" on the server's list, not LATEST
+LISTED='2026-12-20T03:04:05Z'                    # its time on that list; unknown if the list is lost
 docker volume create pitr-test
 docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets \
   "$PITR_POSTGRES_IMAGE" sh -c '
-    D=/var/lib/postgresql/18/docker; mkdir -p "$D" && chmod 700 "$D"
-    wal-g backup-fetch "$D" "$1"
+    set -e
+    D=/var/lib/postgresql/18/docker; mkdir -p "${D%/*}"
+    sh /opt/grenmet/pitr/pitr-fetch.sh "$D" "$1" "$2"   # not wal-g backup-fetch: this checks the folder first
     touch "$D/recovery.signal"
     cat >> "$D/postgresql.auto.conf" <<EOF
 restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
-EOF' "$T" "$BASE"
+EOF' "$T" "$BASE" "$LISTED"
 # Must print exactly one line, the restore_command above. Anything else: stop, do not start it.
 # One line does not prove the backup is safe: code stored in the database can also run commands.
 docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf'
@@ -486,7 +498,7 @@ Pass criteria, all on staging:
 1. Before the drill, insert a marker row (`create table pitr_marker(t timestamptz default now(), note text)`; insert one) and note the time `T1`; wait 2 minutes, insert a second row, note `T2`; wait for a WAL switch.
 2. Restore with target `T1 + 1 minute`. The first row exists and the second does not.
 3. Alembic revision matches the code head (as in [the restore drill](restore-drill.md)).
-4. Record wall-clock time from `backup-fetch` start to ready: that is the RTO on that machine. Put it, the machine, the date and the run ID in this page's status line.
+4. Record wall-clock time from the start of `pitr-fetch.sh` to ready: that is the RTO on that machine. Put it, the machine, the date and the run ID in this page's status line.
 5. The bucket lock works. This writes a small test object, tries to overwrite and delete it, and lists it. Both attempts must be refused (R2 answers `ObjectLockedByBucketPolicy`), and the listing must still show it with its **first** time. It then stays for 28 days, which is harmless:
 
    ```bash
@@ -501,6 +513,16 @@ Repeat from the oldest kept base backup, with a target just after it, once a mon
 A real production recovery follows the same fetch, then stops the app containers,
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
 runs readiness checks and reopens only after the smoke checks.
+
+### When the folder check stops
+
+`pitr-fetch.sh` compares the backup's folder with what the backup recorded, before the download
+and after it. When it ends with `STOPPED`, start nothing from that volume and delete it. If the
+lines above are errors of the connection (`context deadline`, `no such host`, `AccessDenied`),
+correct that and run it again. Otherwise the folder is not as the backup left it: do not fetch
+this backup in another way. Keep the output, tell the owner, and restore from the next older one
+that is `good` on the server's list. It reaches the same time and only replays more WAL. Then
+replace the bucket's token, raise `PITR_WALG_GENERATION` and take a new base backup.
 
 ## Stuck archive (WAL growing, health check failing)
 

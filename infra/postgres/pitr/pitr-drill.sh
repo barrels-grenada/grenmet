@@ -270,18 +270,21 @@ ok "the key on the database host cannot read a backup"
 target_utc=$(sql "select to_char(timestamptz '$target' at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS')")
 base=$(sort -k2 <<<"$backups" | awk -v t="$target_utc" '$2 < t {b=$1} END {print b}')
 [[ -n "$base" && "$base" != "$(sort -k2 <<<"$backups" | tail -1 | cut -d' ' -f1)" ]] || die "no base backup from before the target in: $backups"
+# Its time on the server's own list, which the folder check compares with.
+listed=$(docker exec "$db" cat /var/lib/postgresql/pitr-base-backups | awk -v b="$base" '$2 == b && $3 == "good" {print $1}')
+[[ -n "$listed" ]] || die "$base is not good on the server's list"
 docker volume create "$id-restore" >/dev/null
 restore_started=$(date +%s.%N)
 docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
   set -e
-  D=/var/lib/postgresql/18/docker; mkdir -p "$D" && chmod 700 "$D"
-  wal-g backup-fetch "$D" "$1"
+  D=/var/lib/postgresql/18/docker; mkdir -p "${D%/*}"
+  sh /opt/grenmet/pitr/pitr-fetch.sh "$D" "$1" "$2"
   touch "$D/recovery.signal"
   cat >> "$D/postgresql.auto.conf" <<EOF
 restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
-EOF' "$target" "$base" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "backup-fetch"; }
+EOF' "$target" "$base" "$listed" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "pitr-fetch.sh"; }
 fetched=$(date +%s.%N)
 # The runbook's check before starting a restored database: a backup can carry settings that
 # run commands. Only our own restore_command may be there.
@@ -306,6 +309,26 @@ docker logs "$id-restore" 2>&1 | grep -E 'recovery stopping|archive recovery com
 [[ "$(rsql 'select count(*) from pgbench_accounts')" == "$((scale * 100000))" ]] || die "restored row count"
 [[ "$(rsql 'show archive_mode')" == off ]] || die "the restored copy must not archive"
 ok "the row before the target is there, the row after it is not, all $((scale * 100000)) data rows are back"
+
+step "A base backup whose folder changed is not restored"
+put() { # put <file in the backup's folder>: stores a small archive there
+  docker exec "$db" sh -c "$in_env"'cd "$(mktemp -d)" && echo changed >note && tar cf part.tar note && wal-g st put -f part.tar "$1"' \
+    sh "basebackups_005/$base/tar_partitions/$1" >"$work/put.log" 2>&1 || { tail -5 "$work/put.log" >&2; die "st put $1"; }
+}
+stopped() { # stopped <text that pitr-fetch.sh must print>
+  docker run --rm --name "$id-fetch" --network "$id" --env-file "$work/restore.env" "$image" sh -c '
+    ! sh /opt/grenmet/pitr/pitr-fetch.sh /tmp/restored "$1" "$2" || exit 1
+    [ ! -e /tmp/restored ] && [ ! -e /tmp/restored.unchecked ]' sh "$base" "$listed" >"$work/fetch.log" 2>&1 ||
+    { tail -5 "$work/fetch.log" >&2; die "the restore did not stop before the download: $1"; }
+  grep -qF "$base: $1" "$work/fetch.log" || { tail -5 "$work/fetch.log" >&2; die "the restore stopped for another reason than: $1"; }
+}
+put part_999.tar
+stopped "tar_partitions/part_999.tar.zst is not in the backup's record"
+docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "basebackups_005/$base/tar_partitions/part_999.tar.zst" >"$work/put.log" 2>&1 || die "st rm"
+put part_001.tar
+stopped "tar_partitions/part_001.tar.zst is newer than the finish marker"
+! grep -q "not in the backup's record" "$work/fetch.log" || die "the added file is still there"
+ok "one added file and one replaced file each stop the restore before the download"
 
 step "Retention with the public key only"
 # With a window of 0 days the newest one from before this run is the oldest needed.

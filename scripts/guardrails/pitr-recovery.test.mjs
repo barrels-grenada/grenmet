@@ -28,6 +28,7 @@ const SCRIPTS = [
   "pitr-env.sh",
   "pitr-health.sh",
   "pitr-base-backup.sh",
+  "pitr-fetch.sh",
 ];
 const CONTAINER_DIR = "/opt/grenmet/pitr/";
 const RECORD = "/var/lib/postgresql/pitr-already-archived";
@@ -68,6 +69,14 @@ case "$*" in
     exit "\${STUB_BASE_EXIT:-0}" ;;
   "st cat basebackups_005/$STUB_NEW/files_metadata.json") printf '%s' "\${STUB_FILES:-}"; exit 0 ;;
   "delete before "*) exit "\${STUB_DELETE_EXIT:-0}" ;;
+  # A base backup's folder, for a restore. The times are read as UTC.
+  "st ls basebackups_005/") [ "\${TZ:-}" = UTC ] || exit 66; printf '%s' "$STUB_MARKERS"; exit "\${STUB_LS_EXIT:-0}" ;;
+  "st ls -r basebackups_005/$STUB_NEW/")
+    [ "\${TZ:-}" = UTC ] || exit 66
+    if grep -q "^backup-fetch " "$STUB_LOG"; then printf '%s' "\${STUB_FOLDER_AFTER:-$STUB_FOLDER}"; exit 0; fi
+    printf '%s' "$STUB_FOLDER"; exit 0 ;;
+  "st cat basebackups_005/\${STUB_NEW}_backup_stop_sentinel.json") printf '%s' "$STUB_MARKER"; exit 0 ;;
+  "backup-fetch "*" $STUB_NEW") echo 18 >"$2/PG_VERSION"; exit "\${STUB_FETCH_EXIT:-0}" ;;
 esac
 exit 64
 `,
@@ -927,6 +936,228 @@ test("timer: every week, also after the server was off, and never by itself", ()
   ]) {
     const text = readFileSync(repoFile(path), "utf8");
     assert.equal(text.includes("base-backup"), false, path);
+  }
+});
+
+// pitr-fetch.sh: a restore reads a base backup only when its folder is as the backup left it.
+
+const PARTS = "tar_partitions/";
+const FOLDER = {
+  "files_metadata.json": [229_437, "13:22:07.4"],
+  "metadata.json": [374, "13:22:07.31"],
+  [`${PARTS}backup_label.tar.zst`]: [434, "13:22:07"],
+  [`${PARTS}part_001.tar.zst`]: [5_629_718, "13:22:06"],
+  [`${PARTS}pg_control.tar.zst`]: [439, "13:22:06.9"],
+};
+const FINISHED = [503, "13:22:07.45"];
+const MARKER_NAME = `${NEW}_backup_stop_sentinel.json`;
+const LISTED = "2026-12-22T13:22:08Z";
+const DATA_BYTES = 434 + 5_629_718 + 439;
+
+/** `wal-g st ls`: a header, then one line per file, padded with spaces. */
+const listed = (files) =>
+  [
+    "type size    last modified                 name",
+    ...files.map(
+      ([name, [size, time]]) =>
+        `obj  ${String(size).padEnd(7)} 2026-12-22 ${time} +0000 UTC ${name}  `
+    ),
+    "",
+  ].join("\n");
+const folder = (changes = {}) =>
+  listed(Object.entries({ ...FOLDER, ...changes }).filter(([, file]) => file));
+const record = (...parts) =>
+  JSON.stringify({
+    Files: { "/PG_VERSION": {} },
+    TarFileSets: Object.fromEntries(parts.map((part) => [part, ["/x"]])),
+  });
+
+function fetchBase(
+  t,
+  { name = NEW, time = LISTED, args, prepare, ...overrides } = {}
+) {
+  const box = sandbox(t);
+  const target = join(box.root, "restored");
+  prepare?.(target);
+  const { status, stdout, stderr } = box.run(
+    join(box.scripts, "pitr-fetch.sh"),
+    args ?? [target, name, time],
+    {
+      STUB_NEW: NEW,
+      STUB_MARKERS: listed([
+        [`base_${"0".repeat(24)}_backup_stop_sentinel.json`, [503, "14:00:00"]],
+        [MARKER_NAME, FINISHED],
+      ]),
+      STUB_FOLDER: folder(),
+      STUB_MARKER: `{"ChkpNum":null,"CompressedSize":${DATA_BYTES}}`,
+      STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst"),
+      ...overrides,
+    }
+  );
+  return {
+    status,
+    said: stdout + stderr,
+    fetched: box.calls().some((call) => call.startsWith("backup-fetch ")),
+    restored: existsSync(join(target, "PG_VERSION")),
+    unchecked: existsSync(`${target}.unchecked`),
+  };
+}
+
+test("fetch: restores a base backup whose folder is as the backup left it", (t) => {
+  for (const time of [LISTED, "2026-12-22T13:21:20Z"]) {
+    const run = fetchBase(t, { time });
+    assert.equal(run.status, 0, run.said);
+    assert.ok(run.restored);
+    assert.equal(run.unchecked, false);
+    assert.equal(run.said.split("as the backup left them").length, 3);
+    assert.equal(run.said.includes("not compared"), false);
+  }
+  const lost = fetchBase(t, { time: "unknown" });
+  assert.equal(lost.status, 0, lost.said);
+  assert.ok(lost.said.includes("not compared with the server's list"));
+});
+
+const part = (name, file) => ({
+  STUB_FOLDER: folder({ [`${PARTS}${name}`]: file }),
+});
+const CHANGED = {
+  "a file was added": [
+    part("part_002.tar.zst", [0, "13:22:06"]),
+    "part_002.tar.zst is not in the backup's record",
+  ],
+  "a file was added in a folder below": [
+    part("x/part_001.tar.zst", [0, "13:22:06"]),
+    "x/part_001.tar.zst is not in the backup's record",
+  ],
+  "a file with an unusual name was added": [
+    part("part_001.tar.zst x", [0, "13:22:06"]),
+    "an entry that no base backup has",
+  ],
+  "a file was replaced by one of the same size": [
+    part("part_001.tar.zst", [5_629_718, "13:22:08"]),
+    "part_001.tar.zst is newer than the finish marker",
+  ],
+  "a file was replaced within the same second": [
+    part("pg_control.tar.zst", [439, "13:22:07.451"]),
+    "pg_control.tar.zst is newer than the finish marker",
+  ],
+  "the record itself was replaced": [
+    { STUB_FOLDER: folder({ "files_metadata.json": [229_437, "15:00:00"] }) },
+    "files_metadata.json is newer than the finish marker",
+  ],
+  "a file has another size": [
+    part("part_001.tar.zst", [5_629_719, "13:22:06"]),
+    `the data files hold ${DATA_BYTES + 1} bytes, the backup recorded ${DATA_BYTES}`,
+  ],
+  "a file is missing": [
+    { STUB_FOLDER: folder({ "metadata.json": null }) },
+    "a recorded file is missing",
+  ],
+  "a file is listed twice": [
+    {
+      STUB_FOLDER: listed([
+        ...Object.entries(FOLDER),
+        ["metadata.json", FOLDER["metadata.json"]],
+      ]),
+    },
+    "metadata.json is there twice",
+  ],
+  "the finish marker is later than the server's list": [
+    { time: "2026-12-22T13:21:07Z" },
+    "later than the server's list says",
+  ],
+  "there is no finish marker": [
+    { STUB_MARKERS: listed([]) },
+    "lists 0 finish markers",
+  ],
+  "there are two finish markers": [
+    {
+      STUB_MARKERS: listed([
+        [MARKER_NAME, FINISHED],
+        [MARKER_NAME, [503, "15:00:00"]],
+      ]),
+    },
+    "lists 2 finish markers",
+  ],
+  "the backup builds on another one": [
+    {
+      STUB_MARKER: `{"DeltaFrom":"base_0","CompressedSize":${DATA_BYTES}}`,
+    },
+    "builds on another one",
+  ],
+  "the backup recorded no size": [{ STUB_MARKER: "{}" }, "recorded no size"],
+  "the backup recorded no data files": [
+    { STUB_FILES: "{}" },
+    "recorded no data files",
+  ],
+  "the record cannot be read": [
+    { STUB_FILES: "<html>" },
+    "cannot read record.json",
+  ],
+  "the store lists nothing": [{ STUB_FOLDER: "" }, "gave no listing"],
+  "the store does not answer": [{ STUB_LS_EXIT: "1" }, "STOPPED"],
+  "the name is not one of a base backup": [
+    { name: "LATEST" },
+    "not the name of a base backup",
+  ],
+  "the time is not one of the list": [
+    { time: "tomorrow" },
+    "not a time as the server's list writes it",
+  ],
+};
+
+for (const [label, [overrides, expected]] of Object.entries(CHANGED)) {
+  test(`fetch: stops before the download when ${label}`, (t) => {
+    const run = fetchBase(t, overrides);
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes(expected), run.said);
+    assert.ok(run.said.includes("STOPPED, nothing was restored"), run.said);
+    assert.equal(run.fetched, false);
+    assert.equal(run.restored || run.unchecked, false);
+  });
+}
+
+test("fetch: leaves no data directory when the folder changes during the download, or that fails", (t) => {
+  for (const overrides of [
+    {
+      STUB_FOLDER_AFTER: folder({
+        [`${PARTS}part_002.tar.zst`]: [9, "13:30:00"],
+      }),
+    },
+    { STUB_FETCH_EXIT: "1" },
+  ]) {
+    const run = fetchBase(t, overrides);
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.fetched);
+    assert.equal(run.restored, false);
+    assert.ok(run.said.includes("STOPPED, nothing was restored"), run.said);
+  }
+});
+
+test("fetch: needs all three values and an unused data directory", (t) => {
+  assert.equal(fetchBase(t, { args: [NEW, LISTED] }).status, 2);
+  for (const suffix of ["", ".unchecked"]) {
+    const run = fetchBase(t, {
+      prepare: (target) => mkdirSync(`${target}${suffix}`),
+    });
+    assert.notEqual(run.status, 0, run.said);
+    assert.equal(run.fetched, false);
+  }
+});
+
+const DIRECT_FETCH = /^\s*wal-g backup-fetch /mu;
+
+test("fetch: the runbook and the drill restore only through the folder check", () => {
+  for (const path of [
+    "docs/operations/pitr.md",
+    "infra/postgres/pitr/pitr-drill.sh",
+  ]) {
+    const text = readFileSync(repoFile(path), "utf8");
+    assert.ok(
+      text.includes(`sh ${CONTAINER_DIR}pitr-fetch.sh "$D" "$1" "$2"`),
+      path
+    );
+    assert.doesNotMatch(text, DIRECT_FETCH, path);
   }
 });
 

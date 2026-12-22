@@ -10,22 +10,28 @@ Notifications carry a summary and a link only.
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.delivery import EMAIL_PREFIX
 from src.cap.models import (
     CapAlert,
     CapInfo,
+    CapJobEvent,
+    CapJobStatus,
     CapLifecycleState,
     CapMessageType,
+    CapScope,
     CapStatus,
 )
-from src.notifications import gms, gms_sweeps
+from src.notifications import gms, gms_sweeps, mail_counts
+from src.notifications.models import Notification
 from src.utils.timezones import GRENADA
 from src.worker.config import worker_settings
 
 WARNING_LEAD = timedelta(hours=1)
 DELIVERY_LOOKBACK = timedelta(hours=24)
+MAIL_WAIT = timedelta(minutes=30)
 
 
 async def warning_expiring(session: AsyncSession, now: datetime | None = None) -> int:
@@ -112,6 +118,60 @@ async def delivery_failed(session: AsyncSession, now: datetime | None = None) ->
     return told
 
 
+async def email_failed(session: AsyncSession, now: datetime | None = None) -> int:
+    """Tell the duty team once when mail fails after the job succeeded."""
+    moment = gms_sweeps.utc_moment(now)
+    end = gms_sweeps.naive_utc(moment)
+    prefix = f"{gms.SEND_FAILED}:cap_mail:"
+    # The usual dedupe key is per person. Skip jobs already reported to an
+    # earlier shift too, and keep each warning's link in its own notice.
+    reported = exists().where(
+        Notification.event_key == gms.SEND_FAILED,
+        Notification.group_key == prefix + cast(CapJobEvent.id, String),
+    )
+    jobs = await session.execute(
+        select(CapJobEvent.id, CapJobEvent.created_at, CapAlert.id, CapAlert.identifier)
+        .join(CapAlert, CapAlert.id == CapJobEvent.alert_id)
+        .where(
+            CapJobEvent.kind == "publish.email",
+            CapJobEvent.status == CapJobStatus.SUCCEEDED,
+            CapJobEvent.updated_at.between(end - DELIVERY_LOOKBACK, end),
+            CapAlert.status == CapStatus.ACTUAL,
+            CapAlert.scope == CapScope.PUBLIC,
+            ~reported,
+        )
+    )
+    recipients = None
+    told = 0
+    for job_id, queued_at, alert_id, identifier in jobs:
+        counts = await mail_counts.count_mail(session, f"{EMAIL_PREFIX}{identifier}:")
+        if not counts.failed or (counts.waiting and queued_at + MAIL_WAIT > end):
+            continue
+        if recipients is None:
+            recipients = await gms.duty_or_holders(
+                session, gms.SENDER_PERMISSIONS, now=moment
+            )
+        total = counts.total
+        detail = (
+            f"None of the {total} emails of a warning could be delivered."
+            if counts.failed == total
+            else f"{counts.failed} of {total} emails of a warning could not be delivered."
+        )
+        key = f"{prefix}{job_id}"
+        told += await gms.tell(
+            session,
+            gms.SEND_FAILED,
+            recipients,
+            {"what": "warning email", "detail": detail, "can_retry": False},
+            link_path=gms.alert_link(identifier, alert_id, public=False),
+            entity_type="cap_job",
+            entity_id=str(job_id),
+            dedupe_key=key,
+            group_key=key,
+        )
+    return told
+
+
 async def run(session: AsyncSession, now: datetime | None = None) -> int:
     """Warning expiring and failed warning deliveries (main database only)."""
     return await gms_sweeps.run_steps(
@@ -119,5 +179,6 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
         {
             "warning_expiring": lambda: warning_expiring(session, now),
             "delivery_failed": lambda: delivery_failed(session, now),
+            "email_failed": lambda: email_failed(session, now),
         },
     )

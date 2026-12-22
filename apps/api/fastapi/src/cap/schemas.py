@@ -959,13 +959,24 @@ CapDeliveryStatus = Literal[
 ]
 
 
+class CapDeliveryRecipientsPublic(BaseModel):
+    """Email counts. Accepted means the mail service accepted the email."""
+
+    waiting: int
+    accepted: int
+    failed: int
+    skipped: int
+
+
 class CapDeliveryChannelPublic(BaseModel):
-    """One delivery channel of one warning. Never carries a provider message,
-    a URL or a recipient: the last error is its class name only."""
+    """One delivery channel of one warning. Only a successful email job has
+    counts. If it queued mail and retention removed all rows, recipients is
+    null and the status stays succeeded. Errors show only the class name."""
 
     key: str
     label: str
     status: CapDeliveryStatus
+    recipients: CapDeliveryRecipientsPublic | None = None
     attempts: int = 0
     last_error_class: str | None = None
     queued_at: UtcDateTime | None = None

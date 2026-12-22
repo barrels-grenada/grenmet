@@ -148,8 +148,8 @@ def register() -> None:
                 "The staff on duty who can send, and administrators"
             ),
             title="Send failed: {{ what }}",
-            body="{{ detail }} Check the sending history and retry.",
-            variables=("what", "detail"),
+            body="{{ detail }}{% if can_retry | default(true) %} Check the sending history and retry.{% endif %}",
+            variables=("what", "detail", "can_retry"),
             receivers=GMS_RECEIVERS,
             urgent=True,
             grouped=True,

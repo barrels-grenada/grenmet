@@ -125590,6 +125590,16 @@
           "status": {
             "$ref": "#/components/schemas/CapDeliveryChannelPublicPropertiesStatusEnum"
           },
+          "recipients": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapDeliveryRecipientsPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attempts": {
             "type": "integer",
             "title": "Attempts",
@@ -125650,7 +125660,36 @@
           "status"
         ],
         "title": "CapDeliveryChannelPublic",
-        "description": "One delivery channel of one warning. Never carries a provider message,\na URL or a recipient: the last error is its class name only."
+        "description": "One delivery channel of one warning. Only a successful email job has\ncounts. If it queued mail and retention removed all rows, recipients is\nnull and the status stays succeeded. Errors show only the class name."
+      },
+      "CapDeliveryRecipientsPublic": {
+        "properties": {
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "waiting",
+          "accepted",
+          "failed",
+          "skipped"
+        ],
+        "title": "CapDeliveryRecipientsPublic",
+        "description": "Email counts. Accepted means the mail service accepted the email."
       },
       "CapDeliveryViewPublic": {
         "properties": {

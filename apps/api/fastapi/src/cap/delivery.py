@@ -2,7 +2,7 @@
 
 One row per delivery channel for one alert: the public feed, email, browser
 push, webhooks, the social image and WIS2. Status, attempts and times come from
-the ``CapJobEvent`` rows the worker keeps. The last error is only its class
+the worker jobs and the email log. The last error is only its class
 name, never the provider's message, a URL or a recipient address.
 
 ``retry_channel`` makes one FAILED job due again at once, with its attempts
@@ -39,10 +39,12 @@ from src.cap.models import (
 from src.cap.publish.pictures import shown_key, state_of
 from src.cap.schemas import (
     CapDeliveryChannelPublic,
+    CapDeliveryRecipientsPublic,
     CapDeliveryStatus,
     CapDeliveryViewPublic,
 )
 from src.cap.tasks import PICTURE_KINDS, WIS2_KIND, wis2box_enabled
+from src.notifications import mail_counts
 from src.utils.datetime import utc_now
 
 # (channel key, label, job kind). The public feed has no job: the alert row is
@@ -72,6 +74,13 @@ _STATUS_WORDS: dict[CapJobStatus, CapDeliveryStatus] = {
 #: A job retried by hand cannot be retried again inside this window.
 RETRY_COOLDOWN = timedelta(seconds=60)
 _CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
+EMAIL_PREFIX = "cap-alert:"
+
+
+def checked_class(value: object) -> str:
+    if isinstance(value, str) and _CLASS_NAME.fullmatch(value):
+        return value
+    return "Unknown"
 
 
 def error_class(job: CapJobEvent) -> str | None:
@@ -85,9 +94,41 @@ def error_class(job: CapJobEvent) -> str | None:
         named = result.get("error")
         if isinstance(named, str) and _CLASS_NAME.match(named):
             return named
-    if isinstance(value, str) and _CLASS_NAME.match(value):
-        return value
-    return "Unknown"
+    return checked_class(value)
+
+
+def _email_status(counts: mail_counts.MailCounts) -> CapDeliveryStatus:
+    if counts.waiting:
+        return "running"
+    if counts.accepted:
+        return "succeeded"
+    if counts.failed:
+        return "failed"
+    return "skipped" if counts.skipped else "succeeded"
+
+
+async def _email_outcomes(
+    session: AsyncSession,
+    identifier: str,
+    job: CapJobEvent,
+    row: CapDeliveryChannelPublic,
+) -> CapDeliveryChannelPublic:
+    """The email row as its mails stand now, once the job has queued them."""
+    counts = await mail_counts.count_mail(session, f"{EMAIL_PREFIX}{identifier}:")
+    result = job.result or {}
+    if not counts.total and (result.get("queued") or result.get("already_queued")):
+        return row
+    changes: dict[str, object] = {
+        "status": _email_status(counts),
+        "recipients": CapDeliveryRecipientsPublic.model_validate(
+            counts, from_attributes=True
+        ),
+    }
+    if counts.failed:
+        changes["last_error_class"] = checked_class(counts.last_error_class)
+    if counts.last_sent_at:
+        changes["updated_at"] = max(job.updated_at, counts.last_sent_at)
+    return row.model_copy(update=changes)
 
 
 def _from_job(
@@ -148,7 +189,11 @@ async def get_delivery(
             shown = shown_key([job for job in jobs if job.kind == kind])
             if shown not in (None, key_now):
                 label = f"{label} (out of date)"
-        channels.append(_from_job(key=key, label=label, job=latest.get(kind)))
+        current = latest.get(kind)
+        row = _from_job(key=key, label=label, job=current)
+        if key == "email" and current and current.status == CapJobStatus.SUCCEEDED:
+            row = await _email_outcomes(session, alert.identifier, current, row)
+        channels.append(row)
     if wis2box_enabled():
         key, label, kind = WIS2_CHANNEL
         channels.append(_from_job(key=key, label=label, job=latest.get(kind)))

@@ -383,6 +383,7 @@ export type { CapColourRulePublic } from "./CapColourRulePublic.js";
 export type { CapDeliveryChannelPublic } from "./CapDeliveryChannelPublic.js";
 export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./CapDeliveryChannelPublicPropertiesStatusEnum.js";
 export { capDeliveryChannelPublicPropertiesStatusEnum } from "./CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryRecipientsPublic } from "./CapDeliveryRecipientsPublic.js";
 export type { CapDeliveryViewPublic } from "./CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./CapDisseminationCreatePropertiesChannelEnum.js";

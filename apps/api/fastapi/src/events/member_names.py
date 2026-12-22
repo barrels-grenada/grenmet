@@ -8,8 +8,9 @@ one is replaced by a neutral one. Nothing stored is changed, and the saved addre
 keeps working (``people._profile_by_handle`` accepts both).
 
 What a member chooses is shown as chosen; ``people.update_profile`` refuses a name or
-address that would not be. A name added to the account later is not published here,
-and does not bring a saved address back.
+address that would not be. The check follows the account as it is now, so a chosen
+address is replaced by the neutral one when the email address later starts the same
+way. A name added to the account later is not published here.
 """
 
 import base64
@@ -104,13 +105,11 @@ def _made_from(handle: str, text: str) -> bool:
     return handle == base or _TAKEN_SUFFIX.sub("", handle) == base
 
 
-def _made_from_first(handle: str, first: str, start_of_email: str) -> bool:
-    """Whether an address was made from the account's first name, which is fine when the
+def _made_from_own_name(handle: str, name: str, start_of_email: str) -> bool:
+    """Whether an address was made from the account's own name, which is fine when the
     email address starts with that name too."""
-    if not first:
-        return False
-    return handle == handle_base(first) or (
-        _made_from(handle, first) and handle != handle_base(start_of_email)
+    return handle == handle_base(name) or (
+        _made_from(handle, name) and handle != handle_base(start_of_email)
     )
 
 
@@ -130,7 +129,23 @@ def new_names(user: User) -> tuple[str | None, str]:
     address) and the name to save."""
     name = shown_names.stored_name(shown_names.name_of(user) or "")
     first = _first_name(user.first_name, user.last_name, user.email)
-    return first or name, (name or NO_NAME)[:NAME_LENGTH]
+    if name is None:
+        return None, NO_NAME
+    # A last name left on its own may also be what the email address starts with, so
+    # only what would be shown is saved.
+    seed = first or name
+    shown = shown_member(
+        user.id,
+        handle_base(seed),
+        name,
+        first=user.first_name,
+        last=user.last_name,
+        email=user.email,
+    )
+    return (
+        seed if shown.handle == handle_base(seed) else None,
+        (shown.name or NO_NAME)[:NAME_LENGTH],
+    )
 
 
 def shown_member(
@@ -144,6 +159,7 @@ def shown_member(
 ) -> ShownMember:
     """What to show for one profile, given its account's name and email address."""
     own_first = _first_name(first, last, email)
+    own_names = [own_first, f"{own_first} {last or ''}"] if own_first else []
     start_of_email = email.split("@", 1)[0]
     name = shown_names.stored_name(saved)
     not_names = [start_of_email]
@@ -152,8 +168,10 @@ def shown_member(
     if name is None:
         not_names += [saved, saved.split(" ", 1)[0]]
     # A profile saved with no name keeps its neutral address, whatever the account's
-    # first name is now.
-    readable = name is not None and _made_from_first(handle, own_first, start_of_email)
+    # name is now.
+    readable = name is not None and any(
+        _made_from_own_name(handle, own, start_of_email) for own in own_names
+    )
     if not readable and any(
         _made_from(handle, text) for text in not_names if text.strip()
     ):

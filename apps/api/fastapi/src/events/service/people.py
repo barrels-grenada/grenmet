@@ -152,12 +152,12 @@ async def update_profile(
     profile = await get_or_create_profile(db, user)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     before = (await _chips(db, [user.id]))[user.id]
+    if "display_name" in changes:
+        changes["display_name"] = changes["display_name"].strip()
     # A form sends back what it was shown; that is not a change.
     for field in ("handle", "display_name"):
         if changes.get(field) in {getattr(before, field), getattr(profile, field)}:
             del changes[field]
-    if "display_name" in changes:
-        changes["display_name"] = changes["display_name"].strip()
     after = member_names.shown_member(
         user.id,
         changes.get("handle", profile.handle),

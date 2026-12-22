@@ -110,9 +110,14 @@ def test_what_is_shown(
         # A year from the email address is not the ending that keeps an address unique.
         ("asha-1987", "Asha Example", "asha.1987", (NEUTRAL, "Asha Example")),
         ("asha-1987", "Asha Example", "new.address", ("asha-1987", "Asha Example")),
+        # The first and last name together also start the email address.
+        ("asha-example", "Asha", "asha.example", ("asha-example", "Asha")),
+        ("asha-example-3f9a", "Asha", "asha.example", ("asha-example-3f9a", "Asha")),
+        ("asha-example", "asha.example", "asha.example", (NEUTRAL, None)),
+        ("asha-example-1987", "Asha", "asha.example.1987", (NEUTRAL, "Asha")),
     ],
 )
-def test_a_first_name_that_is_also_in_the_address(
+def test_an_own_name_that_also_starts_the_email_address(
     handle: str, saved: str, email: str, shown: tuple[str, str | None]
 ):
     member = member_names.shown_member(
@@ -163,6 +168,28 @@ def test_a_neutral_address_leads_back_to_its_member_and_hides_the_id():
 def test_what_a_new_profile_saves(first: str, last: str, seed: str | None, name: str):
     user = _person(first, last, "asha.e@example.test")
     assert member_names.new_names(user) == (seed, name)
+
+
+@pytest.mark.parametrize(
+    ("last", "email", "seed", "name"),
+    [
+        ("Example", "example", None, "Member"),
+        ("Example Sample", "example.sample", None, "Example Sample"),
+        ("Example", "sample", "Example", "Example"),
+        ("Asha", "sample", None, "Asha"),
+    ],
+)
+def test_a_new_profile_with_only_a_last_name_to_show(
+    last: str, email: str, seed: str | None, name: str
+):
+    user = _person("asha", last, f"{email}@example.test")
+    assert member_names.new_names(user) == (seed, name)
+    # What is saved is what is shown.
+    handle = member_names.handle_base(seed) if seed else "member-3f9a21bc"
+    shown = member_names.shown_member(
+        ID, handle, name, first="asha", last=last, email=user.email
+    )
+    assert shown.chip.model_dump() == {"handle": handle, "display_name": name}
 
 
 # --- New profiles --------------------------------------------------------------------
@@ -328,6 +355,39 @@ async def test_a_chosen_name_is_shown_or_refused_never_swapped(events_db):
         mine = (await client.get(url)).json()
     assert (mine["handle"], mine["display_name"]) == ("asha", "Spice Runner")
     assert mine["bio"] != "Not saved."
+
+
+@pytest.mark.asyncio
+async def test_a_member_can_choose_their_own_first_and_last_name(events_db):
+    asha = _person("Asha", "Example", "asha.example@example.test")
+    await profiles(events_db, asha)
+    async with client_as(asha) as client:
+        changed = await client.patch(
+            f"{BASE}/me/profile", json={"handle": "asha-example"}
+        )
+        assert changed.status_code == 200, changed.text
+        assert changed.json()["handle"] == "asha-example"
+        seen = (await client.get(f"{BASE}/people/asha-example")).json()
+        assert (seen["handle"], seen["display_name"]) == (
+            "asha-example",
+            "Asha Example",
+        )
+    assert await _saved(events_db, asha) == ("asha-example", "Asha Example")
+
+
+@pytest.mark.asyncio
+async def test_a_space_after_the_name_is_not_a_change(events_db):
+    asha = _nameless()
+    await _older_member(
+        events_db, asha, handle="asha-example", display_name="asha.example"
+    )
+    async with client_as(asha) as client:
+        kept = await client.patch(
+            f"{BASE}/me/profile", json={"display_name": "Member ", "bio": "Runs."}
+        )
+    assert kept.status_code == 200, kept.text
+    assert kept.json()["bio"] == "Runs."
+    assert await _saved(events_db, asha) == ("asha-example", "asha.example")
 
 
 @pytest.mark.asyncio

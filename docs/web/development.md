@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 
 For infrastructure commands (Postgres, FastAPI, Docker): see the
 [root README](../../README.md). This document covers the web apps only.
@@ -105,6 +105,13 @@ variables only through the app's typed `src/env.ts`. The full reference is
   same file. The wiring both apps share is
   `@barrelsgd/ui/lib/client-error-monitor` (`createClientErrorMonitor`): an app
   passes its own dynamic import of the SDK and its own `init` options.
+- **Next.js never writes to `AGENTS.md`.** Every app's `next.config.ts` sets
+  `agentRules: false` and `experimental.agentUpgrade: false`, because instruction
+  files change only through review and upgrades arrive as dependency pull
+  requests. Each app's `AGENTS.md` has its own "Next.js docs" paragraph pointing
+  at the guides in `node_modules/next/dist/docs/`.
+  `scripts/guardrails/next-agent-settings.test.mjs` enforces both, and
+  `pnpm new:pwa` generates them.
 
 ## User-guide screenshots
 

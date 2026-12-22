@@ -62,6 +62,8 @@ case "$*" in
   # Keeps what the health check would read while the backup runs.
   "backup-push $PGDATA --verify")
     cp base-result during-push
+    # No second one can start meanwhile.
+    ! flock -n base-result.lock true || exit 66
     # A wait for the archive has no end by default, and no signal but KILL ends it.
     [ "\${WALG_STOP_BACKUP_TIMEOUT:-}" = 5m ] || exit 65
     [ -z "\${STUB_BASE_STUCK:-}" ] || { trap "" TERM; sleep 8; }
@@ -412,8 +414,8 @@ for (const [label, overrides] of Object.entries(REFUSED)) {
 const hoursAgo = (hours) =>
   new Date(Date.now() - hours * HOUR_MS).toISOString();
 
-/** The name of the base backup that was made `hours` ago. */
-const baseName = (hours) => `base_${String(hours).padStart(24, "0")}`;
+/** The name of the base backup that was made `hours` ago: names go up with the log. */
+const baseName = (hours) => `base_${String(999_999 - hours).padStart(24, "0")}`;
 
 /** `wal-g backup-list --json`: one line, oldest backup first. */
 const backups = (...ages) =>
@@ -604,10 +606,10 @@ test("health: reports a base backup that this server did not make", (t) => {
 const DAY = 24;
 const NEW = `base_${"F".repeat(24)}`;
 /** The same listing after one more backup: the old ones keep their times. */
-const withNew = (listing) =>
+const withNew = (listing, hours = 0) =>
   JSON.stringify([
     ...JSON.parse(listing),
-    { backup_name: NEW, time: hoursAgo(0), wal_file_name: SEGMENT },
+    { backup_name: NEW, time: hoursAgo(hours), wal_file_name: SEGMENT },
   ]);
 // What the bucket answers about the new one's folder.
 const PARTS = "tar_partitions/";
@@ -735,14 +737,12 @@ test("base backup: keeps the newest one from before the window, and all later on
     assert.equal(run.status, 0, run.said);
     assert.deepEqual(
       run.deletes,
-      keep
-        ? [`delete before ${baseName(keep)} --use-sentinel-time --confirm`]
-        : []
+      keep ? [`delete before ${baseName(keep)} --confirm`] : []
     );
   }
   const shorter = baseBackup(t, { ages: old, KEEP_DAYS: "40" });
   assert.deepEqual(shorter.deletes, [
-    `delete before ${baseName(43 * DAY)} --use-sentinel-time --confirm`,
+    `delete before ${baseName(43 * DAY)} --confirm`,
   ]);
 });
 
@@ -772,11 +772,106 @@ test("base backup: only a good one of this server can be the one it keeps", (t) 
     assert.equal(run.status, 0, run.said);
     assert.deepEqual(
       run.deletes,
-      keep
-        ? [`delete before ${baseName(keep)} --use-sentinel-time --confirm`]
-        : []
+      keep ? [`delete before ${baseName(keep)} --confirm`] : []
     );
   }
+});
+
+const FIRST_WORD = /^\S+/u;
+
+test("base backup: only the bucket's clock says how old one is", (t) => {
+  const listing = backups(50 * DAY, 43 * DAY, 7 * DAY);
+  // What the list says when this server's clock was wrong while it made one of them.
+  const dated = (age, hours) =>
+    ownList(listing)
+      .split("\n")
+      .map((line) =>
+        line.includes(baseName(age))
+          ? line.replace(FIRST_WORD, hoursAgo(hours))
+          : line
+      )
+      .join("\n");
+  for (const list of [
+    ownList(listing),
+    // The clock was behind: the fresh one would count as the newest old one.
+    dated(7 * DAY, 36 * DAY),
+    // The clock was ahead: the old one would count as fresh.
+    dated(43 * DAY, DAY),
+  ]) {
+    const run = baseBackup(t, { listing, list });
+    assert.equal(run.status, 0, run.said);
+    assert.deepEqual(run.deletes, [
+      `delete before ${baseName(43 * DAY)} --confirm`,
+    ]);
+  }
+  // The clock is 60 days ahead during the run itself: the bucket stored the new one "60 days
+  // ago", and the two others only 20 and 7 days before that.
+  const ahead = backups(80 * DAY, 67 * DAY);
+  const run = baseBackup(t, {
+    listing: ahead,
+    STUB_BACKUPS_AFTER: withNew(ahead, 60 * DAY),
+  });
+  assert.equal(run.status, 0, run.said);
+  assert.deepEqual(run.deletes, []);
+});
+
+test("base backup: never removes the newest good one, whatever the names are", (t) => {
+  const ages = [50 * DAY, 43 * DAY, 36 * DAY, 7 * DAY, 0];
+  // WAL-G goes by the names. Here they say something else than the bucket's times.
+  for (const order of ["01234", "43210", "12340", "40123", "03214"]) {
+    const names = [...order].map((n) => `base_${n.repeat(24)}`);
+    const all = ages.map((hours, i) => ({
+      backup_name: names[i],
+      time: hoursAgo(hours),
+      wal_file_name: SEGMENT,
+    }));
+    const run = baseBackup(t, {
+      listing: JSON.stringify(all.slice(0, 4)),
+      STUB_BACKUPS_AFTER: JSON.stringify(all),
+      STUB_NEW: names[4],
+    });
+    assert.equal(run.status, 0, run.said);
+    assert.equal(run.deletes.length, 1, order);
+    const [, , before] = run.deletes[0].split(" ");
+    const kept = names.filter((name) => name >= before);
+    // From the newest one before the window on, all of them stay.
+    for (const name of names.slice(2)) {
+      assert.ok(kept.includes(name), `${order}: ${run.deletes[0]}`);
+    }
+  }
+});
+
+test("base backup: with a window of no days the one before it still stays", (t) => {
+  const run = baseBackup(t, { KEEP_DAYS: "0" });
+  assert.equal(run.status, 0, run.said);
+  assert.deepEqual(run.deletes, [`delete before ${baseName(24)} --confirm`]);
+});
+
+test("base backup: starts nothing while another one runs", (t) => {
+  const box = sandbox(t);
+  writeFileSync(box.baseResult, "started by the other one\n");
+  const script = join(box.scripts, "pitr-base-backup.sh");
+  const during = (args) =>
+    box.run(
+      "/bin/sh",
+      ["-c", `exec 8>>base-result.lock; flock -n 8; "$0" ${args}`, script],
+      { STUB_ARCHIVE_MODE: "on", STUB_BACKUPS: "[]", STUB_NEW: NEW }
+    );
+  const started = Date.now();
+  const second = during("--confirm");
+  assert.equal(second.status, 1, second.stderr);
+  // Waiting here would use up the time that a deploy waits for the service's lock.
+  assert.ok(Date.now() - started < 5000, "it waited for the other one");
+  assert.ok(second.stderr.includes("still running"), second.stderr);
+  assert.deepEqual(box.calls(), []);
+  // The result belongs to the one that runs.
+  assert.equal(
+    readFileSync(box.baseResult, "utf8"),
+    "started by the other one\n"
+  );
+  assert.equal(existsSync(box.baseList), false);
+  const dry = during("");
+  assert.equal(dry.status, 0, dry.stderr);
 });
 
 test("base backup: removes nothing next to one that this server did not make", (t) => {
@@ -815,9 +910,7 @@ test("base backup: without --confirm it changes nothing", (t) => {
     assert.equal(run.added, "");
     assert.deepEqual(
       run.deletes,
-      ages.length === 3
-        ? [`delete before ${baseName(40 * DAY)} --use-sentinel-time`]
-        : []
+      ages.length === 3 ? [`delete before ${baseName(40 * DAY)}`] : []
     );
   }
   for (const wrong of [
@@ -988,6 +1081,15 @@ test("timer: runs the script in that environment's database, under the deploy's 
   const before = box.calls().length;
   assert.equal(box.run("/bin/sh", ["-c", command("other")]).status, 2);
   assert.equal(box.calls().length, before);
+});
+
+test("runbook: a base backup by hand goes through the service, which takes the lock", () => {
+  const runbook = readFileSync(repoFile("docs/operations/pitr.md"), "utf8");
+  // Only the service runs the script with --confirm.
+  assert.equal(runbook.includes("pitr-base-backup.sh --confirm"), false);
+  assert.ok(
+    runbook.includes("sudo systemctl start grenmet-base-backup@staging.service")
+  );
 });
 
 test("timer: every week, also after the server was off, and never by itself", () => {
@@ -1338,11 +1440,11 @@ test("image: holds all the scripts, and the overlay mounts nothing over them", (
 });
 
 test("image: the start script's gosu is ours, which hands over to setpriv", (t) => {
-  assert.ok(
-    dockerfile().some(
-      (line) => line.trim() === "COPY --chmod=0755 gosu.sh /usr/local/bin/gosu"
-    )
-  );
+  const lines = dockerfile().map((line) => line.trim());
+  const copied = lines.indexOf("COPY --chmod=0755 gosu.sh /usr/local/bin/gosu");
+  // The image scan still counts a program that is replaced but was never deleted.
+  const deleted = lines.indexOf("RUN rm /usr/local/bin/gosu");
+  assert.ok(deleted !== -1 && deleted < copied);
   const bin = mkdtempSync(join(tmpdir(), "pitr-gosu-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const stubs = {

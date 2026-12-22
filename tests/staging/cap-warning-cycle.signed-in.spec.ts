@@ -1,6 +1,23 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { newRunId } from "../kit";
 import { processEnv } from "../kit/env";
+import {
+  APPROVE_AND_PUBLISH_BUTTON,
+  BOARD_HEADING,
+  CANCEL_ALERT_BUTTON,
+  CANCEL_REASON,
+  CANCELLED_MESSAGE,
+  CHECKED_TICK,
+  CONFIRM_CANCEL_BUTTON,
+  CONFIRM_PUBLISH_BUTTON,
+  DESK_ERROR,
+  EXERCISE_NOTICE,
+  NEW_WARNING,
+  PRACTICE_NOTICE,
+  PUBLISHED_MESSAGE,
+  REVIEW_PENDING,
+  VALIDATION_PASSED,
+} from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -17,13 +34,9 @@ const AUTH_HOST = appUrl("auth", { loose: true });
 const CAP_HOST = appUrl("cap", { loose: true });
 const ALERT_PAGE = /\/desk\/alerts\/[0-9a-f-]{36}$/u;
 const NEW_PAGE = /\/desk\/new$/u;
-const NEW_WARNING = /^new warning$/iu;
-const EXERCISE_NOTICE = /status: exercise\. this is not a live warning/iu;
-const BOARD_HEADING = /^warning board$/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
-/** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */
+/** Sign-in, the desk steps, two page loads and the cancel: well over the 60 s default. */
 const JOURNEY_TIMEOUT_MS = 240_000;
 const CLEANUP_TIMEOUT_MS = 90_000;
 const GRENADA = [
@@ -185,7 +198,7 @@ test.describe("CAP desk, warning cycle", {
     await expect(
       page.getByRole("heading", { level: 1, name: BOARD_HEADING })
     ).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
     const newLink = page.getByRole("link", { name: NEW_WARNING }).first();
     const canDraft = await newLink
       .waitFor({ state: "visible", timeout: 15_000 })
@@ -249,22 +262,10 @@ test.describe("CAP desk, warning cycle", {
         page.getByRole("heading", { level: 1, name: headline })
       ).toBeVisible();
 
-      // Request review, approve (self-approval, so a review stays pending),
-      // then publish.
-      await reviewedStep(
-        page,
-        "Draft. Validate it",
-        "Request review",
-        "Review requested."
-      );
-      await reviewedStep(page, "Awaiting approval.", "Approve", "Approved.");
-      await reviewedStep(
-        page,
-        "Approved. Publishing issues",
-        "Publish",
-        "Published.",
-        "Publish now"
-      );
+      // One button for request review, approve and publish. The approval is the
+      // author's own, so a colleague's review stays pending.
+      await approveAndPublish(page);
+      await expect(page.getByText(REVIEW_PENDING).first()).toBeVisible();
 
       // Exercise is withheld from the public alerts (Actual only).
       await page.goto(host(stagingDomain, "cap", "/"));
@@ -274,45 +275,41 @@ test.describe("CAP desk, warning cycle", {
       // Cancel from the desk: a reason, then the confirmation.
       await page.goto(`${deskUrl}/alerts/${alertId}`);
       await expect(
-        page.getByRole("button", { name: "Cancel alert" })
+        page.getByRole("button", { name: CANCEL_ALERT_BUTTON })
       ).toBeDisabled();
-      await page.getByLabel("Cancellation reason").fill("Exercise ended");
-      await page.getByRole("button", { name: "Cancel alert" }).click();
-      await page.getByRole("button", { name: "Confirm cancellation" }).click();
+      await page.getByLabel(CANCEL_REASON).fill("Exercise ended");
+      await page.getByRole("button", { name: CANCEL_ALERT_BUTTON }).click();
+      await page.getByRole("button", { name: CONFIRM_CANCEL_BUTTON }).click();
       await expect(
-        page.getByText("Cancelled. A public CAP Cancel message", {
+        page.getByText(CANCELLED_MESSAGE, {
           exact: false,
         })
       ).toBeVisible();
       expectNoPageErrors(errors);
     }
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(DESK_ERROR)).toHaveCount(0);
   });
 });
 
 /**
- * Wait for the alert's current state, validate, tick the review box, press the
- * step's button, then wait for its message. The state wait matters: the page
- * refreshes after each step, and a validation answered before the refresh is
- * for the old state, so the box stays disabled (the race #4577 fixed in
- * apps/web/cap/e2e/cap-publish.signed-in.spec.ts).
+ * Publish as the author does: the check runs by itself, then one button, one
+ * tick and one button take the draft through review, approval and publishing.
+ * The button stays off until the check has passed. This journey and the desk
+ * page it reads reach staging together, in one pull request: it does not know
+ * the older page with its Validate button.
  */
-async function reviewedStep(
-  page: Page,
-  state: string,
-  button: string,
-  message: string,
-  confirm?: string
-): Promise<void> {
-  await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
-  await expect(page.getByText("Validation passed.")).toBeVisible();
+async function approveAndPublish(page: Page): Promise<void> {
+  await expect(page.getByText(VALIDATION_PASSED)).toBeVisible();
   await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
-  await page.getByRole("button", { name: button, exact: true }).click();
-  if (confirm) {
-    await page.getByRole("button", { name: confirm }).click();
-  }
-  await expect(page.getByText(message, { exact: true })).toBeVisible();
+    .getByRole("button", { name: APPROVE_AND_PUBLISH_BUTTON, exact: true })
+    .click();
+  const dialog = page.getByRole("alertdialog");
+  // Hard stop: the dialog itself must say this is a drill.
+  await expect(dialog.getByText(PRACTICE_NOTICE)).toBeVisible();
+  await dialog.getByLabel(CHECKED_TICK).check();
+  await dialog.getByRole("button", { name: CONFIRM_PUBLISH_BUTTON }).click();
+  // One press makes a read and three calls, the last of which publishes.
+  await expect(page.getByText(PUBLISHED_MESSAGE, { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }

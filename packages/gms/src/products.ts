@@ -1044,6 +1044,18 @@ export function nextClimateIssue(date: string) {
   const d = new Date(Date.UTC(year, day < 15 ? month - 1 : month, 15));
   return d.toISOString().slice(0, 10);
 }
+/** The three land forecasts, in the order they are issued each day. */
+export const LAND_FORECAST_KINDS = [
+  "morning",
+  "midday",
+  "evening",
+] as const satisfies readonly ProductKind[];
+/**
+ * When each product is due, Grenada time: the one list the weather site, the
+ * CMS and the product desk read. The API keeps its own daily hours
+ * (`ISSUE_HOURS`, `MARINE_ISSUE_HOUR`); `tests/test_issue_times.py` there
+ * fails if the two differ.
+ */
 export const ISSUE_TIMES: Partial<Record<ProductKind, readonly string[]>> = {
   morning: ["07:00"],
   midday: ["12:00"],
@@ -1052,6 +1064,9 @@ export const ISSUE_TIMES: Partial<Record<ProductKind, readonly string[]>> = {
   marine: ["05:00"],
   "marine-forecast": ["05:00"],
 };
+/** The land forecasts' times, earliest first: "07:00", "12:00", "18:00". */
+export const FORECAST_ISSUE_TIMES: readonly string[] =
+  LAND_FORECAST_KINDS.flatMap((kind) => ISSUE_TIMES[kind] ?? []).sort();
 export function grenadaDate(now = Date.now()) {
   return new Date(now - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }

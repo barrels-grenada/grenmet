@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from starlette.requests import Request
 
-from src.auth import onboarding, sign_in_setup
+from src.auth import onboarding, sign_in_setup, step_up
 from src.auth.models import User
 from src.auth.onboarding_schemas import (
     ActivationAccountCreate,
@@ -22,6 +22,7 @@ from src.dependencies import (
     MfaSignInSetupIssuer,
     PortalStepUpAdmin,
     SessionDep,
+    TokenDep,
     require_global_permission,
 )
 from src.models import ApiError, Message
@@ -163,7 +164,9 @@ async def revoke(
         "3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs "
         "the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps "
         "its authenticator. A courtesy notice goes to the address on file. Only a superuser "
-        "can set up privileged accounts. Rate limited per administrator and per account."
+        "can set up privileged accounts. A superuser also needs a fresh step-up on the "
+        "console or GMS portal session (403 `step_up_required`). "
+        "Rate limited per administrator and per account."
     ),
     responses={
         400: {
@@ -172,7 +175,7 @@ async def revoke(
         },
         403: {
             "model": ApiError,
-            "description": "Insufficient permission, MFA session required, own account, owner, or privileged account (superuser required)",
+            "description": "Insufficient permission, MFA session required, own account, owner, privileged account (superuser required), or a superuser without a fresh step-up (`step_up_required`)",
         },
         404: {
             "model": ApiError,
@@ -193,11 +196,15 @@ async def issue_sign_in_setup(
     response: Response,
     session: SessionDep,
     manager: MfaSignInSetupIssuer,
+    token: TokenDep,
     user_id: uuid.UUID,
     body: SignInSetupIssue,
 ) -> ActivationLink:
     _ = request
     response.headers["Cache-Control"] = "no-store"
+    # A superuser is asked as for an activation link; a delegated manager is not
+    # (ADR-0070 section 6).
+    await step_up.require_step_up_on_console(session, manager, token)
     return await sign_in_setup.issue(
         session, manager, user_id, body.identity_confirmed, body.reason
     )

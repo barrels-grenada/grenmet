@@ -130,7 +130,7 @@ async def read_role_configuration(
     response_model=RoleConfiguration,
     summary="Edit a role permission bundle",
     status_code=200,
-    description="Edit a role permission bundle.",
+    description="Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
 )
 async def update_role_configuration(
     *,

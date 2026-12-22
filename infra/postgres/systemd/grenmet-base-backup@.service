@@ -1,6 +1,7 @@
 # A base backup for point-in-time recovery (#2195). %i is the environment: staging or
 # production. Installed by hand (docs/operations/pitr.md, "Weekly base backup"); no deploy
 # installs or starts it, and without the recovery image the script is not there to run.
+# Start this for a base backup by hand too: only so does it take the lock.
 [Unit]
 Description=Base backup for point-in-time recovery, %i
 Documentation=https://github.com/barrels-grenada/grenmet/blob/main/docs/operations/pitr.md

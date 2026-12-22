@@ -128,7 +128,7 @@ ok "PostgreSQL $(sql 'show server_version'), archive_mode $(sql 'show archive_mo
 step "Base backup, then rows on both sides of the target time"
 # The committed script, as the weekly timer runs it.
 base_backup() { docker exec -u postgres "$@" sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm >"$work/base.log" 2>&1; }
-take_base_backup() { base_backup "$db" || { tail -8 "$work/base.log" >&2; die "pitr-base-backup.sh --confirm"; }; }
+take_base_backup() { base_backup "$@" "$db" || { tail -8 "$work/base.log" >&2; die "pitr-base-backup.sh --confirm"; }; }
 base_names() { walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | awk '/^base_/ {print $1}' | sort; }
 result=/var/lib/postgresql/pitr-base-backup
 dry=$(docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-base-backup.sh 2>&1) || { printf '%s\n' "$dry" >&2; die "the dry run of pitr-base-backup.sh"; }
@@ -143,7 +143,8 @@ target=$(sql "select clock_timestamp()")
 sleep 2
 sql "insert into pitr_marker(note) values ('after')"
 # A newer base backup, as after a week: a restore to the target must not start from it.
-take_base_backup
+# With a window of 0 days the first one is the one that stays, and nothing is older.
+take_base_backup -e KEEP_DAYS=0
 # The backup ends on an empty segment, which PostgreSQL would not switch: write to it.
 sql "select pg_create_restore_point('after-newer-backup')" >/dev/null
 last_wal=$(sql "select pg_walfile_name(pg_current_wal_lsn())")

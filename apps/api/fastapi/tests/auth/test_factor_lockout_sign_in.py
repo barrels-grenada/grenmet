@@ -24,6 +24,7 @@ from src.auth.utils import create_access_token
 from src.exceptions import AppException
 from src.rate_limit import limiter
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -78,11 +79,15 @@ async def _factor_locked_rows(db: AsyncSession, user: User) -> list[AuditEntry]:
 async def test_right_password_wrong_code_leaves_password_counter_alone(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
-    user, _ = await _user(db_async)
+    user, secret = await _user(db_async)
     for _ in range(attempts - 1):
         response = await async_client.post(
             SESSIONS,
-            json={"email": user.email, "password": PASSWORD, "totp_code": "000000"},
+            json={
+                "email": user.email,
+                "password": PASSWORD,
+                "totp_code": wrong_authenticator_code(secret),
+            },
         )
         assert response.status_code == 400
     assert await login_lockout.is_locked(user.email) is False
@@ -92,15 +97,15 @@ async def test_right_password_wrong_code_leaves_password_counter_alone(
 async def test_ten_wrong_codes_lock_the_factor_at_sign_in(
     db_async: AsyncSession, attempts: int
 ) -> None:
-    user, _ = await _user(db_async)
+    user, secret = await _user(db_async)
     for _ in range(attempts):
         with pytest.raises(AppException) as error:
-            await _require_totp(db_async, user, "000000")
+            await _require_totp(db_async, user, wrong_authenticator_code(secret))
         assert error.value.status_code == 400
     assert await factor_lockout.is_locked(str(user.id)) is True
     assert await login_lockout.is_locked(user.email) is False
     with pytest.raises(AppException) as locked:
-        await _require_totp(db_async, user, "000000")
+        await _require_totp(db_async, user, wrong_authenticator_code(secret))
     assert locked.value.status_code == 429
     assert len(await _factor_locked_rows(db_async, user)) == 1
 
@@ -112,7 +117,7 @@ async def test_wrong_recovery_replacement_codes_cannot_lock_password_sign_in(
     for _ in range(attempts):
         with pytest.raises(AppException) as error:
             await account_security.new_recovery_codes(
-                db_async, user, PASSWORD, "000000"
+                db_async, user, PASSWORD, wrong_authenticator_code(secret)
             )
         assert error.value.status_code == 400
     assert await factor_lockout.is_locked(str(user.id)) is True
@@ -142,7 +147,11 @@ async def test_sessions_route_locks_on_the_tenth_wrong_code(
     for _ in range(attempts):
         response = await async_client.post(
             SESSIONS,
-            json={"email": user.email, "password": PASSWORD, "totp_code": "000000"},
+            json={
+                "email": user.email,
+                "password": PASSWORD,
+                "totp_code": wrong_authenticator_code(secret),
+            },
         )
         assert response.status_code == 400
     assert await factor_lockout.is_locked(str(user.id)) is True
@@ -178,7 +187,7 @@ async def test_google_finish_locks_and_audits_wrong_codes(
         )
 
     for _ in range(attempts):
-        assert (await finish("000000")).status_code == 400
+        assert (await finish(wrong_authenticator_code(secret))).status_code == 400
     assert await login_lockout.is_locked(user.email) is False
     locked = await finish(pyotp.TOTP(secret).now())
     assert locked.status_code == 429
@@ -210,12 +219,12 @@ async def test_google_finish_right_code_clears_the_factor_count(
 async def test_disable_lock_writes_one_audit_row(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
-    user, _ = await _user(db_async)
+    user, secret = await _user(db_async)
     for _ in range(attempts + 2):
         await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": PASSWORD, "code": "000000"},
+            json={"password": PASSWORD, "code": wrong_authenticator_code(secret)},
         )
     assert len(await _factor_locked_rows(db_async, user)) == 1
 
@@ -223,13 +232,15 @@ async def test_disable_lock_writes_one_audit_row(
 async def test_activate_lock_writes_one_audit_row(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
-    user, _ = await _user(db_async)
+    user, secret = await _user(db_async)
     user.totp_enabled = False
     db_async.add(user)
     await db_async.commit()
     for _ in range(attempts + 2):
         await async_client.post(
-            f"{TWOFA}/activate", headers=_headers(user), json={"code": "000000"}
+            f"{TWOFA}/activate",
+            headers=_headers(user),
+            json={"code": wrong_authenticator_code(secret)},
         )
     assert len(await _factor_locked_rows(db_async, user)) == 1
 

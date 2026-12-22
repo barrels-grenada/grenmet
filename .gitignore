@@ -106,6 +106,8 @@ dist/
 # =======================
 coverage/
 test-results/
+# Playwright output folders set by outputDir (e.g. tests/staging test-results-signed-in)
+test-results-*/
 playwright-report/
 blob-report/
 playwright/.cache/
@@ -122,6 +124,10 @@ playwright/.cache/
 # =======================
 *.log
 logs/
+# A route folder named logs was silently left out of a pull request (Dec 2026).
+# Re-include source folders only; *.log files stay ignored everywhere.
+!**/src/**/logs/
+!**/tests/**/logs/
 
 # =======================
 # Security

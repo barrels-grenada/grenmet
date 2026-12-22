@@ -12,6 +12,7 @@ from src.auth import service, totp
 from src.auth.config import auth_settings
 from src.auth.totp import generate_secret, verify_code
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +25,7 @@ def encryption_key(monkeypatch):
 def test_verify_code_accepts_valid_and_rejects_invalid() -> None:
     secret = generate_secret()
     assert verify_code(secret=secret, code=pyotp.TOTP(secret).now()) is True
-    assert verify_code(secret=secret, code="000000") is False
+    assert verify_code(secret=secret, code=wrong_authenticator_code(secret)) is False
     assert verify_code(secret=secret, code="") is False
     assert verify_code(secret="", code="123456") is False
 
@@ -80,9 +81,8 @@ async def test_enrollment_flow(db_async: AsyncSession) -> None:
     assert user.totp_enabled is False
 
     # Wrong code does not activate.
-    assert (
-        await service.activate_totp(session=db_async, user=user, code="000000") is False
-    )
+    wrong = wrong_authenticator_code(secret)
+    assert await service.activate_totp(session=db_async, user=user, code=wrong) is False
     assert user.totp_enabled is False
 
     # Correct code activates.

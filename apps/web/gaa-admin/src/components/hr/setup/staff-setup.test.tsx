@@ -4,8 +4,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { StaffSetupManager } from "./staff-setup";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("@barrelsgd/auth", () => ({
   useSessionUser: () => ({ is_superuser: true }),
 }));
@@ -428,4 +432,84 @@ it("assigns an existing employer supervisor during the first unassigned-account 
     department_id: "meteorological_department",
     grade_id: "EXAMPLE_STAFF",
   });
+});
+
+const POLICY = {
+  key: "hr:leave",
+  allow_self_approval: false,
+  require_distinct_approvers: true,
+};
+
+/** Serve one policy whose first `refusals` saves need a fresh code; returns what was sent. */
+function servePolicy(refusals: number) {
+  const sent: unknown[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/policies`, () =>
+      HttpResponse.json([POLICY])
+    ),
+    http.put(`${BASE}/api/v1/hr/setup/policies/:key`, async ({ request }) => {
+      sent.push(await request.json());
+      return sent.length <= refusals
+        ? HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          )
+        : HttpResponse.json({ ...POLICY, allow_self_approval: true });
+    }),
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
+    )
+  );
+  return sent;
+}
+
+/** Allow self-approval on the policy, save, and give a good code when asked. */
+async function allowSelfApprovalWithCode() {
+  renderSetup();
+  fireEvent.click(
+    await screen.findByLabelText("Allow someone to approve their own request")
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+}
+
+it("asks for a fresh code before weakening an approval policy, then saves it (#2274)", async () => {
+  const sent = servePolicy(1);
+  await allowSelfApprovalWithCode();
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull()
+  );
+  const change = {
+    allow_self_approval: true,
+    require_distinct_approvers: true,
+  };
+  await waitFor(() => expect(sent).toEqual([change, change]));
+});
+
+it("says so, and stops, when a policy is refused again after the code", async () => {
+  const sent = servePolicy(2);
+  await allowSelfApprovalWithCode();
+  await screen.findByText(STEP_UP_AGAIN_MESSAGE);
+  expect(sent).toHaveLength(2);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("closes the code prompt when a later policy save goes through without it", async () => {
+  const sent = servePolicy(1);
+  renderSetup();
+  const self = await screen.findByLabelText(
+    "Allow someone to approve their own request"
+  );
+  fireEvent.click(self);
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  await screen.findByLabelText("Authenticator code");
+  fireEvent.click(self);
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  await screen.findByText("Saved for future submissions");
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(sent[1]).toMatchObject({ allow_self_approval: false });
 });

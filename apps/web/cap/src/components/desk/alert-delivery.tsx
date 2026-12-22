@@ -1,14 +1,28 @@
-import type { CapDeliveryChannelPublic } from "@barrelsgd/api-client";
+import type {
+  CapAlertPublic,
+  CapDeliveryChannelPublic,
+} from "@barrelsgd/api-client";
 import { grenadaTime } from "@/components/desk/desk-panels";
 import { RetryDeliveryButton } from "@/components/desk/retry-delivery-button";
 
+type Reach = Pick<
+  CapAlertPublic,
+  "lifecycle_state" | "msg_type" | "scope" | "status"
+>;
+
 export interface AlertDeliveryProps {
+  /** What the warning is, so a drill's public feed row is worded truthfully. */
+  alert?: Reach;
   alertId: string;
   /** `cap.delivery.retry`: show Retry on a failed channel. */
   canRetry?: boolean;
   /** One row per channel, as FastAPI returns them. `null` when the read failed. */
   channels: readonly CapDeliveryChannelPublic[] | null;
+  /** The warning is no longer published: only its pictures can be drawn again. */
+  picturesOnly?: boolean;
 }
+
+const PICTURE_CHANNELS = new Set(["social", "map"]);
 
 const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
   failed: "Failed",
@@ -21,13 +35,44 @@ const STATUS_WORDS: Record<CapDeliveryChannelPublic["status"], string> = {
 };
 
 /**
+ * The API marks the public feed "succeeded" once any warning is published. The
+ * CAP feeds carry Actual only; of the rest, the weather website shows a public
+ * Exercise or Test while it is published, labelled as such
+ * (`WARNINGS_FEED_STATUSES` in src/cap/public_queries.py).
+ */
+function drillFeedWords(alert: Reach): string {
+  const listed =
+    alert.scope === "Public" &&
+    (alert.status === "Exercise" || alert.status === "Test") &&
+    (alert.msg_type === "Alert" || alert.msg_type === "Update");
+  if (!listed) return "Not on the website";
+  return alert.lifecycle_state === "PUBLISHED"
+    ? "On the website, marked as a drill"
+    : "No longer on the website";
+}
+
+function statusWords(
+  channel: CapDeliveryChannelPublic,
+  alert: Reach | undefined
+): string {
+  return channel.key === "public_feed" &&
+    channel.status === "succeeded" &&
+    alert &&
+    alert.status !== "Actual"
+    ? drillFeedWords(alert)
+    : STATUS_WORDS[channel.status];
+}
+
+/**
  * Where this warning went, channel by channel. Read-only: it states what the
  * worker recorded and never claims a recipient got the message.
  */
 export function AlertDelivery({
+  alert,
   alertId,
   canRetry = false,
   channels,
+  picturesOnly = false,
 }: AlertDeliveryProps) {
   return (
     <section
@@ -75,7 +120,7 @@ export function AlertDelivery({
                   <th className="py-1 pr-3 font-normal" scope="row">
                     {channel.label}
                   </th>
-                  <td className="py-1 pr-3">{STATUS_WORDS[channel.status]}</td>
+                  <td className="py-1 pr-3">{statusWords(channel, alert)}</td>
                   <td className="py-1 pr-3">{channel.attempts}</td>
                   <td className="py-1 pr-3">
                     {channel.updated_at ? grenadaTime(channel.updated_at) : "-"}
@@ -90,7 +135,8 @@ export function AlertDelivery({
                   </td>
                   {canRetry ? (
                     <td className="py-1">
-                      {channel.status === "failed" ? (
+                      {channel.status === "failed" &&
+                      (!picturesOnly || PICTURE_CHANNELS.has(channel.key)) ? (
                         <RetryDeliveryButton
                           alertId={alertId}
                           channel={channel.key}

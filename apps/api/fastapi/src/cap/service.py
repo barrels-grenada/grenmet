@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -56,7 +56,11 @@ from src.cap.exceptions import (
 )
 from src.cap.feed_links import MAX_FEED_ENTRIES, entry_links
 from src.cap.import_coerce import coerce_for_import
-from src.cap.levels import INTERNAL_PARAMETERS
+from src.cap.levels import (
+    INTERNAL_PARAMETERS,
+    RETIRED_PRODUCT_MESSAGE,
+    is_retired_product,
+)
 from src.cap.mapping import (
     _alert_selectinload_options,
     _area_to_public,
@@ -125,7 +129,7 @@ from src.cap.sign import (
     sign_and_verify,
     signing_key_ref,
 )
-from src.cap.tasks import enqueue_publish_side_effects
+from src.cap.tasks import enqueue_picture_redraws, enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
     EVER_PUBLISHED_STATES,
@@ -307,6 +311,9 @@ async def get_alert_by_identifier(
 async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
+    # Local, as in submit_alert and approve_alert.
+    from src.baseline.models import ApprovalPolicy
+
     require_permission(current_user=current_user, permission_key="cap.alert.read")
     alert = await get_alert_or_404(session=session, alert_id=alert_id)
     public = await _to_public(session=session, alert=alert)
@@ -315,6 +322,8 @@ async def get_alert(
     public.author_user_ids = sorted(
         await _content_authors(session=session, alert=alert), key=str
     )
+    policy = await session.get(ApprovalPolicy, "cap")
+    public.self_approval_allowed = policy is not None and policy.allow_self_approval
     # The desk shows where a cancelled or updated alert went, so a forecaster
     # can follow the cycle forward. Any status and scope: the desk sees all.
     successors = await session.execute(
@@ -486,6 +495,15 @@ async def import_alert(
     )
 
 
+def _refuse_retired_product(infos: Sequence[CapInfoCreate] | None) -> None:
+    if any(
+        is_retired_product(parameter)
+        for info in infos or ()
+        for parameter in info.parameters
+    ):
+        raise CapValidationFailedError([RETIRED_PRODUCT_MESSAGE])
+
+
 async def create_alert(
     *,
     session: AsyncSession,
@@ -497,6 +515,9 @@ async def create_alert(
 ) -> CapAlertPublic:
     """Create a draft. Import and escalation pass their own key (#3424)."""
     require_permission(current_user=current_user, permission_key=permission_key)
+    # Another service's warning is stored as it was sent.
+    if import_source is None:
+        _refuse_retired_product(payload.info)
     settings = await get_or_create_settings(session=session)
     now = utc_now()
     alert = CapAlert(
@@ -546,6 +567,8 @@ async def update_alert(
         raise CapStateError(
             "Only draft, submitted, or approved CAP alerts can be edited."
         )
+    if alert.import_source is None:
+        _refuse_retired_product(payload.info)
 
     previous_state = alert.lifecycle_state.value
     update_data = payload.model_dump(exclude_unset=True)
@@ -604,7 +627,8 @@ def _copy_payload(
     """A new draft's input copied from ``public`` (timestamps already UTC-aware).
 
     Internal parameters (the override reason) are left out: a copy is a new
-    decision and needs its own.
+    decision and needs its own. So is a retired product: the forecaster chooses
+    one of the current three.
     """
     return CapAlertCreate(
         sender=public.sender,
@@ -643,6 +667,7 @@ def _copy_payload(
                     item
                     for item in info.parameters
                     if item.value_name not in INTERNAL_PARAMETERS
+                    and not is_retired_product(item)
                 ],
                 resources=[
                     CapResourceCreate(
@@ -676,6 +701,9 @@ def _copy_payload(
     )
 
 
+DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
+
+
 async def duplicate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
@@ -695,7 +723,11 @@ async def duplicate_alert(
         current_user=current_user,
         payload=_copy_payload(
             public,
-            status=CapStatus.DRAFT,
+            # A drill stays a drill. A copy of a real warning starts as Draft, so
+            # nobody issues one by accident.
+            status=public.status
+            if public.status in DRILL_STATUSES
+            else CapStatus.DRAFT,
             msg_type=public.msg_type,
             references=[
                 CapReferenceCreate(
@@ -1221,7 +1253,13 @@ async def _publish(
         scope=alert.scope,
         signed=alert.signed,
         signing_failed=alert.signing_failed,
+        msg_type=alert.msg_type,
+        # Another sender's warning, or an update of one, is not handed to wis2box.
+        imported=alert.import_source is not None
+        or any(item.import_source is not None for item in replaced),
     )
+    for predecessor in replaced:
+        enqueue_picture_redraws(session=session, alert=predecessor)
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1373,7 +1411,11 @@ async def cancel_alert(
         scope=cancellation.scope,
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
+        msg_type=cancellation.msg_type,
+        imported=alert.import_source is not None
+        or cancellation.import_source is not None,
     )
+    enqueue_picture_redraws(session=session, alert=alert)
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1492,6 +1534,10 @@ async def expire_alert(
         action="expire",
         note=payload.note,
         timestamp_field="expired_at",
+        # Queued in the same transaction as the state change.
+        after_state_check=lambda ended: enqueue_picture_redraws(
+            session=session, alert=ended
+        ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).

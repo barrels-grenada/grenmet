@@ -36,10 +36,12 @@ export WALG_S3_PREFIX
 PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived
 # The result of the last base backup, and the list of all that this server made, as
 # "<time> <name> made" and, once it is checked, "<time> <name> good". For the
-# same reasons in the same place.
+# same reasons in the same place. The times are by this server's clock: they never decide
+# what is removed, but a restore compares its base backup with them (pitr-fetch.sh).
 PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
 PITR_BASE_BACKUPS=/var/lib/postgresql/pitr-base-backups
 # Reads `wal-g backup-list --json`; prints "<time> <name>" per base backup, oldest first.
+# The time is the bucket's: when it stored the file that finishes the backup.
 # It leaves out every name and time that WAL-G would not write itself.
 pitr_backups() {
   tr '{' '\n' | sed -n 's/.*"backup_name":"\(base_[0-9A-F]\{24\}\)".*"time":"\([0-9TZ:.+-]*\)".*/\2 \1/p' | sort

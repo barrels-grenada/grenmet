@@ -123,7 +123,7 @@ function DeskPostCard({
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-body text-gm-heading leading-body font-bold">
-              {item.authorName ?? "The forecasters"}
+              {item.authorName ?? "Grenada Meteorological Service"}
             </span>
             <span className="text-body-sm text-gm-text-secondary leading-body-sm">
               {item.authorRole && <>{item.authorRole} · </>}
@@ -361,6 +361,7 @@ export async function ForecastDesk() {
   const showNotes = !settings.hiddenSections.includes("reports");
   const level = alertsLevel(alerts);
   const feed = buildDeskFeed({
+    cardPictures: content.cardPictures,
     level,
     posts: [...updates.articles, ...(showNotes ? notes.articles : [])],
     products: products.products,

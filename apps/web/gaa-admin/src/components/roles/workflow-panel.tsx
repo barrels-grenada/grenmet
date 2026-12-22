@@ -14,7 +14,12 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "../users/superuser-action-error";
+import { useStepUpRetry } from "../users/use-step-up-retry";
 
 function WorkflowEditor({
   configuration,
@@ -52,6 +57,8 @@ function WorkflowEditor({
       return next;
     });
   }
+  const stepUp = useStepUpRetry();
+  const retried = useRef(false);
   const save = useMutation({
     mutationFn: () =>
       hrSaveWorkflowConfiguration({
@@ -71,8 +78,25 @@ function WorkflowEditor({
           })),
         },
       }).unwrap(),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: ["workflow-configuration"] }),
+    onError: (error) => {
+      // Letting people approve their own requests, or one person approve twice, needs
+      // a fresh code. One retry after a good one; a second refusal is shown.
+      const wasRetry = retried.current;
+      retried.current = false;
+      if (!isStepUpRequired(error) || wasRetry) return;
+      stepUp.ask(
+        () => {
+          retried.current = true;
+          save.mutate();
+        },
+        // A cancelled change is not a failed one.
+        { onCancel: () => save.reset() }
+      );
+    },
+    onSuccess: () => {
+      retried.current = false;
+      return client.invalidateQueries({ queryKey: ["workflow-configuration"] });
+    },
   });
   return (
     <details className="rounded-lg border p-4">
@@ -242,19 +266,25 @@ function WorkflowEditor({
         </p>
         <Button
           disabled={save.isPending || !steps.length}
-          onClick={() => save.mutate()}
+          onClick={() => {
+            // A prompt left by an earlier refusal must not send this save again.
+            stepUp.cancel();
+            save.mutate();
+          }}
         >
           Save workflow
         </Button>
         {save.isSuccess && (
           <p role="status">Workflow saved for future requests.</p>
         )}
-        {save.isError && (
+        {save.isError && !stepUp.waiting && (
           <p role="alert">
-            Unable to save. Choose an assignee for every stage and keep at least
-            one blocking approval or review.
+            {isStepUpRequired(save.error)
+              ? STEP_UP_AGAIN_MESSAGE
+              : "Unable to save. Choose an assignee for every stage and keep at least one blocking approval or review."}
           </p>
         )}
+        {stepUp.prompt}
       </div>
     </details>
   );

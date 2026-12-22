@@ -57,7 +57,7 @@ until its new home is verified; only then does DNS change.
      worked out in the browser (`src/lib/browser-today.ts`, owner decision), so
      the export never shows a stale date and no daily rebuild is needed.
      `public/_headers` and `public/_redirects` carry the headers and `/since-2022`;
-     the build adds the Sentry report endpoint when a DSN is set.
+     the build adds Sentry's ingest origin when a DSN is set (no report address, #2348).
    - **[owner]** Create the Pages project (no agent action without the owner):
      build command `pnpm install --frozen-lockfile --filter '@barrelsgd/web-elections...' && pnpm --filter '@barrelsgd/web-elections^...' run --if-present build && pnpm --filter @barrelsgd/web-elections build`,
      output `apps/web/elections/out`, `NODE_VERSION=24`, and the build variables

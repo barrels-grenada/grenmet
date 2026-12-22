@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
+from src.auth import shown_names
 from src.auth.models import User
 from src.eregister.exceptions import HourHeldError, ObservationNotFoundError
 from src.exceptions import AppException, AppValidationError, AuthorizationError
@@ -227,6 +228,10 @@ async def transition(
     reason: str | None,
 ) -> RegisterObservationRead:
     clean_reason = _reason(action, reason)
+    if action == "reopen":
+        # The only way out of ``accepted`` besides a correction. Taken before the send
+        # check, so a WIS2 file being queued is seen and refuses the reopen (#2597).
+        await sends.lock_hour_of(app_session, register, observation_id)
     row = await _lock(register, observation_id)
     target = transitions.fixed_target(action)
     previous: RegisterState = row["state"]
@@ -711,11 +716,6 @@ async def _chain_actors(register: AsyncSession, observation_id: UUID) -> set[str
     return {str(row[0]) for row in result if row[0] is not None}
 
 
-def _display_name(user: User) -> str:
-    full = " ".join(part for part in (user.first_name, user.last_name) if part)
-    return full.strip() or user.email
-
-
 async def override_bufr(
     *,
     register: AsyncSession,
@@ -760,7 +760,7 @@ async def override_bufr(
         raise
     recorded = {
         "by": str(user.id),
-        "by_name": _display_name(user),
+        "by_name": shown_names.name_of(user),
         "at": utc_now().isoformat(),
         "reason": clean,
         "record_sha256": bufr.record_digest(current),

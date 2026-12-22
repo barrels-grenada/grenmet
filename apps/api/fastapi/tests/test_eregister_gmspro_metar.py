@@ -139,6 +139,47 @@ async def test_returns_the_latest_accepted_metar_decoded(
     assert "PRIVATE" not in response.text
 
 
+async def test_a_stored_metar_that_is_not_text_is_skipped(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    await _put(register, minutes_ago=60)
+    odd = await _put(register, minutes_ago=5, kind="SYNOP")
+    await register.execute(
+        text(
+            "UPDATE register_observations"
+            " SET body = jsonb_set(body, '{metar_text}', '5') WHERE id = :id"
+        ),
+        {"id": odd},
+    )
+    await register.commit()
+    response = await async_client.get(URL, headers=await _headers(db_async))
+    assert response.json()["metar"]["raw_text"] == METAR.rstrip("=")
+
+
+async def test_reads_the_metar_of_the_workbook_that_was_checked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    """An entry with its groups under ``workbook``: a METAR beside them was not checked."""
+    await _put(register, minutes_ago=60)
+    entry = await _put(register, minutes_ago=5, kind="SYNOP", metar="07099KT 9999=")
+    nest = text(
+        "UPDATE register_observations SET body = body || CAST(:nested AS jsonb)"
+        " WHERE id = :id"
+    )
+
+    async def shown(nested: str) -> str:
+        await register.execute(nest, {"id": entry, "nested": nested})
+        await register.commit()
+        response = await async_client.get(URL, headers=headers)
+        return response.json()["metar"]["raw_text"]
+
+    headers = await _headers(db_async)
+    assert await shown('{"workbook": {}}') == METAR.rstrip("=")
+    checked = "METAR TGPY 191200Z 09008KT 3000 BR OVC004 25/24 Q1011"
+    nested = f'{{"workbook": {{"metar_text": "{checked}"}}}}'
+    assert await shown(nested) == checked
+
+
 async def test_reads_a_synop_entrys_typed_metar_and_skips_a_corrected_original(
     async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
 ) -> None:

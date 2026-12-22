@@ -22,6 +22,7 @@ from src.utils.datetime import utc_now
 from tests.audit_triggers import audit_trigger_lifted_session
 from tests.email_change_proof import code_for
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 SETUP = "/api/v1/auth/users/me/security/2fa/setup"
 ACTIVATE = "/api/v1/auth/users/me/security/2fa/activate"
@@ -168,7 +169,9 @@ async def test_a_wrong_totp_does_not_use_up_the_emailed_code(async_client, db_as
     secret = (await async_client.post(SETUP, headers=headers)).json()["secret"]
 
     bad_totp = await async_client.post(
-        ACTIVATE, json={"code": "000000", "email_code": CODE}, headers=headers
+        ACTIVATE,
+        json={"code": wrong_authenticator_code(secret), "email_code": CODE},
+        headers=headers,
     )
     assert bad_totp.status_code == 400
     assert len(await enrolment_challenges(db_async)) == 1

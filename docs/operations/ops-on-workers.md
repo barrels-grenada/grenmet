@@ -1,8 +1,8 @@
 # Ops on Cloudflare Workers: runbook
 
-**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). No production Worker exists yet; production go-live is planned for Wed 23 Dec 2026 (section below). No Docker service exists for ops.  
+**Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -12,6 +12,7 @@ lists what differs.
 
 ## What is in the repository
 
+- `apps/web/ops/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on Ops at 65 KiB and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/ops/wrangler.jsonc`: Workers `ops-web` (production) and
   `ops-web-staging`; R2 incremental-cache buckets; public vars
   (`AUTH_API_URL`, `AUTH_APP_URL`, `AUTH_API_V1_STR`, `BARRELS_RUNTIME=workers`,
@@ -34,7 +35,7 @@ lists what differs.
 - **No Sentry and no `RESEND_API_KEY`.** Ops does not send mail, so the build and
   the Worker need no placeholder key (gaa-admin needs one).
 - **The nonce CSP runs on workerd as on Node.** `src/proxy.ts` sets a per-request
-  nonce CSP (Report-Only, reports to `/csp-report`) and turns off Cloudflare's HTML
+  nonce CSP (enforced, `ENFORCED_APPS`) and turns off Cloudflare's HTML
   rewrites with `Cache-Control: ... no-transform`, so the rewrites do not add
   scripts without the nonce. Nothing ops-specific is needed for workerd.
 
@@ -82,12 +83,12 @@ put them in a file, a chat or a shell history line.
    attach `ops.barrels.gd` to `ops-web` the same way. Keep the Docker service
    (none yet) out of this until a later slice decides.
 
-## Production go-live (planned Wed 23 Dec 2026, #4265)
+## Production go-live (planned Mon 28 Dec 2026, #4265)
 
-Why `ops.barrels.gd` redirects to the homepage today (checked 21 Dec 2026): the zone's
+Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
-does not exempt the host, and no production Worker `ops-web` exists (the staging
-Worker `ops-web-staging` and its staging host do). On `dev` the allowlist in
+does not exempt the host. The production Worker `ops-web` exists since 22 December
+2026 but has no public address yet. On `dev` the allowlist in
 `scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
 do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
 `deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
@@ -107,6 +108,26 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      apps need the header sent from the Worker (a Worker secret and a header in
      `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
      change and a new release, so it moves the date.
+   - In the same pass, check which address the API records. Both staging Workers must be
+     running a build that contains this change (`addressHeaders` in `packages/auth`, #4265),
+     or the check proves nothing. They also need their SSO secret and `TRUSTED_WEB_SECRET` first (`pnpm exec wrangler secret list --env staging` prints names only).
+     A phone is enough:
+     1. Stay on one connection (do not move between Wi-Fi and mobile data). Open
+        `https://barrels.gd/cdn-cgi/trace` and note the `ip=` line: that is your address.
+     2. Open `https://hr.staging.barrels.gd` and sign in, then the same on
+        `https://ops.staging.barrels.gd`.
+     3. Open `https://account.staging.barrels.gd/security/sessions` ("Your devices"). The grey
+        line under each device reads `app · address · last active`. Read the newest rows that
+        start `hr ·` and `ops ·`. Do not read the `auth` or `account` rows: those are not
+        made by these two Workers.
+     4. Both must show your `ip=` address. **Any other address, or none, stops the go-live:**
+        report it on #4265. Cloudflare documents that a same-zone Worker call takes its address
+        from `x-real-ip`, but does not say whether that still holds with
+        `global_fetch_strictly_public`, which these Workers use. If it does not, you will see an
+        address that is not yours, such as `2a06:98c0:3600::103` or another Cloudflare address.
+     5. Also, from a computer: sign in once more with a header-editing extension adding
+        `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation address).
+        The new row must still show your own address.
    - Production API hand-off is not 503: with `HR_SSO_CLIENT_SECRET` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
@@ -143,6 +164,20 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    Worker that holds it (account, admin, bookings, events, gaa-admin, gms, gmsdash, hr, ops); a holder
    left on the old value stops forwarding visitor addresses and its sign-ins share one bucket. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
    dashboard shows no request logs.
+4a. **Request body limit check, before attaching.** Do not attach a domain until the released
+   version answers 413 to an oversized request (#2351). The production Workers have no
+   address of their own (`workers_dev` is off), so run the check on the staging Workers
+   after confirming the deploy run for staging built the release commit (Actions, the
+   `staging` run of `deploy-hr-workers.yml` and `deploy-ops-workers.yml`; its sha equals
+   the tag's). Staging is behind Cloudflare Access: send the staging service token the same
+   way the staging smoke does (`docs/env.md`, the staging Access service token row). Then:
+   - HR: POST a body of 2 MiB + 1 byte (`head -c 2097153 /dev/zero`) to
+     `https://hr.staging.barrels.gd/signin`; expect 413.
+   - Ops: POST a body of 65 KiB + 1 byte (`head -c 66561 /dev/zero`) to
+     `https://ops.staging.barrels.gd/api/picture/gaa`; expect 413.
+
+   Any other answer means the release is not the expected one: stop, do not attach. A 403
+   or an Access login page means the service token was not sent.
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
 6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
@@ -154,7 +189,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `curl -sI https://<host>/` answers 307 to `/signin`.
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
-   - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - Security headers and the enforcing `Content-Security-Policy` header are present
+     (`curl -sI`), and the browser console shows no policy violation.
+   - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).
    - The GMS portal's HR link lands on `https://hr.barrels.gd`.
@@ -199,7 +236,7 @@ stay signed in after a rollback.
 **Not verified:** a real deploy, custom domains, the R2 cache under load, sign-in
 through auth.barrels.gd on workerd, a signed-in picture (needs a staff session),
 `/csp-report` reached on the Worker, and the Worker bundle size against the plan
-limit. Enforcing CSP is not on; it waits for a clean Report-Only window.
+limit. CSP enforcement came after this check (`docs/security.md`).
 
 ## Deploy workflow and edge (#1887)
 

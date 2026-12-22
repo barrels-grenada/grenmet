@@ -30,12 +30,14 @@ preview by default and write only with `--apply`.
 | `seed_public_holidays.py` | Seed a year of Grenada public holidays into `hr.public_holiday` |
 | `seed_staging_demo.py` | Staging-only demo data for Barrels Bookings and Barrels Events (see below) |
 | `seed_events_demo.py`, `seed_hr_leave_demo.py` | Local demo data for Events and HR leave approval |
-| `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py` | Browser-journey fixtures (ADR-0081 step 5) |
+| `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py`, `e2e_worker.py` | Browser-journey fixtures (ADR-0081 step 5) |
 | `check_onboarding.py` | Read-only onboarding preflight; `--require-complete` for acceptance gates |
 | `leave_reconciliation.py` | Read-only CSV comparing the leave ledger with legacy balance and carry-over tables; `--require-reconciled` exits 1 on findings. Output contains staff emails: HR only |
 | `import_roster.py`, `import_roster_json.py` | Import a monthly duty roster from a CSV grid or the converter's JSON file |
 | `import_cl1_synop.py`, `import_daily_values.py`, `mark_imported_historical.py` | Import a month of the hourly register sheet (CL1) as drafts, add daily values, mark the importer's drafts historical |
+| `rehearse_observation_day.py` | Staging only, run by hand: record and approve 24 made-up hours of 78958 for a past UTC day with sending off, then PASS or FAIL for daily checks 1 to 3 and the export of check 5 of the parallel run. Runs on the host, not in the container (`docs/operations/eregister-78958-parallel-run-runbook.md`, section 2) |
 | `import_nhc_archive.py` | Verify and preview an NHC run manifest; `--apply` writes the catalogue |
+| `verify_tafs.py` | Score a month of TAF and METAR text files, no database (`docs/operations/taf-verification.md`) |
 | `import_tide_table.py`, `build_almanac_year.py` | Load the predicted tide table and build a year of the almanac |
 | `backfill_wxwatch_catalogue.py` | Preview or apply one bounded WxWatch catalogue batch |
 | `fetch_iwxxm_schemas.py` | Fetch the pinned WMO IWXXM schemas for offline validation |

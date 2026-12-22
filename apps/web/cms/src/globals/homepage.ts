@@ -1,5 +1,6 @@
 import type { GlobalConfig } from "payload";
 import { HOMEPAGE_KEY, hasPermission } from "../access";
+import { recordGlobalSave } from "../lib/publication-log";
 
 export const HOMEPAGE_SECTIONS = [
   { label: "Weather now", value: "weather-now" },
@@ -30,6 +31,9 @@ export const Homepage: GlobalConfig = {
     readVersions: ({ req }) => Boolean(req.user),
   },
   versions: { max: 20 },
+  hooks: {
+    afterChange: [recordGlobalSave("homepage", "Hide homepage sections")],
+  },
   fields: [
     {
       name: "hiddenSections",

@@ -10,6 +10,11 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 const TRAILING_DOT = /\.$/u;
 const REASON_MIN = 3;
@@ -82,6 +87,7 @@ function SignInSetupDetails({
   const [reason, setReason] = useState("");
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const stepUp = useStepUpRetry();
 
   // Closing the dialog unmounts this panel: clear mutation state with it.
   useEffect(
@@ -96,7 +102,10 @@ function SignInSetupDetails({
   const reasonValid =
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
-  async function create() {
+  // Locked while a link is made or waits for its code: what is shown is what is sent.
+  const locked = issue.isPending || revoke.isPending || stepUp.waiting;
+
+  async function create(afterCode = false) {
     setError(null);
     try {
       const result = await issue.mutateAsync({
@@ -106,6 +115,11 @@ function SignInSetupDetails({
       setLink(result);
       resetIssue();
     } catch (caught) {
+      if (isStepUpRequired(caught)) {
+        if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => void create(true));
+        return;
+      }
       const refusal = describeRefusal(caught);
       if (refusal === null) {
         reportError(caught, "sign-in-setup");
@@ -175,6 +189,7 @@ function SignInSetupDetails({
       <label className="flex items-start gap-2 text-sm">
         <input
           checked={confirmed}
+          disabled={locked}
           onChange={(event) => setConfirmed(event.target.checked)}
           type="checkbox"
         />
@@ -194,6 +209,7 @@ function SignInSetupDetails({
         <Input
           aria-describedby={`${fieldId}-reason-hint`}
           autoComplete="off"
+          disabled={locked}
           id={`${fieldId}-reason`}
           maxLength={REASON_MAX}
           onChange={(event) => setReason(event.target.value)}
@@ -201,10 +217,8 @@ function SignInSetupDetails({
         />
       </div>
       <Button
-        disabled={
-          !(confirmed && reasonValid) || issue.isPending || revoke.isPending
-        }
-        onClick={create}
+        disabled={!(confirmed && reasonValid) || locked}
+        onClick={() => void create()}
         type="button"
         variant="outline"
       >
@@ -232,7 +246,7 @@ function SignInSetupDetails({
             panel hides the link; you can create a replacement.
           </p>
           <Button
-            disabled={revoke.isPending || issue.isPending}
+            disabled={locked}
             onClick={cancel}
             type="button"
             variant="outline"
@@ -242,6 +256,7 @@ function SignInSetupDetails({
         </div>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
+      {stepUp.prompt}
     </section>
   );
 }

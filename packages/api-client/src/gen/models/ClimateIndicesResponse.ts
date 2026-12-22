@@ -3,8 +3,13 @@
  * Do not edit manually.
  */
 
+import type { ClimateIndicesRecordYear } from "./ClimateIndicesRecordYear.js";
 import type { ClimateIndicesYear } from "./ClimateIndicesYear.js";
 
 export type ClimateIndicesResponse = {
   climate?: ClimateIndicesYear | null;
+  /**
+   * @description Whole-year values for every year with readings, oldest first, with the same missing-data rule as `climate.annual`; null when they could not be calculated.
+   */
+  years?: ClimateIndicesRecordYear[] | null;
 };

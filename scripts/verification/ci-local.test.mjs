@@ -433,3 +433,15 @@ test("the browser stage removes only its own containers and volumes, and on any 
   assert.ok(!DOCKER_PRUNE.test(browserScript));
   assert.ok(!UNLABELLED_REMOVE.test(browserScript));
 });
+
+test("the coverage stage selects gaa-admin by its directory, not its app key", () => {
+  const steps = STAGES.find((stage) => stage.id === "coverage").steps;
+  const gaaAdmin = steps.find((step) => step.name === "gmsadmin coverage");
+  assert.ok(gaaAdmin, "the coverage stage has a gmsadmin step");
+  assert.deepEqual(gaaAdmin.args, [
+    "--filter",
+    "./apps/web/gaa-admin",
+    "run",
+    "test:coverage",
+  ]);
+});

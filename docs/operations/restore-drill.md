@@ -1,8 +1,8 @@
 # Restore drill
 
-**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
+**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs twice a month, the 1st (newest set) and the 15th (oldest kept set) (see Schedule below); the scheduled runs of 1 and 15 December 2026 succeeded; the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -15,18 +15,20 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 1. Downloads one backup set from Spaces with a read-only credential: the newest
    (default) or the oldest still kept (`--pick oldest`, see below). Production has two
    sources and the drill looks at both: the scheduled backup's
-   `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain `.dump` ones
-   from before encryption are still read), and the `backup-core.py` sets under
-   `production/core/`, which only a hand-run core backup writes. Staging has core sets
-   only. The newest set must be 24 hours old or newer and hold every required database
+   `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects, and the
+   `backup-core.py` sets under `production/core/`, which only a hand-run core backup
+   writes. Staging has core sets only. Dumps must be encrypted, except in an `oldest` set
+   from before encryption (see "Encrypted backups"). The size of the whole set is checked
+   before the first dump is downloaded (see "Download limit"). The newest set must be 24 hours old or newer and hold every required database
    (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister`); extra
    ones such as the CMS are restored too.
 2. Restores each into a throwaway PostgreSQL container whose data lives in tmpfs, so
    nothing is written to disk. The drill mounts a tmpfs at every path the image declares
    as a volume (`/var/lib/postgresql/data` for 17, `/var/lib/postgresql` for 18) and
    fails if any mount of the container is backed by disk, because Docker would
-   otherwise create an anonymous on-disk volume there. It never connects to a live
-   database.
+   otherwise create an anonymous on-disk volume there. The container has no network and
+   fixed memory, CPU, process and disk limits (see "Database limits"). It never connects to a
+   live database.
 3. Compares each database's Alembic revision with the head in the code of the latest
    release (the oldest set only needs a recorded revision), and checks that every
    database restored with data and meets the row floors.
@@ -46,6 +48,15 @@ is fresh, was downloaded, and begins with the age header addressed to an X25519 
 real age file, not a plaintext dump). It then reports "Encrypted, not restored" and starts
 no database. It does **not** prove the data restores or that the key opens it.
 
+`newest` accepts encrypted dumps only: a plaintext `.dump` in a fresh core set, or in any
+nightly folder it reads, fails the drill with "Backup is not encrypted". `oldest` still
+restores a plaintext set that the bucket received before 14 December 2026. The last
+plaintext nightly dump is from 12 December, and the last core set that can be plaintext is
+from 13 December. Under the 30-day rule both are gone by about 14 January 2027, so the 15
+January drill should find only encrypted sets. After that, `ENCRYPTED_SINCE` and the
+plaintext branch in `restore-drill.py` can be removed. With `--source-dir` the file's
+modification time counts as the upload time; `aws s3 cp` keeps it.
+
 To restore for real, or to run the full drill (owner, on a machine that holds the key):
 
 ```bash
@@ -57,7 +68,7 @@ RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.
 python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st, download
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
 the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
 `pg_restore --list` on the result (or the full drill command above). Delete the plaintext
 afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
@@ -117,7 +128,8 @@ from the `grenmet-files-backup@cms-media` timer on the app droplet, with `/etc/g
 python3 scripts/production/restore-files.py success.json ./restored-media   # verifies size and SHA-256
 age -d -i ~/path/to/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
 mkdir media-check && tar -xzf media.tar.gz -C media-check   # inspect first
-# Into the live volume only with web-cms stopped, then start it again:
+# Stop the web-cms container first (a copy into a running CMS can corrupt uploads),
+# run this, then start web-cms again:
 docker run --rm -v <project>_cms-media:/target -v "$PWD/media-check:/src:ro" <tar image> sh -c 'cp -a /src/. /target/'
 ```
 
@@ -149,10 +161,14 @@ How `newest` treats the core marker, `production/core/latest-success.json`
   marker may lack a database that became required after it was written.
 - **Damaged, for another environment, dated in the future, or listing a database as
   absent:** the drill fails, even when the marker is old and the nightly dumps are fine.
-  So does a fresh marker without every required database. `backup-core.py` never publishes
-  such a marker, so it means a bug or tampering. A nightly dump dated in the future fails
-  the drill for the same reason.
-- **No marker:** the nightly dumps are used. On staging, no marker or an old one fails.
+  The same goes for a marker over 1 MiB, one whose object names do not have the exact form
+  `backup-core.py` writes, one that mixes several sets, and one whose completion time is
+  not within 6 hours after its set was started. So does a fresh marker without every
+  required database, or with a plaintext dump. `backup-core.py` never publishes such a
+  marker, so it means a bug or tampering. A nightly dump dated in the future fails the
+  drill for the same reason.
+- **No marker:** the nightly dumps are used and the summary says so. On staging, no marker
+  or an old one fails.
 - **The bucket cannot be read:** the drill fails. An access error never counts as "no
   marker".
 
@@ -175,6 +191,65 @@ skipped. If the age is far below the retention
 in the [retention table](../infrastructure.md#retention-table), the lifecycle rule is
 deleting copies too early. The oldest set is close to its expiry, so if Spaces removes
 it during the download the run fails; dispatch it again.
+
+## Download limit
+
+The drill adds up the sizes of the set it picked and stops before downloading any dump if
+the total is over **512 MiB**, or if the set lists more than 50 databases. A download
+that turns out larger than the size read for it (or 1 MiB, if that is larger) is stopped
+too, and choosing and downloading the backup may take 15 minutes at most. The seven
+production dumps were 3.0 MiB together on 21 December 2026 and 2.3 MiB a month earlier,
+so the limit is about 170 times today's size.
+The summary shows "Download: … MiB of the 512 MiB limit" and the result file has
+`download_bytes`, so growth is visible long before it matters.
+
+If the drill stops with "over the 512 MiB download limit", first check that the databases
+really grew: compare it with the dump sizes in the latest **Database Backup** run. Then:
+
+- **One run with the script:** add `--max-download-mib 1024`.
+- **The scheduled and dispatched drills:** raise `DEFAULT_MAX_DOWNLOAD_MIB` in
+  `scripts/production/restore-drill.py` in a pull request, which the owner merges. It
+  counts once it is on `main`. Check the runner's free disk and the limits below as
+  well, because the restored data is larger than the dumps.
+
+## Database limits
+
+The throwaway database gets a fixed share of the machine, because the drill runs on the
+production host (2 CPUs, 3.8 GB of memory, of which the services use about 2.2 GB):
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| Network | none | Every command reaches it through `docker exec`. With the API check it is on the drill's own internal network instead, with no route out and no address of the host (needs Docker 28 or later) |
+| Memory | 1 GB, no swap (`--memory`) | The restored data is kept in memory and counts towards this |
+| Data | 768 MB (`--tmpfs-size`) | Fills up before the memory does, so an oversized restore stops with a message instead of a killed process |
+| CPU | 1 | Leaves the other one to production |
+| Processes | 100 | A drill used 23 at most |
+| Disk | none, but a log of at most 10 MB | The container is read-only; `/tmp` and the socket folder are 16 MB in memory each |
+
+How the memory was worked out, on 22 December 2026: made-up dumps with the tables and row
+counts of the drill of 16 December (412 tables, 14,128 rows), restored the same way with no
+memory limit and a 4 GB data limit, then by the drill with the limits above.
+
+| Rows | Dumps | Restored data, with the write-ahead log | Peak memory, no limit | The drill with its limits |
+| --- | --- | --- | --- | --- |
+| Today's | 3.7 MiB | 212 MiB | 356 MiB | Passed, peak 345 MiB |
+| 10 times | 37 MiB | 535 MiB | 710 MiB | Passed, peak 710 MiB |
+| 16 times | 60 MiB | 754 MiB | 931 MiB | Passed, peak 935 MiB |
+| 20 times | 76 MiB | 795 MiB | 975 MiB | Stopped with the message below |
+
+So the limits hold about 16 times today's data, and are reached long before the download
+limit. The write-ahead log is kept to about 128 MB (`max_wal_size`), because it shares the data
+limit.
+
+If the drill stops with "the data is over --tmpfs-size", first check that the databases
+really grew, then:
+
+- **One run with the script:** add for example `--tmpfs-size 3g --memory 3500m`, on a
+  machine that has it free. The production host does not.
+- **The scheduled and dispatched drills:** raise `DEFAULT_TMPFS_SIZE` and `DEFAULT_MEMORY`
+  in `scripts/production/restore-drill.py` in a pull request, which the owner merges. Keep
+  the memory at least 256 MB above the data, and compare it with the
+  [memory baseline](../infrastructure.md#memory-baseline-and-limits) of the host first.
 
 ## How it relates to the manual restore
 
@@ -235,8 +310,8 @@ A failed scheduled run opens or updates an issue (see "Schedule" below).
   The drill refuses to run without them and never uses the backup job's write key.
 - Dumps contain staff and client data and are restored on the self-hosted production
   runner. Run the drill off-peak, because it competes with production for disk and CPU.
-  Make sure the runner has space for all the dumps plus the tmpfs size (default 4 GB,
-  `--tmpfs-size`).
+  Make sure the runner has disk space for all the dumps and 1 GB of free memory for the
+  database (see "Database limits").
 
 ## Run it
 
@@ -269,8 +344,8 @@ fewer rows than today's.
 
 ## Schedule
 
-The drill runs on the 1st of each month at 05:30 UTC against the newest production
-backup set and the latest release, with no API check. GitHub can start it many hours late:
+The drill runs on the 1st and the 15th of each month at 05:30 UTC: the 1st against the newest production
+backup set and the latest release (no API check), the 15th against the oldest kept set (below). GitHub can start it many hours late:
 the runs of 1 and 15 December 2026 started 18 h 38 min and 19 h 57 min after their time.
 A scheduled run uses the drill script on `main`, so a fix counts once it is merged there. On the 15th at 05:30 UTC it
 restores the oldest kept production set instead. Two dates rather than two restores in

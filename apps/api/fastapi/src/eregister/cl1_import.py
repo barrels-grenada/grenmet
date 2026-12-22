@@ -36,7 +36,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
-from . import derive, rules
+from . import derive, observation_date, rules
 from .code_tables import layer_height_metres
 from .schemas import SynopValidationIssue, SynopWorkbook
 
@@ -466,8 +466,12 @@ def check_sheet(
     *,
     utc_offset_hours: int = UTC_OFFSET_HOURS,
     saved: Mapping[datetime, SynopWorkbook] | None = None,
+    archive: bool = False,
 ) -> list[HourReport]:
     """Convert and validate every row, oldest hour first.
+
+    ``archive`` is for hours that will be saved as ``historical``: it allows older
+    years (``observation_date``).
 
     The hour-to-hour checks look at the previous hour and the hour three earlier, as
     the register does on save; only hours that would be saved count as history, plus
@@ -495,6 +499,11 @@ def check_sheet(
         report.issues.extend(found)
         report.issues.extend(
             rules.check_observation_time(report.workbook, report.observed_at)
+        )
+        report.issues.extend(
+            observation_date.check(
+                report.observed_at, now=datetime.now(UTC), archive=archive
+            )
         )
         report.issues.extend(
             _cross_check(cells_by_row[report.row], report.workbook, amounts)

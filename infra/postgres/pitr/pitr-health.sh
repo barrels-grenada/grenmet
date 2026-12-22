@@ -67,7 +67,7 @@ else
       ;;
     started) [ "$since" -le "$max_minutes" ] || fail "the last base backup started $((since / 60))h ago and did not finish" ;;
     failed) fail "the last base backup failed" ;;
-    *) fail "this server has no record of a base backup: take one with pitr-base-backup.sh" ;;
+    *) fail "this server has no record of a base backup: start grenmet-base-backup@.service" ;;
   esac
   # Every check above also passes when older WAL was never stored, and a restore from
   # before such a gap stops at it. Segments still waiting here are late, not missing.

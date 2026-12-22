@@ -12,9 +12,11 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.bookings.models import Customer, CustomerNoteVersion
 from src.bookings.schemas import STAFF_NOTES_MAX
 from tests.bookings.test_public_bookings import API, Studio, _book, _slots, _studio
+from tests.factories import drop_name
 
 CONTACTS = "/api/v1/contacts"
 KEYS = "/api/v1/organisations/org/api-keys"
@@ -305,6 +307,28 @@ async def test_every_save_is_kept_newest_first_with_who_saved_it(
     ]
     assert {v["source"] for v in versions} == {"edit"}
     assert {v["changed_by_name"] for v in versions} == {"Test User"}
+
+
+async def test_an_editor_without_a_name_never_shows_part_of_their_email(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    customer_id = await _customer(async_client, studio)
+    saved = await async_client.put(
+        _url(customer_id), headers=studio.headers, json={"staff_notes": "Formula 6N"}
+    )
+    assert saved.json()["updated_by_name"] == "Test User"
+    editor_id = await db_async.scalar(select(CustomerNoteVersion.changed_by_user_id))
+    editor = await db_async.get(User, editor_id)
+    assert editor is not None
+    start = await drop_name(db_async, editor)
+
+    notes = await async_client.get(_url(customer_id), headers=studio.headers)
+    history = await async_client.get(_history(customer_id), headers=studio.headers)
+
+    assert notes.json()["updated_by_name"] is None
+    assert [v["changed_by_name"] for v in history.json()["versions"]] == [None]
+    assert start not in notes.text + history.text
 
 
 async def test_the_history_follows_the_same_access_rules(

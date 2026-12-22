@@ -4,6 +4,8 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  
 
+Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
+
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
@@ -20,9 +22,12 @@ production publication or deployment require separate explicit authorization
 Before anyone asks the owner for a release, run the readiness check
 (`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
 staging has something new, the blog post and release notes are there, CI and the
-`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+`Staging Smoke` run (smoke and journeys) are green on that exact commit, no
+journey skipped outside the written list
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -180,6 +185,24 @@ reading a repository path from the other side (an API test reading a web file,
 or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
+
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
 
 ## 1. Pre-flight on dev
 
@@ -399,7 +422,8 @@ check.
 The `production` deploy environment holds the backup store's read keys
 (`DO_SPACES_READ_*` and the bucket settings; names checked on 11 Dec 2026), so
 the gate can verify. It lists the
-`production/YYYY/MM/DD/<database>_<timestamp>.dump` objects written by
+`production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (encrypted since #2356;
+older plain `.dump` objects count until they expire) written by
 `backup-database.yml` and reuses the discovery logic of `restore-drill.py`; it
 does not read the `latest-success.json` markers (those are written by
 `backup-core.py` and the file backups, and read by `check-backup-age.py` and the
@@ -630,7 +654,8 @@ and remove old columns or tables only in a later release, once no deployed versi
 reads them. That is what lets the previous release keep running against the newer
 schema. A migration that cannot satisfy this needs a written recovery plan in the
 pull request before it merges. Do not run a migration `down` in production to roll
-back: restore from the backup named in the release notes only when data is wrong,
+back (the one exception is the owner-approved WiPay revert in "Reverting the WiPay
+migrations (payments)" below): restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its

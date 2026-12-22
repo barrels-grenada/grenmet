@@ -60,6 +60,8 @@ See [Terminal punch import](contracts.md#terminal-punch-import), #3424 in the sa
 HR uses the permissions below to register one stable, random `location_id` per department and
 normalised terminal label. Only the display name can change. Replacement devices use the same location.
 For pairing and manual imports, staff must choose a registered location from a list.
+This replaces the typed `terminal` field of the manual import (a contract and screen change in slice 1).
+Labels already stored become the first locations, so that earlier scans are still recognised.
 The server supplies its stored terminal label. Staff never type the ID or label.
 Shared terminals are unsupported until GAA agrees how to split punches between departments.
 
@@ -89,10 +91,10 @@ Use outbound HTTPS only. Verify the certificate and refuse redirects. Send the b
 Read only approved punch exports. Send UTF-8 `text/plain` with just the two CSV fields or three ATTLOG columns.
 Never read or send biometric data. Derive organisation and department from the binding. Accept no employee ID.
 Before forming a batch, the agent checks each line against the upload rules below.
-It sets bad lines aside, reports their count and sends the valid lines only.
+It sets bad lines aside, sends the valid lines only and reports the count with its heartbeat.
 
 After the access checks, end the transaction and release the connection before reading the body.
-Set one deadline for the whole read. Limit the stream as in `src/monitoring/service.py` to 1 MiB (413 above it).
+Set one deadline for the whole read and answer 408 with `Retry-After` when it passes. Limit the stream as in `src/monitoring/service.py` to 1 MiB (413 above it).
 The new route accepts 1 to 1000 data lines. Require 1 to 32 printable characters without whitespace
 per badge ID and valid local times in years 2000 through 2099. Check the year before conversion to UTC.
 Reject the whole batch with 400 for invalid content, extra columns or a bad line count.
@@ -106,8 +108,8 @@ Changed content gives 409. Concurrent retries wait.
 In a new transaction, lock the device and recheck access, including revocation, before replay or claim.
 Claim the key, insert the punches and save the batch audit entry and receipt. Commit or roll back together.
 
-Return 201 after commit with only `import_id`, `received_at` (server UTC), `new_punches` and `duplicates`.
-The two counts must cover every data line before the agent accepts the receipt.
+Return 201 after commit with only `import_id`, `received_at` (server UTC), `new_punches`, `duplicates` and `too_old`.
+The three counts must cover every data line before the agent accepts the receipt.
 After 24 hours or a new pairing, the server issues a new receipt and still checks each scan key.
 
 ### Staging and processing
@@ -134,8 +136,11 @@ Commit attendance and the punch outcome together per punch.
 
 HR can dismiss a false batch or a single false punch before it counts. Record who dismissed it, when and why.
 `DISMISSED` is final. Ignore dismissed punches in hold and repeat checks. Reprocessing always skips them.
-Only a new upload of the same scan from a source HR trusts reopens it. Set the row to `PENDING`
-with the new batch, source and receipt time. Keep the dismissal history and count it once in `new_punches`.
+Only a trusted source reopens it: a manual import by authorised staff, or an upload from a device that is
+not revoked and was paired after the dismissal. Set the row to `PENDING` with the new batch, source and
+receipt time. Keep the dismissal history and count it once in `new_punches`. A trusted source also takes
+over a scan that is still pending from a revoked device. After a dismissal the screen tells HR to import
+the terminal's own export for that period, so that a real punch is never lost with a false batch.
 
 ### Offline operation and revocation
 
@@ -146,13 +151,16 @@ to disk in one transaction (ADR-0060 queue pattern). On restart log only the pen
 When delivery is active, send one batch at a time, oldest first. Retry with the original bytes and key.
 Save the receipt before removing the batch. Back off on lost replies and server errors.
 
-Send heartbeats every five minutes while connected. Include the number of batches waiting and any pause reason.
+Send heartbeats every five minutes while connected. Include the number of batches waiting,
+the lines set aside and a pause reason from a fixed list.
 Show staff the last accepted upload, queue count and paused state separately from last contact.
-Warn staff before the token expires so they can pair again with the same binding.
+Warn staff before the token expires so they can pair again with the same binding. Revoke the old device
+once its replacement is confirmed.
 
-Retry slowly when push agents are switched off (404), the organisation is suspended (403) or there
+Retry slowly when push agents are switched off (404), the organisation is suspended (403), the read took too long (408) or there
 are too many calls (429). The upload route marks these temporary refusals with `Retry-After`.
-Honour that delay automatically. Other refusals except 401 pause uploads until an operator acts.
+Honour that delay automatically. The header on the 404 shows that the route exists, which the public
+source shows anyway. Other refusals except 401 pause uploads until an operator acts.
 
 After revocation the next token check gives 401 even on replay.
 On 401 save the stopped state for uploads and heartbeats. Keep the queue until fresh pairing with the same binding.
@@ -166,7 +174,9 @@ GAA and GMS own and control their data. Barrels Grenada processes it for them (A
 The only personal fields from a punch are the badge ID and time. Keep no server copy of the file.
 Before using real data, GAA must set a fixed [retention period](../privacy/hr.md) for punches.
 Delete punch rows and scan keys when the punch time falls outside that period.
-Refuse older scans in both device uploads and manual imports so they cannot count again.
+An older scan is never stored again: a device upload is accepted and counts it as `too_old`, a manual
+import reports it as a line error. One old scan never refuses the rest of a batch. A daily job deletes in
+bulk without row history, because history rows would keep the badge and the time.
 GAA also decides how long to keep audit history.
 
 Keep pairing and revocation audit entries. Heartbeats are unaudited. Leave manual import history unchanged.
@@ -195,11 +205,12 @@ punch times and secrets out of these entries and logs.
 | 1 | `test_wrong_location_is_refused` | Another location inside or outside the organisation gives 404. No receipt, punch or attendance is created. |
 | 1 | `test_revocation_stops_uploads` | After revocation, replay and heartbeat both give 401. Staged rows remain for HR. |
 | 1 | `test_device_cannot_write_attendance_directly` | Upload leaves a mapped punch pending. The token gets 401 for manual import, reprocessing and `PUT /hr/attendance`. Attendance stays empty. |
-| 1 | `test_dismissed_batch_does_not_hold_later_punches` | Dismiss a batch. Reprocessing skips it. A manual arrival for the same badge two minutes later counts. A trusted upload reopens the dismissed scan once. |
+| 1 | `test_dismissed_batch_does_not_hold_later_punches` | Dismiss a batch. Reprocessing skips it. A manual arrival for the same badge two minutes later counts. A manual import reopens the dismissed scan once; an upload from the same device does not. |
+| 1 | `test_scans_older_than_the_period_are_not_stored` | The daily job deletes old punches. A batch with one old scan is accepted, counts it as `too_old` and stores the others. |
 | 1 | `test_device_without_binding_cannot_upload` | Heartbeat succeeds. Upload gives 403 and stages nothing. |
 | 1 | `test_processing_requires_staff_keys` | Missing either department key gives 403. Missing proxy rights leaves the punch `REFUSED`. Neither writes attendance. |
 | 1 | `test_upload_size_and_line_limits` | One byte over 1 MiB gives 413. A batch of 1001 lines gives 400. Neither stages any rows. |
-| 1 | `test_departure_in_another_department_is_refused` | A departure leaves an open shift in another department unchanged. |
+| 1 | `test_departure_in_another_department_is_refused` | A departure leaves an open shift in another department unchanged. The punch gets `NO_SHIFT`. |
 | 2 | `test_offline_restart_preserves_pending_batch` | Restart offline with two batches. On reconnect, lose the first reply. Retry with identical bytes and key. Save the receipt before removing the first batch and sending the second. |
 | 2 | `test_agent_stays_stopped_after_revocation` | After a 401, restart with a queued batch. The queue survives. No upload or heartbeat leaves the agent. |
 

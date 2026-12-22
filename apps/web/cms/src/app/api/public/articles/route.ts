@@ -17,9 +17,9 @@ export const dynamic = "force-dynamic";
  * unique across collections because each carries its collection prefix).
  */
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const collection = url.searchParams.get("collection");
-  const slug = url.searchParams.get("slug") ?? undefined;
+  const { searchParams } = new URL(request.url);
+  const collection = searchParams.get("collection");
+  const slug = searchParams.get("slug") ?? undefined;
   if (collection && !isArticleCollection(collection))
     return Response.json(
       { error: "Unknown collection" },

@@ -111,6 +111,17 @@ describe("signOutResponse", () => {
     expect(response.status).toBe(403);
   });
 
+  it("refuses a request without an Origin", async () => {
+    jar.set("weather_session", "secret");
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const response = await signOutResponse(
+      config,
+      request("", { method: "POST", headers: { host: "weather.barrels.test" } })
+    );
+    expect(response.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("ends only this site's session and clears its cookie", async () => {
     jar.set("weather_session", "secret");
     const fetchMock = vi

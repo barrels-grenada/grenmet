@@ -10,9 +10,9 @@ const TOPIC_VALUES = new Set<string>(TOPICS.map((topic) => topic.value));
 
 /** Anonymous, published-only questions; optional `slug` or `topic`. */
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const slug = url.searchParams.get("slug") ?? undefined;
-  const topic = url.searchParams.get("topic") ?? undefined;
+  const { searchParams } = new URL(request.url);
+  const slug = searchParams.get("slug") ?? undefined;
+  const topic = searchParams.get("topic") ?? undefined;
   if (topic && !TOPIC_VALUES.has(topic))
     return Response.json(
       { error: "Unknown topic" },

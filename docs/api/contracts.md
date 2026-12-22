@@ -2898,7 +2898,7 @@ Readings dated before 1900 are not read. No 1991-2020 baseline or percentile ind
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
 stale-while-revalidate=600`; 503 is `no-store`). It aggregates, in SQL, the same
-MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not yet accepted) for one UTC month
+MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not yet accepted, and archive hours) for one UTC month, with no 7-day limit
 (default: the current month to date; future months are empty). Rainfall is the sum
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,

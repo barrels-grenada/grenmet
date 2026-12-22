@@ -878,6 +878,17 @@ async def test_an_hour_older_than_seven_days_is_no_current_reading(register_db):
     assert seen.temperature_c == 30.0
 
 
+async def test_an_hour_exactly_seven_days_old_is_still_shown(register_db):
+    s = register_db
+    now = datetime(2026, 11, 20, 12, tzinfo=UTC)
+    await keep(s, now - public.LATEST_LOOKBACK, state="accepted", air_temp="29.0")
+    seen = await public.latest(s, now)
+    assert seen is not None
+    assert seen.temperature_c == 29.0
+    # One second further back it is left out.
+    assert await public.latest(s, now + timedelta(seconds=1)) is None
+
+
 async def test_day_extremes_leave_out_a_keyed_draft_and_keep_imported_hours(
     register_db,
 ):

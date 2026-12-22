@@ -458,7 +458,7 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
                    %PUBLIC_STATE% AS state, o.body
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
-              AND o.observed_at <= :latest AND o.observed_at > :oldest
+              AND o.observed_at <= :latest AND o.observed_at >= :oldest
               AND %PUBLIC_ROW%
               AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC

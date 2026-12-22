@@ -646,3 +646,57 @@ async def test_public_endpoint_never_shows_archive_data(register_db):
             assert (await client.get(public_tests.URL)).json() == {"observation": None}
     finally:
         app.dependency_overrides.pop(get_public_session, None)
+
+
+class SavedByHandMeanwhile:
+    """An app session that, when the converter looks for sends (after it has chosen
+    its rows and before it updates them), has somebody save the hour by hand."""
+
+    def __init__(self, db: AsyncSession, observation: str) -> None:
+        self.db = db
+        self.observation = observation
+
+    async def scalars(self, *args: Any, **kwargs: Any) -> Any:
+        await register_exec(
+            "UPDATE register_observations SET"
+            " body = jsonb_set(body, '{notes}', to_jsonb(CAST(:n AS text)))"
+            " WHERE id = :i",
+            i=self.observation,
+            n="Edited, from the hourly sheet, row 1.",
+        )
+        return await self.db.scalars(*args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.db, name)
+
+
+async def test_an_hour_saved_by_hand_while_the_converter_runs_is_not_converted(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    _client, importer = send_client
+    await import_hours(
+        db_async,
+        importer,
+        cl1_tests.cells(c2=1, c3=8),  # edited by hand in between
+        cl1_tests.cells(c2=5, c3=8),  # converted
+        state="draft",
+    )
+    ids = {
+        str(r["at"]): str(r["id"])
+        for r in await register_rows(
+            "SELECT id, to_char(observed_at AT TIME ZONE 'UTC', 'DD HH24') AS at"
+            " FROM register_observations"
+        )
+    }
+    async with register_session() as register:
+        result = await historical.convert_month(
+            register=register,
+            app_session=SavedByHandMeanwhile(db_async, ids["01 12"]),
+            actor=importer,
+            month="2026-10",
+            apply=True,
+        )
+    assert (result.candidates, result.converted, result.changed_meanwhile) == (2, 1, 1)
+    after = await states()
+    assert after["01 12"] == "draft"
+    assert after["05 12"] == "historical"

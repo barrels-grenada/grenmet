@@ -5,9 +5,10 @@
 // Known limit: the scanner does not parse regular expressions or JSX text. A lone
 // backtick in either opens a "template" that runs to the next backtick, and a lone
 // quote one that runs to the end of its line, so comments inside that stretch are
-// kept as source. That can only make the check too lenient (a word that stands in
-// such a comment is found), never hide real code; the files tied here have no such
-// character today, and a new one shows as a tie that passes for the wrong reason.
+// kept as source: a word that stands in such a comment is then found. A `/*` inside
+// a regular expression opens a "comment", so the code up to the next `*/` is removed:
+// a word of its own in that stretch is then missed. The files tied here have neither
+// today.
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const SPACE = /\s/u;
 const QUOTES = new Set(['"', "'", "`"]);

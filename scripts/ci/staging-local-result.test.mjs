@@ -16,7 +16,9 @@ const UP = "== [455s] tests/staging against the local stack";
 const ALL_PASSED = /all journeys passed/u;
 const NOTICE = /^::notice /u;
 const WARNING = /^::warning /u;
-const NOT_STARTED = /the stack did not start, so no journey ran/u;
+const NOT_STARTED =
+  /the stack did not start \(last step: disposable PostgreSQL\), so no journey ran/u;
+const NO_PHASE = /the stack did not start, so no journey ran/u;
 const FIRST_LINE = /^### (PASSED|FAILED|DID NOT RUN): /u;
 
 test("all journeys passing is PASSED", () => {
@@ -25,6 +27,8 @@ test("all journeys passing is PASSED", () => {
   assert.equal(judged.result, "PASSED");
   assert.match(judged.headline, ALL_PASSED);
   assert.match(annotation(judged), NOTICE);
+  // A journey that starts to skip itself is named, not only counted.
+  assert.ok(summary(judged).includes("- local > b.spec.ts > two"));
 });
 
 test("a failed journey is FAILED and named once, retries folded in", () => {
@@ -56,6 +60,7 @@ test("a stack that did not start is DID NOT RUN, never PASSED", () => {
     assert.equal(judged.result, "DID NOT RUN", String(status));
     assert.match(judged.headline, NOT_STARTED);
   }
+  assert.match(judge("no phase line\n", 1).headline, NO_PHASE);
   // No status: the run step was cut off while the stack was still being built.
   const cut = judge(log, undefined);
   assert.equal(cut.result, "DID NOT RUN");
@@ -154,7 +159,7 @@ test("the parser reads the line the staging reporter prints for each result", ()
   ]) {
     const line = formatHead({ ...attempt, status });
     const seen = readLog(`${UP}\n${line}\n`);
-    const counted = seen.passed + seen.skipped + seen.failed.length;
+    const counted = seen.passed + seen.skipped.length + seen.failed.length;
     assert.equal(counted, 1, `${status}: "${line}"`);
   }
   const retried = formatHead({ ...attempt, status: "failed", retry: 2 });

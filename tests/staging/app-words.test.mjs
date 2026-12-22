@@ -276,12 +276,16 @@ test("comments are removed, but a string that holds a comment opener is kept", (
     "comment */ const after = 1;",
     'const url = "http://example.test";',
   ].join("\n");
-  const stripped = stripComments("x.ts", code);
-  assert.ok(stripped.includes('"kept after the glob"'));
-  assert.ok(stripped.includes("const after = 1;"));
-  assert.ok(stripped.includes("http://example.test"));
-  assert.ok(!stripped.includes("a line comment"));
-  assert.ok(!stripped.includes("a block"));
+  assert.equal(
+    stripComments("x.ts", code),
+    [
+      'const glob = "**/*";',
+      'const word = "kept after the glob";',
+      "",
+      "  const after = 1;",
+      'const url = "http://example.test";',
+    ].join("\n")
+  );
   // A file that is not code is left as it is.
   assert.equal(stripComments("x.md", "/* kept */"), "/* kept */");
 });

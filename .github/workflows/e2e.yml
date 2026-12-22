@@ -435,8 +435,9 @@ jobs:
   # selection as the neighbours, with the same fail-open); never on documentation alone.
   # Journeys tagged @staging-only (they need the real edge) are left out by the config.
   #
-  # It ends green whatever the journeys do, because a failed check would count against
-  # the pull request (scripts/agents/land.mjs) and the job is not yet trusted. The result
+  # It ends green whatever the journeys do (only a checkout that fails turns it red),
+  # because a failed check would count against the pull request (scripts/agents/land.mjs)
+  # and the job is not yet trusted. The result
   # is in the job summary, whose first line is PASSED, FAILED or DID NOT RUN, and in a
   # warning annotation (scripts/ci/staging-local-result.mjs). When it becomes binding:
   # after ten runs in a row that were right (a pass that was truly fine, or a failure
@@ -466,9 +467,12 @@ jobs:
       # this), so they cannot skip and leave a green that checked nothing.
       STAGING_REQUIRE_ACCOUNT: "1"
     steps:
+      # The job runs the pull request's own code, so the token is not left in .git/config.
       - name: Checkout code
         timeout-minutes: 1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Every set-up step below may fail without failing the job: the result step names
       # the one that failed (DID NOT RUN) and the run step is left out.

@@ -8,9 +8,10 @@
 # which would write into the old archive, and every time recovery is switched on again:
 # the WAL written in between is stored nowhere, so the old archive has a gap.
 #
-# Needs PITR_POSTGRES_IMAGE: infra/postgres/pitr/Dockerfile (PostgreSQL 18 plus WAL-G),
-# published by the owner and pinned by digest. Compose refuses to start without it,
-# so the overlay cannot half-apply.
+# PITR_POSTGRES_IMAGE is infra/postgres/pitr/Dockerfile (PostgreSQL 18 plus WAL-G),
+# published by the owner. render-env.py takes its digest from the reviewed file
+# scripts/production/recovery-image.txt. Compose refuses to start without it, so the
+# overlay cannot half-apply.
 #
 # Secrets (the R2 key pair of the host token) come from the runtime secrets file
 # the deploy writes, like every other secret; this file names the variables only.

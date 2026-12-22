@@ -12,11 +12,11 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 
 ## Owner steps, in order
 
-1. **Review and publish the image** ([step 0](#step-0-image)). Nothing below works without its digest. Run the drill on the published image before using it.
+1. **Review and publish the image** ([step 0](#step-0-image)), run the drill on it, then merge the pull request that puts its digest in [`recovery-image.txt`](../../scripts/production/recovery-image.txt). Recovery cannot be switched on before that.
 2. **Create the R2 buckets, locks and tokens** ([Cloudflare details](#cloudflare-details), points 1 to 3; [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens)).
 3. **Make one PGP key pair per environment**, offline ([Cloudflare details](#cloudflare-details), point 5). Engineering gets only the public keys.
 4. **Check that the deploy passes the values**: `deploy.yml` names `PITR_ENABLED` ([the switch](#the-switch)).
-5. **Enter the values** from steps 1 to 3 on the [`staging` environment](https://github.com/barrels-grenada/grenmet/settings/environments), then with engineering [switch it on in staging](#enable-staging-first), which takes the first base backup, and run the [staging drill](#restore-to-a-timestamp-staging-test-procedure).
+5. **Enter the values** from steps 2 and 3 on the [`staging` environment](https://github.com/barrels-grenada/grenmet/settings/environments), then with engineering [switch it on in staging](#enable-staging-first), which takes the first base backup, and run the [staging drill](#restore-to-a-timestamp-staging-test-procedure).
 6. **Move production to PostgreSQL 18** ([upgrade plan](postgres-18-upgrade.md)). Production runs 17 (checked 21 Dec 2026) and this image is 18 only.
 7. **Approve production** once [preconditions](#preconditions-for-enabling-production) 1, 2, 3, 5 and 6 are true; 4 and 7 follow right after it is switched on. In short: the staging drill has passed with its time recorded, and the alert and the disk check are live.
 
@@ -58,7 +58,7 @@ To publish it, from a checkout of the merged commit:
    docker buildx build --platform linux/amd64 --push -t ghcr.io/barrels-grenada/postgres-walg:18.7-walg3.0.10 infra/postgres/pitr
    ```
 
-3. Read the digest. `PITR_POSTGRES_IMAGE` is `ghcr.io/barrels-grenada/postgres-walg@<digest>`:
+3. Read the digest:
 
    ```bash
    docker buildx imagetools inspect ghcr.io/barrels-grenada/postgres-walg:18.7-walg3.0.10 --format '{{.Manifest.Digest}}'
@@ -71,8 +71,9 @@ To publish it, from a checkout of the merged commit:
    PITR_POSTGRES_IMAGE=ghcr.io/barrels-grenada/postgres-walg@<digest> infra/postgres/pitr/pitr-drill.sh
    ```
 
-5. End the access: `docker logout ghcr.io`, then [delete the token](https://github.com/settings/tokens).
-6. A new package is private. In [the organisation's packages](https://github.com/orgs/barrels-grenada/packages) either make it public (it holds no secrets) or give this repository Read access, because the servers pull with the deploy's token.
+5. Approve it: a pull request that puts `ghcr.io/barrels-grenada/postgres-walg@<digest>` on its own line in [`scripts/production/recovery-image.txt`](../../scripts/production/recovery-image.txt), in place of the old one. That pull request scans the image: the owner merges it only when the scan is green. Like any other change, it reaches staging first and production with the next release.
+6. End the access: `docker logout ghcr.io`, then [delete the token](https://github.com/settings/tokens).
+7. A new package is private. In [the organisation's packages](https://github.com/orgs/barrels-grenada/packages) either make it public (it holds no secrets) or give this repository Read access, because the servers pull with the deploy's token.
 
 ## Local drill
 
@@ -102,17 +103,16 @@ enough under load, or how long a server takes.
 - `infra/postgres/pitr/walg-archive.sh`: the `archive_command`. It switches off WAL-G's background uploads. With them, WAL-G marks the next segments on the data volume as uploaded and later answers "done" without asking the store. On a volume that was put back, or in a new generation, such a segment would be stored nowhere (seen with v3.0.10, 21 Dec 2026).
 - `infra/postgres/pitr/pitr-health.sh`: the health check.
 
-Variables (names only; values go in the environment's runtime secrets, never in Git):
+Settings (names only; values go in the environment's variables and secrets, never in Git). The image is not one of them: it comes from [`recovery-image.txt`](../../scripts/production/recovery-image.txt).
 
 | Variable | Meaning |
 | --- | --- |
 | `PITR_ENABLED` | The switch: `true` or `false`, unset is off |
-| `PITR_POSTGRES_IMAGE` | Reviewed PostgreSQL 18 + WAL-G image, by digest |
 | `PITR_WALG_S3_PREFIX` | Base prefix `s3://<bucket>/<environment>/pitr`. `pitr-env.sh` appends the generation and the system identifier: `<environment>/pitr/<generation>/<sysid>/` |
 | `PITR_WALG_GENERATION` | `g1` first; a new value after any restore or volume swap goes into production |
 | `PITR_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
 | `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY` | Key pair of the db host's token (secret) |
-| `PITR_WALG_PGP_PUBLIC_KEY` | Armored PGP **public** key, newlines as `\n` (not secret). The private half stays offline with the owner and is only supplied to a restore or drill |
+| `PITR_WALG_PGP_PUBLIC_KEY` | Armored PGP **public** key, newlines as `\n`. Not secret, but store it as a secret, so a wrong paste never shows in a log. The private half stays offline with the owner and is only supplied to a restore or drill |
 
 ## Cloudflare details
 
@@ -136,7 +136,7 @@ Variables (names only; values go in the environment's runtime secrets, never in 
    ```
 
    Keep each private key and passphrase offline, as with the dump key. A wrong public key does not show: every backup succeeds and none can be read, so production needs its own proof ([preconditions](#preconditions-for-enabling-production)).
-6. Put the account id, the host token pair and the public key into the environment's runtime secrets, never in chat or Git.
+6. Put the account id, the host token pair and the public key into the environment's secrets, never in chat or Git.
 
 ## The switch
 
@@ -147,15 +147,16 @@ existed, even with every other value filled in. The values come from GitHub thro
 because the owner merges `.github`); a deploy that does not get them runs with recovery off. On,
 a deploy:
 
-1. **Checks all seven values** ([`render-env.py`](../../scripts/production/render-env.py)) and
+1. **Checks all six values** ([`render-env.py`](../../scripts/production/render-env.py)) and
    stops before any change when one is missing or malformed. The prefix must name the
    environment being deployed, so staging cannot write to production's archive. A private
    key is refused.
 2. **Loads the overlay**, so the database keeps the image and archiving across deploys.
-3. **Accepts this one image** besides the promoted ones, and only when it is built on the
-   image in `CORE_POSTGRES_IMAGE` (a label in the image says which). `CORE_POSTGRES_IMAGE` is
-   not used while recovery is on, so an update there alone stops every deploy with a clear
-   message: publish a new recovery image and change both together.
+3. **Accepts one image** besides the promoted ones: the digest in
+   [`recovery-image.txt`](../../scripts/production/recovery-image.txt). No setting can choose
+   another. It must also be built on the image in `CORE_POSTGRES_IMAGE` (a label in the image
+   says which). `CORE_POSTGRES_IMAGE` is not used while recovery is on, so an update there alone
+   stops every deploy with a clear message: publish a new recovery image and change both together.
 4. **Runs the health check at the end** and shows the answer in the run summary. It only warns.
 
 Rules:
@@ -169,14 +170,12 @@ Rules:
   An automatic rollback reads the same variables, so it does not help.
 - **Switch recovery off before a PostgreSQL major upgrade.** The
   [upgrade script](../../scripts/production/postgres-major-upgrade.sh) starts the database
-  without the overlay.
-- **Set `PITR_POSTGRES_IMAGE` on the repository**, not on an environment, because the daily image
-  scan reads it there. To try a new image on staging first, set it on `staging` as well, and move
-  it to the repository when production changes.
+  without the overlay, so it refuses to run while recovery is on.
 
 ### Still missing
 
-1. The weekly base backup under the core lock, with an alert when it fails.
+1. The weekly base backup under the core lock, with an alert when it fails. It also notes each
+   finished backup on the data volume, so the health check can compare the bucket with that list.
 2. A check every 5 minutes ([production precondition 2](#preconditions-for-enabling-production)).
    The [daily check](#verify-health-check) exists.
 
@@ -199,7 +198,7 @@ The commands name staging's container, `grenmet-staging-db-1`. In production it 
 staging lock protects nothing there and shows no error.
 
 1. Check that `deploy.yml` passes the values, and what is [still missing](#still-missing) for this environment. Do not start the overlay by hand: a deploy deletes its secrets file when it ends, and the next one undoes the change.
-2. Add the `PITR_*` values, set `PITR_ENABLED` to `true` and deploy. The run warns that there is no base backup yet; step 4 takes it. PostgreSQL restarts once (about a minute; `archive_mode` needs a restart). Do it in a quiet window; production with the owner present, after a fresh dump.
+2. Check that `recovery-image.txt` holds the digest you tested. Add the `PITR_*` values, set `PITR_ENABLED` to `true` and deploy. The run warns that there is no base backup yet; step 4 takes it. PostgreSQL restarts once (about a minute; `archive_mode` needs a restart). Do it in a quiet window; production with the owner present, after a fresh dump.
 3. Prove the R2 connection first. This must answer within seconds; zero retries makes a
    certificate or key problem show as an error instead of a hang:
 
@@ -215,7 +214,7 @@ docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/
 ```bash
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA"'
 docker exec grenmet-staging-db-1 psql -c "select pg_switch_wal()"
-docker exec grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
+docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st stat "wal_005/$(wal-g st ls wal_005/ | awk "END{print \$7}")"'
 ```
 

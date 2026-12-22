@@ -45,7 +45,7 @@ case "$*" in
   "wal-verify integrity")
     # Lost once more segments are missing than still wait on this server.
     [ "$WALG_INTEGRITY_MAX_DELAYED_WALS" = "\${STUB_WAITING:-0}" ] || exit 64
-    [ -z "\${STUB_INTEGRITY:-}" ] || printf '[wal-verify] integrity check status: %s\n' "$STUB_INTEGRITY"
+    [ -z "\${STUB_INTEGRITY:-}" ] || printf '[wal-verify] integrity check status: %s\n%s\n' "$STUB_INTEGRITY" "\${STUB_RANGES:-}"
     exit 0 ;;
   "st stat "*) [ "$3" = "\${STUB_OBJECT:-}" ] || exit 1; printf '%s' "$STUB_STAT"; exit 0 ;;
   "backup-list --json") printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
@@ -409,6 +409,7 @@ const HEALTHY = {
   "everything in order": {},
   "the newest segments still waiting to be stored": {
     STUB_INTEGRITY: "WARNING",
+    STUB_RANGES: "| 1 | 0007 | 0008 | 2 | MISSING_UPLOADING |",
     STUB_WAITING: "12",
   },
   "every value at its limit": {
@@ -440,6 +441,10 @@ const PROBLEMS = {
   "the backup listing fails": { STUB_BACKUPS: "", STUB_BACKUPS_EXIT: "1" },
   "the newest base backup is too old": { STUB_BACKUPS: backups(900, 194) },
   "WAL is missing from the archive": { STUB_INTEGRITY: "FAILURE" },
+  "WAL-G only warns about a lost range": {
+    STUB_INTEGRITY: "WARNING",
+    STUB_RANGES: "| 1 | 0001 | 0004 | 4 | MISSING_LOST |",
+  },
   "the archive cannot be verified": { STUB_INTEGRITY: "" },
 };
 
@@ -452,8 +457,8 @@ for (const [label, overrides] of Object.entries(PROBLEMS)) {
   });
 }
 
-test("health: exits non-zero while refused pushes are on record, and names the last", (t) => {
-  const last = `2026-12-21T10:00:00Z ${SEGMENT}`;
+test("health: exits non-zero while refused pushes are on record, without quoting the record", (t) => {
+  const last = "2026-12-21T10:00:00Z anything a file can hold";
   const result = health(
     t,
     {},
@@ -461,7 +466,7 @@ test("health: exits non-zero while refused pushes are on record, and names the l
   );
   assert.notEqual(result.status, 0, result.stdout);
   assert.ok(result.stdout.includes("2 refused pushes"), result.stdout);
-  assert.ok(result.stdout.includes(last), result.stdout);
+  assert.equal(result.stdout.includes("anything"), false, result.stdout);
   assert.equal(health(t, {}, "").status, 0);
 });
 
@@ -572,4 +577,39 @@ test("overlay: the db image is PITR_POSTGRES_IMAGE, required, with no default", 
   // ":?" makes compose stop when the variable is unset or empty.
   assert.equal(images.length, 1, "expected one image, for db");
   assert.match(images[0], REQUIRED_IMAGE);
+});
+
+const STORE_LIMIT = /timeout (\d+) wal-g /gu;
+const DEPLOY_LIMIT = /timeout (\d+) docker compose .*pitr-health\.sh/u;
+const DAILY_LIMIT = /^PITR_CHECK_SECONDS = (\d+)$/mu;
+
+test("health: every question to the bucket ends before the callers stop waiting", () => {
+  const script = readFileSync(
+    repoFile("infra/postgres/pitr/pitr-health.sh"),
+    "utf8"
+  ).replace(COMMENT_LINE, "");
+  const limits = [...script.matchAll(STORE_LIMIT)].map((m) => Number(m[1]));
+  assert.equal(limits.length, script.split("wal-g ").length - 1);
+  const total = limits.reduce((sum, limit) => sum + limit, 0);
+  for (const [path, limit] of [
+    ["scripts/production/core.sh", DEPLOY_LIMIT],
+    ["scripts/monitoring/daily_receipts.py", DAILY_LIMIT],
+  ]) {
+    const [, seconds] = limit.exec(readFileSync(repoFile(path), "utf8"));
+    assert.ok(total < Number(seconds), `${path}: ${total} >= ${seconds}`);
+  }
+});
+
+const APPROVED_IMAGE =
+  /^ghcr\.io\/barrels-grenada\/postgres-walg@sha256:[0-9a-f]{64}$/u;
+
+test("image: the reviewed file approves no image or exactly one, by digest", () => {
+  const lines = readFileSync(
+    repoFile("scripts/production/recovery-image.txt"),
+    "utf8"
+  )
+    .split("\n")
+    .filter((line) => line && !line.startsWith("#"));
+  assert.ok(lines.length <= 1, lines.join(", "));
+  for (const line of lines) assert.match(line, APPROVED_IMAGE);
 });

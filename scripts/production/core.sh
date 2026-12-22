@@ -142,7 +142,7 @@ finish() {
     # The production pipeline reads this step output to tell a failed external
     # acceptance (smoke) from any other failure before it rolls back (issue #2338).
     printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
-    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke ]]; then
+    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke && "$current_phase" != recovery-check ]]; then
       echo "The whole project was stopped to recreate its network, so nothing is serving until a deploy succeeds."
     elif [[ "$current_phase" == databases ]]; then
       echo "Database services were starting; migrations did not run."
@@ -152,6 +152,8 @@ finish() {
       echo "Migrations started; previous application containers are still running against the new schema."
     elif [[ "$current_phase" == start ]]; then
       echo "New application containers were starting; a partial release may be running."
+    elif [[ "$current_phase" == recovery-check ]]; then
+      echo "The new release is running and passed external acceptance; the recovery health check did not finish."
     else
       echo "The new release is running but failed external acceptance."
     fi
@@ -335,7 +337,7 @@ compose_files=(-f docker-compose.deploy.yml)
 recovery_image=""
 if grep -qxF 'PITR_ENABLED="true"' runtime/.env.local; then
   compose_files+=(-f docker-compose.pitr.yml)
-  recovery_image=$PITR_POSTGRES_IMAGE
+  recovery_image=$(sed -n 's/^PITR_POSTGRES_IMAGE="\(.*\)"$/\1/p' runtime/.env.local)
   echo "Point-in-time recovery is on: the database runs $recovery_image and archives its WAL."
 fi
 # As above: only the checked values may reach Compose.
@@ -411,14 +413,14 @@ if [[ -z "${DEPLOY_IMAGE_DIGESTS// /}" && "${ALLOW_UNPROMOTED_DEPLOY:-}" != true
 fi
 expected_digests=" ${DEPLOY_IMAGE_DIGESTS:-} "
 while IFS= read -r image; do
-  # The recovery image is not part of a release: the owner pins it by digest instead.
+  # The recovery image is not part of a release: recovery-image.txt pins it instead.
   # CORE_POSTGRES_IMAGE is not used while recovery is on, so an update there must not
   # look deployed: the image has to be built on exactly that one. That also keeps the
   # major version equal to the data volume's, which render-env.py checks.
   if [[ -n "$recovery_image" && "$image" == "$recovery_image" ]]; then
     recovery_base=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.digest"}}' "$image")
     [[ "$recovery_base" == sha256:* && "$recovery_base" == "${CORE_POSTGRES_IMAGE##*@}" ]] ||
-      { echo "PITR_POSTGRES_IMAGE is not built on CORE_POSTGRES_IMAGE (its base is ${recovery_base:-not recorded}): change both together (docs/operations/pitr.md)" >&2; exit 1; }
+      { echo "The approved recovery image is not built on CORE_POSTGRES_IMAGE (its base is ${recovery_base:-not recorded}): change both together (docs/operations/pitr.md)" >&2; exit 1; }
     continue
   fi
   case "$image" in
@@ -634,9 +636,10 @@ node ../../scripts/production/smoke.mjs "$domain"
 # is live by now, so this only warns.
 if [[ -n "$recovery_image" ]]; then
   phase recovery-check
-  if recovery_report=$(timeout 90 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T db sh /opt/grenmet/pitr/pitr-health.sh 2>/dev/null); then
-    gate_note "$recovery_report"
-  else
-    gate_note "::warning::Point-in-time recovery needs attention (docs/operations/pitr.md): $(printf '%s' "${recovery_report:-the health check did not answer}" | tr '\n' ';')"
-  fi
+  recovery_note="Point-in-time recovery"
+  recovery_report=$(timeout 90 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T -u postgres db sh /opt/grenmet/pitr/pitr-health.sh 2>/dev/null) ||
+    recovery_note="::warning::Point-in-time recovery needs attention (docs/operations/pitr.md)"
+  # One short line of plain characters: it goes to the public log and the run summary.
+  recovery_report=$(printf '%s' "$recovery_report" | tr '\n' ';' | tr -cd '[:alnum:] .,:;()_%/+-' | cut -c1-600)
+  gate_note "$recovery_note: ${recovery_report:-the health check did not answer}"
 fi

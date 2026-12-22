@@ -439,10 +439,12 @@ class DailyReceiptTests(unittest.TestCase):
 
     def recovery(self, environment, answer, kinds="pitr", **env):
         """The backups result with `pitr` declared; `answer` is the health check's."""
+        test = self
 
         class Runner(DumpRunner):
             def __call__(self, args, **kwargs):
-                if args[:2] == ["docker", "exec"] and args[-1] == HEALTH_CHECK:
+                if args[:4] == ["docker", "exec", "-u", "postgres"]:
+                    test.assertEqual(args[-2:], ["sh", HEALTH_CHECK])
                     self.calls.append({"args": args, "env": kwargs.get("env") or {}})
                     if isinstance(answer, Exception):
                         raise answer
@@ -484,6 +486,7 @@ class DailyReceiptTests(unittest.TestCase):
             2,
             127,
             daily_receipts.Unavailable("source command unavailable"),
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
         ):
             with self.subTest(answer=answer):
                 result, _runner = self.recovery("staging", answer)
@@ -501,6 +504,20 @@ class DailyReceiptTests(unittest.TestCase):
                     runner={"age": timedelta(hours=age)},
                 )
                 self.assertEqual(result, {"complete": True, "failures": failures})
+
+    def test_a_gap_in_the_dumps_does_not_hide_a_recovery_failure(self):
+        for answer, expected in (
+            (1, {"complete": True, "failures": 1}),
+            (0, {"complete": False}),
+        ):
+            with self.subTest(answer=answer):
+                result, _runner = self.recovery(
+                    "production",
+                    answer,
+                    kinds="pitr,dumps",
+                    MONITORING_SPACES_BUCKET="",
+                )
+                self.assertEqual({k: result[k] for k in expected}, expected)
 
     def test_recovery_is_checked_only_where_it_is_declared(self):
         _result, runner = self.recovery("production", 1, kinds="dumps")

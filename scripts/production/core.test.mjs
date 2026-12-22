@@ -20,6 +20,7 @@ import {
   migrationServices,
   routedServices,
 } from "../ci/release-scope.mjs";
+import { RECOVERY_IMAGE, recoverySettings } from "./recovery-fixture.mjs";
 
 const INIT_SCRIPT_MISSING = /infra\/postgres\/init-databases\.sh is missing/u;
 const POSTGRES_BIND_MOUNT = /^\s+- \.\.\/postgres\//mu;
@@ -171,7 +172,8 @@ case "$*" in
     echo ghcr.io/example/api@sha256:abc
     [[ -z "$TEST_DB_IMAGE" ]] || echo "$TEST_DB_IMAGE"
     [[ -z "$TEST_EXTRA_IMAGE" ]] || echo ghcr.io/example/web@sha256:def ;;
-  *"exec -T db sh /opt/grenmet/pitr/pitr-health.sh")
+  *"exec -T -u postgres db sh /opt/grenmet/pitr/pitr-health.sh")
+    [[ "$TEST_HEALTH_EXIT" != cancel ]] || { pkill -TERM -of "$TEST_ROOT/scripts/production/core.sh"; exit 1; }
     printf '%s' "$TEST_HEALTH"
     exit "\${TEST_HEALTH_EXIT:-0}" ;;
   "image inspect --format "*base.digest*) echo "$TEST_BASE_DIGEST" ;;
@@ -1469,17 +1471,12 @@ test("without a readable database volume or schema marker, migrations always run
 
 // Point-in-time recovery (#2195, docs/operations/pitr.md): render-env.py writes this
 // line only when the switch is on and every setting is valid.
-const RECOVERY_ON = 'PITR_ENABLED="true"\n';
-const RECOVERY_IMAGE = `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`;
+const RECOVERY_ON = `PITR_ENABLED="true"\nPITR_POSTGRES_IMAGE="${RECOVERY_IMAGE}"\n`;
 const DATABASE_DIGEST = `sha256:${"b".repeat(64)}`;
 const RECOVERY_SETTINGS = {
-  PITR_POSTGRES_IMAGE: RECOVERY_IMAGE,
-  PITR_WALG_GENERATION: "g1",
-  PITR_WALG_S3_PREFIX: "s3://bucket/production/pitr",
-  PITR_WALG_PGP_PUBLIC_KEY: "test-only-key",
-  PITR_R2_ENDPOINT: "https://example.invalid",
-  PITR_R2_ACCESS_KEY_ID: "test-only-id",
-  PITR_R2_SECRET_ACCESS_KEY: "test-only-secret",
+  ...recoverySettings("production"),
+  // Not a setting: the image comes from the rendered file only.
+  PITR_POSTGRES_IMAGE: RECOVERY_IMAGE.replace("ccc", "eee"),
 };
 const DOCKER_SEES = /docker sees/u;
 // Clock times, the machine's free memory and the temporary folder.
@@ -1487,11 +1484,13 @@ const CHANGES_EACH_RUN =
   /\[\d\d:\d\d:\d\dZ\]|\| \d+s \||^(?:Mem|Swap):.*$|\/tmp\/core-delivery-\w+/gmu;
 const ANY_RECOVERY = /pitr|recovery/iu;
 const BASE_MISMATCH =
-  /PITR_POSTGRES_IMAGE is not built on CORE_POSTGRES_IMAGE/u;
+  /The approved recovery image is not built on CORE_POSTGRES_IMAGE/u;
 const NOT_PROMOTED = /Artifact digest is not the promoted one/u;
 const REVISION_MISMATCH = /Artifact revision mismatch/u;
 const RECOVERY_WARNING =
   /::warning::Point-in-time recovery needs attention .*no base backup;second problem/u;
+const LIVE_WITHOUT_CHECK =
+  /The new release is running and passed external acceptance/u;
 const RECOVERY_SILENT = /the health check did not answer/u;
 
 /** Everything a deploy did and said, without what differs between any two runs. */
@@ -1565,7 +1564,7 @@ for (const environment of ["staging", "production"]) {
   });
 }
 
-test("recovery on: a promoted deploy accepts the pinned image and still checks the others", () => {
+test("recovery on: a promoted deploy accepts the approved image and still checks the others", () => {
   const promoted = {
     ALLOW_UNPROMOTED_DEPLOY: "",
     DEPLOY_IMAGE_DIGESTS: "ghcr.io/example/api@sha256:abc",
@@ -1593,7 +1592,7 @@ const REFUSED_IMAGE = {
     { TEST_BASE_DIGEST: "", CORE_POSTGRES_IMAGE: "" },
     BASE_MISMATCH,
   ],
-  "is not the pinned one": [
+  "is not the approved one": [
     {
       TEST_DB_IMAGE: RECOVERY_IMAGE.replace("ccc", "ccd"),
       DEPLOY_IMAGE_DIGESTS: "ghcr.io/example/api@sha256:abc",
@@ -1636,6 +1635,36 @@ test("recovery on: a failing health check warns and does not fail the live relea
     assert.match(result.stdout, expected);
     assert.match(summary, expected);
   }
+});
+
+const RECOVERY_LINE = /^Point-in-time recovery: (.*)$/mu;
+const PLAIN = /^[A-Za-z0-9 .,:;()_%/+-]{1,600}$/u;
+
+test("recovery on: the health check's text reaches the log as one short plain line", () => {
+  const { result, summary } = runDeploy({
+    environment: "staging",
+    extraEnv: recoveryOn({
+      TEST_HEALTH: `PITR healthy\r::error::one\n##[error]two\u001b[31m <b> [a](b) \`c\` ${"x".repeat(900)}`,
+    }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  for (const text of [result.stdout, summary]) {
+    const [, line] = RECOVERY_LINE.exec(text);
+    assert.match(line, PLAIN);
+    assert.ok(line.startsWith("PITR healthy"), line);
+    assert.equal(text.includes("##["), false);
+  }
+});
+
+test("recovery on: a run cancelled during the health check says the release is live", () => {
+  const { result } = runDeploy({
+    environment: "staging",
+    extraEnv: recoveryOn({ TEST_HEALTH_EXIT: "cancel" }),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, LIVE_WITHOUT_CHECK);
+  assert.equal(result.stdout.includes("nothing is serving"), false);
+  assert.equal(result.stdout.includes("failed external acceptance"), false);
 });
 
 test("recovery on: a manual redeploy still refuses an image of another commit", () => {

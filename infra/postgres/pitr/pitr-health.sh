@@ -1,7 +1,8 @@
 #!/bin/sh
 # PITR health check (#2195). Run inside the db container:
-#   docker exec grenmet-db-1 sh /opt/grenmet/pitr/pitr-health.sh
-# Exit 0 = healthy; otherwise one line per problem.
+#   docker exec -u postgres grenmet-db-1 sh /opt/grenmet/pitr/pitr-health.sh
+# Exit 0 = healthy; otherwise one line per problem. A deploy prints them in its public
+# log, so they hold numbers, states and times only, never text from a file or the bucket.
 # MAX_WAL_AGE_SECONDS: newest archived segment (default 900; archive_timeout is 300).
 # MAX_PG_WAL_MB: size of pg_wal (default 2048). A failing archive keeps every
 # segment and a full disk makes PostgreSQL PANIC, so this must alert first.
@@ -44,8 +45,10 @@ else
   # Every check above also passes when older WAL was never stored, and a restore from
   # before such a gap stops at it. Segments still waiting here are late, not missing.
   waiting=$(psql -Atc "select count(*) from pg_ls_archive_statusdir() where name like '%.ready'")
-  integrity=$(WALG_INTEGRITY_MAX_DELAYED_WALS="$waiting" timeout 40 wal-g wal-verify integrity 2>/dev/null |
-    sed -n 's/.*integrity check status: *\([A-Z]*\).*/\1/p')
+  verified=$(WALG_INTEGRITY_MAX_DELAYED_WALS="$waiting" timeout 40 wal-g wal-verify integrity 2>/dev/null) || true
+  integrity=$(printf '%s\n' "$verified" | sed -n 's/.*integrity check status: *\([A-Z]*\).*/\1/p')
+  # A lost range is a failure wherever it is; WAL-G only warns about some of them.
+  case "$verified" in *MISSING_LOST*) integrity=LOST ;; esac
   case "$integrity" in
     OK | WARNING) ;;
     *) fail "WAL is missing between the oldest base backup and now (wal-verify: ${integrity:-no answer})" ;;
@@ -53,8 +56,8 @@ else
 fi
 
 if [ -s "$PITR_ALREADY_ARCHIVED" ]; then
-  fail "$(grep -c . "$PITR_ALREADY_ARCHIVED") refused pushes counted as already archived, last $(tail -n 1 "$PITR_ALREADY_ARCHIVED"): check them, then delete $PITR_ALREADY_ARCHIVED"
+  fail "$(grep -c . "$PITR_ALREADY_ARCHIVED") refused pushes counted as already archived: check them, then delete $PITR_ALREADY_ARCHIVED"
 fi
 
-[ "$bad" = "0" ] && echo "PITR healthy: WAL ${age}s old, newest base backup ${latest:-none}"
+[ "$bad" = "0" ] && echo "PITR healthy: WAL ${age}s old, newest base backup $(date -u -d "$latest" +%Y-%m-%dT%H:%M:%SZ)"
 exit "$bad"

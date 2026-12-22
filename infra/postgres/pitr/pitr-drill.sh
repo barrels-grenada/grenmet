@@ -148,9 +148,9 @@ step "The committed health check and the archive fallback"
 backups=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | awk '/^base_/ {print $1, $2}')
 [[ "$(grep -c . <<<"$backups")" == 2 ]] || die "expected 2 base backups, found: $backups"
 newest=$(sort -k2 <<<"$backups" | tail -1 | cut -d' ' -f2)
-health=$(walg "$db" sh /opt/grenmet/pitr/pitr-health.sh) || { printf '%s\n' "$health" >&2; die "pitr-health.sh on a healthy database"; }
+health=$(walg -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh) || { printf '%s\n' "$health" >&2; die "pitr-health.sh on a healthy database"; }
 [[ "$health" == *"newest base backup ${newest%Z}"* ]] || die "the health check did not read the newest base backup ($newest): $health"
-! docker exec -e MAX_PG_WAL_MB=0 "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh passed with pg_wal over its limit"
+! docker exec -u postgres -e MAX_PG_WAL_MB=0 "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh passed with pg_wal over its limit"
 ok "$health"
 # A retry of a segment already in the bucket must succeed even when the store refuses the
 # write (R2's bucket lock does). A missing segment must not, and neither must one written
@@ -169,12 +169,12 @@ grep -q PITR_WALG_GENERATION "$work/fallback.log" || die "a segment written afte
 ok "a refused write counts as archived only when that segment is in the bucket and not older than it"
 unhealthy() { # unhealthy <text the health check must print>
   local report
-  ! report=$(docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh) || die "pitr-health.sh passed, expected: $1"
+  ! report=$(docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh) || die "pitr-health.sh passed, expected: $1"
   [[ "$report" == *"$1"* && "$(grep -c UNHEALTHY <<<"$report")" == 1 ]] || die "expected only '$1' from pitr-health.sh, got: $report"
 }
 unhealthy "1 refused pushes counted as already archived"
 docker exec -u postgres "$db" rm /var/lib/postgresql/pitr-already-archived
-docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the record was deleted"
+docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the record was deleted"
 ok "the health check reports that record until it is deleted"
 # The runbook's lock test, with the read-only key for the two writes the lock must refuse.
 lock_test() { docker exec -e WALG_S3_MAX_RETRIES=0 "$@"; }
@@ -286,7 +286,7 @@ up g2
 walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push3.log" 2>&1 || { tail -5 "$work/push3.log" >&2; die "backup-push in the new generation"; }
 write_wal 1
 wait_for 60 "WAL segment $last_wal to be archived" archived
-docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"
+docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"
 ok "the health check finds the gap; a new generation and a base backup close it"
 
 awk -v a="$restore_started" -v b="$fetched" -v c="$ready" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {

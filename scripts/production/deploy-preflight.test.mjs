@@ -14,6 +14,11 @@ import {
   validateComposeScope,
   webImages,
 } from "../ci/release-scope.mjs";
+import {
+  RECOVERY_IMAGE,
+  recoverySettings,
+  renderScriptApproving,
+} from "./recovery-fixture.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const dockerDir = join(root, "infra/docker");
@@ -73,11 +78,17 @@ function syntheticSecrets(omit) {
   return secrets;
 }
 
-function render(environment, directory, omit, extra = {}) {
+function render(
+  environment,
+  directory,
+  omit,
+  extra = {},
+  script = renderScript
+) {
   const destination = join(directory, `${environment}.env.local`);
   const result = spawnSync(
     "python3",
-    [renderScript, `${environment}.env`, destination],
+    [script, `${environment}.env`, destination],
     {
       cwd: dockerDir,
       env: { ...baseEnvironment, ...syntheticSecrets(omit), ...extra },
@@ -368,18 +379,6 @@ test("every required secret is passed to the delivery step", () => {
 });
 
 // Point-in-time recovery (#2195, docs/operations/pitr.md) as Compose really merges it.
-const PGP_KEY =
-  "-----BEGIN PGP PUBLIC KEY BLOCK-----\\n\\nmDMEtest+/=\\n=AbCd\\n-----END PGP PUBLIC KEY BLOCK-----\\n";
-const RECOVERY_IMAGE = `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`;
-const recoverySettings = (environment) => ({
-  PITR_POSTGRES_IMAGE: RECOVERY_IMAGE,
-  PITR_WALG_GENERATION: "g3",
-  PITR_WALG_S3_PREFIX: `s3://test-bucket/${environment}/pitr`,
-  PITR_R2_ENDPOINT: `https://${"0".repeat(32)}.r2.cloudflarestorage.com`,
-  PITR_R2_ACCESS_KEY_ID: "test-only-pitr-key-id",
-  PITR_R2_SECRET_ACCESS_KEY: "test-only-pitr$secret-key",
-  PITR_WALG_PGP_PUBLIC_KEY: PGP_KEY,
-});
 const RECOVERY_SWITCH =
   /^if (grep -\S+ '[^']+') runtime\/\.env\.local; then$/mu;
 
@@ -400,7 +399,8 @@ function recoveryModel(environment, extra) {
       environment,
       directory,
       undefined,
-      extra
+      extra,
+      renderScriptApproving(directory, `${RECOVERY_IMAGE}\n`)
     );
     assert.equal(result.status, 0, result.stderr);
     const on = deployTurnsRecoveryOn(destination);
@@ -452,7 +452,7 @@ for (const environment of ["staging", "production"]) {
     assert.ok(command.includes("archive_mode=on"));
     for (const [key, value] of Object.entries(plainSettings))
       assert.equal(settings[key], value, key);
-    assert.equal(settings.WALG_PGP_KEY, PGP_KEY);
+    assert.equal(settings.WALG_PGP_KEY, wanted.PITR_WALG_PGP_PUBLIC_KEY);
     // Compose writes a dollar sign twice and reads it back from the lock file as one.
     assert.equal(
       settings.AWS_SECRET_ACCESS_KEY,

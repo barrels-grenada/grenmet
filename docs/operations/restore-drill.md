@@ -297,15 +297,31 @@ pass proves restoration, migration match and row floors only, not recovery of th
 running application, and the recovery time stays unverified. **Do the first human-timed
 run without it**, so the proven path is measured on its own, then try it as a second run.
 
-Run it by hand with `--api-check --api-image <image>`, on a machine that may hold the data and
-has 3 GB of memory free. Leave the workflow's `api_check` input off: its job runs on the
+Run it by hand with `--api-check --api-image <image>`, on a machine that may hold the data, with
+Docker 28 or later and 3 GB of memory free. Leave the workflow's `api_check` input off: its job runs on the
 production host, where the API and the database may take 2 GB together, more than is free
-there, and it has no private key for the encrypted dumps. After the restore and the migration
-and row checks pass, the drill:
+there, and it has no private key for the encrypted dumps.
 
-1. Pulls the release's API image (`ghcr.io/<repo>:production-sha-<commit>`, the tag
-   `build-api-image.yml` publishes), refuses one whose revision or environment label
-   does not match, and starts it on an `--internal` Docker network shared only with the
+**Check the image yourself first.** Only the workflow pulls the release's image and refuses a wrong
+one. The script starts whatever `--api-image` names, next to the restored data, and does not look
+at its labels. So by hand, in a checkout that has the release's tag:
+
+```bash
+release=<tag of the release in production>
+image="ghcr.io/barrels-grenada/grenmet:production-sha-$(git rev-parse "$release^{commit}")"
+docker pull "$image"   # if it is refused: docker login ghcr.io, with a token of scope read:packages
+revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+git merge-base --is-ancestor "${revision:-none}" "$release" && echo "1. its commit is part of this release"
+[ "$(docker image inspect --format '{{index .Config.Labels "gd.barrels.build-once"}}' "$image")" = true ] && echo "2. it is a release build"
+docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+```
+
+Go on only if lines 1 and 2 are both there. Pass the last line, the image by its digest, as
+`--api-image`: a tag can point to another image later, a digest cannot.
+
+After the restore and the migration and row checks pass, the drill:
+
+1. Starts the API image on an `--internal` Docker network shared only with the
    throwaway PostgreSQL. The network has no route out, so nothing can reach production
    services or the internet. No volume is mounted and no port is published.
 2. Points it at the restored databases with the variable names the deploy stack uses
@@ -340,7 +356,7 @@ laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to
 until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
-`packages: read` for the pull), the runner needs Docker and about 1 GB of extra disk
+`packages: read` for the pull), the machine needs Docker and about 1 GB of extra disk
 for the image, and the databases must be restored as `app_prod`, `events`, `eregister`
 and `wxwatch` (a database that is not restored is simply not configured). It connects
 as the throwaway `postgres` user, so the production runtime role and its grants are not

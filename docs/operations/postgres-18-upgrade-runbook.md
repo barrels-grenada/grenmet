@@ -49,7 +49,8 @@ production needs `ALTER EXTENSION postgis UPDATE` unless PostGIS is installed fi
 3. Download the `restore-drill-result` artifact. Record the total and per-phase
    times, and that every database reached its migration head.
 4. Once the first passes, run it a second time with the API check, by hand and not on the
-   production host ([restore drill](restore-drill.md#optional-api-check)).
+   production host. The script does not check the API image: pull and check it yourself first
+   ([restore drill](restore-drill.md#optional-api-check)).
 5. If either run fails, or the dumps cannot be read by the 18 `pg_restore`, stop and
    ask the owner. A failure caused by the drill script is also a stop.
 

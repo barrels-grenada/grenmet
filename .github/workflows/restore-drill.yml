@@ -6,10 +6,11 @@ name: Restore Drill
 # production backup set and the latest release; a failed scheduled run opens an issue.
 # A second monthly run (the 15th, same time) restores the oldest complete backup set
 # still kept instead, so the whole retention window is proven restorable (#1416).
-# Dispatch it by hand to pick a ref, the staging set, the oldest set or the API check. It reads backups
+# Dispatch it by hand to pick a ref, the staging set or the oldest set. It reads backups
 # with a read-only credential, restores into a tmpfs-backed throwaway PostgreSQL container, and never
 # connects to a live database. Recovery time is not proven end to end until the API
-# check (ADR-0021 step 4, opt-in via api_check) has also passed on real backups.
+# check (ADR-0021 step 4) has also passed on real backups. Run that one on another
+# machine, not from here: docs/operations/restore-drill.md, "Optional API check".
 on:
   schedule:
     - cron: "30 5 1 * *"
@@ -215,11 +216,12 @@ jobs:
         run: |
           set -euo pipefail
           mine="label=gd.barrels.restore-drill=${GITHUB_RUN_ID:?}"
-          for _ in {1..15}; do
+          for pass in {1..16}; do
             sleep 2 # Docker may still be finishing the drill's last request
             containers="$(docker ps --all --quiet --filter "$mine")" || continue
             networks="$(docker network ls --quiet --filter "$mine")" || continue
             [[ -n "$containers$networks" ]] || exit 0
+            [[ "$pass" -lt 16 ]] || break # the last pass only looks
             xargs -r docker rm --force --volumes <<<"$containers" || true
             xargs -r docker network rm <<<"$networks" || true
           done

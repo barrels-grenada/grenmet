@@ -2402,6 +2402,11 @@ test("the workflow removes what a killed drill left, or fails", () => {
   ) {
     fail(late.log.join("\n") + late.stderr);
   }
+  // Gone only after the last removal: it must look once more before it says otherwise.
+  const last = cleanupStep(15, 15);
+  if (last.status !== 0) {
+    fail(last.log.join("\n") + last.stderr);
+  }
   // Docker that does not answer at first, and one that never does.
   const slow = cleanupStep(1, 1, [1, 2, 3]);
   if (slow.status !== 0 || !slow.log.includes("network rm n1")) {

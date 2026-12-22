@@ -222,8 +222,8 @@ nobody chose to show.
 - The caller decides what None becomes: null in most responses, "GMS forecaster" on a
   weather product. Never fall back to the email address or username.
 
-Account lists, HR records and requests, signed forms and the audit log have to
-say which account it is, so they do not use this rule.
+Account and staff lists, invitations, HR records, HR and stores requests, signed forms
+and the audit log have to say which account it is, so they do not use this rule.
 
 ## Anti-Patterns
 

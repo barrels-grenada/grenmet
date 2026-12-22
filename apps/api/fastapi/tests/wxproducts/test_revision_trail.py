@@ -216,7 +216,6 @@ async def test_a_byline_never_shows_part_of_an_email(
     assert await service.actor_names(db_async, [trail]) == {trail.actor_id: byline}
 
 
-@pytest.mark.usefixtures("db_async")
 async def test_a_name_stored_before_ids_follows_the_same_rule(db_async: AsyncSession):
     stored = {"values": {"forecaster": "aexample84", "area": "x"}}
     blank = {"values": {"forecaster": "", "area": "x"}}

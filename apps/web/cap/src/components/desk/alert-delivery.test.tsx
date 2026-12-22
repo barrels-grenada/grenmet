@@ -7,7 +7,7 @@ vi.mock("@/app/desk/alerts/[id]/delivery-actions", () => ({
   retryDelivery: vi.fn(),
 }));
 
-import { deskAlert } from "@/test/desk-alert.fixture";
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { AlertDelivery } from "./alert-delivery";
 
 const PUBLIC_FEED_ROW = /Public feed/u;
@@ -57,7 +57,13 @@ describe("the public feed row", () => {
     },
     { ...base, status: "succeeded" },
   ];
-  const drill = deskAlert({ lifecycle_state: "PUBLISHED", status: "Exercise" });
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  const earlier = new Date(Date.now() - 60_000).toISOString();
+  const drill = deskAlert({
+    info: [deskInfo({ expires: later })],
+    lifecycle_state: "PUBLISHED",
+    status: "Exercise",
+  });
 
   it("never says Delivered for a published drill", () => {
     render(<AlertDelivery alert={drill} alertId={ALERT} channels={feed} />);
@@ -80,7 +86,6 @@ describe("the public feed row", () => {
     );
     expect(screen.getByText("No longer on the website")).toBeTruthy();
     for (const hidden of [
-      { ...drill, scope: "Restricted" as const },
       { ...drill, status: "Draft" as const },
       { ...drill, msg_type: "Cancel" as const },
     ]) {
@@ -89,6 +94,49 @@ describe("the public feed row", () => {
       );
       expect(screen.getByText("Not on the website")).toBeTruthy();
     }
+  });
+
+  it("says a drill has left the website once every part has ended", () => {
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{ ...drill, info: [deskInfo({ expires: earlier })] }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getByText("No longer on the website")).toBeTruthy();
+    for (const expires of [later, null]) {
+      rerender(
+        <AlertDelivery
+          alert={{
+            ...drill,
+            info: [deskInfo({ expires: earlier }), deskInfo({ expires })],
+          }}
+          alertId={ALERT}
+          channels={feed}
+        />
+      );
+      expect(
+        screen.getByText("On the website, marked as a drill")
+      ).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ["Actual", "Restricted"],
+    ["Actual", "Private"],
+    ["Exercise", "Restricted"],
+  ] as const)("never says %s %s went to the public feed", (status, scope) => {
+    render(
+      <AlertDelivery
+        alert={{ ...drill, scope, status }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
+    expect(within(row).getByText("Not published to the public")).toBeTruthy();
+    expect(within(row).queryByText("Delivered")).toBeNull();
   });
 
   it("keeps Not sent for an unpublished drill and Delivered for an Actual warning", () => {

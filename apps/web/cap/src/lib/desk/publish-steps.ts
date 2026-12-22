@@ -1,14 +1,11 @@
-import type {
-  CapAlertPublic,
-  CapInfoPublic,
-  CapLifecycleState,
-} from "@barrelsgd/api-client";
+import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
 import {
   capApproveAlert,
   capGetAlert,
   capPublishAlert,
   capSubmitAlert,
 } from "@barrelsgd/api-client";
+import { compareContent } from "@/lib/desk/alert-content";
 import { can } from "@/lib/desk/allowed-actions";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
@@ -160,46 +157,29 @@ export const CHANGED: DeskError = {
     "This warning was changed after you opened it. Read it again before you go on.",
 };
 
-/**
- * The same text for the same content: keys sorted, row ids and empty values
- * left out. Every save renews the ids, and the page's own read goes through a
- * schema that reorders keys, so the raw answers never compare equal.
- */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!(value && typeof value === "object")) return value;
-  const entries = Object.entries(value)
-    .filter(
-      ([key, item]) =>
-        key !== "id" &&
-        item !== null &&
-        item !== undefined &&
-        !(Array.isArray(item) && item.length === 0)
-    )
-    .map(([key, item]) => [key, canonical(item)] as const)
-    .sort(([a], [b]) => (a < b ? -1 : 1));
-  return Object.fromEntries(entries);
-}
+const UNREADABLE: DeskError = {
+  items: [],
+  kind: "unavailable",
+  status: null,
+  title: NOT_READ,
+};
 
-/** What the reader of the page ticked: the message, without its workflow fields. */
-function contentOf(alert: CapAlertPublic): string {
-  const info: readonly CapInfoPublic[] = alert.info ?? [];
-  return JSON.stringify(
-    canonical({
-      addresses: alert.addresses,
-      codes: alert.codes,
-      incidents: alert.incidents,
-      info,
-      msg_type: alert.msg_type,
-      note: alert.note,
-      references: alert.references,
-      restriction: alert.restriction,
-      scope: alert.scope,
-      sender: alert.sender,
-      source: alert.source,
-      status: alert.status,
-    })
-  );
+/** Why the next step may not start after this answer, or null when it may. */
+function stopFor(
+  alert: CapAlertPublic,
+  saved: CapAlertPublic,
+  failedAt: number,
+  steps: readonly PublishStep[]
+): StepFailure | null {
+  const compared = compareContent(alert, saved);
+  if (compared === "same") return null;
+  return {
+    error: compared === "changed" ? CHANGED : UNREADABLE,
+    failedAt,
+    ok: false,
+    state: saved.lifecycle_state,
+    steps,
+  };
 }
 
 /** In an emergency the comparison may not hold the warning back for long. */
@@ -221,7 +201,8 @@ export async function compareForEmergency(
     const read = capGetAlert({ path: { alert_id: alert.id } }).unwrap();
     const saved = await Promise.race([read, tooLong]);
     if (!saved) return "unknown";
-    return contentOf(saved) === contentOf(alert) ? "same" : "changed";
+    const compared = compareContent(alert, saved);
+    return compared === "unreadable" ? "unknown" : compared;
   } catch {
     // The page says afterwards that it could not compare.
     return "unknown";
@@ -237,15 +218,7 @@ async function stopBeforeFirst(
 ): Promise<StepFailure | null> {
   try {
     const saved = await capGetAlert({ path: { alert_id: alert.id } }).unwrap();
-    return contentOf(saved) === contentOf(alert)
-      ? null
-      : {
-          error: CHANGED,
-          failedAt: 0,
-          ok: false,
-          state: saved.lifecycle_state,
-          steps,
-        };
+    return stopFor(alert, saved, 0, steps);
   } catch (caught) {
     const error = describeDeskError(caught);
     return {
@@ -291,7 +264,6 @@ export async function takeSteps({
   readonly steps: readonly PublishStep[];
 }): Promise<StepFailure | StepSuccess> {
   const path = { alert_id: alert.id };
-  const shown = contentOf(alert);
   let formatProblem: string | null = null;
 
   onStep(0);
@@ -312,14 +284,9 @@ export async function takeSteps({
       }
       const call = step === "submit" ? capSubmitAlert : capApproveAlert;
       const saved = await call({ body: { note: stepNote }, path }).unwrap();
-      if (index + 1 < steps.length && contentOf(saved) !== shown) {
-        return {
-          error: CHANGED,
-          failedAt: index + 1,
-          ok: false,
-          state: saved.lifecycle_state,
-          steps,
-        };
+      if (index + 1 < steps.length) {
+        const changed = stopFor(alert, saved, index + 1, steps);
+        if (changed) return changed;
       }
     } catch (caught) {
       const state = await readState(alert.id);

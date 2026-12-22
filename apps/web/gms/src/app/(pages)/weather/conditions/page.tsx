@@ -36,7 +36,7 @@ export default async function ConditionsPage() {
         <UnavailableNotice
           product={
             current
-              ? "No observation has been reported yet, so current conditions"
+              ? "No observation from the last 7 days has been reported, so current conditions"
               : "Current conditions"
           }
         />

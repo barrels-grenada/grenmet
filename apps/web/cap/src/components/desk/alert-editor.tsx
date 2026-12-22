@@ -316,8 +316,9 @@ export function AlertEditor(props: AlertEditorProps) {
   const { fields } = form;
   const eventTerm = eventTermFor(props.eventTerms, fields.event);
   const hasLevel =
-    form.product !== null &&
-    (!needsColour(catalogue, form.product) || form.colour !== null);
+    form.product === null
+      ? Boolean(form.importedLevel)
+      : !needsColour(catalogue, form.product) || form.colour !== null;
   const linked = readSourceBulletinLink(form.sourceParameters);
   const backHref = (editing ? `/desk/alerts/${editing.id}` : "/desk") as Route;
   const resetsReview =

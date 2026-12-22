@@ -2,7 +2,7 @@
 
 **Status:** Not enabled anywhere. The image definition, the config and the deploy switch are in the repository and passed a local drill on 21 Dec 2026 (4.8 s to restore an 83 MB database on a laptop, 9 to 11 s when it was busy; **not** the staging recovery time). The image is not published and Cloudflare R2 has not been tried. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-22  
 
 Continuous write-ahead log (WAL) archiving plus weekly base backups of the core
 PostgreSQL 18 database, so it can be restored to any second inside the retention
@@ -12,13 +12,14 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 
 ## Owner steps, in order
 
-1. **Review and publish the image** ([step 0](#step-0-image)), run the drill on it, then merge the pull request that puts its digest in [`recovery-image.txt`](../../scripts/production/recovery-image.txt). Recovery cannot be switched on before that.
-2. **Create the R2 buckets, locks and tokens** ([Cloudflare details](#cloudflare-details), points 1 to 3; [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens)).
-3. **Make one PGP key pair per environment**, offline ([Cloudflare details](#cloudflare-details), point 5). Engineering gets only the public keys.
-4. **Check that the deploy passes the values**: `deploy.yml` names `PITR_ENABLED` ([the switch](#the-switch)).
-5. **Enter the values** from steps 2 and 3 on the [`staging` environment](https://github.com/barrels-grenada/grenmet/settings/environments), then with engineering [switch it on in staging](#enable-staging-first), which takes the first base backup, and run the [staging drill](#restore-to-a-timestamp-staging-test-procedure).
-6. **Move production to PostgreSQL 18** ([upgrade plan](postgres-18-upgrade.md)). Production runs 17 (checked 21 Dec 2026) and this image is 18 only.
-7. **Approve production** once [preconditions](#preconditions-for-enabling-production) 1, 2, 3, 5 and 6 are true; 4 and 7 follow right after it is switched on. In short: the staging drill has passed with its time recorded, and the alert and the disk check are live.
+1. **Switch recovery off in writing**: set the variable `PITR_ENABLED` to `false` on both the `staging` and the `production` [environment](https://github.com/barrels-grenada/grenmet/settings/environments). Unset is off too, but an unset name takes the value of the repository or the organisation if there is one, and a written `false` does not. So do this before the first image is approved.
+2. **Review and publish the image** ([step 0](#step-0-image)) once [what it waits for](#what-the-image-waits-for) is there, run the drill on it, then merge the pull request that puts its digest in [`recovery-image.txt`](../../scripts/production/recovery-image.txt). Recovery cannot be switched on before that.
+3. **Create the R2 buckets, locks and tokens** ([Cloudflare details](#cloudflare-details), points 1 to 3; [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens)).
+4. **Make one PGP key pair per environment**, offline ([Cloudflare details](#cloudflare-details), point 5). Engineering gets only the public keys.
+5. **Check that the deploy passes the values**: `deploy.yml` names `PITR_ENABLED` ([the switch](#the-switch)).
+6. **Enter the values** from steps 3 and 4 on the [`staging` environment](https://github.com/barrels-grenada/grenmet/settings/environments), then with engineering [switch it on in staging](#enable-staging-first), which takes the first base backup, and run the [staging drill](#restore-to-a-timestamp-staging-test-procedure).
+7. **Move production to PostgreSQL 18** ([upgrade plan](postgres-18-upgrade.md)). Production runs 17 (checked 21 Dec 2026) and this image is 18 only.
+8. **Approve production** once [preconditions](#preconditions-for-enabling-production) 1, 2, 3, 5 and 6 are true; 4 and 7 follow right after it is switched on. In short: the staging drill has passed with its time recorded, and the alert and the disk check are live.
 
 ## Decisions
 
@@ -45,11 +46,30 @@ the PostgreSQL 18 image staging already runs, pinned by the same digest:
 - **CA certificates.** The PostgreSQL image has none, so WAL-G cannot verify R2 and hangs
   without an error ([wal-g#2550](https://github.com/wal-g/wal-g/issues/2550)).
 - **Debian security fixes**, with PostgreSQL's own packages held at 18.7.
+- **[`gosu.sh`](../../infra/postgres/pitr/gosu.sh)** in place of the base image's `gosu`, which its
+  start script uses once to go from root to the `postgres` user. Ours calls `setpriv`, which gets
+  Debian's fixes. The build stops if a new base calls `gosu` in another way.
 - **The three scripts below**, at `/opt/grenmet/pitr/`. They are not mounted from the server: a
   copy that is empty or cut short, as a full disk leaves it, would tell PostgreSQL that a segment
   is stored when it is not. A change to a script needs a new image.
 
-To publish it, from a checkout of the merged commit:
+### What the image waits for
+
+Publish it only when both are true, because the image scan has to be green to approve it:
+
+- **A full WAL-G release built with Go 1.27.5 or newer and `golang.org/x/net` 0.64.0 or newer.** None
+  exists on 22 December 2026: v3.0.10 has Go 1.27.4 and 0.62.0, the pre-release v3.0.11 has Go
+  1.27.4 and 0.63.0, and WAL-G's main branch has Go 1.27.5 and 0.65.0. The
+  [releases page](https://github.com/wal-g/wal-g/releases) and `go.mod` at the release's tag tell.
+  Then change the version, the checksum and the version check in the Dockerfile and the tag in
+  the commands below, and run the [local drill](#local-drill).
+- **The scan itself is on `dev`**: the workflow `recovery-image-scan.yml`. It builds and scans the
+  image on a pull request that changes it, scans the published one on the pull request that approves
+  it, and then every day.
+
+### Publish it
+
+From a checkout of the merged commit:
 
 1. Create a [classic token](https://github.com/settings/tokens/new?scopes=write:packages&description=grenmet-postgres-walg) with `write:packages`, then `docker login ghcr.io -u <your GitHub login>` and paste it when asked. Give the token a 7-day expiry: it can publish every package you can.
 2. Build and push:
@@ -165,14 +185,22 @@ Rules:
   the organisation, where the other environment and other workflows would get them too.
 - **When both environments have them**, move their names from `pending` to `shared` in
   [`environment-settings.json`](../../scripts/ci/environment-settings.json), so the drift check
-  reports one that disappears.
+  reports one that disappears. The names are there once `deploy.yml` passes the values.
 - **Every time recovery is switched on again, raise `PITR_WALG_GENERATION` and take a base
   backup.** What was written in between is stored nowhere. A restore from an older base backup
   would stop at that gap, and the health check reports it as "WAL is missing".
+- **Before a rollback with recovery on, look at that release's `recovery-image.txt`**
+  (`git show <release tag>:scripts/production/recovery-image.txt`). A rollback brings back that
+  release's file, and with it the image approved then; the switch and the other values stay
+  today's. When no image was approved yet, or it was built on another base than today's
+  `CORE_POSTGRES_IMAGE`, the rollback stops before it touches a running service. Then either set
+  `CORE_POSTGRES_IMAGE` back to that image's base, or set `PITR_ENABLED` to `false` and switch on
+  again later, with a new generation.
 - **Rolling back to a release from before the switch existed turns recovery off.** Treat it
   like switching off.
 - **The database does not start with recovery on:** set `PITR_ENABLED` to `false` and deploy.
-  An automatic rollback reads the same variables, so it does not help.
+  An automatic rollback brings back the previous release's image but reads the same variables, so
+  it helps only when the new image was the cause.
 - **Switch recovery off before a PostgreSQL major upgrade.** The
   [upgrade script](../../scripts/production/postgres-major-upgrade.sh) starts the database
   without the overlay, so it refuses to run while recovery is on.

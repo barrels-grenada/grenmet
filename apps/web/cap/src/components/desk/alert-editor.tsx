@@ -224,6 +224,15 @@ function EditorNotices({
   );
 }
 
+/** Why the picker shows no choice for an imported draft with Advisory. */
+function KeptLevelNote({ form }: { form: AlertFormState }) {
+  return form.product === null && form.importedLevel ? (
+    <p className="text-body-sm text-muted-foreground" role="status">
+      Imported with Advisory. It keeps that unless you choose another product.
+    </p>
+  ) : null;
+}
+
 function DrillNotice({ status }: { status: AlertFields["status"] }) {
   return (
     <>
@@ -495,6 +504,7 @@ export function AlertEditor(props: AlertEditorProps) {
               onChange={changeLevel}
               product={form.product}
             />
+            <KeptLevelNote form={form} />
             <SectorCheckboxes
               onChange={(sectors: SectorKey[]) =>
                 setForm((prev) => ({ ...prev, sectors }))

@@ -107,9 +107,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      apps need the header sent from the Worker (a Worker secret and a header in
      `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
      change and a new release, so it moves the date.
-   - In the same pass, check which address the API records (the release must carry
-     `addressHeaders` in `packages/auth`, #4265). Both staging Workers need their SSO secret and
-     `TRUSTED_WEB_SECRET` first (`pnpm exec wrangler secret list --env staging` prints names only).
+   - In the same pass, check which address the API records. Both staging Workers must be
+     running a build that contains this change (`addressHeaders` in `packages/auth`, #4265),
+     or the check proves nothing. They also need their SSO secret and `TRUSTED_WEB_SECRET` first (`pnpm exec wrangler secret list --env staging` prints names only).
      A phone is enough:
      1. Stay on one connection (do not move between Wi-Fi and mobile data). Open
         `https://barrels.gd/cdn-cgi/trace` and note the `ip=` line: that is your address.

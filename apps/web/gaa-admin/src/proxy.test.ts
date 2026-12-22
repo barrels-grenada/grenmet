@@ -134,6 +134,25 @@ describe("address headers on the rewrites to FastAPI", () => {
     expect(headers.get("x-middleware-request-x-real-ip")).toBe("198.51.100.9");
   });
 
+  it.each(paths)("drops both headers without Cloudflare's: %s", (path) => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const { headers } = proxy(
+      new NextRequest(`https://admin.test${path}`, {
+        headers: {
+          cookie: "test-session=abc",
+          "x-forwarded-for": "203.0.113.7",
+          "x-real-ip": "203.0.113.7",
+        },
+      })
+    );
+    vi.unstubAllGlobals();
+
+    const kept = headers.get("x-middleware-override-headers")?.split(",");
+    expect(kept).toContain("cookie");
+    expect(kept).not.toContain("x-forwarded-for");
+    expect(kept).not.toContain("x-real-ip");
+  });
+
   it.each(paths)(
     "leaves the headers to our own proxy elsewhere: %s",
     (path) => {

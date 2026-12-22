@@ -13,6 +13,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.database import async_session_factory
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 STEP = timedelta(seconds=30)
 
@@ -94,7 +95,10 @@ async def test_accepting_a_code_records_its_step(db_async: AsyncSession) -> None
     assert await totp.accept_code(db_async, user, code) is True
     assert user.totp_last_step == pyotp.TOTP(secret).timecode(now)
     assert await totp.accept_code(db_async, user, code) is False
-    assert await totp.accept_code(db_async, user, "000000") is False
+    assert (
+        await totp.accept_code(db_async, user, wrong_authenticator_code(secret))
+        is False
+    )
 
 
 async def test_a_new_authenticator_starts_with_no_used_step(

@@ -111,11 +111,12 @@ which a GMS lead does. The platform runtime runs the script of check 5 and does 
 
 Log each check as pass or fail with the date. A fail needs a reason in the log.
 
-1. **Switch still off** (this check ends at the flip, section 5, step 4). The hourly register shows the yellow "Sending is switched off"
-   banner. If it does not, reload once and read `sends_enabled` in
-   `GET /api/v1/eregister/stations/78958/settings`: the page also says "on" when it could
-   not read the setting. If it is `true`, **a switch holder turns sending off at once**,
-   without waiting for anyone, and reads `sends_enabled: false`. Then tell the platform
+1. **Switch still off** (this check ends at the flip, section 5, step 4). Reload the hourly
+   register: an open page does not notice a change. It shows the yellow "Sending is switched
+   off" banner. If it does not, read `sends_enabled` in
+   `GET /api/v1/eregister/stations/78958/settings`: a missing banner proves nothing. If
+   `sends_enabled` is `true`, or cannot be read, **a switch holder turns sending off at
+   once**, without waiting for anyone, and reads `sends_enabled: false`. Then tell the platform
    runtime and the GMS lead, because an approval may have queued a send. Check
    `GET /observations/{id}/sends` for the day's hours and follow section 7 if anything went
    out.
@@ -158,6 +159,8 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
       reason, including an hour that neither record holds; explain every line (data entry,
       or an eRegister fault). Status 2 is a problem with a file or the dates: fix and rerun,
       do not skip the day.
+      Whatever the status, also read the lines marked "not counted": a rule let that value
+      pass and names itself there. Raise any that looks wrong with the GMS lead.
 6. **Platform health.** The platform runtime confirms the API answers, the worker is
    running and the flag sweep `eregister-observation-alerts` fired for any missing hour.
 
@@ -217,8 +220,8 @@ daily checks 1 to 3 go on.
 4. **Flip.** A switch holder, on the GMS lead's word, after the hour before the agreed one is
    approved and before the agreed hour itself: **Turn sending on** on the Sending card in GMS
    Admin. Then read `sends_enabled: true` in `GET /api/v1/eregister/stations/78958/settings`.
-   The card alone is not proof: it also says "on" when it could not read the setting. The
-   GMS lead then tells the observer on duty and the reviewer that sending is on.
+   The setting is the proof, not the card. The GMS lead then tells the observer on duty and
+   the reviewer that sending is on.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
    WMO would get a duplicate. Nothing in eRegister stops this yet (section 9, item 6). So after
    the flip, for any earlier hour: never press publish, email or Recover, and do not key,
@@ -237,7 +240,7 @@ daily checks 1 to 3 go on.
 | Step | Who | Call |
 | --- | --- | --- |
 | Off, before 20:00 on Sunday 3 January | Switch holder, asked by the platform runtime | GMS Admin, hourly register, Sending card: **Turn sending off** |
-| Read | Anyone with register access | `GET /api/v1/eregister/stations/78958/settings` (`sends_enabled`). The banner on the same page proves "off"; no banner does not prove "on" |
+| Read | Anyone with register access | `GET /api/v1/eregister/stations/78958/settings` (`sends_enabled`). The banner on the page, just reloaded, proves "off"; no banner does not prove "on" |
 | On, at cutover | Switch holder, on the GMS lead's word after the owner's go | Same card: **Turn sending on** |
 | Off again, if found on during the run | Switch holder, at once, without waiting for anyone | Same card: **Turn sending off** |
 | Off again, rollback | Switch holder, on the GMS lead's word, at any hour | Same card: **Turn sending off** |
@@ -361,7 +364,7 @@ Checked against `dev` on 22 December 2026.
 | 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
 | 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 14 days |
 | 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | **Open (#3041).** To be closed before sending goes on. Until then section 5, steps 3 and 5 are the only guard |
-| 7 | The hourly register says "sending is on" when it could not read the switch | **Open (#3041).** Check 1 says how to tell |
+| 7 | The hourly register says "sending is on" when it could not read the switch | Closed in the code (#3041): the page and the card say that the switch could not be read, and it can then be turned off but not on. Check 1 and the flip still read the setting itself |
 
 ## 10. Items outside the code
 

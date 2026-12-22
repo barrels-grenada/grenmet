@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_consent, app_service, cms_access, terms
+from src.auth import app_consent, app_service, cms_access, shown_names, terms
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
@@ -376,6 +376,7 @@ async def get_app_identity(*, app: AppDep, user: AppMember) -> AppIdentityPublic
         email=user.email,
         is_superuser=user.is_superuser and not app_consent.applies(app),
         permission_keys=cms_access.permission_keys(user) if app.key == "cms" else [],
+        shown_name=shown_names.name_of(user),
     )
 
 

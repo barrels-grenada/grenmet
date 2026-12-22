@@ -24,6 +24,7 @@ from src.auth.utils import get_password_hash_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 CONFIRM = "/api/v1/auth/users/me/confirm"
 CODE = "/api/v1/auth/users/me/confirm/code"
@@ -177,7 +178,7 @@ async def test_two_step_needs_a_current_authenticator_code(async_client, db_asyn
         CONFIRM, json={"password": PASSWORD}, headers=headers
     )
     assert no_code.status_code == 400
-    wrong = "000000" if _totp(user) != "000000" else "111111"
+    wrong = wrong_authenticator_code(user.totp_secret)
     bad_code = await async_client.post(
         CONFIRM, json={"password": PASSWORD, "code": wrong}, headers=headers
     )
@@ -253,7 +254,7 @@ async def test_code_only_with_two_step_needs_both_and_a_wrong_factor_keeps_the_e
         CONFIRM, json={"email_code": sent[0]}, headers=headers
     )
     assert only_email.status_code == 400
-    wrong = "000000" if _totp(user) != "000000" else "111111"
+    wrong = wrong_authenticator_code(user.totp_secret)
     wrong_factor = await async_client.post(
         CONFIRM, json={"email_code": sent[0], "code": wrong}, headers=headers
     )
@@ -371,9 +372,10 @@ async def test_a_wrong_authenticator_code_is_audited_as_identity_confirm_failed(
 ):
     user = await _with_two_step(db_async)
     _, headers = await _old_session(db_async, user)
+    wrong = wrong_authenticator_code(user.totp_secret)
 
     response = await async_client.post(
-        CONFIRM, json={"password": PASSWORD, "code": "000000"}, headers=headers
+        CONFIRM, json={"password": PASSWORD, "code": wrong}, headers=headers
     )
     assert response.status_code == 400
     assert "identity_conf_failed" in await _audit_actions(db_async, user)

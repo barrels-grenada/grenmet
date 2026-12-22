@@ -113361,6 +113361,18 @@
             },
             "type": "array",
             "title": "Permission Keys"
+          },
+          "shown_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown Name",
+            "description": "The name to show beside this person's work, or null when there is none to show. Never show the username or email address instead."
           }
         },
         "type": "object",

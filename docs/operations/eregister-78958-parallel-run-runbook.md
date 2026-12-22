@@ -34,9 +34,8 @@ GMS lead gives the word, **in writing**, with the first hour in UTC and in Grena
 logged. For the email it is: **"Stop the email from hour X."** Without that word in writing, everything
 goes on.
 
-**The public weather pages do show eRegister.** Each hour appears there as soon as it is saved, also
-as a draft, marked provisional until it is approved. The sending switch does not change that. So
-observers enter only real values, and correct a wrong one at once.
+**The public weather pages use the readings in eRegister,** whether sending is on or off. So observers
+enter only real values, and correct a wrong one at once.
 
 **After the last hour, observers go on with all of it,** every hour, until that word comes. The two
 weeks are what is judged; the change itself gets a plan of its own, which is not written yet.
@@ -124,7 +123,7 @@ owner. The issue is public, so it says only "prerequisites ticked", never the st
    Staging has no wis2box storage and no recipients, on purpose, so the rehearsal proves
    recording and the refusals only, never a real send.
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
-   know that approval sends nothing to WMO, and that the public pages show each saved hour.
+   know that approval sends nothing to WMO, and that the public weather pages use their readings.
 
 The switch is a database setting, not an environment value: it changes with no deploy,
 and a restart does not reset it. A restore of the register's database can: do check 1 (section 3)
@@ -384,9 +383,8 @@ If eRegister sent an hour by mistake:
    the cause in the issue.
 3. If its values were wrong, correct them in eRegister only after sending is off. That is
    then recorded only: **the GMS lead has the correction sent by the present routes.** The same
-   holds for any wrong report during the run: a correction in eRegister changes the public weather
-   pages but does not reach WMO, so the paper register, the Excel sheet and the report that was sent
-   are corrected too.
+   holds for any wrong report during the run: a correction in eRegister does not reach WMO, so the
+   paper register, the Excel sheet and the report that was sent are corrected too.
 
 **After cutover.** *Earlier draft, see the note at the start of section 5: nobody follows these steps
 before the plan for the change replaces them.*
@@ -471,8 +469,8 @@ contact them.
 >   seconds, and look for the yellow note "Sending is switched off".
 > - Is it there? Great: fill in the hour and press "Save and approve". A draft doesn't count. Not
 >   there? Save a draft, please don't approve it, and call your GMS lead.
-> - eRegister sends nothing to WMO for now, but our public weather pages show each hour as soon as
->   you save it, even a draft. So please enter only real values, and correct a mistake right away.
+> - eRegister sends nothing to WMO for now, but our public weather pages use your readings. So
+>   please enter only real values, and correct a mistake right away.
 > - Please never press the send buttons or "Recover". Approving is all it needs.
 > - Missed an hour? No stress. Put it in as soon as you can and let your GMS lead know.
 >

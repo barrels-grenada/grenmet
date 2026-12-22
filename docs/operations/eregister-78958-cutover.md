@@ -22,8 +22,8 @@ The new **eRegister** in GMS Admin becomes the third record. The owner has decid
 How the three records work together (Barrels project lead, 22 Dec 2026):
 
 - During the run the paper register, the Excel sheet and the present routes carry on exactly as today.
-  eRegister is the only addition and sends nothing to WMO (#4228). The public weather pages show each
-  of its hours as soon as it is saved, also as a draft, marked provisional.
+  eRegister is the only addition and sends nothing to WMO (#4228). The public weather pages use its
+  readings.
 - eRegister is compared with the Excel sheet for every UTC day, when the sheet for that day is
   complete, because that one can be saved as a file. The paper register settles any difference.
 - The change from the present routes to eRegister gets a plan of its own, agreed with everybody it
@@ -235,7 +235,7 @@ flag with no subject. The worker picks it up within 30 seconds. Switch off with
 | Cross-check          | `GET /eregister/awc-crosscheck`; job `crosscheck_awc_metars`                                              |
 | Comparison           | `GET /eregister/export`, then `scripts/compare_parallel_run.py` (#4227)                                   |
 | Alert                | flag `eregister-observation-alerts`; `/feature-flags/admin`                                               |
-| Public               | `GET /eregister/public/current`, `/public/month-summary` (each hour as soon as it is saved, also a draft; marked provisional until accepted; rejected and replaced rows never) |
+| Public               | `GET /eregister/public/current`, `/public/month-summary` (rejected and replaced rows are never shown) |
 
 ## 6. Rollback
 

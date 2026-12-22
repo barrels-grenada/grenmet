@@ -57,9 +57,8 @@ This guide names no person and no contact: your GMS lead gives you those.
 
 - **Save draft** keeps what you typed without approving it. A draft is not counted as the
   hour being recorded.
-- **The public weather pages show each hour as soon as you save it, also a draft,** marked
-  provisional until it is approved. So enter only real values, never a trial, and correct a wrong
-  one at once.
+- **eRegister sends nothing to WMO during the run, but the public weather pages use your readings.** So
+  enter only real values, never a trial, and correct a wrong one at once.
 - **Save and approve** checks, saves and approves in one step. If there are
   notes it asks you to confirm them first. When it says **Approved** the hour is
   recorded.
@@ -91,9 +90,8 @@ This guide names no person and no contact: your GMS lead gives you those.
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
   carries a correction label.
-- **During the run a correction here changes the public weather pages, but it does not reach WMO.** If
-  the same mistake is in the paper register, the Excel sheet or the report you sent, correct it
-  there too, the way you do today.
+- **During the run a correction here does not reach WMO.** If the same mistake is in the paper
+  register, the Excel sheet or the report you sent, correct it there too, the way you do today.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, the original stays listed.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)

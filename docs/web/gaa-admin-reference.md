@@ -34,6 +34,7 @@ Uses `@barrelsgd/auth/server` directly; sign-in goes through auth.barrels.gd.
 - API proxy: `src/app/api/[...path]/route.ts` + `src/proxy.ts`
   - The proxy (`src/lib/api-proxy-target.ts`) accepts only plain path segments. The one exception is `:` in the baseline policy key segment of `/api/v1/hr/setup/policies/{key}` (keys like `hr:gms:LEAVE`); a colon anywhere else is refused.
   - The proxy forwards only an allow-list of request headers (accept, accept-language, content-type, conditional and range headers, x-request-id) plus the bearer token (`x-barrels-organisation` is forwarded only for `/api/v1/aviationmet/` paths, `ORGANISATION_HEADER_PATHS`; FastAPI re-checks membership on every call); add a header to `FORWARDED_REQUEST_HEADERS` if a module needs one. Writes (not GET, HEAD, OPTIONS) must carry an `Origin` equal to this host (`src/lib/request-guards.ts`), else 403.
+  - The proxy reads at most 26 MB of request body (`MAX_REQUEST_BYTES`: the API's 25 MB HR document limit plus multipart framing) and answers 413 above it, and a response with no `Cache-Control` of its own gets `private, no-store`.
 - Logout routes: `src/app/auth/logout/route.ts`, `src/app/auth/logout-all/route.ts`
 - Auth-related env vars: `AUTH_APP_URL`, `AUTH_API_URL`, `AUTH_API_V1_STR`, `ADMIN_SESSION_COOKIE_NAME`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `NEXT_PUBLIC_API_URL`, `RESEND_API_KEY`. Sign-in is single sign-on through auth.barrels.gd (`/signin` → `/auth/start` → `/auth/callback`, ADR-0017)
 

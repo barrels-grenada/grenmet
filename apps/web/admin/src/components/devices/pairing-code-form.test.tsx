@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({ createPairingCodeAction: vi.fn() }));
+
+vi.mock("@/app/(console)/devices/actions", () => actions);
+vi.mock("@/app/(console)/step-up-actions", () => ({
+  redeemPasskeyStepUpAction: vi.fn(),
+  startPasskeyStepUpAction: vi.fn(),
+  verifyStepUpAction: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
+
+const { PairingCodeForm } = await import("./pairing-code-form");
+
+const CODE = "bpc_test-pairing-code-01";
+const MADE = {
+  status: "created",
+  code: CODE,
+  expiresInMs: 3_600_000,
+  expiresText: "15:00",
+  label: "Terminal 1",
+};
+const writeText = vi.fn();
+
+async function submit() {
+  fireEvent.change(screen.getByLabelText("What the device is"), {
+    target: { value: "Terminal 1" },
+  });
+  const form = screen
+    .getByRole("button", { name: "Make pairing code" })
+    .closest("form") as HTMLFormElement;
+  await act(() => {
+    fireEvent.submit(form);
+    return Promise.resolve();
+  });
+}
+
+const shown = () => document.body.innerHTML.includes(CODE);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  actions.createPairingCodeAction.mockResolvedValue(MADE);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("PairingCodeForm", () => {
+  it("shows the code once, copies it and removes it when closed", async () => {
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    expect(screen.getByText(CODE)).toBeInTheDocument();
+    expect(screen.getByRole("region")).toHaveFocus();
+    expect(screen.getByRole("region")).toHaveTextContent("until 15:00");
+    expect(window.location.href).not.toContain(CODE);
+
+    await act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+      return Promise.resolve();
+    });
+    expect(writeText).toHaveBeenCalledWith(CODE);
+    expect(screen.getByRole("status")).toHaveTextContent("on your clipboard");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Done, hide the code" })
+    );
+    expect(shown()).toBe(false);
+    expect(screen.getByLabelText("What the device is")).toHaveFocus();
+  });
+
+  it("says when the code could not be copied", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    await act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+      return Promise.resolve();
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("could not be copied");
+  });
+
+  it("removes an expired code and says so", async () => {
+    vi.useFakeTimers();
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    expect(shown()).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(3_600_000);
+    });
+    expect(shown()).toBe(false);
+    expect(screen.getByRole("alert")).toHaveTextContent("has expired");
+  });
+
+  it("sends one request for a double click", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    actions.createPairingCodeAction.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<PairingCodeForm organisationId="org_1" />);
+    const form = screen
+      .getByRole("button", { name: "Make pairing code" })
+      .closest("form") as HTMLFormElement;
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(actions.createPairingCodeAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Making code…" })).toBeDisabled();
+    await act(() => {
+      finish(MADE);
+      return Promise.resolve();
+    });
+    expect(shown()).toBe(true);
+  });
+
+  it.each([
+    [{ status: "refused", message: "No code was made." }, "No code was made."],
+    [{ status: "step-up" }, "Confirm it's you"],
+  ])("handles %o", async (result, words) => {
+    actions.createPairingCodeAction.mockResolvedValue(result);
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
+  it("says when the server does not answer", async () => {
+    actions.createPairingCodeAction.mockRejectedValue(new Error("offline"));
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    expect(screen.getByRole("alert")).toHaveTextContent("No answer");
+  });
+});

@@ -32,6 +32,16 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   (`lib/printix-form.ts` for validation and notice codes). Guide:
   `docs/operations/printix-onboarding.md`.
 - **Bookings listings (ADR-0066).** `/bookings/listings` (queues Waiting, Approved, Flagged, All; paginated) lists `GET /bookings/admin/listing-reviews`; each row says whether the business is on the home page now and, if not, why (`on_home_page`, `not_shown_reasons`). Approve and Withdraw are confirmed server actions (`bookings/listings/actions.ts`) that proxy `/bookings/admin/businesses/{id}/listing/*`; 409 and 403 show written notices. Needs `bookings.listing.approve`.
+- **Devices (#1314).** `/devices` lists one organisation's on-site push agents
+  (`?organisation=`), with state and last contact in words (Grenada time; more than 15
+  minutes without a heartbeat is "Lost contact"). The page and menu entry need
+  `organisations.push_agents.read`; pairing and revoking need `.pair` and `.revoke`
+  plus a step-up. No console role carries these keys yet, so only superusers see it,
+  and the organisation picker also needs `organisations.platform.read`. A pairing code
+  is the return value of `createPairingCodeAction` and lives only in
+  `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
+  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
+  has no purpose field: the label says what the device is.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy

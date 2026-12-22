@@ -15,6 +15,7 @@ This file holds the rules in short form. How each console section works (organis
 - **API keys:** There is deliberately no create or rotate here: those are organisation-admin (org zone) actions because the one-time secret belongs to that admin. This app never has a key secret.
 - **Payments:** `proposePayoutAction` keeps the payout in a 15-minute server-only cookie (`lib/payout-draft.ts`; amounts and references never go in the address, #2368), `?payout=review` shows the confirmation, and only `recordPayoutAction` (POST) writes; a step-up refusal returns to `#payout-step-up`. A banner states the Stripe adapter is test mode only with no live card rail; do not remove it before the ADR-0027 gate.
 - **Invoicing:** Amounts are typed in dollars and converted to minor units by string parsing; this app never computes a total or tax figure, FastAPI does.
+- **Devices (#1314):** The pairing code is only the action's return value, held in client memory until closed or expired; never in an address, cookie, log or report.
 - **Feature flags:** Always show the warning that other API workers pick changes up within 30 seconds. Needs `feature_flags.manage`.
 - **Superusers (ADR-0059):** 403 means set up or sign in again with the authenticator (not reported); `?notice=` codes are fixed (`superuserNoticeFor`).
 - **Key-aware console (ADR-0070 step 5):** `getStaffGate` admits a superuser, or an active holder of `app.barrels-admin.access` (keys from `GET /auth/staff/me`, only read for non-superusers). Display only: FastAPI re-checks every call. Organisations, moderation and payments are superuser-only until their API routes take a key (follow-up #2442).
@@ -38,9 +39,28 @@ This file holds the rules in short form. How each console section works (organis
 | `/moderation` | Boundary (Moderation) |
 | `/bookings/listings` | Boundary (Bookings listings) |
 | `/invoices`, `/receivables`, `/customers`, `/payments` | Boundary (Invoicing; Payments) |
+| `/devices` | Boundary (Devices) |
 | `/flags`, `/superusers`, `/mailing-lists`, `/access-reviews`, `/audit` | Boundary (Feature flags; Superusers; Mailing lists; Access reviews; Audit log) |
 | `console-access.ts`, staff gate, sidebar | Boundary (Key-aware console); Auth |
 | `console-shell.tsx`, `console-nav.tsx`, Overview | API consumption (Shell and Overview) |
 | API calls, status probes | API consumption |
 | Env, tests | Env and tests |
 | Compose, CSP, SSO secret, Workers | Deployment; Cloudflare Workers |
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -47,6 +47,22 @@ function Host({
   );
 }
 
+function AskAgain({ delayed, run }: { delayed: boolean; run: () => void }) {
+  const { ask, prompt } = useStepUpRetry();
+  function retry() {
+    if (delayed) setTimeout(() => ask(run), 0);
+    else ask(run);
+  }
+  return (
+    <>
+      <button onClick={() => ask(retry)} type="button">
+        Save
+      </button>
+      {prompt}
+    </>
+  );
+}
+
 const server = setupServer();
 beforeAll(() => {
   configureApiClient({ baseURL: "http://localhost" });
@@ -61,6 +77,42 @@ afterEach(() => {
 });
 
 describe("useStepUpRetry prompt", () => {
+  it.each([false, true])(
+    "asks for a new code after another refusal and runs once (delayed: %s)",
+    async (delayed) => {
+      const run = vi.fn();
+      const codes: unknown[] = [];
+      server.use(
+        http.post(
+          "http://localhost/api/v1/auth/sessions/me/step-up",
+          async ({ request }) => {
+            codes.push(await request.json());
+            return HttpResponse.json({
+              step_up_verified_at: "2026-12-22T10:00:00Z",
+            });
+          }
+        )
+      );
+      render(<AskAgain delayed={delayed} run={run} />);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      const first = screen.getByLabelText("Authenticator code");
+      fireEvent.change(first, { target: { value: "123456" } });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+      await waitFor(() =>
+        expect(screen.getByLabelText("Authenticator code")).toHaveValue("")
+      );
+      expect(run).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "654321" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(run).toHaveBeenCalledOnce());
+      expect(codes).toEqual([{ code: "123456" }, { code: "654321" }]);
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    }
+  );
+
   it("asks the passkey for the access action, never the pay one", async () => {
     vi.mocked(startPasskeyStepUpAction).mockResolvedValue({
       outcome: "unavailable",

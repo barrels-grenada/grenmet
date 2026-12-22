@@ -10,7 +10,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import {
@@ -18,6 +18,9 @@ import {
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
+
+const CHANGED_ELSEWHERE_MESSAGE =
+  "CMS access changed elsewhere. Your change was cancelled.";
 
 export function CmsAccessControl({
   user,
@@ -29,22 +32,28 @@ export function CmsAccessControl({
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
   const actor = useSessionUser();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const stepUp = useStepUpRetry(section);
+  const stored = open ? (user.cms_access ?? "none") : null;
+  const session = useRef({ stored });
   const [cmsAccess, setCmsAccess] = useState<
     NonNullable<UserPublic["cms_access"]>
   >(user.cms_access ?? "none");
   const [cmsError, setCmsError] = useState<string | null>(null);
-  useEffect(() => {
-    if (open) {
-      setCmsAccess(user.cms_access ?? "none");
-      setCmsError(null);
-    }
-  }, [open, user.cms_access]);
+  useLayoutEffect(() => {
+    if (session.current.stored === stored) return;
+    session.current = { stored };
+    stepUp.cancel();
+    if (!stored) return;
+    setCmsAccess(stored);
+    setCmsError(stepUp.waiting ? CHANGED_ELSEWHERE_MESSAGE : null);
+  }, [stored, stepUp.cancel, stepUp.waiting]);
 
   // Locked while it saves or waits for its code: what is shown is what is sent.
   const locked = updateUserMutation.isPending || stepUp.waiting;
 
   async function saveCmsAccess(afterStepUp = false) {
+    const started = session.current;
     setCmsError(null);
     try {
       await updateUserMutation.mutateAsync({
@@ -62,6 +71,10 @@ export function CmsAccessControl({
       toast.success("CMS access updated. The user must sign in to CMS again.");
     } catch (error) {
       if (isStepUpRequired(error)) {
+        if (session.current !== started) {
+          if (session.current.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+          return;
+        }
         if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => saveCmsAccess(true));
         return;
@@ -74,7 +87,12 @@ export function CmsAccessControl({
   return (
     <>
       {actor?.is_superuser ? (
-        <section aria-label="CMS access" className="flex flex-col gap-3">
+        <section
+          aria-label="CMS access"
+          className="flex flex-col gap-3"
+          ref={section}
+          tabIndex={-1}
+        >
           {user.is_superuser ? (
             <p>System administrators have full CMS access.</p>
           ) : (

@@ -98,16 +98,21 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function renderDialog(roles: RolePublic[] = ROLES) {
+function renderDialog(roles: RolePublic[] = ROLES, user = USER) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const view = render(
+  const tree = (person: UserPublic) => (
     <QueryClientProvider client={queryClient}>
-      <ManageUserDialog open={true} roles={roles} user={USER} />
+      <ManageUserDialog open roles={roles} user={person} />
     </QueryClientProvider>
   );
-  return { ...view, queryClient };
+  const view = render(tree(user));
+  return {
+    ...view,
+    queryClient,
+    showUser: (person: UserPublic) => view.rerender(tree(person)),
+  };
 }
 
 /**
@@ -1418,7 +1423,204 @@ describe("ManageUserDialog — assigning several roles at once", () => {
   });
 });
 
-describe("ManageUserDialog — closing with a code prompt open", () => {
+function holdResponse() {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return { held, answer };
+}
+
+function needsCode() {
+  return HttpResponse.json(
+    { detail: "Step-up required", code: "step_up_required" },
+    { status: 403 }
+  );
+}
+
+function verifyCode() {
+  fireEvent.change(screen.getByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+}
+
+describe("ManageUserDialog — changes waiting for a code", () => {
+  it.each(["cancel", "success", "failure"])(
+    "locks the role choices until %s and keeps focus in Roles",
+    async (outcome) => {
+      const posts: unknown[] = [];
+      server.use(
+        recordWith({}),
+        http.post(
+          `${BASE}/api/v1/auth/role-assignments`,
+          async ({ request }) => {
+            posts.push(await request.json());
+            if (posts.length === 1) return needsCode();
+            return outcome === "failure"
+              ? HttpResponse.json({ detail: "Refused" }, { status: 400 })
+              : HttpResponse.json({ id: "a-1" }, { status: 201 });
+          }
+        ),
+        http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+          HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
+        )
+      );
+      renderDialog();
+      await screen.findByRole("button", { name: "Save employment" });
+      const scope = screen.getByLabelText("Assignment scope");
+      fireEvent.change(scope, { target: { value: "DEPARTMENT" } });
+      const department = screen.getByLabelText("Assignment department");
+      fireEvent.change(department, { target: { value: "dept_met" } });
+      const expiry = screen.getByLabelText("Access expiry");
+      fireEvent.change(expiry, { target: { value: "2027-01-01T12:00" } });
+      const role = screen.getByRole("checkbox", { name: "staff" });
+      fireEvent.click(role);
+      const assign = screen.getByRole("button", { name: "Assign" });
+      const deactivate = screen.getByRole("button", {
+        name: "Deactivate account",
+      });
+      assign.focus();
+      fireEvent.click(assign);
+
+      const code = await screen.findByLabelText("Authenticator code");
+      expect(code).toHaveFocus();
+      expect(role).toBeChecked();
+      expect(scope).toHaveValue("DEPARTMENT");
+      expect(department).toHaveValue("dept_met");
+      expect(expiry).toHaveValue("2027-01-01T12:00");
+      for (const control of [scope, department, expiry, assign, deactivate]) {
+        expect(control).toBeDisabled();
+      }
+      fireEvent.click(role);
+      expect(role).toBeChecked();
+      if (outcome === "cancel") {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Cancel this change" })
+        );
+        expect(posts).toHaveLength(1);
+      } else {
+        verifyCode();
+        await waitFor(() => expect(posts).toHaveLength(2));
+        expect(posts[1]).toEqual(posts[0]);
+      }
+      await waitFor(() => expect(scope).toBeEnabled());
+      expect(department).toBeEnabled();
+      expect(expiry).toBeEnabled();
+      expect(deactivate).toBeEnabled();
+      expect(screen.getByRole("group", { name: "Roles to add" })).toHaveFocus();
+      if (outcome === "success") fireEvent.click(role);
+      expect(assign).toBeEnabled();
+      fireEvent.click(role);
+      expect(role).not.toBeChecked();
+    }
+  );
+
+  it.each(["Revoke staff", "Deactivate account", "Reactivate account"])(
+    "drops a late refusal for %s when Manage shows another person",
+    async (action) => {
+      const started = vi.fn();
+      const { held, answer } = holdResponse();
+      async function refuse() {
+        started();
+        await held;
+        return needsCode();
+      }
+      server.use(
+        http.get(
+          `${BASE}/api/v1/hr/employment/:userId`,
+          () => new HttpResponse(null, { status: 404 })
+        ),
+        http.get(`${BASE}/api/v1/auth/role-assignments`, () =>
+          HttpResponse.json({
+            data: [{ id: "a-1", role_id: "r-staff", scope: "SELF" }],
+            count: 1,
+          })
+        ),
+        http.delete(`${BASE}/api/v1/auth/role-assignments/:id`, refuse),
+        http.patch(`${BASE}/api/v1/auth/users/:id`, refuse)
+      );
+      const { showUser, queryClient } = renderDialog(ROLES, {
+        ...USER,
+        is_active: action !== "Reactivate account",
+      });
+      fireEvent.click(await screen.findByRole("button", { name: action }));
+      await waitFor(() => expect(started).toHaveBeenCalledOnce());
+      showUser({ ...USER, id: "u-2" });
+      answer();
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+      expect(started).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("cancels the CMS change when stored access changes during verification", async () => {
+    const save = vi.fn();
+    const checking = vi.fn();
+    const { held, answer } = holdResponse();
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        save();
+        return needsCode();
+      }),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, async () => {
+        checking();
+        await held;
+        return HttpResponse.json({
+          step_up_verified_at: "2026-12-22T10:00:00Z",
+        });
+      })
+    );
+    const { showUser } = renderDialog();
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await screen.findByLabelText("Authenticator code");
+    verifyCode();
+    await waitFor(() => expect(checking).toHaveBeenCalledOnce());
+    showUser({ ...USER, cms_access: "publisher" });
+    expect(access).toHaveValue("publisher");
+    expect(access).toBeEnabled();
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(
+      screen.getByText(
+        "CMS access changed elsewhere. Your change was cancelled."
+      )
+    ).toHaveAttribute("role", "alert");
+    answer();
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("says so when stored access changes before the CMS request is refused", async () => {
+    const save = vi.fn();
+    const { held, answer } = holdResponse();
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async () => {
+        save();
+        await held;
+        return needsCode();
+      })
+    );
+    const { showUser } = renderDialog();
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    showUser({ ...USER, cms_access: "publisher" });
+    answer();
+    expect(
+      await screen.findByText(
+        "CMS access changed elsewhere. Your change was cancelled."
+      )
+    ).toHaveAttribute("role", "alert");
+    expect(access).toHaveValue("publisher");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("changes nothing when it closes while the code is being checked", async () => {
     let patches = 0;
     let answer: () => void = () => undefined;

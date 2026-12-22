@@ -35,7 +35,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldMinus, UserRoundCog, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { reportError } from "@/lib/report-error";
@@ -178,19 +178,24 @@ function RoleResults({ results }: { results: RoleOutcome[] }) {
  * session is over.
  */
 function useDialogSession(
-  sessionKey: string | null,
+  open: boolean,
+  userId: string,
   reset: () => void,
   end: () => void
 ) {
+  const sessionKey = open ? userId : null;
   const [key, setKey] = useState(sessionKey);
   if (key !== sessionKey) {
     setKey(sessionKey);
     reset();
   }
   const ref = useRef<{ key: string | null }>({ key: null });
-  useEffect(() => {
+  useLayoutEffect(() => {
     ref.current = { key: sessionKey };
-    return end;
+    return () => {
+      ref.current = { key: null };
+      end();
+    };
   }, [sessionKey, end]);
   return ref;
 }
@@ -227,20 +232,33 @@ export function ManageUserDialog({
     onOpenChange?.(next);
   };
 
-  const stepUp = useStepUpRetry();
+  const roleList = useRef<HTMLFieldSetElement>(null);
+  const stepUp = useStepUpRetry(roleList);
 
   // A batch belongs to the session it started in: this user, with the dialog
   // open. Closing the dialog or changing user clears the selection, and a batch
   // that finishes after that must not change the screen. A change still waiting
   // for its code ends too.
   const sessionRef = useDialogSession(
-    open ? user.id : null,
+    open,
+    user.id,
     () => {
       setSelectedRoleIds([]);
       setRoleResults(null);
     },
     stepUp.cancel
   );
+
+  // The person can change while the request or the code check is in flight.
+  function askForSession(
+    session: typeof sessionRef.current,
+    retry: () => void
+  ) {
+    if (session.key !== user.id || session !== sessionRef.current) return;
+    stepUp.ask(() => {
+      if (session === sessionRef.current) retry();
+    });
+  }
 
   const assignmentsQuery = useAuthGetRoleAssignments(
     { query: { user_id: user.id } },
@@ -260,6 +278,12 @@ export function ManageUserDialog({
   const assignMutation = useAuthCreateRoleAssignment();
   const revokeMutation = useAuthDeleteRoleAssignment();
   const updateUserMutation = useAuthUpdateUser();
+  // One change at a time, and what is shown is what is sent.
+  const locked =
+    assigning ||
+    revokeMutation.isPending ||
+    updateUserMutation.isPending ||
+    stepUp.waiting;
   // A retry after the code runs the latest closure, not the one that was refused.
   const addRolesRef = useRef<(afterStepUp?: boolean) => Promise<void>>(
     async () => undefined
@@ -358,7 +382,7 @@ export function ManageUserDialog({
   function askAgain(outcomes: RoleOutcome[], afterStepUp: boolean) {
     if (outcomes.length > 0) setRoleResults(outcomes);
     if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-    else stepUp.ask(retryAddRoles);
+    else askForSession(sessionRef.current, retryAddRoles);
   }
 
   function retryAddRoles() {
@@ -377,6 +401,7 @@ export function ManageUserDialog({
     const batch = selectedRoles;
     if (batch.length === 0) return;
     const session = sessionRef.current;
+    if (session.key !== user.id) return;
     setRoleResults(null);
     setAssigning(true);
     try {
@@ -420,6 +445,7 @@ export function ManageUserDialog({
     roleName: string,
     afterStepUp = false
   ) {
+    const session = sessionRef.current;
     try {
       await revokeMutation.mutateAsync({
         path: { assignment_id: assignmentId },
@@ -428,7 +454,7 @@ export function ManageUserDialog({
       if (isStepUpRequired(error)) {
         if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
         else
-          stepUp.ask(() => {
+          askForSession(session, () => {
             // revoke() reports and toasts its own errors.
             void revoke(assignmentId, roleName, true);
           });
@@ -443,6 +469,7 @@ export function ManageUserDialog({
   }
 
   async function toggleActive(afterStepUp = false) {
+    const session = sessionRef.current;
     try {
       await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -453,7 +480,7 @@ export function ManageUserDialog({
         // A second refusal after a good code is the console-only case (#3453).
         if (afterStepUp) toast.error(REACTIVATE_STEP_UP_MESSAGE);
         else
-          stepUp.ask(() => {
+          askForSession(session, () => {
             // toggleActive() reports and toasts its own errors.
             void toggleActive(true);
           });
@@ -564,7 +591,7 @@ export function ManageUserDialog({
                     <button
                       aria-label={`Revoke ${role?.name ?? "role"}`}
                       className="hover:text-destructive ml-1 rounded-sm"
-                      disabled={revokeMutation.isPending}
+                      disabled={locked}
                       onClick={() =>
                         revoke(assignment.id, role?.name ?? "role")
                       }
@@ -581,6 +608,7 @@ export function ManageUserDialog({
                 Assignment scope
                 <NativeSelect
                   aria-label="Assignment scope"
+                  disabled={locked}
                   id="assignment-scope"
                   onChange={(event) => {
                     const value = event.target.value;
@@ -604,6 +632,7 @@ export function ManageUserDialog({
             {isSuperuser && roleScope === "DEPARTMENT" && (
               <NativeSelect
                 aria-label="Assignment department"
+                disabled={locked}
                 onChange={(event) => {
                   setRoleDepartment(event.target.value);
                   setRoleResults(null);
@@ -622,6 +651,7 @@ export function ManageUserDialog({
               Access expires at (UTC, optional)
               <Input
                 aria-label="Access expiry"
+                disabled={locked}
                 id="assignment-expiry"
                 onChange={(event) => setRoleExpiry(event.target.value)}
                 type="datetime-local"
@@ -633,6 +663,8 @@ export function ManageUserDialog({
             <fieldset
               className="flex flex-col gap-2"
               data-slot="role-checkboxes"
+              ref={roleList}
+              tabIndex={-1}
             >
               <legend className="text-sm font-medium">Roles to add</legend>
               {assignableRoles.length === 0 ? (
@@ -644,7 +676,7 @@ export function ManageUserDialog({
                 <label className="flex items-center gap-2 text-sm" key={r.id}>
                   <Checkbox
                     checked={selectedRoleIds.includes(r.id)}
-                    disabled={assigning}
+                    disabled={locked}
                     onCheckedChange={(checked) => toggleRole(r.id, checked)}
                   />
                   {r.name}
@@ -654,8 +686,11 @@ export function ManageUserDialog({
             <div className="flex items-center justify-end gap-2">
               <Button
                 aria-describedby={assignHint ? "assign-hint" : undefined}
-                disabled={assignHint !== null || assigning}
-                onClick={() => addRoles()}
+                disabled={assignHint !== null || locked}
+                onClick={() => {
+                  roleList.current?.focus();
+                  return addRoles();
+                }}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -675,7 +710,7 @@ export function ManageUserDialog({
             {isSuperuser && (
               <DialogFooter>
                 <Button
-                  disabled={updateUserMutation.isPending}
+                  disabled={locked}
                   onClick={() => toggleActive()}
                   type="button"
                   variant={user.is_active ? "destructive" : "default"}

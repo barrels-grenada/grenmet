@@ -60,6 +60,11 @@ src/app/
     (auth)/          ← signin (full-width, no sidebar)
 ```
 
+In Manage, the role choices, Revoke and Deactivate stay locked while the code
+prompt is open. Closing Manage or switching people cancels the waiting change. If
+the stored CMS access changes meanwhile, the field shows the new value and an
+alert says that the waiting change was cancelled.
+
 The UI font is user-selectable via `@barrelsgd/theme`'s font switcher (registry in
 `src/lib/fonts/registry.ts`, `data-font` CSS in `globals.css`); default Inter,
 print documents always Noto Sans.

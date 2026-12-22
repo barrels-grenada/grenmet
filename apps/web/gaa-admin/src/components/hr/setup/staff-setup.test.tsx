@@ -496,3 +496,20 @@ it("says so, and stops, when a policy is refused again after the code", async ()
   expect(sent).toHaveLength(2);
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
 });
+
+it("closes the code prompt when a later policy save goes through without it", async () => {
+  const sent = servePolicy(1);
+  renderSetup();
+  const self = await screen.findByLabelText(
+    "Allow someone to approve their own request"
+  );
+  fireEvent.click(self);
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  await screen.findByLabelText("Authenticator code");
+  fireEvent.click(self);
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  await screen.findByText("Saved for future submissions");
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(sent[1]).toMatchObject({ allow_self_approval: false });
+});

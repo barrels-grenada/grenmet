@@ -72,6 +72,7 @@ export function AddStaffDialog() {
         {organisationId && grades.data && (
           <AddStaffForm
             grades={grades.data}
+            key={organisationId}
             onDone={() => queryClient.invalidateQueries()}
             organisationId={organisationId}
           />

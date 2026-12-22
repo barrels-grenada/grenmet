@@ -8,6 +8,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 import weather_health as wh
 
@@ -227,10 +228,12 @@ class RunTests(unittest.TestCase):
         self.assertIn("IncompleteRead", wh.run_check(target, fetch=fetch))
         deep = "[" * 100000
         target = ("s", "http", "http://x/", {}, wh.expect_surface)
-        self.assertIn(
-            "RecursionError",
-            wh.run_check(target, fetch=lambda u, h: (200, deep, 0.1)),
-        )
+        # Depending on the interpreter this is a decode error or a RecursionError;
+        # either way it is a failed check and nothing escapes.
+        self.assertIsNotNone(wh.run_check(target, fetch=lambda u, h: (200, deep, 0.1)))
+        with patch.object(wh.json, "loads", side_effect=RecursionError):
+            reason = wh.run_check(target, fetch=lambda u, h: (200, "{}", 0.1))
+        self.assertIn("RecursionError", reason)
         self.assertEqual(
             wh.run_all(
                 {}, self.state, "h", fetch, lambda n: (0, "healthy"), lambda t: True

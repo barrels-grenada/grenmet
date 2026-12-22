@@ -623,11 +623,11 @@ async def test_a_permanent_failure_uses_the_configured_attempt_limit(
     await db_async.commit()
     async with httpx.AsyncClient() as client:
         await dispatch.process_due_jobs(
-            session=db_async, limit=50, max_attempts=8, http_client=client
+            session=db_async, limit=50, max_attempts=3, http_client=client
         )
     await db_async.refresh(job)
     assert job.status == CapJobStatus.FAILED
-    assert job.attempts == 8
+    assert job.attempts == 3
     assert _files(configured) == []
 
 
@@ -659,6 +659,16 @@ async def test_a_job_without_a_snapshot_id_uses_the_latest_snapshot(
     job = await _job(db_async, alert)
     snapshot = await db_async.get(CapSnapshot, job.snapshot_id)
     assert snapshot is not None
+    # An older snapshot of the same alert, with other text: only the newest may be sent.
+    db_async.add(
+        CapSnapshot(
+            alert_id=alert.id,
+            identifier=alert.identifier,
+            xml="<older/>",
+            content_hash="0" * 64,
+            generated_at=snapshot.generated_at - timedelta(hours=1),
+        )
+    )
     job.snapshot_id = None
     db_async.add(job)
     await db_async.commit()

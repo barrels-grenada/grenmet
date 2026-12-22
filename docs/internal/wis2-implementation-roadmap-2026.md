@@ -193,7 +193,9 @@ freshness/error monitoring, and a documented recovery procedure.
 - Sequence DAYCLI, CLIMAT, and upper-air mappings after stable hourly
   observations.
 - Implement CAP-to-WIS2 publication as its own tested worker path; do not infer
-  CAP readiness from the observation publisher.
+  CAP readiness from the observation publisher. The worker path is built
+  and off by default (queued only when both its settings are set); the local
+  wis2box must be live and the order of hand-off settled before it is switched on.
 - Resolve NOAA LRGS/GOES acquisition and retention ownership as part of the
   satellite automation workstream.
 

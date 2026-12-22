@@ -334,3 +334,41 @@ it("ends the change when another organisation is chosen", async () => {
   expect(screen.getByLabelText("Email address")).toHaveValue("");
   expect(sent).toHaveLength(1);
 });
+
+it("offers roles from every page, and says when they cannot be loaded", async () => {
+  let working = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, ({ request }) => {
+      if (!working) return HttpResponse.json({}, { status: 503 });
+      const second = new URL(request.url).searchParams.get("page") === "2";
+      return HttpResponse.json({
+        data: second
+          ? [{ id: ROLE_ID, name: "reader" }]
+          : Array.from({ length: 100 }, (_, i) => ({
+              id: `role-${i}`,
+              name: `role-${i}`,
+            })),
+        count: 101,
+      });
+    })
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <AddStaffDialog />
+    </QueryClientProvider>
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" })[0] as HTMLElement
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Not all roles could be loaded."
+  );
+  working = true;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByLabelText("reader")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

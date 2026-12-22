@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createPairingCodeAction } from "@/app/(console)/devices/actions";
 import { StepUpForm } from "@/components/step-up-form";
 import type { PairingResult } from "@/lib/push-agents";
-import { EXPIRY_CHOICES, LABEL_MAX } from "@/lib/push-agents";
+import { EXPIRY_CHOICES, LABEL_MAX, onCancelledCode } from "@/lib/push-agents";
 
 const TARGET = "pointer-coarse:min-h-11";
 
@@ -34,17 +34,19 @@ function useHydrated(): boolean {
 
 /**
  * The code, once. It lives in this component's memory only and leaves the page
- * when it is closed, when it expires or when the person moves away.
+ * when it is closed, cancelled or expired, or when the person moves away.
  */
 function CodePanel({
   made,
   onClose,
   onExpire,
+  organisationName,
 }: {
   made: Made;
   onClose: () => void;
   /** `hadFocus`: the panel held the focus, which leaves with it. */
   onExpire: (hadFocus: boolean) => void;
+  organisationName: string;
 }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const panel = useRef<HTMLElement>(null);
@@ -91,6 +93,7 @@ function CodePanel({
       <h3 className="font-medium wrap-anywhere" id="code-heading">
         Pairing code for {made.label}
       </h3>
+      <p className="text-sm wrap-anywhere">Organisation: {organisationName}</p>
       <p className="text-sm">
         Copy it now: it is not shown again. It works once, until{" "}
         {made.expiresText}.
@@ -123,8 +126,10 @@ function CodePanel({
 
 export function PairingCodeForm({
   organisationId,
+  organisationName,
 }: {
   organisationId: string;
+  organisationName: string;
 }) {
   const [result, setResult] = useState<Outcome | null>(null);
   const [expired, setExpired] = useState<"no" | "yes" | "focus">("no");
@@ -149,6 +154,19 @@ export function PairingCodeForm({
   useEffect(() => {
     if (expired === "focus") expiredMessage.current?.focus();
   }, [expired]);
+
+  // Cancelled in the list below: a code that no longer works must not stay on show.
+  useEffect(
+    () =>
+      onCancelledCode((codeId) => {
+        setResult((current) =>
+          current?.status === "created" && current.id === codeId
+            ? null
+            : current
+        );
+      }),
+    []
+  );
 
   // Leaving the page, or coming back to it from the back/forward cache, drops an
   // open code. `flushSync`: it must be out of the page before the browser keeps it.
@@ -196,7 +214,7 @@ export function PairingCodeForm({
       setResult({
         status: "refused",
         message:
-          "No answer from the server, so no code is shown. Try again; an unused code expires on its own.",
+          "No answer from the server, so no code is shown. One may have been made: refresh the page and look under Unused codes, or let it expire on its own.",
       });
     } finally {
       busy.current = false;
@@ -213,6 +231,7 @@ export function PairingCodeForm({
           setClosed((count) => count + 1);
         }}
         onExpire={expire}
+        organisationName={organisationName}
       />
     );
   }

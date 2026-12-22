@@ -207,12 +207,12 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "organisations.push_agents.read",
-            "See every organisation's paired on-site push agents and their last heartbeat (never the device token)",
+            "See every organisation's paired on-site push agents with their last heartbeat, and its unused pairing codes (never a token or a code)",
             risk="elevated",
         ),
         PermissionDef(
             "organisations.push_agents.revoke",
-            "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up",
+            "Revoke an on-site push agent, or cancel an unused pairing code, so it stops working at once; needs two-step sign-in and a fresh step-up",
             risk="elevated",
         ),
         PermissionDef(

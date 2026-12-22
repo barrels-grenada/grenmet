@@ -292,9 +292,37 @@ class PairingCodeUsedError(AppException):
 
 
 class PairingCodeExpiredError(AppException):
+    """Also a cancelled code (#4652): the device learns nothing about which it was."""
+
     def __init__(self) -> None:
         super().__init__(
             "This pairing code has expired. Ask for a new code.", status.HTTP_410_GONE
+        )
+
+
+class PairingCodeNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Pairing code not found", status.HTTP_404_NOT_FOUND)
+
+
+class PairingCodeAlreadyPairedError(AppException):
+    """Cancelling came too late: the code has become a device."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code has already paired a device. Revoke the device instead.",
+            status.HTTP_409_CONFLICT,
+        )
+
+
+class PairingCodeEndedError(AppException):
+    """Nothing left to cancel: the code expired or was cancelled before."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code no longer works: it has expired or was already "
+            "cancelled.",
+            status.HTTP_410_GONE,
         )
 
 

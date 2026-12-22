@@ -356,6 +356,8 @@ class PushAgentPairingCode(Base):
 
     Only the SHA-256 of the code is stored. A code is short-lived (``expires_at``)
     and single-use (``used_at``, with the device it became in ``device_id``).
+    Cancelling an unused code ends it by moving ``expires_at`` to now (#4652); the
+    audit entry (action ``cancel``) keeps who, when and the former expiry.
     """
 
     __tablename__ = "push_agent_pairing_code"

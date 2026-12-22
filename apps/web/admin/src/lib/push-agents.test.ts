@@ -3,8 +3,9 @@ import {
   contactText,
   deviceState,
   EXPIRY_CHOICES,
-  parseDeviceId,
+  grenadaTime,
   parsePairingFields,
+  parseRowId,
 } from "@/lib/push-agents";
 
 const NOW = new Date("2026-12-21T18:30:00.000Z");
@@ -37,6 +38,27 @@ describe("the fifteen minute limit", () => {
   });
 });
 
+describe("times", () => {
+  // Grenada is four hours behind UTC all year: its day starts at 04:00 UTC.
+  it("changes day at midnight in Grenada, not in UTC", () => {
+    const evening = new Date("2026-12-22T03:59:00.000Z");
+    expect(grenadaTime("2026-12-21T04:00:00.000Z", evening)).toBe("00:00");
+    expect(grenadaTime("2026-12-21T03:59:00.000Z", evening)).toBe(
+      "20 December 2026, 23:59"
+    );
+    const midnight = new Date("2026-12-22T04:00:00.000Z");
+    expect(grenadaTime("2026-12-22T03:59:00.000Z", midnight)).toBe(
+      "21 December 2026, 23:59"
+    );
+  });
+
+  it("reads a contact time in the future as just now", () => {
+    const row = heard("2026-12-21T18:32:00.000Z");
+    expect(deviceState(row, NOW)).toBe("online");
+    expect(contactText(row, NOW)).toBe("Last contact less than a minute ago");
+  });
+});
+
 describe("parsePairingFields", () => {
   it("takes a label of 1 to 120 characters, trimmed", () => {
     expect(fields(" a ", "60")).toEqual({ ok: true, label: "a", minutes: 60 });
@@ -54,12 +76,12 @@ describe("parsePairingFields", () => {
   });
 });
 
-describe("parseDeviceId", () => {
+describe("parseRowId", () => {
   it("takes an id and nothing that could change a path", () => {
-    expect(parseDeviceId("dev_0123456789abcdef")).toBe("dev_0123456789abcdef");
-    expect(parseDeviceId("a".repeat(100))).toBe("a".repeat(100));
+    expect(parseRowId("dev_0123456789abcdef")).toBe("dev_0123456789abcdef");
+    expect(parseRowId("a".repeat(100))).toBe("a".repeat(100));
     for (const bad of ["", "a".repeat(101), "../x", "a/b", "a b", "a?b"]) {
-      expect(parseDeviceId(bad)).toBeUndefined();
+      expect(parseRowId(bad)).toBeUndefined();
     }
   });
 });

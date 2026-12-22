@@ -38,12 +38,16 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   `organisations.push_agents.read`; pairing and revoking need `.pair` and `.revoke`
   plus a step-up. No console role carries these keys yet, so only superusers see it.
   A console role given them also needs `organisations.platform.read`, for the
-  organisation picker. The screen offers codes of at most 24 hours. A revoke answers
-  the row and never redirects, so an open code survives it, unless a passkey confirmation leaves the page. A pairing code
-  is the return value of `createPairingCodeAction` and lives only in
-  `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
-  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
-  has no purpose field: the label says what the device is.
+  organisation picker. The screen offers codes of at most 24 hours. "Unused codes"
+  lists the codes that still work; `.revoke` and a step-up cancel one (#4652). A cancel
+  does not read the list again: the row keeps the answer until the next refresh, and an
+  open code panel for that code closes. Revoke and cancel share
+  `components/devices/row-action.tsx`. Neither redirects, so another open code survives
+  them, unless a passkey confirmation leaves the page. A pairing code is the return
+  value of `createPairingCodeAction` and lives only in `PairingCodeForm`'s memory:
+  never put it in an address, cookie, log or report. The server answers 404 on code
+  creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API has no purpose field: the
+  label says what the device is.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy

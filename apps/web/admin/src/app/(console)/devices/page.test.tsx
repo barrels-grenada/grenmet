@@ -15,6 +15,12 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/push-agents-api", () => api);
+// An async Server Component with tests of its own.
+vi.mock("@/components/devices/unused-codes-section", () => ({
+  UnusedCodesSection: ({ canCancel }: { canCancel: boolean }) => (
+    <p>{canCancel ? "codes with cancel" : "codes only"}</p>
+  ),
+}));
 vi.mock("@/lib/staff-gate", () => gate);
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/report-error", () => report);
@@ -89,6 +95,7 @@ function renderList(rows: ReturnType<typeof device>[], canRevoke = true) {
       count={rows.length}
       now={NOW}
       organisationId={ORG}
+      organisationName="Example Airfield"
       page={1}
       rows={rows}
     />
@@ -137,6 +144,7 @@ describe("who sees devices", () => {
     await renderPage({ organisation: ORG });
     expect(screen.queryByText("Pair a new device")).not.toBeInTheDocument();
     expect(screen.getByText("list only")).toBeInTheDocument();
+    expect(screen.getByText("codes only")).toBeInTheDocument();
   });
 });
 
@@ -165,6 +173,8 @@ describe("devices page", () => {
   it("offers no pairing for a suspended organisation", async () => {
     await renderPage({ organisation: "org_suspended" });
     expect(screen.getByText(SUSPENDED)).toBeInTheDocument();
+    // Its unused codes can still be cancelled.
+    expect(screen.getByText("codes with cancel")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Make pairing code" })
     ).not.toBeInTheDocument();
@@ -197,6 +207,17 @@ describe("devices page", () => {
     expect(screen.getByText(PICKER_CUT)).toHaveTextContent(
       "1002 more are not listed"
     );
+  });
+
+  it("does not call an organisation beyond the cut not found", async () => {
+    api.listDeviceOrganisations.mockResolvedValue({
+      count: 1003,
+      data: [{ id: ORG, name: "Example Airfield", status: "active" }],
+    });
+    await renderPage({ organisation: "org_beyond" });
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("one of the 1002 that are not listed");
+    expect(status).not.toHaveTextContent("not found");
   });
 });
 
@@ -245,6 +266,24 @@ describe("device states", () => {
     expect(screen.getByText(NONE_PAIRED)).toBeInTheDocument();
   });
 
+  it("leads back from a page past the end", () => {
+    render(
+      <DeviceList
+        canRevoke
+        count={3}
+        now={NOW}
+        organisationId={ORG}
+        organisationName="Example Airfield"
+        page={9}
+        rows={[]}
+      />
+    );
+    expect(screen.getByRole("link", { name: "First page" })).toHaveAttribute(
+      "href",
+      `/devices?organisation=${ORG}&page=1`
+    );
+  });
+
   it("says when the list cannot be read, and never shows it as empty", async () => {
     api.listDevices.mockRejectedValue(new Error("down"));
     render(
@@ -252,6 +291,7 @@ describe("device states", () => {
         accessToken: "tok",
         canRevoke: true,
         organisationId: ORG,
+        organisationName: "Example Airfield",
         page: 1,
       })
     );
@@ -294,6 +334,7 @@ function list(rows: ReturnType<typeof device>[]) {
       count={rows.length}
       now={NOW}
       organisationId={ORG}
+      organisationName="Example Airfield"
       page={1}
       rows={rows}
     />
@@ -322,12 +363,18 @@ describe("revoke", () => {
     fireEvent.click(screen.getByRole("button", { name: NAME }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Revoke Terminal 1, arrivals hall?");
+    expect(dialog).toHaveTextContent("Organisation: Example Airfield");
+    expect(screen.getByText("Token:")).toHaveTextContent("Token: a1b2c3d4");
     expect(actions.revokeDeviceAction).not.toHaveBeenCalled();
 
     const confirm = screen.getByRole("button", { name: "Revoke device" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(actions.revokeDeviceAction).toHaveBeenCalledTimes(1);
+    // While it runs nothing closes the step, so the answer has somewhere to go.
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     const sent = actions.revokeDeviceAction.mock.calls[0]?.[0] as FormData;
     expect(sent.get("device_id")).toBe("dev_0123456789abcdef");
     finish({ notice: "device-revoked" });
@@ -375,6 +422,7 @@ describe("revoke", () => {
     const other = device({ id: "dev_other", label: "Terminal 2" });
     // An exit animation, which jsdom does not have.
     const proto = Element.prototype as { getAnimations?: () => unknown[] };
+    const original = Object.getOwnPropertyDescriptor(proto, "getAnimations");
     proto.getAnimations = function (this: Element) {
       if (!this.hasAttribute("data-ending-style")) return [];
       const finished = new Promise((resolve) => setTimeout(resolve, 100));
@@ -398,7 +446,8 @@ describe("revoke", () => {
       await closed();
       await waitFor(() => expect(row()).toHaveFocus());
     } finally {
-      proto.getAnimations = undefined;
+      Reflect.deleteProperty(proto, "getAnimations");
+      if (original) Object.defineProperty(proto, "getAnimations", original);
     }
   });
 

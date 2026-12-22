@@ -12,7 +12,7 @@ import {
 } from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useState, useTransition } from "react";
 
 // 44 px touch targets on coarse pointers for every button in the dialog.
@@ -24,7 +24,8 @@ const COARSE_TARGET = "pointer-coarse:min-h-11";
  * dialog that says what changes. Confirm runs the server action with `fields`
  * as form data, then closes the dialog whether it worked or not: the action
  * revalidates the same page, so this component stays mounted and must not stay
- * open over the result. Cancel changes nothing.
+ * open over the result. Cancel changes nothing. While the action runs the dialog
+ * cannot be closed: closed early, it would hide what the action still has to say.
  */
 export function ConfirmActionDialog({
   action,
@@ -45,7 +46,8 @@ export function ConfirmActionDialog({
   /** Extra classes for the trigger and the confirm button (e.g. touch sizing). */
   className?: string;
   confirmLabel: string;
-  description: string;
+  /** Phrasing content only: it stands in a paragraph. */
+  description: ReactNode;
   /** Destructive styling for removals; a reversible change uses the plain style. */
   destructive?: boolean;
   fields: Record<string, string>;
@@ -77,6 +79,8 @@ export function ConfirmActionDialog({
   return (
     <AlertDialog
       onOpenChange={(next) => {
+        // Cancel, Escape and a press outside: none of them stops the request.
+        if (!next && pending) return;
         setOpen(next);
         if (next) onOpened?.();
       }}
@@ -114,7 +118,7 @@ export function ConfirmActionDialog({
             <input key={name} name={name} type="hidden" value={value} />
           ))}
           <AlertDialogFooter>
-            <AlertDialogCancel className={COARSE_TARGET}>
+            <AlertDialogCancel className={COARSE_TARGET} disabled={pending}>
               {cancelLabel}
             </AlertDialogCancel>
             <Button

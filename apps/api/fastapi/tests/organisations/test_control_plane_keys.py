@@ -26,6 +26,10 @@ PLATFORM_MANAGE = "organisations.platform.manage"
 SITES = "organisations.sites.manage"
 KEYS_READ = "organisations.api_keys.read"
 KEYS_REVOKE = "organisations.api_keys.revoke"
+DEVICES_READ = "organisations.push_agents.read"
+DEVICES_PAIR = "organisations.push_agents.pair"
+DEVICES_REVOKE = "organisations.push_agents.revoke"
+CODES = f"{BASE}/admin/push-agents/pairing-codes"
 ACTIONS = (
     ("list", "GET", BASE, PLATFORM_READ, None),
     ("sites_list", "GET", f"{BASE}/admin/sites", PLATFORM_READ, None),
@@ -40,6 +44,8 @@ ACTIONS = (
     ("unverify", "POST", f"{BASE}/missing/unverify", PLATFORM_MANAGE, {}),
     ("apps", "PUT", f"{BASE}/missing/apps/bookings", PLATFORM_MANAGE, {}),
     ("revoke", "POST", f"{BASE}/admin/api-keys/missing/revoke", KEYS_REVOKE, None),
+    ("codes_list", "GET", CODES, DEVICES_READ, None),
+    ("code_cancel", "POST", f"{CODES}/missing/cancel", DEVICES_REVOKE, None),
 )
 
 
@@ -152,6 +158,15 @@ async def test_revoke_needs_the_revoke_key_not_the_read_key(
     response = await async_client.post(
         f"{BASE}/admin/api-keys/missing/revoke", headers=headers
     )
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_making_codes_does_not_carry_cancelling_them(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(db_async, DEVICES_PAIR, DEVICES_READ)
+    response = await async_client.post(f"{CODES}/missing/cancel", headers=headers)
     assert response.status_code == 403
 
 

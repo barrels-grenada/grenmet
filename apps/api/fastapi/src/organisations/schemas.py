@@ -495,6 +495,25 @@ class PushAgentPairingCodeCreated(BaseModel):
     created_at: UtcDateTime
 
 
+class PushAgentPairingCodePublic(BaseModel):
+    """A pairing code without the code itself: only its hash is stored."""
+
+    id: str
+    organisation_id: str
+    label: str
+    expires_at: UtcDateTime = Field(
+        description="When the code stops working; the time of cancelling once cancelled."
+    )
+    created_at: UtcDateTime
+
+
+class PushAgentPairingCodeListPublic(BaseModel):
+    data: list[PushAgentPairingCodePublic]
+    count: int
+    page: int
+    size: int
+
+
 class PushAgentPairingRequest(BaseModel):
     code: str = Field(min_length=1, max_length=128)
     agent_version: PushAgentVersion | None = None

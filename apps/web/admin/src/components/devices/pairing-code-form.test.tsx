@@ -21,6 +21,7 @@ const { PairingCodeForm } = await import("./pairing-code-form");
 const CODE = "bpc_test-pairing-code-01";
 const MADE = {
   status: "created",
+  id: "pair_1",
   code: CODE,
   lifetimeMs: 3_600_000,
   expiresText: "15:00",
@@ -59,7 +60,9 @@ afterEach(() => {
 
 describe("PairingCodeForm", () => {
   it("shows the code once, copies it and removes it when closed", async () => {
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     expect(screen.getByText(CODE)).toBeInTheDocument();
     expect(screen.getByRole("region")).toHaveFocus();
@@ -82,7 +85,9 @@ describe("PairingCodeForm", () => {
 
   it("says when the code could not be copied", async () => {
     writeText.mockRejectedValue(new Error("denied"));
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     await act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
@@ -93,7 +98,9 @@ describe("PairingCodeForm", () => {
 
   it("removes an expired code and says so", async () => {
     vi.useFakeTimers();
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     expect(shown()).toBe(true);
     act(() => {
@@ -112,7 +119,9 @@ describe("PairingCodeForm", () => {
       vi.advanceTimersByTime(slow);
       return Promise.resolve(MADE);
     });
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     expect(shown()).toBe(shows);
     act(() => {
@@ -129,7 +138,9 @@ describe("PairingCodeForm", () => {
         finish = resolve;
       })
     );
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     const form = screen
       .getByRole("button", { name: "Make pairing code" })
       .closest("form") as HTMLFormElement;
@@ -151,7 +162,9 @@ describe("PairingCodeForm", () => {
     [{ status: "step-up" }, "Confirm it's you"],
   ])("handles %o", async (result, words) => {
     actions.createPairingCodeAction.mockResolvedValue(result);
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     expect(screen.getByText(words)).toBeInTheDocument();
   });
@@ -165,7 +178,9 @@ describe("PairingCodeForm", () => {
       actions.createPairingCodeAction.mockRejectedValue(
         new Error("NEXT_REDIRECT /signin")
       );
-      render(<PairingCodeForm organisationId="org_1" />);
+      render(
+        <PairingCodeForm organisationId="org_1" organisationName="Example" />
+      );
       await submit();
       await vi.waitFor(() => expect(thrown).toHaveBeenCalled());
       expect(screen.queryByText(NO_ANSWER)).not.toBeInTheDocument();
@@ -178,7 +193,9 @@ describe("PairingCodeForm", () => {
   it.each(["pagehide", "pageshow"])(
     "drops an open code on %s",
     async (type) => {
-      render(<PairingCodeForm organisationId="org_1" />);
+      render(
+        <PairingCodeForm organisationId="org_1" organisationName="Example" />
+      );
       await submit();
       const event = new Event(type);
       Object.defineProperty(event, "persisted", { value: true });
@@ -191,7 +208,9 @@ describe("PairingCodeForm", () => {
 
   it("moves focus to the expiry message when the code had it", async () => {
     vi.useFakeTimers();
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     act(() => {
       vi.advanceTimersByTime(3_600_000);
@@ -201,7 +220,9 @@ describe("PairingCodeForm", () => {
 
   it("says when the server does not answer", async () => {
     actions.createPairingCodeAction.mockRejectedValue(new Error("offline"));
-    render(<PairingCodeForm organisationId="org_1" />);
+    render(
+      <PairingCodeForm organisationId="org_1" organisationName="Example" />
+    );
     await submit();
     expect(screen.getByRole("alert")).toHaveTextContent("No answer");
   });

@@ -19,7 +19,7 @@ class OrganisationsConfig(BaseSettings):
     ORG_SECRET_ENCRYPTION_KEYS: list[str] = []
 
     # On-site push agents (#1314): while off, creating a pairing code, pairing and
-    # heartbeats answer 404. Listing and revoking devices always work.
+    # heartbeats answer 404. Listing, revoking devices and cancelling codes always work.
     ORG_PUSH_AGENTS_ENABLED: bool = False
 
     @model_validator(mode="after")

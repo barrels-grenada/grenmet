@@ -41,4 +41,34 @@ describe("ConfirmActionDialog", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     );
   });
+
+  it("cannot be closed while the action runs", async () => {
+    let finish: () => void = () => undefined;
+    renderDialog(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke invitation" }));
+    const keep = screen.getByRole("button", { name: "Keep it" });
+    await waitFor(() => expect(keep).toBeDisabled());
+    fireEvent.click(keep);
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    finish();
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    );
+  });
+
+  it("still closes on Escape before anything is sent", async () => {
+    renderDialog(() => Promise.resolve());
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    );
+  });
 });

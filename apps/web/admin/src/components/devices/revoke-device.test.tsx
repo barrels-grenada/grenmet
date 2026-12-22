@@ -41,6 +41,7 @@ describe("RevokeDevice", () => {
       <RevokeDevice
         deviceId="dev_1"
         label="Terminal 1"
+        organisationName="Example Airfield"
         revoked={false}
         tokenPrefix="a1b2c3d4"
       />

@@ -12,6 +12,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.database import async_session_factory
 from src.organisations import push_agents
 from src.organisations.config import organisations_settings
 from src.organisations.models import (
@@ -25,6 +26,7 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 URL = "/api/v1/organisations"
 CODES = f"{URL}/admin/push-agents/pairing-codes"
@@ -440,3 +442,212 @@ async def test_pairing_and_revocation_are_audited_without_secrets(
         assert secret not in dump
     assert created["code"] not in dump
     assert paired["device_token"] not in dump
+
+
+async def _cancel(
+    client: httpx.AsyncClient, headers: dict[str, str], code_id: str
+) -> httpx.Response:
+    return await client.post(f"{CODES}/{code_id}/cancel", headers=headers)
+
+
+async def _unused(
+    client: httpx.AsyncClient, headers: dict[str, str], org: PlatformOrganisation
+) -> list[str]:
+    response = await client.get(
+        CODES, headers=headers, params={"organisation_id": org.id}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["count"] == len(body["data"])
+    return [row["id"] for row in body["data"]]
+
+
+async def _expire(db: AsyncSession, code_id: str) -> None:
+    await db.execute(
+        update(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == code_id)
+        .values(expires_at=utc_now() - timedelta(minutes=1))
+    )
+    await db.commit()
+
+
+async def _devices(db: AsyncSession, org: PlatformOrganisation) -> int:
+    count = await db.scalar(
+        select(func.count())
+        .select_from(PushAgentDevice)
+        .where(PushAgentDevice.organisation_id == org.id)
+    )
+    return count or 0
+
+
+async def test_a_cancelled_code_is_answered_exactly_like_an_expired_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    cancelled = await _code(async_client, headers, org)
+    expired = await _code(async_client, headers, org)
+    await _expire(db_async, expired["id"])
+    assert await _unused(async_client, headers, org) == [cancelled["id"]]
+
+    done = await _cancel(async_client, headers, cancelled["id"])
+    assert done.status_code == 200, done.text
+    assert done.json()["expires_at"] < cancelled["expires_at"]
+    assert cancelled["code"] not in done.text
+    assert await _unused(async_client, headers, org) == []
+
+    refused = await _pair(async_client, cancelled["code"])
+    reference = await _pair(async_client, expired["code"])
+    assert refused.status_code == reference.status_code == 410
+    assert refused.json() == reference.json()
+    assert "cancel" not in refused.text
+    assert await _devices(db_async, org) == 0
+
+
+async def test_cancelling_leaves_other_codes_alone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    other = await make_org(db_async, "Harbour")
+    first = await _code(async_client, headers, org)
+    kept = await _code(async_client, headers, org)
+    elsewhere = await _code(async_client, headers, other)
+    assert (await _cancel(async_client, headers, first["id"])).status_code == 200
+    assert await _unused(async_client, headers, org) == [kept["id"]]
+    assert await _unused(async_client, headers, other) == [elsewhere["id"]]
+    assert (await _pair(async_client, kept["code"])).status_code == 201
+
+
+async def test_a_used_expired_or_cancelled_code_cannot_be_cancelled(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    used = await _code(async_client, headers, org)
+    paired = await _pair(async_client, used["code"])
+    expired = await _code(async_client, headers, org)
+    await _expire(db_async, expired["id"])
+    cancelled = await _code(async_client, headers, org)
+    assert (await _cancel(async_client, headers, cancelled["id"])).status_code == 200
+
+    late = await _cancel(async_client, headers, used["id"])
+    assert late.status_code == 409
+    assert "already paired a device" in late.json()["detail"]
+    beat = await async_client.post(
+        HEARTBEAT, headers=_bearer(paired.json()["device_token"]), json={}
+    )
+    assert beat.status_code == 200
+    for ended in (expired, cancelled):
+        answer = await _cancel(async_client, headers, ended["id"])
+        assert answer.status_code == 410
+        assert "no longer works" in answer.json()["detail"]
+    assert (await _cancel(async_client, headers, "pair_nope")).status_code == 404
+
+
+async def test_a_cancel_is_audited_once_and_never_holds_the_code(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    superuser = await make_user(db_async, superuser=True)
+    org = await make_org(db_async, "Airport")
+    headers = headers_for(superuser)
+    created = await _code(async_client, headers, org)
+    with caplog.at_level("INFO"):
+        assert (await _cancel(async_client, headers, created["id"])).status_code == 200
+        assert (await _cancel(async_client, headers, created["id"])).status_code == 410
+    entries = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.record_id == created["id"], AuditEntry.action != "create"
+            )
+        )
+    ).all()
+    [entry] = entries
+    assert entry.action == "cancel"
+    assert entry.record_type == "organisation_push_agent_pairing_code"
+    assert entry.entity_id == entry.organisation_id == org.id
+    assert entry.actor_user_id == superuser.id
+    assert [change["field"] for change in entry.changes] == ["expires_at"]
+    logged = " ".join(str(vars(record)) for record in caplog.records)
+    assert "Push agent pairing code cancelled" in logged
+    for secret in (created["code"], push_agents.hash_secret(created["code"])):
+        assert secret not in str(entry.changes)
+        assert secret not in logged
+
+
+async def test_a_cancel_that_holds_the_code_first_wins_over_a_device(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    actor = await make_user(db_async, superuser=True)
+    async with async_session_factory() as session:
+        await push_agents.cancel_pairing_code(session, actor, code_id=created["id"])
+        pairing = asyncio.create_task(_pair(async_client, created["code"]))
+        await wait_until_blocked()
+        await session.commit()
+    assert (await pairing).status_code == 410
+    assert await _devices(db_async, org) == 0
+
+
+async def test_a_device_that_holds_the_code_first_wins_over_a_cancel(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    async with async_session_factory() as session:
+        await push_agents.pair(session, code=created["code"], agent_version=None)
+        cancelling = asyncio.create_task(_cancel(async_client, headers, created["id"]))
+        await wait_until_blocked()
+        await session.commit()
+    assert (await cancelling).status_code == 409
+    assert await _devices(db_async, org) == 1
+    cancels = await db_async.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(AuditEntry.record_id == created["id"], AuditEntry.action == "cancel")
+    )
+    assert cancels == 0
+
+
+async def test_cancelling_needs_the_revoke_key_and_works_while_off(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    headers, org = await _setup(db_async)
+    created = await _code(async_client, headers, org)
+    plain = headers_for(await make_user(db_async))
+    assert (await _cancel(async_client, plain, created["id"])).status_code == 403
+    assert (await _cancel(async_client, {}, created["id"])).status_code == 401
+    assert (await async_client.get(CODES, headers=plain)).status_code == 403
+    assert (await async_client.get(CODES)).status_code == 401
+    assert await _unused(async_client, headers, org) == [created["id"]]
+
+    monkeypatch.setattr(organisations_settings, "ORG_PUSH_AGENTS_ENABLED", False)
+    assert await _unused(async_client, headers, org) == [created["id"]]
+    assert (await _cancel(async_client, headers, created["id"])).status_code == 200
+
+
+async def test_making_and_cancelling_codes_are_limited_per_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    patch_limiter_hit: Callable[..., None],
+) -> None:
+    headers, org = await _setup(db_async)
+    monkeypatch.setattr(limiter, "enabled", True)
+    patch_limiter_hit(_counting_hit())
+    body = {"organisation_id": org.id, "label": "Terminal 1"}
+    made = [
+        (await async_client.post(CODES, headers=headers, json=body)).status_code
+        for _ in range(21)
+    ]
+    assert made == [201] * 20 + [429]
+    ended = [
+        (await _cancel(async_client, headers, "pair_nope")).status_code
+        for _ in range(21)
+    ]
+    assert ended == [404] * 20 + [429]
+    second = headers_for(await make_user(db_async, superuser=True))
+    other = await async_client.post(CODES, headers=second, json=body)
+    assert other.status_code == 201

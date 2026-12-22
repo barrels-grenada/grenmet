@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { PushAgentPairingCodeCreate } from "../models/PushAgentPairingCodeCreate.js";
 import type { PushAgentPairingCodeCreated } from "../models/PushAgentPairingCodeCreated.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,11 +22,12 @@ type OrganisationsCreatePushAgentPairingCodeResponses = {
   "403": ApiError;
   "404": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/organisations/admin/push-agents/pairing-codes`
- * @description Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.
+ * @description Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation. Limited to 20 a minute per account.
  * @summary Make a one-time pairing code for an on-site push agent
  */
 export function organisationsCreatePushAgentPairingCode<

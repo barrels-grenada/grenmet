@@ -8,7 +8,9 @@ licence: ideas only, no code copied).
 - **Pairing code:** ``bpc_<random>``, made by a platform administrator for one
   organisation, shown once, stored as SHA-256. Short-lived (default one hour, at
   most 48 hours) and single-use. The exchange locks the code row, so of two
-  concurrent exchanges exactly one gets a device.
+  concurrent exchanges exactly one gets a device. An unused code can be cancelled:
+  that expires it at once, under the same lock, so a code is either cancelled or
+  paired and a cancelled one is answered exactly like an expired one.
 - **Device token:** ``bdt_<8 hex prefix>_<32 random bytes, urlsafe>``, returned once
   by the exchange, stored as SHA-256 (the ADR-0029 key shape). It expires after a
   year (ADR-0080: new keys need an expiry) and stops at once when revoked; nothing
@@ -37,8 +39,11 @@ from .exceptions import (
     DeviceTokenInvalidError,
     OrganisationNotFoundError,
     OrganisationSuspendedError,
+    PairingCodeAlreadyPairedError,
+    PairingCodeEndedError,
     PairingCodeExpiredError,
     PairingCodeInvalidError,
+    PairingCodeNotFoundError,
     PairingCodeUsedError,
     PushAgentDeviceNotFoundError,
     PushAgentsOffError,
@@ -139,8 +144,8 @@ async def pair(
 ) -> tuple[PushAgentDevice, str]:
     """Spend a pairing code and create the device; returns the row and its token.
 
-    Order: an unknown or malformed code is 401; a used code 409; an expired code
-    410; a suspended organisation 403 (the code is not spent)."""
+    Order: an unknown or malformed code is 401; a used code 409; an expired or
+    cancelled code 410; a suspended organisation 403 (the code is not spent)."""
     if not looks_like_code(code):
         raise PairingCodeInvalidError()
     digest = hash_secret(code)
@@ -191,6 +196,74 @@ async def pair(
         extra={"organisation_id": device.organisation_id, "target_id": device.id},
     )
     return device, token.token
+
+
+async def list_unused_codes(
+    session: AsyncSession, *, organisation_id: str | None, skip: int, limit: int
+) -> tuple[list[PushAgentPairingCode], int]:
+    """Codes that would still pair a device: not used, expired or cancelled."""
+    filters = [
+        PushAgentPairingCode.used_at.is_(None),
+        PushAgentPairingCode.expires_at > utc_now(),
+    ]
+    if organisation_id is not None:
+        filters.append(PushAgentPairingCode.organisation_id == organisation_id)
+    total = await session.scalar(
+        select(func.count()).select_from(PushAgentPairingCode).where(*filters)
+    )
+    rows = await session.scalars(
+        select(PushAgentPairingCode)
+        .where(*filters)
+        .order_by(PushAgentPairingCode.created_at.desc(), PushAgentPairingCode.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(rows), total or 0
+
+
+async def cancel_pairing_code(
+    session: AsyncSession, actor: User, *, code_id: str
+) -> PushAgentPairingCode:
+    """End an unused code now. A used code is 409, an ended one 410.
+
+    Takes the row lock that ``pair`` takes, so of a cancel and an exchange at the
+    same moment exactly one succeeds. The bulk ``UPDATE`` keeps the change out of
+    the flush listener: the one audit entry says ``cancel``, not ``update``."""
+    pairing = await session.scalar(
+        select(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == code_id)
+        .with_for_update()
+    )
+    if pairing is None:
+        raise PairingCodeNotFoundError()
+    if pairing.used_at is not None:
+        raise PairingCodeAlreadyPairedError()
+    now = utc_now()
+    former_expiry = pairing.expires_at
+    if former_expiry <= now:
+        raise PairingCodeEndedError()
+    audit_service.set_actor(session, actor.id)
+    await session.execute(
+        update(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == pairing.id)
+        .values(expires_at=now)
+    )
+    await audit_service.record_change(
+        session,
+        entity_type="platform_organisation",
+        entity_id=pairing.organisation_id,
+        record_type="organisation_push_agent_pairing_code",
+        record_id=pairing.id,
+        action="cancel",
+        changes={"expires_at": (former_expiry, now)},
+        organisation_id=pairing.organisation_id,
+    )
+    await session.flush()
+    logger.info(
+        "Push agent pairing code cancelled",
+        extra={"organisation_id": pairing.organisation_id, "target_id": pairing.id},
+    )
+    return pairing
 
 
 def _active(device: PushAgentDevice, now: datetime) -> bool:

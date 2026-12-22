@@ -31,10 +31,12 @@ function DeviceRow({
   canRevoke,
   device,
   now,
+  organisationName,
 }: {
   canRevoke: boolean;
   device: PushAgentDevicePublic;
   now: Date;
+  organisationName: string;
 }) {
   const state = deviceState(device, now);
   const badge = STATE_BADGE[state];
@@ -62,6 +64,7 @@ function DeviceRow({
         <RevokeDevice
           deviceId={device.id}
           label={device.label}
+          organisationName={organisationName}
           revoked={state === "revoked"}
           tokenPrefix={device.token_prefix}
         />
@@ -75,6 +78,7 @@ export function DeviceList({
   count,
   now,
   organisationId,
+  organisationName,
   page,
   rows,
 }: {
@@ -82,6 +86,7 @@ export function DeviceList({
   count: number;
   now: Date;
   organisationId: string;
+  organisationName: string;
   page: number;
   rows: PushAgentDevicePublic[];
 }) {
@@ -108,9 +113,16 @@ export function DeviceList({
       </div>
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed px-3 py-4 text-sm">
-          {count === 0
-            ? "No devices are paired with this organisation yet. A device appears here after it uses its pairing code."
-            : "There is nothing on this page."}
+          {count === 0 ? (
+            "No devices are paired with this organisation yet. A device appears here after it uses its pairing code."
+          ) : (
+            <>
+              There is nothing on this page.{" "}
+              <Link className="underline" href={linkTo(1) as Route}>
+                First page
+              </Link>
+            </>
+          )}
         </p>
       ) : (
         <ul className="divide-y rounded-md border">
@@ -120,6 +132,7 @@ export function DeviceList({
               device={device}
               key={device.id}
               now={now}
+              organisationName={organisationName}
             />
           ))}
         </ul>
@@ -143,11 +156,13 @@ export async function DevicesSection({
   accessToken,
   canRevoke,
   organisationId,
+  organisationName,
   page,
 }: {
   accessToken: string;
   canRevoke: boolean;
   organisationId: string;
+  organisationName: string;
   page: number;
 }) {
   let list: Awaited<ReturnType<typeof listDevices>>;
@@ -167,6 +182,7 @@ export async function DevicesSection({
       count={list.count}
       now={new Date()}
       organisationId={organisationId}
+      organisationName={organisationName}
       page={page}
       rows={list.data}
     />

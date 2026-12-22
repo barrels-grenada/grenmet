@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { pushAgentPairingCodeCreatedSchema } from "./pushAgentPairingCodeCreatedSchema.js";
 import { pushAgentPairingCodeCreateSchema } from "./pushAgentPairingCodeCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -43,6 +44,14 @@ export const organisationsCreatePushAgentPairingCodeStatus404Schema =
 export const organisationsCreatePushAgentPairingCodeStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * Response 429 Organisationscreatepushagentpairingcode
+ */
+export const organisationsCreatePushAgentPairingCodeStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const organisationsCreatePushAgentPairingCodeResponseSchema =
   organisationsCreatePushAgentPairingCodeStatus201Schema;
 
@@ -51,6 +60,7 @@ export const organisationsCreatePushAgentPairingCodeErrorSchema = z.union([
   organisationsCreatePushAgentPairingCodeStatus403Schema,
   organisationsCreatePushAgentPairingCodeStatus404Schema,
   organisationsCreatePushAgentPairingCodeStatus422Schema,
+  organisationsCreatePushAgentPairingCodeStatus429Schema,
 ]);
 
 /**

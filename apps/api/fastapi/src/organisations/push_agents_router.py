@@ -3,15 +3,18 @@
 Two zones (ADR-0025):
 
 - ``admin``: a platform administrator makes a one-time pairing code for one
-  organisation, lists the paired devices with their last heartbeat, and revokes a
-  device. One global key per action (``organisations.push_agents.*``, declared in
-  ``src/auth/register.py``); making a code and revoking a device also need a fresh
+  organisation, lists and cancels unused codes, lists the paired devices with their
+  last heartbeat, and revokes a device. One global key per action
+  (``organisations.push_agents.*``, declared in ``src/auth/register.py``; ``revoke``
+  ends a device or an unused code, because the key that makes codes may not also
+  cancel, #3424); making or cancelling a code and revoking a device also need a fresh
   step-up, as API key revocation does.
 - ``public``: the agent exchanges the code for its device token, then sends a
   heartbeat every five minutes with ``Authorization: Bearer bdt_...``.
 
 While ``ORG_PUSH_AGENTS_ENABLED`` is off, code creation, pairing and heartbeats
-answer 404; listing and revoking always work, so a device can be stopped at any time.
+answer 404; listing, cancelling and revoking always work, so a code or a device can be
+stopped at any time.
 """
 
 from typing import Annotated, Any
@@ -23,6 +26,7 @@ from limits import parse
 
 from src.auth.models import User
 from src.dependencies import (
+    CurrentUser,
     SessionDep,
     require_global_permission,
     require_global_permission_step_up,
@@ -35,7 +39,12 @@ from src.openapi_responses import (
     ResponseMap,
 )
 from src.pagination import PaginationDep
-from src.rate_limit import limiter, visitor_address
+from src.rate_limit import (
+    account_address,
+    limiter,
+    remember_account,
+    visitor_address,
+)
 
 from . import push_agents
 from .exceptions import PushAgentRateLimitedError
@@ -48,6 +57,8 @@ from .schemas import (
     PushAgentPaired,
     PushAgentPairingCodeCreate,
     PushAgentPairingCodeCreated,
+    PushAgentPairingCodeListPublic,
+    PushAgentPairingCodePublic,
     PushAgentPairingRequest,
 )
 
@@ -65,6 +76,16 @@ PAIR_LIMIT = "10/minute"
 ADDRESS_LIMIT = parse("120/minute")
 #: Per device, counted after the token is accepted, keyed on the device id.
 DEVICE_LIMIT = parse("6/minute")
+
+#: Making and cancelling codes, each counted per signed-in administrator: far above
+#: any real use, low enough to stop a script.
+CODE_WRITE_LIMIT = "20/minute"
+
+
+async def _count_per_account(request: Request, current_user: CurrentUser) -> None:
+    """The route's limit counts the signed-in account, not the console's address."""
+    remember_account(request, current_user.id)
+
 
 PairingCodeIssuer = Annotated[
     User,
@@ -98,7 +119,10 @@ PAIRING_RESPONSES: ResponseMap = {
     401: {"model": ApiError, "description": "The pairing code is not recognised"},
     403: {"model": ApiError, "description": "The organisation is suspended"},
     409: {"model": ApiError, "description": "The pairing code has already been used"},
-    410: {"model": ApiError, "description": "The pairing code has expired"},
+    410: {
+        "model": ApiError,
+        "description": "The pairing code has expired or was cancelled",
+    },
 }
 DEVICE_RESPONSES: ResponseMap = {
     401: {
@@ -164,16 +188,20 @@ CurrentDevice = Annotated[PushAgentDevice, Depends(_current_device)]
         "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. "
         "The code is shown once, works once and expires (default one hour, at most "
         "48 hours). 404 while push agents are off or the organisation is unknown; "
-        "403 for a suspended organisation."
+        "403 for a suspended organisation. Limited to 20 a minute per account."
     ),
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={**AUTHENTICATED, **NOT_FOUND, **RATE_LIMITED},
+    dependencies=[Depends(_count_per_account)],
 )
+@limiter.limit(CODE_WRITE_LIMIT, key_func=account_address)
 async def create_push_agent_pairing_code(
     *,
+    request: Request,
     session: SessionDep,
     admin: PairingCodeIssuer,
     body: PushAgentPairingCodeCreate,
 ) -> Any:
+    del request  # slowapi reads it from the signature to key the limit
     push_agents.require_enabled()
     row, code = await push_agents.create_pairing_code(
         session,
@@ -191,6 +219,78 @@ async def create_push_agent_pairing_code(
         expires_at=row.expires_at,
         created_at=row.created_at,
     )
+
+
+@router.get(
+    "/admin/push-agents/pairing-codes",
+    response_model=PushAgentPairingCodeListPublic,
+    summary="List unused pairing codes",
+    description=(
+        "Control plane, needs `organisations.push_agents.read`. Codes that would "
+        "still pair a device, newest first; filter with `organisation_id`. Never "
+        "returns a code."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def list_push_agent_pairing_codes(
+    *,
+    session: SessionDep,
+    _admin: DeviceReader,
+    pagination: PaginationDep,
+    organisation_id: Annotated[str | None, Query(max_length=100)] = None,
+) -> Any:
+    rows, total = await push_agents.list_unused_codes(
+        session,
+        organisation_id=organisation_id,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return PushAgentPairingCodeListPublic(
+        data=[
+            PushAgentPairingCodePublic.model_validate(r, from_attributes=True)
+            for r in rows
+        ],
+        count=total,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.post(
+    "/admin/push-agents/pairing-codes/{code_id}/cancel",
+    response_model=PushAgentPairingCodePublic,
+    summary="Cancel an unused pairing code",
+    description=(
+        "Control plane, needs `organisations.push_agents.revoke` and a fresh step-up. "
+        "The code stops working at once; a device that tries it gets the answer for "
+        "an expired code. 409 once the code has paired a device (revoke the device "
+        "instead), 410 when it had already expired or been cancelled. Limited to 20 "
+        "a minute per account. Works whether or not push agents are switched on."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        409: {"model": ApiError, "description": "The code has paired a device"},
+        410: {
+            "model": ApiError,
+            "description": "The code had already expired or been cancelled",
+        },
+        **RATE_LIMITED,
+    },
+    dependencies=[Depends(_count_per_account)],
+)
+@limiter.limit(CODE_WRITE_LIMIT, key_func=account_address)
+async def cancel_push_agent_pairing_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    admin: DeviceRevoker,
+    code_id: Annotated[str, Path(max_length=100)],
+) -> Any:
+    del request  # slowapi reads it from the signature to key the limit
+    pairing = await push_agents.cancel_pairing_code(session, admin, code_id=code_id)
+    await session.commit()
+    return pairing
 
 
 @router.get(
@@ -257,7 +357,7 @@ async def revoke_push_agent_device(
     description=(
         "No account: the code is the proof. Returns the device token once. Limited to "
         "10 attempts a minute per address. 401 for an unknown code, 409 for a used "
-        "one, 410 for an expired one, 403 for a suspended organisation (the code is "
+        "one, 410 for an expired or cancelled one, 403 for a suspended organisation (the code is "
         "not spent)."
     ),
     responses={**PAIRING_RESPONSES, **FEATURE_OFF, **RATE_LIMITED},

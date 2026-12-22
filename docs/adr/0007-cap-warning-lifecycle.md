@@ -1,13 +1,14 @@
 # ADR-0007: Model Warning Operations With A CAP-Aware Lifecycle
 
+> **Note, 22 December 2026:** the rule that a different person must approve a
+> CAP alert has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person reviews it afterwards: [ADR-0023, amendment of 20 December 2026](0023-cap-approval-before-publish.md#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+
 ## Status
 
-Accepted; approval gate superseded by ADR-0023. Approval gate: [ADR-0013](0013-cap-alert-self-publish-and-bulletin-linkage.md)
-dropped the mandatory Submitted/Approved gate, and
-[ADR-0023](0023-cap-approval-before-publish.md) restored it on 2026-10-18: a
-different person must approve a CAP alert before it is published. ADR-0023 is
-the current rule. The CAP-XML snapshot, audit trail, and public-feed decisions
-below stand.
+Accepted; approval gate changed by
+[ADR-0013](0013-cap-alert-self-publish-and-bulletin-linkage.md) and then
+[ADR-0023](0023-cap-approval-before-publish.md), including its amendments. The CAP-XML snapshot, audit
+trail, and public-feed decisions below stand.
 
 ## Context
 

@@ -1,8 +1,12 @@
 # ADR-0023: Require Approval By A Different Person Before CAP Publish
 
+> **Note, 22 December 2026:** the "different person" rule in the title and
+> decision 1 has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person reviews it afterwards: [ADR-0023, amendment of 20 December 2026](#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+
 ## Status
 
-Accepted - 2026-10-18 by the project owner. Supersedes
+Accepted - 2026-10-18 by the project owner; decision 1 amended on 23 and 25
+October and 20 December 2026 (amendments below). Supersedes
 [ADR-0013](0013-cap-alert-self-publish-and-bulletin-linkage.md) decisions 1 and 2
 (self-publish; review optional). The bulletin-linkage decisions in ADR-0013 stand.
 Restores the approval gate of [ADR-0007](0007-cap-warning-lifecycle.md) with an

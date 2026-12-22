@@ -47,18 +47,20 @@ Where a secret lives, by place:
 
 | Class | Names | Stored in | Read by | What users see when it changes |
 | --- | --- | --- | --- | --- |
-| API signing key | `SECRET_KEY` | GitHub environment secret | API, worker | Short-lived access tokens stop verifying. Password-reset and subscription-confirm links stop working. Printed janitorial QR labels and bookings manage links stop working. See section 1 |
+| API signing key | `SECRET_KEY` | GitHub environment secret | API, worker | Short-lived access tokens stop verifying. Subscription-confirm links, bookings manage links and pending booking email codes stop working. Events QR tickets stop scanning (typed codes still work). The browser CSRF token changes. Printed janitorial QR labels stop working. See section 1 |
 | Database passwords | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` (`CMS`, `EREGISTER`, `JANITORIAL`, `TRANSPORT`, `WXPRODUCTS`, `WXWATCH`) | GitHub environment secret; the role password inside PostgreSQL | API, worker, prestart, CMS, weather | Wrong pair: the service cannot log in to the database, readiness fails, the site errors |
 | Object storage, application | `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (with `STORAGE_BUCKET`, `STORAGE_ENDPOINT_URL`) | GitHub environment secret; DigitalOcean Spaces access key | API, worker | Uploads and downloads fail (HTTP 403 on the bucket) until the new key is deployed |
 | Object storage, backup write | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY` | `production-backup` environment (and `staging`/`production` where the deploy reads them) | `backup-database.yml`, `backup-freshness.yml`, `deploy-weather.yml`, backup scripts | Nightly backup upload fails and the freshness alert fires |
-| Object storage, read-only | `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY` | `production-backup` and `production` environments | `restore-drill.yml`, `backup-stale-alert.yml`, the deploy's backup gate (list only) | The backup gate or the drill cannot list the bucket; nothing user-facing |
+| Object storage, read-only | `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY` | `production-backup`, `production` and `staging` environments (`docs/env.md`, `DO_SPACES_READ_*` row) | `restore-drill.yml`, `backup-stale-alert.yml`, the deploy's backup gate (list only) | The backup gate or the drill cannot list the bucket; nothing user-facing |
 | Object storage, other | `MONITORING_SPACES_KEY_ID`, `MONITORING_SPACES_*`, `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `MINIO_BACKUP_ACCESS_KEY_ID`, `MINIO_BACKUP_SECRET_ACCESS_KEY` | `*-monitoring` environments; `staging`/`production` | Monitoring collector; WIS2 publishing; weather backup | Monitoring panel or weather backup goes stale |
 | Registry and deploy tokens | `GITHUB_TOKEN` (automatic), `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `GHCR_MIRROR_TOKEN`, `PROMOTE_STAGING_TOKEN` | Repository secret (Docker Hub); `base-mirror`, `staging-promotion` environments | `deploy.yml` (image pull), CI builds, `mirror-base-images.yml`, `promote-staging.yml` | Nothing for users. Builds, the mirror or the daily staging promotion fail |
 | Cloudflare tokens | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_DRIFT_TOKEN`, `CLOUDFLARE_DRIFT_ZONE_ID`, `CLOUDFLARE_ORIGIN_SECRET`, `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` | `staging`/`production` environments; `cloudflare-drift`, `cloudflare-preview` environments | Workers deploy workflows, the drift check, Pages preview, Traefik origin gate | API token: Worker deploys fail. Origin secret wrong: every site answers 403 |
-| Trusted-web shared secret | `TRUSTED_WEB_SECRET` | GitHub environment secret and a Worker secret on each Workers app | API; web hosts that forward the visitor address | Rate limits key on the connecting address (shared Cloudflare addresses) until both sides match |
+| Trusted-web shared secret | `TRUSTED_WEB_SECRET` | GitHub environment secret and a Worker secret on each Workers app | API; the Docker web hosts that forward the visitor address (`web-gms`, `web-mbia`, `web-events`, `web-bookings`, `docker-compose.deploy.yml`) and the Workers apps | Rate limits key on the connecting address (shared Cloudflare addresses) until both sides match |
 | Turnstile keys | `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` (public site keys are variables, not secrets) | GitHub environment secret; Cloudflare Turnstile widget | API | Forms and the emailed sign-in code are refused (HTTP 400, or 503 on a fail-closed path) while the keys differ |
 | Web-push keys | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY`, `WEBPUSH_CONTACT` | GitHub environment | API, worker | A new pair drops existing browser alert subscriptions |
-| Email provider | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_RENDER_SECRET` | GitHub environment secret; Resend dashboard; also a Worker secret on gaa-admin | API, worker, CMS, `web-auth`, gaa-admin Worker | No sign-in codes or alert emails; bounce webhooks answer 401 |
+| Email provider key | `RESEND_API_KEY` | GitHub environment secret; Resend dashboard; also a Worker secret on gaa-admin | API, worker, CMS, gaa-admin Worker | No sign-in codes or alert emails |
+| Resend webhook secret | `RESEND_WEBHOOK_SECRET` | GitHub environment secret; Resend dashboard | API only (`docker-compose.deploy.yml`) | Bounce webhooks answer 401 |
+| Email render secret | `EMAIL_RENDER_SECRET` | GitHub environment secret only | API, worker and `web-auth` only (`docker-compose.deploy.yml`) | Email templates fail to render until both sides match |
 | CAP signing key | `CAP_SIGNING_KEY`, `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY_REF` | GitHub environment secret | API, worker | Alerts publish unsigned (never blocked) until set; receivers who pinned the old certificate reject new signatures |
 | Sentry tokens | `SENTRY_AUTH_TOKEN`, `MONITORING_SENTRY_TOKEN` (DSNs are not secrets to rotate) | GitHub environment secret; Sentry dashboard | Image builds and release marker; monitoring collector | Source maps and release markers missing; monitoring panel stale |
 | Staging Access service token | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `PROBE_ACCESS_CLIENT_ID`, `PROBE_ACCESS_CLIENT_SECRET` | `staging`, `staging-e2e` and probe environments; Cloudflare Zero Trust | Deploy smoke, `staging-smoke.yml`, the probe runner | Staging smoke and probes fail closed (blocked by Access). Visitors are not affected |
@@ -77,7 +79,9 @@ Most classes use these five steps. Each class below adds what is special about i
 3. **Set the new value** as the environment secret, staging first:
    `gh secret set NAME --env staging` (it prompts for the value, so nothing enters shell
    history; same pattern as `secrets-to-environments.md`). For a value with a newline
-   risk, use `gh secret set NAME --env <env> < file` as in the `EMAIL_HASH_PEPPER` row.
+   risk, use `gh secret set NAME --env <env> < file` as in the `EMAIL_HASH_PEPPER` row. A value
+   file goes outside the repository, on an encrypted disk, never in a synced folder
+   (OneDrive and similar), is made with `umask 077`, and is deleted when you finish.
 4. **Redeploy** so the file is rendered again and containers are recreated: dispatch
    **Deploy** (`deploy.yml`) for the environment, with the `image_tag` and `image_digests`
    of the release it already runs, as in
@@ -85,7 +89,8 @@ Most classes use these five steps. Each class below adds what is special about i
    Staging deploys run from the `staging` branch; production from the current `v*` tag,
    with the reviewer's approval. A secret change needs a recreate, not a rebuild
    (`docs/env.md`, "Public settings at run time"). Wait for the run to finish.
-5. **Verify** (class by class below), then **revoke the old value** in the provider.
+5. **Verify** (class by class below) in **every** environment that holds the value, then
+   **revoke the old value** in the provider.
    Record the rotation in "Record".
 
 The deploy checks `render-env.py` rules first (no reused values, minimum lengths), then
@@ -101,10 +106,12 @@ before you assume the old release is still serving.
 | Staging | `https://api.staging.barrels.gd/api/v1/utils/health-check/` returns `true` | `https://api.staging.barrels.gd/api/v1/utils/ready/` returns `{"status":"ready"}` |
 | Production | `https://api.barrels.gd/api/v1/utils/health-check/` | `https://api.barrels.gd/api/v1/utils/ready/` |
 
-Staging is behind Cloudflare Access: send the headers `CF-Access-Client-Id` and
-`CF-Access-Client-Secret` with your request, as the staging smoke does
-(`docs/env.md`, `CF_ACCESS_CLIENT_*` row). Also open the deploy run and confirm the smoke
-step is green.
+Staging is behind Cloudflare Access, so a bare request is blocked. Do not type the Access
+values on a command line: they land in shell history and the process list. Rely on the
+deploy run's smoke step and the **Staging Smoke** workflow, which already send the headers
+(`docs/env.md`, `CF_ACCESS_CLIENT_*` row). If you must test by hand, read the values into
+the shell without echo (`read -rs CF_ID; read -rs CF_SECRET`), pass them from a file made
+with `umask 077` that you delete straight after, and never paste a value into a chat.
 
 **Going back, for any secret in the common procedure:** set the old value again
 (step 3) and redeploy (step 4). If the provider already revoked the old one, you need a
@@ -117,27 +124,36 @@ new one made, so revoke the old one only after verification.
 looked up in the database and exchanged for a short-lived access token (15 minutes,
 `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES`; 60 minutes for other clients,
 `ACCESS_TOKEN_EXPIRE_MINUTES`, `src/auth/config.py`). The same key also derives or signs:
-password-reset links (`auth/utils.py`), subscription confirm tokens
-(`subscriptions/service.py`), the browser CSRF token (`auth/browser.py`), bookings manage
-links and email codes (`bookings/manage_link.py`, `bookings/email_code.py`), Events ticket
-check tags (`events/tickets.py`), janitorial QR labels and report address hashes
-(`janitorial/work/qr.py`, `janitorial/work/problems.py`).
+subscription confirm tokens (`subscriptions/service.py`), the browser CSRF token
+(`auth/browser.py`), bookings manage links and email codes (`bookings/manage_link.py`,
+`bookings/email_code.py`), Events ticket QR tags (`events/tickets.py`), janitorial QR
+labels and report address hashes (`janitorial/work/qr.py`, `janitorial/work/problems.py`).
+It does **not** sign password-reset links: the only reset token signed with it
+(`generate_password_reset_token` in `auth/utils.py`) is redeemed by nothing, and real
+resets use a one-time challenge (`auth/modern.py` does not use `SECRET_KEY`).
 
 **What rotating it does today.** There is one key and no key id: a rotation is a hard
 cut. Every access token issued before the deploy fails verification at once. Browsers
 holding a valid session cookie should get a new token on the next request and stay signed
 in (`docs/operations/account-on-workers.md` says sessions are host-only cookies exchanged
 for API tokens); apps or scripts that hold a bearer token must sign in again. Links and
-codes emailed before the deploy stop working, printed janitorial QR labels must be
-reprinted (`docs/env.md` schedule row), and bookings manage links stop working. Whether
-already-issued Events tickets stop verifying is **not verified**: check on staging first.
+subscription-confirm links, bookings manage links and booking email codes issued before
+the deploy stop working, and printed janitorial QR labels must be reprinted (`docs/env.md`
+schedule row). Events QR tokens carry a tag under `SECRET_KEY` and are refused after a
+rotation ("That QR code isn't a valid ticket"); a typed ticket code still works
+(`events/tickets.py`, `code_from_scan`). The CSRF token is derived from the key, so a page
+loaded before the deploy may need a reload before its next change request
+(`auth/browser.py`; the reload need is from the code, not from a drill).
 [#2919](https://github.com/barrels-grenada/grenmet/issues/2919) adds a key id and two keys
 during a rotation window, so old tokens keep working; until it merges, rotate at a quiet
 hour and tell staff.
 
 1. Do the common procedure on staging (steps 1 to 4) for `SECRET_KEY`.
-2. Sign in on a staging app, sign out, sign in again. Request a password reset and open
-   the link. Check `ready/` (see above).
+2. Check `ready/` (see above). Then, on staging: sign out and sign in again; open a
+   subscription-confirm link made before the deploy (it should now fail) and one made
+   after (it should work); open a bookings manage link made before the deploy (it should
+   now fail); scan an Events QR ticket made before the deploy (refused) and type its code
+   (accepted).
 3. Repeat on production at a quiet hour. Reprint janitorial QR labels afterwards
    (the supervisor QR endpoint, `docs/env.md` schedule row).
 4. Revoke nothing: there is no provider. Keep the old value until you are sure.
@@ -192,7 +208,7 @@ bucket, Read).
 | --- | --- | --- |
 | Application | `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | API, worker (uploads, downloads) |
 | Backup write | `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY` | `backup-database.yml`, `backup-freshness.yml`, weather backup |
-| Backup read-only | `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY` | deploy backup gate (`BACKUP_GATE_*` in `deploy.yml`), `restore-drill.yml`, `backup-stale-alert.yml` |
+| Backup read-only | `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY` (set in `production-backup`, `production` and `staging`: update every copy) | deploy backup gate (`BACKUP_GATE_*` in `deploy.yml`), `restore-drill.yml`, `backup-stale-alert.yml` |
 
 1. In the DigitalOcean control panel create a new Spaces access key with the same bucket
    access as the old one (the schedule row: "same bucket access"). Keep key ID and secret
@@ -205,7 +221,8 @@ bucket, Read).
    write key, run **Backup Database** by hand and check the new objects (the freshness
    alert goes quiet). Read-only key, run **Restore Drill** (`restore-drill.yml`) and check
    it lists the bucket. The deploy backup gate logs a list result in the run summary.
-5. Revoke the old key in DigitalOcean only after the check.
+5. Revoke the old key in DigitalOcean only after **every** environment that holds the new
+   key (see the table: the read-only key sits in three) has it and each has passed its check.
 
 **Go back:** put the old key back in the secrets (it is still valid until you revoke it).
 Do not rotate the backup write key on the same day as the read-only key; if both fail you
@@ -248,7 +265,8 @@ still valid; otherwise make another.
 the Cloudflare dashboard with the same permissions as the old one (Workers and R2 edit
 for deploys; Zone Rulesets read, one zone, for drift), set it (common step 3, no redeploy),
 run one Workers deploy workflow for staging or `cloudflare-drift.yml`, then delete the old
-token in Cloudflare. The permission list for the deploy token is described only as
+token in Cloudflare only after every environment that holds it (staging, production,
+`cloudflare-preview`) has the new one and has passed a run. The permission list for the deploy token is described only as
 "Workers and R2 edit" in the repository (`docs/operations/gmsdash-on-workers.md`); see
 "Not verified". The tokens for the origin-header and cache-rule scripts are made for one
 run, exported in your shell and deleted afterwards
@@ -263,12 +281,20 @@ run, exported in your shell and deleted afterwards
    `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` in the environment (staging first).
 3. Redeploy (common step 4). Traefik now accepts both.
 4. Run `python3 scripts/production/cloudflare-origin-header.py --environment <env> --apply`
-   with the new value and a short-lived Cloudflare token exported in your shell (use
-   `--print`, then the plan without `--apply`, first). Cloudflare now sends the new value.
+   (use `--print`, then the plan without `--apply`, first). It needs three variables in
+   the shell: `CLOUDFLARE_API_TOKEN` (a short-lived token, Transform Rules edit, one zone),
+   `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_ORIGIN_SECRET` (the new value). Do not write them as
+   `export NAME=value` (that records the value in shell history): read each one with
+   `read -rs NAME; export NAME`, then `unset` all three when done, and delete the API
+   token in Cloudflare. Cloudflare now sends the new value.
 5. Delete `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` and redeploy again.
 
-**Verify:** the sites answer (not 403) through Cloudflare, and the daily
-`cloudflare-drift.yml` run passes. **Go back:** until step 5, put the old value back as
+**Verify:** after step 4 and **before step 5**, request a few site pages and the API
+`ready/` URL through Cloudflare (a browser or `curl -sI https://<host>/`; staging also needs
+the Access headers, see "Standard checks") and confirm none answers 403. The daily
+`cloudflare-drift.yml` run does **not** prove the secret is right: it compares against a
+masked value (`ORIGIN_MASK` in `scripts/production/cloudflare-drift-check.py`), so it only
+shows that the rule exists. **Go back:** until step 5, put the old value back as
 `CLOUDFLARE_ORIGIN_SECRET`, re-apply the header script with the old value and redeploy.
 Skipping the overlap makes every site answer 403.
 
@@ -280,7 +306,8 @@ shared Cloudflare address (`docs/env.md`). Wrong or missing, the API ignores the
 and keys on the connecting address; nothing breaks, limits just get coarser. It must
 differ from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`.
 
-It lives in **two places**: the GitHub environment secret (API) and a **Worker secret on
+It lives in **two places**: the GitHub environment secret (the API and the Docker web
+hosts, which a deploy updates together) and a **Worker secret on
 each Workers app** (`gaa-admin`, `gms`, `gmsdash`, `account`, `bookings`, `events`, `hr`,
 `ops`, `admin`; see each `docs/operations/<app>-on-workers.md`). `render-env.py` cannot see
 Worker secrets, so you must check distinctness by hand
@@ -344,7 +371,7 @@ they were dropped (a 404 or 410 answer deletes a subscription, `push/AGENTS.md`)
 
 `RESEND_API_KEY` (a provider key), `RESEND_WEBHOOK_SECRET` (the Svix signing secret for
 the bounce webhook) and `EMAIL_RENDER_SECRET` (an internal shared secret, also the
-first drill in "Order to practise"). The CMS and the gaa-admin Worker also use the Resend key
+first drill in "Order to practise"). `RESEND_WEBHOOK_SECRET` is read by the API only. The CMS and the gaa-admin Worker also use the Resend key
 (`docs/env.md`, CMS email; `gaa-admin-on-workers.md`: `RESEND_API_KEY` is a Worker secret).
 
 1. In Resend create a new API key (for the webhook, a new signing secret). Do not delete
@@ -357,7 +384,8 @@ first drill in "Order to practise"). The CMS and the gaa-admin Worker also use t
 4. Verify: request a sign-in code on staging and receive it; `ready/` is `ready`. For the
    webhook, a bad signature answers 401 and the webhook must not (`docs/security.md`,
    Webhooks row); the Resend dashboard shows delivery status of the webhook.
-5. Revoke the old key in Resend.
+5. Revoke the old key in Resend only after the API, the CMS and the gaa-admin Worker all
+   have the new one and each has passed step 4.
 
 **Go back:** keep the old key valid until step 5. `EMAIL_RENDER_SECRET`: generate, set,
 redeploy; the API and `web-auth` both read the same deploy value, so there is no
@@ -375,18 +403,28 @@ Use a separate key and certificate for staging.
    throwaway use only: `apps/api/fastapi/scripts/generate_cap_signing_key.py --out <dir>`
    (it refuses to write inside the repository). Pick a new `CAP_SIGNING_KEY_REF` label.
 2. Publish the **new certificate and its SHA-256 fingerprint** on the GMS page next to the
-   old one, so receivers can pin both.
+   old one, so receivers can pin both. Keep the old certificate published until the
+   longest-lived alert signed with it has expired (ADR-0089, "Key custody and rotation").
+   Old snapshots keep their old signature; they are never re-signed.
 3. Set `CAP_SIGNING_KEY`, `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY_REF` (PEM text), staging
    first, and redeploy. A changed PEM value needs the api and worker containers
    recreated, which a deploy does (`cap-signing-key.md`).
-4. Delete the local key file.
+4. Keep the **old** key and certificate (PEM files on an encrypted disk, outside the
+   repository, or the password manager) until step 5 passes in production, then delete
+   them and the new local key file as well; the GitHub secret now holds the key.
 5. Verify on staging: publish a test alert in an Exercise and check the feed is signed
    (no "publishing unsigned" warning in the API log). The signature is verified right
    after signing (`cap-signing-key.md`).
 
-**Go back:** set the previous key and certificate and redeploy. On compromise: switch at
-once and tell the verifying parties directly (`cap-signing-key.md`). Reminder: put a
-calendar entry 30 days before the certificate's end date.
+**Go back:** set the previous key and certificate (from where step 4 says you kept them)
+and redeploy. Put a calendar entry 30 days before the certificate's end date.
+
+**If the key leaked** (ADR-0089, "Compromise"; this is a security incident, `docs/security.md`):
+switch the key at once (steps 1 and 3, no waiting for the overlap), make sure the api and
+worker are recreated so the new key is live, **record an audit entry**, and only then tell
+every verifying party directly (partners, aggregators, the WMO register contact) that the
+old certificate is revoked and from when. A leaked key can sign false warnings. Do not keep
+the old certificate published as trusted.
 
 ## 11. Sentry tokens
 
@@ -403,7 +441,8 @@ Two different tokens; never reuse one for the other
    deploy for `SENTRY_AUTH_TOKEN`.
 2. Verify: the next deploy shows the release marker in Sentry; the next monitoring run
    (`monitoring-daily.yml`) reads counts.
-3. Revoke the old token in Sentry.
+3. Revoke the old token in Sentry only after every environment that holds it has the new
+   one and passed.
 
 The Sentry DSNs (`SENTRY_DSN_STAGING`, `SENTRY_DSN_PRODUCTION`) are identifiers sent from
 browsers and servers; rotating one means a new project key in Sentry and a redeploy. No
@@ -428,7 +467,8 @@ service token no cookie, so every request must carry the headers.
 3. Verify: run **Staging Smoke** (`staging-smoke.yml`) and look at the staging deploy
    smoke step; both must pass. A request without the headers must still be blocked
    by Access.
-4. Remove the old token from the policy and delete it.
+4. Only after both environments (and the probe pair, if rotated) pass, remove the old
+   token from the policy and delete it.
 
 **Go back:** set the old pair again before step 4.
 
@@ -456,21 +496,34 @@ Steps (owner, on an offline machine for 1 and 5):
 1. Make a new age key pair with the age tools (`age-keygen`); store the private key in two
    offline places; copy only the public line (starts `age1`).
 2. In a pull request, **add** the new public line to `infra/backups/age-recipients.txt`
-   (age encrypts to every line, so new backups are readable by both keys); keep the old line.
-   `infra/backups/age-recipients.txt` is not an enforcement file, but the repository is
-   public: only a public recipient goes in.
+   (age encrypts to every line, so new backups are readable by both keys); for a routine
+   rotation keep the old line for now. **This file is owner-merge only**: the hook
+   `.claude/hooks/block-dangerous-git.mjs` lists `infra/backups/` as owner-only, so an
+   agent cannot merge the change; the owner does. The repository is public: only a public
+   recipient goes in.
 3. After the merge, the next nightly backup (`backup-database.yml`, 02:00 UTC with a
-   14:00 fallback) uses both lines. Run it by hand if you do not want to wait.
+   14:00 fallback) uses both lines. Run it by hand if you do not want to wait. The same
+   recipients file is used by the core, file and weather archives
+   (`scripts/production/backup-core.py`, `backup-files.py`, `weather-backup.py`;
+   `docs/infrastructure.md`, retention table), so they change at the same time.
 4. Verify with the **new** private key, as in `restore-drill.md`: download the newest
    `.age` object and decrypt it (`age -d -i <new key file> -o app_prod.dump
    <object>.age`), then restore it by the instructions on that page. The scheduled drill
    only checks the age header, not that a key opens it, so this manual step is the real
-   proof.
-5. After 30 days, when no live backup is encrypted only to the old key, remove the old
-   line in a second pull request and retire the old private key per your offline policy.
+   proof. Put the decrypted dump and the key file outside the repository, on an encrypted
+   disk, never in a synced folder, and delete both when done (`restore-drill.md` says the
+   same).
+5. **Routine rotation:** after 30 days, when no live backup is encrypted only to the old
+   key, remove the old line in a second pull request (owner-merge) and retire the old
+   private key per your offline policy.
+   **After a leak of the old private key:** do not wait. As soon as step 4 works with the
+   new key, remove the old line in a pull request the owner merges at once, so no new
+   backup is readable with the leaked key. Backups already made to it stay readable by
+   whoever holds that key and a copy of the object; rotation cannot fix that.
 
 **Go back:** remove the new line (backups then use the old key again). Never remove the
-old line before step 4 succeeds with the new key.
+old line before step 4 succeeds with the new key, and never delete the old private key
+until you have decided the old backups can go.
 
 The separate point-in-time-recovery backup uses a different key type (`WALG_PGP_KEY`,
 public half on the host, private half offline) and is not yet enabled for production
@@ -491,6 +544,12 @@ These have their own steps; follow them, then use the common verification.
 | `PAYLOAD_SECRET`, `CMS_DISTRIBUTION_SECRET`, `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | `docs/env.md` schedule rows: generate, update, redeploy; for the last two, update the collector or probe in the same window |
 | `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD`, `ADMINER_BASIC_AUTH_USERS` | Change the account password; regenerate the Traefik line with `htpasswd -nbB` (`docs/env.md` schedule) |
 | `META_PAGE_ACCESS_TOKEN`, `CDSAPI_KEY`, Copernicus Marine password, `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | New token or secret in the provider, update, redeploy, delete the old |
+| `EVENTS_SCAN_SIGNING_KEY` | Own key for Scan device verification (`docs/env.md`); the API only; 32+ characters. Each Scan job's device key is derived from it, so a rotation probably makes existing Scan devices stop verifying (derivation is from `docs/env.md`; the effect is not verified) |
+| `WXWATCH_RECEIVER_TOKEN` | API and the GeoNetCast receiver PC (`docs/env.md`, "Integration inputs"); change both together |
+| `BETTERSTACK_API_TOKEN`, `PROBE_HEARTBEAT_URL`, `WORKER_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL`, `MAINTENANCE_HEARTBEAT_URL` | New token or heartbeat in Better Stack, then the secret, then redeploy for those the deploy reads (`docs/env.md`, "Integration inputs": `BACKUP_HEARTBEAT_URL` is read by the backup workflow, not by `deploy.yml`). A wrong URL shows as a missed-heartbeat alert |
+| `STAGING_*` and `*_CONTRACT_*` test credentials (`STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET`, `STAGING_ADMIN_*`, `STAGING_CONTRACT_*`, `PRODUCTION_CONTRACT_MEMBER_*`, `CONTRACT_MEMBER_*`) | Test-account passwords and authenticator seeds (`*_TOTP_SECRET`). Change the account on the app first (re-enrol its authenticator for a seed), then the secret in its environment ([secrets to environments](secrets-to-environments.md) lists which). Use throwaway accounts only |
+| `CF_ACCESS_GMSDASH_CLIENT_ID`, `CF_ACCESS_GMSDASH_CLIENT_SECRET` | A Cloudflare Access service token like section 12. Which workflow reads it was not checked (see "Not verified") |
+| `MONITORING_SECRET_EXPIRY_DATES` | A variable, not a secret. After rotating any credential that expires, update this list of dates, dates only (`launch-monitoring-inputs.md`, step 5); a date within 21 days counts as a fault |
 | `ENVIRONMENT_SETTINGS_TOKEN`, `IMAGE_FIX_APP_PRIVATE_KEY`, `TURBO_CACHE_WRITE_TOKEN`, `TURBO_REMOTE_CACHE_SIGNATURE_KEY`, `SMOKESHOW_AUTH_KEY` | CI secrets listed in [secrets to environments](secrets-to-environments.md); steps are not written there except `DOCKERHUB_TOKEN` and `GHCR_MIRROR_TOKEN` |
 
 ## Order to practise
@@ -531,10 +590,9 @@ These could not be confirmed from the repository. Do not guess; check on staging
 - **Database password change.** No repository script or SQL step changes an existing role
   password; the deploy never does. The sequence in section 2 follows from that, but the
   exact PostgreSQL command and the host access used were not checked.
-- **What happens to issued Events tickets, bookings manage links and web-app sessions when
-  `SECRET_KEY` changes.** The code signs with the key (files cited in section 1), but no
-  document or test says what users see. "Browser sessions survive" follows from the
-  opaque-cookie design, not from a drill.
+- **What web-app sessions do when `SECRET_KEY` changes.** The effects on subscription,
+  bookings and Events tokens come from the code (section 1). "Browser sessions survive"
+  follows from the opaque-cookie design (and `account-on-workers.md`), not from a drill.
 - **Provider dashboard steps.** The exact clicks in DigitalOcean (Spaces keys), Cloudflare
   (API token permissions for Workers and R2, Turnstile secret rotation, Zero Trust service
   token refresh and its expiry), Resend, Sentry, Stripe and Docker Hub were not verified
@@ -551,6 +609,7 @@ These could not be confirmed from the repository. Do not guess; check on staging
   key is not documented and not recommended without an offline rehearsal.
 - **Production point-in-time-recovery key pair** (`WALG_PGP_KEY`) is documented as a plan;
   production does not use it yet.
+- **`CF_ACCESS_GMSDASH_CLIENT_*` readers and the Scan-device effect of rotating `EVENTS_SCAN_SIGNING_KEY`.** Named in workflows and `docs/env.md`, not traced further.
 - **Which runner host, user and path** hold `runtime/.env.local`. The file is rebuilt on
   every deploy, so you never edit it; its location was not looked up.
 
@@ -565,8 +624,8 @@ Fix these in the pull request that next touches the document.
 - `docs/env.md` says `TRUSTED_WEB_SECRET` is "shared by the API and visitor-forwarding web
   hosts in one deploy", but Workers apps keep their own copy outside GitHub, set by hand.
 - `docs/env.md` says `SECRET_KEY` rotation invalidates janitorial QR labels and bookings
-  manage links; the code also uses it for access tokens, reset links, subscription tokens,
-  the CSRF token and Events ticket tags.
+  manage links; the code also uses it for access tokens, subscription tokens, bookings
+  email codes, the CSRF token and Events ticket QR tags.
 - [Staging promotion automation](staging-promotion-automation.md) says `ANTHROPIC_API_KEY`
   is still a repository secret; [secrets to environments](secrets-to-environments.md)
   says it was deleted as unused.

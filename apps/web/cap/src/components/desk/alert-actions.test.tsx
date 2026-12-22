@@ -1,5 +1,6 @@
 import type { CapAlertPublic, CapInfoPublic } from "@barrelsgd/api-client";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -27,7 +28,10 @@ const api = vi.hoisted(() => ({
   capSubmitAlert: vi.fn(),
   capValidateAlert: vi.fn(),
 }));
-vi.mock("@barrelsgd/api-client", () => api);
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  ...api,
+}));
 
 import { AlertActions } from "./alert-actions";
 
@@ -47,6 +51,8 @@ const APPROVAL_FIRST = /Needs approval first/u;
 const COLLEAGUE_MUST = /a colleague must approve it/u;
 const COLLEAGUE_LATER = /colleague reviews it afterwards/u;
 const REASON = /Why it cannot wait/u;
+const MAY_SKIP =
+  /cannot read the saved warning within 3 seconds, it publishes without/u;
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
@@ -926,6 +932,48 @@ describe("emergency publish", () => {
       }
     }
   );
+
+  it("waits exactly 3 seconds for the read, and a late answer changes nothing", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
+    show(own({ status: "Exercise" }));
+    let answer: (alert: CapAlertPublic) => void = () => undefined;
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue({
+      unwrap: () =>
+        new Promise<CapAlertPublic>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(await screen.findByLabelText(REASON), {
+      target: { value: "Storm surge now" },
+    });
+    const go = screen.getByRole("button", {
+      name: "Confirm emergency publish",
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(go);
+      await act(() => vi.advanceTimersByTimeAsync(2900));
+      expect(api.capEmergencyPublishAlert).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+      answer(own({ status: "Actual" }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await screen.findByText(COULD_NOT_CHECK)).toBeVisible();
+    expect(screen.queryByText(CHANGED_AFTER)).toBeNull();
+    expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("says before the button that the comparison may be skipped", async () => {
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(MAY_SKIP)).toBeVisible();
+  });
 
   it("says of a drill that nobody outside the service is notified", async () => {
     show(deskAlert({ status: "Exercise" }));

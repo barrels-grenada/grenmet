@@ -8,14 +8,18 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src import turnstile
+from src.auth.lockout import LoginLockout, normalised_address
 from src.config import settings
 from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
-from src.models import Message, ReadinessUnavailable
+from src.exceptions import AppException
+from src.models import ApiError, Message, ReadinessUnavailable
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.operations import schema_release
 from src.operations.dependencies import TestEmailSender
 from src.rate_limit import account_address, limiter
+from src.redis_config import redis_config
+from src.utils.email_hash import hash_email
 
 
 async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
@@ -72,6 +76,21 @@ _warned_schema_ahead = False
 
 logger = logging.getLogger(__name__)
 
+ERROR_MAILBOX_CAPPED = (
+    "That mailbox has had its test emails for this hour. Try again later."
+)
+ERROR_TEST_EMAIL_FAILED = "The test email could not be sent"
+
+# Test emails one mailbox may get in an hour, from every sender together: the password
+# recovery cap, on its own key (#3424). Fails open without Redis, like that one.
+TEST_EMAIL_MAILBOX_LIMIT = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=5,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="testemailsend",
+)
+
 
 class SchemaMismatchError(RuntimeError):
     """Database schema is behind this release's migration heads."""
@@ -97,12 +116,16 @@ router = APIRouter(prefix="/utils", tags=["utils"])
     "/test-email/",
     status_code=status.HTTP_201_CREATED,
     summary="Send a test email",
-    description="Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
+    description="Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox. Needs operations.test_email.send (a superuser holds it, no default role does).",
     responses={
         **AUTHENTICATED,
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
-            "description": "Rate limit exceeded",
+            "description": "Rate limit exceeded, or the mailbox has had five this hour",
+        },
+        status.HTTP_502_BAD_GATEWAY: {
+            "model": ApiError,
+            "description": "The mail provider did not take the email",
         },
     },
 )
@@ -111,14 +134,27 @@ async def test_email(
     *, request: Request, sender: TestEmailSender, email_to: EmailStr
 ) -> Message:
     _ = request  # the rate limiter reads it
+    mailbox = hash_email(normalised_address(str(email_to)))
+    if not await TEST_EMAIL_MAILBOX_LIMIT.allow(mailbox):
+        raise AppException(ERROR_MAILBOX_CAPPED, status.HTTP_429_TOO_MANY_REQUESTS)
     email_data = generate_test_email(email_to=email_to)
-    await run_send(
-        send_email,
-        email_to=email_to,
-        subject=email_data.subject,
-        html_content=email_data.html_content,
-    )
-    # Never the address: it can be anyone's.
+    # The logs name the account, never the address: it can be anyone's.
+    try:
+        await run_send(
+            send_email,
+            email_to=email_to,
+            subject=email_data.subject,
+            html_content=email_data.html_content,
+        )
+    except Exception as exc:
+        # Only the class: the message or traceback could carry the address.
+        logger.error(
+            "Test email could not be sent",
+            extra={"actor_id": str(sender.id), "error_type": type(exc).__name__},
+        )
+        raise AppException(
+            ERROR_TEST_EMAIL_FAILED, status.HTTP_502_BAD_GATEWAY
+        ) from None
     logger.info("Test email sent", extra={"actor_id": str(sender.id)})
     return Message(message="Test email sent")
 

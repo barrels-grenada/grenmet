@@ -54345,7 +54345,7 @@
           "utils"
         ],
         "summary": "Send a test email",
-        "description": "Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
+        "description": "Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox. Needs operations.test_email.send (a superuser holds it, no default role does).",
         "operationId": "utilsTestEmail",
         "security": [
           {
@@ -54406,7 +54406,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
+            "description": "Rate limit exceeded, or the mailbox has had five this hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -54419,6 +54419,16 @@
                     }
                   ],
                   "title": "Response 429 Utilstestemail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The mail provider did not take the email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

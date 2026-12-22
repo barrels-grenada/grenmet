@@ -21,11 +21,12 @@ type UtilsTestEmailResponses = {
   "403": ApiError;
   "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
+  "502": ApiError;
 };
 
 /**
  * `POST /api/v1/utils/test-email/`
- * @description Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).
+ * @description Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox. Needs operations.test_email.send (a superuser holds it, no default role does).
  * @summary Send a test email
  */
 export function utilsTestEmail<ThrowOnError extends boolean = true>(

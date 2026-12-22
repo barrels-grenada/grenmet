@@ -118,6 +118,7 @@ PINNED_SCOPE_BOUNDED_KEYS = [
     "hr.payroll.read.department",
     "hr.payroll.read.self",
     "hr.payroll.tables.confirm",
+    "hr.profile_photo.remove",
     "hr.setup.manage",
     "hr.staff.approve_registration",
     "hr.staff.offboard",

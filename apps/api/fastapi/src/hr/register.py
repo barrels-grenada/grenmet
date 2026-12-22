@@ -52,6 +52,11 @@ DOMAIN = Domain(
             "hr.employment.end",
             "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)",
         ),
+        # Split from hr.employment.manage (#3424); every holder gets it.
+        PermissionDef(
+            "hr.profile_photo.remove",
+            "Remove an unsuitable profile photo of a person you manage in HR (the photo route no longer asks for hr.employment.manage)",
+        ),
         # Split from user.manage (#3424, D2); copies its risk.
         PermissionDef(
             "hr.departments.manage",

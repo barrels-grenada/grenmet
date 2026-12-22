@@ -5,7 +5,7 @@ Rows live in ``public.user_image`` (``src.auth.models.UserImage``, one per user;
 ``userimage`` table from the baseline migration is unused and left alone.
 
 Owner decisions (2026-11-13): a person uploads and replaces their own photo, with
-no approval step; HR (``hr.employment.manage`` over that person) and superusers
+no approval step; HR (``hr.profile_photo.remove`` over that person) and superusers
 may remove one. A photo is visible to its owner, superusers and signed-in people
 who share an organisation with the owner: an active membership of the same
 platform organisation, or active employment in the same HR organisation.
@@ -250,7 +250,7 @@ async def remove_for_staff(
         session=session,
         current_user=current_user,
         target_user_id=user_id,
-        permission_key="hr.employment.manage",
+        permission_key="hr.profile_photo.remove",
     )
     if not allowed:
         raise ProfileImageForbiddenError()

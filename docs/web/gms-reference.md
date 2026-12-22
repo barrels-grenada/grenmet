@@ -290,6 +290,8 @@ src/app/
 
 `/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
 
+Every form route reads its body through `src/lib/read-json-body.ts` (`application/json` only, 415 otherwise; 16 KB cap, 32 KB for the data request, 413 over it) and, for the anonymous writes, refuses a request whose `Origin` is not the site's own (403). A new write route there does the same.
+
 ## Key dependencies (unique to this app)
 
 - `lucide-react` — icons (migrated off `@heroicons/react`)

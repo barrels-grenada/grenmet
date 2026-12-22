@@ -203,6 +203,90 @@ it("warns when the station's sending switch is off (#4263)", async () => {
   expect(banner.textContent).toContain("Sending is switched off");
 });
 
+it.each([
+  ["is refused", () => mocks.settings.mockResolvedValue({ error: {} })],
+  ["fails", () => mocks.settings.mockRejectedValue(new Error("offline"))],
+])(
+  "says the sending switch is not known when reading it %s (#3041)",
+  async (_, setUp) => {
+    mocks.list.mockResolvedValue({
+      data: { observations: [] },
+      error: undefined,
+    });
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        permission_keys: ["eregister.observe", "eregister.stations.sending"],
+      },
+    });
+    setUp();
+    render(<ERegister />);
+
+    const banner = await screen.findByTestId("sends-unknown-banner");
+    expect(banner.getAttribute("role")).toBe("alert");
+    expect(screen.getByTestId("sending-state").textContent).toContain(
+      "could not be read"
+    );
+    expect(screen.queryByTestId("sends-off-banner")).toBeNull();
+  }
+);
+
+it("says the switch is not known when the saved observations fail too (#3041)", async () => {
+  mocks.list.mockRejectedValue(new Error("offline"));
+  mocks.settings.mockRejectedValue(new Error("offline"));
+  render(<ERegister />);
+
+  expect(await screen.findByTestId("sends-unknown-banner")).toBeTruthy();
+});
+
+const SWITCH_SETTINGS = {
+  pending: [],
+  qfe_offset_hpa: 0.3,
+  qnh_offset_hpa: 0.1,
+  sea_level_offset_hpa: 1,
+  station_id: "78958",
+  total_correction_hpa: 0,
+};
+
+it.each([
+  ["refused", () => mocks.putSending.mockResolvedValue({ error: {} })],
+  ["cut off", () => mocks.putSending.mockRejectedValue(new Error("offline"))],
+])(
+  "reads the switch again when a change is %s, because it can have been saved (#3041)",
+  async (_, setUp) => {
+    mocks.list.mockResolvedValue({
+      data: { observations: [] },
+      error: undefined,
+    });
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        permission_keys: ["eregister.observe", "eregister.stations.sending"],
+      },
+    });
+    mocks.settings
+      .mockResolvedValueOnce({
+        data: { ...SWITCH_SETTINGS, sends_enabled: true },
+      })
+      .mockResolvedValueOnce({
+        data: { ...SWITCH_SETTINGS, sends_enabled: false },
+      });
+    setUp();
+    render(<ERegister />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Turn sending off" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+
+    expect(await screen.findByTestId("sends-off-banner")).toBeTruthy();
+    expect(screen.getByTestId("sending-state").textContent).toContain("off");
+    expect((await screen.findByTestId("sending-result")).textContent).toContain(
+      "Check the state above"
+    );
+  }
+);
+
 it("shows the sending switch only to an account with the sending key", async () => {
   mocks.list.mockResolvedValue({
     data: { observations: [] },
@@ -236,14 +320,20 @@ it("turns sending off through the generated client after the confirm dialog", as
     data: { observations: [] },
     error: undefined,
   });
+  mocks.settings.mockResolvedValue({
+    data: { sends_enabled: true, station_id: "78958", pending: [] },
+  });
   mocks.putSending.mockResolvedValue({
     data: { sends_enabled: false, station_id: "78958", pending: [] },
   });
   render(<ERegister />);
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Turn sending off" })
-  );
+  const turnOff = await screen.findByRole<HTMLButtonElement>("button", {
+    name: "Turn sending off",
+  });
+  // Disabled until the switch has been read.
+  await waitFor(() => expect(turnOff.disabled).toBe(false));
+  fireEvent.click(turnOff);
   expect(mocks.putSending).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
 
@@ -280,6 +370,7 @@ it("shows no sending warning while the switch is on", async () => {
     expect(screen.getByText("No saved observations yet")).toBeTruthy()
   );
   expect(screen.queryByTestId("sends-off-banner")).toBeNull();
+  expect(screen.queryByTestId("sends-unknown-banner")).toBeNull();
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {

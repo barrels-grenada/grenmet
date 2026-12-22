@@ -14,6 +14,8 @@ export const fastApiStrategy: AuthStrategy = {
       return { user: null };
     const identity = await readFastApiIdentity(headers, getAuthConfig());
     if (!identity) return { user: null };
+    // The mirrored account holds everything but the name, which is read each time.
+    const { shownName = null, ...account } = identity;
     const role =
       identity.isSuperuser ||
       identity.permissionKeys?.includes("cms.article.manage")
@@ -32,7 +34,7 @@ export const fastApiStrategy: AuthStrategy = {
         user = await payload.create({
           draft: true,
           collection: "users",
-          data: { ...identity, role },
+          data: { ...account, role },
           overrideAccess: true,
         });
       } catch (error) {
@@ -57,10 +59,11 @@ export const fastApiStrategy: AuthStrategy = {
       user = await payload.update({
         collection: "users",
         id: user.id,
-        data: { ...identity, role },
+        data: { ...account, role },
         overrideAccess: true,
       });
     }
-    return { user: { ...user, collection: "users" } };
+    const signedIn = { ...user, collection: "users" as const, shownName };
+    return { user: signedIn };
   },
 };

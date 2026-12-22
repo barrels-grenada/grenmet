@@ -2,7 +2,7 @@
 
 **Status:** Active checklist; evidence from the repository on 2026-10-30, with the privacy, terms, hosting, restore drill and authenticator lines re-checked on 2026-12-11  
 **Owner:** Barrels Grenada engineering (decisions: repository owner)  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 
 The launch has happened; the open items below remain. This table covers the
 non-monitoring launch gaps. Monitoring inputs are in [launch monitoring inputs](launch-monitoring-inputs.md);
@@ -18,7 +18,7 @@ and flags it for the owner and a lawyer.
 | Terms of service | Owner, with a lawyer | Platform terms at `barrels.gd/terms` since 1 Dec 2026, linked from account and the bookings storefronts; one informal "terms of use" section on the CAP hub | Lawyer review (not recorded); a record of what each user accepted |
 | Support route | Owner | Address chosen: `support@barrels.gd`, linked from auth, bookings, babydoll (Barrels credit only), cap, elections and docs (2026-10-30). gms and mbia are left to the clients | Mailbox live: `support@barrels.gd` forwards through Cloudflare Email Routing (owner set up and tested end to end, 2026-10-30). Still open: a named person or role behind it and a response target |
 | Restore drill | Engineering, owner approves the run | Done for the core backup: passed against the production backup on 4 and 9 Nov 2026 | The optional application check (`api_check`) has not been run |
-| Authenticator enforcement | Owner | Code ready; not enforced in any environment | Key, variable, enrolment and staging acceptance |
+| Authenticator enforcement | Owner | Code ready; an environment enforces only once the owner sets `AUTH_PRIVILEGED_MFA_MODE=enforce` there. The current value is the GitHub environment variable; it is not copied into this public repository | Rollout gates per environment: key backup, rollout run, a second superuser, staging acceptance and the variable ([below](#authenticator-enforcement)) |
 
 ## Privacy notice
 
@@ -128,16 +128,18 @@ the row-count check has no floors to enforce.
 ## Authenticator enforcement
 
 Source: [privileged MFA](privileged-mfa.md). State: implemented and ready for
-staged acceptance; the deploy renderer defaults `AUTH_PRIVILEGED_MFA_MODE` to
-`disabled`, and neither GitHub environment sets the variable (checked
-2026-12-11), so **nothing is enforced**. The secret `AUTH_TOTP_ENCRYPTION_KEYS`
-exists in staging and production (production set 2026-10-30). On 2026-11-15 a
-named production superuser on a `barrels.gd` address enrolled an authenticator
-and saved recovery codes. The configured first superuser cannot enrol: its
-address does not receive mail, and a privileged account's first authenticator
-needs an emailed code (`src/auth/totp_enrolment.py`).
+staged acceptance. The deploy renderer defaults `AUTH_PRIVILEGED_MFA_MODE` to
+`disabled` when the variable is unset, and an environment enforces only once
+the owner sets the variable to `enforce` there. The current value is the GitHub
+environment variable itself; it is not copied into this public repository. The
+secret `AUTH_TOTP_ENCRYPTION_KEYS` exists in staging and production (production
+set 2026-10-30). On 2026-11-15 a named production superuser on a `barrels.gd`
+address enrolled an authenticator and saved recovery codes. A privileged
+account's first authenticator needs a code emailed to the account's own address
+(`src/auth/totp_enrolment.py`), so an account whose address receives no mail
+cannot enrol; gate 3 covers the bootstrap first superuser.
 
-Missing:
+Gates before enforcement, per environment:
 
 1. Confirm a separate protected backup copy of the production
    `AUTH_TOTP_ENCRYPTION_KEYS` exists.
@@ -150,7 +152,7 @@ Missing:
    production, and redeploy.
 
 Owner decision: enforce before launch or launch with it disabled and a dated plan.
-The related gap "MFA not enforced on all staff accounts" remains open in
+The related gap "MFA enforcement for all staff accounts" is tracked in
 [cybersecurity continuity](cybersecurity-continuity.md#10-gaps-requiring-closure).
 Also tick the provider accounts in the [account 2FA checklist](account-2fa-checklist.md).
 

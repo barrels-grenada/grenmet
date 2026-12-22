@@ -56,7 +56,7 @@ export const contentSchema = z.object({
   slug: z.string(),
   kicker: z.string().nullable().optional(),
   summary: z.string().nullable(),
-  /** Who created the post (their sign-in name); older feeds and posts have none. */
+  /** Who wrote the post; null when there is no name to show (the card shows the office). */
   authorName: z.string().nullable().optional(),
   /** The author's role for the byline, e.g. "Duty forecaster" (desk posts). */
   authorRole: z.string().nullable().optional(),

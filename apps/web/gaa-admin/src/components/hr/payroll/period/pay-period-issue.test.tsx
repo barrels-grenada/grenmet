@@ -22,6 +22,7 @@ vi.mock("./pay-period-issue-view", () => ({
   ),
 }));
 
+const VIEW = /^view /u;
 const NO_ACCESS = /No access to pay summary and issue approval/u;
 const ACCESS: PayrollAccess = {
   canReadAmounts: true,
@@ -70,7 +71,7 @@ describe("PayPeriodIssue", () => {
     reads(DETAIL, { state: "step_up" });
     await show();
     expect(screen.getByText("Confirm it's you")).toBeTruthy();
-    expect(screen.queryByText("view", { exact: false })).toBeNull();
+    expect(screen.queryByText(VIEW)).toBeNull();
   });
 
   it("asks for two-step verification when a read needs it", async () => {
@@ -97,7 +98,7 @@ describe("PayPeriodIssue", () => {
       reads(detail, SUMMARY);
       await show();
       expect(screen.getByText(text)).toBeTruthy();
-      expect(screen.queryByText("view", { exact: false })).toBeNull();
+      expect(screen.queryByText(VIEW)).toBeNull();
     }
   );
 

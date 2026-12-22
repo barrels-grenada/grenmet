@@ -15,6 +15,7 @@ import {
 } from "../fields/workflow";
 import { isPreviewCollection, previewHref } from "../lib/preview-link";
 import { recordPublication } from "../lib/publication-log";
+import { limitReaderSort } from "../lib/reader-sort";
 import { distributeForSocial } from "../lib/social-distribution";
 
 /** Fields that stay last: search and social sharing settings. */
@@ -96,6 +97,7 @@ export function editorialCollection({
     },
     versions: { maxPerDoc: 20 },
     hooks: {
+      beforeOperation: [limitReaderSort],
       beforeValidate: [
         stampPublication,
         buildSlug(slug, prefix, { dated, titleField }),

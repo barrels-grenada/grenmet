@@ -337,13 +337,36 @@ class DailyReceiptTests(unittest.TestCase):
                         {"complete": True, "failures": 1},
                     )
 
-    def test_a_plaintext_dump_is_a_failure_even_next_to_encrypted_ones(self):
-        for age in (timedelta(hours=1), timedelta(hours=40)):
-            extra = [[dump_key("eregister", age, ".dump"), 40960]]
-            with self.subTest(age=age):
+    def test_a_dump_filed_under_a_later_day_is_a_failure(self):
+        later = dump_key("wxwatch", timedelta(hours=3)).replace("/10/31/", "/11/01/")
+        for skip in ([], ["wxwatch"]):  # next to today's real dump, and without one
+            with self.subTest(skip=skip):
                 self.assertEqual(
-                    self.dumps(DumpRunner(extra=extra)),
+                    self.dumps(DumpRunner(skip=skip, extra=[[later, 40960]])),
                     {"complete": True, "failures": 1},
+                )
+        # Taken before midnight and uploaded after it.
+        late = dump_key("wxwatch", timedelta(hours=5)).replace("/10/30/", "/10/31/")
+        self.assertEqual(
+            self.dumps(DumpRunner(skip=["wxwatch"], extra=[[late, 40960]])),
+            {"complete": True, "failures": 0},
+        )
+
+    def test_an_unencrypted_file_is_a_failure_even_next_to_encrypted_dumps(self):
+        for age in (timedelta(hours=1), timedelta(hours=40)):
+            for suffix in (".dump", ".DUMP", ".dump.gz", ".sql", ".dump.age.txt"):
+                extra = [[dump_key("eregister", age, suffix), 40960]]
+                with self.subTest(suffix, age=age):
+                    self.assertEqual(
+                        self.dumps(DumpRunner(extra=extra)),
+                        {"complete": True, "failures": 1},
+                    )
+        # The empty object that a storage console makes for a folder is no file.
+        for size, failures in ((0, 0), (40960, 1)):
+            with self.subTest(folder=size):
+                self.assertEqual(
+                    self.dumps(DumpRunner(extra=[["production/2026/10/31/", size]])),
+                    {"complete": True, "failures": failures},
                 )
 
     def test_a_dump_far_smaller_than_any_real_one_is_a_failure(self):
@@ -354,6 +377,11 @@ class DailyReceiptTests(unittest.TestCase):
                         self.dumps(DumpRunner(sizes={name: size})),
                         {"complete": True, "failures": failures},
                     )
+        # A database that is not on the list may be small.
+        extra = [[dump_key("scratch", timedelta(hours=1)), 200]]
+        self.assertEqual(
+            self.dumps(DumpRunner(extra=extra)), {"complete": True, "failures": 0}
+        )
         # Only the newest dump of a database counts.
         for age, failures in ((timedelta(hours=1), 1), (timedelta(hours=12), 0)):
             extra = [[dump_key("eregister", age), 200]]
@@ -368,6 +396,10 @@ class DailyReceiptTests(unittest.TestCase):
         for listing in (
             "not json",
             "5",
+            "0",
+            "false",
+            '""',
+            "{}",
             '{"key": 1}',
             json.dumps([key]),
             json.dumps([[key]]),

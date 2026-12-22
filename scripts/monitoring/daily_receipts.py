@@ -304,7 +304,10 @@ def dump_sizes(
         if result.returncode != 0 or len(result.stdout) > MAX_RESPONSE_BYTES:
             raise Unavailable("backup marker unavailable")
         try:
-            for key, size in json.loads(result.stdout or "null") or []:
+            found = json.loads(result.stdout or "null")
+            if found is not None and not isinstance(found, list):
+                raise ValueError("not a list")
+            for key, size in found or []:
                 if not isinstance(key, str) or type(size) is not int:
                     raise ValueError("not a file name and a size")
                 sizes[key] = size
@@ -318,24 +321,40 @@ def dump_failures(
 ) -> int:
     """0 when every database has a recent, encrypted dump of a believable size, else 1.
 
-    Any plaintext dump, or one dated in the future, is a failure as well.
+    Any unencrypted file, or a dump dated in the future, is a failure as well.
     """
     sizes = dump_sizes(environment, env, runner, now)
+    # Only the nightly job writes to these folders. A storage console can add an empty
+    # object for the folder itself, with a name that ends in a slash.
+    files = [key for key, size in sizes.items() if size or not key.endswith("/")]
+    if not all(key.endswith(".age") for key in files):
+        return 1
+    latest = now + DUMP_MAX_AHEAD
     try:
         dumps = [
             (parsed, key)
             for key in sizes
             if (parsed := restore_drill.parse_daily_key(key))
         ]
-        restore_drill.require_encrypted([(name, key) for (name, _), key in dumps])
-        if any(taken > now + DUMP_MAX_AHEAD for (_, taken), _ in dumps):
+        # Dated by its name or by its folder: the job files a dump under the day it
+        # uploads it.
+        if any(
+            taken > latest or "/".join(key.split("/")[1:4]) > f"{latest:%Y/%m/%d}"
+            for (_, taken), key in dumps
+        ):
             return 1
         newest = restore_drill.discover_daily(
             sizes, now, required=DUMP_DATABASES, max_age_hours=DUMP_MAX_AGE_HOURS
         )
     except ValueError:
         return 1
-    return int(any(sizes[key] < DUMP_MIN_BYTES for _, key in newest))
+    return int(
+        any(
+            sizes[key] < DUMP_MIN_BYTES
+            for name, key in newest
+            if name in DUMP_DATABASES
+        )
+    )
 
 
 def recovery_failures(environment: str, env: dict[str, str], runner: Runner) -> int:

@@ -63,8 +63,8 @@ backups are healthy. `dumps` checks what actually runs on a schedule: every
 database the Database Backup workflow dumps (`app_prod`, `wxwatch`,
 `wxproducts`, `janitorial`, `transport`, `eregister`, `gms_cms`) must have a
 dump under `production/YYYY/MM/DD/` no older than 24 hours and of at least 10 KB (the
-smallest real one was 40 KB on 21 December 2026). A plaintext dump, or one dated more than
-5 minutes ahead, fails the check too. Use `dumps` until
+smallest real one was 40 KB on 21 December 2026). An unencrypted file in those folders, or
+a dump dated more than 5 minutes ahead by its name or its folder, fails the check too. Use `dumps` until
 production maintenance writes the `core` marker on a schedule. The steps are
 [below](#change-production-from-core-to-dumps-3403).
 
@@ -124,7 +124,7 @@ because the daily run uses the collector on `main`:
    | `backups` row | Meaning |
    | --- | --- |
    | Complete, 0 failures | The alert is fixed. The next scheduled run closes the issue by itself |
-   | Complete, 1 failure | A database has no dump from the last 24 hours, its newest one is under 10 KB, or a dump is plaintext or dated ahead: open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
+   | Complete, 1 failure | A database has no dump from the last 24 hours, its newest one is under 10 KB, a file is not encrypted, or a dump is dated ahead: open the latest [Database Backup run](https://github.com/barrels-grenada/grenmet/actions/workflows/backup-database.yml) |
    | `backup marker unavailable` | The bucket listing failed. The likely reason is that the read-only Spaces key cannot list: `core` only fetched one object, `dumps` lists four day folders. Replace it with a Limited Access key, Read, for the backup bucket only (the owner checklist's "Step 3: create a read-only Spaces key"); never use the backup job's own key |
    | Any other reason | Fix that input before the next daily run, which otherwise reopens #648 |
 

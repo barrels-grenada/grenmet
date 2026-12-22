@@ -27,20 +27,33 @@ uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
-`--start` (inclusive) and `--end` (exclusive) are UTC and limit both records, so the
-whole month's sheet can be checked against one day's export. The sheet's hours are local
-standard time (UTC-4); `--utc-offset-hours` changes that.
+`--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366
+days apart. They limit both records, so the whole month's sheet can be checked against one
+day's export. Every hour between them must be in the records: an hour that is in neither is
+listed too. Run a day only after it has ended, or the hours still to come are listed as well.
+
+The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
+day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
+4 January UTC starts at 20:00 on 3 January in Grenada.
 
 ## Reading the result
 
-The first line counts hours compared, identical hours and differences. The exit status
-is 0 when everything matches, 1 when any hour differs or an old row cannot be read, and
-2 when a file cannot be read, a sheet row is short or the export holds another station (export `station_id=78958` only). Reasons:
+The first line counts the hours that are in both records out of the hours in the period (24
+for a day), identical hours and differences. The exit status is 0 only when every hour of the
+period is in both records and matches, 1 when any hour differs or is missing or an old row
+cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
+export holds another station (export `station_id=78958` only).
+
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also for the
+weather indicator and the 909 group, which are not compared otherwise. An empty weather
+indicator is listed the same way when the sheet has weather beside it. An element that is empty
+in both records is not listed. Reasons:
 
 | Reason | Meaning |
 | --- | --- |
 | `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
 | `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
+| `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |

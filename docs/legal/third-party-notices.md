@@ -4,7 +4,7 @@
 **Owner:** Barrels Grenada engineering (legal review: #934)  
 **Last updated:** 2026-12-02
 
-Covers #2357 (part of #2341). It lists the runtime dependencies whose licence asks for a notice or carries a condition, the licences that need an owner decision, and a proposed CI licence gate (not built). Runtime means what ships in a deployed image or a served site: development and test tooling is excluded.
+Covers #2357 (part of #2341). It lists the runtime dependencies whose licence asks for a notice or carries a condition, the licences that need an owner decision, and the CI licence gate (diff check built, notice script proposed). Runtime means what ships in a deployed image or a served site: development and test tooling is excluded.
 
 ## How the inventory was made
 
@@ -15,7 +15,7 @@ Read from the repository on 2 Dec 2026 with standard local tools only; no depend
 - Not covered: Python and npm packages that were not installed locally (about 176 npm platform binaries and a few newer web packages: their licence is taken from the sibling package and marked "to confirm"), container base images and operating-system packages (the image scan and SBOM in [security.md](../security.md) list those), vendored `surface/`, `wis2box/` and `geonetcast/` (below), and fonts or images (`docs/design-system.md`).
 - Re-run before a release. The numbers move whenever a lockfile changes.
 
-Summary of licences found: npm is 816 MIT, 48 ISC, 24 BSD-3-Clause, 21 Apache-2.0, 15 BSD-2-Clause and a long tail of permissive licences; Python is mostly MIT, Apache-2.0 and BSD. Among the packages whose licence we could read, none is licensed GPL, AGPL or SSPL. The items below are the exceptions.
+Summary of licences found: npm is 816 MIT, 48 ISC, 24 BSD-3-Clause, 21 Apache-2.0, 15 BSD-2-Clause and a long tail of permissive licences; Python is mostly MIT, Apache-2.0 and BSD. In the 2 Dec 2026 scan, none of the packages whose licence we could read was licensed GPL, AGPL or SSPL. The items below are the exceptions.
 
 ## Components that need a notice
 
@@ -52,7 +52,7 @@ Checked: `cartopy` (used by `gnc-collector`, `geonetcast` and `notebooks`; metad
 | `argparse` 2.0.1 and 3.0.4, `sanitize-filename`, `truncate-utf8-bytes`, `utf8-byte-length`, `@content-collections/mdx` | Python-2.0, PSF-2.0, WTFPL variants, no licence field | Permissive or public-domain style; `@content-collections/mdx` declares no licence (to confirm; it builds content at build time only). | Accept; confirm the last one |
 | Packages not installed locally (`dexie`, `zxing-wasm`, `barcode-detector`, `workbox-*`, `@emnapi/runtime`, `fsevents`, `@types/emscripten`, `@isaacs/nonrecursive-glob-match`) | Believed MIT, Apache-2.0 or BSD | Could not be read from `node_modules` | Confirm after `pnpm install` |
 
-Among the packages whose licence could be read, none is AGPL, GPL or SSPL; the unread ones are listed above.
+In the 2 Dec 2026 scan, none of the packages whose licence could be read was AGPL, GPL or SSPL; the unread ones are listed above. The CI gate below reads GitHub's licence data, which reports some packages differently.
 
 ### Vendored code
 
@@ -66,9 +66,13 @@ Among the packages whose licence could be read, none is AGPL, GPL or SSPL; the u
 
 `.github/workflows/dependency-review.yml` checks the licence of every dependency a pull request into `dev` adds or changes, against an allowlist (`allow-licenses`, #2352). The list is the permissive and weak-copyleft licences found in the repository's GitHub dependency graph on 22 Dec 2026 (read from the default branch); GPL, AGPL and SSPL are not on it. The action marks the older `deny-licenses` option as deprecated ([README](https://github.com/actions/dependency-review-action#configuration-options), [issue 938](https://github.com/actions/dependency-review-action/issues/938)).
 
-Limits of the check: it sees only the change, it checks runtime scope (the action's default), and a licence GitHub cannot read is reported and does not fail (168 packages on the date above). Licence strings come from GitHub's scan, which sometimes reports more licences than a package declares.
+What fails: a licence that is not on the list, and a licence string that is not valid SPDX. What passes: a listed licence, an excepted package, and a package with no licence or `NOASSERTION` (168 packages on the date above; the job log lists them). The check sees only the change, and only runtime scope (the action's default). Licence strings come from GitHub's scan, which sometimes reports more licences than a package declares.
 
-A new licence goes on the list, and a new package goes on the exceptions, only with the owner's decision. An exception covers every version of the package, so re-check it on a major upgrade.
+A failure blocks the whole pull request, a grouped or security update included, until an owner-merged change to the workflow lands. The usual remedy is an exception for the package, with its reason in the table below.
+
+A new licence goes on the list, and a new package goes on the exceptions, only with the owner's decision. An exception covers every version of the package in every manifest, so re-check it on a major upgrade. A test keeps `satpy` and `django-celery-beat`, excepted because of where they are used, out of the deployed Python members.
+
+Allowed identifiers: `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `Artistic-1.0-Perl`, `BlueOak-1.0.0`, `BSD-2-Clause`, `BSD-2-Clause-Views`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `CECILL-B`, `CNRI-Python`, `EUPL-1.2`, `HPND-Markus-Kuhn`, `ISC`, `LGPL-2.0-or-later`, `LGPL-2.1-only`, `LGPL-2.1-or-later`, `LGPL-3.0`, `LGPL-3.0-only`, `LGPL-3.0-or-later`, `MIT`, `MIT-0`, `MIT-CMU`, `MPL-1.1`, `MPL-2.0`, `OFL-1.1`, `PSF-2.0`, `Python-2.0`, `Python-2.0.1`, `Ruby`, `Unlicense`, `WTFPL`, `Zlib`, `ZPL-2.1`. EUPL-1.2 counts making software available over a network as distribution (legal review: #934).
 
 | Excepted package | What GitHub reports | Why it is excepted |
 | --- | --- | --- |

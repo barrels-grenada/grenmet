@@ -88,6 +88,23 @@ const EXCEPTED = [
 ];
 const STRONG_COPYLEFT = /^(?:A?GPL|SSPL)-/u;
 
+const EXPRESSION = / (?:AND|OR) /u;
+const PACKAGE_NAME = /^\s*name = "([^"]+)"/u;
+const NOT_RUNTIME = /\[package\.(?:dev-dependencies|metadata)/u;
+const DEPENDENCY = /\{ name = "([^"]+)"/gu;
+const DEPLOYED_MEMBERS = [
+  "fast-back",
+  "gms-ingest",
+  "gnc-collector",
+  "sutron-collector",
+  "wxwatch",
+];
+const UNDEPLOYED_ONLY = ["django-celery-beat", "satpy"];
+const read = (path) =>
+  readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const notices = read("docs/legal/third-party-notices.md");
+const uvLock = read("uv.lock");
+
 const list = (re) =>
   (workflow.match(re)?.[1] ?? "").split(COMMA).filter(Boolean);
 
@@ -128,12 +145,90 @@ test("licences are an allowlist, never the deprecated deny list", () => {
 
 test("only the listed packages skip the licence check, each documented", () => {
   assert.deepEqual(list(ALLOW_DEPS_LINE), EXCEPTED);
-  const notices = readFileSync(
-    new URL("../../docs/legal/third-party-notices.md", import.meta.url),
-    "utf8"
-  );
   for (const purl of EXCEPTED) {
     const name = decodeURIComponent(purl.slice(purl.indexOf("/") + 1));
     assert.ok(notices.includes(`| \`${name}\` |`), name);
+  }
+});
+
+// The whole workflow, comments and blank lines aside. Any added key (a run
+// condition, an error override, another action input or trigger filter) can let
+// the job pass without checking, so every change to it is made here too.
+const EXPECTED = `name: Dependency review
+on:
+  pull_request:
+    branches: [dev]
+  merge_group:
+    types: [checks_requested]
+permissions: {}
+concurrency:
+  group: dependency-review-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          allow-licenses: ${ALLOWED.join(", ")}
+          allow-dependencies-licenses: ${EXCEPTED.join(", ")}
+          comment-summary-in-pr: never`;
+
+test("the job has exactly the reviewed configuration", () => {
+  assert.equal(
+    workflow
+      .split("\n")
+      .filter((line) => line.trim())
+      .join("\n"),
+    EXPECTED
+  );
+});
+
+test("the allowlist holds single identifiers, each stated in the notices", () => {
+  for (const id of ALLOWED) {
+    assert.doesNotMatch(id, EXPRESSION);
+    assert.ok(notices.includes(`\`${id}\``), id);
+  }
+});
+
+// Names of every package a workspace member installs at run time, from uv.lock.
+// Development groups and the metadata table are left out.
+function runtimeClosure(member) {
+  const graph = new Map();
+  for (const block of uvLock.split("[[package]]").slice(1)) {
+    const name = block.match(PACKAGE_NAME)?.[1];
+    const runtime = block.split(NOT_RUNTIME)[0];
+    const needs = [...runtime.matchAll(DEPENDENCY)].map((m) => m[1]);
+    graph.set(name, [...(graph.get(name) ?? []), ...needs]);
+  }
+  assert.ok(graph.has(member), member);
+  const seen = new Set();
+  const queue = [member];
+  while (queue.length > 0) {
+    const name = queue.pop();
+    if (!seen.has(name)) {
+      seen.add(name);
+      queue.push(...(graph.get(name) ?? []));
+    }
+  }
+  return seen;
+}
+
+test("packages excepted for where they are used stay out of deployed code", () => {
+  // Positive control: the reader follows a dependency of a dependency.
+  assert.ok(runtimeClosure("fast-back").has("arcosparse"));
+  for (const member of DEPLOYED_MEMBERS) {
+    const installed = runtimeClosure(member);
+    for (const name of UNDEPLOYED_ONLY) {
+      assert.ok(!installed.has(name), `${name} reaches ${member}`);
+    }
   }
 });

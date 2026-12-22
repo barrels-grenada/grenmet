@@ -6,7 +6,9 @@ name: Dependency review
 # merge queue, so the check can be required on dev. Also blocks an added
 # dependency whose licence is not on the allowlist; the excepted packages and
 # why are listed in docs/legal/third-party-notices.md ("CI licence gate").
-# A licence GitHub cannot read is reported in the job log and does not fail.
+# Only an empty or NOASSERTION licence passes (it is listed in the job log). A
+# licence that is off the list, or is not valid SPDX, fails the check, also in a
+# grouped or security update; the usual remedy is an owner-merged exception.
 
 on:
   pull_request:

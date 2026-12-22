@@ -542,7 +542,7 @@ These have their own steps; follow them, then use the common verification.
 | `EMAIL_HASH_PEPPER` | Rotating or losing it makes every stored suppression and unsubscribe hash unmatchable. Rotate only on exposure; keep a copy |
 | `BILLING_STRIPE_*`, `PAYMENTS_STRIPE_*` | Roll the key in Stripe (it allows an overlap), update, redeploy. Production key must be `sk_live_` |
 | `PAYLOAD_SECRET`, `CMS_DISTRIBUTION_SECRET`, `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | `docs/env.md` schedule rows: generate, update, redeploy; for the last two, update the collector or probe in the same window |
-| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD`, `ADMINER_BASIC_AUTH_USERS` | Change the account password; regenerate the Traefik line with `htpasswd -nbB` (`docs/env.md` schedule) |
+| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD`, `ADMINER_BASIC_AUTH_USERS` | Change the account password; regenerate the Traefik line with the stdin form in `docs/deployment.md` ("Generating `HASHED_PASSWORD`") (`docs/env.md` schedule) |
 | `META_PAGE_ACCESS_TOKEN`, `CDSAPI_KEY`, Copernicus Marine password, `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | New token or secret in the provider, update, redeploy, delete the old |
 | `EVENTS_SCAN_SIGNING_KEY` | Own key for Scan device verification (`docs/env.md`); the API only; 32+ characters. Each Scan job's device key is derived from it, so a rotation probably makes existing Scan devices stop verifying (derivation is from `docs/env.md`; the effect is not verified) |
 | `WXWATCH_RECEIVER_TOKEN` | API and the GeoNetCast receiver PC (`docs/env.md`, "Integration inputs"); change both together |

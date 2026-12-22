@@ -152,7 +152,7 @@ First draft for #2355 (part of the #2341 security audit), derived from the model
 
 - No repo-level ER diagram.
 - No retention rule encoded for official records (the table below). A daily personal-data purge exists (`purge_expired_data`, `src/worker/retention.py`): contact, subscriptions, feedback comments, idempotency and outbox rows. Booking manage tokens are cleared by the daily Bookings job `clear_old_booking_manage_tokens` (`src/bookings/retention.py`).
-- The restore drill workflow (`restore-drill.yml`, ADR-0021) runs monthly (the 1st, 05:30 UTC) and on demand; it has passed against the production backup.
+- The restore drill workflow (`restore-drill.yml`, ADR-0021) runs twice a month (the 1st and the 15th, 05:30 UTC) and on demand; it has passed against the production backup.
 - No cross-domain data lineage catalogue.
 - Field-level audit (`audit_entry`, `src/audit`) covers only domains that opt in (HR, billing, organisations, contacts, rewards, stores and others); aviation, forecasts and system configuration are not registered.
 

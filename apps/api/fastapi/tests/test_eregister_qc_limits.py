@@ -280,6 +280,8 @@ SPIKE_PAIR: dict[str, Any] = {"spike_window": 6, "spike_sigma": 3}
         ("precipitation", {"stuck_count": 6, **SPIKE_PAIR}, "stuck and spike checks"),
         ("wind_speed", STEP_PAIR, "step check does"),
         ("air_temp", {"stuck_count": 6}, "stuck check does"),
+        ("max_temperature", STEP_PAIR, "step check does"),
+        ("min_temperature", {"stuck_count": 6, **SPIKE_PAIR}, "stuck and spike checks"),
     ],
 )
 async def test_a_check_that_does_not_suit_the_element_is_refused(
@@ -306,6 +308,7 @@ async def test_a_check_that_does_not_suit_the_element_is_refused(
     [
         ("wind_direction", STEP_PAIR),
         ("precipitation", {}),
+        ("max_temperature", {}),
         ("wind_speed", {}),
         ("station_pressure", {**STEP_PAIR, "stuck_count": 6, **SPIKE_PAIR}),
     ],

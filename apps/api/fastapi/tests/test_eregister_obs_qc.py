@@ -258,6 +258,8 @@ async def series(
         ("precipitation", 90, [0.0] * 6),
         ("precipitation", 2, [0.0, 0.0, 0.2, 0.0, 6.0]),
         ("rainfall_24h", 2, [0.0] * 6 + [60.0]),
+        ("max_temperature", 3, [31.0] * 6 + [26.0]),
+        ("min_temperature", 3, [23.0] * 6 + [27.0]),
     ],
     ids=[
         "veer through north",
@@ -267,6 +269,8 @@ async def series(
         "dry hour",
         "first shower",
         "rainfall total",
+        "held maximum, new period",
+        "held minimum, new period",
     ],
 )
 async def test_normal_weather_is_not_flagged(

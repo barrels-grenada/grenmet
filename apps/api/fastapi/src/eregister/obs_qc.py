@@ -31,15 +31,15 @@ DEGREES_PER_CIRCLE: Final = 360
 # Which checks suit which element; the range check suits all of them. Step, stuck and
 # spike assume a value that moves smoothly along a straight line, as temperature and
 # pressure do. Wind direction is a circle and holds still in a steady wind, so it takes
-# the step only, measured round the circle. Rain stays at zero and then jumps. Any
-# element not named here gets the range check alone until it is shown to suit more.
+# the step only, measured round the circle. Rain stays at zero and then jumps. The
+# maximum and minimum temperatures hold still for hours by design and jump when a new
+# period starts. Any element not named here gets the range check alone until it is
+# shown to suit more.
 SMOOTH_ELEMENTS: Final = frozenset(
     {
         "air_temperature",
         "wet_bulb_temperature",
         "dew_point",
-        "max_temperature",
-        "min_temperature",
         "station_pressure",
         "mean_sea_level_pressure",
     }

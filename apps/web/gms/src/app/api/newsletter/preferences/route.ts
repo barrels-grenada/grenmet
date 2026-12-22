@@ -4,6 +4,7 @@ import {
 } from "@barrelsgd/api-client";
 import { NextResponse } from "next/server";
 import { parsePreferencesUnsubscribe } from "@/lib/newsletter-preferences";
+import { readJsonBody, rejectCrossOrigin } from "@/lib/read-json-body";
 import { visitorClient } from "@/lib/visitor-client";
 
 /**
@@ -13,7 +14,15 @@ import { visitorClient } from "@/lib/visitor-client";
  * request, whose URL or body would carry it.
  */
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = parsePreferencesUnsubscribe(body);
   if (!parsed.success) {
     return NextResponse.json(

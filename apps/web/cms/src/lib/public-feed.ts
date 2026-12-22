@@ -1,13 +1,15 @@
-import type { CollectionConfig, Field, Payload, Where } from "payload";
+import type { CollectionConfig, Field, Payload } from "payload";
 import { DeskUpdates } from "../collections/desk-updates";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
+import { readableAuthorName } from "./author-name";
 import { NOTE_KIND } from "./duty-note";
 import type { EditorialLink } from "./editorial-links";
 import { editorialLinksSchema } from "./editorial-links";
+import { grenadaToday } from "./grenada-day";
 import { bodyToText } from "./lexical";
-import { isLive } from "./publication-status";
-import { isOnSite, liveWhere } from "./publication-window";
+import { isOnSite, publicWhere } from "./publication-window";
+import { feedRead } from "./reader-fields";
 
 export const ARTICLE_COLLECTIONS = {
   "desk-updates": DeskUpdates,
@@ -99,7 +101,7 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
       doc[CATEGORY_FIELD[collection]]
     ),
     summary: (doc.summary as string | undefined) ?? null,
-    authorName: (doc.authorName as string | undefined) ?? null,
+    authorName: readableAuthorName(doc.authorName),
     authorRole: (doc.authorRole as string | undefined) ?? null,
     format: (doc.format as string | undefined) ?? null,
     mediaUrl: (doc.mediaUrl as string | undefined) ?? null,
@@ -137,11 +139,12 @@ export async function findArticles(
 ): Promise<PublicArticle[]> {
   const result = await payload.find({
     collection,
-    overrideAccess: false,
+    ...feedRead(),
     depth: 1,
     limit: slug ? 1 : limit,
     sort: "-publishedAt",
-    where: liveWhere(
+    where: publicWhere(
+      collection,
       now,
       ...(slug ? [{ slug: { equals: slug } }] : []),
       ...(pinnedOnly ? [{ pinned: { equals: true } }] : [])
@@ -191,11 +194,11 @@ export async function findLivePosts(
 ): Promise<PublicLivePost[]> {
   const result = await payload.find({
     collection: "live-posts",
-    overrideAccess: false,
+    ...feedRead(),
     depth: 0,
     limit,
     sort: "-publishedAt",
-    where: liveWhere(now, { kind: { equals: kind } }, unexpired(now)),
+    where: publicWhere("live-posts", now, { kind: { equals: kind } }),
   });
   return result.docs.map((doc) => toLivePost(doc as unknown as Doc));
 }
@@ -261,11 +264,12 @@ export async function findQuestions(
 ): Promise<PublicQuestion[]> {
   const result = await payload.find({
     collection: "questions",
-    overrideAccess: false,
+    ...feedRead(),
     depth: 1,
     limit: slug ? 1 : limit,
     sort: "-publishedAt",
-    where: liveWhere(
+    where: publicWhere(
+      "questions",
       now,
       ...(slug ? [{ slug: { equals: slug } }] : []),
       ...(topic ? [{ topics: { contains: topic } }] : [])
@@ -273,14 +277,6 @@ export async function findQuestions(
   });
   return result.docs.map((doc) => toQuestion(doc as unknown as Doc));
 }
-
-/** Expiry rule shared by notes and live posts: none set, or one still ahead. */
-const unexpired = (now: Date): Where => ({
-  or: [
-    { expiresAt: { exists: false } },
-    { expiresAt: { greater_than: now.toISOString() } },
-  ],
-});
 
 /**
  * The duty forecaster's note: the newest published live post of kind note
@@ -291,15 +287,11 @@ const unexpired = (now: Date): Where => ({
 export async function findWeatherNow(payload: Payload, now: Date = new Date()) {
   const result = await payload.find({
     collection: "live-posts",
-    overrideAccess: false,
+    ...feedRead(),
     depth: 0,
     limit: 1,
     sort: "-publishedAt",
-    // A note without an expiry never shows, as before; it always has one when posted.
-    where: liveWhere(now, {
-      kind: { equals: NOTE_KIND },
-      expiresAt: { greater_than: now.toISOString() },
-    }),
+    where: publicWhere("live-posts", now, { kind: { equals: NOTE_KIND } }),
   });
   const doc = result.docs[0] as unknown as Doc | undefined;
   if (!(doc && typeof doc.text === "string" && doc.text.trim() !== ""))
@@ -327,20 +319,20 @@ export async function findHomepage(payload: Payload, now: Date = new Date()) {
   const [lead, featured] = await Promise.all([
     payload.find({
       collection: "stories",
+      ...feedRead(),
       depth: 1,
       limit: 1,
-      overrideAccess: false,
       sort: "-publishedAt",
-      where: liveWhere(now, { leadOnHomepage: { equals: true } }),
+      where: publicWhere("stories", now, { leadOnHomepage: { equals: true } }),
     }),
     // Numbered questions first (1 = first), then the rest of the flagged ones.
     payload.find({
       collection: "questions",
+      ...feedRead(),
       depth: 1,
       limit: 5,
-      overrideAccess: false,
       sort: ["featuredOrder", "-publishedAt"],
-      where: liveWhere(now, { featured: { equals: true } }),
+      where: publicWhere("questions", now, { featured: { equals: true } }),
     }),
   ]);
   return {
@@ -366,22 +358,6 @@ export function withPins<T extends { id: string }>(
     0,
     limit
   );
-}
-
-const GRENADA_DATE = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Grenada",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** Today's date in Grenada as numbers and as `YYYY-MM-DD`. */
-export function grenadaToday(now: Date) {
-  const iso = GRENADA_DATE.format(now);
-  const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = iso
-    .split("-")
-    .map(Number);
-  return { iso, year, month, day };
 }
 
 /** Day of the year in a non-leap year, so 29 Feb shares 1 Mar's slot. */
@@ -434,11 +410,11 @@ export function pickDaily<T>(
 async function publishedDiscover(payload: Payload, type: string, now: Date) {
   const result = await payload.find({
     collection: "discover",
-    overrideAccess: false,
+    ...feedRead(),
     depth: 1,
     limit: 400,
     sort: "createdAt",
-    where: liveWhere(now, { type: { equals: type } }),
+    where: publicWhere("discover", now, { type: { equals: type } }),
   });
   return result.docs as unknown as Doc[];
 }
@@ -470,11 +446,11 @@ export async function findDiscover(payload: Payload, now: Date = new Date()) {
     publishedDiscover(payload, "on-this-day", now),
     payload.find({
       collection: "discover",
-      overrideAccess: false,
+      ...feedRead(),
       depth: 0,
       limit: 1,
       sort: "-publishedAt",
-      where: liveWhere(now, { type: { equals: "quiz" } }),
+      where: publicWhere("discover", now, { type: { equals: "quiz" } }),
     }),
     publishedDiscover(payload, "fact", now),
     publishedDiscover(payload, "sky-note", now),
@@ -490,11 +466,7 @@ export async function findDiscover(payload: Payload, now: Date = new Date()) {
   const story = upload(entry?.story);
   const quiz = quizzes.docs[0] as unknown as Doc | undefined;
   const fact = pickDaily(facts, today);
-  const note = notes.find(
-    (doc) =>
-      String(doc.startsOn).slice(0, 10) <= today.iso &&
-      String(doc.endsOn).slice(0, 10) >= today.iso
-  );
+  const note = notes[0];
   return {
     today: today.iso,
     onThisDay: entry
@@ -506,7 +478,7 @@ export async function findDiscover(payload: Payload, now: Date = new Date()) {
           whatHappened: String(entry.whatHappened),
           imageUrl: (upload(entry.image)?.url as string | undefined) ?? null,
           story:
-            story && isLive(story)
+            story && isOnSite(story, now)
               ? { title: String(story.title), slug: String(story.slug) }
               : null,
         }
@@ -544,11 +516,12 @@ export async function findQuizzes(
 ) {
   const result = await payload.find({
     collection: "discover",
-    overrideAccess: false,
+    ...feedRead(),
     depth: 0,
     limit: slug ? 1 : 50,
     sort: "-publishedAt",
-    where: liveWhere(
+    where: publicWhere(
+      "discover",
       now,
       { type: { equals: "quiz" } },
       ...(slug ? [{ slug: { equals: slug } }] : [])

@@ -31,7 +31,9 @@ CACHE_KEY = "awc:metar:{station}:{hours}"
 
 _GMS_TEXTS = text(
     """
-    SELECT id, kind, observed_at, raw_tac, body ->> 'metar_text' AS typed
+    SELECT id, kind, observed_at, raw_tac,
+           CASE WHEN jsonb_typeof(body -> 'metar_text') = 'string'
+                THEN body ->> 'metar_text' END AS typed
     FROM register_observations
     WHERE station_id = :station
       AND observed_at >= :start

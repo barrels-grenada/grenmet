@@ -97,13 +97,20 @@ DUMP_DATABASES = (
 )
 
 
-class DumpRunner(FakeRunner):
-    """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403)."""
+HEALTH_CHECK = "/opt/grenmet/pitr/pitr-health.sh"
 
-    def __init__(self, age=timedelta(hours=3), skip=(), **kwargs):
+
+class DumpRunner(FakeRunner):
+    """Answers `aws s3api list-objects-v2` with the nightly dump keys (#3403).
+
+    `ages` gives single databases an age of their own.
+    """
+
+    def __init__(self, age=timedelta(hours=3), skip=(), ages=None, **kwargs):
         super().__init__(**kwargs)
         self.age = age
         self.skip = set(skip)
+        self.ages = ages or {}
 
     def __call__(self, args, **kwargs):
         if args[:3] != ["aws", "s3api", "list-objects-v2"]:
@@ -111,13 +118,15 @@ class DumpRunner(FakeRunner):
         self.calls.append({"args": args, "input": None, "env": kwargs.get("env") or {}})
         if "aws" in self.fail:
             return subprocess.CompletedProcess(args, 1, "", "private stderr")
-        taken = NOW - self.age
         prefix = args[args.index("--prefix") + 1]
-        keys = [
-            f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}.dump.age"
-            for name in DUMP_DATABASES
-            if name not in self.skip
-        ]
+        keys = []
+        for name in DUMP_DATABASES:
+            if name in self.skip:
+                continue
+            taken = NOW - self.ages.get(name, self.age)
+            keys.append(
+                f"production/{taken:%Y/%m/%d}/{name}_{taken:%Y%m%d_%H%M%S}.dump.age"
+            )
         keys = [key for key in keys if key.startswith(prefix)]
         return subprocess.CompletedProcess(args, 0, json.dumps(keys or None), "")
 
@@ -256,6 +265,57 @@ class DailyReceiptTests(unittest.TestCase):
             self.dumps(DumpRunner(skip=("gms_cms",))),
             {"complete": True, "failures": 1},
         )
+
+    def test_a_missing_dump_of_any_one_database_is_a_failure(self):
+        for name in DUMP_DATABASES:
+            with self.subTest(name):
+                self.assertEqual(
+                    self.dumps(DumpRunner(skip=(name,))),
+                    {"complete": True, "failures": 1},
+                )
+
+    def test_dumps_in_yesterdays_folder_still_count(self):
+        # The check runs at 04:50 UTC. When the 02:00 backup is late or failed, the
+        # newest dumps are from 14:00 the day before, in the previous day's folder.
+        age = timedelta(hours=14)
+        self.assertNotEqual((NOW - age).date(), NOW.date())
+        self.assertEqual(
+            self.dumps(DumpRunner(age=age)), {"complete": True, "failures": 0}
+        )
+
+    def test_dumps_count_for_24_hours_and_no_longer(self):
+        limit = timedelta(hours=24)
+        late = limit + timedelta(seconds=1)
+        self.assertEqual(
+            self.dumps(DumpRunner(age=limit)), {"complete": True, "failures": 0}
+        )
+        self.assertEqual(
+            self.dumps(DumpRunner(age=late)), {"complete": True, "failures": 1}
+        )
+        for name in DUMP_DATABASES:
+            with self.subTest(name):
+                self.assertEqual(
+                    self.dumps(DumpRunner(ages={name: late})),
+                    {"complete": True, "failures": 1},
+                )
+
+    def test_unknown_backup_kind_is_a_gap_and_reads_nothing(self):
+        # A misspelt kind must never leave the backups unchecked without a word.
+        for kinds in ("dump", "Dumps", "dumps,cores", "core,dumps,dumps"):
+            with self.subTest(kinds):
+                runner = DumpRunner(marker=core_marker("production"))
+                env = {**ENV, "MONITORING_BACKUP_KINDS": kinds}
+                receipt = daily_receipts.collect(
+                    "production", env, runner, fake_sentry([[], []]), NOW
+                )
+                self.assertEqual(
+                    receipt["sources"]["backups"],
+                    {
+                        "complete": False,
+                        "reason": "backup coverage config unavailable",
+                    },
+                )
+                self.assertFalse(any(c["args"][0] == "aws" for c in runner.calls))
 
     def test_unreadable_dump_listing_is_a_gap_not_a_pass(self):
         self.assertEqual(
@@ -433,6 +493,92 @@ class DailyReceiptTests(unittest.TestCase):
             self.assertFalse(any(c["args"][0] == "aws" for c in runner.calls))
         # Only the listed throwaway environments may ever skip the check.
         self.assertEqual(daily_receipts.BACKUPS_OPTIONAL, frozenset({"staging"}))
+
+    def recovery(self, environment, answer, kinds="pitr", **env):
+        """The backups result with `pitr` declared; `answer` is the health check's."""
+        test = self
+
+        class Runner(DumpRunner):
+            def __call__(self, args, **kwargs):
+                if args[:4] == ["docker", "exec", "-u", "postgres"]:
+                    test.assertEqual(args[-2:], ["sh", HEALTH_CHECK])
+                    self.calls.append({"args": args, "env": kwargs.get("env") or {}})
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return subprocess.CompletedProcess(args, answer, "s3://private", "")
+                return super().__call__(args, **kwargs)
+
+        runner = Runner(**env.pop("runner", {}))
+        receipt = daily_receipts.collect(
+            environment,
+            {**ENV, **env, "MONITORING_BACKUP_KINDS": kinds},
+            runner,
+            fake_sentry([[], []]),
+            NOW,
+        )
+        self.assertNotIn("private", json.dumps(receipt))
+        return receipt["sources"]["backups"], runner
+
+    def test_recovery_health_check_decides_pass_or_failure(self):
+        for environment, project in (
+            ("staging", "grenmet-staging"),
+            ("production", "grenmet"),
+        ):
+            with self.subTest(environment=environment):
+                # Staging has no backup bucket, so nothing may ask for one.
+                no_bucket = dict.fromkeys(
+                    (name for name in ENV if name.startswith("MONITORING_SPACES")), ""
+                )
+                result, runner = self.recovery(environment, 0, **no_bucket)
+                self.assertEqual(result, {"complete": True, "failures": 0})
+                ps = [c["args"] for c in runner.calls if c["args"][1] == "ps"]
+                self.assertIn(f"label=com.docker.compose.project={project}", ps[-1])
+                self.assertIn("label=com.docker.compose.service=db", ps[-1])
+                result, _runner = self.recovery(environment, 1, **no_bucket)
+                self.assertEqual(result, {"complete": True, "failures": 1})
+
+    def test_recovery_without_an_answer_is_a_failure_not_a_gap(self):
+        # 127: the script is gone, as after a deploy that dropped recovery.
+        for answer in (
+            2,
+            127,
+            daily_receipts.Unavailable("source command unavailable"),
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+        ):
+            with self.subTest(answer=answer):
+                result, _runner = self.recovery("staging", answer)
+                self.assertEqual(result, {"complete": True, "failures": 1})
+        result, _runner = self.recovery("staging", 0, runner={"fail": ("db",)})
+        self.assertEqual(result, {"complete": True, "failures": 1})
+
+    def test_recovery_and_dumps_are_counted_together(self):
+        for answer, age, failures in ((0, 3, 0), (1, 3, 1), (0, 30, 1), (1, 30, 2)):
+            with self.subTest(answer=answer, age=age):
+                result, _runner = self.recovery(
+                    "production",
+                    answer,
+                    kinds="dumps,pitr",
+                    runner={"age": timedelta(hours=age)},
+                )
+                self.assertEqual(result, {"complete": True, "failures": failures})
+
+    def test_a_gap_in_the_dumps_does_not_hide_a_recovery_failure(self):
+        for answer, expected in (
+            (1, {"complete": True, "failures": 1}),
+            (0, {"complete": False}),
+        ):
+            with self.subTest(answer=answer):
+                result, _runner = self.recovery(
+                    "production",
+                    answer,
+                    kinds="pitr,dumps",
+                    MONITORING_SPACES_BUCKET="",
+                )
+                self.assertEqual({k: result[k] for k in expected}, expected)
+
+    def test_recovery_is_checked_only_where_it_is_declared(self):
+        _result, runner = self.recovery("production", 1, kinds="dumps")
+        self.assertFalse([c for c in runner.calls if c["args"][-1] == HEALTH_CHECK])
 
     def test_summary_and_exit_line_name_a_not_applicable_source(self):
         env = {k: v for k, v in ENV.items() if k != "MONITORING_BACKUP_KINDS"}

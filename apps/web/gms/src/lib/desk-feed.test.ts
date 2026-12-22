@@ -359,6 +359,27 @@ describe("official card pictures", () => {
     });
   });
 
+  it("falls back to the CMS picture for the kind, which outlasts an issue", () => {
+    const standing = {
+      src: "https://cms.example/media/standing.png",
+      alt: "An invented standing picture",
+      credit: "Photo: GMS",
+    };
+    const withStanding = (posts: PublishedContent[]) =>
+      buildDeskFeed({
+        cardPictures: { briefing: standing },
+        level: "none",
+        now: NOW,
+        posts,
+        products: [midday],
+      }).official[0]?.picture;
+    expect(withStanding([])).toEqual(standing);
+    // The issue's own picture still wins.
+    expect(withStanding([pinnedPicture])?.src).toBe(
+      "https://cms.example/media/rain-map.png"
+    );
+  });
+
   it("credits a picture with no credit to GMS", () => {
     expect(
       briefingPicture([{ ...pinnedPicture, imageCredit: null }])?.credit

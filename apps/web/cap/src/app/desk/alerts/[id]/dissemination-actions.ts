@@ -3,13 +3,14 @@
 import type { CapDisseminationEntryPublic } from "@barrelsgd/api-client";
 import { capDisseminationCreateSchema } from "@barrelsgd/api-client";
 import type { DeskActionResult } from "@/lib/desk/actions";
-import { failedAction, runDeskAction } from "@/lib/desk/actions";
+import {
+  failedAction,
+  runDeskAction,
+  withRefusalTitle,
+} from "@/lib/desk/actions";
 import { recordCapDissemination } from "@/lib/desk/admin-writes";
 import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
-
-/** Room for a phone whose clock runs a little fast ("Use time now"). */
-const CLOCK_SLACK_MS = 5 * 60_000;
 
 function refused(msg: string) {
   return failedAction(
@@ -24,7 +25,8 @@ function refused(msg: string) {
  * Records one call, radio message or other contact that told someone about a
  * published warning. The gate and `cap.dissemination.record` are checked here
  * (a server action is a public POST endpoint), then FastAPI checks the same key
- * again and refuses an alert that was never published.
+ * again and refuses an alert that was never published, or a time that is in the
+ * future or before the warning was published.
  */
 export async function recordDissemination(
   alertId: unknown,
@@ -37,11 +39,10 @@ export async function recordDissemination(
       "Choose a channel and a time in Grenada time, then try again."
     );
   }
-  // An entry cannot be corrected, so a mistyped date is stopped here.
-  if (Date.parse(parsed.data.disseminated_at) > Date.now() + CLOCK_SLACK_MS) {
-    return refused("That time is in the future. Check the date and time.");
-  }
-  return await runDeskAction("disseminationRecord", (token) =>
-    recordCapDissemination(token, id, parsed.data)
+  return withRefusalTitle(
+    await runDeskAction("disseminationRecord", (token) =>
+      recordCapDissemination(token, id, parsed.data)
+    ),
+    "The entry could not be saved."
   );
 }

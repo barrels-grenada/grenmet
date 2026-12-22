@@ -1,29 +1,12 @@
 """Gather what each registered source says the caller may approve."""
 
-import uuid
-
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import User
+from src.auth import shown_names
 from src.organisations.dependencies import OrgContext
 
 from . import sources
 from .schemas import PendingApprovalList, PendingApprovalPublic
-
-
-async def _author_names(
-    session: AsyncSession, ids: set[uuid.UUID]
-) -> dict[uuid.UUID, str]:
-    if not ids:
-        return {}
-    rows = await session.execute(
-        select(User.id, User.first_name, User.last_name).where(User.id.in_(ids))
-    )
-    return {
-        user_id: " ".join(part for part in (first, last) if part)
-        for user_id, first, last in rows
-    }
 
 
 async def list_pending(
@@ -36,7 +19,7 @@ async def list_pending(
     ]
     items.sort(key=lambda item: (item.submitted_at, item.id), reverse=True)
     shown = items[:limit]
-    names = await _author_names(session, {item.author_id for item in shown})
+    names = await shown_names.names_of(session, {item.author_id for item in shown})
     return PendingApprovalList(
         data=[
             PendingApprovalPublic(

@@ -18,3 +18,23 @@ export const isOptimizableImage = (src: string) =>
   src.startsWith("/") ||
   src.startsWith("https://images.unsplash.com/") ||
   CMS_MEDIA.test(src);
+
+const MEDIA_PATH = "/api/media/file/";
+/** The production and staging CMS addresses that media links are built from. */
+const CMS_ORIGINS = [
+  "https://cms.barrels.gd",
+  "https://cms.staging.barrels.gd",
+];
+
+/**
+ * True for a media file on the CMS: its public address, or the address this
+ * server reads it from (the same one in development).
+ */
+export function isCmsMediaUrl(src: string, cmsApiUrl: string | undefined) {
+  if (!URL.canParse(src)) return false;
+  const url = new URL(src);
+  const origins = cmsApiUrl
+    ? [...CMS_ORIGINS, new URL(cmsApiUrl).origin]
+    : CMS_ORIGINS;
+  return origins.includes(url.origin) && url.pathname.startsWith(MEDIA_PATH);
+}

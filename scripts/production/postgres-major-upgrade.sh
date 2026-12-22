@@ -383,6 +383,8 @@ if [[ -z "$source_db" || "$source_db" == *$'\n'* ]]; then
   fail "Expected exactly one running db container in project $COMPOSE_PROJECT; found ${source_db:-none}. Deploy $environment first."
 fi
 source_image=$(docker inspect --format '{{.Config.Image}}' "$source_db")
+[[ "$source_image" != */postgres-walg[@:]* ]] ||
+  fail "Point-in-time recovery is on, and an upgrade starts the database without it. Set PITR_ENABLED to false, deploy $environment, then run this again (docs/operations/pitr.md)."
 source_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{.Destination}}{{println}}{{end}}{{end}}' "$source_db" |
   awk '$2 == "/var/lib/postgresql/data" || $2 == "/var/lib/postgresql" {print $1}' | head -n 1)
 [[ -n "$source_volume" ]] || fail "The running db container has no data volume at /var/lib/postgresql(/data)"

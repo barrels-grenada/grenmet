@@ -17,7 +17,7 @@ from src.organisations.models import (
     new_grant_id,
 )
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/cases/org/safety"
@@ -535,3 +535,16 @@ async def test_an_assessor_cannot_accept_their_own_risk(
         accept, headers=world.h(world.owner), json={"note": "Accepted by the owner"}
     )
     assert by_owner.status_code == 200, by_owner.text
+
+
+async def test_a_reporter_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    start = await drop_name(db_async, world.officer)
+    case = await _case(async_client, world)
+    assert case["reported_by_name"] is None
+    listed = await async_client.get(f"{API}/cases", headers=world.h(world.officer))
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["data"][0]["reported_by_name"] is None
+    assert start not in listed.text

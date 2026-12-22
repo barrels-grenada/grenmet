@@ -1,0 +1,616 @@
+"""Warning message lineage: what an Update and a Cancel reference, and what they may not.
+
+The service's rule (``_published_references_for_update`` in ``src/cap/service.py``, the
+Issue Update flow of ADR-0023): an Update or Cancel names the one message that is in
+force and replaces it. Publishing it retires that message, so the next message in a
+chain references the immediately previous one, never an older one. Cancelling through
+``cancel_alert`` and publishing a Cancel-type message follow the same rule.
+
+Synthetic data only.
+"""
+
+import re
+from datetime import UTC
+from typing import Any
+
+import pytest
+from lxml import etree
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap import service as cap_service
+from src.cap.exceptions import CapStateError
+from src.cap.models import (
+    CapAlert,
+    CapLifecycleState,
+    CapMessageType,
+    CapSnapshot,
+    CapStatus,
+)
+from src.cap.schemas import (
+    CapAlertAction,
+    CapAlertCreate,
+    CapAlertPublic,
+    CapPublishAction,
+    CapReferenceCreate,
+)
+from src.cap.xml import _format_cap_datetime
+from tests.factories import make_user
+
+from .test_cap_schema import SCHEMA_PATH
+from .test_cap_state_machine import _VALID_PAYLOAD_DICT, _publish_approved
+
+pytestmark = pytest.mark.asyncio
+
+
+NS = {"cap": "urn:oasis:names:tc:emergency:cap:1.2"}
+CAP_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[-+]\d{2}:\d{2}$")
+
+
+def payload(**changes: Any) -> CapAlertCreate:
+    """A valid synthetic Public Actual alert with the given fields replaced."""
+    return CapAlertCreate(**{**_VALID_PAYLOAD_DICT, **changes})
+
+
+async def publish_new(
+    db: AsyncSession, user: Any, **changes: Any
+) -> tuple[CapAlertPublic, CapSnapshot]:
+    """Author a new alert and drive it to Published."""
+    draft = await cap_service.create_alert(
+        session=db, current_user=user, payload=payload(**changes)
+    )
+    return await _publish_approved(
+        session=db, current_user=user, alert_id=draft.id, payload=CapPublishAction()
+    )
+
+
+async def publish_update_of(
+    db: AsyncSession, user: Any, previous_id: Any
+) -> tuple[CapAlertPublic, CapSnapshot]:
+    """Issue an Update of a published message and publish it."""
+    draft, created = await cap_service.issue_update(
+        session=db, current_user=user, alert_id=previous_id
+    )
+    assert created is True
+    return await _publish_approved(
+        session=db, current_user=user, alert_id=draft.id, payload=CapPublishAction()
+    )
+
+
+async def reference_of(db: AsyncSession, message: CapAlertPublic) -> CapReferenceCreate:
+    """The reference a later message must hold to point at ``message`` as sent."""
+    row = await db.get(CapAlert, message.id)
+    assert row is not None
+    await db.refresh(row)
+    return CapReferenceCreate(
+        sender=row.sender, identifier=row.identifier, sent=row.sent.replace(tzinfo=UTC)
+    )
+
+
+async def state_of(db: AsyncSession, message: CapAlertPublic) -> CapLifecycleState:
+    row = await db.get(CapAlert, message.id)
+    assert row is not None
+    await db.refresh(row)
+    return row.lifecycle_state
+
+
+async def cancel_message_for(db: AsyncSession, identifier: str) -> CapAlertPublic:
+    """The stored Cancel message that references ``identifier``."""
+    cancels = (
+        (
+            await db.execute(
+                select(CapAlert).where(CapAlert.msg_type == CapMessageType.CANCEL)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for cancel in cancels:
+        public = await cap_service._to_public(session=db, alert=cancel)
+        if [r.identifier for r in public.references] == [identifier]:
+            return public
+    raise AssertionError(f"no Cancel message references {identifier}")
+
+
+def reference_text(message: CapAlertPublic) -> list[str]:
+    return [
+        f"{r.sender},{r.identifier},{_format_cap_datetime(r.sent)}"
+        for r in sorted(message.references, key=lambda r: r.sequence)
+    ]
+
+
+async def snapshot_xml(db: AsyncSession, identifier: str) -> etree._Element:
+    snapshot = (
+        (
+            await db.execute(
+                select(CapSnapshot).where(CapSnapshot.identifier == identifier)
+            )
+        )
+        .scalars()
+        .one()
+    )
+    return etree.fromstring(snapshot.xml.encode("utf-8"))
+
+
+# ---- Rule 1: the reference form ------------------------------------------------
+
+
+async def test_update_references_hold_sender_identifier_and_sent_of_the_replaced_message(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    original, _ = await publish_new(db_async, user)
+
+    update, _ = await publish_update_of(db_async, user, original.id)
+
+    expected = (
+        f"{original.sender},{original.identifier},{_format_cap_datetime(original.sent)}"
+    )
+    document = await snapshot_xml(db_async, update.identifier)
+    # The XML field is one space-separated list of "sender,identifier,sent" entries.
+    assert document.find("cap:references", NS).text == expected
+    assert reference_text(update) == [expected]
+    assert document.find("cap:msgType", NS).text == "Update"
+
+
+# ---- Rule 2: chain Alert, Update, Update, Cancel -------------------------------
+
+
+async def test_each_message_in_a_chain_references_only_the_previous_one_in_force(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    first, _ = await publish_update_of(db_async, user, alert.id)
+    second, _ = await publish_update_of(db_async, user, first.id)
+
+    assert [r.identifier for r in first.references] == [alert.identifier]
+    assert [r.identifier for r in second.references] == [first.identifier]
+    # Publishing an Update retires the message it replaces, so only the newest is live.
+    assert await state_of(db_async, alert) == CapLifecycleState.EXPIRED
+    assert await state_of(db_async, first) == CapLifecycleState.EXPIRED
+    assert await state_of(db_async, second) == CapLifecycleState.PUBLISHED
+
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=second.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, second.identifier)
+    assert cancel.msg_type == CapMessageType.CANCEL
+    second_ref = await reference_of(db_async, second)
+    assert reference_text(cancel) == [
+        f"{second_ref.sender},{second_ref.identifier},{_format_cap_datetime(second_ref.sent)}"
+    ]
+    assert await state_of(db_async, second) == CapLifecycleState.CANCELLED
+    # The published XML of the whole chain names exactly one referenced message each.
+    for message, earlier in ((first, alert), (second, first), (cancel, second)):
+        document = await snapshot_xml(db_async, message.identifier)
+        entries = document.find("cap:references", NS).text.split()
+        assert len(entries) == 1
+        sender, identifier, sent = entries[0].split(",")
+        assert (sender, identifier) == (earlier.sender, earlier.identifier)
+        assert CAP_DATETIME.match(sent)
+
+
+async def test_a_published_cancel_message_follows_the_same_rule_as_an_update(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    update, _ = await publish_update_of(db_async, user, alert.id)
+
+    # The superseded message is no longer in force: a Cancel may not point at it.
+    stale = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Cancel",
+            note="Ended",
+            references=[await reference_of(db_async, alert)],
+        ),
+    )
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=stale.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, update) == CapLifecycleState.PUBLISHED
+
+    # The message in force may be cancelled, and is then gone from the live set.
+    cancel = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Cancel",
+            note="Ended",
+            references=[await reference_of(db_async, update)],
+        ),
+    )
+    published, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=cancel.id,
+        payload=CapPublishAction(),
+    )
+    assert [r.identifier for r in published.references] == [update.identifier]
+    assert await state_of(db_async, update) == CapLifecycleState.CANCELLED
+    assert (await cap_service.public_latest_active(session=db_async)).count == 0
+
+
+# ---- Rule 3: after a Cancel nothing is active -----------------------------------
+
+
+async def test_after_a_cancel_the_cancelled_message_is_in_no_active_list(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    update, _ = await publish_update_of(db_async, user, alert.id)
+    assert (await cap_service.public_latest_active(session=db_async)).count == 1
+
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=update.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+
+    active = await cap_service.public_latest_active(session=db_async)
+    assert active.count == 0
+    warnings = await cap_service.public_warnings(session=db_async)
+    assert warnings.activeCount == 0
+    live = (
+        (
+            await db_async.execute(
+                select(CapAlert.identifier).where(
+                    CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
+                    CapAlert.msg_type.in_(
+                        {CapMessageType.ALERT, CapMessageType.UPDATE}
+                    ),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert live == []
+    past = {
+        item.identifier
+        for item in (await cap_service.public_past_alerts(session=db_async)).data
+    }
+    assert {alert.identifier, update.identifier} <= past
+
+
+# ---- Rule 4: what cannot be updated, cancelled or referenced --------------------
+
+
+async def test_a_cancelled_message_cannot_be_cancelled_again(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    with pytest.raises(CapStateError):
+        await cap_service.cancel_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=CapAlertAction(note="Again"),
+        )
+    cancels = (
+        (
+            await db_async.execute(
+                select(CapAlert).where(CapAlert.msg_type == CapMessageType.CANCEL)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(cancels) == 1
+
+
+async def test_an_expired_message_can_be_neither_updated_nor_cancelled(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    await publish_update_of(db_async, user, alert.id)  # retires `alert`
+    assert await state_of(db_async, alert) == CapLifecycleState.EXPIRED
+
+    with pytest.raises(CapStateError):
+        await cap_service.issue_update(
+            session=db_async, current_user=user, alert_id=alert.id
+        )
+    with pytest.raises(CapStateError):
+        await cap_service.cancel_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=CapAlertAction(note="Too late"),
+        )
+    assert await state_of(db_async, alert) == CapLifecycleState.EXPIRED
+
+
+async def test_a_cancel_message_can_be_neither_cancelled_nor_updated(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Over"),
+    )
+    cancel = await cancel_message_for(db_async, alert.identifier)
+
+    with pytest.raises(CapStateError):
+        await cap_service.cancel_alert(
+            session=db_async,
+            current_user=user,
+            alert_id=cancel.id,
+            payload=CapAlertAction(note="Cancel the cancel"),
+        )
+    with pytest.raises(CapStateError):
+        await cap_service.issue_update(
+            session=db_async, current_user=user, alert_id=cancel.id
+        )
+
+
+@pytest.mark.parametrize("msg_type", ["Update", "Cancel"])
+async def test_a_message_that_was_never_published_cannot_be_referenced(
+    db_async: AsyncSession, msg_type: str
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    published, _ = await publish_new(db_async, user)
+    draft = await cap_service.create_alert(
+        session=db_async, current_user=user, payload=payload()
+    )
+    row = await db_async.get(CapAlert, draft.id)
+    assert row is not None
+    reference = CapReferenceCreate(
+        sender=row.sender, identifier=row.identifier, sent=row.sent.replace(tzinfo=UTC)
+    )
+    follow_up = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(msg_type=msg_type, note="Ended", references=[reference]),
+    )
+
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=follow_up.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, published) == CapLifecycleState.PUBLISHED
+    assert await state_of(db_async, draft) == CapLifecycleState.DRAFT
+
+
+@pytest.mark.parametrize("msg_type", ["Update", "Cancel"])
+async def test_a_cancelled_message_cannot_be_referenced_by_a_later_message(
+    db_async: AsyncSession, msg_type: str
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    reference = await reference_of(db_async, alert)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    follow_up = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(msg_type=msg_type, note="Late", references=[reference]),
+    )
+
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=follow_up.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, alert) == CapLifecycleState.CANCELLED
+
+
+async def test_a_message_that_is_not_in_force_cannot_be_referenced_by_an_update(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    old_reference = await reference_of(db_async, alert)
+    update, _ = await publish_update_of(db_async, user, alert.id)  # retires `alert`
+    late = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(msg_type="Update", references=[old_reference]),
+    )
+
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=late.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, update) == CapLifecycleState.PUBLISHED
+
+
+@pytest.mark.parametrize("msg_type", ["Update", "Cancel"])
+async def test_a_reference_to_another_sender_is_refused_for_update_and_cancel(
+    db_async: AsyncSession, msg_type: str
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    follow_up = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            sender="another-authority.example",
+            msg_type=msg_type,
+            note="Not ours",
+            references=[await reference_of(db_async, alert)],
+        ),
+    )
+
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=follow_up.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, alert) == CapLifecycleState.PUBLISHED
+
+
+async def test_a_reference_with_the_wrong_sent_time_or_sender_text_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    good = await reference_of(db_async, alert)
+    from datetime import timedelta
+
+    for bad in (
+        good.model_copy(update={"sent": good.sent - timedelta(seconds=1)}),
+        good.model_copy(update={"sender": "another-authority.example"}),
+    ):
+        follow_up = await cap_service.create_alert(
+            session=db_async,
+            current_user=user,
+            payload=payload(msg_type="Update", references=[bad]),
+        )
+        with pytest.raises(cap_service.CapValidationFailedError):
+            await _publish_approved(
+                session=db_async,
+                current_user=user,
+                alert_id=follow_up.id,
+                payload=CapPublishAction(),
+            )
+    assert await state_of(db_async, alert) == CapLifecycleState.PUBLISHED
+
+
+async def test_a_reference_to_a_message_of_another_scope_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    follow_up = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update",
+            scope="Restricted",
+            restriction="Responders only",
+            references=[await reference_of(db_async, alert)],
+        ),
+    )
+    with pytest.raises(cap_service.CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=follow_up.id,
+            payload=CapPublishAction(),
+        )
+    assert await state_of(db_async, alert) == CapLifecycleState.PUBLISHED
+
+
+# ---- Rule 5: CAP 1.2 values, offsets and unique identifiers ---------------------
+
+_INFO_WITH_TIMES = {
+    **_VALID_PAYLOAD_DICT["info"][0],
+    "effective": "2026-01-01T00:00:00+00:00",
+    "onset": "2026-01-01T01:00:00+00:00",
+}
+
+
+async def test_every_message_in_a_chain_is_valid_cap_with_offsets_and_unique_identifiers(
+    db_async: AsyncSession,
+) -> None:
+    schema = etree.XMLSchema(etree.parse(str(SCHEMA_PATH)))
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user, info=[_INFO_WITH_TIMES])
+    first, _ = await publish_update_of(db_async, user, alert.id)
+    second, _ = await publish_update_of(db_async, user, first.id)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=second.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, second.identifier)
+
+    identifiers = [m.identifier for m in (alert, first, second, cancel)]
+    assert len(set(identifiers)) == 4
+    for message, msg_type in (
+        (alert, "Alert"),
+        (first, "Update"),
+        (second, "Update"),
+        (cancel, "Cancel"),
+    ):
+        document = await snapshot_xml(db_async, message.identifier)
+        schema.assertValid(document)
+        assert document.find("cap:msgType", NS).text == msg_type
+        assert document.find("cap:status", NS).text in {
+            "Actual",
+            "Exercise",
+            "System",
+            "Test",
+            "Draft",
+        }
+        assert document.find("cap:scope", NS).text in {
+            "Public",
+            "Restricted",
+            "Private",
+        }
+        times = [
+            element.text
+            for tag in ("sent", "effective", "onset", "expires")
+            for element in document.iterfind(f".//cap:{tag}", NS)
+        ]
+        assert times
+        assert all(CAP_DATETIME.match(value or "") for value in times), times
+        assert not any("Z" in (value or "") for value in times)
+    # Information carried over from the original keeps its effective and onset times.
+    update_times = {
+        e.tag.rsplit("}", 1)[1]
+        for e in (await snapshot_xml(db_async, first.identifier)).iterfind(
+            ".//cap:info/*", NS
+        )
+    }
+    assert {"effective", "onset", "expires"} <= update_times
+
+
+@pytest.mark.parametrize("status", [s.value for s in CapStatus])
+@pytest.mark.parametrize("scope", ["Public", "Restricted", "Private"])
+async def test_status_and_scope_in_generated_xml_are_cap_1_2_values(
+    db_async: AsyncSession, status: str, scope: str
+) -> None:
+    schema = etree.XMLSchema(etree.parse(str(SCHEMA_PATH)))
+    user = await make_user(db_async, superuser=True)
+    extra: dict[str, Any] = {}
+    if scope == "Restricted":
+        extra["restriction"] = "Responders only"
+    if scope == "Private":
+        extra["addresses"] = ["ops@example.test"]
+    message, _ = await publish_new(db_async, user, status=status, scope=scope, **extra)
+
+    document = await snapshot_xml(db_async, message.identifier)
+    schema.assertValid(document)
+    assert document.find("cap:status", NS).text == status
+    assert document.find("cap:scope", NS).text == scope
+    assert document.find("cap:msgType", NS).text == "Alert"
+    assert message.identifier == document.find("cap:identifier", NS).text

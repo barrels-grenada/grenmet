@@ -333,6 +333,6 @@ def rate_limit_store_warning() -> str | None:
         return None
     return (
         "REDIS_URL is not set: the emailed-code send cap, code cooldown, per-IP code "
-        "limit, password-setup and password-recovery link limits and login lockouts "
-        "are DISABLED (they fail open)."
+        "limit, password-setup and password-recovery link limits, test-email mailbox "
+        "cap and login lockouts are DISABLED (they fail open)."
     )

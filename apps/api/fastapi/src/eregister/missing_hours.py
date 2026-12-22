@@ -42,14 +42,19 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def within_window(hour: datetime, *, now: datetime | None = None) -> bool:
+    """True when the hour is at most ``MAX_DAYS`` old. A naive time is UTC."""
+    moment = hour if hour.tzinfo else hour.replace(tzinfo=UTC)
+    return moment >= (now or _now()) - timedelta(days=MAX_DAYS)
+
+
 def require_within_window(hour: datetime, *, now: datetime | None = None) -> None:
     """Refuse (422) an hour older than the ``MAX_DAYS`` window (#4285).
 
     The missing-hours view stops at 31 days, so recover and a WIS2 publish do too: a
-    permission to send must not reach back across the archive. A naive time is UTC.
+    permission to send must not reach back across the archive.
     """
-    moment = hour if hour.tzinfo else hour.replace(tzinfo=UTC)
-    if moment < (now or _now()) - timedelta(days=MAX_DAYS):
+    if not within_window(hour, now=now):
         raise AppException(AGE_REFUSAL, 422)
 
 

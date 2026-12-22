@@ -72,7 +72,7 @@ Preview templates live at [mjml.io/try-it-live](https://mjml.io/try-it-live).
 
 ## Testing
 
-Send a test email via the API (needs a superuser token, or a holder of `operations.test_email.send` with a two-step session; five a minute):
+Send a test email via the API (needs a superuser token, or a holder of `operations.test_email.send` with a two-step session; five a minute, and five an hour to one mailbox):
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" \

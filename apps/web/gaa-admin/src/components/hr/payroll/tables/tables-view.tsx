@@ -125,11 +125,26 @@ function trimPercent(rate: string): string {
   return (Number(rate) * 100).toFixed(2).replace(TRAILING_ZEROS, "");
 }
 
+/** "10% on the first EC$24,000.00", so a confirmer sees widths as well as rates. */
+function bandSummary(
+  band: NonNullable<TaxTablePublic["bands"]>[number],
+  index: number,
+  count: number
+): string {
+  const rate = `${trimPercent(band.rate)}%`;
+  if (band.width_minor === null || band.width_minor === undefined) {
+    if (index < count - 1) return `${rate} (no width set)`;
+    return count === 1 ? `${rate} on everything` : `${rate} on the rest`;
+  }
+  const position = index === 0 ? "first" : "next";
+  return `${rate} on the ${position} ${formatMoney(band.width_minor)}`;
+}
+
 function taxSummary(table: TaxTablePublic): string {
   const allowance = `Annual allowance ${formatMoney(table.annual_allowance_minor)}`;
   const bands = [...(table.bands ?? [])]
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((band) => `${trimPercent(band.rate)}%`);
+    .map((band, index, all) => bandSummary(band, index, all.length));
   return `${allowance}. Bands: ${bands.join(", ") || "none"}. From ${formatDay(table.effective_from)}.`;
 }
 

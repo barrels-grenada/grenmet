@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 export interface InfoTableProps {
   caption?: string;
-  headers: readonly string[];
+  /** Text, or for a name holding a figure, a `Measure` with its words. */
+  headers: readonly ReactNode[];
   /** Column indices to render in the monospace data role, e.g. raw METAR/TAF/SYNOP
    *  strings or other fixed-width codes. */
   monoColumns?: readonly number[];
@@ -13,6 +14,11 @@ export interface InfoTableProps {
 
 /** Label for a cell whose column has no header text, so no card label is empty. */
 const UNLABELLED_COLUMN = "Value";
+
+function cellLabel(header: ReactNode): ReactNode {
+  if (typeof header === "string") return header.trim() || UNLABELLED_COLUMN;
+  return header ?? UNLABELLED_COLUMN;
+}
 
 /** A key for each row from its first text cell, numbered when two rows share one. */
 function rowKeys(rows: InfoTableProps["rows"]): string[] {
@@ -71,7 +77,7 @@ export function InfoTable({
                   key={columns[columnIndex]}
                 >
                   <dt className="text-gm-heading text-label leading-label font-bold tracking-wider uppercase">
-                    {headers[columnIndex]?.trim() || UNLABELLED_COLUMN}
+                    {cellLabel(headers[columnIndex])}
                   </dt>
                   <dd
                     className={cn(

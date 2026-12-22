@@ -23,7 +23,7 @@ and provider setup steps, see [Integration readiness](operations/integration-rea
 
 The web images are the same for staging and production (build once, promote by
 digest; see [release runbook](operations/release-runbook.md#build-once-promote-by-digest)),
-and eleven public settings are read when the app runs, not when the image is built: `NEXT_PUBLIC_SITE_URL`,
+and thirteen public settings are read when the app runs, not when the image is built (the two PostHog names are under Exceptions below): `NEXT_PUBLIC_SITE_URL`,
 `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_DSN`,
 `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_RELEASE`,
 `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` (auth app only) and the three cookieless funnel settings
@@ -75,8 +75,8 @@ text are never sent.
 - `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST`: the production names
   (#2637). The funnel module reads them when the `FUNNEL_ANALYTICS` names are
   unset; the `FUNNEL_ANALYTICS` names win when both are set.
-  `docker-compose.deploy.yml` passes both to web-bookings, web-events and
-  web-account at run time, so no image rebuild is needed.
+  `docker-compose.deploy.yml` passes both to web-bookings, web-events, web-account and
+  web-signal at run time, so no image rebuild is needed.
 - `NEXT_PUBLIC_FUNNEL_ANALYTICS_ENABLED`: the kill switch. `false`, `0`, `off`
   or `no` (any case) turn collection off even when a key is set. Any other value
   leaves it on.
@@ -221,6 +221,7 @@ the API image and the local source mount contain the same migration assets.
 | `API_V1_STR` | API version prefix (default: `/api/v1`) |
 | `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. The browser-only apps (Printix, Shop Keeper, Salesbus, Janitor) are listed per environment in `infra/docker/production.env` and `infra/docker/staging.env`: each file names its own hosts and never the other environment's (`tests/test_browser_app_cors.py`). Origins are exact; a `*.pages.dev` preview address is never listed. Staging has no Barrels site origin yet; add one when it exists |
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
+| `AUTH_PREVIOUS_SECRET_KEYS` | Secret, API. JSON array of retired `SECRET_KEY` values that still verify the JWTs they signed (access tokens, subscription links); only `SECRET_KEY` signs (#2919). Default empty: only `SECRET_KEY` verifies. Each value needs 32 or more characters outside local. Not yet passed through by the deploy; see [secret rotation, section 1](operations/secret-rotation.md) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
 | `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
@@ -530,9 +531,9 @@ listed here.
 
 | Site | Registry key | Secret | Cookie (default) |
 |---|---|---|---|
-| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` (unused: docs has no sign-in since 30 Nov 2026, a static Pages site; the registration stays until the owner removes it) |
-| signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` (unused: signal has no sign-in since 30 Nov 2026, a static Pages site) |
-| mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` (unused: mbia has no sign-in since 30 Nov 2026, a static Pages site) |
+| docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` (unused: docs has no sign-in since 30 Nov 2026; a static site, served from its own container for now (docs/deployment.md); the registration stays until the owner removes it) |
+| signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` (unused: signal has no sign-in since 30 Nov 2026; a static site, served from its own container for now (docs/deployment.md)) |
+| mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` (unused: mbia has no sign-in since 30 Nov 2026; a static site, served from its own container for now (docs/deployment.md)) |
 | gmsdash | `gmsdash` | `GMSDASH_SSO_CLIENT_SECRET` | `gmsdash_session` |
 | bookings | `bookings` | `BOOKINGS_SSO_CLIENT_SECRET` | `bookings_session` |
 | account | `account` | `ACCOUNT_SSO_CLIENT_SECRET` | `account_session` |
@@ -840,7 +841,7 @@ example files.
 | `SENTRY_PROJECT` | web `next.config.*`, Dockerfile `ARG` | Sentry project name(s) for source-map upload at image build; empty disables the upload |
 | `SENTRY_AUTH_TOKEN` | web image build (`secrets:` in `build-web-images.yml`), deploy marker | Environment-scoped token for source-map upload and the post-deploy release marker; build secret, never an `ARG` |
 | `NEXT_PUBLIC_RELEASE` | web apps | Release label (commit SHA); the image build and compose set it |
-| `NEXT_PUBLIC_ENVIRONMENT` | `readPublicEnv` | Environment label for the browser; one of the eight run-time public settings |
+| `NEXT_PUBLIC_ENVIRONMENT` | `readPublicEnv` | Environment label for the browser; one of the thirteen run-time public settings (see "Public settings at run time") |
 | `PORT` | Next.js, Dockerfiles | Listen port in containers; local `next dev` ports come from each app's `dev` script (docs/ports.md) |
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
@@ -870,8 +871,8 @@ environments.
 
 ## CI/CD (GitHub Actions)
 
-GitHub environment secrets are written only to the host's `runtime/.env.local`
-described above. Never commit populated `.env`, `.env.local`, `.env.secrets`, or
+In the CI deploy, GitHub environment secrets are written only to the host's `runtime/.env.local`
+described above (the manual fallback in `docs/deployment.md` uses a temporary, mode-600 `.env.secrets` instead). Never commit populated `.env`, `.env.local`, `.env.secrets`, or
 `.env.*.local` files.
 
 Committed examples are safe templates. The active `staging.env` and
@@ -976,7 +977,7 @@ credentials into staging.
   `NEXT_PUBLIC_POSTHOG_HOST` is an optional **variable** of `production`
   (`https://us.i.posthog.com`, also the default). `render-env.py` already copies
   both names into the deploy env file and rejects a non-HTTPS host, and
-  `docker-compose.deploy.yml` passes them to the three apps at run time; staging
+  `docker-compose.deploy.yml` passes them to the four apps (bookings, events, account and Signal) at run time; staging
   hosts never send. `deploy.yml` passes both names to the render step (#2637), so a
   stored value takes effect on the next deploy; no build argument is needed. The public sites'
   consent-gated PostHog reads the same two run-time values on Events and Signal only
@@ -1026,6 +1027,8 @@ fallback.
 
 ### Secret rotation schedule
 
+Step-by-step rotation for each class of secret, with checks and the way back: [Secret rotation runbook](operations/secret-rotation.md).
+
 Rotation is an **owner** step: only the owner holds the provider consoles and the
 GitHub environment secrets. Every row also rotates **at once** on a staff or
 contractor change with access to it, or on any suspected exposure (incident
@@ -1038,7 +1041,7 @@ never a value).
 
 | Secret | Interval | Last rotated | Owner of the step | How to rotate |
 |---|---|---|---|---|
-| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after |
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after. `AUTH_PREVIOUS_SECRET_KEYS` keeps JWTs working only, once the deploy passes it through ([runbook](operations/secret-rotation.md), section 1) |
 | `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
 | `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
 | `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
@@ -1050,7 +1053,7 @@ never a value).
 | `CMS_DISTRIBUTION_SECRET`, `EMAIL_RENDER_SECRET` | 12 months | not recorded | Owner | Generate, update the environment secret, redeploy (both sides read the same value) |
 | `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | 12 months | not recorded | Owner | Update the environment secret and the collector or probe that sends it in the same window |
 | `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` | 12 months | not recorded | Owner | No runbook yet: the deploy never rotates an existing role password ([storage delivery](operations/storage-delivery.md)); change the role password in the database and the secret together |
-| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with `htpasswd -nbB` |
+| `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with the stdin form in `docs/deployment.md` ("Generating `HASHED_PASSWORD`") |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | 12 months | not recorded | Owner | New key or signing secret in Resend, then the environment secret, redeploy, then revoke the old one |
 | `BILLING_STRIPE_*` / `PAYMENTS_STRIPE_*` secret and webhook keys | 12 months | not recorded | Owner | Roll the key in the Stripe dashboard (it allows an overlap), update the secret, redeploy |
 | `GOOGLE_CLIENT_SECRET`, `OPENSKY_CLIENT_SECRET` | 12 months | not recorded | Owner | New client secret in the provider console, update, redeploy, delete the old one |
@@ -1120,8 +1123,9 @@ but they are not all deployment prerequisites:
   `EMAIL_RENDER_SECRET`, `EMAIL_RENDER_URL`.
 - CAP XML signing: `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY`,
   `CAP_SIGNING_KEY_REF`.
-- CAP MQTT and WIS2 publishing: not queued (`NOT_CONFIGURED_CHANNELS` in
-  `src/cap`); MQTT is not planned and WIS2 waits for the local wis2box. The CAP
+- CAP MQTT publishing: not queued (`NOT_CONFIGURED_CHANNELS` in `src/cap`); MQTT
+  is not planned. CAP WIS2 publishing is queued only when `WIS2BOX_CAP_TOPIC_HIERARCHY`
+  and a wis2box storage target are both set, and is off by default. The CAP
   PDF, static map, social image and webhook publishers run in the worker and need
   no extra credentials beyond storage. Organisation webhooks (`src/webhooks_out`)
   use `ORG_SECRET_ENCRYPTION_KEYS`.
@@ -1200,6 +1204,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 | `WIS2BOX_INCOMING_DIR` | Local directory that is (or mounts) the wis2box incoming data; takes precedence over S3 |
 | `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY` | wis2box MinIO endpoint and credentials; the bucket defaults to `WIS2BOX_S3_BUCKET=wis2box-incoming` |
 | `WIS2BOX_TOPIC_HIERARCHY` | Object key prefix; must equal the wis2box dataset topic (default `origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop`) |
+| `WIS2BOX_CAP_TOPIC_HIERARCHY` | Object key prefix for published CAP warnings; must equal the wis2box CAP dataset topic exactly. Each `/`-separated segment may hold only letters, digits and `_ . : -` (it starts with a letter or digit); anything else, and an empty, `.` or `..` segment, stops the hand-off. Unset by default: the CAP hand-off stays off until this and the wis2box storage settings above (`WIS2BOX_INCOMING_DIR` or the `WIS2BOX_S3_*` set) are set. Each message is written as `<prefix>/<msgtype>_<sent>_<slug>.xml`. The deploy compose file (`infra/docker/docker-compose.deploy.yml`) does not pass this setting yet; the slice that switches the hand-off on adds it. This prefix may be the only switch left: station observations use the same wis2box storage settings (`WIS2BOX_INCOMING_DIR` or the `WIS2BOX_S3_*` set), so where those are already set for observations, setting this prefix alone turns the CAP hand-off on. Do not set this prefix until the order of hand-off is settled (known limit in the ADR-0056 amendment) |
 | `WIS2BOX_WIGOS_ID` | Station WIGOS identifier (default `0-20000-0-78958`); only this station can be published |
 | `WIS2BOX_STATION_LATITUDE`, `WIS2BOX_STATION_LONGITUDE`, `WIS2BOX_STATION_HEIGHT_M`, `WIS2BOX_BAROMETER_HEIGHT_M`, `WIS2BOX_THERMOMETER_HEIGHT_M`, `WIS2BOX_ANEMOMETER_HEIGHT_M` | Station metadata for the CSV (MBIA defaults: 12.0042, -61.7862, 12.0 m, 12.2 m, 1.7 m, 10.0 m) |
 | `WIS2BOX_MAX_ATTEMPTS` | Transfer attempts before the send is marked failed (default 5, backoff 1 min doubling to 1 h) |
@@ -1308,6 +1313,9 @@ Where a setting lives:
 | `CORE_PRIVATE_IP` | variable | RFC1918 address of the core host; Postgres publishes port 5432 on it only (`docker-compose.deploy.yml`) | Required | staging, production |
 | `CORE_PGDATA_VOLUME` | variable | Docker volume of the database data. Unset keeps `PGDATA_VOLUME` from the committed file. A volume named `...pgdata18` holds PostgreSQL 18, any other name 17; it must match the image major. Set it only together with an 18 image ([PostgreSQL 18 upgrade](operations/postgres-18-upgrade.md)); never export `PGDATA_VOLUME` itself | Optional | set at each environment's upgrade |
 | `POSTGIS_RESTORE_VERIFIED` | variable | `true` records that a PostGIS image was restored into an isolated database first; a `postgis/` image is refused without it | Required with a PostGIS image | staging, production |
+| `PITR_ENABLED` | variable | Point-in-time recovery of the core database ([runbook](operations/pitr.md#the-switch)). `true` loads the recovery overlay and requires the six `PITR_*` values below and an approved image in `scripts/production/recovery-image.txt`; `false` or unset ignores them; anything else fails the deploy | Optional, default off | none yet |
+| `PITR_WALG_GENERATION`, `PITR_WALG_S3_PREFIX` | variables | Archive generation (`g1`, `g2`, ...) and `s3://<bucket>/<environment>/pitr` ([meaning of each](operations/pitr.md#config-in-the-repository)) | Required when `PITR_ENABLED` is `true` | none yet |
+| `PITR_R2_ENDPOINT`, `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY`, `PITR_WALG_PGP_PUBLIC_KEY` | secrets | Cloudflare R2 endpoint, the host's token for that environment's recovery bucket, and the armored **public** key | Required when `PITR_ENABLED` is `true` | none yet |
 | `ROLLING_DEPLOY` | variable | `1` or `true` replaces routed services without a gap; `0`, `false` or unset keeps the previous behaviour; anything else fails the deploy | Optional, default off | tried on staging first |
 | `AUTO_ROLLBACK_ENABLED` | repository variable | `true` lets `pipeline-prod.yml` redeploy the previous release when a release fails external acceptance, once and only without a contract migration ([release runbook](operations/release-runbook.md#automatic-rollback)). Anything else leaves a failed release for a person | Optional, default off; set to `true` since 2 Dec 2026 | production |
 | `PROMOTE_STAGING_ENABLED` | repository variable | `true` lets `promote-staging.yml` open and merge the `dev` to `staging` PR at the hourly weekday cuts, 08:17 to 17:17 Grenada ([staging promotion automation](operations/staging-promotion-automation.md)). Anything else skips the cut | Optional, default off; set to `true` since 2 Dec 2026 | staging |
@@ -1341,7 +1349,7 @@ Where a setting lives:
 | `SENTRY_ORG` | variable | Sentry organisation slug for the post-deploy release marker | Optional, default `grenmet` | staging, production |
 | `SENTRY_AUTH_TOKEN` | secret | Source-map upload at image build and the post-deploy release marker; the marker step is skipped without it | Optional | staging, production |
 | `SENTRY_DSN_STAGING`, `SENTRY_DSN_PRODUCTION` | secrets | The environment's DSN. `render-env.py` routes it to each service as `SENTRY_DSN_<APP>` (API, worker and each web app) using `packages/ui/src/lib/service-catalogue.json`; `SENTRY_DSN` is the single-DSN form | Optional | one per environment |
-| `WEATHER_STAGING_ENABLED`, `WEATHER_PRODUCTION_ENABLED` | variables | Must be unset or `false`: the core release scope refuses any other value (`scripts/ci/check-release-scope.mjs`); the weather pipelines read them too | Optional, default off | staging, production |
+| `WEATHER_STAGING_ENABLED`, `WEATHER_PRODUCTION_ENABLED` | variables | Must be unset or `false`: the core release scope refuses any other value (`scripts/ci/release-scope.mjs`); the weather pipelines read them too. They switch weather services in the Docker deploy only: SURFACE and wis2box on marcus100 are separate (docs/infrastructure.md, "Weather stack on marcus100") | Optional, default off | staging, production |
 
 ### Always-required secrets and the committed file
 
@@ -1354,7 +1362,7 @@ Where a setting lives:
 password of the least-privilege `FASTAPI_DB_USER` login (committed, `app_runtime`)
 that the API and worker use; `POSTGRES_USER` stays the migration and admin role.
 `EMAIL` is the Let's Encrypt contact and `USERNAME`/`HASHED_PASSWORD` the Traefik
-dashboard login (SSH tunnel only; `htpasswd -nbB`).
+dashboard login (SSH tunnel only; build the hash with the stdin form in `docs/deployment.md`, "Generating `HASHED_PASSWORD`").
 
 The committed files `staging.env` and `production.env` carry the non-secret
 settings. `TAG` and `WEB_TAG` are not in them: the workflow computes both
@@ -1386,7 +1394,8 @@ when the value is empty.
 
 | Setting | Kind | Goes to |
 |---|---|---|
-| `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT`, `EREGISTER_OBS_RECIPIENTS` | variables | API and worker |
+| `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT` | variables | API only (#2373: only `src/contact_forms/service.py` reads them) |
+| `EREGISTER_OBS_RECIPIENTS` | variable | API and worker |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
 | `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
@@ -1401,7 +1410,8 @@ when the value is empty.
 | `EVENTS_TURNSTILE_HOSTNAMES` | not passed by `deploy.yml` (the API default lists the production and staging Events hosts); render-env.py checks it if set | api only |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE`, `PAYMENTS_WIPAY_METHOD`, `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | variables (optional; blank takes the app default, render-env.py checks them) | API only |
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
-| `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
+| `PAYMENTS_STRIPE_SECRET_KEY` | secret | API and worker (refunds) |
+| `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secret | API only (verifies the Stripe payments webhook) |
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |
 | `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` | secrets | API and worker (the seat sync job; the webhook secret is API only) |
 | `BILLING_STRIPE_PRICES`, `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API (all); the worker gets the prices (not the price id or URLs) |

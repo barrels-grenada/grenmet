@@ -8,9 +8,11 @@ from pydantic import (
     Field,
     RootModel,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
+from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime
 
 from . import transitions
@@ -259,6 +261,21 @@ class RegisterObservationRead(RegisterObservationWrite):
             "or a re-save, and the 409 detail says why."
         ),
     )
+
+    @field_validator("bufr")
+    @classmethod
+    def _show_override_name(
+        cls, record: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """An override saved before the shared name rule can hold an email address as
+        the reviewer's name. The stored record keeps it; readers do not see it."""
+        if record is None or not isinstance(record.get("override"), dict):
+            return record
+        override = record["override"]
+        if not isinstance(override.get("by_name"), str):
+            return record
+        name = shown_names.stored_name(override["by_name"])
+        return {**record, "override": {**override, "by_name": name}}
 
     @model_validator(mode="after")
     def _fill_allowed_actions(self) -> Self:
@@ -641,10 +658,32 @@ class ClimateIndicesYear(BaseModel):
     annual: ClimateIndices
     months: list[ClimateIndices]
     provisional: bool
+    to_date: bool = Field(
+        default=False,
+        description="The year is not over, so `annual` is for the year to date.",
+    )
+
+
+class ClimateIndicesRecordYear(BaseModel):
+    year: int
+    annual: ClimateIndices
+    provisional: bool
+    to_date: bool = Field(
+        default=False,
+        description="The year is not over, so `annual` is for the year to date.",
+    )
 
 
 class ClimateIndicesResponse(BaseModel):
     climate: ClimateIndicesYear | None = None
+    years: list[ClimateIndicesRecordYear] | None = Field(
+        default=None,
+        description=(
+            "Whole-year values for every year with readings, oldest first, with "
+            "the same missing-data rule as `climate.annual`; null when they "
+            "could not be calculated."
+        ),
+    )
 
 
 SendTarget = Literal["email", "wis2"]

@@ -4,7 +4,6 @@ import secrets
 from dataclasses import replace
 from datetime import timedelta
 
-import jwt
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
@@ -13,7 +12,7 @@ from src.auth import app_service, apps, service
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
-from src.auth.utils import ALGORITHM, get_password_hash
+from src.auth.utils import decode_access_token, get_password_hash
 from src.utils.datetime import utc_now
 from tests.factories import make_department, make_employee
 
@@ -97,11 +96,7 @@ async def test_join_once_then_handoff_creates_an_app_session(
     session_body = redeemed.json()
     assert session_body["session"]["app_name"] == "events"
     assert session_body["session_token"] != secret
-    claims = jwt.decode(
-        session_body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(session_body["access_token"])
     assert claims["app"] == "events"
 
     # Already a member: later handoffs need no join.
@@ -250,11 +245,7 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "gaa-admin"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     me = await async_client.get(
         "/api/v1/auth/users/me",
@@ -267,11 +258,7 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
         "/api/v1/auth/sessions/access-token",
         json={"session_token": body["session_token"]},
     )
-    assert "app" not in jwt.decode(
-        exchanged.json()["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    assert "app" not in decode_access_token(exchanged.json()["access_token"])
     async_client.cookies.set(
         auth_settings.BROWSER_SESSION_COOKIE_NAME, body["session_token"]
     )
@@ -362,11 +349,7 @@ async def test_barrels_admin_signs_in_superusers_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "barrels-admin"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
 
     # Demoting the account ends the session on its next exchange.
@@ -405,11 +388,7 @@ async def test_cap_desk_signs_in_approved_staff_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "cap"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     assert apps.get_app("cap").callback_url.endswith("/auth/callback")
 
@@ -486,11 +465,7 @@ async def test_hr_signs_in_approved_gaa_staff_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "hr"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     response = await async_client.get(
         "/api/v1/hr/me/organisations",

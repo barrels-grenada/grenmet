@@ -2,7 +2,7 @@
 
 **Status:** Draft  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-22  
 
 | Field | Detail |
 |---|---|
@@ -188,7 +188,7 @@ Drill results are documented and reviewed. Failures result in SOP or control upd
 
 | Gap | Priority | Target |
 |---|---|---|
-| MFA not enforced on all staff accounts | High | Q3 2026 |
+| MFA enforcement for all staff accounts to complete | High | Q3 2026 |
 | Privileged access review process not established | High | Q3 2026 |
 | Field-level audit (`src/audit`) covers HR and other registered domains, not every official product domain (aviation, forecasts, configuration) | Medium | H2 2026 |
 | Security incident response not formally documented in SOP | High | Q3 2026 |
@@ -199,8 +199,8 @@ On 2026-12-11 every target above had passed. Recorded in the repository since: t
 quarterly [access review](../infrastructure.md#access-review), the monthly
 [restore drill](restore-drill.md) (a backup restore, not a full continuity drill) and the
 engineering [incident runbook](incident-runbook.md). Authenticator enforcement is
-still off in every environment ([privileged MFA](privileged-mfa.md)). New target dates
-are the owner's and GMS's decision.
+switched on per environment with `AUTH_PRIVILEGED_MFA_MODE`; the rollout gates are in
+[privileged MFA](privileged-mfa.md). New target dates are the owner's and GMS's decision.
 
 ---
 

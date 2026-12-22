@@ -210,21 +210,28 @@ Where each floor is enforced:
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report
   are skipped.
 - **Web, in CI.** `ci-web.yml` runs the `web-coverage` job: one matrix entry per
-  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
-  `signal`), each running `pnpm -C <app> run test:coverage` and then
+  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsadmin` (gaa-admin),
+  `gmsdash`, `mbia`, `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
-  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
-  pushes run only the apps whose files changed (shared packages and root files
-  select all, as in image selection); promotion PRs and pushes run all of them. A
-  skipped matrix leaves the gate green only when selection succeeded.
-- **gaa-admin is not in CI coverage.** Its full run takes about 40 minutes locally
-  and hit a 30 s test timeout under instrumentation, so its floor is enforced only
-  by `pnpm -C apps/web/gaa-admin run test:coverage` on a developer machine. Add it
-  to `coverageApps` only after a measured CI run fits the job timeout. If that
-  happens, shard it with `vitest run --coverage --shard=i/n --reporter=blob` and
-  merge in a final job with `vitest --mergeReports --coverage`; do not check a
-  floor per shard.
+  vitest run (#3267), except gaa-admin, which also runs in the sharded
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Which apps a
+  run measures is decided in `scripts/ci/select-images.mjs` (`narrowCoverage`
+  and the entry point's reuse of earlier results). A pull request into dev
+  measures the apps whose image its diff selects, and every app when a path is
+  one the web tests read (API sources, the contract, the generated client,
+  `docs/ports.md`) or is code that no web image owns. Every other run of the web
+  tests measures every app: the merge queue, a dev push the queue did not test,
+  and a promotion PR that cannot reuse dev's results. A run that selects no web
+  tests (a documentation-only diff, for example) measures none, and neither does
+  a run that reuses earlier results: a dev push the merge queue already tested,
+  or a promotion PR whose tree passed on dev. A skipped matrix leaves the gate
+  green only when selection succeeded.
+- **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
+  in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.
+  If it outgrows the job timeout, shard it with
+  `vitest run --coverage --shard=i/n --reporter=blob` and merge in a final job with
+  `vitest --mergeReports --coverage`; do not check a floor per shard.
 
 ## Endpoint ledger
 
@@ -311,8 +318,11 @@ suite was not needed.
   in the queue. `Run Tests` accepts that skip only for a `pull_request` event with
   selected targets and a successful `test-shard`; any other skip fails. Shared modules,
   `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
-  pull request too. Adding the `ci:full` label does not re-trigger CI: re-run the
-  workflow (or push) afterwards for the label to take effect.
+  pull request too. A selection holding more than 2,000 test functions
+  (`MAX_SELECTED_TESTS`) is too much for one job and also runs the whole suite,
+  in the eight shards. Adding the `ci:full` label does not re-trigger CI, and a
+  re-run does not see it either (it reuses the original event): push a commit
+  afterwards, for example a merge of `dev`.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
@@ -369,10 +379,8 @@ reason, because `coverage-baseline.json` is a high-risk path in `risk-tier.mjs`)
 Thresholds are only as honest as the measurement. The web figures on 2026-10-18
 were measured on the default coverage scope of each app (files the suite loads),
 except mbia and signal, which use `src/**` as configured. Keep the scope
-unchanged when raising a floor; changing it moves the number. gaa-admin's floor was
-not re-measured on 2026-10-18 because a full coverage run there took about 41
-minutes locally and hit a 30 s test timeout under instrumentation, so its floor
-stays at the committed value.
+unchanged when raising a floor; changing it moves the number. gaa-admin's floor
+(`src/**`) was measured on 2026-12-22: 80.02 lines, 75.15 branches.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
@@ -475,7 +483,7 @@ approved synthetic event without introducing real user data.
 
 ## Staging journeys, locally
 
-The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. `bash scripts/testing/staging-local.sh [playwright arguments]` does the whole run (disposable Postgres, Redis and Mailpit on free ports, the API, production builds and servers of auth, account, gms, gaa-admin, cap, bookings and games, with a single sign-on secret for each app that signs people in) and removes what it started; run it through `heavy`, on a machine with the memory for six Next.js builds. The issued-products feed is `@staging-only` until the journeys stack creates the weather database (the cap rose from 19 to 20 for it; drop the tag and the cap back to 19 then). Unset, `STAGING_TARGET` changes nothing for the real staging run.
+The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. `bash scripts/testing/staging-local.sh [playwright arguments]` does the whole run (disposable Postgres, Redis and Mailpit on free ports, the API, production builds and servers of auth, account, gms, gaa-admin, cap, bookings and games, with a single sign-on secret for each app that signs people in) and removes what it started; run it through `heavy`, on a machine with the memory for six Next.js builds. The issued-products feed is `@staging-only` until the journeys stack creates the weather database (the cap rose from 19 to 20 for it; drop the tag and lower the cap by one then). The Workers request body check (`workers-body-limit.spec.ts`, #2351) is `@staging-only` for good: the cap lives in each app's Workers entry, which the journeys stack does not run (the cap rose from 20 to 21 for it). It checks whichever Worker version is live: the Workers deploy runs beside the staging pipeline, so the journey asks for the 413 every 30 s for two minutes, and a green run does not prove the live Worker is the commit under test. Unset, `STAGING_TARGET` changes nothing for the real staging run.
 
 ## Flaky tests
 

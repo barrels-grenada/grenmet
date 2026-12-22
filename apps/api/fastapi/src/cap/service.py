@@ -1227,9 +1227,7 @@ async def _publish(
         or any(item.import_source is not None for item in replaced),
     )
     for predecessor in replaced:
-        enqueue_picture_redraws(
-            session=session, alert=predecessor, standing="replaced"
-        )
+        enqueue_picture_redraws(session=session, alert=predecessor, standing="replaced")
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}

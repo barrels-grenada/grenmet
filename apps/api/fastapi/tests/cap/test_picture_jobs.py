@@ -250,9 +250,8 @@ async def test_expiring_by_hand_redraws_both_pictures_as_ended(
     assert [c["standing"] for c in both] == ["current", "current", "ended", "ended"]
 
 
-async def test_redraws_carry_the_state_they_are_for(
-    db_async: AsyncSession, both: list[dict[str, Any]]
-) -> None:
+@pytest.mark.usefixtures("both")
+async def test_redraws_carry_the_state_they_are_for(db_async: AsyncSession) -> None:
     alert, user = await _published(db_async)
     await _draw_all(db_async, alert.id)
     await cap_service.expire_alert(
@@ -262,7 +261,9 @@ async def test_redraws_carry_the_state_they_are_for(
         payload=CapAlertAction(),
     )
     for kind in _PICTURE_JOBS:
-        assert (await _jobs(db_async, alert.id, kind))[-1].payload["standing"] == "ended"
+        assert (await _jobs(db_async, alert.id, kind))[-1].payload[
+            "standing"
+        ] == "ended"
 
     other, other_user = await _published(db_async)
     await cap_service.cancel_alert(
@@ -277,8 +278,9 @@ async def test_redraws_carry_the_state_they_are_for(
         ] == "cancelled"
 
 
+@pytest.mark.usefixtures("both")
 async def test_a_cancel_redraw_that_gave_up_is_not_queued_again(
-    db_async: AsyncSession, both: list[dict[str, Any]]
+    db_async: AsyncSession,
 ) -> None:
     alert, user = await _published(db_async)
     await _draw_all(db_async, alert.id)

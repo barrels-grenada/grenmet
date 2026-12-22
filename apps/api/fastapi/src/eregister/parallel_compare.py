@@ -14,6 +14,7 @@ ignored; the sheet's own calculated dew point and humidity may differ from the
 register's formula by the same tolerance the importer uses.
 """
 
+import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
@@ -32,6 +33,7 @@ EXACT_ELEMENTS = (
     "air_temp",
     "wet_bulb",
     "msl_pressure",
+    "station_wx_indicator",
     "present_wx",
     "past_wx_1",
     "past_wx_2",
@@ -51,7 +53,12 @@ EXACT_ELEMENTS = (
     "s3_layer4_amount",
     "s3_layer4_form",
     "s3_layer4_height",
+    "s3_group_909",
 )
+#: Weather indicators that say the weather group is in the report (Code table 1860).
+WEATHER_INCLUDED = (1, 4, 7)
+#: The highest layer height code is 21 000 m; the sheet keeps metres / 10.
+MAX_SHEET_HEIGHT = 2100
 #: Calculated elements with the largest gap still counted as the same observation
 #: (dew point in tenths of a degree, humidity in percent).
 TOLERANCES = {
@@ -129,7 +136,13 @@ def _fields(row: Mapping[str, Any]) -> Mapping[str, Any]:
     return nested if isinstance(nested, Mapping) else fields
 
 
+def _finite(cell: str) -> float | None:
+    value = _number(cell)
+    return value if value is not None and math.isfinite(value) else None
+
+
 def _hour(value: object) -> datetime | None:
+    """The UTC hour, or none for a time that is not on the hour."""
     if isinstance(value, datetime):
         moment = value
     else:
@@ -139,7 +152,35 @@ def _hour(value: object) -> datetime | None:
             return None
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    moment = moment.astimezone(UTC)
+    on_the_hour = (moment.minute, moment.second, moment.microsecond) == (0, 0, 0)
+    return moment if on_the_hour else None
+
+
+def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
+    """What the sheet holds but the importer does not code, so that it is compared.
+
+    That is the weather beside an indicator other than 1, and the form and height of a
+    cloud layer without an amount. A zero there means nothing was recorded, except for
+    weather that the indicator says is included.
+    """
+    found: dict[str, str] = {}
+    included = _finite(cells[cl1_import.WEATHER_INDICATOR]) in WEATHER_INCLUDED
+    present = _finite(cells[cl1_import.PRESENT_WEATHER])
+    if present or (included and present is not None):
+        found["present_wx"] = f"{round(present):02d}"
+    past = _finite(cells[cl1_import.PAST_WEATHER])
+    if past or (included and past is not None):
+        digits = f"{round(past):02d}"
+        found |= {"past_wx_1": digits[0], "past_wx_2": digits[1]}
+    for n, (_, form_column, height_column) in enumerate(
+        cl1_import.LAYER_COLUMNS, start=1
+    ):
+        if form := _finite(cells[form_column]):
+            found[f"s3_layer{n}_form"] = str(round(form))
+        if height := _finite(cells[height_column]):
+            found[f"s3_layer{n}_height"] = cl1_import.height_code(height)
+    return {name: value for name, value in found.items() if not coded.get(name)}
 
 
 def _unreadable(
@@ -148,9 +189,9 @@ def _unreadable(
     """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
 
     The importer raises no issue for the 909 group, or for the form and height of a
-    layer without an amount, so those cells are read here. It does raise one for a
-    layer's empty height: that is an incomplete record, not an unreadable one. An
-    empty weather indicator counts when the sheet has weather, which it leaves uncoded.
+    layer without an amount, so those cells are read here, and it turns a height that
+    no cloud can have into the nearest code. It does raise one for a layer's empty
+    height: that is an incomplete record, not an unreadable one.
     """
     fields = {issue.field for issue in issues}
     columns = {"s3_group_909": cl1_import.GROUP_909}
@@ -160,11 +201,12 @@ def _unreadable(
         cell = _clean(cells[column])
         if not cell:
             fields.discard(name)
-        elif _number(cell) is None:
+            continue
+        value = _finite(cell)
+        if value is None or (
+            name.endswith("_height") and not 0 <= value <= MAX_SHEET_HEIGHT
+        ):
             fields.add(name)
-    weather = (cells[cl1_import.PRESENT_WEATHER], cells[cl1_import.PAST_WEATHER])
-    if not _clean(cells[cl1_import.WEATHER_INDICATOR]) and any(map(_number, weather)):
-        fields.add("station_wx_indicator")
     return dict.fromkeys(fields, UNREADABLE)
 
 
@@ -194,9 +236,10 @@ def old_hours(
         if report.observed_at in hours and duplicates is not None:
             duplicates.append(report.observed_at)
         elif report.workbook is not None and report.observed_at is not None:
-            hours[report.observed_at] = {
-                k: _clean(v) for k, v in report.workbook.model_dump().items()
-            } | _unreadable(cells, report.issues)
+            coded = {k: _clean(v) for k, v in report.workbook.model_dump().items()}
+            hours[report.observed_at] = (
+                coded | _left_out(cells, coded) | _unreadable(cells, report.issues)
+            )
         elif report.status in ("unreadable", "blocked"):
             unreadable.append(f"sheet row {number}")
     return hours, unreadable
@@ -210,7 +253,8 @@ def new_hours(
     """eRegister's accepted SYNOP rows (the export) by UTC hour.
 
     A row of another station raises ``ValueError``. An hour with two rows keeps the
-    first and is appended to ``duplicates``.
+    first and is appended to ``duplicates``. A row that is not accepted, or not on the
+    hour, does not count, so its hour is listed as missing.
     """
     hours: dict[datetime, dict[str, str]] = {}
     for row in rows:
@@ -220,6 +264,8 @@ def new_hours(
                 f"export station_id={station} only."
             )
         if row.get("kind", "SYNOP") != "SYNOP":
+            continue
+        if row.get("state", "accepted") != "accepted":
             continue
         hour = _hour(row.get("observed_at"))
         if hour in hours and duplicates is not None:
@@ -317,10 +363,16 @@ def compare(
             differences.append(Difference(hour, "-", "", "accepted", ONLY_NEW))
         else:
             compared += 1
-            # Also a field that is not compared: what it hides may be one that is (an
-            # unreadable weather indicator leaves the weather blank).
+            # Also a field that is not compared: what it hides may be one that is.
             unreadable = {k for k, v in old[hour].items() if v == UNREADABLE}
             for element in (*ELEMENTS, *sorted(unreadable.difference(ELEMENTS))):
+                # A sheet without an indicator says nothing about it; its weather, if
+                # any, is compared.
+                if element == "station_wx_indicator" and old[hour].get(element, "") in (
+                    "",
+                    "0",
+                ):
+                    continue
                 found = _element_difference(
                     hour,
                     element,

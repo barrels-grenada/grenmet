@@ -230,7 +230,10 @@ def test_script_refuses_a_period_that_cannot_be_checked(
         ({"c8": "x"}, "visibility"),
         # Not compared itself, but without it the sheet's weather is not coded.
         ({"c9": "x"}, "station_wx_indicator"),
-        ({"c9": ""}, "station_wx_indicator"),
+        ({"c22": 0, "c23": "nan"}, "s3_layer1_form"),
+        ({"c22": 0, "c23": 0, "c24": "inf"}, "s3_layer1_height"),
+        ({"c24": -30}, "s3_layer1_height"),
+        ({"c24": 99999}, "s3_layer1_height"),
         ({"c10": 120}, "present_wx"),
         ({"c36": "x"}, "s3_group_909"),
         ({"c36": 120}, "s3_group_909"),
@@ -271,6 +274,71 @@ def test_an_empty_cell_that_hides_nothing_is_a_match(
     old, _ = parallel_compare.old_hours(sheet(row(**changes)))
     new = parallel_compare.new_hours([export_row(dict(old[HOUR]))])
     assert parallel_compare.compare(old, new).differences == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "elements"),
+    [
+        ({"c9": 4, "c10": 61, "c11": 0}, ["present_wx"]),
+        ({"c9": 3, "c10": 61, "c11": 62}, ["present_wx", "past_wx_1", "past_wx_2"]),
+        ({"c9": "", "c10": 61, "c11": 0}, ["present_wx"]),
+        ({"c36": 30}, ["s3_group_909"]),
+        ({"c22": 0, "c23": 8, "c24": 48}, ["s3_layer1_form", "s3_layer1_height"]),
+        ({"c22": "", "c23": 0, "c24": 48}, ["s3_layer1_height"]),
+    ],
+)
+def test_what_only_the_sheet_holds_is_a_difference(
+    changes: dict[str, object], elements: list[str]
+) -> None:
+    """The importer leaves these uncoded, so eRegister without them looked equal."""
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    fields = {k: "" if k in elements else v for k, v in old[HOUR].items()}
+    new = parallel_compare.new_hours([export_row(fields)])
+    found = parallel_compare.compare(old, new).differences
+    assert [d.element for d in found] == elements
+    assert {d.reason for d in found} == {parallel_compare.BLANK_NEW}
+    # The same values in both records are a match.
+    same = parallel_compare.new_hours([export_row(dict(old[HOUR]))])
+    assert parallel_compare.compare(old, same).differences == []
+
+
+@pytest.mark.parametrize(
+    ("element", "sheet_value", "register_value"),
+    [("station_wx_indicator", 2, "3"), ("s3_group_909", 30, "90931")],
+)
+def test_the_weather_indicator_and_the_909_group_are_compared(
+    element: str, sheet_value: int, register_value: str
+) -> None:
+    column = {"station_wx_indicator": "c9", "s3_group_909": "c36"}[element]
+    changes: dict[str, object] = {"c10": 0, "c11": 0, column: sheet_value}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    fields = dict(old[HOUR]) | {element: register_value}
+    new = parallel_compare.new_hours([export_row(fields)])
+    (diff,) = parallel_compare.compare(old, new).differences
+    assert (diff.element, diff.reason) == (element, parallel_compare.DIFFERENT)
+
+
+@pytest.mark.parametrize("indicator", ["", 0])
+def test_a_sheet_without_a_weather_indicator_is_no_false_alarm(
+    indicator: object,
+) -> None:
+    changes: dict[str, object] = {"c9": indicator, "c10": 0, "c11": 0}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    fields = dict(old[HOUR]) | {"station_wx_indicator": "2"}
+    new = parallel_compare.new_hours([export_row(fields)])
+    assert parallel_compare.compare(old, new).differences == []
+
+
+@pytest.mark.parametrize(
+    "changes", [{"state": "draft"}, {"observed_at": "2027-01-04T16:59:00Z"}]
+)
+def test_a_row_that_is_not_the_accepted_hour_does_not_count(
+    changes: dict[str, str],
+) -> None:
+    old, _ = parallel_compare.old_hours(sheet(row()))
+    new = parallel_compare.new_hours([export_row(matching_fields()) | changes])
+    (diff,) = parallel_compare.compare(old, new).differences
+    assert diff.reason == parallel_compare.ONLY_OLD
 
 
 def test_unreadable_old_row_is_reported() -> None:
@@ -329,6 +397,30 @@ def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
 def test_a_number_too_large_to_read_exits_with_2(tmp_path: Path) -> None:
     args = _files(tmp_path, sheet(row(c12="inf")), [])
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+
+
+def test_a_file_problem_exits_with_2_and_shows_no_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The output is pasted in a public issue, and a folder can hold a user name."""
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    missing = ["--report", str(tmp_path / "missing" / "r.csv")]
+    assert compare_parallel_run.main([*args, *ONE_HOUR, *missing]) == 2
+    (tmp_path / "old.csv").unlink()
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+    out = capsys.readouterr().out
+    assert "Cannot write r.csv" in out
+    assert "Cannot read old.csv" in out
+    assert str(tmp_path) not in out
+
+
+def test_the_summary_names_the_period(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 0
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first.endswith("period: 2027-01-04T16:00Z to 2027-01-04T17:00Z")
 
 
 def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None:

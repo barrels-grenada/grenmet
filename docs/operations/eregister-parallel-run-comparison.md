@@ -44,10 +44,12 @@ period is in both records and matches, 1 when any hour differs or is missing or 
 cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
 export holds another station (export `station_id=78958` only).
 
-An old cell that cannot be read shows as `(cannot be read)` and is always listed, also for the
-weather indicator and the 909 group, which are not compared otherwise. An empty weather
-indicator is listed the same way when the sheet has weather beside it. An element that is empty
-in both records is not listed. Reasons:
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
+height that no cloud can have. An element that is empty in both records is not listed. What the
+sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
+the type or height of a cloud layer without an amount. A sheet without a weather indicator is
+not a difference by itself. An eRegister row that is not accepted, or not on the hour, does not
+count. Reasons:
 
 | Reason | Meaning |
 | --- | --- |
@@ -59,8 +61,8 @@ in both records is not listed. Reasons:
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,
-dew point, humidity, sea level pressure, present and past weather, cloud types and the
-four cloud layers. The sheet has no rainfall, gust, extremes, pressure tendency or
+dew point, humidity, sea level pressure, the weather indicator, present and past weather,
+cloud types, the four cloud layers and the 909 group. The sheet has no rainfall, gust, extremes, pressure tendency or
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference

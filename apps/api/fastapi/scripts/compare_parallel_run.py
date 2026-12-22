@@ -88,7 +88,13 @@ def main(argv: list[str] | None = None) -> int:
             print("Every item in the export must be an object (a register row).")
             return 2
         new = parallel_compare.new_hours(rows, new_dup)
-    except (OSError, ValueError, OverflowError, csv.Error) as exc:
+    except OSError as exc:
+        # The name only: a full path holds a user name, and this output is shared.
+        print(
+            f"Cannot read {Path(str(exc.filename or 'the files')).name}: {exc.strerror}"
+        )
+        return 2
+    except (ValueError, OverflowError, RecursionError, csv.Error) as exc:
         print(f"Cannot read the files: {exc}")
         return 2
     result = parallel_compare.compare(
@@ -102,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Hours in both records: {result.hours_compared} of {result.hours_expected}; "
         f"identical: {result.hours_matching}; "
-        f"differences: {len(result.differences)}; old rows unreadable: {len(unreadable)}"
+        f"differences: {len(result.differences)}; old rows unreadable: {len(unreadable)}; "
+        f"period: {args.start:%Y-%m-%dT%H:%MZ} to {args.end:%Y-%m-%dT%H:%MZ}"
     )
     for item in unreadable:
         print(f"  old record cannot be read: {item}")
@@ -110,12 +117,16 @@ def main(argv: list[str] | None = None) -> int:
         hour, element, before, after, reason = diff.as_row()
         print(f"  {hour} {element}: old={before!r} eregister={after!r} ({reason})")
     if args.report:
-        with args.report.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(parallel_compare.REPORT_HEADER)
-            writer.writerows(
-                [_safe(cell) for cell in d.as_row()] for d in result.differences
-            )
+        try:
+            with args.report.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(parallel_compare.REPORT_HEADER)
+                writer.writerows(
+                    [_safe(cell) for cell in d.as_row()] for d in result.differences
+                )
+        except OSError as exc:
+            print(f"Cannot write {args.report.name}: {exc.strerror}")
+            return 2
     return 1 if result.differences or unreadable else 0
 
 

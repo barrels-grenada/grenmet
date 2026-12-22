@@ -160,3 +160,23 @@ async def test_ack_and_error_get_no_card(
     (job,) = await _jobs(db_async, alert.id, "publish.social_image")
     assert (await _run(db_async, job)).status == CapJobStatus.SKIPPED
     assert drawn == []
+
+
+async def test_cancel_redraws_the_map_and_a_late_job_keeps_it(
+    db_async: AsyncSession,
+    drawn: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(publishers, "render_area_map", publishers.render_social_image)
+    alert, user = await _published(db_async)
+    (first,) = await _jobs(db_async, alert.id, "publish.static_map")
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    _, redraw = await _jobs(db_async, alert.id, "publish.static_map")
+    for job in (redraw, first):
+        assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
+    assert [c["standing"] for c in drawn] == ["cancelled", "cancelled"]

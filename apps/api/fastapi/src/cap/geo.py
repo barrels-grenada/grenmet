@@ -3,6 +3,21 @@ from typing import Any
 from src.cap.schemas import CapAlertPublic, CapAreaPublic
 
 
+def circle_values(
+    circle: dict[str, float],
+) -> tuple[float | None, float | None, float | None]:
+    """(lat, lon, radius in km) of a stored circle, under either field name."""
+    lat, lon = circle.get("lat"), circle.get("lon")
+    radius = circle.get("radius")
+    if lat is None:
+        lat = circle.get("latitude")
+    if lon is None:
+        lon = circle.get("longitude")
+    if radius is None:
+        radius = circle.get("radius_km")
+    return lat, lon, radius
+
+
 def alerts_to_feature_collection(alerts: list[CapAlertPublic]) -> dict[str, Any]:
     features: list[dict[str, Any]] = []
     for alert in alerts:
@@ -37,9 +52,8 @@ def _area_features(alert: CapAlertPublic, area: CapAreaPublic) -> list[dict[str,
             _feature({"type": "MultiPolygon", "coordinates": multipolygon}, properties)
         )
     for circle in area.circles:
-        lon = circle.get("lon", circle.get("longitude", 0))
-        lat = circle.get("lat", circle.get("latitude", 0))
-        radius = circle.get("radius", circle.get("radius_km", 0))
+        lat, lon, radius = circle_values(circle)
+        lat, lon, radius = lat or 0, lon or 0, radius or 0
         circle_properties = {**properties, "radiusKm": radius}
         features.append(
             _feature(

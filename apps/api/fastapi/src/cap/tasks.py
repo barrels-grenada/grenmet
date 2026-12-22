@@ -8,16 +8,17 @@ from src.cap.models import CapAlert, CapJobEvent, CapScope, CapStatus
 # NOT_CONFIGURED_CHANNELS instead.
 PUBLISH_JOB_KINDS = (
     "publish.webhooks",
-    "publish.static_map",
     "publish.pdf",
     "publish.social_image",
     "publish.last_known_good",
     "publish.email",
     "publish.push",
+    # Last, so that drawing never holds back a warning that is being sent.
+    "publish.static_map",
 )
 
 #: Kinds that draw a warning from its state at the time they run.
-PICTURE_KINDS = ("publish.social_image",)
+PICTURE_KINDS = ("publish.social_image", "publish.static_map")
 
 
 def enqueue_picture_redraws(*, session: AsyncSession, alert: CapAlert) -> None:

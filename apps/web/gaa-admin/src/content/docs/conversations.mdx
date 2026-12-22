@@ -5,12 +5,12 @@ description: 'Draft, approve, publish and check a warning on the warning desk.'
 
 # Preparing and reviewing CAP alerts
 
-Warnings are prepared and issued on the warning desk at [cap.barrels.gd/desk](https://cap.barrels.gd/desk). The desk's menu and buttons depend on your permissions.
+Warnings are prepared and issued on the warning desk at [cap.barrels.gd/desk](https://cap.barrels.gd/desk) (this link opens the **LIVE** desk). The desk's menu and buttons depend on your permissions.
 
 ## Compose
 Open **Board** to see drafts, warnings awaiting approval, approved warnings, warnings in effect and ended warnings. Choose **New warning**, pick the appropriate event and enter the affected area, timing, message and instructions, then choose **Save draft**. Event suggestions help authoring; they do not establish an approved threshold or authority to issue.
 
-Check that **Status** is Actual, Test or Exercise as you intend. Practise only on the staging desk, never on the live desk. A new warning on the live desk starts as Actual and reaches real subscribers.
+Practise only on the staging desk (`cap.staging.barrels.gd/desk`; check for `staging` in the address bar) and keep **Status** on Exercise. An Actual warning reaches real subscribers from either desk. A new warning on the live desk starts as Actual.
 
 ## Validate and request review
 On the saved alert's page, choose **Validate** and resolve reported problems. Tick the box to confirm you have reviewed the saved alert and its validation results, then choose **Request review**.
@@ -25,6 +25,8 @@ After publication, verify the message identifier, status, area, validity and tex
 ## Updates and cancellations
 To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
 
+An expired warning cannot be cancelled.
+
 ## National scope and weather presentation
 GMS's CAP focal-point role covers a national all-hazards platform. It does not automatically authorise every user to originate every hazard. The public weather website is one presentation channel and may select a subset of national alerts.
 
@@ -32,3 +34,5 @@ GMS's CAP focal-point role covers a national all-hazards platform. It does not a
 The desk menu also holds **Areas** (predefined areas), **Audit**, **Feeds** (external feeds), **Integrations**, **Settings** (sender details) and **Import**. Each appears only when your account has the permission for it. These screens have automated checks; operational verification in the launch environment is still required.
 
 Integrations does not prove that a recipient received a message. **Import** saves a draft for review; validate it before publication.
+
+An import keeps the **Status** of its source, so check it: an imported draft can be Actual.

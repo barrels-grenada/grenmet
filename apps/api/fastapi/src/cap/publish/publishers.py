@@ -38,7 +38,6 @@ from src.cap.models import (
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
-    CapMessageType,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
@@ -378,22 +377,24 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
 
     An area's GeoJSON ``geometry`` is left out: it is not written to the CAP XML.
     """
+    by_info: dict[uuid.UUID, list[AreaShapes]] = {}
+    for area in areas:
+        by_info.setdefault(area.info_id, []).append(
+            AreaShapes(
+                area_desc=area.area_desc,
+                polygons=area.polygons,
+                multipolygons=area.multipolygons,
+                circles=area.circles,
+                geocodes=area.geocodes,
+            )
+        )
     return [
         InfoBlock(
             severity=info.severity.value,
             event=info.event,
+            starts=info.onset or info.effective,
             expires=info.expires,
-            areas=tuple(
-                AreaShapes(
-                    area_desc=area.area_desc,
-                    polygons=area.polygons,
-                    multipolygons=area.multipolygons,
-                    circles=area.circles,
-                    geocodes=area.geocodes,
-                )
-                for area in areas
-                if area.info_id == info.id
-            ),
+            areas=tuple(by_info.get(info.id, ())),
         )
         for info in infos
     ]
@@ -501,7 +502,7 @@ async def publish_static_map(
         render_area_map,
         identifier=alert.identifier,
         sent=alert.sent,
-        cancelled=alert.msg_type == CapMessageType.CANCEL,
+        message_type=alert.msg_type.value,
         blocks=blocks,
     )
     if png is None:

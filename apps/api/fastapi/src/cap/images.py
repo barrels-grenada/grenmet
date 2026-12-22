@@ -15,13 +15,26 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from src.cap.geo import circle_values
+from src.cap.picture import (
+    CANCELLED_COLOR,
+    MAX_TEXT,
+    SEE_FULL,
+    SEVERITY_COLORS,
+    SEVERITY_ORDER,
+    Heading,
+    font,
+    heading,
+    severity_rank,
+    text_lines,
+)
+from src.cap.picture import area_lines as area_text_lines
+from src.utils.timezones import GRENADA
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +104,7 @@ OUTSIDE_NOTE = "Also covers an area outside this map"
 MAX_SHAPES = 200
 MAX_POINTS = 20_000
 MAX_RADIUS_KM = 1000.0
+_MAX_EVENTS = 12  # hazard names under one severity
 
 # Town centres (lon, lat), sources in ``basemap/NOTICE.md``, in the order their
 # names are placed, each with the side of the dot tried first.
@@ -112,9 +126,6 @@ _PARISH_NAMES = {
     "patrick": "ST. PATRICK",
 }
 # Lowest first: areas are drawn in this order, so the most severe is on top.
-_SEVERITY_ORDER = ("Unknown", "Minor", "Moderate", "Severe", "Extreme")
-_GRENADA_TIME = ZoneInfo("America/Grenada")
-
 _WIDTH = _HEIGHT = 1000
 _SCALE = 2  # the map is drawn larger and scaled down to smooth its edges
 _MARGIN_DEG = 0.02
@@ -155,6 +166,7 @@ class InfoBlock:
     event: str
     expires: datetime | None
     areas: tuple[AreaShapes, ...]
+    starts: datetime | None = None  # onset, else effective
 
 
 @dataclass(frozen=True)
@@ -165,7 +177,7 @@ class _Summary:
     title: str
     color: Color
     hazards: tuple[tuple[Color | None, str], ...]
-    area_text: str
+    areas: tuple[str, ...]
     times: tuple[str, ...]
 
 
@@ -194,7 +206,7 @@ def render_area_map(
     *,
     identifier: str,
     sent: datetime | None,
-    cancelled: bool,
+    message_type: str,
     blocks: Sequence[InfoBlock],
 ) -> bytes | None:
     """The warning areas over a map of Grenada, Carriacou and Petite Martinique.
@@ -205,9 +217,17 @@ def render_area_map(
     """
     if not any(block.areas for block in blocks):
         return None
-    summary = _summary(identifier, sent, cancelled, blocks)
+    top = heading((block.severity for block in blocks), message_type)
     try:
-        png = _render_on_map(_shapes(blocks), summary, cancelled=cancelled)
+        summary = _summary(identifier, sent, top, blocks)
+    except Exception as exc:
+        logger.exception(
+            "Warning picture words failed; keeping the title only",
+            extra={"error_type": type(exc).__name__},
+        )
+        summary = _Summary(str(identifier)[:80], top.title, top.color, (), (), ())
+    try:
+        png = _render_on_map(_shapes(blocks), summary, cancelled=top.cancelled)
         if png is not None:
             return png
         logger.warning("Warning map not drawn: every area is off the map")
@@ -221,67 +241,83 @@ def render_area_map(
     return _render_text(summary)
 
 
-def _clean(text: object, limit: int = 300) -> str:
-    return " ".join(str(text or "")[:limit].split())
+def _clean(text: object) -> str:
+    """One line, cut far beyond what can be shown; the drawing marks the cut."""
+    return " ".join(str(text or "")[: 2 * MAX_TEXT].split())
 
 
-def _rank(severity: str) -> int:
-    return _SEVERITY_ORDER.index(severity) if severity in _SEVERITY_ORDER else 0
+def _utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _when(moment: datetime) -> str:
-    local = (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).astimezone(
-        _GRENADA_TIME
-    )
+    try:
+        local = _utc(moment).astimezone(GRENADA)
+    except OverflowError:  # the first or last hours a date can hold
+        return f"({SEE_FULL} for the date)"
     half = "am" if local.hour < 12 else "pm"
     hour = local.hour % 12 or 12
     return f"{local.day} {local:%b %Y}, {hour}:{local:%M} {half}"
 
 
+def _times(
+    sent: datetime | None, cancelled: bool, blocks: Sequence[InfoBlock]
+) -> tuple[str, ...]:
+    """When it was issued, then when the most severe part starts and ends."""
+    times = [f"Issued {_when(sent)}"] if sent else []
+    if cancelled:
+        return tuple(times)
+    ranks = [severity_rank(block.severity) for block in blocks]
+    highest = max(ranks)
+    worst = [b for b, rank in zip(blocks, ranks, strict=True) if rank == highest]
+    # Say which part the times belong to when the warning has several severities.
+    label = f"{SEVERITY_ORDER[highest]}: " if len(set(ranks)) > 1 else ""
+    ending: list[str] = []
+    starts = [_utc(block.starts) for block in worst if block.starts]
+    if sent and len(starts) == len(worst) and min(starts) > _utc(sent):
+        ending.append(f"Starts {_when(min(starts))}")
+    expiries = [_utc(block.expires) for block in worst if block.expires]
+    if len(expiries) < len(worst):
+        ending.append("Expiry not stated")
+    else:
+        ending.append(f"Expires {_when(max(expiries))}")
+    ending[0] = f"{label}{ending[0]}"
+    return (*times, *ending)
+
+
 def _summary(
     identifier: str,
     sent: datetime | None,
-    cancelled: bool,
+    top: Heading,
     blocks: Sequence[InfoBlock],
 ) -> _Summary:
-    ordered = sorted(blocks, key=lambda block: -_rank(block.severity))
-    highest = ordered[0].severity
-    events: dict[str, list[str]] = {}
+    ordered = sorted(blocks, key=lambda block: -severity_rank(block.severity))
+    events: dict[str, dict[str, None]] = {}
     for block in ordered:
-        names = events.setdefault(_SEVERITY_ORDER[_rank(block.severity)], [])
-        if (event := _clean(block.event, 80)) and event not in names:
-            names.append(event)
+        names = events.setdefault(SEVERITY_ORDER[severity_rank(block.severity)], {})
+        if event := _clean(block.event):
+            names[event] = None
+
+    def listed(names: Sequence[str]) -> str:
+        text = ", ".join(names[:_MAX_EVENTS])
+        return f"{text} and more: {SEE_FULL}" if len(names) > _MAX_EVENTS else text
+
     hazards: tuple[tuple[Color | None, str], ...]
-    if cancelled or len(events) == 1:
+    if top.cancelled or len(events) == 1:
         joined = dict.fromkeys(name for names in events.values() for name in names)
-        hazards = ((None, ", ".join(joined)),)
+        hazards = ((None, listed(list(joined))),)
     else:  # each colour is named, with its own severity word
         hazards = tuple(
-            (_SEVERITY_BG[severity], f"{severity}: {', '.join(names)}")
+            (SEVERITY_COLORS[severity], f"{severity}: {listed(list(names))}")
             for severity, names in events.items()
         )
-    times = [f"Issued {_when(sent)}"] if sent else []
-    if not cancelled:
-        expiries = [block.expires for block in blocks if block.expires]
-        if len(expiries) < len(blocks):
-            times.append("Expiry not stated")
-        else:
-            times.append(f"Expires {_when(max(expiries))}")
-    areas = dict.fromkeys(
-        _clean(area.area_desc) for block in ordered for area in block.areas
-    )
-    if cancelled:
-        title, color = "CANCELLED", _CANCELLED
-    else:
-        title = "ALERT" if _rank(highest) == 0 else f"{highest.upper()} ALERT"
-        color = _SEVERITY_BG[_SEVERITY_ORDER[_rank(highest)]]
     return _Summary(
-        identifier=_clean(identifier, 80),
-        title=title,
-        color=color,
+        identifier=_clean(identifier)[:80],
+        title=top.title,
+        color=top.color,
         hazards=hazards,
-        area_text=_clean("; ".join(a for a in areas if a), 600),
-        times=tuple(times),
+        areas=tuple(_clean(a.area_desc) for block in ordered for a in block.areas),
+        times=_times(sent, top.cancelled, blocks),
     )
 
 
@@ -295,6 +331,10 @@ def _ring(ring: Any) -> Points:
         points.append((lon, lat))
     if len(set(points)) < 3 or Polygon(points).convex_hull.area <= _MIN_AREA_DEG2:
         raise _NotDrawable("a polygon encloses no area")
+    # Filling a ring that crosses or retraces itself would leave parts inside the
+    # outline unshaded, so such a warning is shown in words.
+    if not LineString([*points, points[0]]).is_simple:
+        raise _NotDrawable("a polygon crosses or repeats itself")
     return points
 
 
@@ -324,7 +364,7 @@ def _shapes(blocks: Sequence[InfoBlock]) -> list[_Shape]:
     shapes: list[_Shape] = []
     codes: set[tuple[str, str]] = set()
     count = points = 0
-    for block in sorted(blocks, key=lambda block: _rank(block.severity)):
+    for block in sorted(blocks, key=lambda block: severity_rank(block.severity)):
         for area in block.areas:
             rings = list(area.polygons or ())
             for multipolygon in area.multipolygons or ():
@@ -433,8 +473,9 @@ def _render_on_map(
     if found is None:
         return None
     (west, south, east, north), outside = found
+    times = _time_lines(summary.times)
     top = 100 + 40 * len(summary.hazards)
-    bottom = 210 if outside else 170
+    bottom = 170 + (40 if outside else 0) + 36 * max(len(times) - 1, 0)
     lon_scale = math.cos(math.radians((south + north) / 2))
     map_height = _HEIGHT - top - bottom
     scale = min(_WIDTH / ((east - west) * lon_scale), map_height / (north - south))
@@ -453,8 +494,8 @@ def _render_on_map(
 
     def color_of(severity: str) -> Color:
         if cancelled:
-            return _CANCELLED
-        return _SEVERITY_BG[_SEVERITY_ORDER[_rank(severity)]]
+            return CANCELLED_COLOR
+        return SEVERITY_COLORS[SEVERITY_ORDER[severity_rank(severity)]]
 
     size = (_WIDTH * _SCALE, _HEIGHT * _SCALE)
     img = Image.new("RGB", size, _SEA)
@@ -516,7 +557,7 @@ def _render_on_map(
             (x - _MARKER_PX, y - _MARKER_PX, x + _MARKER_PX, y + _MARKER_PX),
             fill=color,
         )
-    _draw_bands(draw, summary, top=top, bottom=bottom, outside=outside)
+    _draw_bands(draw, summary, times, top=top, bottom=bottom, outside=outside)
     return _to_png(img)
 
 
@@ -598,7 +639,7 @@ def _place_labels(
         bounds = measure.textbbox(
             xy,
             text,
-            font=ImageFont.load_default(size),
+            font=font(size),
             anchor=anchor,
             stroke_width=_STROKE,
         )
@@ -692,34 +733,11 @@ def _draw_labels(
             label.xy,
             label.text,
             fill=label.fill,
-            font=ImageFont.load_default(label.size),
+            font=font(label.size),
             anchor=label.anchor,
             stroke_width=_STROKE,
             stroke_fill=_WHITE,
         )
-
-
-def _fit(text: str, font: Font, width: int) -> str:
-    """``text``, cut short with an ellipsis if it is wider than ``width``."""
-    if font.getlength(text) <= width:
-        return text
-    while text and font.getlength(f"{text}...") > width:
-        text = text[:-1]
-    return f"{text.rstrip()}..."
-
-
-def _lines(text: str, font: Font, width: int, count: int) -> list[str]:
-    """``text`` over at most ``count`` lines, the last one cut short if need be."""
-    words = text.split()
-    lines: list[str] = []
-    while words and len(lines) < count - 1:
-        line = words.pop(0)
-        while words and font.getlength(f"{line} {words[0]}") <= width:
-            line = f"{line} {words.pop(0)}"
-        lines.append(_fit(line, font, width))
-    if words:
-        lines.append(_fit(" ".join(words), font, width))
-    return lines
 
 
 def _write(
@@ -732,33 +750,44 @@ def _write(
     anchor: str = "lm",
 ) -> None:
     """One line of text, made smaller and then cut short to stay within ``width``."""
-    font = ImageFont.load_default(size)
-    while size > 22 and font.getlength(text) > width:
+    while size > 22 and (len(text) > MAX_TEXT or font(size).getlength(text) > width):
         size -= 2
-        font = ImageFont.load_default(size)
-    draw.text(xy, _fit(text, font, width), fill=_INK, font=font, anchor=anchor)
+    lines = text_lines(text, size, width, 1)
+    draw.text(xy, "".join(lines), fill=_INK, font=font(size), anchor=anchor)
+
+
+def _time_lines(times: Sequence[str]) -> list[str]:
+    """The times on one line, or the issue time on its own when they do not fit."""
+    joined = f"{'. '.join(times)} (Grenada time)"
+    if len(times) < 2 or font(26).getlength(joined) <= _WIDTH - 40:
+        return [joined] if times else []
+    return [f"{times[0]} (Grenada time)", ". ".join(times[1:])]
 
 
 def _draw_title(draw: ImageDraw.ImageDraw, summary: _Summary) -> None:
     """The colour bar, title and identifier at the top of either picture."""
     draw.rectangle((0, 0, _WIDTH, 10), fill=summary.color)
     draw.rectangle((20, 30, 72, 82), fill=summary.color)
-    title_font = ImageFont.load_default(52)
+    title_font = font(52)
     draw.text((90, 56), summary.title, fill=_INK, font=title_font, anchor="lm")
-    room = int(_WIDTH - 20 - (90 + title_font.getlength(summary.title) + 30))
-    id_font = ImageFont.load_default(20)
-    draw.text(
-        (_WIDTH - 20, 56),
-        _fit(summary.identifier, id_font, room),
-        fill=_INK,
-        font=id_font,
-        anchor="rm",
-    )
+    room = _WIDTH - 20 - (90 + title_font.getlength(summary.title) + 30)
+    # A reference: made smaller to fit, and left off rather than cut.
+    for size in (20, 17, 14):
+        if font(size).getlength(summary.identifier) <= room:
+            draw.text(
+                (_WIDTH - 20, 56),
+                summary.identifier,
+                fill=_INK,
+                font=font(size),
+                anchor="rm",
+            )
+            return
 
 
 def _draw_bands(
     draw: ImageDraw.ImageDraw,
     summary: _Summary,
+    times: list[str],
     *,
     top: int,
     bottom: int,
@@ -777,21 +806,23 @@ def _draw_bands(
         if color:
             draw.rectangle((20, y - 14, 48, y + 14), fill=color)
             left = 60
-        _write(draw, (left, y), text, 34, width=_WIDTH - 20 - left)
+        _write(draw, (left, y), text, 32, width=_WIDTH - 20 - left)
     y = _HEIGHT - bottom + 28
-    for line in _lines(summary.area_text, ImageFont.load_default(34), _WIDTH - 40, 2):
-        _write(draw, (20, y), line, 34)
+    for line in area_text_lines(summary.areas, 32, _WIDTH - 40, 2):
+        _write(draw, (20, y), line, 32)
         y += 40
     y = _HEIGHT - bottom + 112
     if outside:
-        _write(draw, (20, y), OUTSIDE_NOTE, 30)
+        _write(draw, (20, y), OUTSIDE_NOTE, 28)
         y += 40
-    _write(draw, (20, y), ". ".join(summary.times) + " (Grenada time)", 28)
+    for line in times:
+        _write(draw, (20, y), line, 26)
+        y += 36
     draw.text(
         (_WIDTH - 20, _HEIGHT - 16),
         MAP_CREDIT,
         fill=_INK,
-        font=ImageFont.load_default(17),
+        font=font(16),
         anchor="rm",
     )
 
@@ -807,17 +838,17 @@ def _render_text(summary: _Summary) -> bytes:
         if color:
             draw.rectangle((20, y - 16, 52, y + 16), fill=color)
             left = 66
-        _write(draw, (left, y), text, 42, width=_WIDTH - 20 - left)
+        _write(draw, (left, y), text, 40, width=_WIDTH - 20 - left)
         y += 56
     y += 30
-    for line in _lines(summary.area_text, ImageFont.load_default(42), _WIDTH - 40, 8):
-        _write(draw, (20, y), line, 42)
+    for line in area_text_lines(summary.areas, 40, _WIDTH - 40, 6):
+        _write(draw, (20, y), line, 40)
         y += 54
     y += 30
     for line in summary.times:
-        _write(draw, (20, y), f"{line} (Grenada time)", 34)
+        _write(draw, (20, y), f"{line} (Grenada time)", 32)
         y += 46
-    _write(draw, (20, _HEIGHT - 60), "See the full warning for the area.", 34)
+    _write(draw, (20, _HEIGHT - 60), "See the full warning for the area.", 32)
     return _to_png(img)
 
 

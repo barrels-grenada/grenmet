@@ -7,10 +7,10 @@ import math
 from datetime import UTC, datetime
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import LineString, Point, box, shape
 
-from src.cap import images
+from src.cap import images, picture
 from src.cap.images import AreaShapes, InfoBlock, render_area_map, render_social_image
 from src.cap.models import CapArea, CapInfo, CapSeverity
 from src.cap.publish.publishers import map_blocks
@@ -37,6 +37,12 @@ def _box(west: float, south: float, east: float, north: float) -> Ring:
 _SEA_BOX = _box(-61.66, 12.28, -61.50, 12.42)
 
 
+def _dense(points: int) -> Ring:
+    """The sea box with its southern edge cut into ``points - 3`` pieces."""
+    south = [[-61.66 + 0.16 * i / (points - 3), 12.28] for i in range(points - 3)]
+    return [*south, [-61.50, 12.28], [-61.50, 12.42], [-61.66, 12.42]]
+
+
 def _codes(*parish_ids: str) -> list[dict[str, str]]:
     return [
         {
@@ -56,13 +62,21 @@ def _block(
     severity: str = "Severe",
     event: str = "Flash Flood Warning",
     expires: datetime | None = _ENDS,
+    starts: datetime | None = None,
 ) -> InfoBlock:
-    return InfoBlock(severity=severity, event=event, expires=expires, areas=areas)
+    return InfoBlock(
+        severity=severity, event=event, expires=expires, areas=areas, starts=starts
+    )
 
 
-def _draw(*blocks: InfoBlock, cancelled: bool = False) -> bytes | None:
+def _draw(
+    *blocks: InfoBlock, cancelled: bool = False, message_type: str = "Alert"
+) -> bytes | None:
     return render_area_map(
-        identifier=_IDENTIFIER, sent=_SENT, cancelled=cancelled, blocks=blocks
+        identifier=_IDENTIFIER,
+        sent=_SENT,
+        message_type="Cancel" if cancelled else message_type,
+        blocks=blocks,
     )
 
 
@@ -80,7 +94,10 @@ def _is_map(png: bytes | None) -> bool:
 
 
 def _drawn_text(
-    monkeypatch: pytest.MonkeyPatch, *blocks: InfoBlock, cancelled: bool = False
+    monkeypatch: pytest.MonkeyPatch,
+    *blocks: InfoBlock,
+    cancelled: bool = False,
+    message_type: str = "Alert",
 ) -> dict[str, tuple[float, float, float, float]]:
     """The box of every piece of text on the picture, by the text."""
     boxes: list[tuple[str, tuple[float, float, float, float]]] = []
@@ -101,7 +118,7 @@ def _drawn_text(
 
     with monkeypatch.context() as patched:
         patched.setattr(ImageDraw.ImageDraw, "text", record)
-        _draw(*blocks, cancelled=cancelled)
+        _draw(*blocks, cancelled=cancelled, message_type=message_type)
     return dict(boxes)
 
 
@@ -124,7 +141,7 @@ def _drawn_without_names(
 
 
 def _shade(base: images.Color, severity: str) -> images.Color:
-    color = images._SEVERITY_BG[severity]
+    color = picture.SEVERITY_COLORS[severity]
     alpha = images._FILL_ALPHA
     red, green, blue = (
         round((c * alpha + b * (255 - alpha)) / 255)
@@ -317,7 +334,7 @@ def test_cancellation_is_titled_and_has_no_severity_colour(
     assert "Issued 21 Dec 2026, 3:00 pm (Grenada time)" in drawn
     img = _open(_draw(block, cancelled=True))
     colours = {colour for _, colour in img.getcolors(1_000_000) or []}
-    assert images._SEVERITY_BG["Severe"] not in colours
+    assert picture.SEVERITY_COLORS["Severe"] not in colours
     assert _shade(images._SEA, "Severe") not in colours
 
 
@@ -348,7 +365,7 @@ def test_very_small_circle_is_marked_above_the_town_dot(radius: float) -> None:
     lon, lat = images.TOWNS[0][1], images.TOWNS[0][2]
     png = _draw(_block(_area(circles=[{"lat": lat, "lon": lon, "radius": radius}])))
     img = _open(png)
-    colour = images._SEVERITY_BG["Severe"]
+    colour = picture.SEVERITY_COLORS["Severe"]
     count = sum(
         n for n, c in img.crop((0, 140, 1000, 830)).getcolors(1_000_000) if c == colour
     )
@@ -383,7 +400,7 @@ def test_malformed_shape_ends_at_the_text_picture(shapes: dict[str, object]) -> 
     "shapes",
     [
         {"polygons": [_SEA_BOX] * (images.MAX_SHAPES + 1)},
-        {"polygons": [_SEA_BOX * (images.MAX_POINTS // 5 + 1)]},
+        {"polygons": [_dense(images.MAX_POINTS + 1)]},
         {"circles": [{"lat": 12.0, "lon": -61.7, "radius": images.MAX_RADIUS_KM + 1}]},
     ],
 )
@@ -404,7 +421,7 @@ def test_caps_are_fixed() -> None:
     "areas",
     [
         [_area(polygons=[_SEA_BOX] * images.MAX_SHAPES)],
-        [_area(polygons=[_SEA_BOX * (images.MAX_POINTS // 5)])],
+        [_area(polygons=[_dense(images.MAX_POINTS)])],
         [_area(geocodes=_codes(*_PARISHES))],
     ],
 )
@@ -601,3 +618,180 @@ def test_headline_area_times_and_town_names_are_phone_sized(
     }
     for text, height in least.items():
         assert drawn[text][3] - drawn[text][1] >= height, text
+
+
+# --- everything inside the outline is shaded, or the warning is in words ---
+
+_BOWTIE = [[-61.66, 12.28], [-61.50, 12.42], [-61.50, 12.28], [-61.66, 12.42]]
+# Two loops of one ring that lie over each other: a plain fill leaves a hole.
+_OVERLAPPING = [
+    *_box(-61.66, 12.28, -61.54, 12.38),
+    *_box(-61.60, 12.32, -61.48, 12.42),
+    [-61.66, 12.28],
+]
+
+
+@pytest.mark.parametrize(
+    "ring", [_BOWTIE, _OVERLAPPING, _SEA_BOX * 2, _SEA_BOX * 5_000]
+)
+def test_ring_that_crosses_or_repeats_itself_gives_the_text_picture(
+    ring: Ring,
+) -> None:
+    img = _open(_draw(_block(_area(polygons=[ring]))))
+    assert img.getpixel((5, 500)) == images._WHITE
+    colours = {colour for _, colour in img.getcolors(1_000_000) or []}
+    assert _shade(images._SEA, "Severe") not in colours
+
+
+def test_separate_rings_over_each_other_are_all_shaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rings = [_box(-61.66, 12.28, -61.54, 12.38), _box(-61.60, 12.32, -61.48, 12.42)]
+    img, project = _drawn_without_names(monkeypatch, _block(_area(polygons=rings)))
+    for lon, lat in ((-61.63, 12.30), (-61.57, 12.35), (-61.51, 12.40)):
+        _assert_pixel(img, project, lon, lat, _shade(images._SEA, "Severe"))
+
+
+# --- long text ---
+
+
+def test_text_is_measured_a_bounded_number_of_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    measured: list[int] = []
+    real = ImageFont.FreeTypeFont.getlength
+
+    def record(self: ImageFont.FreeTypeFont, text: str, *args: object) -> float:
+        measured.append(len(text))
+        return real(self, text, *args)
+
+    monkeypatch.setattr(ImageFont.FreeTypeFont, "getlength", record)
+
+    def measurements(blocks: int) -> int:
+        measured.clear()
+        for polygons in ([_SEA_BOX], []):  # the map, then the words alone
+            _draw(
+                *(
+                    _block(
+                        _area(f"invented area {n} " * 200, polygons=polygons),
+                        severity=_SEVERITIES[n % 4],
+                        event=f"Invented hazard {n} " * 200,
+                    )
+                    for n in range(blocks)
+                )
+            )
+        assert max(measured) <= 2 * picture.MAX_TEXT
+        return len(measured)
+
+    few, many = measurements(100), measurements(400)
+    assert many <= few * 1.2
+    assert many < 2_000
+
+
+@pytest.mark.parametrize("polygons", [[_SEA_BOX], []])
+def test_cut_text_says_where_to_read_the_rest(
+    monkeypatch: pytest.MonkeyPatch, polygons: list[Ring]
+) -> None:
+    drawn = _drawn_text(
+        monkeypatch,
+        _block(
+            *(_area(f"Invented district {n}", polygons=polygons) for n in range(90)),
+            event="Invented hazard with a very long name " * 6,
+        ),
+    )
+    words = " ".join(drawn)
+    assert "(see the full warning)" in words
+    assert "and more areas: see the full warning." in words
+    assert "..." not in words
+    for bounds in drawn.values():
+        assert box(0, 0, 1000, 1000).contains(box(*bounds))
+
+
+def test_accented_area_is_drawn_as_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    drawn = _drawn_text(monkeypatch, _block(_area("Grand Étang – côte ouest")))
+    assert "Grand Étang – côte ouest" in drawn
+
+
+# --- dates, status and times ---
+
+
+@pytest.mark.parametrize(
+    "moment",
+    [datetime(1, 1, 1, tzinfo=UTC), datetime(9999, 12, 31, 23, 59, tzinfo=UTC)],
+)
+def test_extreme_date_does_not_fail_the_picture(moment: datetime) -> None:
+    for polygons in ([_SEA_BOX], []):
+        block = _block(_area(polygons=polygons), expires=moment, starts=moment)
+        png = render_area_map(
+            identifier=_IDENTIFIER, sent=moment, message_type="Alert", blocks=[block]
+        )
+        _open(png)
+
+
+def test_words_that_cannot_be_put_together_leave_the_title(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise ValueError("invented")
+
+    monkeypatch.setattr(images, "_times", broken)
+    with caplog.at_level(logging.ERROR, logger="src.cap.images"):
+        drawn = _drawn_text(monkeypatch, _block(_area(polygons=[_SEA_BOX])))
+    assert "SEVERE ALERT" in drawn
+    assert caplog.records
+
+
+def test_update_is_marked(monkeypatch: pytest.MonkeyPatch) -> None:
+    block = _block(_area(polygons=[_SEA_BOX]))
+    drawn = _drawn_text(monkeypatch, block, message_type="Update")
+    assert "UPDATED: SEVERE ALERT" in drawn
+
+
+def test_start_is_shown_only_when_it_is_in_the_future(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = _area(polygons=[_SEA_BOX])
+    later = datetime(2026, 12, 21, 22, 0, tzinfo=UTC)
+    words = " ".join(_drawn_text(monkeypatch, _block(area, starts=later)))
+    assert "Starts 21 Dec 2026, 6:00 pm. Expires 21 Dec 2026, 9:00 pm" in words
+    words = " ".join(_drawn_text(monkeypatch, _block(area, starts=_SENT)))
+    assert "Starts" not in words
+
+
+def test_times_are_those_of_the_most_severe_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = _area(polygons=[_SEA_BOX])
+    long_minor = datetime(2026, 12, 28, 1, 0, tzinfo=UTC)
+    words = " ".join(
+        _drawn_text(
+            monkeypatch,
+            _block(area, severity="Minor", expires=long_minor),
+            _block(area, severity="Extreme"),
+        )
+    )
+    assert "Extreme: Expires 21 Dec 2026, 9:00 pm" in words
+    assert "27 Dec" not in words
+
+
+@pytest.mark.parametrize("message_type", ["Alert", "Update", "Cancel"])
+@pytest.mark.parametrize(
+    "severities", [("Minor", "Extreme"), ("Severe", "Moderate"), ("Unknown",)]
+)
+def test_card_and_map_never_differ_in_severity(
+    message_type: str, severities: tuple[str, ...]
+) -> None:
+    blocks = [_block(_area(polygons=[_SEA_BOX]), severity=s) for s in severities]
+    area_map = _open(_draw(*blocks, message_type=message_type))
+    card = Image.open(
+        io.BytesIO(
+            render_social_image(
+                identifier=_IDENTIFIER,
+                headline="EXERCISE",
+                severities=severities,
+                message_type=message_type,
+                area_names=["invented"],
+            )
+        )
+    )
+    assert card.convert("RGB").getpixel((5, 5)) == area_map.getpixel((5, 5))

@@ -117,6 +117,10 @@ class OpsLogEntryPublic(BaseModel):
     comment_count: int
     edited_at: UtcDateTime | None
     created_at: UtcDateTime
+    #: When it was marked as an open item; null if it never was.
+    follow_up_at: UtcDateTime | None = None
+    #: When the open item was closed; null while it is open.
+    follow_up_closed_at: UtcDateTime | None = None
 
 
 class OpsLogEntryPage(BaseModel):
@@ -166,3 +170,95 @@ class OpsLogSummarySubscription(BaseModel):
     """Whether you get this log's daily summary (bell and email)."""
 
     subscribed: bool
+
+
+class OpsLogFollowUpUpdate(BaseModel):
+    """``open: true`` carries the entry to every following handover until it is
+    closed with ``open: false``."""
+
+    open: bool
+
+
+class OpsLogHandoverCreate(BaseModel):
+    """The shift being handed over, as the person handing over states it."""
+
+    period_from: UtcDateTime
+    period_to: UtcDateTime
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class OpsLogHandoverUpdateLine(BaseModel):
+    """A comment on an item's entry, as it stood when the handover was made."""
+
+    text: str
+    author_name: str | None
+    created_at: UtcDateTime
+
+
+class OpsLogHandoverItem(BaseModel):
+    entry_id: str
+    occurred_at: UtcDateTime
+    text: str
+    author_name: str | None
+    #: Written by the system, not a person. A person with no name to show also
+    #: has no ``author_name``.
+    automatic: bool
+    category: str | None
+    location: str | None
+    private: bool
+    marked_at: UtcDateTime
+    closed_at: UtcDateTime | None
+    closed_by_name: str | None
+    #: The latest updates only; ``updates_omitted`` says how many are older.
+    updates: list[OpsLogHandoverUpdateLine]
+    updates_omitted: int
+    #: The entry was corrected after the handover was made.
+    edited_since: bool
+
+
+class OpsLogHandoverSummary(BaseModel):
+    id: str
+    log_id: str
+    log_name: str
+    period_from: UtcDateTime
+    period_to: UtcDateTime
+    note: str | None
+    created_by_name: str | None
+    #: Whether you made it; someone else has to acknowledge it.
+    created_by_me: bool
+    created_at: UtcDateTime
+    acknowledged_by_name: str | None
+    acknowledged_at: UtcDateTime | None
+    #: Set when the maker took it back; it can no longer be acknowledged.
+    withdrawn_at: UtcDateTime | None
+    #: Where the shift before this one ended; differs from ``period_from`` when
+    #: there is a gap or an overlap.
+    previous_period_to: UtcDateTime | None
+    open_count: int
+    closed_count: int
+    #: Private items on it. Always 0 without ``opslog.entries.private``.
+    private_item_count: int
+    #: Private items the person who acknowledged could not see. Always 0
+    #: without ``opslog.entries.private``.
+    acknowledger_missed_private: int
+
+
+class OpsLogHandoverList(BaseModel):
+    """Newest first."""
+
+    data: list[OpsLogHandoverSummary]
+    limit: int
+    skip: int
+    has_more: bool
+    #: Where the next shift starts: the latest end of any handover that stands.
+    next_period_from: UtcDateTime | None
+
+
+class OpsLogHandoverPublic(OpsLogHandoverSummary):
+    open_items: list[OpsLogHandoverItem]
+    closed_items: list[OpsLogHandoverItem]
+    #: Items over the cap, not listed here.
+    open_omitted: int
+    closed_omitted: int
+    #: Items opened or reopened after it was made. Always 0 once acknowledged.
+    open_items_since: int

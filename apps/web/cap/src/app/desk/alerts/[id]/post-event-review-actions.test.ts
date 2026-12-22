@@ -9,11 +9,11 @@ const auth = vi.hoisted(() => {
     status: number;
     detail: string;
     errors: unknown[];
-    constructor(status: number, detail: string) {
+    constructor(status: number, detail: string, errors: unknown[] = []) {
       super(detail);
       this.status = status;
       this.detail = detail;
-      this.errors = [];
+      this.errors = errors;
     }
   }
   return { FakeApiError };
@@ -75,12 +75,35 @@ describe("recordPostEventReview", () => {
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
   });
 
-  it("refuses an empty note, a note that is only spaces, and a missing body", async () => {
-    const bad: unknown[] = [{ body: "" }, { body: "   " }, {}];
+  it("refuses an empty note and a missing body before calling FastAPI", async () => {
+    const bad: unknown[] = [{ body: "" }, {}];
     for (const input of bad) {
       expect((await recordPostEventReview(ALERT, input)).ok).toBe(false);
     }
     expect(writes.recordCapPostEventReview).not.toHaveBeenCalled();
+  });
+
+  it("shows FastAPI's own text when it refuses a note that is only spaces, under a title about the note", async () => {
+    writes.recordCapPostEventReview.mockRejectedValue(
+      new auth.FakeApiError(422, "Validation error", [
+        {
+          loc: ["body", "body"],
+          msg: "Write the note first.",
+          type: "blank_note",
+        },
+      ])
+    );
+    const result = await recordPostEventReview(ALERT, { body: "   " });
+    expect(result).toEqual({
+      error: {
+        items: ["Write the note first."],
+        kind: "validation",
+        status: 422,
+        title: "The note could not be saved.",
+      },
+      ok: false,
+    });
+    expect(report.reportError).not.toHaveBeenCalled();
   });
 
   it("refuses a note of 4001 characters", async () => {

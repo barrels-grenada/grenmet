@@ -1,4 +1,5 @@
 import { getPayload } from "payload";
+import { findCardPictures } from "../../../../lib/card-pictures";
 import {
   findArticles,
   findDiscover,
@@ -63,6 +64,13 @@ export async function GET() {
     reportError(error, "cms-public-home-settings");
     return DEFAULT_SETTINGS;
   });
+  // Without them the site keeps its standard photos.
+  const cardPictures = await findCardPictures(payload).catch(
+    (error: unknown) => {
+      reportError(error, "cms-public-home-card-pictures");
+      return {};
+    }
+  );
   const [
     deskUpdates,
     stories,
@@ -126,6 +134,7 @@ export async function GET() {
       discover,
       reportNotes,
       livePosts,
+      cardPictures,
       settings: {
         discoverCards: settings.discoverCards,
         hiddenSections: settings.hiddenSections,

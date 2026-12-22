@@ -3,15 +3,19 @@ import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import type { Payload } from "payload";
-import { buildConfig, getPayload } from "payload";
+import { buildConfig, getPayload, handleEndpoints } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
+import { Questions } from "./collections/questions";
 import { Stories } from "./collections/stories";
 import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
+import { CardPictures } from "./globals/card-pictures";
+import { Homepage } from "./globals/homepage";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
+import { findArticles, findHomepage } from "./lib/public-feed";
 import { liveWhere } from "./lib/publication-window";
 import type { DeskUpdate, User } from "./payload-types";
 
@@ -59,6 +63,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
   let editor: User;
   let author: User;
   const schema = `cms_test_${randomUUID().replaceAll("-", "")}`;
+  let config: ReturnType<typeof buildConfig>;
   beforeAll(async () => {
     vi.stubEnv("PAYLOAD_SECRET", "integration-test-only-secret-at-least-32");
     vi.stubEnv(
@@ -66,21 +71,28 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       testDatabaseUrl ?? "postgresql://localhost/unused"
     );
     vi.stubEnv("CMS_URL", "http://localhost:3006");
-    payload = await getPayload({
-      config: buildConfig({
-        secret: "integration-test-only-secret-at-least-32-characters",
-        editor: lexicalEditor(),
-        db: postgresAdapter({
-          pool: { connectionString: testDatabaseUrl },
-          schemaName: schema,
-          push: true,
-        }),
-        collections: [DeskUpdates, Stories, Media, Users, PublicationLog],
-        admin: { user: "users", importMap: { autoGenerate: false } },
-        graphQL: { disable: true },
-        typescript: { autoGenerate: false },
+    config = buildConfig({
+      secret: "integration-test-only-secret-at-least-32-characters",
+      editor: lexicalEditor(),
+      db: postgresAdapter({
+        pool: { connectionString: testDatabaseUrl },
+        schemaName: schema,
+        push: true,
       }),
+      collections: [
+        DeskUpdates,
+        Stories,
+        Questions,
+        Media,
+        Users,
+        PublicationLog,
+      ],
+      globals: [CardPictures, Homepage],
+      admin: { user: "users", importMap: { autoGenerate: false } },
+      graphQL: { disable: true },
+      typescript: { autoGenerate: false },
     });
+    payload = await getPayload({ config });
     editor = await payload.create({
       draft: true,
       collection: "users",
@@ -133,6 +145,13 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     });
     const first = await payload.auth({ headers });
     expect(first.user?.username).toBe("original.name");
+    expect(first.user).toMatchObject({ shownName: null });
+    upstream.mockResolvedValue({ ...identity, shownName: "Asha Example" });
+    const named = await payload.auth({ headers });
+    expect(named.user).toMatchObject({
+      id: first.user?.id,
+      shownName: "Asha Example",
+    });
     expect(first.user?.role).toBe("author");
     upstream.mockResolvedValue({ ...identity, username: "renamed.staff" });
     const renamed = await payload.auth({ headers });
@@ -333,6 +352,107 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       })
     ).rejects.toThrow();
   });
+  it("shows readers a person's name or nothing, and keeps what is saved", async () => {
+    const collection = "desk-updates" as const;
+    const publish = async (title: string, user: User) => {
+      const post = await payload.create({
+        draft: true,
+        collection,
+        overrideAccess: false,
+        user,
+        data: {
+          title,
+          summary: "For the test.",
+          kind: "tropical-outlook",
+          relatedLinks: [
+            {
+              title: "Forecasts",
+              category: "forecast",
+              url: "https://weather.gd/forecasts",
+            },
+          ],
+          body: body(title),
+          status: "review",
+          author: user.id,
+        },
+      });
+      await payload.update({
+        collection,
+        id: post.id,
+        overrideAccess: false,
+        user: editor,
+        data: { status: "published" },
+      });
+      return post.id;
+    };
+    const named = { ...author, shownName: "Asha Example" };
+    const namedId = await publish("Written by a named author", named);
+    const olderId = await publish("Written before the rule", author);
+    // What an older post holds: a username.
+    await payload.db.updateOne({
+      collection,
+      id: olderId,
+      data: { authorName: "asha.example" },
+    });
+    const shown = async () => {
+      const posts = await findArticles(payload, collection);
+      return [namedId, olderId].map(
+        (id) => posts.find((post) => post.id === String(id))?.authorName
+      );
+    };
+    expect(await shown()).toEqual(["Asha Example", null]);
+
+    // Readers cannot fetch the saved text, search it or sort by it.
+    const read = await payload.findByID({
+      collection,
+      id: olderId,
+      overrideAccess: false,
+    });
+    expect(read.authorName).toBeUndefined();
+    await expect(
+      payload.find({
+        collection,
+        overrideAccess: false,
+        where: { authorName: { like: "asha" } },
+      })
+    ).rejects.toThrow();
+    for (const sort of ["authorName", "authorName.x", "author.email.x"])
+      await expect(
+        payload.find({ collection, overrideAccess: false, sort })
+      ).rejects.toThrow("Sort by one of");
+
+    // Nor through a web request, whatever its address asks for.
+    const visit = async (query: string) => {
+      // Signed out: an earlier test leaves a signed-in answer behind.
+      vi.mocked(readFastApiIdentity).mockResolvedValueOnce(null);
+      const response = await handleEndpoints({
+        config,
+        request: new Request(
+          `http://localhost:3006/api/${collection}?${query}`
+        ),
+      });
+      return { status: response.status, text: await response.text() };
+    };
+    const list = await visit(
+      "context[readAuthorNames]=true&readAuthorNames=true"
+    );
+    expect(list.status).toBe(200);
+    expect(list.text).toContain("Written by a named author");
+    expect(list.text).not.toContain("authorName");
+    expect((await visit("sort=-authorName.x")).status).toBe(400);
+
+    // An edit by someone else changes neither the saved text nor what readers see.
+    await payload.update({
+      collection,
+      id: olderId,
+      overrideAccess: false,
+      user: { ...editor, shownName: "Kim Example" } as User,
+      data: { summary: "Edited for the test." },
+    });
+    const saved = await payload.findByID({ collection, id: olderId });
+    expect(saved.authorName).toBe("asha.example");
+    expect(await shown()).toEqual(["Asha Example", null]);
+  });
   it("prevents authors from editing each other's updates", async () => {
     const page = await payload.create({
       draft: true,
@@ -373,7 +493,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       draft: true,
       collection: "stories",
       overrideAccess: false,
-      user: author,
+      user: { ...author, shownName: "Asha Example" } as User,
       data: {
         title: "Why the sky turns hazy",
         summary: "Saharan dust crosses the Atlantic.",
@@ -394,6 +514,25 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         data: { status: "published" },
       })
     ).rejects.toThrow("permission");
+
+    // Once it leads the homepage, it carries its author's name there.
+    const place = (status: string, leadOnHomepage: boolean) =>
+      payload.db.updateOne({
+        collection: "stories",
+        id: story.id,
+        data: {
+          leadOnHomepage,
+          publishedAt: "2026-12-01T12:00:00.000Z",
+          status,
+        },
+      });
+    await place("published", true);
+    const { leadStory } = await findHomepage(payload);
+    expect(leadStory).toMatchObject({
+      id: story.id,
+      authorName: "Asha Example",
+    });
+    await place("review", false);
   });
   it("holds a scheduled item back, takes an item off once its time passes, and records each change with its editor", async () => {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
@@ -491,5 +630,234 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ["Shows now", "published", editor.id],
       ["Shows tomorrow", "unpublished", editor.id],
     ]);
+  });
+
+  describe("media and settings through the REST route", () => {
+    let writer: User;
+    let other: User;
+    const gif = Buffer.from("R0lGODlhAQABAAAAACw=", "base64");
+
+    const signIn = (user: User | undefined) =>
+      user
+        ? { "x-test-user": String(user.fastapiUserId) }
+        : ({} as Record<string, string>);
+
+    const rest = (
+      method: string,
+      path: string,
+      user?: User,
+      body?: FormData | object
+    ) =>
+      handleEndpoints({
+        config,
+        request: new Request(`http://localhost:3006/api${path}`, {
+          method,
+          headers: {
+            ...signIn(user),
+            ...(body && !(body instanceof FormData)
+              ? { "content-type": "application/json" }
+              : {}),
+          },
+          body:
+            body === undefined || body instanceof FormData
+              ? body
+              : JSON.stringify(body),
+        }),
+      });
+
+    async function upload(user: User, data: object = {}) {
+      const form = new FormData();
+      form.set("_payload", JSON.stringify({ alt: "Invented", ...data }));
+      form.set(
+        "file",
+        new File([gif], `invented-${randomUUID()}.gif`, { type: "image/gif" })
+      );
+      const response = await rest("POST", "/media", user, form);
+      expect(response.status).toBe(201);
+      return (await response.json()).doc as {
+        id: number;
+        filename: string;
+        uploadedBy?: unknown;
+      };
+    }
+
+    const rename = async (id: number, user?: User) =>
+      (await rest("PATCH", `/media/${id}`, user, { alt: "Changed" })).status;
+
+    const staff = (name: string) =>
+      payload.create({
+        draft: true,
+        collection: "users",
+        overrideAccess: true,
+        data: {
+          email: `${name}@example.test`,
+          username: name,
+          fastapiUserId: `fastapi-${name}`,
+          role: "author",
+          permissionKeys: ["cms.article.create"],
+        },
+      });
+
+    beforeAll(async () => {
+      writer = await staff("writer");
+      other = await staff("other-writer");
+      vi.mocked(readFastApiIdentity).mockImplementation(async (headers) => {
+        const found = await payload.find({
+          collection: "users",
+          overrideAccess: true,
+          where: {
+            fastapiUserId: { equals: headers.get("x-test-user") ?? "" },
+          },
+        });
+        const user = found.docs[0];
+        return user
+          ? {
+              fastapiUserId: String(user.fastapiUserId),
+              username: user.username,
+              email: user.email,
+              isSuperuser: false,
+              permissionKeys: user.permissionKeys as string[],
+            }
+          : null;
+      });
+    });
+
+    it("lets a writer change their own unused file and nobody else's", async () => {
+      const file = await upload(writer, { uploadedBy: editor.id });
+      const stored = await payload.findByID({
+        collection: "media",
+        id: file.id,
+        depth: 0,
+      });
+      // The server records the uploader, whatever the request says.
+      expect(stored.uploadedBy).toBe(writer.id);
+      expect(await rename(file.id, writer)).toBe(200);
+      expect(await rename(file.id, other)).toBe(403);
+      expect(await rename(file.id, undefined)).toBe(403);
+      expect(await rename(file.id, editor)).toBe(200);
+      await rest("PATCH", `/media/${file.id}`, writer, {
+        uploadedBy: other.id,
+      });
+      expect(await rename(file.id, other)).toBe(403);
+      const bulk = await rest(
+        "PATCH",
+        `/media?where[id][equals]=${file.id}`,
+        writer,
+        { alt: "Changed" }
+      );
+      expect(bulk.status).toBe(403);
+    });
+
+    it("keeps a file with no recorded uploader for managers", async () => {
+      const file = await payload.create({
+        collection: "media",
+        data: { alt: "From before" },
+        file: {
+          data: gif,
+          mimetype: "image/gif",
+          name: "before.gif",
+          size: gif.length,
+        },
+      });
+      expect(await rename(file.id, writer)).toBe(403);
+      expect(await rename(file.id, editor)).toBe(200);
+    });
+
+    it("leaves a draft's file with its writer, and not once it is published", async () => {
+      const file = await upload(writer);
+      const post = await payload.create({
+        draft: true,
+        collection: "desk-updates",
+        overrideAccess: false,
+        user: writer,
+        data: {
+          title: "Invented post with a picture",
+          summary: "Invented.",
+          kind: "tropical-outlook",
+          body: body("Invented"),
+          image: file.id,
+          status: "draft",
+          author: writer.id,
+        },
+      });
+      expect(await rename(file.id, writer)).toBe(200);
+      await payload.update({
+        collection: "desk-updates",
+        id: post.id,
+        overrideAccess: false,
+        user: writer,
+        data: { status: "review" },
+      });
+      await payload.update({
+        collection: "desk-updates",
+        id: post.id,
+        overrideAccess: false,
+        user: editor,
+        data: { status: "published" },
+      });
+      expect(await rename(file.id, writer)).toBe(403);
+      expect(await rename(file.id, editor)).toBe(200);
+    });
+
+    it("counts a card picture as in use, and records who saved the settings", async () => {
+      const file = await upload(writer);
+      const manager = await payload.update({
+        collection: "users",
+        id: editor.id,
+        overrideAccess: true,
+        data: {
+          permissionKeys: [
+            ...(editor.permissionKeys as string[]),
+            "cms.homepage.manage",
+          ],
+        },
+      });
+      expect(
+        (
+          await rest("POST", "/globals/card-pictures", manager, {
+            week: { image: file.id, credit: "Photo: invented" },
+          })
+        ).status
+      ).toBe(200);
+      expect(await rename(file.id, writer)).toBe(403);
+      expect(
+        (
+          await rest("POST", "/globals/homepage", manager, {
+            hiddenSections: ["stories"],
+          })
+        ).status
+      ).toBe(200);
+      const log = await payload.find({
+        collection: "publication-log",
+        overrideAccess: true,
+        depth: 0,
+        sort: "createdAt",
+        where: { collection: { in: ["card-pictures", "homepage"] } },
+      });
+      expect(log.docs.map((row) => [row.title, row.actor])).toEqual([
+        ["Card pictures", editor.id],
+        ["Hide homepage sections", editor.id],
+      ]);
+    });
+
+    it("keeps files public and the list for signed-in staff", async () => {
+      const file = await upload(writer);
+      expect((await rest("GET", "/media")).status).toBe(403);
+      expect((await rest("GET", "/media/count")).status).toBe(403);
+      expect((await rest("GET", "/media", writer)).status).toBe(200);
+      const one = await rest("GET", `/media/${file.id}`);
+      expect(one.status).toBe(200);
+      expect((await one.json()).uploadedBy).toBeUndefined();
+      expect((await rest("GET", `/media/file/${file.filename}`)).status).toBe(
+        200
+      );
+      // The public feeds read through the local API and still get pictures.
+      const local = await payload.find({
+        collection: "media",
+        overrideAccess: false,
+        where: { id: { equals: file.id } },
+      });
+      expect(local.totalDocs).toBe(1);
+    });
   });
 });

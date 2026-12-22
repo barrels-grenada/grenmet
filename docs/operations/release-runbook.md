@@ -4,6 +4,8 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  
 
+Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
+
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
@@ -399,7 +401,8 @@ check.
 The `production` deploy environment holds the backup store's read keys
 (`DO_SPACES_READ_*` and the bucket settings; names checked on 11 Dec 2026), so
 the gate can verify. It lists the
-`production/YYYY/MM/DD/<database>_<timestamp>.dump` objects written by
+`production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (encrypted since #2356;
+older plain `.dump` objects count until they expire) written by
 `backup-database.yml` and reuses the discovery logic of `restore-drill.py`; it
 does not read the `latest-success.json` markers (those are written by
 `backup-core.py` and the file backups, and read by `check-backup-age.py` and the
@@ -630,7 +633,8 @@ and remove old columns or tables only in a later release, once no deployed versi
 reads them. That is what lets the previous release keep running against the newer
 schema. A migration that cannot satisfy this needs a written recovery plan in the
 pull request before it merges. Do not run a migration `down` in production to roll
-back: restore from the backup named in the release notes only when data is wrong,
+back (the one exception is the owner-approved WiPay revert in "Reverting the WiPay
+migrations (payments)" below): restore from the backup named in the release notes only when data is wrong,
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its

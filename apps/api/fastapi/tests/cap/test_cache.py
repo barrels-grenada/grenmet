@@ -70,3 +70,10 @@ async def test_cached_text_hit(monkeypatch: pytest.MonkeyPatch) -> None:
     b = await cache.cached_text("t", 30, produce)
     assert calls == 1
     assert a == b == "<x>1</x>"
+
+
+async def test_cap_tests_run_with_a_transparent_cache_by_default() -> None:
+    # tests/cap/conftest.py keeps every CAP test off the shared Redis, so a
+    # stale feed body (a failed invalidation lives up to the 30 second TTL)
+    # cannot leak between tests. A test needing the cache installs its own fake.
+    assert cache._get_client() is None

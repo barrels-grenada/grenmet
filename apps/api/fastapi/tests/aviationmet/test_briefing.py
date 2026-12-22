@@ -222,3 +222,51 @@ async def test_the_database_refuses_edit_and_early_delete(
         text("DELETE FROM aviationmet.briefing WHERE id = :i"), {"i": key}
     )
     await db_async.commit()
+
+
+async def test_the_database_refuses_edit_and_early_delete_of_a_coordination(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """``aviationmet.sigmet_coordination_is_retained`` still fires after pinning (#2196)."""
+    world = await _world(db_async)
+    made = await async_client.post(
+        LOG, headers=world.h(world.forecaster), json=_entry()
+    )
+    assert made.status_code == 201, made.text
+    key = made.json()["id"]
+    for statement, message in (
+        (
+            "UPDATE aviationmet.sigmet_coordination SET note = 'x' WHERE id = :i",
+            "cannot be changed",
+        ),
+        (
+            "DELETE FROM aviationmet.sigmet_coordination WHERE id = :i",
+            "kept until retain_until",
+        ),
+    ):
+        with pytest.raises(DBAPIError, match=message):
+            await db_async.execute(text(statement), {"i": key})
+        await db_async.rollback()
+    # Once the retention date has passed, the same row may be deleted.
+    await db_async.execute(
+        text(
+            "ALTER TABLE aviationmet.sigmet_coordination "
+            "DISABLE TRIGGER sigmet_coordination_retained"
+        )
+    )
+    await db_async.execute(
+        text(
+            "UPDATE aviationmet.sigmet_coordination "
+            "SET retain_until = coordinated_at + interval '1 second'"
+        )
+    )
+    await db_async.execute(
+        text(
+            "ALTER TABLE aviationmet.sigmet_coordination "
+            "ENABLE TRIGGER sigmet_coordination_retained"
+        )
+    )
+    await db_async.execute(
+        text("DELETE FROM aviationmet.sigmet_coordination WHERE id = :i"), {"i": key}
+    )
+    await db_async.commit()

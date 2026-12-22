@@ -5,6 +5,7 @@ export const ALERTS_LIST_KEY = "gms-alerts";
 
 export const alertEmailSchema = z.object({
   email: z.email("Please enter a valid email address."),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export function parseAlertEmail(input: unknown) {

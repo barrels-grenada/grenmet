@@ -2,7 +2,7 @@
   // Barrels Events on Cloudflare Workers (ADR-0073 phase 2, #2652).
   // Runbook: docs/operations/events-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "body-limit-worker.mjs",
   "name": "events-web",
   "compatibility_date": "2026-11-01",
   // nodejs_compat also fills process.env from vars and secrets, which env.ts and

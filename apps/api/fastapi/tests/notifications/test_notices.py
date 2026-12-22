@@ -21,6 +21,7 @@ from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
+    drop_name,
     make_department,
     make_employee,
     make_role_with_permission,
@@ -89,6 +90,26 @@ async def test_department_notice_reaches_only_that_department(
     assert told.body == f"From {sender.full_name}: Assemble at gate 2 at 10:00"
     assert told.entity_type == "notification_notice"
     assert await _inbox(db_async, outside) == []
+
+
+async def test_a_sender_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await drop_name(db_async, sender)
+    await make_department(db_async, "notice_unnamed")
+    member = await make_user(db_async)
+    await make_employee(db_async, user=member, department_id="notice_unnamed")
+
+    response = await async_client.post(
+        URL,
+        headers=await _headers(async_client, sender),
+        json={"title": "Hello", "message": "Body", "department_id": "notice_unnamed"},
+    )
+
+    assert response.status_code == 201, response.text
+    (told,) = await _inbox(db_async, member)
+    assert told.body == "From a staff member: Body"
 
 
 async def test_role_notice_reaches_holders_and_not_the_sender(

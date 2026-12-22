@@ -6,8 +6,9 @@
  * the API catalogue (GET /api/v1/cap/gms-catalogue), not kept here.
  *
  * Boundary geometry: geoBoundaries (https://www.geoboundaries.org), the
- * "simplified" GRD ADM1 release, sourced from OpenStreetMap contributors,
- * CC-BY 4.0 / OSM ODbL. Simplified for the CAP area picker and map — not a
+ * "simplified" GRD ADM1 release, sourced from OpenStreetMap and Wikipedia,
+ * CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0/).
+ * Simplified for the CAP area picker and map — not a
  * survey-grade or official Government of Grenada boundary. Coordinates are
  * [longitude, latitude] per GeoJSON convention, rounded to 5 decimal places
  * (~1m) since the source release is already visually simplified.

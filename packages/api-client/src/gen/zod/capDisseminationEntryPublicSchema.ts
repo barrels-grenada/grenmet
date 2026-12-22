@@ -32,6 +32,11 @@ export const capDisseminationEntryPublicSchema = z.object({
    */
   recorded_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
+   * Recorded By Name
+   * Name of the person who recorded it, never an email address or username. "Former staff member" for a deleted account; null when no name is known.
+   */
+  recorded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Created At
    */
   created_at: z.iso.datetime(),

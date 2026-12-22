@@ -14,6 +14,7 @@ from src.auth import (
     dob,
     placeholders,
     profile_completed,
+    shown_names,
     usernames,
 )
 from src.auth.account_deletion import AccountDeletion
@@ -586,7 +587,7 @@ def name_is_placeholder(user: User) -> bool:
     first = (user.first_name or "").strip()
     if not first:
         return True
-    if first.lower() != user.email.split("@", 1)[0][:100].lower():
+    if not shown_names.starts_email(first, user.email):
         return False
     return not (user.last_name or "").strip()
 

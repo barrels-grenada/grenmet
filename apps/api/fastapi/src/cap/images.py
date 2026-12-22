@@ -5,56 +5,67 @@ no network). Used by the social-image and static-map publishers.
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import MultiPoint
 
-_SEVERITY_BG: dict[str, tuple[int, int, int]] = {
-    "Extreme": (153, 0, 0),
-    "Severe": (204, 85, 0),
-    "Moderate": (191, 144, 0),
-    "Minor": (90, 110, 40),
-    "Unknown": (60, 60, 60),
-}
+from src.cap.picture import (
+    SEE_FULL,
+    Part,
+    Standing,
+    area_lines,
+    characters_that_fit,
+    clean,
+    font,
+    other_lines,
+    summarise,
+    text_lines,
+    when,
+)
 
 
 def _font() -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def _wrap(text: str, width: int) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    current = ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if len(candidate) > width:
-            if current:
-                lines.append(current)
-            current = word
-        else:
-            current = candidate
-    if current:
-        lines.append(current)
-    return lines[:8]
+_CARD_WIDTH, _CARD_HEIGHT, _CARD_PAD = 1200, 630, 60
 
 
 def render_social_image(
-    *, identifier: str, headline: str, severity: str, area_desc: str
+    *,
+    identifier: str,
+    message_type: str,
+    parts: Sequence[Part],
+    standing: Standing = "current",
 ) -> bytes:
-    """1200x630 severity-coloured card suitable for social sharing."""
-    width, height = 1200, 630
-    img = Image.new("RGB", (width, height), _SEVERITY_BG.get(severity, (60, 60, 60)))
+    """1200x630 card in the warning's colour, for social sharing."""
+    said = summarise(parts, message_type, standing)
+    width = _CARD_WIDTH - 2 * _CARD_PAD
+    img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), said.color)
     draw = ImageDraw.Draw(img)
-    font = _font()
 
-    draw.text((60, 50), f"{severity.upper()} ALERT", fill=(255, 255, 255), font=font)
-    y = 120
-    for line in _wrap(headline, 60):
-        draw.text((60, y), line, fill=(255, 255, 255), font=font)
-        y += 26
-    draw.text((60, height - 90), area_desc[:120], fill=(235, 235, 235), font=font)
-    draw.text((60, height - 50), identifier, fill=(200, 200, 200), font=font)
+    def write(y: int, text: str, size: int, shade: int = 255) -> None:
+        draw.text((_CARD_PAD, y), text, fill=(shade, shade, shade), font=font(size))
+
+    size = 68
+    while size > 40 and font(size).getlength(said.title) > width:
+        size -= 4
+    write(32, said.title, size)
+    for row, line in enumerate(text_lines(said.headline, 40, width, 3)):
+        write(136 + row * 52, line, 40)
+    if said.until:
+        write(300, f"Until {when(said.until)} (Grenada time)", 30)
+    for row, line in enumerate(area_lines(said.areas, 30, width, 3)):
+        write(356 + row * 42, line, 30)
+    for row, line in enumerate(other_lines(said.others, 26, width, 2)):
+        write(488 + row * 36, line, 26, 240)
+    if said.incomplete:
+        write(560, f"Some text cannot be shown: {SEE_FULL}.", 22, 240)
+    reference, _ = clean(identifier, 200)
+    if characters_that_fit(reference, 20, width) < len(reference):
+        reference = f"{reference[: characters_that_fit(reference, 20, width - 40)]}…"
+    write(_CARD_HEIGHT - 36, reference, 20, 225)
     return _to_png(img)
 
 

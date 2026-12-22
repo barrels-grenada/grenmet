@@ -76,25 +76,20 @@ describe("TaxTableForm", () => {
     type("Band 1 rate in percent", "10");
   };
   const submit = () => press("Save income tax table");
-  // Shared by the passing two-band test and the `it.fails` cases, so a broken
-  // label or mock fails a normal test instead of hiding behind `it.fails`.
   const fillTwoBands = (width: string) => {
     fill();
     press("Add band");
     type("Band 1 width in XCD", width);
     type("Band 2 rate in percent", "28");
   };
-  async function expectWidthRefused(width: string) {
+  function expectWidthRefused(width: string) {
     show(<TaxTableForm {...COMMON} />);
     fillTwoBands(width);
-    expect(screen.getByLabelText("Band 1 width in XCD")).toHaveValue(width);
-    expect(
-      screen.getByRole("button", { name: "Save income tax table" })
-    ).toBeEnabled();
     submit();
-    // Wait for either outcome, so no request is left running into the next test.
-    await waitFor(() =>
-      expect(screen.queryByRole("alert") ?? refresh.mock.calls[0]).toBeTruthy()
+    const field = screen.getByLabelText("Band 1 width in XCD");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(
+      "Enter a width in XCD greater than zero."
     );
     expect(sent).toEqual([]);
   }
@@ -151,13 +146,24 @@ describe("TaxTableForm", () => {
     await saved();
     expect(sent[0]?.bands).toEqual([{ width_minor: null, rate: "0.1000" }]);
   });
-  // Bug (Refs #4657): a mistyped width is sent as null, read as "no limit".
-  it.fails("refuses a band width that is not an amount", () =>
-    expectWidthRefused("24,00O"));
+  it.each(["24,00O", "", "0"])(
+    "refuses the width %j on a band before the last",
+    (width) => expectWidthRefused(width)
+  );
 
-  // Bug (Refs #4657): an empty width on a band before the last is sent as null.
-  it.fails("refuses an empty width on a band before the last", () =>
-    expectWidthRefused(""));
+  it("shows why the API refused the table", async () => {
+    const reason = "Tax band 1 must have a width greater than zero";
+    server.use(
+      http.post(`${API}/*`, () =>
+        HttpResponse.json({ detail: reason }, { status: 400 })
+      )
+    );
+    show(<TaxTableForm {...COMMON} />);
+    fillTwoBands("24,000");
+    submit();
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+  });
 });
 
 describe("SocialInsuranceForm", () => {
@@ -273,7 +279,6 @@ describe("EmployeeDeductionForm", () => {
     type("Starts on", "2026-01-01");
   };
   const submit = () => press("Enrol employee");
-  // Shared by the passing enrolment test and the `it.fails` case (see above).
   const fillEnrolment = (amount: string) => {
     choose();
     type("Employee amount (XCD, if fixed)", amount);
@@ -313,22 +318,24 @@ describe("EmployeeDeductionForm", () => {
     });
   });
 
-  // Bug (Refs #4657): a mistyped amount is sent as null, so the default applies.
-  it.fails("refuses an employee amount that is not an amount", async () => {
+  it("refuses an employee amount that is not an amount", () => {
     show(form);
     fillEnrolment("15O.50");
-    expect(
-      screen.getByLabelText("Employee amount (XCD, if fixed)")
-    ).toHaveValue("15O.50");
-    expect(
-      screen.getByRole("button", { name: "Enrol employee" })
-    ).toBeEnabled();
     submit();
-    // Wait for either outcome, so no request is left running into the next test.
-    await waitFor(() =>
-      expect(screen.queryByRole("alert") ?? refresh.mock.calls[0]).toBeTruthy()
+    const field = screen.getByLabelText("Employee amount (XCD, if fixed)");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(
+      "Enter an amount in XCD, for example 150.50, or leave it blank."
     );
     expect(sent).toEqual([]);
+  });
+
+  it("sends no amount when the field is left blank", async () => {
+    show(form);
+    fillEnrolment("  ");
+    submit();
+    await saved();
+    expect(sent[0]).toMatchObject({ employee_amount_minor: null });
   });
 
   it("shows the API's reason when it refuses the enrolment", async () => {

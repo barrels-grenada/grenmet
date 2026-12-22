@@ -26,12 +26,7 @@ type HrDownloadDocumentOptions = {
 };
 
 type HrDownloadDocumentResponse =
-  | unknown
-  | ApiError
-  | ApiError
-  | ApiError
-  | ValidationErrorResponse
-  | unknown;
+  unknown | ApiError | ApiError | ApiError | ValidationErrorResponse | unknown;
 
 export const hrDownloadDocumentQueryKey = ({
   path,

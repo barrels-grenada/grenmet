@@ -7,8 +7,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 export type PermissionLoad =
-  | { ok: true; keys: ReadonlySet<string> }
-  | { ok: false };
+  { ok: true; keys: ReadonlySet<string> } | { ok: false };
 
 /**
  * The permission keys the signed-in person holds (`GET /auth/access/me`). The

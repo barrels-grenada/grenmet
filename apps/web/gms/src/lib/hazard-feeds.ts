@@ -17,8 +17,7 @@ const HAZARD_REVALIDATE_SECONDS = 300;
 
 /** `ok` carries a feed that answered (its lists may be empty); anything else is `unavailable`. */
 export type HazardFeedResult<T> =
-  | { status: "ok"; data: T }
-  | { status: "unavailable" };
+  { status: "ok"; data: T } | { status: "unavailable" };
 
 /**
  * Read one public environment feed. `available: false` (the feed is switched

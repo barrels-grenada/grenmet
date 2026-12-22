@@ -369,8 +369,7 @@ export type AuthToken = string | undefined;
  * A static token, or a callback per scheme. The first requirement whose schemes all get a token is sent.
  */
 export type AuthResolver =
-  | AuthToken
-  | ((auth: Auth) => AuthToken | Promise<AuthToken>);
+  AuthToken | ((auth: Auth) => AuthToken | Promise<AuthToken>);
 
 /**
  * One Server-Sent Event. `data` is parsed JSON when it parses, otherwise the raw string.
@@ -432,15 +431,7 @@ export type RetryContext = {
  * The statuses that are commonly retried, for autocomplete. Any other status is accepted too.
  */
 export type RetryStatusCode =
-  | 408
-  | 413
-  | 425
-  | 429
-  | 500
-  | 502
-  | 503
-  | 504
-  | (number & {});
+  408 | 413 | 425 | 429 | 500 | 502 | 503 | 504 | (number & {});
 
 export type RetryOptions = {
   /**

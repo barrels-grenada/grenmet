@@ -26,10 +26,7 @@ type WxwatchImageOptions = {
 };
 
 type WxwatchImageResponse =
-  | unknown
-  | ApiError
-  | ApiError
-  | ValidationErrorResponse;
+  unknown | ApiError | ApiError | ValidationErrorResponse;
 
 export const wxwatchImageQueryKey = ({
   path,

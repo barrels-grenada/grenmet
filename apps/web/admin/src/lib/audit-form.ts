@@ -37,8 +37,7 @@ function field(values: Values, key: string): string {
 }
 
 export type AuditFilterParse =
-  | { ok: true; value: AuditFilters }
-  | { ok: false; problems: string[] };
+  { ok: true; value: AuditFilters } | { ok: false; problems: string[] };
 
 /** Problems with the text filters (actor, action, entity type, organisation). */
 function textProblems(values: Values): string[] {

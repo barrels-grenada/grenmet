@@ -7,8 +7,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 export type OrganisationLoad =
-  | { ok: true; organisations: HrMeOrganisationPublic[] }
-  | { ok: false };
+  { ok: true; organisations: HrMeOrganisationPublic[] } | { ok: false };
 
 /**
  * The organisations the signed-in staff member can route to, read with their

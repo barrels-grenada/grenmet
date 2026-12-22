@@ -806,12 +806,10 @@ export interface LogoTarget {
 }
 
 export type LogoStart =
-  | { ok: true; target: LogoTarget }
-  | { ok: false; message: string };
+  { ok: true; target: LogoTarget } | { ok: false; message: string };
 
 export type LogoFinish =
-  | { ok: true; fileId: string }
-  | { ok: false; message: string };
+  { ok: true; fileId: string } | { ok: false; message: string };
 
 const LOGO_UPLOAD = z.object({
   contentType: z
@@ -947,8 +945,7 @@ const GALLERY_UPLOAD = z.object({
 });
 
 export type GalleryResult =
-  | { ok: true; photos: GalleryPhotoView[] }
-  | { ok: false; message: string };
+  { ok: true; photos: GalleryPhotoView[] } | { ok: false; message: string };
 
 const galleryView = (
   photos: { id: string; file_id: string }[]

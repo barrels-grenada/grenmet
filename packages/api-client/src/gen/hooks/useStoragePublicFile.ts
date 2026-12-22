@@ -26,10 +26,7 @@ type StoragePublicFileOptions = {
 };
 
 type StoragePublicFileResponse =
-  | unknown
-  | ApiError
-  | ValidationErrorResponse
-  | unknown;
+  unknown | ApiError | ValidationErrorResponse | unknown;
 
 export const storagePublicFileQueryKey = ({
   path,

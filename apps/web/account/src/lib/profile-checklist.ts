@@ -3,12 +3,7 @@ import type { Route } from "next";
 import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 
 export type ChecklistKey =
-  | "address"
-  | "email"
-  | "name"
-  | "phone"
-  | "photo"
-  | "username";
+  "address" | "email" | "name" | "phone" | "photo" | "username";
 
 /** Where the person stands with their username; the API decides. */
 export type UsernameState = "first" | "fix" | "locked";

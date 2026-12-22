@@ -15,8 +15,7 @@ import { bookingHref, DEFAULT_TIMEZONE } from "@/lib/studio-view";
 export const WAITING_SHOWN = 5;
 
 type Pending =
-  | { ok: true; value: BookingAgenda }
-  | { failure: StudioFailure; ok: false };
+  { ok: true; value: BookingAgenda } | { failure: StudioFailure; ok: false };
 
 /**
  * Bookings waiting for the business to confirm, first thing on Today. Each row

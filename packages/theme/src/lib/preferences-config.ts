@@ -20,10 +20,7 @@ import type {
 import type { ThemeMode, ThemePreset } from "./theme";
 
 export type PreferencePersistence =
-  | "none"
-  | "client-cookie"
-  | "server-cookie"
-  | "localStorage";
+  "none" | "client-cookie" | "server-cookie" | "localStorage";
 
 /**
  * All available preference keys and their value types.

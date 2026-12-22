@@ -28,12 +28,10 @@ const CEREMONY_COOKIE = "step_up_ceremony";
 const FAILED: CeremonyFailure = { ok: false, reason: "failed" };
 
 export type DescribeResult =
-  | { ok: true; appLabel: string; action: string | null }
-  | CeremonyFailure;
+  { ok: true; appLabel: string; action: string | null } | CeremonyFailure;
 
 export type OptionsResult =
-  | { ok: true; options: Record<string, unknown> }
-  | CeremonyFailure;
+  { ok: true; options: Record<string, unknown> } | CeremonyFailure;
 
 export type VerifyResult = { ok: true; returnUrl: string } | CeremonyFailure;
 

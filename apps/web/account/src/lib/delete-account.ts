@@ -26,8 +26,7 @@ export type DeleteAccountState =
 
 /** What "Confirm it's you" came to. Never carries anything but a sentence. */
 export type ConfirmResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 export const DELETE_IDLE: DeleteAccountState = { status: "idle" };
 

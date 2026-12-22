@@ -17,8 +17,7 @@ import type { ReviewRequest } from "../models/ReviewRequest.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterReviewRegisterObservationStatus422 =
-  | ApiError
-  | ValidationErrorResponse;
+  ApiError | ValidationErrorResponse;
 
 type EregisterReviewRegisterObservationOptions = {
   body: ReviewRequest;

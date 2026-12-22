@@ -17,8 +17,7 @@ import type { SendObservationBody } from "../models/SendObservationBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterPublishRegisterObservationStatus422 =
-  | ApiError
-  | ValidationErrorResponse;
+  ApiError | ValidationErrorResponse;
 
 type EregisterPublishRegisterObservationOptions = {
   body?: SendObservationBody;

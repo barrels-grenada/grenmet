@@ -18,8 +18,7 @@ import type { RegisterObservationRead } from "../models/RegisterObservationRead.
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterAcceptRegisterObservationStatus422 =
-  | EregisterValidationError
-  | ValidationErrorResponse;
+  EregisterValidationError | ValidationErrorResponse;
 
 type EregisterAcceptRegisterObservationOptions = {
   body?: QcDecisionBody;

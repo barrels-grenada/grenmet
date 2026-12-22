@@ -96,9 +96,7 @@ export const DEFAULT_ME_TAB_TEXT: MeTabText = {
 };
 
 type Load<T> =
-  | { state: "loading" }
-  | { state: "error" }
-  | { state: "ready"; data: T };
+  { state: "loading" } | { state: "error" } | { state: "ready"; data: T };
 
 function useLoad<T>(loader: (() => Promise<T>) | undefined) {
   const [result, setResult] = useState<Load<T>>({ state: "loading" });

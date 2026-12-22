@@ -10,8 +10,7 @@ const MAX_LATE_FEE_MINOR = 100_000_000;
 const WHOLE_NUMBER = /^\d{1,3}$/u;
 
 export type LateFeeResult =
-  | { ok: true; value: number | null }
-  | { ok: false; message: string };
+  { ok: true; value: number | null } | { ok: false; message: string };
 
 /** The fee text as minor units; blank or zero is no fee (null). */
 export function lateFeeMinor(text: string): LateFeeResult {

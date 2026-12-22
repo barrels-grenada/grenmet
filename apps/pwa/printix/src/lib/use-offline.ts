@@ -31,11 +31,7 @@ const SYNC_MIN_GAP_MS = 6 * 1000;
  * phone would not keep data (private browsing, storage full).
  */
 export type OfflineMode =
-  | "starting"
-  | "ready"
-  | "no-list"
-  | "unavailable"
-  | "no-storage";
+  "starting" | "ready" | "no-list" | "unavailable" | "no-storage";
 
 export interface OfflineView {
   /**

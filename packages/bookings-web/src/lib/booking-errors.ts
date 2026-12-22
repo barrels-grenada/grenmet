@@ -37,12 +37,7 @@ export interface Success<T> {
 export type Outcome<T> = Success<T> | Failure;
 
 export type BookingAction =
-  | "read"
-  | "create"
-  | "cancel"
-  | "reschedule"
-  | "email-code"
-  | "email-confirm";
+  "read" | "create" | "cancel" | "reschedule" | "email-code" | "email-confirm";
 
 /** Text of the API's 409 for a slot another customer took (bookings/public.py). */
 const SLOT_TAKEN_MARK = "no longer available";

@@ -61,8 +61,7 @@ export function exampleServiceFor(
 }
 
 export type DepositRuleResult =
-  | { ok: true; value: DepositRuleFields }
-  | { ok: false; message: string };
+  { ok: true; value: DepositRuleFields } | { ok: false; message: string };
 
 /**
  * The rule as the form states it. Switched off means `none` with no amounts.

@@ -48,8 +48,7 @@ export function holdOptions(saved: number | null): HoldOption[] {
 }
 
 export type HoldParse =
-  | { ok: true; value: number | null }
-  | { ok: false; message: string };
+  { ok: true; value: number | null } | { ok: false; message: string };
 
 export const HOLD_INVALID =
   "Choose how long to hold a booking for its deposit.";

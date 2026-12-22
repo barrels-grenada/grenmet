@@ -17,11 +17,7 @@ export type WarningLevel =
 
 /** CAP severity words; `Unknown` covers a missing or unrecognised value. */
 export type WarningSeverity =
-  | "Extreme"
-  | "Severe"
-  | "Moderate"
-  | "Minor"
-  | "Unknown";
+  "Extreme" | "Severe" | "Moderate" | "Minor" | "Unknown";
 
 /** Action words: Yellow "Be aware", Orange "Be prepared", Red "Take action now". */
 export const WARNING_LEVEL_LABEL: Record<WarningLevel, string> = {

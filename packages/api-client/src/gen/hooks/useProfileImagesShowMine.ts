@@ -27,12 +27,7 @@ type ProfileImagesShowMineOptions = {
 };
 
 type ProfileImagesShowMineResponse =
-  | unknown
-  | ApiError
-  | ApiError
-  | ApiError
-  | ValidationErrorResponse
-  | ApiError;
+  unknown | ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError;
 
 export const profileImagesShowMineQueryKey = ({
   query,

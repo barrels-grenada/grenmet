@@ -26,9 +26,7 @@ type SubscriptionsUnsubscribeOptions = {
 };
 
 type SubscriptionsUnsubscribeResponse =
-  | unknown
-  | ApiError
-  | ValidationErrorResponse;
+  unknown | ApiError | ValidationErrorResponse;
 
 export const subscriptionsUnsubscribeQueryKey = ({
   query,

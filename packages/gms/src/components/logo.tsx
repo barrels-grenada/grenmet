@@ -14,11 +14,7 @@ import wordmarkWhite from "../assets/logo/logo-wordmark-white.png";
 import { IconMark, MonogramMark } from "./logo-marks";
 
 export type LogoVariant =
-  | "primary"
-  | "submark"
-  | "wordmark"
-  | "monogram"
-  | "icon";
+  "primary" | "submark" | "wordmark" | "monogram" | "icon";
 
 type RasterVariant = Exclude<LogoVariant, "monogram" | "icon">;
 

@@ -17,8 +17,7 @@ export const EXPIRY_INVALID = `Enter whole hours from ${EXPIRY_HOURS_MIN} to ${E
 export const MAX_OPEN_INVALID = `Enter a whole number from ${MAX_OPEN_MIN} to ${MAX_OPEN_MAX}.`;
 
 export type Checked<T = number | null> =
-  | { ok: true; value: T }
-  | { ok: false; message: string };
+  { ok: true; value: T } | { ok: false; message: string };
 
 function bounded(text: string, min: number, max: number): number | null {
   const trimmed = text.trim();

@@ -415,12 +415,7 @@ export interface Profile {
 }
 
 export type ConnectionState =
-  | "self"
-  | "none"
-  | "connected"
-  | "sent"
-  | "received"
-  | "blocked";
+  "self" | "none" | "connected" | "sent" | "received" | "blocked";
 
 /** Someone else's profile as the viewer is allowed to see it. */
 export interface PersonProfile extends PersonChip {

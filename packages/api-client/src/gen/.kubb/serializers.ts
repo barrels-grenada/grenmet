@@ -1,7 +1,6 @@
 export type HeaderValue = string | number | boolean | null | undefined | object;
 export type HeadersInit =
-  | Array<[string, HeaderValue]>
-  | Record<string, HeaderValue>;
+  Array<[string, HeaderValue]> | Record<string, HeaderValue>;
 
 /**
  * A body `fetch` accepts, read from `RequestInit` so a project without the `dom` lib still has it.
@@ -24,10 +23,7 @@ export type HttpMethod =
  * The OpenAPI query style. `form` is the default.
  */
 export type QueryStyle =
-  | "form"
-  | "spaceDelimited"
-  | "pipeDelimited"
-  | "deepObject";
+  "form" | "spaceDelimited" | "pipeDelimited" | "deepObject";
 
 export type SerializationStyle<TStyle = string> = {
   style?: TStyle;

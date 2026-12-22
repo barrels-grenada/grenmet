@@ -28,9 +28,7 @@ type CapDownloadPublicAttachmentOptions = {
 };
 
 type CapDownloadPublicAttachmentResponse =
-  | unknown
-  | ApiError
-  | ValidationErrorResponse;
+  unknown | ApiError | ValidationErrorResponse;
 
 export const capDownloadPublicAttachmentQueryKey = ({
   path,

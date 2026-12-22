@@ -11,8 +11,7 @@ export const CLIMATE_DAYS = 14;
 const CLIMATE_REVALIDATE_SECONDS = 3600;
 
 export type ClimateDailyResult =
-  | { status: "ok"; data: ClimateDailyResponse }
-  | { status: "unavailable" };
+  { status: "ok"; data: ClimateDailyResponse } | { status: "unavailable" };
 
 /**
  * NASA POWER daily rainfall and solar series (FastAPI `environment/public/climate-daily`).

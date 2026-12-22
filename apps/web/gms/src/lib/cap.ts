@@ -113,8 +113,7 @@ export const fetchPublicAlert = cache(
 );
 
 export type PastAlertsResult =
-  | { alerts: CapAlertPublicView[]; status: "ok" }
-  | { status: "unavailable" };
+  { alerts: CapAlertPublicView[]; status: "ok" } | { status: "unavailable" };
 
 /**
  * Expired and cancelled public warnings, with whether the feed could be read.

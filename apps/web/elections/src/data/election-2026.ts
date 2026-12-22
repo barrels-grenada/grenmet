@@ -60,11 +60,7 @@ export function calendarFrom(
 
 /** Where the election is, which decides what the homepage leads with. */
 export type ElectionPhase =
-  | "awaiting-date"
-  | "campaign"
-  | "polling-day"
-  | "counting"
-  | "declared";
+  "awaiting-date" | "campaign" | "polling-day" | "counting" | "declared";
 
 /** Today's date in Grenada (UTC−4, no daylight saving) as YYYY-MM-DD. */
 export function grenadaDate(now: Date): string {

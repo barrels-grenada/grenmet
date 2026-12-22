@@ -29,8 +29,7 @@ export type Failure =
   | { readonly kind: "failed" };
 
 export type ScanAnswer =
-  | { readonly kind: "checked"; readonly result: TicketingScanResult }
-  | Failure;
+  { readonly kind: "checked"; readonly result: TicketingScanResult } | Failure;
 
 export type SummaryAnswer =
   | { readonly kind: "summary"; readonly summary: TicketingEventSummary }

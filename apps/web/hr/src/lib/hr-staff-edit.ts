@@ -13,8 +13,7 @@ import { runWrite } from "@/lib/hr-setup-write";
 
 /** The API's refusal for a change that needs a fresh two-step sign-in (403 `step_up_required`). */
 export type StaffEditOutcome =
-  | WriteOutcome<{ message: string }>
-  | { ok: false; reason: "step-up" };
+  WriteOutcome<{ message: string }> | { ok: false; reason: "step-up" };
 
 const STEP_UP = /two-step verification|authenticator/iu;
 

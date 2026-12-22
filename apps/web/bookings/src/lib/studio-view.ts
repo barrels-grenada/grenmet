@@ -522,12 +522,7 @@ export function agendaDepositView(
 }
 
 export type BookingActionKey =
-  | "confirm"
-  | "reschedule"
-  | "decline"
-  | "cancel"
-  | "no_show"
-  | "complete";
+  "confirm" | "reschedule" | "decline" | "cancel" | "no_show" | "complete";
 
 /** Owners and admins act on bookings; members see the agenda only. The API enforces it too. */
 export function canManageBookings(role: MembershipRole): boolean {
@@ -709,8 +704,7 @@ export function businessDepositAfterAcceptView(booking: {
 
 /** A chip on an agenda row: the hold warning, or the deposit line. */
 export type AgendaChip =
-  | { kind: "expires_soon" }
-  | { kind: "deposit"; view: StatusView };
+  { kind: "expires_soon" } | { kind: "deposit"; view: StatusView };
 
 /**
  * The chips for one agenda row, in order. A business deposit still owed replaces

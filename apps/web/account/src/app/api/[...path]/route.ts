@@ -64,8 +64,7 @@ function buildUpstreamHeaders(
 }
 
 type BoundedBody =
-  | { status: "ok"; body: ArrayBuffer | undefined }
-  | { status: "too-large" };
+  { status: "ok"; body: ArrayBuffer | undefined } | { status: "too-large" };
 
 /** Reads the body up to MAX_REQUEST_BYTES, never more than that into memory. */
 async function readBoundedBody(request: NextRequest): Promise<BoundedBody> {

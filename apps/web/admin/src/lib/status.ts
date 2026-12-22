@@ -14,8 +14,7 @@ export interface StatusCardData {
 }
 
 export type ProbeResult =
-  | { kind: "response"; status: number; body: unknown }
-  | { kind: "unreachable" };
+  { kind: "response"; status: number; body: unknown } | { kind: "unreachable" };
 
 const PROBE_TIMEOUT_MS = 5000;
 

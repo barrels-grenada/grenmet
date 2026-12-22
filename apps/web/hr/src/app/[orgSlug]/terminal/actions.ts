@@ -25,8 +25,7 @@ function error(message: string): TerminalState {
 }
 
 type Checked =
-  | { ok: true; accessToken: string }
-  | { ok: false; state: TerminalState };
+  { ok: true; accessToken: string } | { ok: false; state: TerminalState };
 
 /**
  * The slug is re-checked against the person's own organisations, and the

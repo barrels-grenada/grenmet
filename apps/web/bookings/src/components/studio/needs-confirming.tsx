@@ -14,8 +14,7 @@ const HYGIENE_NOTE =
   "Requests you don't confirm in time cancel themselves, and the customer is told.";
 
 type Pending =
-  | { ok: true; value: BookingAgenda }
-  | { failure: StudioFailure; ok: false };
+  { ok: true; value: BookingAgenda } | { failure: StudioFailure; ok: false };
 
 /**
  * The API sends when the request cancels itself (`expires_at`, the same rule

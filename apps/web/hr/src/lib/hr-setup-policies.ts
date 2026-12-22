@@ -56,8 +56,7 @@ export interface PolicyFlags {
 
 /** A save, or the API asking for a fresh two-step sign-in first. */
 export type PolicySaveOutcome =
-  | WriteOutcome<PolicyPublic>
-  | { ok: false; reason: "step-up" };
+  WriteOutcome<PolicyPublic> | { ok: false; reason: "step-up" };
 
 /**
  * Save both flags of one policy (`PUT /hr/setup/policies/{key}`, `hr.setup.manage`).

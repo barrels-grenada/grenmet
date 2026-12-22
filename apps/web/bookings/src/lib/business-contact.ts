@@ -6,10 +6,7 @@
 import { z } from "zod";
 
 export type ContactField =
-  | "contactPhone"
-  | "contactWhatsapp"
-  | "contactInstagram"
-  | "contactEmail";
+  "contactPhone" | "contactWhatsapp" | "contactInstagram" | "contactEmail";
 
 export type ContactFieldErrors = Partial<Record<ContactField, string>>;
 

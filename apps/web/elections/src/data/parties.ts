@@ -1,13 +1,6 @@
 /** Which colour family a party or referendum side is drawn in. */
 export type PartyHue =
-  | "ndc"
-  | "nnp"
-  | "dpm"
-  | "gulp"
-  | "hist"
-  | "other"
-  | "yes"
-  | "no";
+  "ndc" | "nnp" | "dpm" | "gulp" | "hist" | "other" | "yes" | "no";
 
 interface PartyInfo {
   hue: PartyHue;

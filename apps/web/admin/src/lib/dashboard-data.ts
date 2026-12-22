@@ -32,9 +32,7 @@ import { mapLiveness, mapReadiness, probeApi, workerCard } from "@/lib/status";
  * that reads as "all clear".
  */
 export type Section<T> =
-  | { kind: "hidden" }
-  | { kind: "unavailable" }
-  | { kind: "ready"; value: T };
+  { kind: "hidden" } | { kind: "unavailable" } | { kind: "ready"; value: T };
 
 const HIDDEN = { kind: "hidden" } as const;
 const AUDIT_WINDOW_MS = 3_600_000;

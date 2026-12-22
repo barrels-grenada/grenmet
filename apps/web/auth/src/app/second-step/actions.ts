@@ -31,8 +31,7 @@ const RECOVERY_MIN = 6;
 const RECOVERY_MAX = 32;
 
 export type SecondStepOptions =
-  | { ok: true; options: Record<string, unknown> }
-  | CeremonyFailure;
+  { ok: true; options: Record<string, unknown> } | CeremonyFailure;
 export type SecondStepDone = { ok: true } | CeremonyFailure;
 
 /** 409: this sign-in already passed two-step, so there is nothing left to do. */

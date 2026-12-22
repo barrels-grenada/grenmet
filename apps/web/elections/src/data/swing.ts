@@ -89,12 +89,7 @@ export function gallagher(
 }
 
 export type ResultQuality =
-  | "official"
-  | "corroborated"
-  | "partly"
-  | "unverified"
-  | "conflict"
-  | "none";
+  "official" | "corroborated" | "partly" | "unverified" | "conflict" | "none";
 
 /** How a contest's figures were verified, from its candidates' marks. */
 export function resultQuality(rows: CandidateRow[]): ResultQuality {

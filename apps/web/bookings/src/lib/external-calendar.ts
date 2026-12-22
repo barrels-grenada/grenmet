@@ -27,10 +27,7 @@ export const EXTERNAL_CALENDAR_IDLE: ExternalCalendarState = {
 
 /** The actions a person can take on a feed; each names its own refusals. */
 export type ExternalCalendarAction =
-  | "connect"
-  | "change"
-  | "refresh"
-  | "remove";
+  "connect" | "change" | "refresh" | "remove";
 
 export type FeedStatus = "off" | "error" | "never_read" | "stale" | "ok";
 

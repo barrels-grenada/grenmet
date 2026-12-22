@@ -1,13 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 
 export type AppId =
-  | "admin"
-  | "barrels-admin"
-  | "mbia"
-  | "weather"
-  | "docs"
-  | "signal"
-  | "events";
+  "admin" | "barrels-admin" | "mbia" | "weather" | "docs" | "signal" | "events";
 
 interface AppEntry {
   // Names an app may send as `?app=` or as its return host's first label.

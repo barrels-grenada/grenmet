@@ -11,8 +11,7 @@ export const TIDE_STATION = "pric";
 export const TIDE_DAYS = 7;
 
 export type TidesResult =
-  | { status: "ok"; tides: TidesResponse }
-  | { status: "unavailable" };
+  { status: "ok"; tides: TidesResponse } | { status: "unavailable" };
 
 /** Tide predictions change daily at most: the page reuses an answer for an hour. */
 const TIDES_REVALIDATE_SECONDS = 3600;

@@ -1,13 +1,7 @@
 import catalogue from "./service-catalogue.json";
 
 export type PublicApp =
-  | "barrels"
-  | "elections"
-  | "gms"
-  | "docs"
-  | "signal"
-  | "events"
-  | "mbia";
+  "barrels" | "elections" | "gms" | "docs" | "signal" | "events" | "mbia";
 export type Environment = "development" | "staging" | "production";
 export interface AnalyticsConfig {
   app: PublicApp;

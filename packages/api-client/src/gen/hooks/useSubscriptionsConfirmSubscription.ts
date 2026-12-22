@@ -25,8 +25,7 @@ type SubscriptionsConfirmSubscriptionOptions = {
 };
 
 type SubscriptionsConfirmSubscriptionResponse =
-  | unknown
-  | ValidationErrorResponse;
+  unknown | ValidationErrorResponse;
 
 export const subscriptionsConfirmSubscriptionQueryKey = ({
   query,

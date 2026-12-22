@@ -46,10 +46,7 @@ const REGION = { name: "Privacy choices" } as const;
 const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
 
 type SignalName =
-  | "globalPrivacyControl"
-  | "doNotTrack"
-  | "msDoNotTrack"
-  | "windowDoNotTrack";
+  "globalPrivacyControl" | "doNotTrack" | "msDoNotTrack" | "windowDoNotTrack";
 
 function signal(name: SignalName, value: unknown) {
   if (name === "windowDoNotTrack") {

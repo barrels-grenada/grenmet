@@ -12,12 +12,7 @@ export interface BookingFields {
 }
 
 export type FieldKey =
-  | "service"
-  | "time"
-  | "name"
-  | "email"
-  | "phone"
-  | "notes";
+  "service" | "time" | "name" | "email" | "phone" | "notes";
 
 export type FieldErrors = Partial<Record<FieldKey, string>>;
 

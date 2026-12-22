@@ -7,8 +7,7 @@ import { reportError } from "./report-error";
 
 /** The versions that go with a sign-in; empty when the API could not be asked. */
 export type TermsVersions =
-  | { terms_version: string; privacy_version: string }
-  | Record<string, never>;
+  { terms_version: string; privacy_version: string } | Record<string, never>;
 
 /**
  * The versions in force, read from the API when a visitor presses the sign-up button

@@ -441,8 +441,11 @@ jobs:
   # warning annotation (scripts/ci/staging-local-result.mjs). When it becomes binding:
   # after ten runs in a row that were right (a pass that was truly fine, or a failure
   # that was a real fault, not the stack or a wrong journey), the green-in-any-case
-  # wrapper (continue-on-error below and the status handling of the run step) is
-  # removed, so a failing journey fails the check.
+  # wrapper (continue-on-error on the steps below and the status handling of the run
+  # step) is removed, so a failing journey fails the check. continue-on-error is on the
+  # steps, not the job: on a job it only keeps the workflow run green (GitHub's
+  # workflow syntax: it "prevents a workflow run from failing when a job fails"), while
+  # a step's lets the job itself pass, and the job's check is the one land.mjs counts.
   staging-journeys:
     name: Staging journeys (local stack)
     needs: [changes]
@@ -450,8 +453,6 @@ jobs:
     runs-on: ubuntu-latest
     # To be set from about ten measured runs (#4367); 30 minutes to start with.
     timeout-minutes: 30
-    # Backstop for a set-up step that fails: the result step still says DID NOT RUN.
-    continue-on-error: true
     permissions:
       contents: read
     env:
@@ -466,22 +467,32 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Every set-up step below may fail without failing the job: the result step names
+      # the one that failed (DID NOT RUN) and the run step is left out.
       - name: Set up Python
+        id: set_up_python
+        continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
+        id: install_uv
+        continue-on-error: true
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
 
       - name: Install API dependencies
+        id: install_api_dependencies
+        continue-on-error: true
         working-directory: apps/api/fastapi
         run: uv sync --frozen --package fast-back
 
       - name: Setup Node.js with pnpm
+        id: set_up_node_and_pnpm
+        continue-on-error: true
         # Bounded: the install inside has no limit of its own. No Turborepo task cache, as above.
         timeout-minutes: 10
         uses: ./.github/actions/setup-node
@@ -490,10 +501,13 @@ jobs:
 
       - name: Read the Playwright version
         id: playwright
+        continue-on-error: true
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       # Read only: .github/workflows/ci-shared-caches.yml saves it from dev and main.
       - name: Restore the Playwright browser
+        id: restore_the_playwright_browser
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -502,11 +516,19 @@ jobs:
       # Bounded and retried in the script; the step limit is the backstop. The stack
       # script's own browser download then finds it in place.
       - name: Install Chromium
+        id: install_chromium
+        continue-on-error: true
         timeout-minutes: 10
         run: bash scripts/ci/install-chromium.sh
 
       - name: Run the staging journeys on the local stack
         id: run
+        # Left out when a set-up step failed. The limit is below the job's 30 minutes,
+        # so a run that is cut off still reaches the result step, which then says the
+        # time limit was reached (no status was written).
+        if: ${{ !cancelled() && steps.set_up_python.outcome == 'success' && steps.install_uv.outcome == 'success' && steps.install_api_dependencies.outcome == 'success' && steps.set_up_node_and_pnpm.outcome == 'success' && steps.playwright.outcome == 'success' && steps.restore_the_playwright_browser.outcome == 'success' && steps.install_chromium.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 22
         # Report only: the script's status is kept in an output and the step ends
         # green; the next step turns it into the PASSED, FAILED or DID NOT RUN line.
         # The text log stays in the job log (no artifact). The skip report goes to its
@@ -530,6 +552,14 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           RUN_STATUS: ${{ steps.run.outputs.status }}
+          SETUP_OUTCOMES: >-
+            set_up_python=${{ steps.set_up_python.outcome }}
+            install_uv=${{ steps.install_uv.outcome }}
+            install_api_dependencies=${{ steps.install_api_dependencies.outcome }}
+            set_up_node_and_pnpm=${{ steps.set_up_node_and_pnpm.outcome }}
+            read_the_playwright_version=${{ steps.playwright.outcome }}
+            restore_the_playwright_browser=${{ steps.restore_the_playwright_browser.outcome }}
+            install_chromium=${{ steps.install_chromium.outcome }}
         run: node scripts/ci/staging-local-result.mjs "$CI_LOCAL_LOG_DIR/run.log" "$RUN_STATUS" "$CI_LOCAL_LOG_DIR/skip-summary.md" || true
 
       - name: Show the API log

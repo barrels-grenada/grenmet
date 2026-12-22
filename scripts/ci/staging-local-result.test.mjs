@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   annotation,
+  failedSetup,
   judge,
   readLog,
   summary,
@@ -87,4 +88,38 @@ test("a long list of failures is cut", () => {
   const text = summary(judge(log, 1));
   assert.ok(text.includes("and 15 more"));
   assert.equal(annotation(judge(log, 1)).split("%0A").length, 11);
+});
+
+const SETUP_NAMED = /set-up step "install uv" failed/u;
+const TIME_LIMIT = /the time limit was reached/u;
+
+test("a run cut off by its time limit is never PASSED", () => {
+  const cut = `${UP}\nok [local] local > a.spec.ts > one\nok [local] local > a.spec.ts > two\n`;
+  const judged = judge(cut, undefined);
+  assert.equal(judged.result, "FAILED");
+  assert.match(judged.headline, TIME_LIMIT);
+  const failing = `${cut}failed [local] local > b.spec.ts > bad\n`;
+  assert.equal(judge(failing, undefined).result, "FAILED");
+  assert.deepEqual(judge(failing, undefined).titles, [
+    "local > b.spec.ts > bad",
+  ]);
+  const none = judge(`${UP}\n`, undefined);
+  assert.equal(none.result, "DID NOT RUN");
+  assert.match(none.headline, TIME_LIMIT);
+});
+
+test("a failed set-up step is named and the result is DID NOT RUN", () => {
+  assert.deepEqual(
+    failedSetup("node=failure chromium=skipped uv=success cache=cancelled"),
+    ["node", "cache"]
+  );
+  assert.deepEqual(failedSetup(""), []);
+  const judged = judge(undefined, undefined, ["install uv"]);
+  assert.equal(judged.result, "DID NOT RUN");
+  assert.match(judged.headline, SETUP_NAMED);
+  // Even with a log that looks like a pass, a failed set-up step wins.
+  assert.equal(
+    judge(`${UP}\nok [local] a > b\n`, 0, ["node"]).result,
+    "DID NOT RUN"
+  );
 });

@@ -44,12 +44,36 @@ export function readLog(text) {
   };
 }
 
+const OUTCOME = /^([^=]+)=(.*)$/u;
+const WHITESPACE = /\s+/u;
+
+/**
+ * The set-up steps that did not succeed, from "name=outcome ..." (the workflow
+ * passes `steps.<id>.outcome` of each). A step that did not run has an empty or
+ * skipped outcome and is not named: the step before it is.
+ */
+export function failedSetup(text) {
+  const failed = [];
+  for (const pair of text.trim().split(WHITESPACE)) {
+    const match = OUTCOME.exec(pair);
+    if (match && (match[2] === "failure" || match[2] === "cancelled"))
+      failed.push(match[1].replaceAll("_", " "));
+  }
+  return failed;
+}
+
 /**
  * The result: { result, headline, titles, lines }. `log` is the text or undefined
  * when there is none; `status` the script's exit status (a number, or undefined
  * when the step left none).
  */
-export function judge(log, status) {
+export function judge(log, status, setupFailed = []) {
+  if (setupFailed.length > 0)
+    return {
+      result: "DID NOT RUN",
+      headline: `the set-up step "${setupFailed.join('", "')}" failed, so no journey ran`,
+      titles: [],
+    };
   if (log === undefined || log === "")
     return {
       result: "DID NOT RUN",
@@ -63,6 +87,28 @@ export function judge(log, status) {
       headline: "the stack did not start, so no journey ran",
       titles: [],
     };
+  // The run step writes its status when the script ends. None means the step was
+  // cut off (its time limit) or died: what the log shows is all that is known.
+  if (status === undefined) {
+    const cut = "the time limit was reached";
+    if (seen.failed.length > 0)
+      return {
+        result: "FAILED",
+        headline: `${cut}; ${seen.failed.length} journey(s) had failed, ${seen.passed} passed, the rest did not run`,
+        titles: seen.failed,
+      };
+    if (seen.passed > 0)
+      return {
+        result: "FAILED",
+        headline: `${cut} after ${seen.passed} journey(s) passed; the rest did not run`,
+        titles: [],
+      };
+    return {
+      result: "DID NOT RUN",
+      headline: `${cut} before any journey reported a result`,
+      titles: [],
+    };
+  }
   if (seen.failed.length > 0)
     return {
       result: "FAILED",
@@ -120,10 +166,11 @@ export function annotation(judged) {
 
 function main() {
   const [logPath, statusText, skipPath] = process.argv.slice(2);
+  const setupFailed = failedSetup(process.env.SETUP_OUTCOMES ?? "");
   const log =
     logPath && existsSync(logPath) ? readFileSync(logPath, "utf8") : undefined;
   const status = DIGITS.test(statusText ?? "") ? Number(statusText) : undefined;
-  const judged = judge(log, status);
+  const judged = judge(log, status, setupFailed);
   const skipText =
     skipPath && existsSync(skipPath) ? readFileSync(skipPath, "utf8") : "";
   const text = summary(judged, skipText);

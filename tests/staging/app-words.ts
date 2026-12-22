@@ -225,7 +225,11 @@ export const APP_WORDS: AppWord[] = [
     // an account"; the password screen says "Sign in to ...".
     name: "SIGN_IN_PREFIX",
     pattern: SIGN_IN_PREFIX,
-    sources: [at(AUTH_PAGE, 'return "Sign in or create an account";')],
+    sources: [
+      at(AUTH_PAGE, 'return "Sign in or create an account";'),
+      // The account app is named "Barrels account", so a return from it gets this one.
+      at(AUTH_PAGE, 'return "Sign in or create a Barrels account";'),
+    ],
   },
   {
     name: "SIGN_IN_OR_CREATE",
@@ -250,7 +254,9 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "SIGN_OUT_THIS_DEVICE",
     pattern: SIGN_OUT_THIS_DEVICE,
-    sources: [at(AUTH_SIGNED_OUT, "Sign out of Barrels on this phone <")],
+    sources: [
+      at(AUTH_SIGNED_OUT, 'type="submit"> Sign out of Barrels on this phone <'),
+    ],
   },
   {
     name: "SIGNED_OUT_THIS_PHONE",
@@ -451,7 +457,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "NEW_WARNING",
     pattern: NEW_WARNING,
-    sources: [at(CAP_DESK, "New warning <")],
+    sources: [at(CAP_DESK, "> New warning <")],
   },
   {
     name: "EXERCISE_NOTICE",
@@ -492,7 +498,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "VALIDATE_BUTTON",
     pattern: VALIDATE_BUTTON,
-    sources: [at(CAP_ACTIONS, "Validate </Button>")],
+    sources: [at(CAP_ACTIONS, 'variant="outline"> Validate <')],
   },
   {
     name: "VALIDATION_PASSED",

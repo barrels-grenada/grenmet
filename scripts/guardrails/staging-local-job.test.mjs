@@ -31,7 +31,12 @@ const RESULT_ALWAYS =
   /Say how the journeys went\n\s+#.*\n\s+#.*\n\s+if: \$\{\{ !cancelled\(\) \}\}/u;
 const STATUS_KEPT =
   /echo "status=\$\{PIPESTATUS\[0\]\}" >> "\$GITHUB_OUTPUT"\n\s+exit 0/u;
-const CONTINUE = /^ {4}continue-on-error: true$/mu;
+const JOB_CONTINUE = /^ {4}continue-on-error: true$/mu;
+const STEP_CONTINUE = /^ {8}continue-on-error: true$/mu;
+const RUN_LIMIT = /timeout-minutes: (\d+)/u;
+const JOB_LIMIT = /^ {4}timeout-minutes: (\d+)$/mu;
+const SETUP_OUTCOME = /(\w+)=\$\{\{ steps\.(\w+)\.outcome \}\}/gu;
+const STEP_ID = /^ {8}id: (\w+)$/mu;
 const REQUIRE_ACCOUNT = /^ {6}STAGING_REQUIRE_ACCOUNT: "1"$/mu;
 const BINDING = /ten runs in a row/u;
 const FULL_DETAIL = /full detail/u;
@@ -115,10 +120,53 @@ test("it never shows as a failed check, and says PASSED, FAILED or DID NOT RUN",
   // The run step keeps the script's status and ends green; the result step runs
   // after any earlier failure and writes the first line of the summary.
   assert.match(staging, STATUS_KEPT);
-  assert.match(staging, CONTINUE);
+  // On the steps, not the job: a job's setting does not change the job's own check.
+  assert.doesNotMatch(staging, JOB_CONTINUE);
   assert.match(staging, RESULT_STEP);
   assert.match(staging, RESULT_ALWAYS);
   assert.match(workflow, BINDING);
+});
+
+test("every step but the checkout and the result steps may fail without failing the job", () => {
+  const steps = staging.split(STEP_SPLIT).slice(1);
+  const names = [];
+  for (const step of steps) {
+    const name = step.split("\n")[0];
+    if (
+      name.startsWith("Checkout") ||
+      name.startsWith("Say how") ||
+      name.startsWith("Show the API")
+    ) {
+      continue;
+    }
+    names.push(name);
+    assert.match(step, STEP_CONTINUE, name);
+  }
+  assert.ok(names.length >= 8, names.join());
+});
+
+test("the run step has a limit below the job's, and the result step names set-up outcomes", () => {
+  const run = staging
+    .split(STEP_SPLIT)
+    .find((step) => step.includes("id: run"));
+  const limit = Number(RUN_LIMIT.exec(run)?.[1]);
+  assert.ok(limit > 0 && limit < Number(JOB_LIMIT.exec(staging)[1]), run);
+  const named = [...staging.matchAll(SETUP_OUTCOME)];
+  assert.ok(named.length >= 7);
+  for (const [, , id] of named) {
+    assert.ok(staging.includes(`id: ${id}`), id);
+  }
+  // Every set-up step that has an id is one the result step reads.
+  const ids = staging
+    .split(STEP_SPLIT)
+    .map((step) => STEP_ID.exec(step)?.[1])
+    .filter((id) => id && id !== "run");
+  for (const id of ids) {
+    assert.ok(
+      named.some((pair) => pair[2] === id),
+      `${id} is not reported`
+    );
+  }
 });
 
 test("a missing local account fails the signed-in journeys", () => {

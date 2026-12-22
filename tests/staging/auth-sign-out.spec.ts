@@ -84,12 +84,30 @@ test.describe("Auth, sign-in and sign-out", {
     // Sent from the page, not page.request: the browser's own request goes
     // through the staging Access route and carries the token, and the browser
     // adds the Origin header itself.
-    await page.evaluate(
+    // The route answers 303 to the auth app, another origin: followed by the
+    // page's fetch it would be refused as cross-origin ("Failed to fetch"), so the
+    // redirect is not followed. A browser that sees the 303 gives an opaque
+    // redirect (the local stack; it still stores the cookie the 303 clears). On
+    // staging the Access route (access-headers.ts) follows the redirect in Node and
+    // answers the page with the final page, a plain 200. Both mean the route
+    // answered; a refused or failed request throws and fails the journey. That the
+    // session ended is checked below, through the pages.
+    const answer = await page.evaluate(
       async (url) => {
-        await fetch(url, { method: "POST", credentials: "include" });
+        const response = await fetch(url, {
+          method: "POST",
+          credentials: "include",
+          redirect: "manual",
+        });
+        return { type: response.type, status: response.status };
       },
       host(stagingDomain, "account", "/auth/logout")
     );
+    expect(
+      answer.type === "opaqueredirect" ||
+        (answer.status >= 200 && answer.status < 300),
+      "the sign-out route answered neither a redirect nor a page"
+    ).toBe(true);
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );

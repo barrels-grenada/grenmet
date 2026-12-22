@@ -5,6 +5,9 @@ import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
+/** A stalled API must not hold a Worker request open. */
+const API_TIMEOUT_MS = 10_000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 interface DownloadContext {
@@ -43,13 +46,14 @@ export async function GET(
         headers: { authorization: `Bearer ${session.accessToken}` },
         redirect: "manual",
         cache: "no-store",
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
       }
     );
   } catch (error) {
     reportError(error, "hr-document-download");
     return NextResponse.json(
       { detail: "Download unavailable" },
-      { status: 503 }
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 
@@ -71,7 +75,10 @@ export async function GET(
   }
   return NextResponse.json(
     { detail: "Download unavailable" },
-    { status: response.status === 401 ? 401 : 503 }
+    {
+      status: response.status === 401 ? 401 : 503,
+      headers: { "Cache-Control": "no-store" },
+    }
   );
 }
 

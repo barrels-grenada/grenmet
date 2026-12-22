@@ -14,6 +14,7 @@ export const TOP_LEVEL_ROUTES: readonly string[] = [
   "api",
   "app-guide",
   "climate",
+  "csp-report",
   "disclaimer",
   "explore",
   "help",

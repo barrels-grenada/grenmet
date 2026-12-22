@@ -42,7 +42,7 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
   content in one call (`fetchHomeContent`). The CMS holds no figures: a post's
   a post's main related link (`isMain`) is a card only for a warning or a GMS page: `components/featured-link.tsx` shows a warning (`linked-alert.tsx`, live via `fetchPublicAlert`) or a GMS page (`linked-page.tsx`, from `NAV_SECTIONS`); site addresses are built from the stored id/identifier/path (`lib/related-link-href.ts`), never the pasted host. An issued product is never a card; it stays a plain related link, and the older `linkedProduct` field is ignored. Live media are click-to-load (`components/home/click-to-load-media.tsx`,
   allowlist in `lib/media-embed.ts`; focus moves to the frame on play). The
-  site sends a Report-Only Content-Security-Policy; its `frame-src` allows
+  site enforces its Content-Security-Policy (`ENFORCED_APPS`, from 21 Dec 2026; Report-Only copy kept; reports go to the same-origin `/csp-report` route, `src/app/csp-report/route.ts`, which strips addresses to origin and path template before Sentry, ADR-0037); its `frame-src` allows
   `youtube-nocookie.com`, `facebook.com` and `w.soundcloud.com`.
 - Each home section fetches copy and data separately; either may be unavailable
   without hiding the other. An unavailable feed says so. It never falls back to

@@ -63,8 +63,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `dev-images.yml` for that commit and waits (see the release runbook).
 - The `build` GitHub environment needs the secrets `SENTRY_AUTH_TOKEN`,
   `SENTRY_DSN_PRODUCTION` and `SENTRY_DSN_STAGING`. A dev web build fails when
-  the catalogue routes the app to Sentry but the DSN is empty (admin is not
-  routed yet and is skipped).
+  the catalogue routes the app to Sentry but the DSN is empty (apps the
+  catalogue does not route to Sentry are skipped).
 - Server deploy speed (PR #1020, merged): `core.sh` pulls only images missing
   on the host (`PULL_PARALLEL`) and, with `ROLLING_DEPLOY=1`, rolls routed
   services in batches (`ROLLOUT_PARALLEL`). The code defaults are 4 pulls, and
@@ -128,6 +128,11 @@ Create two environments, named exactly:
 - `staging`
 - `production`
 
+These two carry the deploy secrets below. Other workflows use their own
+environments (`build`, `cloudflare-preview`, `production-backup`,
+`staging-backup` and others): `docs/env.md` → "GitHub environment secret names"
+says which secret lives where.
+
 For `production`, consider adding yourself as a **Required reviewer** under Protection rules
 so that production deployments require manual approval before running.
 
@@ -162,7 +167,7 @@ Go into each environment and add the following secrets. Staging and production u
 | `USERNAME`                 | Traefik dashboard login (SSH tunnel only) | e.g. `admin`                                               |
 | `HASHED_PASSWORD`          | Bcrypt hash of the dashboard password | See note below                                                 |
 | `ADMINER_BASIC_AUTH_USERS` | **Staging only.** Adminer login, separate from the dashboard's | `htpasswd -nbB <user> '<password>'` |
-| `SENTRY_DSN`               | Error tracking (optional)             | From sentry.io, or leave empty string                          |
+| `SENTRY_DSN_STAGING` (staging) or `SENTRY_DSN_PRODUCTION` (production) | Error tracking (optional); the single-DSN form `SENTRY_DSN` still works | From sentry.io, or leave empty string |
 
 The complete runtime and build-time inventory is in [docs/env.md](env.md).
 Google login needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; object storage
@@ -174,18 +179,20 @@ those integrations.
 On Linux / macOS (or your staging server once set up):
 
 ```bash
-docker run --rm httpd:2.4 htpasswd -nbB admin 'your-password-here' | cut -d: -f2
+read -rsp 'Password: ' pw; echo   # typed, so it stays out of shell history
+printf '%s' "$pw" | docker run --rm -i httpd:2.4 htpasswd -niB admin | cut -d: -f2; unset pw
 ```
 
 Save only the hash part (starting with `$2y$...`). The `USERNAME` secret holds the username
 separately — the compose file combines them as `${USERNAME}:${HASHED_PASSWORD}`.
 
 **Generating the Adminer basic-auth secret** (`ADMINER_BASIC_AUTH_USERS`; staging web
-hosts have no password, access is Cloudflare Access): store the whole `htpasswd -nbB` line,
+hosts have no password, access is Cloudflare Access): store the whole `htpasswd` bcrypt line,
 user included:
 
 ```bash
-docker run --rm httpd:2.4 htpasswd -nbB reviewer 'your-password-here'
+read -rsp 'Password: ' pw; echo
+printf '%s' "$pw" | docker run --rm -i httpd:2.4 htpasswd -niB reviewer; unset pw
 # reviewer:$2y$05$...
 ```
 
@@ -646,8 +653,7 @@ pinned wrangler with `npm install --ignore-scripts`, and deploys with `--branch
 pr-<number>`: a branch preview at `https://pr-<number>.<project>.pages.dev`, never
 production (the production branch is `main`). Fork and Dependabot pull requests are skipped.
 One comment per pull request carries the address and the result of the UI smoke, which runs
-against the preview (`UI_SMOKE_BASE_URL`). Previews work only once the deploy workflow is on
-`main`. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
+against the preview (`UI_SMOKE_BASE_URL`). The deploy workflow is on `main`, so previews work. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
 allowlist in the deploy workflow and to the build workflow's artifacts, once its Pages
 project name and build variables are checked. Docs, Elections, Babydoll, Shop Keeper and
 Salesbus are listed there as not yet.
@@ -768,10 +774,10 @@ patterns already in use. Cloudflare Pages builds them from the repository, like 
 site above. Each environment is its own Pages project with its own API address, like the
 Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 
-Nothing in the repository deploys them: there is no workflow and no compose service. A
-project builds only once the owner has created it (issue #2697).
+No workflow or compose service in the repository deploys them: Cloudflare Pages builds
+each project from the repository (issue #2697). The projects now exist (below).
 
-**Live (checked 9 Dec 2026):** the four projects exist with the settings below, and each host
+**Live (Shop Keeper and Salesbus checked 9 Dec 2026, Janitor 11 and 15 Dec 2026):** the six projects exist with the settings below, and each host
 answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
@@ -926,8 +932,9 @@ The redirect is always on and there is no rollback switch (the former
 
 Use a checkout of the release being deployed on the target server. Authenticate
 Docker to GHCR with package-read access. In `infra/docker`, securely prepare a
-mode-600 temporary `.env.secrets` using the **Write runtime secrets env** step in
-[deploy.yml](../.github/workflows/deploy.yml) as the exact input inventory.
+mode-600 temporary `.env.secrets`, using the `env:` block of the **Run serialized core delivery** step in
+[deploy.yml](../.github/workflows/deploy.yml) as the exact input inventory (the names
+`scripts/production/render-env.py` reads).
 Include `TAG` and `WEB_TAG` set to the same existing image tag and the derived
 module database URLs. Non-secret settings come from the committed environment file;
 do not copy the retired `.env.staging` / `.env.prod` templates.
@@ -949,6 +956,10 @@ compose=(docker compose --env-file staging.env --env-file .env.secrets
 "${compose[@]}" ps
 "${compose[@]}" logs --tail 50 prestart cms-migrate api
 ```
+
+`--remove-orphans` matches the final `up` of `core.sh`. On a host that may still hold
+legacy containers, do the inventory in [Legacy service retirement](#legacy-service-retirement)
+first, because it removes services absent from the Compose file.
 
 For production, use `production.env` and project `grenmet`. Check API liveness,
 readiness, and every web container's health before considering the deploy
@@ -1001,9 +1012,9 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
 host redirects to the Cloudflare Access login by design, and
-the API host answers normally; the Pages sites have no
-staging host, except the Printix scanner and, once launched, Shop Keeper and
-Salesbus (each a second Pages project, behind the same Access gate). Re-run the loop at
+the API host answers normally. Every Pages site has a staging host (a second
+Pages project behind the same Access gate), except Babydoll, which the table lists
+with none (owner decision of 18 Dec 2026, #4360, below). Re-run the loop at
 the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |

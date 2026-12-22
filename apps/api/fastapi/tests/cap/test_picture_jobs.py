@@ -643,3 +643,55 @@ async def test_stale_check_still_redraws_a_recent_picture_with_no_state_kept(
     await db_async.commit()
 
     assert await pictures.queue_stale_pictures(session=db_async) == 2
+
+
+@pytest.mark.usefixtures("both")
+async def test_failed_redraw_does_not_stop_the_redraw_of_a_later_state(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _ended_but_still_shown(db_async)
+    await pictures.queue_stale_pictures(session=db_async)
+
+    async def give_up() -> None:
+        for kind in _PICTURE_JOBS:
+            newest = (await _jobs(db_async, alert.id, kind))[-1]
+            newest.status = CapJobStatus.FAILED
+            newest.attempts = 5
+        await db_async.commit()
+
+    await give_up()
+    # Still the state that failed: a person retries that one.
+    assert await pictures.queue_stale_pictures(session=db_async) == 0
+
+    row = await db_async.get(CapAlert, alert.id)
+    assert row is not None
+    row.lifecycle_state = CapLifecycleState.CANCELLED
+    row.updated_at = utc_now()
+    await db_async.commit()
+
+    assert await pictures.queue_stale_pictures(session=db_async) == 2
+    await give_up()
+    assert await pictures.queue_stale_pictures(session=db_async) == 0
+
+
+@pytest.mark.usefixtures("both")
+async def test_stale_check_goes_on_after_an_error_on_one_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for _ in range(2):
+        await _ended_but_still_shown(db_async)
+    state_of = pictures.state_of
+    calls: list[uuid.UUID] = []
+
+    async def first_one_breaks(
+        *, session: AsyncSession, alert: CapAlert, now: datetime
+    ) -> tuple[Standing, str]:
+        calls.append(alert.id)
+        if len(calls) == 1:
+            raise ValueError("unexpected")
+        return await state_of(session=session, alert=alert, now=now)
+
+    monkeypatch.setattr(pictures, "state_of", first_one_breaks)
+
+    assert await pictures.queue_stale_pictures(session=db_async) == 2
+    assert len(calls) == 2

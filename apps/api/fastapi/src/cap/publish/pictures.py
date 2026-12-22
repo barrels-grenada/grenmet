@@ -22,6 +22,7 @@ from src.cap.models import (
 from src.cap.picture import Standing, in_force
 from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
+from src.worker.config import worker_settings
 
 MAX_REDRAWS_PER_RUN = 20
 # The check looks at warnings or parts withdrawn or ended this recently.
@@ -29,13 +30,6 @@ logger = logging.getLogger(__name__)
 
 _SWEEP_WINDOW = timedelta(days=7)
 _MAX_SWEPT = 500
-# The newest job is waiting, or ran and stored nothing: queue no other one.
-_LEFT_ALONE = (
-    CapJobStatus.QUEUED,
-    CapJobStatus.RUNNING,
-    CapJobStatus.FAILED,
-    CapJobStatus.SKIPPED,
-)
 
 
 async def state_of(
@@ -93,14 +87,29 @@ def shown_key(
     return None if key is None else str(key)
 
 
+def _covers(job: CapJobEvent, key: str) -> bool:
+    """Whether the newest job leaves nothing to queue for the state ``key``."""
+    if job.status in (CapJobStatus.QUEUED, CapJobStatus.RUNNING):
+        return True
+    if job.status == CapJobStatus.FAILED:
+        # The dispatcher tries it again, and draws the state it finds then.
+        if job.attempts < worker_settings.CAP_JOB_MAX_ATTEMPTS:
+            return True
+    elif job.status != CapJobStatus.SKIPPED:
+        return False
+    # It gave up: only a state it was not queued for is worth another job.
+    return job.payload.get("standing") == key
+
+
 async def queue_stale_pictures(
     *, session: AsyncSession, limit: int = MAX_REDRAWS_PER_RUN
 ) -> int:
     """Queue a redraw for each picture that shows an old state, ``limit`` at most.
 
-    A picture already waiting is left alone, and so is one whose redraw failed or
-    was skipped: a person retries a failed one from the delivery view. Commits
-    after each warning, so only one row is locked at a time.
+    A picture already waiting is left alone. A redraw that gave up is not queued
+    again for the same state: a person retries it from the delivery view. Commits
+    after each warning, so only one row is locked at a time, and an error on one
+    warning does not stop the others.
     """
     now = utc_now()
     since = now - _SWEEP_WINDOW
@@ -144,11 +153,20 @@ async def queue_stale_pictures(
     for alert_id in found:
         if queued >= limit:
             break
-        queued += await _queue_redraws(
-            session=session, alert_id=alert_id, now=now, limit=limit - queued
-        )
-        # commit: frees this warning's row lock before the next one is taken
-        await session.commit()
+        try:
+            added = await _queue_redraws(
+                session=session, alert_id=alert_id, now=now, limit=limit - queued
+            )
+            # commit: frees this warning's row lock before the next one is taken
+            await session.commit()
+        except Exception as exc:
+            await session.rollback()
+            logger.exception(
+                "CAP stale picture check failed for a warning",
+                extra={"alert_id": str(alert_id), "error_type": type(exc).__name__},
+            )
+            continue
+        queued += added
     return queued
 
 
@@ -181,14 +199,16 @@ async def _queue_redraws(
     queued = 0
     for kind in PICTURE_KINDS:
         mine = [job for job in jobs if job.kind == kind]
-        if queued >= limit or not mine or mine[-1].status in _LEFT_ALONE:
+        if queued >= limit or not mine or _covers(mine[-1], key):
             continue
         # With no key kept, the check takes it for current and draws it again.
         if shown_key(mine, unrecorded="current") in (None, key):
             continue
         session.add(
             CapJobEvent(
-                alert_id=alert.id, kind=kind, payload={"alert_id": str(alert.id)}
+                alert_id=alert.id,
+                kind=kind,
+                payload={"alert_id": str(alert.id), "standing": key},
             )
         )
         queued += 1

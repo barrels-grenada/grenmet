@@ -401,9 +401,12 @@ async def process_due_jobs(
             result = await session.execute(
                 select(CapJobEvent)
                 .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                # A map waits for every other due job, of this warning or another.
+                # Every picture waits for every message, of this warning or
+                # another, and a map for every card too.
                 .order_by(
-                    CapJobEvent.kind == "publish.static_map", CapJobEvent.created_at
+                    CapJobEvent.kind.in_(PICTURE_KINDS),
+                    CapJobEvent.kind == "publish.static_map",
+                    CapJobEvent.created_at,
                 )
                 .limit(1)
                 .with_for_update(skip_locked=True)

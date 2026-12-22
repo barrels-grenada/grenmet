@@ -550,8 +550,9 @@ history). They do not cover:
   step stays committed: Alembic commits at every `autocommit_block` and its version
   table records what finished, and Payload records each applied migration. The
   previous release keeps serving until the deploy passes `migrations`.
-- **Idle transactions end, for new connections only.** The main async engine passes
-  `idle_in_transaction_session_timeout` to every connection it opens
+- **Idle transactions end, for new connections only.** The six async engines (main,
+  weather products, weather watch, eRegister, janitorial and transport) pass
+  `idle_in_transaction_session_timeout` to every connection they open
   (`DB_IDLE_IN_TRANSACTION_TIMEOUT`, default `300` seconds; `0` disables). Postgres
   sets it per connection when that connection opens, so a session left over from an
   older release never gets it. A request holds its transaction only while it runs.
@@ -559,8 +560,7 @@ history). They do not cover:
   and 3600 seconds). Those jobs are safe because they hold no transaction during
   their fetch. A connection idle in a transaction for five minutes is therefore
   almost certainly leaked. Watch for `terminating connection due to idle-in-transaction
-  timeout` in the logs. The separate weather, eRegister, janitorial and transport
-  engines do not set it. The limit can also be set on the application role in the
+  timeout` in the logs. The limit can also be set on the application role in the
   database instead.
 
 **Limit of the retry.** Three attempts with a 10-second lock wait and two 30-second

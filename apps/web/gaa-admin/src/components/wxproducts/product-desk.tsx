@@ -18,6 +18,7 @@ import {
   isComposedForecastField,
   isForecastKind,
   isMarineKind,
+  localDateTime,
   MARINE_FORECAST_AREA,
   PRODUCT_KINDS,
   parameterKey,
@@ -41,7 +42,7 @@ import {
 } from "@barrelsgd/ui/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@barrelsgd/ui/components/ui/tabs";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -253,8 +254,8 @@ function ProductEditor({
   issuedProducts,
   lastIssued,
 }: {
-  /** Loaded products, for proposing the next bulletin number. */
-  issuedProducts: readonly StoredProduct[];
+  /** The newest products, for proposing the next bulletin number; null until loaded. */
+  issuedProducts: readonly StoredProduct[] | null;
   lastIssued: StoredProduct | null;
   sourceEditionIds: string[];
   existingSystems: GuidanceSystem[];
@@ -323,25 +324,44 @@ function ProductEditor({
     )
   );
   const form = useForm({ defaultValues });
-  // Alerts are numbered per event; propose the next number on a new alert
-  // once the archive has loaded (the forecaster can change it).
+  // Alerts are numbered per event. A new alert is offered the next number at its
+  // issue time, or at the time the form opened (in Grenada) while that is empty.
+  // One opened from the archive, or published, keeps the number it has.
+  const issuedAt = useStore(form.store, (state) => state.values.issuedAt ?? "");
+  const [openedAt] = useState(() =>
+    new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 16)
+  );
   const proposedNumber =
-    isBulletin(kind) && !initial
-      ? proposeBulletinNumber(kind, start.issuedAt ?? "", issuedProducts, id)
+    isBulletin(kind) && issuedProducts && !initial && publishedRevision === null
+      ? proposeBulletinNumber(
+          kind,
+          Number.isFinite(localDateTime(issuedAt)) ? issuedAt : openedAt,
+          issuedProducts,
+          id
+        )
       : "";
-  // Only an empty or previously proposed number is replaced, so a typed one
-  // survives the archive loading.
-  const lastProposal = useRef("");
+  const lastOffer = useRef({ number: "", issuedAt: "" });
   useEffect(() => {
+    const last = lastOffer.current;
+    if (!proposedNumber) return;
+    // Saving offers nothing new, so a number the forecaster cleared stays empty.
+    if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
+    lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    if (!proposedNumber || (current && current !== lastProposal.current))
+    // Only an empty or previously offered number is replaced, never a typed one.
+    if (current && current !== last.number) return;
+    if (current === proposedNumber) return;
+    // Only an untouched new form takes the number as its starting point. In any
+    // other the rest of the form stays and the number is an unsaved change.
+    if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
+      form.setFieldValue("bulletinNumber", proposedNumber);
       return;
-    lastProposal.current = proposedNumber;
+    }
     const next = { ...form.state.values, bulletinNumber: proposedNumber };
     setDefaultValues(next);
     form.reset(next);
     setBaseline(JSON.stringify(next));
-  }, [proposedNumber, form]);
+  }, [baseline, form, issuedAt, proposedNumber, revision]);
   // A level other than green only appears on an older alert; show it there so
   // it can be changed, otherwise it stays fixed at Green and hidden.
   const [showLevel] = useState(
@@ -1301,6 +1321,9 @@ export function ProductDesk({
   const [kind, setKind] = useState(initialKind ?? kinds[0]);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
+  // The newest page, kept while older pages are browsed or a reload fails: the
+  // next alert number and "Start from last issued" must not change with those.
+  const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -1319,8 +1342,10 @@ export function ProductDesk({
     loadProductsAction(undefined, undefined, archivePage * 50)
       .then((result) => {
         if (!active) return;
-        if (result.ok) setProducts(result.products);
-        else {
+        if (result.ok) {
+          setProducts(result.products);
+          if (archivePage === 0) setNewest(result.products);
+        } else {
           setProducts([]);
           setLoadError(result.error);
         }
@@ -1431,11 +1456,11 @@ export function ProductDesk({
         ]}
         initial={selected}
         issueDate={grenadaDate()}
-        issuedProducts={products}
+        issuedProducts={newest}
         key={`${kind}-${editorKey}`}
         kind={kind}
         lastIssued={
-          products.find(
+          newest?.find(
             (product) => product.kind === kind && product.publishedRevision
           ) ?? null
         }

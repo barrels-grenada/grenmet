@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { AviationIssue } from "./AviationIssue.js";
 import type { TafForecast } from "./TafForecast.js";
 import type { TafMessageType } from "./TafMessageType.js";
 import type { TafStatus } from "./TafStatus.js";
@@ -28,6 +29,7 @@ export type TafPublic = {
   } | null;
   revision: number;
   text: string;
+  findings: AviationIssue[] | null;
   /**
    * Format: `uuid`
    */

@@ -465,6 +465,10 @@
         "reason": "needs an organisation with the gaa-admin entitlement and the gaa-admin.forecast-verification.read key; the sweep's role accounts hold neither (#4102)"
       },
       {
+        "path": "/api/v1/forecast-verification/org/tafs",
+        "reason": "needs an organisation with the gaa-admin entitlement and the gaa-admin.forecast-verification.read key; the sweep's role accounts hold neither (#4102)"
+      },
+      {
         "path": "/api/v1/aviationmet/org/briefings",
         "reason": "forecaster briefing records; needs an aviation organisation role the sweep accounts do not hold"
       },

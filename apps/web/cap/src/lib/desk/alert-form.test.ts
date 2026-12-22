@@ -95,6 +95,23 @@ describe("formFromAlert", () => {
   });
 });
 
+describe("a draft that has Advisory", () => {
+  it("opens with no product and asks for Outlook, Watch or Warning", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    const { form } = formFromAlert(alert, catalogue);
+    expect(form.product).toBeNull();
+    expect(blockingError(form, catalogue)).toBe(
+      "Choose the product: Outlook, Watch or Warning."
+    );
+  });
+});
+
 describe("blockingError and buildCreatePayload", () => {
   it("asks for the message, a category, a product and a colour in turn", () => {
     const form = emptyForm();

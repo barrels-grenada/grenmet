@@ -89,12 +89,8 @@ const MANAGED_PARAMETERS = new Set([
   SECTORS_PARAMETER,
   ...SOURCE_PARAMETERS,
 ]);
-const PRODUCTS: readonly GmsProduct[] = [
-  "Outlook",
-  "Watch",
-  "Warning",
-  "Advisory",
-];
+/** The offered products. A draft saved with a retired one opens with none chosen. */
+const PRODUCTS: readonly GmsProduct[] = ["Outlook", "Watch", "Warning"];
 
 /**
  * The status a new warning starts with. Staging is for rehearsal, so a new
@@ -313,7 +309,7 @@ export function blockingError(
     return "Select at least one CAP category.";
   }
   if (!form.product) {
-    return "Choose the product: Outlook, Watch, Warning or Small Craft Advisory.";
+    return "Choose the product: Outlook, Watch or Warning.";
   }
   if (needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;

@@ -166,7 +166,7 @@ Go into each environment and add the following secrets. Staging and production u
 | `EMAIL`                    | Let's Encrypt registration email      | Your real email address                                        |
 | `USERNAME`                 | Traefik dashboard login (SSH tunnel only) | e.g. `admin`                                               |
 | `HASHED_PASSWORD`          | Bcrypt hash of the dashboard password | See note below                                                 |
-| `ADMINER_BASIC_AUTH_USERS` | **Staging only.** Adminer login, separate from the dashboard's | `htpasswd -nbB <user> '<password>'` |
+| `ADMINER_BASIC_AUTH_USERS` | **Staging only.** Adminer login, separate from the dashboard's | bcrypt `htpasswd` line, built with the stdin form shown below |
 | `SENTRY_DSN_STAGING` (staging) or `SENTRY_DSN_PRODUCTION` (production) | Error tracking (optional); the single-DSN form `SENTRY_DSN` still works | From sentry.io, or leave empty string |
 
 The complete runtime and build-time inventory is in [docs/env.md](env.md).
@@ -179,7 +179,7 @@ those integrations.
 On Linux / macOS (or your staging server once set up):
 
 ```bash
-read -rsp 'Password: ' pw; echo   # typed, so it stays out of shell history
+IFS= read -rsp 'Password: ' pw; echo   # typed, so it stays out of shell history
 printf '%s' "$pw" | docker run --rm -i httpd:2.4 htpasswd -niB admin | cut -d: -f2; unset pw
 ```
 
@@ -191,7 +191,7 @@ hosts have no password, access is Cloudflare Access): store the whole `htpasswd`
 user included:
 
 ```bash
-read -rsp 'Password: ' pw; echo
+IFS= read -rsp 'Password: ' pw; echo
 printf '%s' "$pw" | docker run --rm -i httpd:2.4 htpasswd -niB reviewer; unset pw
 # reviewer:$2y$05$...
 ```
@@ -1012,9 +1012,8 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
 host redirects to the Cloudflare Access login by design, and
-the API host answers normally. Every Pages site has a staging host (a second
-Pages project behind the same Access gate), except Babydoll, which the table lists
-with none (owner decision of 18 Dec 2026, #4360, below). Re-run the loop at
+the API host answers normally. Every Pages site except Babydoll has a staging host (a second
+Pages project); the table says which are behind Cloudflare Access, and Babydoll's row lists none (owner decision of 18 Dec 2026, #4360, below). Re-run the loop at
 the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |

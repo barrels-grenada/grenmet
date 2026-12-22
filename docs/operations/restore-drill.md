@@ -67,7 +67,7 @@ RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.
 python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st, download
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
 the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
 `pg_restore --list` on the result (or the full drill command above). Delete the plaintext
 afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
@@ -304,8 +304,8 @@ fewer rows than today's.
 
 ## Schedule
 
-The drill runs on the 1st of each month at 05:30 UTC against the newest production
-backup set and the latest release, with no API check. GitHub can start it many hours late:
+The drill runs on the 1st and the 15th of each month at 05:30 UTC: the 1st against the newest production
+backup set and the latest release (no API check), the 15th against the oldest kept set (below). GitHub can start it many hours late:
 the runs of 1 and 15 December 2026 started 18 h 38 min and 19 h 57 min after their time.
 A scheduled run uses the drill script on `main`, so a fix counts once it is merged there. On the 15th at 05:30 UTC it
 restores the oldest kept production set instead. Two dates rather than two restores in

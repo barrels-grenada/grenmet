@@ -1354,7 +1354,7 @@ Where a setting lives:
 password of the least-privilege `FASTAPI_DB_USER` login (committed, `app_runtime`)
 that the API and worker use; `POSTGRES_USER` stays the migration and admin role.
 `EMAIL` is the Let's Encrypt contact and `USERNAME`/`HASHED_PASSWORD` the Traefik
-dashboard login (SSH tunnel only; `htpasswd -nbB`).
+dashboard login (SSH tunnel only; build the hash with the stdin form in `docs/deployment.md`, "Generating `HASHED_PASSWORD`").
 
 The committed files `staging.env` and `production.env` carry the non-secret
 settings. `TAG` and `WEB_TAG` are not in them: the workflow computes both

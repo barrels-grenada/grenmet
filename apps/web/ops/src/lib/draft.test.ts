@@ -10,6 +10,10 @@ function crafted(fields: unknown) {
 }
 
 describe("draftFor", () => {
+  it("never shows a reason it does not know", () => {
+    expect(draftFor(crafted({}), who)?.reason).toBe("");
+  });
+
   it("treats a cookie without string fields as no draft", () => {
     for (const fields of [undefined, null, "note", { note: 1 }]) {
       expect(draftFor(crafted(fields), who)).toBeNull();

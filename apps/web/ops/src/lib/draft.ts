@@ -1,3 +1,5 @@
+import { env } from "@/lib/env";
+
 /**
  * What a refused plain form post keeps: the typed fields and why it was
  * refused. It rides in short-lived httpOnly cookies on the form's own path (a
@@ -15,14 +17,38 @@ export interface Draft {
   reason: string;
 }
 
-export const DRAFT_COOKIES = [
-  "ops_draft0",
-  "ops_draft1",
-  "ops_draft2",
-] as const;
+/**
+ * Deployed, the names carry browser-enforced prefixes, so another barrels.gd
+ * host or a plain-http page cannot set them. Both need `Secure` on every write,
+ * including a clearing one. `__Host-` also needs `Path=/`, so only the path
+ * marker can have it.
+ */
+export const DRAFT_COOKIES_SECURE = env.NODE_ENV === "production";
+const CHUNK_PREFIX = DRAFT_COOKIES_SECURE ? "__Secure-" : "";
+export const DRAFT_COOKIES = [0, 1, 2].map(
+  (i) => `${CHUNK_PREFIX}ops_draft${i}`
+);
 export const DRAFT_MAX_AGE = 300;
 /** Which page holds a draft, on "/" so that sign-out can clear it. */
-export const DRAFT_PATH_COOKIE = "ops_draft_at";
+export const DRAFT_PATH_COOKIE = `${DRAFT_COOKIES_SECURE ? "__Host-" : ""}ops_draft_at`;
+/**
+ * The only sentences a kept reason may be. A cookie value is never shown as
+ * written: anything else is dropped, and the page says its own words.
+ */
+export const DRAFT_REASONS: readonly string[] = [
+  "This shift already has a handover. Open it, or withdraw it first.",
+  "That log is archived, or this shift already has a handover. Check the list.",
+  "This log is archived",
+  "The shift cannot end in the future",
+  "The shift must end after it starts",
+  "A handover covers at most 31 days",
+  "Keep the note to 2000 characters",
+  "Give the date and time",
+  "Not a real date",
+  "Your role does not allow this. Ask an administrator for access.",
+  "Organisation not found.",
+  "Your session ended. Sign in again.",
+];
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
 const CHUNK = 3500;
@@ -70,7 +96,10 @@ export function draftFor(
       value.about === about &&
       typeof value.reason === "string" &&
       isFields(value.fields)
-      ? value
+      ? {
+          ...value,
+          reason: DRAFT_REASONS.includes(value.reason) ? value.reason : "",
+        }
       : null;
   } catch {
     return null;

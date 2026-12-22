@@ -8,6 +8,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
+import { FLASH_COOKIE } from "@/lib/notice";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -24,6 +25,8 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
   "/api/health",
 ]);
 const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
+/** The page whose notice, with a kept draft behind it, must not come back. */
+const HANDOVER_LIST = /^\/[^/]+\/log\/handovers$/u;
 
 function isHandlerPath(pathname: string): boolean {
   return (
@@ -71,9 +74,30 @@ export function proxy(request: NextRequest) {
     }
     return response;
   };
-  const next = () =>
-    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  const next = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    spendFlash(request, response);
+    return withCsp(response);
+  };
   return route(request, next, withCsp);
+}
+
+/**
+ * A notice shows once: this request still carries the flash cookie, the next
+ * one will not. A raw header, because `response.cookies.set` would also hide
+ * the cookie from the page being rendered now.
+ */
+function spendFlash(request: NextRequest, response: NextResponse) {
+  const { pathname } = request.nextUrl;
+  if (!(HANDOVER_LIST.test(pathname) && request.cookies.has(FLASH_COOKIE))) {
+    return;
+  }
+  response.headers.append(
+    "set-cookie",
+    `${FLASH_COOKIE}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
+  );
 }
 
 function route(

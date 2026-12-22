@@ -4,7 +4,12 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
-import { DRAFT_MAX_AGE, DRAFT_PATH_COOKIE, draftCookies } from "@/lib/draft";
+import {
+  DRAFT_COOKIES_SECURE,
+  DRAFT_MAX_AGE,
+  DRAFT_PATH_COOKIE,
+  draftCookies,
+} from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
@@ -118,7 +123,7 @@ function keepDraft(
   const options = {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: isSecure(request),
+    secure: DRAFT_COOKIES_SECURE || isSecure(request),
   };
   const fields = Object.fromEntries(
     Object.entries((raw ?? {}) as Record<string, unknown>).filter(

@@ -1026,6 +1026,8 @@ fallback.
 
 ### Secret rotation schedule
 
+Step-by-step rotation for each class of secret, with checks and the way back: [Secret rotation runbook](operations/secret-rotation.md).
+
 Rotation is an **owner** step: only the owner holds the provider consoles and the
 GitHub environment secrets. Every row also rotates **at once** on a staff or
 contractor change with access to it, or on any suspected exposure (incident

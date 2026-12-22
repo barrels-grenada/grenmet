@@ -19,6 +19,8 @@ export async function GET(
   ).toString();
   return new Response(buildIcs(event, url, new Date()), {
     headers: {
+      // The link inside depends on the host asked for: never shared.
+      "Cache-Control": "private, no-store",
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `attachment; filename="${event.slug}.ics"`,
     },

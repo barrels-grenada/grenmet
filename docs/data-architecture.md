@@ -249,7 +249,7 @@ WIS 2.0 is the WMO's next-generation information system for global meteorologica
 | SURFACE → wis2box observation publisher | Verified on sandbox | Gate 2 production cutover |
 | Core observation data published to Global Cache | Gap — requires production cutover and global verification | Gate 2 |
 | WIS2Downloader operational feed | Confirmation required — no repository evidence | Gate 3 |
-| CAP alerts published to WIS2 | Built, off by default — the WIS2 publish job is queued only when both CAP WIS2 settings are set; not switched on until the order-of-hand-off limit is settled and the local wis2box is live | Gate 4 |
+| CAP alerts published to WIS2 | Built, off by default — the WIS2 publish job is queued only when both CAP WIS2 settings are set; not switched on until the local wis2box is live (the order of hand-off is settled, ADR-0056) | Gate 4 |
 
 Capability gates, ownership, evidence requirements, and the distinction between
 observation and CAP publishing are maintained in the

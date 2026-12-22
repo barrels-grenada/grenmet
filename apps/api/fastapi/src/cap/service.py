@@ -325,7 +325,9 @@ async def get_alert(
             CapAlert.msg_type.in_({CapMessageType.UPDATE, CapMessageType.CANCEL}),
             CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
         )
-        .order_by(CapAlert.sent.desc())
+        # Oldest first: a later message may name this one among several, and the
+        # desk follows the cycle one step at a time (#913).
+        .order_by(CapAlert.sent)
     )
     for identifier, msg_type in successors.all():
         if msg_type == CapMessageType.CANCEL:
@@ -701,7 +703,13 @@ async def duplicate_alert(
                 CapReferenceCreate(
                     sender=item.sender, identifier=item.identifier, sent=item.sent
                 )
-                for item in public.references
+                # An own Update names the earlier messages too: a copy names the
+                # direct one only, as publishing checks every name is in force.
+                for item in (
+                    public.references[:1]
+                    if original.import_source is None
+                    else public.references
+                )
             ],
             note=public.note,
             headline_prefix="Copy of ",
@@ -1165,11 +1173,18 @@ async def _publish(
     replaced = await _published_references_for_update(
         session=session, alert=alert, public=public
     )
+    # Every earlier message of the warning that may still be in force (#913).
+    earlier = await _earlier_messages(
+        session=session, alert=alert, direct=replaced, first_sequence=len(replaced)
+    )
     # CAP "sent" is the time the message went out, not when it was drafted. Set it
     # here, on publish, so the XML, the snapshot and the feeds all carry it.
     alert.sent = utc_now().replace(microsecond=0)
     session.add(alert)
     await session.flush()
+    if earlier:
+        # The first load of the references is held by the session: read them again.
+        session.expire(alert, ["cap_references"])
     public = await _to_public(session=session, alert=alert)
     emergency = emergency_reason is not None
     xml, mismatch = await gate_cap_xml(
@@ -1228,6 +1243,10 @@ async def _publish(
     )
     for predecessor in replaced:
         enqueue_picture_redraws(session=session, alert=predecessor)
+    if alert.msg_type == CapMessageType.CANCEL:
+        # An earlier message shown as replaced now reads cancelled: draw it again.
+        for message in earlier:
+            enqueue_picture_redraws(session=session, alert=message)
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1345,6 +1364,9 @@ async def cancel_alert(
             sent=alert.sent,
         )
     )
+    earlier = await _earlier_messages(
+        session=session, alert=cancellation, direct=[alert], first_sequence=1
+    )
     await session.flush()
     public_cancel = await _to_public(session=session, alert=cancellation)
     validation = validate_cap_alert(public_cancel)
@@ -1384,6 +1406,8 @@ async def cancel_alert(
         or cancellation.import_source is not None,
     )
     enqueue_picture_redraws(session=session, alert=alert)
+    for message in earlier:
+        enqueue_picture_redraws(session=session, alert=message)
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1433,6 +1457,103 @@ async def cancel_alert(
         public_xml_key(cancellation.identifier),
     )
     return await _to_public(session=session, alert=alert)
+
+
+# The most earlier messages one Update or Cancel names beyond the one it replaces.
+MAX_CHAIN_STEPS = 25
+
+
+async def _earlier_messages(
+    *,
+    session: AsyncSession,
+    alert: CapAlert,
+    direct: list[CapAlert],
+    first_sequence: int,
+) -> list[CapAlert]:
+    """The earlier messages of the same warning that may still be in force (#913).
+
+    CAP 1.2 lets a message name several earlier ones, and the Canadian profile asks an
+    Update or Cancel to name every active one, so a receiver that missed the message
+    in between still withdraws the first. The chain is read by the server from the
+    stored references, never from a payload. Each message found is added to ``alert``
+    as a reference after the direct ones, newest first. A failure here is logged and
+    the message goes out with its direct reference: a Cancel never waits for this.
+    """
+    if alert.msg_type not in {CapMessageType.UPDATE, CapMessageType.CANCEL}:
+        return []
+    try:
+        async with session.begin_nested():
+            found = await _walk_earlier(session=session, alert=alert, direct=direct)
+            for offset, message in enumerate(found):
+                session.add(
+                    CapReference(
+                        alert_id=alert.id,
+                        sequence=first_sequence + offset,
+                        sender=message.sender,
+                        identifier=message.identifier,
+                        sent=message.sent,
+                    )
+                )
+            await session.flush()
+    except Exception:
+        logger.exception(
+            "cap reference chain skipped: it could not be read",
+            extra={"identifier": alert.identifier},
+        )
+        return []
+    return found
+
+
+async def _walk_earlier(
+    *, session: AsyncSession, alert: CapAlert, direct: list[CapAlert]
+) -> list[CapAlert]:
+    now = utc_now()
+    seen = {alert.identifier, *(item.identifier for item in direct)}
+    found: list[CapAlert] = []
+    for start in direct:
+        current = start
+        for _step in range(MAX_CHAIN_STEPS):
+            if current.import_source is not None:
+                break
+            first = (
+                await session.execute(
+                    select(CapReference)
+                    .where(CapReference.alert_id == current.id)
+                    .order_by(CapReference.sequence)
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if first is None or first.identifier in seen:
+                break
+            seen.add(first.identifier)
+            target = (
+                await session.execute(
+                    select(CapAlert).where(CapAlert.identifier == first.identifier)
+                )
+            ).scalar_one_or_none()
+            if (
+                target is None
+                or target.sender != alert.sender
+                or target.status != alert.status
+                or target.scope != alert.scope
+                or target.import_source is not None
+                or target.msg_type not in {CapMessageType.ALERT, CapMessageType.UPDATE}
+            ):
+                break
+            current = target
+            if target.published_at is None:
+                continue
+            open_blocks = await session.scalar(
+                select(CapInfo.id)
+                .where(
+                    CapInfo.alert_id == target.id,
+                    sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
+                )
+                .limit(1)
+            )
+            if open_blocks is not None:
+                found.append(target)
+    return found
 
 
 async def _published_references_for_update(

@@ -26,9 +26,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import provider_health
 from src.cap.config import Wis2boxCapConfig, wis2box_cap_config
 from src.cap.models import (
+    CapAlert,
     CapJobEvent,
+    CapJobStatus,
     CapLifecycleState,
     CapMessageType,
+    CapReference,
     CapScope,
     CapSettings,
     CapSnapshot,
@@ -298,6 +301,23 @@ async def publish_wis2box_job(
         )
     if alert.lifecycle_state in _UNPUBLISHED:
         return _skipped("alert is not published")
+    # A later message of the warning names this one: once that message has been
+    # handed over (or is being), this one is dropped, also on a retry by hand (#913).
+    later = await session.scalar(
+        select(CapAlert.identifier)
+        .join(CapReference, CapReference.alert_id == CapAlert.id)
+        .join(CapJobEvent, CapJobEvent.alert_id == CapAlert.id)
+        .where(
+            CapReference.identifier == alert.identifier,
+            CapAlert.published_at.is_not(None),
+            CapAlert.id != alert.id,
+            CapJobEvent.kind == KIND,
+            CapJobEvent.status.in_((CapJobStatus.SUCCEEDED, CapJobStatus.RUNNING)),
+        )
+        .limit(1)
+    )
+    if later is not None:
+        return _skipped(f"a later message ({later}) of this warning was handed over")
     snapshot = (
         await session.get(CapSnapshot, job.snapshot_id) if job.snapshot_id else None
     )

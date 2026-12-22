@@ -231,7 +231,9 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
   // SoundCloud). Unoptimised images load straight from the CMS host: on
   // staging today, and in production once the site runs on Workers (its build
   // sets `images.unoptimized`, next.config.ts), so both CMS media hosts are
-  // listed (cms-images.ts).
+  // listed (cms-images.ts). The same build loads the stock picture for posts
+  // without one (editorial.ts) straight from Unsplash, so that host is listed
+  // too.
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE],
@@ -239,6 +241,7 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
       ...GA_IMG,
       "https://cms.staging.barrels.gd",
       "https://cms.barrels.gd",
+      "https://images.unsplash.com",
     ],
     frame: [
       "https://www.youtube-nocookie.com",

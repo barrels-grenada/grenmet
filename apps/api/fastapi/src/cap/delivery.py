@@ -9,9 +9,9 @@ name, never the provider's message, a URL or a recipient address.
 reset so a job that ran out of attempts runs again. It never queues a second
 job and never touches a queued, running, succeeded or skipped one.
 
-The two picture channels send nothing. They need the publish permission, can be
-retried after the warning is cancelled or has ended, and are labelled "out of
-date" while the stored picture shows an older state.
+The two picture channels send nothing. They can be retried after the warning is
+cancelled or has ended, and are labelled "out of date" while the stored picture
+shows an older state.
 """
 
 import re
@@ -186,19 +186,12 @@ async def retry_channel(
     channel: str,
 ) -> CapDeliveryChannelPublic:
     """Make the newest FAILED job of one channel due now. 409 for any other state."""
+    require_permission(current_user=current_user, permission_key="cap.delivery.retry")
     spec = next((c for c in JOB_CHANNELS if c[0] == channel), None)
-    picture = spec is not None and spec[2] in PICTURE_KINDS
-    if picture:
-        require_permission(
-            current_user=current_user, permission_key="cap.alert.publish"
-        )
-    else:
-        require_permission(
-            current_user=current_user, permission_key="cap.delivery.retry"
-        )
     if spec is None:
         raise CapDeliveryChannelNotFoundError()
     key, label, kind = spec
+    picture = kind in PICTURE_KINDS
     alert = (
         await session.execute(
             select(CapAlert).where(CapAlert.id == alert_id).with_for_update()

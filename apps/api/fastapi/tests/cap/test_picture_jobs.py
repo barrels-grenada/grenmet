@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.cap import delivery, images
+from src.cap import delivery, images, jobs
 from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
@@ -270,6 +270,23 @@ async def _ended_but_still_shown(db: AsyncSession) -> CapAlert:
     return row
 
 
+async def _sweep(db: AsyncSession, **limits: int) -> int:
+    """The check and the commit the job makes after it."""
+    queued = await pictures.queue_stale_pictures(session=db, **limits)
+    await db.commit()
+    return queued
+
+
+@pytest.mark.usefixtures("both")
+async def test_expiry_job_saves_the_redraws_it_queues(db_async: AsyncSession) -> None:
+    alert = await _ended_but_still_shown(db_async)
+
+    await jobs.expire_cap_alerts({})
+
+    for kind in _PICTURE_JOBS:
+        assert len(await _jobs(db_async, alert.id, kind)) == 2
+
+
 async def test_stale_pictures_are_queued_once_even_by_two_checks_at_once(
     db_async: AsyncSession, both: list[dict[str, Any]]
 ) -> None:
@@ -277,7 +294,7 @@ async def test_stale_pictures_are_queued_once_even_by_two_checks_at_once(
 
     async def check() -> int:
         async with async_session_factory() as session:
-            return await pictures.queue_stale_pictures(session=session)
+            return await _sweep(session)
 
     await asyncio.gather(check(), check())
     await check()
@@ -293,15 +310,15 @@ async def test_stale_check_is_bounded_and_leaves_failed_redraws(
     db_async: AsyncSession,
 ) -> None:
     alert = await _ended_but_still_shown(db_async)
-    assert await pictures.queue_stale_pictures(session=db_async, limit=1) == 1
+    assert await _sweep(db_async, limit=1) == 1
     (_, redraw) = await _jobs(db_async, alert.id, "publish.social_image")
     redraw.status = CapJobStatus.FAILED
     await db_async.commit()
-    await pictures.queue_stale_pictures(session=db_async)
+    await _sweep(db_async)
     assert len(await _jobs(db_async, alert.id, "publish.social_image")) == 2
 
 
-async def test_publisher_retries_a_failed_redraw_of_a_cancelled_warning(
+async def test_failed_redraw_of_a_cancelled_warning_can_be_retried(
     db_async: AsyncSession, both: list[dict[str, Any]]
 ) -> None:
     alert, user = await _published(db_async)
@@ -336,8 +353,8 @@ async def test_publisher_retries_a_failed_redraw_of_a_cancelled_warning(
         )
 
     with pytest.raises(AppException):
-        await retry(await user_with("cap.delivery.retry"))
-    await retry(await user_with("cap.alert.publish"))
+        await retry(await user_with("cap.alert.publish"))
+    await retry(await user_with("cap.delivery.retry"))
     await db_async.refresh(redraw)
     assert (await _run(db_async, redraw)).status == CapJobStatus.SUCCEEDED
     assert both[-1]["standing"] == "cancelled"
@@ -469,9 +486,9 @@ async def test_pictures_are_redrawn_when_one_part_ends(
     first.expires = utc_now() - timedelta(minutes=1)
     await db_async.commit()
 
-    assert await pictures.queue_stale_pictures(session=db_async) == 2
+    assert await _sweep(db_async) == 2
     await _draw_all(db_async, alert.id)
-    assert await pictures.queue_stale_pictures(session=db_async) == 0
+    assert await _sweep(db_async) == 0
     assert [c["standing"] for c in both] == ["current"] * 4
     newest = (await _jobs(db_async, alert.id, "publish.social_image"))[-1]
     assert newest.result is not None

@@ -150,5 +150,4 @@ async def queue_stale_pictures(
                 )
             )
             queued += 1
-    await session.commit()
     return queued

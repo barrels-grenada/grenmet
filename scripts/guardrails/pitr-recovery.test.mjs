@@ -1239,6 +1239,18 @@ test("fetch: the runbook and the drill restore only through the folder check", (
   }
 });
 
+const RESTORE_SETTINGS =
+  /^restore_command = .*\nrecovery_target_time = .*\nrecovery_target_timeline = current\nrecovery_target_action = promote\nEOF/mu;
+
+test("restore: the runbook and the drill stay on the timeline of the base backup", () => {
+  for (const path of [
+    "docs/operations/pitr.md",
+    "infra/postgres/pitr/pitr-drill.sh",
+  ]) {
+    assert.match(readFileSync(repoFile(path), "utf8"), RESTORE_SETTINGS, path);
+  }
+});
+
 test("health: exits non-zero while refused pushes are on record, without quoting the record", (t) => {
   const last = "2026-12-21T10:00:00Z anything a file can hold";
   const result = health(

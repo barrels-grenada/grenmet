@@ -103,11 +103,12 @@ docker build -t grenmet-pitr-postgres:local infra/postgres/pitr
 infra/postgres/pitr/pitr-drill.sh
 ```
 
-[`pitr-drill.sh`](../../infra/postgres/pitr/pitr-drill.sh) takes about a minute and a
-half once the image is built. It starts the real overlay with a throwaway S3 store and PGP key, takes a base
+[`pitr-drill.sh`](../../infra/postgres/pitr/pitr-drill.sh) takes one to two minutes
+once the image is built. It starts the real overlay with a throwaway S3 store and PGP key, takes a base
 backup, writes one row before and one after a chosen time, takes a newer base backup,
 then restores to that time with a read-only key. It fails unless only the first row is
-there. The base backups come from the [weekly script](#weekly-base-backup); the drill also
+there. It puts another timeline into the archive and restores twice more: a restore must ignore
+that timeline, and must follow it once `recovery_target_timeline` is left out. The base backups come from the [weekly script](#weekly-base-backup); the drill also
 makes one fail, runs one while nothing is archived, damages data pages and takes one by hand,
 and expects the health check to report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
 refused write only when the stored copy is that same segment, adds a file to a base backup's
@@ -362,7 +363,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
 | `push` | The same check first. If the journal says that the name was already taken, go on as in the last sentence of `unknown`. Otherwise look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
 | `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
-| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then run it again. If a line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
+| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then run it again. If the only line says that `metadata.json` or `files_metadata.json` `is newer than the finish marker`, run it again too. If any other line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
@@ -481,6 +482,7 @@ docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/
     cat >> "$D/postgresql.auto.conf" <<EOF
 restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
+recovery_target_timeline = current
 recovery_target_action = promote
 EOF' "$T" "$BASE" "$LISTED"
 # Must print exactly one line, the restore_command above. Anything else: stop, do not start it.
@@ -494,6 +496,9 @@ docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "
 things. The base backup is newer than the target: choose an older one. Or the archive ends
 before the target: choose an earlier time, or wait for the next segment (at most 5
 minutes). Restore again into a new volume.
+
+`recovery_target_timeline = current` keeps the restore on the timeline of its base backup, also
+when the archive holds another one. PostgreSQL's own default is the newest timeline that it finds.
 
 With `LISTED=unknown` the backup is compared only with its own record. Then compare by hand
 the finish time that the script prints: it must be that of a run in the server's journal (by the
@@ -519,7 +524,8 @@ Repeat from the oldest kept base backup, with a target just after it, once a mon
 
 A real production recovery follows the same fetch, then stops the app containers,
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
-runs readiness checks and reopens only after the smoke checks.
+runs readiness checks and reopens only after the smoke checks. The database is then on a new
+timeline: take a new base backup at once, before you rely on an older one.
 
 ### When the folder check stops
 
@@ -539,10 +545,13 @@ way.
 2. Keep the output, tell the owner, and replace the bucket's token.
 3. Restore from the next older base backup that is `good` on the server's list. It reaches the
    same time and only replays more WAL.
-4. If no older one passes either, look at one whose lines all say `is not in the backup's record`.
-   With the token replaced, the owner lifts the bucket's lock rule, deletes only the files that
-   those lines name (one with an unusual name by the time in its line), puts the rule back and [tests it](#restore-to-a-timestamp-staging-test-procedure)
-   (pass criterion 5). Then run the check again. No other line can be repaired: restore from the
+4. If no older one passes either, the owner can try to repair one. With the token replaced, lift
+   the bucket's lock rule and open this backup's own folder, `basebackups_005/<backup>/`, in the
+   Cloudflare dashboard. Delete only files there that were stored after
+   `basebackups_005/<backup>_backup_stop_sentinel.json`, whatever the lines above name or cannot
+   read. Never delete an older file, or one in another folder. Put the rule back,
+   [test it](#restore-to-a-timestamp-staging-test-procedure) (pass criterion 5) and run the check
+   again. If it still stops, this backup cannot be repaired: restore from the
    [nightly dumps](restore-drill.md).
 5. Afterwards raise `PITR_WALG_GENERATION` and take a new base backup.
 

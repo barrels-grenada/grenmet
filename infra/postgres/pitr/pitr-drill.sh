@@ -273,9 +273,12 @@ base=$(sort -k2 <<<"$backups" | awk -v t="$target_utc" '$2 < t {b=$1} END {print
 # Its time on the server's own list, which the folder check compares with.
 listed=$(docker exec "$db" cat /var/lib/postgresql/pitr-base-backups | awk -v b="$base" '$2 == b && $3 == "good" {print $1}')
 [[ -n "$listed" ]] || die "$base is not good on the server's list"
-docker volume create "$id-restore" >/dev/null
-restore_started=$(date +%s.%N)
-docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
+restore() { # restore <target time> [the setting to leave out]: into a new $id-restore
+  docker rm -f "$id-restore" >/dev/null 2>&1 || true
+  docker volume rm "$id-restore" >/dev/null 2>&1 || true
+  docker volume create "$id-restore" >/dev/null
+  restore_started=$(date +%s.%N)
+  docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
   set -e
   D=/var/lib/postgresql/18/docker; mkdir -p "${D%/*}"
   sh /opt/grenmet/pitr/pitr-fetch.sh "$D" "$1" "$2"
@@ -283,32 +286,68 @@ docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/post
   cat >> "$D/postgresql.auto.conf" <<EOF
 restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
+recovery_target_timeline = current
 recovery_target_action = promote
-EOF' "$target" "$base" "$listed" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "pitr-fetch.sh"; }
-fetched=$(date +%s.%N)
-# The runbook's check before starting a restored database: a backup can carry settings that
-# run commands. Only our own restore_command may be there.
-commands=$(docker run --rm --name "$id-fetch" -v "$id-restore:/var/lib/postgresql" "$image" sh -c '
-  cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
-[[ "$commands" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
-docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
+EOF
+  [ -z "$3" ] || sed -i "/^$3 = /d" "$D/postgresql.auto.conf"' "$1" "$base" "$listed" "${2:-}" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "pitr-fetch.sh"; }
+  fetched=$(date +%s.%N)
+  # The runbook's check before starting a restored database: a backup can carry settings that
+  # run commands. Only our own restore_command may be there.
+  local commands end=$((SECONDS + 90))
+  commands=$(docker run --rm --name "$id-fetch" -v "$id-restore:/var/lib/postgresql" "$image" sh -c '
+    cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
+  [[ "$commands" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
+  docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
+  until promoted 2>/dev/null; do
+    # PostgreSQL stops itself when the archive ends before the target time.
+    [[ "$(docker inspect -f '{{.State.Running}}' "$id-restore")" == true ]] || die "the restored database stopped before the target time"
+    ((SECONDS < end)) || die "timed out after 90s waiting for recovery"
+    sleep 0.5
+  done
+  ready=$(date +%s.%N)
+}
 rsql() { docker exec "$id-restore" psql -v ON_ERROR_STOP=1 -U drill -d drill -qAtc "$1"; }
 promoted() { [[ "$(rsql 'select pg_is_in_recovery()')" == f ]]; }
-end=$((SECONDS + 90))
-until promoted 2>/dev/null; do
-  # PostgreSQL stops itself when the archive ends before the target time.
-  [[ "$(docker inspect -f '{{.State.Running}}' "$id-restore")" == true ]] || die "the restored database stopped before the target time"
-  ((SECONDS < end)) || die "timed out after 90s waiting for recovery"
-  sleep 0.5
-done
-ready=$(date +%s.%N)
+restored_rows() { rsql "select string_agg(note, ',' order by t) from pitr_marker"; }
+restore "$target"
+first_restore=("$restore_started" "$fetched" "$ready")
 docker logs "$id-restore" 2>&1 | grep -E 'recovery stopping|archive recovery complete' || die "no recovery stop in the log"
 
-[[ "$(rsql "select string_agg(note, ',' order by t) from pitr_marker")" == before ]] || die "expected only the row written before the target, got: $(rsql 'select string_agg(note, $$,$$) from pitr_marker')"
+[[ "$(restored_rows)" == before ]] || die "expected only the row written before the target, got: $(restored_rows)"
 [[ "$(sql "select string_agg(note, ',' order by t) from pitr_marker")" == before,after ]] || die "the source database changed"
 [[ "$(rsql 'select count(*) from pgbench_accounts')" == "$((scale * 100000))" ]] || die "restored row count"
 [[ "$(rsql 'show archive_mode')" == off ]] || die "the restored copy must not archive"
 ok "the row before the target is there, the row after it is not, all $((scale * 100000)) data rows are back"
+
+step "The archive holds another timeline"
+# The restored copy is on timeline 2. Put a row there, and its history and WAL into the archive.
+# A restore to a later time must bring back the rows of the server that made the backup.
+rsql "insert into pitr_marker(note) values ('other timeline')"
+sleep 1
+later=$(sql "select clock_timestamp()")
+sleep 1
+rsql "insert into pitr_marker(note) values ('too late')"
+sql "insert into pitr_marker(note) values ('too late')"
+other_wal=$(rsql "select pg_walfile_name(pg_switch_wal())")
+last_wal=$(sql "select pg_walfile_name(pg_switch_wal())")
+wait_for 60 "WAL segment $last_wal to be archived" archived
+others=$(docker exec "$id-restore" sh -c 'cd "$PGDATA/pg_wal" && LC_ALL=C ls' |
+  awk -v last="$other_wal" '$0 == "00000002.history" || (length($0) == 24 && /^00000002/ && ($0 "") <= (last ""))')
+[[ "$others" == 00000002.history*"$other_wal" ]] || die "expected a history file and WAL of timeline 2, found: $others"
+for name in $others; do
+  docker exec "$id-restore" sh -c 'cat "$PGDATA/pg_wal/$1"' sh "$name" |
+    docker exec -i -u postgres "$db" sh -c 'cat >"/tmp/$1" && sh /opt/grenmet/pitr/walg-archive.sh "/tmp/$1" && rm "/tmp/$1"' sh "$name" >"$work/put.log" 2>&1 ||
+    { tail -5 "$work/put.log" >&2; die "archiving $name"; }
+done
+restore "$later"
+[[ "$(restored_rows)" == before,after ]] || die "expected the rows of the source, got: $(restored_rows)"
+# The same restore without the setting must go wrong, or the line above proves nothing.
+restore "$later" recovery_target_timeline
+[[ "$(restored_rows)" == "before,other timeline" ]] || die "expected the rows of the other timeline without recovery_target_timeline, got: $(restored_rows)"
+for name in $others; do
+  docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "wal_005/$name.zst" >"$work/put.log" 2>&1 || die "st rm $name"
+done
+ok "a restore stays on the timeline of its base backup; without recovery_target_timeline it does not"
 
 step "A base backup whose folder changed is not restored"
 put() { # put <file in the backup's folder>: stores a small archive there
@@ -363,5 +402,5 @@ wait_for 60 "WAL segment $last_wal to be archived" archived
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"
 ok "the health check finds the gap; a new generation and a base backup close it"
 
-awk -v a="$restore_started" -v b="$fetched" -v c="$ready" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {
+awk -v a="${first_restore[0]}" -v b="${first_restore[1]}" -v c="${first_restore[2]}" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {
   printf "\nPITR drill passed. LOCAL restore time: %.1fs (fetch %.1fs, start and replay %.1fs) for a %s database.\nThis is not the staging recovery time.\n", c-a, b-a, c-b, s}'

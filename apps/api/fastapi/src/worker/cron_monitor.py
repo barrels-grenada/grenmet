@@ -21,6 +21,7 @@ from typing import Any
 import sentry_sdk
 from sentry_sdk.crons import MonitorStatus, capture_checkin
 
+from src.exceptions import MissingDatabaseError
 from src.worker.config import worker_settings
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,6 @@ logger = logging.getLogger(__name__)
 # new scheduled job cannot ship without a check-in.
 MONITORED: dict[str, dict[str, Any]] = {}
 _warned_databases: set[tuple[str, str]] = set()
-
-
-class MissingDatabaseError(RuntimeError):
-    """A deployed job cannot run without its database setting."""
 
 
 async def missing_database(

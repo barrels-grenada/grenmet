@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.worker import cron_monitor
+from src.exceptions import MissingDatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +30,6 @@ MAX_ROWS = 50
 
 Step = Callable[[], Awaitable[int]]
 Sweep = Callable[[AsyncSession, datetime | None], Awaitable[int]]
-
-
-async def missing_database(setting: str) -> None:
-    await cron_monitor.missing_database("run_gms_notification_sweeps", setting)
 
 
 def utc_moment(now: datetime | None) -> datetime:
@@ -86,12 +82,12 @@ async def run(
     module never blocks another. Report missing configuration after the loop.
     Other module and step errors remain isolated and logged."""
     total = 0
-    missing: cron_monitor.MissingDatabaseError | None = None
+    missing: MissingDatabaseError | None = None
     for sweep in sweeps:
         module = getattr(sweep, "__module__", "")
         try:
             total += await sweep(session, now)
-        except cron_monitor.MissingDatabaseError as exc:
+        except MissingDatabaseError as exc:
             missing = exc
         except Exception:
             logger.exception("GMS notification sweep failed", extra={"sweep": module})

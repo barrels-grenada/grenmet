@@ -18,6 +18,7 @@ from src.eregister.gate import SOURCE_MANUAL, official_source
 from src.eregister.models import ERegisterSend
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
+from src.worker import cron_monitor
 
 OBSERVATION_GRACE = timedelta(minutes=15)
 LOOKBACK = timedelta(hours=24)
@@ -235,7 +236,9 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
     )
     register = register_database.create_session()
     if register is None:
-        await gms_sweeps.missing_database("EREGISTER_DATABASE_URL")
+        await cron_monitor.missing_database(
+            "run_gms_notification_sweeps", "EREGISTER_DATABASE_URL"
+        )
         return total
     async with register:
         total += await gms_sweeps.run_steps(

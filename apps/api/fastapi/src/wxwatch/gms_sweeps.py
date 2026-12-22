@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications import gms, gms_sweeps
+from src.worker import cron_monitor
 
 NHC_LOOKBACK = timedelta(hours=1)
 
@@ -66,7 +67,9 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
 
     archive = archive_database.create_session()
     if archive is None:
-        await gms_sweeps.missing_database("WXWATCH_DATABASE_URL")
+        await cron_monitor.missing_database(
+            "run_gms_notification_sweeps", "WXWATCH_DATABASE_URL"
+        )
         return 0
     async with archive:
         return await gms_sweeps.run_steps(

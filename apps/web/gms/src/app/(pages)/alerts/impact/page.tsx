@@ -32,6 +32,7 @@ export default function ImpactWarningsPage() {
         />
         <div className="mt-4">
           <InfoTable
+            caption="The four colours of alerts and warnings"
             headers={["Colour", "What it asks of you"]}
             rows={[
               ["Green", "No protective action needed now"],

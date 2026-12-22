@@ -30,7 +30,7 @@ export default function GlossaryPage() {
             ["Warning", "A hazardous event is expected or occurring; act now"],
             [
               "Advisory",
-              "A green GMS alert about conditions to keep in mind, below warning level",
+              "A green GMS alert about conditions to keep in mind, below warning level. In a tsunami message it is more serious: stay out of the water and off beaches",
             ],
             [
               "CAP",

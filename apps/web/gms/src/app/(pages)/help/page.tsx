@@ -20,6 +20,7 @@ export default function HelpPage() {
       />
       <PageSection heading="Warning colours">
         <InfoTable
+          caption="The four colours of alerts and warnings"
           headers={["Colour", "What it asks of you"]}
           rows={[
             ["Green", "No protective action needed now"],

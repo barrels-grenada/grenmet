@@ -30,7 +30,7 @@ export default function BeachesPage() {
       <PageSection heading="Before you swim">
         <Checklist
           items={[
-            "Check for marine and high-surf warnings first.",
+            "Check for marine and high-surf alerts and warnings first.",
             "Swim where others are swimming, and never alone.",
             "If you are caught in a rip current, swim parallel to the shore, then back in.",
             "Keep children within arm's reach, even in calm water.",

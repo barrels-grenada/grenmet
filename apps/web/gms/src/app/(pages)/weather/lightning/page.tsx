@@ -18,10 +18,10 @@ export default function LightningPage() {
         title="Lightning"
       />
       <PlaceholderNotice product="The lightning map" />
-      <PageSection heading="Reading the map">
+      <PageSection heading="How close is dangerous">
         <Prose
           paragraphs={[
-            "Each mark is a detected lightning flash; brighter marks are more recent. Lightning within about 15 km means the storm is close enough to be dangerous.",
+            "Lightning within about 15 km means the storm is close enough to be dangerous.",
             "Satellite lightning mappers see flashes over the ocean as well as land, so storms can be tracked long before they reach us.",
           ]}
         />

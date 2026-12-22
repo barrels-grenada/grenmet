@@ -20,6 +20,7 @@ export default function HistoryPage() {
       <PlaceholderNotice product="The dated milestones" />
       <PageSection heading="Milestones">
         <InfoTable
+          caption="Milestones in outline"
           headers={["Period", "Development"]}
           rows={[
             [
@@ -44,7 +45,17 @@ export default function HistoryPage() {
             ],
             [
               "October 2026",
-              "Grenada becomes the 194th Member of the World Meteorological Organization",
+              <>
+                Grenada becomes the 194th Member of the World Meteorological
+                Organization (
+                <a
+                  className="text-gm-blue-ink underline"
+                  href="https://wmo.int/media/news/wmo-welcomes-grenada-194th-member"
+                >
+                  WMO announcement
+                </a>
+                )
+              </>,
             ],
           ]}
         />

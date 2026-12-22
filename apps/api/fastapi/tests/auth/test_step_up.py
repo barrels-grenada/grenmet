@@ -569,6 +569,10 @@ ROLE_WRITES = [
 ]
 
 
+# The account update and delete routes, called directly with any session (#2274 step 6).
+USER_WRITES = [r for r in ROUTES if r[1].startswith("/api/v1/auth/users/")]
+
+
 @pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
 async def test_gms_portal_session_needs_step_up_for_role_writes(
     async_client, db_async: AsyncSession, method: str, path: str, body: object
@@ -579,6 +583,19 @@ async def test_gms_portal_session_needs_step_up_for_role_writes(
         method, path, json=body, headers=admin.headers
     )
     assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+async def test_no_gated_route_exempts_the_gms_portal_session(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    """Every gated route refuses a portal session with no fresh step-up (#2274 step 6):
+    some take the portal's own step-up, the rest the admin console's only."""
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    response = await async_client.request(
+        method, path, json=body, headers=admin.headers
+    )
+    assert response.status_code == 403, response.text
 
 
 async def test_gms_portal_session_keeps_role_writes_after_step_up(
@@ -636,7 +653,7 @@ async def _session_headers(
 
 
 @pytest.mark.parametrize("kind", ["bookings", "events", "hr", "sid-less", "gaa-admin"])
-@pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES)
+@pytest.mark.parametrize(("method", "path", "body"), ROLE_WRITES + USER_WRITES)
 async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
     async_client,
     db_async: AsyncSession,
@@ -975,7 +992,7 @@ async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
     async_client, db_async: AsyncSession
 ) -> None:
     """The legacy routes now write through the audited admin service (#2580, #2699).
-    A console-role write is still refused first, on the portal's exempt session and on
+    A console-role write is still refused first, on the portal's session and on
     a console session with no recent step-up, and a refused write changes nothing and
     leaves no audit entry."""
     console = await _console_role(db_async)

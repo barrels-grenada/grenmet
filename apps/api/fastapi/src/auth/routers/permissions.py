@@ -4,8 +4,8 @@ Reads need the global key ``auth.permissions.read`` (a superuser holds it; #3424
 Creating a permission defines a key that roles can
 carry, so it is a role definition write (ADR-0070 section 3): it needs the global key
 ``auth.permissions.create`` (a superuser holds it) and the admin console's recent
-step-up (#3424 B3). No other client creates permissions, so the GMS portal exemption of
-``/auth/roles`` does not apply.
+step-up (#3424 B3). No other client creates permissions, so a GMS portal session is
+refused here even with its own step-up, unlike on ``/auth/roles``.
 """
 
 import uuid

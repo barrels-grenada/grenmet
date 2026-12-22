@@ -157,8 +157,8 @@ where step-up applies.
   approval (each approver steps up separately); the grant writes in the access rule
   below; and, added 2 Dec 2026 (#2368), permission create (`POST /auth/permissions`),
   which defines a key roles can carry and so is a role definition write. It uses the
-  full admin console gate (`StepUpAdminUser`); the GMS portal exemption of `/auth/roles`
-  does not apply because no other client creates permissions.
+  full admin console gate (`StepUpAdminUser`); a GMS portal session is refused there even
+  with its own step-up, because no other client creates permissions.
 
 #### The access rule (owner decision, 2 Dec 2026, #2331 and #2368)
 
@@ -171,7 +171,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | --- | --- |
 | `PUT /organisations/{id}/apps/{key}` | An app entitlement decides which apps the organisation's people can use (owner: yes). |
 | `POST /auth/access-reviews/{id}` with `decision` REVOKE | Revoking removes a role assignment, which decides who has access. RETAIN stays ungated. No session is exempt: the GMS portal screen moved to the admin console (#2274). |
-| `PUT /hr/setup/product-access/{kind}` | Sets which GMS grades may open an authored product. The GMS portal's own session is exempt until step 6 (#2274). |
+| `PUT /hr/setup/product-access/{kind}` | Sets which GMS grades may open an authored product. The GMS portal's own session needs its own step-up too (#4203). |
 | `PATCH /organisations/{id}` that sends `status` | Suspending or reactivating decides who can sign in to the organisation. A name, slug or kind edit stays ungated. |
 | `POST /organisations/{id}/verify` and `/unverify` | Verification gives an organiser publishing rights and tells its owners. |
 | `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
@@ -180,7 +180,8 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /printix/admin/events` that sends an `organisation_id` (not null) | Creating an event for an organisation gives its organisers the event, the same grant as the route below. Creation without an organisation stays ungated. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /printix/admin/events/{id}/organisation` | It assigns which organisation's people operate an event. Event-day operations do not need it, so a code prompt costs nothing then. |
-| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). The GMS portal's own session keeps its temporary exemption only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send); password, email, username and `is_superuser` need a real step-up, and `DELETE` always does (#2274 removes the rest). |
+| `POST /auth/onboarding/{user_id}/admin-activate`, `POST .../activation` | Vouching for a person and issuing their activation link change who can sign in. The step-up may sit on the console or the GMS portal session (`PortalStepUpAdmin`, #3424). |
+| `PATCH`, `DELETE /auth/users/{id}` | A superuser's change to anything but names and titles (activation, email, `cms_access`, privilege fields, demotion) and a superuser's delete change who can sign in. Delegated `user.manage` holders are never asked (`require_step_up_on_console`). A GMS portal session steps up with its own code for a `PATCH` that sends nothing but `is_active`, `cms_access` and names (what its screens send, #4203); password, email, username and `is_superuser`, and every `DELETE`, need the console's step-up. |
 
 Left ungated, with the reason:
 
@@ -199,10 +200,6 @@ Left ungated, with the reason:
   event-day operations with no console screen, bounded to one event; a pairing is revoked
   in an emergency, when a code prompt must not slow the response. Revisit if a console
   screen is added.
-- `POST /auth/onboarding/{user_id}/admin-activate` (changes who can sign in): its only
-  caller is the GMS portal's own session, which cannot step up. It follows the same
-  temporary exemption as role writes and is gated when the GMS portal exemption ends
-  (step 6, #2274).
 - Sending a verification email again (`resend-verification`): it sends mail only.
 
 ### 4. Second approver

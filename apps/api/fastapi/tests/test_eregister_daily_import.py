@@ -260,12 +260,16 @@ def test_a_stored_entry_that_is_not_an_object_is_left_alone_and_listed(
     assert plan.reason == "its stored entry cannot be read"
 
 
-@pytest.mark.parametrize("cell", ["1e5000", "-1e5000", "1e6"])
+@pytest.mark.parametrize(
+    "cell", ["1e5000", "-1e5000", "1e6", "1e999999999999", "sNaN", "9" * 5000]
+)
 def test_a_number_too_long_to_handle_is_listed_as_unreadable(cell: str) -> None:
     gust = row("", strongest_gust_kt=cell, gust_time_local="2026-10-05 14:00")
     assert codes(gust) == {"wind_gust": "unreadable_cell"}
     assert codes(row(highest_temp_c=cell)) == {"s3_max_temp": "unreadable_cell"}
-    assert codes(row(rainfall_24h_mm=cell))["s3_rainfall_24h"] == "unreadable_cell"
+    rain = row(rainfall_24h_mm=cell)
+    assert codes(rain)["s3_rainfall_24h"] == "unreadable_cell"
+    assert len(rain.issues[0].message) < 100
 
 
 def test_the_gust_is_coded_in_the_entrys_wind_unit() -> None:
@@ -306,6 +310,16 @@ def test_a_gust_below_the_mean_wind_is_listed_as_a_warning() -> None:
     assert plan.action == "update"
     assert len(plan.warnings) == 1
     assert "below the mean wind" in plan.warnings[0]
+
+
+@pytest.mark.parametrize("stored", ["²", "\N{ARABIC-INDIC DIGIT ONE}5", "9" * 5000])
+def test_a_stored_wind_that_is_not_a_coded_group_does_not_stop_the_import(
+    stored: str,
+) -> None:
+    report = row("", strongest_gust_kt="28", gust_time_local="2026-10-05 14:00")
+    at = next(iter(report.gusts))
+    (plan,) = daily_import.plan_merge([report], {at: live(wind_speed=stored)})
+    assert (plan.action, plan.warnings) == ("update", [])
 
 
 def test_a_gust_already_in_the_910_group_is_not_sent_twice() -> None:

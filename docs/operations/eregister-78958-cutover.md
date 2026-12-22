@@ -31,9 +31,10 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 
 ### 1.1 Rehearsal and build
 
-- [ ] Dress rehearsal on staging by Wednesday 30 December: one observer enters, accepts
-      and publishes a day of test hours and checks each step in section 5. Use the
-      staging WIS2 sink, never production.
+- [ ] Dress rehearsal on staging by Wednesday 30 December, with sending off: a full UTC day
+      of test hours is entered and approved, and daily checks 1 to 3 and 5 of the runbook
+      are done on it. Staging has no wis2box storage and no recipients, on purpose, so this
+      proves recording and the refusals only. Never rehearse on production.
 - [ ] Production runs a build that includes everything in section 5 (the routes below
       are the ones on `dev` today; check `docs/api/routes.md`).
 - [ ] The register database exists in production with its own Alembic head applied
@@ -50,8 +51,8 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 With sending off, approving an hour attempts no send, so these can wait until sending goes
 on (18 January at the earliest). They must all be done before that.
 
-- [ ] These five settings, and no other `WIS2BOX_` setting, are set for production
-      (`docs/env.md`), and a test file reaches wis2box:
+- [ ] These five settings are set for production (`docs/env.md`), and a test file reaches
+      wis2box. No other `WIS2BOX_` setting needs a value:
       - variables `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET` and
         `WIS2BOX_TOPIC_HIERARCHY`;
       - secrets `WIS2BOX_S3_ACCESS_KEY_ID` and `WIS2BOX_S3_SECRET_ACCESS_KEY`.
@@ -59,8 +60,8 @@ on (18 January at the earliest). They must all be done before that.
       The station settings keep their defaults (`WIS2BOX_WIGOS_ID` is `0-20000-0-78958`).
       The wis2box that receives production files must be up: the weather stack move is
       tracked in #4083 (open).
-- [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset. It is not for observations: with the five
-      settings above in place, it alone would start sending CAP warnings to wis2box.
+- [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset. It is not for observations: it is the
+      switch for handing CAP warnings to wis2box, which uses the same storage settings.
 - [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
       `EREGISTER_SEND_REQUIRE_ACCEPTED` stays `true`.
 - [ ] The worker is running `send_wis2_publications` (every 30 s), and the
@@ -149,7 +150,8 @@ Sunday 3 January in Grenada.
    difference as a line with hour, element, both values and the reason.
 6. The automatic checks run without the observer: the AWC cross-check against the
    TGPY METAR (`GET /eregister/awc-crosscheck`, worker `crosscheck_awc_metars` at :07
-   and :37) and the QC flags (`GET /eregister/org/qc-flags`). Both are advisory.
+   and :37) and the QC flags (`GET /eregister/org/qc-flags`). Both are advisory; reading
+   the cross-check is optional, not a daily check.
 7. Weekly (Mon 11 and Mon 18 January) the lead reads
    `GET /eregister/org/qms-metrics` (archive completeness only: SYNOP on time reads 0%
    while sending is off) and `GET /eregister/org/missing-hours`.

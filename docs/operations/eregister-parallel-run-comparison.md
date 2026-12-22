@@ -6,9 +6,9 @@
 **Issue:** #4227 (plan: `eregister-78958-cutover.md`, section 3 step 5)
 
 Each hour of station 78958 is recorded twice during the run: the old way (the monthly
-hourly sheet, saved as CSV) and in eRegister. The platform runtime runs this once a day,
-with the sheet and the export that a GMS lead gives it, and the reviewer explains the
-differences. The files are handed over privately, never through an issue or a pull request.
+hourly sheet, saved as CSV) and in eRegister. The platform runtime does this once a day,
+with the sheet that a GMS lead hands over, and the reviewer explains the differences. The
+files are handed over privately, never through an issue or a pull request.
 The script reads two files, writes to no database and lists every difference as one
 line: hour, element, both values and the reason.
 

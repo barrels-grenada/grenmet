@@ -93,9 +93,19 @@ IMPOSSIBLE = [
         f"METAR dew point -11.0 °C is not possible: {LIMIT_C}",
     ),
     (
+        {"metar_text": "VRB251KT 9999 FEW013 M10/M10 Q1013"},
+        "metar_text",
+        f"METAR wind 251 kt is not possible: {LIMIT_KT}",
+    ),
+    (
+        {"metar_text": "07015KT 9999 FEW013 M11/M10 Q1013"},
+        "metar_text",
+        f"METAR temperature -11.0 °C is not possible: {LIMIT_C}",
+    ),
+    (
         {"air_temp": "0300", "wet_bulb": "0120", "station_pressure": "0100"},
         "dew_point",
-        f"Dew point from the dry and wet bulb -15.5 °C is not possible: {LIMIT_C}",
+        f"Dew point (from the dry and wet bulb) -15.5 °C is not possible: {LIMIT_C}",
     ),
 ]
 
@@ -110,6 +120,7 @@ POSSIBLE = [
     {"s3_special_phenomena": "91099 00250"},
     {"pressure_tendency": "2", "pressure_change": "999"},
     {"metar_text": "070250G250KT 9999 FEW013 50/M10 Q1013"},
+    {"metar_text": "VRB02KT 9999 FEW013 M10/M10 Q1013"},
     {"metar_text": "07015KT 9999 FEW013 28/// Q1013"},
 ]
 
@@ -130,6 +141,23 @@ def test_an_impossible_value_is_an_error_that_names_the_value_and_the_limit(
     assert list(found) == [field]
     assert found[field].startswith(sentence)
     assert "the limit is " in found[field]
+
+
+def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
+    typed = "TGPY 191200Z 070251G999KT 9999 FEW013 51/M11 Q1013"
+    only_metar = rules_tests.SynopWorkbook(day="19", time_utc="12", metar_text=typed)
+    issues, decoded = rules_tests.rules.validate_synop(only_metar)
+    assert decoded.is_nil_report
+    assert [i.code for i in issues if i.field == "metar_text"] == ["out_of_range"] * 4
+
+
+def test_a_repeated_metar_group_is_named_once() -> None:
+    typed = "070251KT 070251KT 9999 FEW013 28/21 Q1013"
+    workbook = rules_tests.SynopWorkbook.model_validate(
+        {**rules_tests.PAPER_ROW, "metar_text": typed}
+    )
+    issues, _ = rules_tests.rules.validate_synop(workbook)
+    assert [i.code for i in issues].count("out_of_range") == 1
 
 
 @pytest.mark.parametrize("changes", POSSIBLE)

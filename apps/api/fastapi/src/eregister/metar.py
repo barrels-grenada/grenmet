@@ -403,10 +403,20 @@ def _whole_degrees(token: str) -> int:
     return -int(token[1:]) if token.startswith("M") else int(token)
 
 
-def _impossible(tokens: list[str]) -> list[SynopValidationIssue]:
-    """Errors, not warnings: a typed wind or temperature no observation can have."""
+def _typed_tokens(workbook: SynopWorkbook) -> list[str]:
+    """The groups of the typed METAR before any trend or remark."""
+    typed = (workbook.metar_text or "").strip().upper()
+    return _main_body([t for t in re.split(r"[\s=]+", typed) if t])
+
+
+def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
+    """Errors for a typed wind or temperature outside ``value_limits``.
+
+    Apart from ``compare``, which needs an observation to compare with: a report without
+    one is checked too.
+    """
     problems: list[str | None] = []
-    for token in tokens:
+    for token in _typed_tokens(workbook):
         if wind := _WIND.match(token):
             _direction, speed, gust = wind.groups()
             problems.append(value_limits.wind_problem("METAR wind", int(speed), ""))
@@ -422,7 +432,7 @@ def _impossible(tokens: list[str]) -> list[SynopValidationIssue]:
                     )
     return [
         SynopValidationIssue(field=FIELD, code="out_of_range", message=problem)
-        for problem in problems
+        for problem in dict.fromkeys(problems)
         if problem
     ]
 
@@ -654,17 +664,14 @@ def compare(
 ) -> list[SynopValidationIssue]:
     """Warnings for every element of the typed METAR that disagrees with the observation.
 
-    A wind or temperature outside ``value_limits`` is an error instead.
     ``want`` is an already computed ``expected`` for the same workbook and decoded values.
     """
-    typed_text = (workbook.metar_text or "").strip().upper()
-    if not typed_text:
+    if not (workbook.metar_text or "").strip():
         return []
-    tokens = _main_body([t for t in re.split(r"[\s=]+", typed_text) if t])
+    tokens = _typed_tokens(workbook)
     want = want or expected(workbook, decoded)
     cavok = "CAVOK" in tokens
     return [
-        *_impossible(tokens),
         *_wind_issues(want, tokens),
         *_visibility_issues(want, tokens, cavok),
         *_cloud_issues(want, tokens, cavok),

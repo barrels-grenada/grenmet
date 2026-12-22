@@ -1131,8 +1131,8 @@ def _decode_dew_point(
         and len(value) == FOUR_DIGIT_GROUP
         and value[0] == HUMIDITY_SIGN
     ):
-        label = "Dew point from the dry and wet bulb" if calculated else "Dew point"
-        return c.signed_tenths("dew_point", label), None
+        source = " (from the dry and wet bulb)" if calculated else ""
+        return c.signed_tenths("dew_point", f"Dew point{source}"), None
     percent = int(value[1:])
     if percent > MAX_PERCENT:
         c.add(
@@ -1427,6 +1427,8 @@ def validate_synop_expected(
                 history.get(1),
             )
         )
+    # A NIL report too: an entry with only a METAR typed counts as one.
+    c.issues.extend(metar.impossible(workbook))
     want = None if is_nil else metar.expected(workbook, decoded)
     if want is not None:
         c.issues.extend(metar.compare(workbook, decoded, want))

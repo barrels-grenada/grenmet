@@ -32,7 +32,7 @@ import io
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException
 from typing import Any, Literal
 
 from . import cl1_import, derive, public, rules, value_limits
@@ -50,6 +50,7 @@ RAIN_TRACE_CODE = "9999"
 MAX_RAIN_TENTHS = 9998
 # A cell such as 1e5000 is a number, but too long to handle or to print.
 CELL_NUMBER_LIMIT = 1_000_000
+SHOWN_CELL = 40
 RAIN_CHECK_MM = Decimal(
     300
 )  # a single day this wet is possible but worth a second look
@@ -141,9 +142,16 @@ def _decimal(cell: str) -> Decimal | None:
     """The number in a cell; None for no number and for one no daily value comes near."""
     try:
         value = Decimal(cell.strip())
-    except InvalidOperation:
+    except DecimalException:
         return None
-    return value if value.is_finite() and abs(value) < CELL_NUMBER_LIMIT else None
+    # Compared, not ``abs``: arithmetic on a number this long raises Overflow.
+    near = value.is_finite() and -CELL_NUMBER_LIMIT < value < CELL_NUMBER_LIMIT
+    return value if near else None
+
+
+def _shown(cell: str) -> str:
+    """A cell for a message, cut short when it is far too long for one."""
+    return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
 
 
 def _tenths(value: Decimal) -> int | None:
@@ -189,7 +197,9 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
     else:
         amount = _decimal(cell)
         if amount is None or amount < 0:
-            _issue(report, name, "unreadable_cell", f"Cannot read rainfall {cell!r}.")
+            _issue(
+                report, name, "unreadable_cell", f"Cannot read rainfall {_shown(cell)}."
+            )
             return
         tenths = _tenths(amount)
         if tenths is None:
@@ -229,7 +239,9 @@ def _temperature(
         return None
     value = _decimal(cell)
     if value is None:
-        _issue(report, name, "unreadable_cell", f"Cannot read {cell!r} in {column}.")
+        _issue(
+            report, name, "unreadable_cell", f"Cannot read {_shown(cell)} in {column}."
+        )
         return None
     if _tenths(value) is None:
         _issue(
@@ -308,7 +320,7 @@ def _gust(report: RowReport, cells: Mapping[str, str], offset_hours: int) -> Non
             report,
             "wind_gust",
             "unreadable_cell",
-            f"The gust {cell!r} must be a whole number of knots.",
+            f"The gust {_shown(cell)} must be a whole number of knots.",
         )
         return
     knots = int(value)
@@ -546,7 +558,8 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
             return plan
         coded["wind_gust"] = gust
         speed = str(row.body.get("wind_speed") or "").strip()
-        if speed.isdigit() and int(gust) < int(speed):
+        coded_speed = speed.isascii() and speed.isdecimal() and len(speed) in (2, 3)
+        if coded_speed and int(gust) < int(speed):
             plan.warnings.append(
                 f"the gust {gust} is below the mean wind {speed} of that observation; "
                 "check the gust time"

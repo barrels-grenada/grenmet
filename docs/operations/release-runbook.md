@@ -757,11 +757,15 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    already shipped was applied while it was live, so a later edit to it does not
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
-4. It rolls back at most once per failed release. Before it starts the rollback
+4. If the failed release added a migration to one of the other five databases
+   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
+   the database. The previous release refuses to start on it ("Main database only, for
+   the skip" above), so its deploy would fail in the `migrations` phase.
+5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
    counts.
-5. The previous release's own Deploy workflow must have the stale-rollback
+6. The previous release's own Deploy workflow must have the stale-rollback
    guard (the `expected_current_sha` input, below); an older release stops. So
    automatic rollback first works once the release that added the guard is
    itself the release being rolled back to.
@@ -801,9 +805,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a
-  previous release without the stale-rollback guard, or already rolled back
-  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  other than acceptance, no earlier accepted release, a contract migration, a new
+  migration in another database, a previous release without the stale-rollback
+  guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
 - **Put the Workers back.** The rollback deploys the server only (API and
@@ -816,9 +820,9 @@ What a person still does:
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 
-The rollback never undoes a database migration, and the older image's prestart
-can still refuse to start ("Database" above); that shows as a failed rollback
-deploy, and the incident says so.
+The rollback never undoes a database migration. If the older image's prestart still
+refuses to start ("Database" above), that shows as a failed rollback deploy, and the
+incident says so.
 
 ### Reverting pay after acceptance (bookings)
 

@@ -378,6 +378,14 @@ class CapAlertPublic(BaseModel):
     reviewed_at: UtcDateTime | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    content_version: str | None = Field(
+        default=None,
+        description=(
+            "Which text this is: it changes when the warning is edited, not when it "
+            "is submitted, approved or reviewed. Send it back as "
+            "`expected_content_version`. Null in lists."
+        ),
+    )
     references: list[CapReferencePublic] = Field(default_factory=list)
     incidents: list[str] = Field(default_factory=list)
     info: list[CapInfoPublic] = Field(default_factory=list)
@@ -451,8 +459,28 @@ class CapAlertListPublicView(BaseModel):
     size: int = 100
 
 
-class CapAlertAction(CapTextInput):
+class CapWithdrawAction(CapTextInput):
+    """Cancel or expire. A published text cannot be edited, so no version is compared."""
+
     note: str | None = Field(default=None, max_length=2000)
+
+
+ExpectedContentVersion = Annotated[
+    str | None,
+    Field(
+        description=(
+            "The `content_version` that was read with the warning. When the saved "
+            "warning says something else, the answer is 409 with the code "
+            "`CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
+        )
+    ),
+]
+
+
+class CapAlertAction(CapWithdrawAction):
+    """Submit or approve."""
+
+    expected_content_version: ExpectedContentVersion = None
 
 
 class CapPublishAction(CapAlertAction):
@@ -471,6 +499,9 @@ class CapReviewRecord(BaseModel):
 class CapEmergencyPublish(CapTextInput):
     reason: str = Field(min_length=1, max_length=2000)
     confirm_imported: bool = False
+    # Never required here, also if the other steps ask for it one day: a client that
+    # could not read the version must still get a warning out.
+    expected_content_version: ExpectedContentVersion = None
 
 
 class CapValidationResult(BaseModel):

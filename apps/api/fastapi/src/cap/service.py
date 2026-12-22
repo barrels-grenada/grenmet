@@ -44,6 +44,7 @@ from src.cap.common import (
 from src.cap.event_term_map import with_event_terms
 from src.cap.events import publish_alert_step
 from src.cap.exceptions import (
+    CapAlertChangedError,
     CapAlertNotFoundError,
     CapFeedNotFoundError,
     CapHostRefusedError,
@@ -123,6 +124,7 @@ from src.cap.schemas import (
     CapReviewRecord,
     CapSnapshotPublic,
     CapValidationResult,
+    CapWithdrawAction,
 )
 from src.cap.sign import (
     CapSigningError,
@@ -954,6 +956,22 @@ async def _require_current_product(*, session: AsyncSession, alert: CapAlert) ->
         raise CapValidationFailedError(errors)
 
 
+async def _require_as_read(
+    *, session: AsyncSession, alert: CapAlert, version: str | None
+) -> None:
+    """Refuse when the saved warning is not the one the person read (#4753).
+
+    Call it right after the row lock and before any other check, so an edit saved in
+    between answers "changed" and not "submit it first". Without a version nothing is
+    compared: a client that could not read one must still get a warning out.
+    """
+    if not version:
+        return
+    saved = await _to_public(session=session, alert=alert, fresh=True)
+    if saved.content_version != version:
+        raise CapAlertChangedError()
+
+
 async def submit_alert(
     *,
     session: AsyncSession,
@@ -963,6 +981,9 @@ async def submit_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.submit")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     policy = await session.get(ApprovalPolicy, "cap")
@@ -994,6 +1015,9 @@ async def approve_alert(
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.approve")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     from src.baseline.models import ApprovalPolicy
 
     # ADR-0023 amendments (2026-10-23, 2026-12-20): the author may approve their
@@ -1147,6 +1171,9 @@ async def publish_alert(
     """
     require_permission(current_user=current_user, permission_key="cap.alert.publish")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "publish"):
         raise CapStateError(
             "Only an approved alert can be published. Submit it for approval, "
@@ -1181,6 +1208,9 @@ async def emergency_publish_alert(
     if not reason:
         raise CapValidationFailedError(["An emergency publish reason is required."])
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
+    await _require_as_read(
+        session=session, alert=alert, version=payload.expected_content_version
+    )
     if not can_transition(alert.lifecycle_state, "emergency_publish"):
         raise CapStateError(
             "Only a draft, submitted or approved alert can be published."
@@ -1368,7 +1398,7 @@ async def cancel_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     alert = (
@@ -1566,7 +1596,7 @@ async def expire_alert(
     session: AsyncSession,
     current_user: User,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     require_permission(current_user=current_user, permission_key="cap.alert.expire")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)

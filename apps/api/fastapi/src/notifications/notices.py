@@ -53,20 +53,6 @@ def register() -> None:
     )
 
 
-async def _authorised_organisation(
-    session: AsyncSession, actor: User, organisation_id: str | None
-) -> str:
-    from src.auth import organisation_scope
-
-    organisation_id = await organisation_scope.resolve_organisation(
-        session, actor, organisation_id
-    )
-    await organisation_scope.require_organisation_permission(
-        session, actor, organisation_id, SEND_PERMISSION
-    )
-    return organisation_id
-
-
 async def _recipients(
     session: AsyncSession,
     organisation_id: str,
@@ -136,7 +122,14 @@ async def list_targets(
     Only roles held in this organisation are listed, so another organisation's
     role names never appear.
     """
-    organisation_id = await _authorised_organisation(session, actor, organisation_id)
+    from src.auth import organisation_scope
+
+    organisation_id = await organisation_scope.resolve_organisation(
+        session, actor, organisation_id
+    )
+    await organisation_scope.require_organisation_permission(
+        session, actor, organisation_id, SEND_PERMISSION
+    )
 
     async def reach(recipients: set[uuid.UUID]) -> int:
         return await notification_service.count_reachable(
@@ -190,7 +183,14 @@ async def send_notice(
     organisation_id: str | None,
     payload: NoticeCreate,
 ) -> NoticeSentPublic:
-    organisation_id = await _authorised_organisation(session, actor, organisation_id)
+    from src.auth import organisation_scope
+
+    organisation_id = await organisation_scope.resolve_organisation(
+        session, actor, organisation_id
+    )
+    await organisation_scope.require_organisation_permission(
+        session, actor, organisation_id, SEND_PERMISSION
+    )
     if payload.department_id is None and payload.role is None:
         raise AppException("Name a department, a role, or both", 400)
     # Serialise one sender's sends: parallel requests would all count the same

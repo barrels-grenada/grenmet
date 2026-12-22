@@ -614,42 +614,56 @@ contact them.
 
 ### The observers' notice (to go out by 23 December)
 
-> **Hourly observations: also in the new eRegister from Sunday 3 January, 20:00**
+> **New eRegister starts Sunday 3 January at 20:00**
 >
-> From 20:00 on Sunday 3 January, Grenada time, you also record every hourly observation at
-> Maurice Bishop International Airport (station 78958) in the new eRegister in GMS Admin.
-> **Everything you do now goes on unchanged:** the paper register, the Excel sheet and the email
-> through EDIS. The new eRegister is the only addition.
+> Hi everyone,
 >
-> - **First hour:** 20:00 on Sunday 3 January, Grenada time (00:00 UTC on Monday 4 January).
->   The new eRegister counts days in UTC, so the first day starts on Sunday evening.
-> - **The two weeks that are checked** end with the 19:00 observation on Sunday 17 January,
->   Grenada time (23:00 UTC).
-> - **Do not stop there.** Keep all of it going, every hour, also when the new eRegister starts to
->   send.
-> - **When the SYNOP email stops:** only when your GMS lead says: **"Stop the email from hour X."**
->   From that hour you do not send it. Until you have had that word, send it every hour. If you are
->   not sure, call your GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF
->   stay on EDIS.
-> - **The Excel sheet** may stop only after that email, and **the paper register** last of all, each
->   when your GMS lead says so.
+> We're starting something new, and I'd love your help with it. From 20:00 on Sunday 3 January,
+> please also put every hourly observation for Maurice Bishop International Airport (78958) into
+> the new eRegister in GMS Admin.
 >
-> How to do it:
+> Everything you do now stays exactly the same: the paper register, the Excel sheet and the email
+> through EDIS. The new eRegister is the only extra step.
 >
-> - Every hour counts, day and night. Press **Save and approve** for each one as soon as
->   you have observed it: a draft does not count.
-> - The paper register stays the official record. If the new eRegister does not work, go on with
->   the paper register, the Excel sheet and the email as now, and tell your GMS lead.
-> - Until your GMS lead says that sending is on, the new eRegister sends nothing out. Do not
->   press its send buttons or Recover.
-> - If you miss an hour in the new eRegister, enter it as soon as you can and tell your GMS lead.
-> - Once your GMS lead says that sending is on, ask them before you enter or change any earlier
->   hour, and never press a send button for one. It would send a second report.
-> - Before the first hour, sign in once with your own account and come to a practice session.
->   Your GMS lead will give you the times. Practise only in that session, not in the real
->   eRegister.
-> - If you cannot sign in, call your GMS lead. Go on with the paper register, the Excel sheet and
->   the email meanwhile, and do not use someone else's account.
+> **The dates**
+>
+> - First hour: Sunday 3 January at 20:00 Grenada time. That is 00:00 UTC on Monday 4 January, so
+>   the new eRegister calls it Monday.
+> - We compare two full weeks, up to the 19:00 observation on Sunday 17 January (23:00 UTC).
+> - Please don't stop there. Keep all of it going, every hour, until your GMS lead tells you
+>   otherwise.
+>
+> **For each hour**
+>
+> - Every hour counts, day and night. Press "Save and approve" as soon as you've done the
+>   observation. A draft doesn't count.
+> - Missed one? No stress. Put it in as soon as you can and let your GMS lead know.
+> - Please leave the send buttons and "Recover" alone. The new eRegister sends nothing out until
+>   your GMS lead says sending is on.
+> - Once sending is on, check with your GMS lead before you add or change an earlier hour, and
+>   never press a send button for one. It would send a second report.
+>
+> **When the SYNOP email stops**
+>
+> - Only when your GMS lead says: "Stop the email from hour X." From that hour you don't send it.
+> - Until you've heard that, send it every hour, even after the new eRegister has started sending.
+>   Not sure? Call your GMS lead, and if you can't reach them, send it.
+> - METAR, SPECI and TAF stay on EDIS.
+> - The Excel sheet stops after the email, and the paper register last of all. Your GMS lead will
+>   tell you when.
+>
+> **If something isn't working**
+>
+> - The paper register is still the official record. Carry on with the paper register, the Excel
+>   sheet and the email as you do now, and tell your GMS lead.
+> - Can't sign in? Call your GMS lead, and please don't use someone else's account.
+>
+> **Before we start**
+>
+> - Sign in once with your own account, and come along to a practice session: [times].
+> - Please practise only in that session, not in the real eRegister.
+>
+> Thanks so much, everyone. Any questions at all, just ask.
 
 The GMS lead adds the practice session times and the shifts before it goes out; neither is
 kept in this public repository.

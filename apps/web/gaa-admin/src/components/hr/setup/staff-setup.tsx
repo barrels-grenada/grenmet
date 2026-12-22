@@ -12,6 +12,11 @@ import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { OrganisationChart } from "@/components/hr/setup/organisation-chart";
 import { AccountActivation } from "@/components/users/account-activation";
 import { CreateAccountDialog } from "@/components/users/create-account-dialog";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "@/components/users/superuser-action-error";
+import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { reportError } from "@/lib/report-error";
 import { AddStaffForm } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
@@ -483,55 +488,74 @@ function PolicyEditor({
   onSaved: () => void;
 }) {
   const fieldId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
+  const stepUp = useStepUpRetry();
+  // Letting people approve their own requests, or one person approve twice, needs a
+  // fresh code. One retry after a good one, with the boxes as they stand then; a
+  // second refusal is shown.
+  const save = async (afterCode = false) => {
+    if (!form.current) return;
+    const data = new FormData(form.current);
+    setMessage("");
+    try {
+      await savePolicy(policy.key, {
+        allow_self_approval: data.get("self") === "on",
+        require_distinct_approvers: data.get("distinct") === "on",
+      });
+      setMessage("Saved for future submissions");
+      onSaved();
+    } catch (error) {
+      if (!isStepUpRequired(error))
+        setMessage(
+          error instanceof Error ? error.message : "Unable to save policy"
+        );
+      else if (afterCode) setMessage(STEP_UP_AGAIN_MESSAGE);
+      else stepUp.ask(() => void save(true));
+    }
+  };
+  // The prompt is a form of its own, so it sits beside this one, not inside it.
   return (
-    <form
-      className="border-border space-y-3 rounded border p-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        try {
-          await savePolicy(policy.key, {
-            allow_self_approval: data.get("self") === "on",
-            require_distinct_approvers: data.get("distinct") === "on",
-          });
-          setMessage("Saved for future submissions");
-          onSaved();
-        } catch (error) {
-          setMessage(
-            error instanceof Error ? error.message : "Unable to save policy"
-          );
-        }
-      }}
-    >
-      <p className="font-medium">
-        {policy.key === "cap"
-          ? "CAP alerts"
-          : policy.key.replaceAll(":", " · ").replaceAll("_", " ")}
-      </p>
-      <label className="flex gap-2" htmlFor={`${fieldId}-self`}>
-        <input
-          defaultChecked={policy.allow_self_approval}
-          id={`${fieldId}-self`}
-          name="self"
-          type="checkbox"
-        />
-        Allow someone to approve their own request
-      </label>
-      {policy.key !== "cap" && (
-        <label className="flex gap-2" htmlFor={`${fieldId}-distinct`}>
+    <div className="border-border space-y-3 rounded border p-4">
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          stepUp.cancel();
+          void save();
+        }}
+        ref={form}
+      >
+        <p className="font-medium">
+          {policy.key === "cap"
+            ? "CAP alerts"
+            : policy.key.replaceAll(":", " · ").replaceAll("_", " ")}
+        </p>
+        <label className="flex gap-2" htmlFor={`${fieldId}-self`}>
           <input
-            defaultChecked={policy.require_distinct_approvers}
-            id={`${fieldId}-distinct`}
-            name="distinct"
+            defaultChecked={policy.allow_self_approval}
+            id={`${fieldId}-self`}
+            name="self"
             type="checkbox"
           />
-          Require different people at each approval stage
+          Allow someone to approve their own request
         </label>
-      )}
-      <Button type="submit">Save policy</Button>
-      {message && <p role="status">{message}</p>}
-    </form>
+        {policy.key !== "cap" && (
+          <label className="flex gap-2" htmlFor={`${fieldId}-distinct`}>
+            <input
+              defaultChecked={policy.require_distinct_approvers}
+              id={`${fieldId}-distinct`}
+              name="distinct"
+              type="checkbox"
+            />
+            Require different people at each approval stage
+          </label>
+        )}
+        <Button type="submit">Save policy</Button>
+        {message && <p role="status">{message}</p>}
+      </form>
+      {stepUp.prompt}
+    </div>
   );
 }
 

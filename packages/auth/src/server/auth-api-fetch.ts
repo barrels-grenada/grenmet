@@ -6,7 +6,7 @@ import type { NextResponse } from "next/server";
 import type { AuthConfig, ValidationErrorItem } from "../types";
 import { AuthApiError } from "../types";
 import { isProductionRuntime } from "./env";
-import { visitorAddressFromHeaders } from "./visitor-forward";
+import { addressHeaders, visitorAddressFromHeaders } from "./visitor-forward";
 
 interface AuthApiErrorPayload {
   detail?: unknown;
@@ -146,16 +146,14 @@ async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
     }
   }
 
-  for (const headerName of [
-    "user-agent",
-    "x-forwarded-for",
-    "x-real-ip",
-    "x-request-id",
-  ]) {
+  for (const headerName of ["user-agent", "x-request-id"]) {
     const headerValue = incomingHeaders.get(headerName);
     if (headerValue) {
       forwardedHeaders.set(headerName, headerValue);
     }
+  }
+  for (const [name, value] of Object.entries(addressHeaders(incomingHeaders))) {
+    forwardedHeaders.set(name, value);
   }
 
   return forwardedHeaders;

@@ -11,6 +11,10 @@
 //   - no Alembic migration between the two tags is a contract migration
 //     (`CONTRACT = ` marker, docs/api/development.md). Expand-only migrations
 //     leave a schema the previous code still runs on;
+//   - no other database (weather products, wxwatch, eRegister, janitorial,
+//     transport) got a new migration: the previous release accepts a newer
+//     revision only in the main database, so its prestart refuses to start
+//     (src/operations/rollback_preflight.py) and the rollback deploy fails;
 //   - this failed release was not already rolled back once.
 //
 // Every failure outside the acceptance phase (or in an unknown phase) is a
@@ -31,6 +35,8 @@ export const MIGRATION_PATHS = [
   "apps/api/fastapi/alembic/versions/*.py",
   "apps/api/fastapi/src/*/migrations/versions/*.py",
 ];
+const DOMAIN_MIGRATION =
+  /^apps\/api\/fastapi\/src\/([^/]+)\/migrations\/versions\//u;
 
 /**
  * The Deploy input that makes core.sh refuse a stale rollback. The rollback runs
@@ -101,15 +107,15 @@ export function acceptedRelease(tag, { owner, repository, docker }) {
 }
 
 /**
- * Migration files added between the tags that carry a CONTRACT marker. Only an
+ * Migration files added between the tags, of every history. Only an
  * added file holds a revision the failed deploy ran for the first time: a file
  * the previous release already shipped was applied while that release was live,
  * so a later edit to it (v1.17.0 edited 2026-11-29_payments_wipay.py) changes no
  * production schema. Rename detection is off, so a renamed file (which may also
  * have been edited into a new revision) counts as added and is checked too.
  */
-export function contractMigrations(previousTag, failedTag, git) {
-  const changed = git([
+function addedMigrations(previousTag, failedTag, git) {
+  return git([
     "diff",
     "--name-only",
     "--no-renames",
@@ -121,6 +127,19 @@ export function contractMigrations(previousTag, failedTag, git) {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+/** The databases other than the main one that got a new migration, by name. */
+export function otherDatabasesAhead(previousTag, failedTag, git) {
+  const names = addedMigrations(previousTag, failedTag, git)
+    .map((path) => DOMAIN_MIGRATION.exec(path)?.[1])
+    .filter(Boolean);
+  return [...new Set(names)].sort();
+}
+
+/** The added migrations that carry a CONTRACT marker. */
+export function contractMigrations(previousTag, failedTag, git) {
+  const changed = addedMigrations(previousTag, failedTag, git);
   if (changed.length === 0) return [];
   let found;
   try {
@@ -208,6 +227,14 @@ export function decide({
     return {
       decision: "stop",
       reason: `${failedTag} adds a contract migration since ${previousTag} (${contracts.join(", ")}), so ${previousTag} may not run on the new schema`,
+      previousTag,
+      contracts,
+    };
+  const ahead = otherDatabasesAhead(previousTag, failedTag, git);
+  if (ahead.length > 0)
+    return {
+      decision: "stop",
+      reason: `${previousTag} does not start on the databases that ${failedTag} migrated (${ahead.join(", ")}): it accepts a newer revision only in the main database, so its deploy would fail in phase 'migrations'`,
       previousTag,
       contracts,
     };

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-22
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
@@ -429,6 +429,8 @@ owner, a date and a check. At least one is something only a person can do. An
 action not started twice in a row is dropped. Private notes are never quoted in
 this repository.
 
+- Add a row for this release to [Corrective work by release](release-reverts.md).
+
 ## Irreversible data migrations need a verified backup first
 
 `scripts/production/core.sh deploy` runs a `backup-gate` phase before
@@ -550,8 +552,9 @@ history). They do not cover:
   step stays committed: Alembic commits at every `autocommit_block` and its version
   table records what finished, and Payload records each applied migration. The
   previous release keeps serving until the deploy passes `migrations`.
-- **Idle transactions end, for new connections only.** The main async engine passes
-  `idle_in_transaction_session_timeout` to every connection it opens
+- **Idle transactions end, for new connections only.** The six async engines (main,
+  weather products, weather watch, eRegister, janitorial and transport) pass
+  `idle_in_transaction_session_timeout` to every connection they open
   (`DB_IDLE_IN_TRANSACTION_TIMEOUT`, default `300` seconds; `0` disables). Postgres
   sets it per connection when that connection opens, so a session left over from an
   older release never gets it. A request holds its transaction only while it runs.
@@ -559,8 +562,7 @@ history). They do not cover:
   and 3600 seconds). Those jobs are safe because they hold no transaction during
   their fetch. A connection idle in a transaction for five minutes is therefore
   almost certainly leaked. Watch for `terminating connection due to idle-in-transaction
-  timeout` in the logs. The separate weather, eRegister, janitorial and transport
-  engines do not set it. The limit can also be set on the application role in the
+  timeout` in the logs. The limit can also be set on the application role in the
   database instead.
 
 **Limit of the retry.** Three attempts with a 10-second lock wait and two 30-second
@@ -757,11 +759,15 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    already shipped was applied while it was live, so a later edit to it does not
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
-4. It rolls back at most once per failed release. Before it starts the rollback
+4. If the failed release added a migration to one of the other five databases
+   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
+   the database. The previous release refuses to start on it ("Main database only, for
+   the skip" above), so its deploy would fail in the `migrations` phase.
+5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
    counts.
-5. The previous release's own Deploy workflow must have the stale-rollback
+6. The previous release's own Deploy workflow must have the stale-rollback
    guard (the `expected_current_sha` input, below); an older release stops. So
    automatic rollback first works once the release that added the guard is
    itself the release being rolled back to.
@@ -801,9 +807,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a
-  previous release without the stale-rollback guard, or already rolled back
-  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  other than acceptance, no earlier accepted release, a contract migration, a new
+  migration in another database, a previous release without the stale-rollback
+  guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
 - **Put the Workers back.** The rollback deploys the server only (API and
@@ -816,9 +822,9 @@ What a person still does:
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 
-The rollback never undoes a database migration, and the older image's prestart
-can still refuse to start ("Database" above); that shows as a failed rollback
-deploy, and the incident says so.
+The rollback never undoes a database migration. If the older image's prestart still
+refuses to start ("Database" above), that shows as a failed rollback deploy, and the
+incident says so.
 
 ### Reverting pay after acceptance (bookings)
 

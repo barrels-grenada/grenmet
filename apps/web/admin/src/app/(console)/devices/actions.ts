@@ -1,19 +1,19 @@
 "use server";
 
 import { isAuthApiError } from "@barrelsgd/auth";
-import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canOpen } from "@/lib/console-access";
 import { parseOrganisationId } from "@/lib/organisation-form";
-import type { DeviceNoticeCode, PairingResult } from "@/lib/push-agents";
+import type { PairingResult, RevokeResult } from "@/lib/push-agents";
 import {
   DEVICES_PAIR_KEY,
   DEVICES_REVOKE_KEY,
   grenadaTime,
-  pageNumber,
   parseDeviceId,
   parsePairingFields,
+  TWO_STEP_DETAIL,
+  TWO_STEP_TEXT,
 } from "@/lib/push-agents";
 import { createPairingCode, revokeDevice } from "@/lib/push-agents-api";
 import { reportError } from "@/lib/report-error";
@@ -74,25 +74,31 @@ export async function createPairingCodeAction(
     if (!isAuthApiError(error)) throw error;
     if (error.status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
     if (error.status >= SERVER_ERROR) reportError(error, "admin-devices");
+    if (error.status === FORBIDDEN && TWO_STEP_DETAIL.test(error.detail)) {
+      return refused(`No code was made. ${TWO_STEP_TEXT}`);
+    }
     return refused(refusalMessage(error.status));
   }
 }
 
-type RevokeNotice = DeviceNoticeCode | typeof STEP_UP_NOTICE;
-
 async function revokeNotice(
   accessToken: string,
   deviceId: string
-): Promise<RevokeNotice> {
+): Promise<RevokeResult["notice"]> {
   try {
     await revokeDevice(accessToken, deviceId);
     return "device-revoked";
   } catch (error) {
     if (stepUpRequired(error)) return STEP_UP_NOTICE;
-    const status = isAuthApiError(error) ? error.status : undefined;
+    const failure = isAuthApiError(error) ? error : undefined;
+    const status = failure?.status;
     if (status === UNAUTHORIZED) redirect("/signin?sign_in=expired");
     if (status === NOT_FOUND) return "device-missing";
-    if (status === FORBIDDEN) return "device-forbidden";
+    if (status === FORBIDDEN) {
+      return TWO_STEP_DETAIL.test(failure?.detail ?? "")
+        ? "device-two-step"
+        : "device-forbidden";
+    }
     reportError(error, "admin-devices");
     // No status is a timeout or a lost connection.
     return status === undefined || status >= SERVER_ERROR
@@ -101,24 +107,23 @@ async function revokeNotice(
   }
 }
 
-export async function revokeDeviceAction(formData: FormData): Promise<never> {
-  const organisationId = parseOrganisationId(
-    String(formData.get("organisation_id") ?? "")
-  );
-  if (!organisationId) redirect("/devices");
+/**
+ * Answers rather than redirecting: a redirect rebuilds the page, which would throw
+ * away an open pairing code and move the person from the row they acted on.
+ */
+export async function revokeDeviceAction(
+  formData: FormData
+): Promise<RevokeResult> {
   const gate = await requireGate("/devices");
-  if (gate.status !== "staff") redirect("/");
-  const deviceId = parseDeviceId(String(formData.get("device_id") ?? ""));
-  let notice: RevokeNotice = "device-forbidden";
-  if (canOpen(gate, DEVICES_REVOKE_KEY)) {
-    notice = deviceId
-      ? await revokeNotice(gate.accessToken, deviceId)
-      : "device-missing";
+  if (gate.status !== "staff" || !canOpen(gate, DEVICES_REVOKE_KEY)) {
+    return { notice: "device-forbidden" };
   }
-  revalidatePath("/devices");
-  const query = new URLSearchParams({ organisation: organisationId });
-  const page = pageNumber(String(formData.get("page") ?? ""));
-  if (page > 1) query.set("page", String(page));
-  query.set("notice", notice);
-  redirect(`/devices?${query}` as Route);
+  const deviceId = parseDeviceId(String(formData.get("device_id") ?? ""));
+  if (!deviceId) return { notice: "device-missing" };
+  const notice = await revokeNotice(gate.accessToken, deviceId);
+  // Read the list again when it has, or may have, changed.
+  if (notice === "device-revoked" || notice === "device-unconfirmed") {
+    revalidatePath("/devices");
+  }
+  return { notice };
 }

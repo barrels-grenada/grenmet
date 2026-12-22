@@ -9,7 +9,12 @@ vi.mock("@/app/(console)/step-up-actions", () => ({
   startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
+const rethrow = vi.hoisted(() => (error: unknown) => {
+  if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) {
+    throw error;
+  }
+});
+vi.mock("next/navigation", () => ({ unstable_rethrow: rethrow }));
 
 const { PairingCodeForm } = await import("./pairing-code-form");
 
@@ -21,6 +26,7 @@ const MADE = {
   expiresText: "15:00",
   label: "Terminal 1",
 };
+const NO_ANSWER = /No answer/u;
 const writeText = vi.fn();
 
 async function submit() {
@@ -148,6 +154,49 @@ describe("PairingCodeForm", () => {
     render(<PairingCodeForm organisationId="org_1" />);
     await submit();
     expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
+  it("lets a redirect through", async () => {
+    const thrown = vi.fn();
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", thrown);
+    try {
+      actions.createPairingCodeAction.mockRejectedValue(
+        new Error("NEXT_REDIRECT /signin")
+      );
+      render(<PairingCodeForm organisationId="org_1" />);
+      await submit();
+      await vi.waitFor(() => expect(thrown).toHaveBeenCalled());
+      expect(screen.queryByText(NO_ANSWER)).not.toBeInTheDocument();
+    } finally {
+      process.removeAllListeners("unhandledRejection");
+      for (const listener of others) process.on("unhandledRejection", listener);
+    }
+  });
+
+  it.each(["pagehide", "pageshow"])(
+    "drops an open code on %s",
+    async (type) => {
+      render(<PairingCodeForm organisationId="org_1" />);
+      await submit();
+      const event = new Event(type);
+      Object.defineProperty(event, "persisted", { value: true });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+      expect(shown()).toBe(false);
+    }
+  );
+
+  it("moves focus to the expiry message when the code had it", async () => {
+    vi.useFakeTimers();
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    act(() => {
+      vi.advanceTimersByTime(3_600_000);
+    });
+    expect(screen.getByRole("alert")).toHaveFocus();
   });
 
   it("says when the server does not answer", async () => {

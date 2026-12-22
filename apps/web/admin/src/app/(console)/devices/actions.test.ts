@@ -58,12 +58,9 @@ function pairForm(values: Record<string, string> = {}): FormData {
 
 function revokeForm(): FormData {
   const data = new FormData();
-  data.set("organisation_id", "org_0123456789abcdef");
   data.set("device_id", "dev_0123456789abcdef");
   return data;
 }
-
-const BACK = "/devices?organisation=org_0123456789abcdef&notice=";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -135,6 +132,18 @@ describe("createPairingCodeAction", () => {
     }
   );
 
+  it("says what to do when two-step sign-in is missing", async () => {
+    api.createPairingCode.mockRejectedValue(
+      Object.assign(failure(403), {
+        detail: "superuser_mfa_required: set up two-step verification",
+      })
+    );
+    await expect(createPairingCodeAction(pairForm())).resolves.toEqual({
+      status: "refused",
+      message: expect.stringContaining("Set up two-step verification"),
+    });
+  });
+
   it("sends an ended session to sign in", async () => {
     api.createPairingCode.mockRejectedValue(failure(401));
     await expect(createPairingCodeAction(pairForm())).rejects.toThrow(
@@ -144,47 +153,55 @@ describe("createPairingCodeAction", () => {
 });
 
 describe("revokeDeviceAction", () => {
-  it("revokes and comes back with a notice", async () => {
+  it("revokes, reads the list again and does not redirect", async () => {
     api.revokeDevice.mockResolvedValue({});
-    await expect(revokeDeviceAction(revokeForm())).rejects.toThrow(
-      `${BACK}device-revoked`
-    );
+    await expect(revokeDeviceAction(revokeForm())).resolves.toEqual({
+      notice: "device-revoked",
+    });
     expect(api.revokeDevice).toHaveBeenCalledWith(
       "tok",
       "dev_0123456789abcdef"
     );
     expect(nav.revalidatePath).toHaveBeenCalledWith("/devices");
-  });
-
-  it("comes back to the page the device was on", async () => {
-    api.revokeDevice.mockResolvedValue({});
-    const data = revokeForm();
-    data.set("page", "2");
-    await expect(revokeDeviceAction(data)).rejects.toThrow(
-      "/devices?organisation=org_0123456789abcdef&page=2&notice=device-revoked"
-    );
+    expect(nav.redirect).not.toHaveBeenCalled();
   });
 
   it("refuses a person without the revoke key before calling the API", async () => {
     gate.requireGate.mockResolvedValue(READER);
-    await expect(revokeDeviceAction(revokeForm())).rejects.toThrow(
-      `${BACK}device-forbidden`
-    );
+    await expect(revokeDeviceAction(revokeForm())).resolves.toEqual({
+      notice: "device-forbidden",
+    });
     expect(api.revokeDevice).not.toHaveBeenCalled();
   });
 
   it.each([
-    [failure(403, "step_up_required"), "step-up-required"],
-    [failure(403), "device-forbidden"],
-    [failure(404), "device-missing"],
-    [failure(422), "device-failed"],
-    [failure(500), "device-unconfirmed"],
-    [new Error("Auth API did not respond"), "device-unconfirmed"],
-    [new TypeError("fetch failed"), "device-unconfirmed"],
-  ])("maps an API refusal to a fixed notice (%#)", async (error, notice) => {
-    api.revokeDevice.mockRejectedValue(error);
+    [failure(403, "step_up_required"), "step-up-required", false],
+    [failure(403), "device-forbidden", false],
+    [
+      Object.assign(failure(403), { detail: "Set up two-step verification" }),
+      "device-two-step",
+      false,
+    ],
+    [failure(404), "device-missing", false],
+    [failure(422), "device-failed", false],
+    [failure(500), "device-unconfirmed", true],
+    [new Error("Auth API did not respond"), "device-unconfirmed", true],
+    [new TypeError("fetch failed"), "device-unconfirmed", true],
+  ])(
+    "maps an API refusal to a fixed notice (%#)",
+    async (error, notice, reread) => {
+      api.revokeDevice.mockRejectedValue(error);
+      await expect(revokeDeviceAction(revokeForm())).resolves.toEqual({
+        notice,
+      });
+      expect(nav.revalidatePath).toHaveBeenCalledTimes(reread ? 1 : 0);
+    }
+  );
+
+  it("sends an ended session to sign in", async () => {
+    api.revokeDevice.mockRejectedValue(failure(401));
     await expect(revokeDeviceAction(revokeForm())).rejects.toThrow(
-      `${BACK}${notice}`
+      "/signin?sign_in=expired"
     );
   });
 });

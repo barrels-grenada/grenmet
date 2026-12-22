@@ -7,13 +7,11 @@ import { DevicesSection } from "@/components/devices/devices-section";
 import { PairingCodeForm } from "@/components/devices/pairing-code-form";
 import { PageHeader } from "@/components/page-header";
 import { StaffOnly } from "@/components/staff-only";
-import { StepUpPrompt } from "@/components/step-up-prompt";
 import { canOpen } from "@/lib/console-access";
 import { parseOrganisationId } from "@/lib/organisation-form";
 import {
   DEVICES_PAIR_KEY,
   DEVICES_REVOKE_KEY,
-  deviceNoticeFor,
   LIST_HEADING_ID,
   pageNumber,
 } from "@/lib/push-agents";
@@ -83,8 +81,6 @@ export default async function DevicesPage({
   if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
 
   const params = await searchParams;
-  const noticeCode = one(params.notice);
-  const notice = deviceNoticeFor(noticeCode);
   const chosen = parseOrganisationId(one(params.organisation) ?? "");
   const page = pageNumber(one(params.page));
   const picker = await readOrganisations(gate.accessToken);
@@ -99,13 +95,6 @@ export default async function DevicesPage({
         description="On-site devices that send data to us, such as clock-in terminals and station computers. Times are Grenada time."
         title="Devices"
       />
-      <StepUpPrompt code={noticeCode} />
-      {notice ? (
-        <p className="text-sm" role="status">
-          {notice}
-        </p>
-      ) : null}
-
       <PickerProblem picker={picker} />
 
       {organisations === null ? null : (

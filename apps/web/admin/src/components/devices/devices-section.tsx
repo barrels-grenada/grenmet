@@ -31,12 +31,10 @@ function DeviceRow({
   canRevoke,
   device,
   now,
-  page,
 }: {
   canRevoke: boolean;
   device: PushAgentDevicePublic;
   now: Date;
-  page: number;
 }) {
   const state = deviceState(device, now);
   const badge = STATE_BADGE[state];
@@ -60,12 +58,11 @@ function DeviceRow({
             : `. ${state === "expired" ? "Expired" : "Expires"} ${grenadaTime(device.expires_at, now)}.`}
         </p>
       </div>
-      {canRevoke && state !== "revoked" ? (
+      {canRevoke ? (
         <RevokeDevice
           deviceId={device.id}
           label={device.label}
-          organisationId={device.organisation_id}
-          page={page}
+          revoked={state === "revoked"}
           tokenPrefix={device.token_prefix}
         />
       ) : null}
@@ -123,7 +120,6 @@ export function DeviceList({
               device={device}
               key={device.id}
               now={now}
-              page={page}
             />
           ))}
         </ul>

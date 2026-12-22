@@ -34,6 +34,7 @@ export function ConfirmActionDialog({
   description,
   destructive = true,
   fields,
+  onClosed,
   title,
   triggerAriaLabel,
   triggerLabel,
@@ -47,6 +48,8 @@ export function ConfirmActionDialog({
   /** Destructive styling for removals; a reversible change uses the plain style. */
   destructive?: boolean;
   fields: Record<string, string>;
+  /** Runs once the dialog has closed and let go of the focus. */
+  onClosed?: () => void;
   title: string;
   /** The trigger's full name where rows repeat one label; start it with that label. */
   triggerAriaLabel?: string;
@@ -69,7 +72,13 @@ export function ConfirmActionDialog({
   }
 
   return (
-    <AlertDialog onOpenChange={setOpen} open={open}>
+    <AlertDialog
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClosed?.();
+      }}
+      open={open}
+    >
       <AlertDialogTrigger
         render={
           <Button

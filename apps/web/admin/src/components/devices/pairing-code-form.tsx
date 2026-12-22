@@ -7,6 +7,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { unstable_rethrow } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { createPairingCodeAction } from "@/app/(console)/devices/actions";
 import { StepUpForm } from "@/components/step-up-form";
 import type { PairingResult } from "@/lib/push-agents";
@@ -42,23 +43,27 @@ function CodePanel({
 }: {
   made: Made;
   onClose: () => void;
-  onExpire: () => void;
+  /** `hadFocus`: the panel held the focus, which leaves with it. */
+  onExpire: (hadFocus: boolean) => void;
 }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
     panel.current?.focus();
   }, []);
 
   useEffect(() => {
+    function expireNow() {
+      onExpire(panel.current?.contains(document.activeElement) ?? false);
+    }
     const timer = window.setTimeout(
-      onExpire,
+      expireNow,
       Math.max(0, made.deadline - Date.now())
     );
     // A sleeping laptop stalls timers: check again when the page is looked at.
     function check() {
-      if (Date.now() >= made.deadline) onExpire();
+      if (Date.now() >= made.deadline) expireNow();
     }
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -122,7 +127,8 @@ export function PairingCodeForm({
   organisationId: string;
 }) {
   const [result, setResult] = useState<Outcome | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [expired, setExpired] = useState<"no" | "yes" | "focus">("no");
+  const expiredMessage = useRef<HTMLParagraphElement>(null);
   const [pending, setPending] = useState(false);
   // Set before React re-renders, so a double click sends one request.
   const busy = useRef(false);
@@ -135,17 +141,42 @@ export function PairingCodeForm({
     if (closed > 0) labelInput.current?.focus();
   }, [closed]);
 
-  const [expire] = useState(() => () => {
+  const [expire] = useState(() => (hadFocus: boolean) => {
     setResult(null);
-    setExpired(true);
+    setExpired(hadFocus ? "focus" : "yes");
   });
+
+  useEffect(() => {
+    if (expired === "focus") expiredMessage.current?.focus();
+  }, [expired]);
+
+  // Leaving the page, or coming back to it from the back/forward cache, drops an
+  // open code. `flushSync`: it must be out of the page before the browser keeps it.
+  useEffect(() => {
+    function drop() {
+      flushSync(() => {
+        setResult((current) =>
+          current?.status === "created" ? null : current
+        );
+      });
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) drop();
+    }
+    window.addEventListener("pagehide", drop);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      window.removeEventListener("pagehide", drop);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     busy.current = true;
     setPending(true);
-    setExpired(false);
+    setExpired("no");
     const data = new FormData(event.currentTarget);
     // Counted from before the request, so a slow answer only shortens it: the
     // API's expiry is never earlier than this, whatever this clock says.
@@ -155,7 +186,7 @@ export function PairingCodeForm({
       if (answer.status !== "created") {
         setResult(answer);
       } else if (Date.now() >= sentAt + answer.lifetimeMs) {
-        expire();
+        expire(false);
       } else {
         setResult({ ...answer, deadline: sentAt + answer.lifetimeMs });
       }
@@ -188,11 +219,16 @@ export function PairingCodeForm({
 
   return (
     <div className="space-y-3">
-      {expired ? (
-        <p className="rounded-md border px-3 py-2 text-sm" role="alert">
+      {expired === "no" ? null : (
+        <p
+          className="focus-visible:ring-ring rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+          ref={expiredMessage}
+          role="alert"
+          tabIndex={-1}
+        >
           That pairing code has expired. Make a new one.
         </p>
-      ) : null}
+      )}
       <form
         className="flex flex-wrap items-end gap-3"
         method="post"

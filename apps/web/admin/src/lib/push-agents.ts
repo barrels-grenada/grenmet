@@ -10,12 +10,14 @@ export const DEVICES_PAGE_SIZE = 100;
 
 export const LABEL_MAX = 120;
 
-/** How long a code may work, in minutes; the API allows 5 minutes to 48 hours. */
+/**
+ * How long a code may work, in minutes. The API allows up to 48 hours; the screen
+ * offers 24 at most while an unused code cannot be cancelled.
+ */
 export const EXPIRY_CHOICES = [
   { minutes: 60, label: "1 hour" },
   { minutes: 480, label: "8 hours" },
   { minutes: 1440, label: "24 hours" },
-  { minutes: 2880, label: "48 hours" },
 ] as const;
 
 const MINUTE_MS = 60_000;
@@ -132,11 +134,20 @@ export type PairingResult =
   | { status: "refused"; message: string }
   | { status: "step-up" };
 
+/** What to tell someone the API refuses for want of two-step sign-in. */
+export const TWO_STEP_TEXT =
+  "This needs two-step sign-in. Set up two-step verification in your account security, or sign in again with your authenticator or a recovery code, then retry.";
+
+/** The API's words for that refusal (as `moderation-form.ts` reads them). */
+export const TWO_STEP_DETAIL =
+  /superuser_mfa_required|two-step|authenticator/iu;
+
 export const DEVICE_NOTICES = {
   "device-revoked": "The device is revoked. Its next call is refused.",
-  "device-missing": "Problem: that device no longer exists.",
+  "device-missing": "Problem: that device no longer exists. Refresh the list.",
   "device-forbidden":
     "Problem: you are not allowed to revoke devices. Nothing was changed.",
+  "device-two-step": `Problem: nothing was changed. ${TWO_STEP_TEXT}`,
   "device-failed":
     "Problem: the device was not revoked. Nothing was changed. Try again.",
   // A 5xx, a timeout or a lost connection: the revoke may have been saved.
@@ -146,8 +157,7 @@ export const DEVICE_NOTICES = {
 
 export type DeviceNoticeCode = keyof typeof DEVICE_NOTICES;
 
-export function deviceNoticeFor(code: string | undefined): string | undefined {
-  return code && Object.hasOwn(DEVICE_NOTICES, code)
-    ? DEVICE_NOTICES[code as DeviceNoticeCode]
-    : undefined;
+/** What a revoke ended with, shown at the device's own row. */
+export interface RevokeResult {
+  notice: DeviceNoticeCode | "step-up-required";
 }

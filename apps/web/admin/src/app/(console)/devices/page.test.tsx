@@ -28,8 +28,13 @@ vi.mock("@/app/(console)/step-up-actions", () => ({
   startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
+const rethrow = vi.hoisted(() => (error: unknown) => {
+  if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) {
+    throw error;
+  }
+});
 vi.mock("next/navigation", () => ({
-  unstable_rethrow: vi.fn(),
+  unstable_rethrow: rethrow,
   useRouter: () => ({ replace: vi.fn() }),
 }));
 // The list is an async Server Component; it is rendered on its own below.
@@ -193,13 +198,6 @@ describe("devices page", () => {
       "1002 more are not listed"
     );
   });
-
-  it("shows the revoke notice and the step-up form", async () => {
-    await renderPage({ notice: "step-up-required" });
-    expect(
-      screen.getByRole("heading", { name: "Confirm it's you" })
-    ).toBeInTheDocument();
-  });
 });
 
 describe("device states", () => {
@@ -262,20 +260,52 @@ describe("device states", () => {
   });
 });
 
+const NAME = "Revoke Terminal 1, arrivals hall";
+
+async function confirmRevoke() {
+  fireEvent.click(screen.getByRole("button", { name: NAME }));
+  await screen.findByRole("alertdialog");
+  fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+}
+
+const closed = () =>
+  waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+  );
+
+function list(rows: ReturnType<typeof device>[]) {
+  return (
+    <DeviceList
+      canRevoke
+      count={rows.length}
+      now={NOW}
+      organisationId={ORG}
+      page={1}
+      rows={rows}
+    />
+  );
+}
+
+const row = () => document.getElementById("device-dev_0123456789abcdef");
+const revokedRow = () => device({ revoked_at: "2026-12-21T18:27:00Z" });
+
 describe("revoke", () => {
+  it("is not offered without the key", () => {
+    renderList([device()], false);
+    expect(
+      screen.queryByRole("button", { name: NAME })
+    ).not.toBeInTheDocument();
+  });
+
   it("confirms by name and sends one request for a double click", async () => {
-    let finish: () => void = () => undefined;
+    let finish: (value: unknown) => void = () => undefined;
     actions.revokeDeviceAction.mockReturnValue(
-      new Promise<void>((resolve) => {
+      new Promise((resolve) => {
         finish = resolve;
       })
     );
     renderList([device()]);
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Revoke Terminal 1, arrivals hall",
-      })
-    );
+    fireEvent.click(screen.getByRole("button", { name: NAME }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Revoke Terminal 1, arrivals hall?");
     expect(actions.revokeDeviceAction).not.toHaveBeenCalled();
@@ -286,22 +316,66 @@ describe("revoke", () => {
     expect(actions.revokeDeviceAction).toHaveBeenCalledTimes(1);
     const sent = actions.revokeDeviceAction.mock.calls[0]?.[0] as FormData;
     expect(sent.get("device_id")).toBe("dev_0123456789abcdef");
-    finish();
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
-    );
+    finish({ notice: "device-revoked" });
+    await closed();
   });
-});
 
-describe("uncertain revoke in the browser", () => {
-  it("says it could not be confirmed instead of failing the page", async () => {
+  it("asks for the code at the row, and leaves the focus on it", async () => {
+    actions.revokeDeviceAction.mockResolvedValue({
+      notice: "step-up-required",
+    });
+    renderList([device()]);
+    await confirmRevoke();
+    const input = await screen.findByLabelText("Authenticator code");
+    expect(row()).toContainElement(input);
+    await closed();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(input).toHaveFocus();
+  });
+
+  it("shows a refusal at the row", async () => {
+    actions.revokeDeviceAction.mockResolvedValue({
+      notice: "device-forbidden",
+    });
+    renderList([device()]);
+    await confirmRevoke();
+    const alert = await screen.findByRole("alert");
+    expect(row()).toContainElement(alert);
+    expect(alert).toHaveTextContent("not allowed to revoke");
+  });
+
+  it("moves focus to the row once the button has gone", async () => {
+    actions.revokeDeviceAction.mockResolvedValue({ notice: "device-revoked" });
+    const view = render(list([device()]));
+    await confirmRevoke();
+    await closed();
+    (document.activeElement as HTMLElement).blur();
+    view.rerender(list([revokedRow()]));
+    await waitFor(() => expect(row()).toHaveFocus());
+    expect(row()).toHaveTextContent("The device is revoked.");
+  });
+
+  it("leaves focus alone when it is somewhere else", async () => {
+    actions.revokeDeviceAction.mockResolvedValue({ notice: "device-revoked" });
+    const tree = (rows: ReturnType<typeof device>[]) => (
+      <>
+        <input aria-label="elsewhere" />
+        {list(rows)}
+      </>
+    );
+    const view = render(tree([device()]));
+    await confirmRevoke();
+    await closed();
+    screen.getByLabelText("elsewhere").focus();
+    view.rerender(tree([revokedRow()]));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("elsewhere")).toHaveFocus();
+  });
+
+  it("says an unanswered revoke could not be confirmed", async () => {
     actions.revokeDeviceAction.mockRejectedValue(new TypeError("offline"));
     renderList([device()]);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Revoke Terminal 1, arrivals hall" })
-    );
-    await screen.findByRole("alertdialog");
-    fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+    await confirmRevoke();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "couldn't confirm it"
     );

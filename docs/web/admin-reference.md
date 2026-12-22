@@ -36,8 +36,10 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   (`?organisation=`), with state and last contact in words (Grenada time; more than 15
   minutes without a heartbeat is "Lost contact"). The page and menu entry need
   `organisations.push_agents.read`; pairing and revoking need `.pair` and `.revoke`
-  plus a step-up. No console role carries these keys yet, so only superusers see it,
-  and the organisation picker also needs `organisations.platform.read`. A pairing code
+  plus a step-up. No console role carries these keys yet, so only superusers see it.
+  A console role given them also needs `organisations.platform.read`, for the
+  organisation picker. The screen offers codes of at most 24 hours. A revoke answers
+  the row and never redirects, so an open code survives it. A pairing code
   is the return value of `createPairingCodeAction` and lives only in
   `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
   server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API

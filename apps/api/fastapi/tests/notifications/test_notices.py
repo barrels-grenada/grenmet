@@ -1,13 +1,24 @@
 """Notices to one department or role of an organisation (#3454)."""
 
+from datetime import timedelta
+
 import httpx
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import RoleAssignmentScope, User
-from src.notifications.models import Notification, NotificationPreference
+from src.notifications.models import (
+    Notification,
+    NotificationPreference,
+    NotificationSetting,
+    NotificationSnooze,
+)
+from src.rate_limit import limiter
 from src.staff.models import Organisation
+from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -351,3 +362,167 @@ async def test_option_counts_equal_the_number_notified(
             URL, headers=headers, json={"title": "A", "message": "B", **target}
         )
         assert sent.json() == {"recipients": expected}, target
+
+
+async def _counts(
+    client: httpx.AsyncClient, headers: dict[str, str]
+) -> tuple[dict[str, int], dict[str, int]]:
+    response = await client.get(OPTIONS_URL, headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    return (
+        {d["id"]: d["recipients"] for d in body["departments"]},
+        {r["key"]: r["recipients"] for r in body["roles"]},
+    )
+
+
+async def test_a_key_for_one_department_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await make_department(db_async, "notice_scoped")
+    head = await make_user(db_async)
+    await make_employee(db_async, user=head, department_id="notice_scoped")
+    role, _ = await make_role_with_permission(db_async, "notifications.notice.send")
+    await assign_role(
+        db_async,
+        user=head,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="notice_scoped",
+        organisation_id="gaa",
+    )
+    headers = await _headers(async_client, head)
+
+    listed = await async_client.get(OPTIONS_URL, headers=headers)
+    sent = await async_client.post(
+        URL,
+        headers=headers,
+        json={"title": "A", "message": "B", "department_id": "notice_scoped"},
+    )
+
+    assert (listed.status_code, sent.status_code) == (403, 403)
+
+
+async def test_counts_follow_employment_and_grants(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_live")
+    role, _ = await make_role_with_permission(
+        db_async, "roster.view", role_name="notice_live_role"
+    )
+    first, second, left, expired, scoped = [await make_user(db_async) for _ in range(5)]
+    records = {
+        user.id: await make_employee(db_async, user=user, department_id="notice_live")
+        for user in (first, second, left, scoped)
+    }
+    for user in (first, second, left):
+        await assign_role(
+            db_async,
+            user=user,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id="gaa",
+        )
+    old = await assign_role(
+        db_async,
+        user=expired,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    await assign_role(
+        db_async,
+        user=scoped,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="notice_live",
+        organisation_id="gaa",
+    )
+    records[left.id].end_date = local_today() - timedelta(days=1)
+    old.effective_from = utc_now() - timedelta(days=2)
+    old.effective_to = utc_now() - timedelta(days=1)
+    await db_async.commit()
+
+    departments, roles = await _counts(
+        async_client, await _headers(async_client, sender)
+    )
+
+    # first, second and scoped work there; the one who left is not counted.
+    assert departments["notice_live"] == 3
+    # first, second and the department grant; not the leaver or the expired grant.
+    assert roles[role.name] == 3
+
+
+async def test_counts_include_a_configured_event_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_extra")
+    member, copied = await make_user(db_async), await make_user(db_async)
+    await make_employee(db_async, user=member, department_id="notice_extra")
+    role, _ = await make_role_with_permission(
+        db_async, "roster.view", role_name="notice_copied"
+    )
+    await assign_role(
+        db_async,
+        user=copied,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa", event_key=EVENT, recipient_roles=[role.name]
+        )
+    )
+    await db_async.commit()
+
+    departments, _ = await _counts(async_client, await _headers(async_client, sender))
+
+    assert departments["notice_extra"] == 2
+
+
+@pytest.mark.parametrize("silence", ["disabled", "snoozed"])
+async def test_a_silenced_event_reaches_nobody(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, silence: str
+) -> None:
+    sender = await _sender(db_async)
+    await make_department(db_async, "notice_quiet")
+    member = await make_user(db_async)
+    await make_employee(db_async, user=member, department_id="notice_quiet")
+    headers = await _headers(async_client, sender)
+    assert (await _counts(async_client, headers))[0]["notice_quiet"] == 1
+    db_async.add(
+        NotificationSetting(organisation_id="gaa", event_key=EVENT, enabled=False)
+        if silence == "disabled"
+        else NotificationSnooze(
+            organisation_id="gaa",
+            event_key=EVENT,
+            until=utc_now() + timedelta(hours=1),
+        )
+    )
+    await db_async.commit()
+
+    departments, _ = await _counts(async_client, headers)
+
+    assert departments["notice_quiet"] == 0
+
+
+async def test_options_reads_are_limited_per_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(async_client, await _sender(db_async))
+    other = await _headers(async_client, await _sender(db_async))
+    limiter.enabled = True
+    try:
+        codes = [
+            (await async_client.get(OPTIONS_URL, headers=headers)).status_code
+            for _ in range(31)
+        ]
+        elsewhere = await async_client.get(OPTIONS_URL, headers=other)
+    finally:
+        limiter.enabled = False
+
+    assert codes == [200] * 30 + [429]
+    assert elsewhere.status_code == 200

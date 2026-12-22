@@ -43350,12 +43350,40 @@
             },
             "description": "Unprocessable Content"
           },
+          "400": {
+            "description": "No organisation_id from someone in none or several organisations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Insufficient scope for this organisation",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 30 reads a minute by one account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Notificationslistnotificationnoticeoptions"
                 }
               }
             }
@@ -43436,7 +43464,7 @@
             "description": "Unprocessable Content"
           },
           "400": {
-            "description": "No department or role named",
+            "description": "No department or role named, or no organisation_id from someone in none or several organisations",
             "content": {
               "application/json": {
                 "schema": {

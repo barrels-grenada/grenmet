@@ -11,14 +11,17 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { NoticeTargetsPublic } from "../models/NoticeTargetsPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type NotificationsListNotificationNoticeOptionsResponses = {
   "200": NoticeTargetsPublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**

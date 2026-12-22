@@ -53,12 +53,22 @@ def register() -> None:
     )
 
 
+async def _department_ids(
+    session: AsyncSession, organisation_id: str
+) -> tuple[str, ...]:
+    ids = await session.scalars(
+        select(Department.id).where(Department.organisation_id == organisation_id)
+    )
+    return tuple(ids.all())
+
+
 async def _recipients(
     session: AsyncSession,
     organisation_id: str,
     *,
     department_id: str | None = None,
     role_name: str | None = None,
+    every_department: tuple[str, ...] | None = None,
 ) -> set[uuid.UUID]:
     if department_id is not None:
         department = await session.get(Department, department_id)
@@ -81,27 +91,14 @@ async def _recipients(
         )
         return set(rows.scalars().all())
     # A role grant limited to a department still counts when no department is named.
-    every_department = (
-        ()
-        if department_id is not None
-        else tuple(
-            (
-                await session.execute(
-                    select(Department.id).where(
-                        Department.organisation_id == organisation_id
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-    )
+    if department_id is None and every_department is None:
+        every_department = await _department_ids(session, organisation_id)
     return await notification_service.users_with_roles(
         session,
         [role_name],
         organisation_id=organisation_id,
         department_id=department_id,
-        department_ids=every_department,
+        department_ids=every_department or (),
     )
 
 
@@ -131,10 +128,22 @@ async def list_targets(
         session, actor, organisation_id, SEND_PERMISSION
     )
 
+    # The same for every row, so read once per request.
+    setting = await notification_service.effective_setting(
+        session, organisation_id, NOTICE
+    )
+    silenced = not setting.enabled or await notification_service.is_snoozed(
+        session, organisation_id, NOTICE, None, None
+    )
+    every_department = await _department_ids(session, organisation_id)
+
     async def reach(recipients: set[uuid.UUID]) -> int:
+        if silenced:
+            return 0
         return await notification_service.count_reachable(
             session,
             event_key=NOTICE,
+            setting=setting,
             organisation_id=organisation_id,
             recipients=recipients,
             exclude=(actor.id,),
@@ -165,7 +174,12 @@ async def list_targets(
     )
     roles = []
     for name in role_names.all():
-        holders = await _recipients(session, organisation_id, role_name=name)
+        holders = await _recipients(
+            session,
+            organisation_id,
+            role_name=name,
+            every_department=every_department,
+        )
         # A role nobody holds now (ended or own-record-only grants) is left out.
         if holders:
             roles.append(

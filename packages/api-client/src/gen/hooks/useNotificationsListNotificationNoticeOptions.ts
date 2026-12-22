@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { notificationsListNotificationNoticeOptions } from "../clients/notificationsListNotificationNoticeOptions.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { NoticeTargetsPublic } from "../models/NoticeTargetsPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -25,6 +26,10 @@ type NotificationsListNotificationNoticeOptionsOptions = {
   };
   headers?: never;
 };
+
+type NotificationsListNotificationNoticeOptionsStatus429 =
+  | ApiError
+  | ErrorMessage;
 
 export const notificationsListNotificationNoticeOptionsQueryKey = ({
   query,
@@ -52,7 +57,13 @@ export function notificationsListNotificationNoticeOptionsQueryOptions(
   });
   return queryOptions<
     NoticeTargetsPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | NotificationsListNotificationNoticeOptionsStatus429
+    >,
     NoticeTargetsPublic,
     typeof queryKey
   >({
@@ -90,7 +101,13 @@ export function useNotificationsListNotificationNoticeOptions<
     query?: Partial<
       QueryObserverOptions<
         NoticeTargetsPublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | NotificationsListNotificationNoticeOptionsStatus429
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -131,7 +148,13 @@ export function useNotificationsListNotificationNoticeOptions<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | NotificationsListNotificationNoticeOptionsStatus429
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

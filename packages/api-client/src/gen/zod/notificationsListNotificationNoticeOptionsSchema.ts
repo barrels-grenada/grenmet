@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { noticeTargetsPublicSchema } from "./noticeTargetsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -20,6 +21,13 @@ export const notificationsListNotificationNoticeOptionsQueryOrganisationIdSchema
  */
 export const notificationsListNotificationNoticeOptionsStatus200Schema =
   noticeTargetsPublicSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const notificationsListNotificationNoticeOptionsStatus400Schema =
+  apiErrorSchema;
 
 /**
  * ApiError
@@ -42,13 +50,21 @@ export const notificationsListNotificationNoticeOptionsStatus403Schema =
 export const notificationsListNotificationNoticeOptionsStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * Response 429 Notificationslistnotificationnoticeoptions
+ */
+export const notificationsListNotificationNoticeOptionsStatus429Schema =
+  z.union([apiErrorSchema, errorMessageSchema]);
+
 export const notificationsListNotificationNoticeOptionsResponseSchema =
   notificationsListNotificationNoticeOptionsStatus200Schema;
 
 export const notificationsListNotificationNoticeOptionsErrorSchema = z.union([
+  notificationsListNotificationNoticeOptionsStatus400Schema,
   notificationsListNotificationNoticeOptionsStatus401Schema,
   notificationsListNotificationNoticeOptionsStatus403Schema,
   notificationsListNotificationNoticeOptionsStatus422Schema,
+  notificationsListNotificationNoticeOptionsStatus429Schema,
 ]);
 
 export const notificationsListNotificationNoticeOptionsQuerySchema = z.object({

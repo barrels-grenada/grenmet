@@ -262,6 +262,7 @@ async def count_reachable(
     session: AsyncSession,
     *,
     event_key: str,
+    setting: EffectiveSetting,
     organisation_id: str,
     recipients: Iterable[uuid.UUID],
     exclude: Iterable[uuid.UUID] = (),
@@ -269,13 +270,10 @@ async def count_reachable(
     """How many people ``notify`` would tell now, without writing anything.
 
     For a one-off event only: no dedupe key, suppression window or department.
+    The caller reads ``setting`` once and has already ruled out a disabled or
+    snoozed event, which reaches nobody.
     """
     event = events.get(event_key)
-    setting = await effective_setting(session, organisation_id, event_key)
-    if not setting.enabled or await is_snoozed(
-        session, organisation_id, event_key, None, None
-    ):
-        return 0
     active = await _active_targets(
         session,
         setting=setting,

@@ -142,6 +142,28 @@ describe("alerts awaiting review that are older than the lists", () => {
     }
   });
 
+  it("leave out a Cancel message that is approved but not published", () => {
+    const approved = {
+      ...cancel,
+      lifecycle_state: "APPROVED" as const,
+      published_at: null,
+    };
+    const inForce = deskAlert({
+      id: "id-live",
+      identifier: "gms-old",
+      lifecycle_state: "PUBLISHED",
+    });
+    const sections = boardSections(
+      [[[]], [[]], [[approved]], [[inForce]], [[], []]],
+      NOW,
+      undefined,
+      [approved]
+    );
+    expect(sections[2]?.alerts).toEqual([approved]);
+    expect(sections[4]?.alerts).toEqual([]);
+    expect(sections[4]?.marks).toEqual({});
+  });
+
   it("leave the other stages alone", () => {
     const draft = deskAlert({ id: "id-draft", review_pending: true });
     const sections = boardSections([], NOW, undefined, [draft]);

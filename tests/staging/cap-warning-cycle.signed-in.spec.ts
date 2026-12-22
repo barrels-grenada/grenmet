@@ -129,8 +129,9 @@ function deskCall(
  * Where the warning stands once no call from the closed page can still be
  * running: a call that had already left may publish some seconds later, so an
  * unpublished answer is read again until the time is up. The poll only waits: a
- * read that fails there is tried again. The answer is the read after it, which
- * must succeed and name a state, so an unread warning never passes as a draft.
+ * read that fails there is tried again. The answer is the read after it, made
+ * once more when it fails. Empty when the warning could not be read: that never
+ * passes as a draft, and the caller cancels.
  */
 async function settledState(page: Page, alertId: string): Promise<string> {
   const read = () => deskCall(page, "GET", `/cap/alerts/${alertId}`);
@@ -146,12 +147,12 @@ async function settledState(page: Page, alertId: string): Promise<string> {
     .toBe(true)
     // Not final when the time is up: the read below decides.
     .catch(() => undefined);
-  const last = await read();
-  expect(
-    last.ok && last.state !== "",
-    "the exercise warning could not be read"
-  ).toBe(true);
-  return last.state;
+  const stateNow = () =>
+    read().then(
+      ({ ok, state }) => (ok ? state : ""),
+      () => ""
+    );
+  return (await stateNow()) || (await stateNow());
 }
 
 test.describe("CAP desk, warning cycle", {
@@ -160,8 +161,9 @@ test.describe("CAP desk, warning cycle", {
   test.afterEach(
     async ({ browser, cloudflareAccess, page: journeyPage, stagingDomain }) => {
       // Closed first: "Approve and publish" makes its calls from the page, so an
-      // open page could still publish after the check below.
-      await journeyPage.close();
+      // open page could still publish after the check below. A close that fails
+      // must not skip the cancel.
+      await journeyPage.close().catch(() => undefined);
       const { alertId, session } = run;
       run.alertId = "";
       run.session = undefined;
@@ -178,7 +180,8 @@ test.describe("CAP desk, warning cycle", {
         await page.goto(host(stagingDomain, "cap", "/desk"));
         const state = await settledState(page, alertId);
         // A draft that never reached publication needs no cancel and is harmless.
-        if (state !== "PUBLISHED") return;
+        // A warning that could not be read may be public, so it is cancelled too.
+        if (state && state !== "PUBLISHED") return;
         const outcome = await deskCall(
           page,
           "POST",
@@ -189,7 +192,9 @@ test.describe("CAP desk, warning cycle", {
         );
         expect(
           outcome.ok,
-          "a published exercise warning could not be cancelled"
+          state
+            ? "a published exercise warning could not be cancelled"
+            : "the exercise warning could not be read or cancelled"
         ).toBe(true);
       } finally {
         await context.close();

@@ -126,7 +126,8 @@ function withMissing(
  * The Ended stage. A Cancel message is shown on the warning it cancels; one
  * that matches no ended warning is listed here by itself, so it is not lost.
  * Whatever waits for its review has its own card, outside the cap, also when it
- * is older than the lists read for the stages.
+ * is older than the lists read for the stages. A Cancel message that is approved
+ * but not published has withdrawn nothing yet: it stays under Approved.
  */
 function ended(
   lists: readonly (readonly CapAlertPublic[])[],
@@ -135,7 +136,10 @@ function ended(
 ) {
   const cancels = withMissing(
     published,
-    pending.filter((alert) => alert.msg_type === "Cancel")
+    pending.filter(
+      (alert) =>
+        alert.msg_type === "Cancel" && alert.lifecycle_state === "PUBLISHED"
+    )
   );
   const warnings = withMissing(lists.flat(), pending.filter(hasEnded));
   const matched = new Set(

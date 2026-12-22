@@ -7,6 +7,7 @@ vi.mock("@/app/desk/alerts/[id]/delivery-actions", () => ({
   retryDelivery: vi.fn(),
 }));
 
+import { grenadaTime } from "@/lib/desk/board-time";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { AlertDelivery } from "./alert-delivery";
 
@@ -94,6 +95,50 @@ describe("the public feed row", () => {
       );
       expect(screen.getByText("Not on the website")).toBeTruthy();
     }
+  });
+
+  it("says from when a drill is on the website while its start is ahead", () => {
+    const start = "2099-12-31T16:00:00Z";
+    const ahead = deskInfo({ effective: start, expires: null });
+    const { rerender } = render(
+      <AlertDelivery
+        alert={{
+          ...drill,
+          info: [deskInfo({ expires: earlier }), ahead],
+        }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    const row = screen.getByRole("row", { name: PUBLIC_FEED_ROW });
+    expect(
+      within(row).getByText(
+        `On the website from ${grenadaTime(start)}, marked as a drill`
+      )
+    ).toBeTruthy();
+    for (const effective of [earlier, null]) {
+      rerender(
+        <AlertDelivery
+          alert={{
+            ...drill,
+            info: [ahead, deskInfo({ effective, expires: later })],
+          }}
+          alertId={ALERT}
+          channels={feed}
+        />
+      );
+      expect(
+        screen.getByText("On the website, marked as a drill")
+      ).toBeTruthy();
+    }
+    rerender(
+      <AlertDelivery
+        alert={{ ...drill, info: [ahead], lifecycle_state: "CANCELLED" }}
+        alertId={ALERT}
+        channels={feed}
+      />
+    );
+    expect(screen.getByText("No longer on the website")).toBeTruthy();
   });
 
   it("says a drill has left the website once every part has ended", () => {

@@ -254,6 +254,8 @@ export function buildPrompt({ pr, sha, diffFile, merged, base }) {
     "Read files only; modify nothing, and post nothing anywhere.",
     "Read the nested AGENTS.md files of the directories the diff touches, and read every changed source file in full, not only the diff hunks.",
     "Follow each changed function to its callers and to its tests, and check whether the tests would fail without the change.",
+    "You are the opposing reviewer: another model family wrote this change, and your job is to break it. Start from the assumption that it is wrong, and look for what its author took for granted: inputs, order, timing, rights, old data, a half-finished run, a step back.",
+    "Question the approach as well as the lines: when a simpler or safer solution exists, name it and say what it costs. Do not invent faults: when an attempt to break the change fails, say in one line what you tried.",
     "Report each finding as blocking or non-blocking, with file:line and a concrete failure scenario.",
     `The last line of your reply must be exactly one of these two lines, on its own, with no quoting, formatting or text after it: "${verdictLine("clean", sha)}" or "${verdictLine("blocking", sha)}".`,
   ].join(" ");

@@ -34,7 +34,7 @@ returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (
 | `tracking`                               | A tracker (epic) that groups other issues as sub-issues; nothing to build or decide on it directly |
 | `friction`                               | Something an agent worked around; filed by the `file-friction` skill     |
 | `agent-claimed`                          | An agent is working on it now; others skip it (see `routines.md`)        |
-| `risk:low`, `risk:standard`, `risk:high` | PR risk tier computed by `scripts/guardrails/risk-tier.mjs` and applied by `pr-open.mjs` and the Labeler workflow, never typed by hand; every PR needs a clean `security-reviewer` pass, and `high` names it in the body (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |
+| `risk:low`, `risk:standard`, `risk:high` | PR risk tier computed by `scripts/guardrails/risk-tier.mjs` and applied by `pr-open.mjs` and the Labeler workflow, never typed by hand; every PR needs a clean `security-reviewer` pass, and `high` names it in the body (plus the opposing review, which the gate does not enforce); an enforcement-file PR goes to the owner to merge |
 | `flaky` | **Not created yet.** Planned for a browser or API test that passed only after a retry (one issue per test, from `scripts/testing/flaky-report.mjs`, ADR-0081 step 7); create it before the report files issues |
 | `breaking-change`                        | PR intentionally breaks the API contract; lets `api-breaking-changes` pass |
 

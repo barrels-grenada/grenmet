@@ -64,6 +64,30 @@ def _redis_answers(url: str) -> bool:
         client.close()
 
 
+def _use_real_counter(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    url: str,
+    test_name: str,
+) -> None:
+    """Point ``forward_budget`` at the real Redis, with keys of this test's own.
+
+    Every worker shares one Redis, so a shared key lets one test spend another's
+    count. A busy runner can also take longer to answer than production allows,
+    and a timeout reads as "over the cap", so the limit is longer here.
+    """
+    monkeypatch.setattr(forward_budget, "_client", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", url)
+    monkeypatch.setattr(forward_budget, "REQUEST_REDIS_TIMEOUT_SECONDS", 10)
+    prefix = f"test:{test_name}:{uuid.uuid4().hex}:"
+    for name in ("FORWARDED_KEY", "DROPPED_KEY", "APP_KEY"):
+        monkeypatch.setattr(
+            forward_budget, name, prefix + getattr(forward_budget, name)
+        )
+    # Puts the reason for a "no" into the failure message.
+    caplog.set_level(logging.INFO, logger=forward_budget.__name__)
+
+
 class _FakeScope:
     def __init__(self) -> None:
         self.tags: dict[str, str] = {}
@@ -452,22 +476,19 @@ async def test_no_shared_counter_configured_forwards_nothing(
 @pytest.mark.asyncio
 async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     url = os.environ.get("REDIS_URL")
     if not url or not _redis_answers(url):
         missing_dependency("needs a reachable Redis server (REDIS_URL) (#4341)")
-    monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(redis_config, "REDIS_URL", url)
+    _use_real_counter(monkeypatch, caplog, url, "hourly-count")
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)
-    # A test-only hour far from now, so no real counter is touched.
-    hour = datetime(2090, 1, 1, 0, tzinfo=UTC) + timedelta(
-        hours=uuid.uuid4().int % 1000
-    )
+    hour = datetime(2090, 1, 1, 0, tzinfo=UTC)
 
     results = [await forward_budget.admit(hour) for _ in range(3)]
     await forward_budget.note_dropped(hour)
 
-    assert results == [True, True, False]
+    assert results == [True, True, False], f"counter log: {caplog.messages}"
 
 
 @pytest.mark.usefixtures("db_async")
@@ -537,25 +558,23 @@ def test_the_reserve_and_the_pool_add_up_to_the_hourly_cap(
 @pytest.mark.asyncio
 async def test_one_noisy_app_cannot_use_another_apps_reserve(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     url = os.environ.get("REDIS_URL")
     if not url or not _redis_answers(url):
         pytest.skip(
             "needs a reachable Redis server (REDIS_URL) (#4341, review by 2027-01-31)"
         )
-    monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(redis_config, "REDIS_URL", url)
+    _use_real_counter(monkeypatch, caplog, url, "app-reserve")
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 8)
-    hour = datetime(2090, 1, 1, 0, tzinfo=UTC) + timedelta(
-        hours=uuid.uuid4().int % 1000
-    )
+    hour = datetime(2090, 1, 1, 0, tzinfo=UTC)
 
     # reserve 2 per app, pool 4: the noisy app gets 2 + 4 and no more.
     noisy = [await forward_budget.admit(hour, ClientErrorApp.PRINTIX) for _ in range(8)]
     quiet = await forward_budget.admit(hour, ClientErrorApp.EVENTS_SCANNER)
 
-    assert noisy == [True] * 6 + [False] * 2
-    assert quiet is True
+    assert noisy == [True] * 6 + [False] * 2, f"counter log: {caplog.messages}"
+    assert quiet is True, f"counter log: {caplog.messages}"
 
 
 @pytest.mark.usefixtures("db_async")

@@ -333,72 +333,71 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
-const FULL_SIGNED_LENGTH = 4;
+const SIGNED_DIGITS = 3;
+const SIGN_GAP = " ";
 
-/** Split a stored sign+digits value ("0254") into its lead and digits. */
-export function splitSigned(
-  stored: string,
-  lead?: string
-): { digits: string; lead: string } {
-  if (lead !== undefined) {
-    return { digits: stored.slice(lead.length), lead };
-  }
-  return stored.length === FULL_SIGNED_LENGTH
-    ? { digits: stored.slice(1), lead: stored.slice(0, 1) }
+/**
+ * A sign and its digits as one stored value. Until the digits are complete a gap
+ * keeps them apart: sign 1 with "05" is "1 05", never "105", which is a
+ * temperature without a sign. The register refuses a value with a gap.
+ */
+function joinSigned(lead: string, digits: string): string {
+  const gap = lead && digits.length < SIGNED_DIGITS ? SIGN_GAP : "";
+  return `${lead}${gap}${digits}`;
+}
+
+/** Split a stored value ("0254", or "0 25" while it is keyed) into sign and digits. */
+export function splitSigned(stored: string): { digits: string; lead: string } {
+  const lead = stored.slice(0, 1);
+  if (stored.charAt(1) === SIGN_GAP) return { digits: stored.slice(2), lead };
+  return stored.length > SIGNED_DIGITS
+    ? { digits: stored.slice(1), lead }
     : { digits: stored, lead: "" };
 }
 
 /** What the entry box of a sign cell holds: the sign digit without the indicator. */
 export function signDigit(
   column: FieldColumn,
-  values: Record<string, string>,
-  leads: Record<string, string> = {}
+  values: Record<string, string>
 ): string {
-  return splitSigned(values[column.key] ?? "", leads[column.key]).lead;
+  return splitSigned(values[column.key] ?? "").lead;
 }
 
 /** What a cell shows: the stored text, or the part of it the cell owns. */
 export function cellValue(
   column: FieldColumn,
-  values: Record<string, string>,
-  leads: Record<string, string> = {}
+  values: Record<string, string>
 ): string {
   if (column.parts) {
     return column.parts.keys.map((key) => values[key] ?? "").join("");
   }
   const stored = values[column.key] ?? "";
   if (!column.signed) return stored;
-  const { digits, lead } = splitSigned(stored, leads[column.key]);
+  const { digits, lead } = splitSigned(stored);
   if (column.signed.role === "digits") return digits;
   return lead ? `${column.signed.prefix}${lead}` : "";
 }
 
-/** The stored values a cell edit changes, and the lead to remember. */
+/** The stored values a cell edit changes. */
 export function cellUpdates(
   column: FieldColumn,
   text: string,
-  values: Record<string, string>,
-  leads: Record<string, string> = {}
-): { lead?: string; updates: [string, string][] } {
+  values: Record<string, string>
+): [string, string][] {
   if (column.parts) {
     const { keys, length, width } = column.parts;
-    return {
-      updates: [
-        [keys[0], text.slice(0, width)],
-        [keys[1], text.slice(width, length)],
-      ],
-    };
+    return [
+      [keys[0], text.slice(0, width)],
+      [keys[1], text.slice(width, length)],
+    ];
   }
-  if (!column.signed) return { updates: [[column.key, text]] };
-  const { digits, lead } = splitSigned(
-    values[column.key] ?? "",
-    leads[column.key]
-  );
+  if (!column.signed) return [[column.key, text]];
+  const keyed = text.replaceAll(SIGN_GAP, "");
+  const { digits, lead } = splitSigned(values[column.key] ?? "");
   if (column.signed.role === "sign") {
     // The last digit is the sign, so "0", and "10" keyed with its indicator as on
     // paper, both work, one character at a time too.
-    const next = text.slice(-1);
-    return { lead: next, updates: [[column.key, `${next}${digits}`]] };
+    return [[column.key, joinSigned(keyed.slice(-1), digits)]];
   }
-  return { updates: [[column.key, `${lead}${text}`]] };
+  return [[column.key, joinSigned(lead, keyed)]];
 }

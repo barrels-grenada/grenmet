@@ -190,6 +190,16 @@ def test_international_data_subcategory_follows_the_hour(
     assert decoded.international_data_subcategory == category
 
 
+@pytest.mark.parametrize("value", ["1 05", "0 28", "1 ", "8 01"])
+@pytest.mark.parametrize(
+    "field", ["air_temp", "s3_max_temp", "s3_min_temp", "s3_baro_change_24h"]
+)
+def test_a_sign_with_incomplete_digits_is_refused(field: str, value: str) -> None:
+    """The entry form keeps a gap between them until the digits are complete."""
+    issues, _ = check(**{field: value})
+    assert issues[f"error:{field}"] == "invalid_format"
+
+
 def test_identification_only_is_a_nil_report() -> None:
     workbook = SynopWorkbook.model_validate(
         {key: PAPER_ROW[key] for key in rules.IDENTIFICATION}

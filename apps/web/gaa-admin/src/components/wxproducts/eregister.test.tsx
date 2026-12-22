@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
@@ -453,6 +453,23 @@ it("takes the sign of a temperature key by key, before or after its digits", asy
     screen.getByRole("button", { name: "Validate observation" })
   );
   expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("0284");
+});
+
+it("sends a sign with incomplete digits as such, never as a temperature", async () => {
+  await openNewObservation();
+  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
+  const digits = screen.getByLabelText("Air Temperature (TTT)");
+  const validate = () =>
+    userEvent.click(
+      screen.getByRole("button", { name: "Validate observation" })
+    );
+  await userEvent.type(air as HTMLInputElement, "1");
+  await userEvent.type(digits, "05");
+  await validate();
+  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("1 05");
+  await userEvent.type(digits, "0");
+  await validate();
+  expect(mocks.validate.mock.calls[1]?.[0].body.workbook.air_temp).toBe("1050");
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {
@@ -1004,4 +1021,112 @@ it("shows each action to the holder of its key alone (#3424)", async () => {
   expect(
     screen.queryByRole("button", { name: "Email observation" })
   ).toBeNull();
+});
+
+// Every observation starts empty (#3041).
+const AIR = "Air Temperature (TTT)";
+const HOUR_BOX = "Date-Time GMT (YYGG)";
+const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
+const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
+
+const boxValue = (label: string) =>
+  (screen.getByLabelText(label) as HTMLInputElement).value;
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const isDisabled = (name: string) =>
+  (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+
+describe("a new observation", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function keyAir(value = "284") {
+    await openEntryForm();
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value } });
+  }
+
+  it("starts empty at the current hour after the last one was approved", async () => {
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+    await keyAir();
+    approve();
+    await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+
+    press("Observation archive");
+    vi.setSystemTime(new Date("2026-11-08T13:05:00Z"));
+    press("New observation");
+
+    expect(boxValue(AIR)).toBe("");
+    expect(boxValue(HOUR_BOX)).toBe("0813");
+    expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
+    press("Validate observation");
+    await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(3));
+    const sent = mocks.validate.mock.calls[2]?.[0].body;
+    expect(sent.workbook.air_temp).toBe("");
+    expect(sent.observed_at).toBe("2026-11-08T13:00:00.000Z");
+  });
+
+  it("offers to go on with readings nobody saved and names their hour", async () => {
+    await keyAir();
+    press("Observation archive");
+
+    expect(
+      screen.queryByRole("button", { name: "New observation" })
+    ).toBeNull();
+    expect(screen.getByText(NOT_SAVED_YET)).toBeTruthy();
+    press("Continue 12:00 UTC");
+    expect(boxValue(AIR)).toBe("284");
+
+    press("Observation archive");
+    press("Remove it and start empty");
+    expect(boxValue(AIR)).toBe("");
+    press("Observation archive");
+    expect(
+      screen.getByRole("button", { name: "New observation" })
+    ).toBeTruthy();
+  });
+
+  it("waits for a save that still runs, so its answer never lands on the new form", async () => {
+    let answer: (value: object) => void = () => undefined;
+    mocks.create.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await keyAir();
+    press("Save draft");
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+
+    press("Observation archive");
+    expect(isDisabled("Remove it and start empty")).toBe(true);
+    await act(async () => answer({ data: SAVED }));
+    expect(isDisabled("New observation")).toBe(false);
+    expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
+  });
+
+  it("says so when the hour changes under saved readings, and asks before approving", async () => {
+    await keyAir();
+    press("Save draft");
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(OTHER_HOUR)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+      target: { value: "0813" },
+    });
+    expect(await screen.findByText(OTHER_HOUR)).toBeTruthy();
+    approve();
+    expect(await screen.findByText(ONE_NOTE)).toBeTruthy();
+    expect(mocks.accept).not.toHaveBeenCalled();
+
+    press("Start 13:00 UTC empty");
+    expect(boxValue(AIR)).toBe("");
+    expect(boxValue(HOUR_BOX)).toBe("0813");
+    expect(screen.queryByText(OTHER_HOUR)).toBeNull();
+  });
 });

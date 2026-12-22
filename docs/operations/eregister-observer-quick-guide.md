@@ -49,6 +49,9 @@ This guide names no person and no contact: your GMS lead gives you those.
    value of the hour that is still empty. Leave it empty only if you could not observe it. In a
    sign box the first digit is already printed: key only the sign (for the 24-hour pressure
    change 8 for a rise or no change, 9 for a fall).
+   For the next hour go back to **Observation archive** and press **New observation**: the form is
+   empty again. Do not just change the hour. If the button says **Continue** with an hour, that hour is
+   not saved yet.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
@@ -94,6 +97,7 @@ This guide names no person and no contact: your GMS lead gives you those.
 ## Correcting a wrong entry
 
 - Not yet approved: change the boxes and save again.
+- If you have left the form, key the whole hour again with its day and hour: a new form is empty.
 - Already approved: change the boxes and press **Save and approve** again. The
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report

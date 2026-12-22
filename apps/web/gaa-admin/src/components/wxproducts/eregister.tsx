@@ -137,6 +137,54 @@ const REGISTER_DEFAULTS: Record<string, string> = Object.fromEntries(
   REGISTER_KEYS.map((key) => [key, ""])
 );
 
+/** What names the report, and the wind unit of the station (knots): no reading. */
+const NOT_READINGS: ReadonlySet<string> = new Set([
+  "report_type",
+  "day",
+  "time_utc",
+  "station_id",
+  "observer_initials",
+  "wind_indicator",
+]);
+
+/** An hour of the register: the paper's YY and GG. */
+interface Hour {
+  day: string;
+  time_utc: string;
+}
+
+function hourNow(): Hour {
+  const now = new Date();
+  return {
+    day: String(now.getUTCDate()).padStart(2, "0"),
+    time_utc: String(now.getUTCHours()).padStart(2, "0"),
+  };
+}
+
+/**
+ * The form of a new observation. A measurement starts empty: a box nobody filled
+ * must never pass for a reading.
+ */
+function emptyForm(
+  observerName: string | null | undefined,
+  hour: Hour
+): Record<string, string> {
+  return {
+    ...REGISTER_DEFAULTS,
+    report_type: "AAXX",
+    ...hour,
+    station_id: STATION.number,
+    observer_initials: observerInitials(observerName),
+    wind_indicator: "4",
+  };
+}
+
+function holdsReadings(values: Record<string, string>): boolean {
+  return Object.entries(values).some(
+    ([key, value]) => value.trim() !== "" && !NOT_READINGS.has(key)
+  );
+}
+
 export function ERegister() {
   const sessionUser = useSessionUser();
   const can = useEregisterCan();
@@ -150,22 +198,22 @@ export function ERegister() {
   >([]);
   const [structuredValues, setStructuredValues] = useState<
     Record<string, string>
-  >({
-    // Only what names the report, and the wind unit of the station (knots). A
-    // measurement starts empty: a box nobody filled must never pass for a reading.
-    ...REGISTER_DEFAULTS,
-    report_type: "AAXX",
-    day: String(new Date().getUTCDate()).padStart(2, "0"),
-    time_utc: String(new Date().getUTCHours()).padStart(2, "0"),
-    station_id: STATION.number,
-    observer_initials: observerInitials(sessionUser.full_name),
-    wind_indicator: "4",
-  });
+  >(() => emptyForm(sessionUser.full_name, hourNow()));
   const observationDate = observationTime(
     structuredValues.day,
     structuredValues.time_utc
   );
   const observedAt = observationDate.toISOString().slice(0, 16);
+  // The values the register holds from this form, and the hour its readings were
+  // taken for: the hour they were saved for, or that of an entry taken up again.
+  const [keptValues, setKeptValues] = useState<string | null>(null);
+  const [readingsHour, setReadingsHour] = useState<string | null>(null);
+  const unfinished =
+    holdsReadings(structuredValues) &&
+    keptValues !== JSON.stringify(structuredValues);
+  // The hour was changed under readings of another one.
+  const earlierHour =
+    readingsHour && readingsHour !== observedAt ? readingsHour : null;
   const [validationIssues, setValidationIssues] = useState<
     SynopValidationIssue[]
   >([]);
@@ -384,6 +432,12 @@ export function ERegister() {
     return match?.id ?? null;
   }
 
+  // The register holds the values shown, for the hour shown.
+  function markKept() {
+    setKeptValues(JSON.stringify(structuredValues));
+    setReadingsHour(observedAt);
+  }
+
   function isApprovedId(id: string): boolean {
     return [...approvedRef.current.values()].includes(id);
   }
@@ -404,6 +458,7 @@ export function ERegister() {
         if (sameValues) {
           await announceApproved(settled.id);
           setSaveState("saved");
+          markKept();
           return settled.id;
         }
         setApprovalStatus("approved");
@@ -414,6 +469,7 @@ export function ERegister() {
     const approvedId = approvedAsKeyed();
     if (approvedId) {
       setSaveState("saved");
+      markKept();
       return approvedId;
     }
     setSaveState("saving");
@@ -491,6 +547,7 @@ export function ERegister() {
     }
     const saved = result.data;
     setSaveState("saved");
+    markKept();
     savedRef.current = {
       id: saved.id,
       key: JSON.stringify(structuredValues),
@@ -600,6 +657,7 @@ export function ERegister() {
       const settled = await settleApproval(pending);
       if (settled.kind === "approved") {
         if (pending.key === key) {
+          markKept();
           await announceApproved(settled.id);
         } else {
           setApprovalStatus("approved");
@@ -616,6 +674,7 @@ export function ERegister() {
     }
     const known = approvedAsKeyed();
     if (known) {
+      markKept();
       await announceApproved(known);
       return;
     }
@@ -707,9 +766,9 @@ export function ERegister() {
         );
         return;
       }
-      const notes = checked.issues.filter(
-        (issue) => issue.severity === "warning"
-      ).length;
+      const notes =
+        checked.issues.filter((issue) => issue.severity === "warning").length +
+        (earlierHour ? 1 : 0);
       if (notes > 0) {
         setApprovalNotes(notes);
         setApprovalStatus("confirming");
@@ -727,6 +786,36 @@ export function ERegister() {
     status: approvalStatus,
     warningCount: approvalNotes,
   };
+
+  // What still runs belongs to the values shown, so a new form waits for its end.
+  const working =
+    approvalBusy ||
+    saveState === "saving" ||
+    validationState === "checking" ||
+    sends.pending !== null;
+
+  // Every observation starts empty: a reading of the last hour must never pass
+  // for one of this hour.
+  function startEmpty(hour: Hour) {
+    setStructuredValues(emptyForm(sessionUser.full_name, hour));
+    setKeptValues(null);
+    setReadingsHour(null);
+    setValidationIssues([]);
+    setExpectedMetar(null);
+    setValidationState("idle");
+    setSaveState("idle");
+    setApprovalStatus("idle");
+    setApprovalMessage(null);
+    setApprovalNotes(0);
+    sends.reset();
+    setView("new");
+  }
+
+  // Readings nobody saved are taken up again under the hour they were keyed for.
+  function continueEntry() {
+    setReadingsHour(observedAt);
+    setView("new");
+  }
 
   const live = liveState === "ready";
   const reports: Record<ReportKind, readonly ReportRow[]> = {
@@ -759,6 +848,7 @@ export function ERegister() {
         approval={can("eregister.observations.accept") ? approval : undefined}
         canEmail={can("eregister.observations.email")}
         canPublish={can("eregister.observations.publish")}
+        earlierHour={earlierHour}
         emailBlocked={emailBlocked}
         expectedMetar={expectedMetar}
         issues={validationIssues}
@@ -767,6 +857,15 @@ export function ERegister() {
         onBack={() => setView("archive")}
         onSaveStationSettings={
           can("eregister.stations.manage") ? saveStationSettings : undefined
+        }
+        onStartEmpty={
+          working
+            ? undefined
+            : () =>
+                startEmpty({
+                  day: observedAt.slice(8, 10),
+                  time_utc: observedAt.slice(11, 13),
+                })
         }
         onSubmit={saveDraft}
         onValidate={validateDraft}
@@ -804,9 +903,19 @@ export function ERegister() {
           >
             Observation archive
           </Button>
-          <Button onClick={() => setView("new")} variant="outline">
-            New observation
-          </Button>
+          {unfinished ? (
+            <Button onClick={continueEntry} variant="outline">
+              Continue {observedAt.slice(11)} UTC
+            </Button>
+          ) : (
+            <Button
+              disabled={working}
+              onClick={() => startEmpty(hourNow())}
+              variant="outline"
+            >
+              New observation
+            </Button>
+          )}
           <Button
             nativeButton={false}
             render={<Link href="/wxproducts/hourly/month" />}
@@ -825,6 +934,23 @@ export function ERegister() {
           ) : null}
         </div>
       </div>
+
+      {unfinished ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm">
+          <p role="status">
+            The observation of {observedAt.replace("T", " ")} UTC is not saved.
+            Continue it, or remove it and start the next one.
+          </p>
+          <Button
+            disabled={working}
+            onClick={() => startEmpty(hourNow())}
+            size="sm"
+            variant="outline"
+          >
+            Remove it and start empty
+          </Button>
+        </div>
+      ) : null}
 
       {liveState === "unavailable" ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">

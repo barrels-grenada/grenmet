@@ -102,10 +102,18 @@ export function useObservationSends(
   ensureSaved: () => Promise<string | null>
 ): SendController & {
   observationId: string | null;
+  /** Forget the observation followed so far: a new one is being keyed. */
+  reset: () => void;
   track: (id: string) => Promise<ObservationSend[] | null>;
 } {
   const [observationId, setObservationId] = useState<string | null>(null);
-  const [history, setHistory] = useState<ObservationSend[]>([]);
+  // The sends found, with the observation they belong to: an answer that comes late
+  // never shows under another observation.
+  const [found, setFound] = useState<{
+    id: string;
+    sends: ObservationSend[];
+  } | null>(null);
+  const history = found && found.id === observationId ? found.sends : [];
   const [confirming, setConfirming] = useState<SendTarget | null>(null);
   const [repeat, setRepeat] = useState(false);
   const [pending, setPending] = useState<SendTarget | null>(null);
@@ -119,7 +127,7 @@ export function useObservationSends(
       path: { observation_id: id },
       throwOnError: false,
     });
-    if (result.data) setHistory(result.data.sends);
+    if (result.data) setFound({ id, sends: result.data.sends });
     return result.data?.sends ?? null;
   }, []);
 
@@ -127,7 +135,6 @@ export function useObservationSends(
   const track = useCallback(
     async (id: string) => {
       setObservationId(id);
-      setHistory([]);
       return await refresh(id);
     },
     [refresh]
@@ -153,6 +160,12 @@ export function useObservationSends(
     setRepeat(false);
   };
 
+  const reset = () => {
+    setObservationId(null);
+    setError(null);
+    cancel();
+  };
+
   const confirm = () => {
     if (!confirming || pending) return;
     const target = confirming;
@@ -168,7 +181,6 @@ export function useObservationSends(
           );
           return;
         }
-        if (id !== observationId) setHistory([]);
         setObservationId(id);
         const send =
           target === "email"
@@ -212,6 +224,7 @@ export function useObservationSends(
     pending,
     repeat,
     request,
+    reset,
     track,
   };
 }

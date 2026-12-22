@@ -21,6 +21,7 @@ from ..code_tables import (
 )
 from ..config import Wis2boxConfig
 from ..schemas import SynopDecoded, SynopWorkbook
+from ..synop_checker import NOT_DATA
 
 # Code table 1600 (h): lower bound in metres of each class of lowest cloud base.
 LOWEST_CLOUD_BASE_M = (0, 50, 100, 200, 300, 600, 1000, 1500, 2000, 2500)
@@ -174,7 +175,7 @@ def _wind_groups(workbook: SynopWorkbook) -> tuple[str, str | None]:
     direction = _slashes(_v(workbook, "wind_dir"), 2)
     speed = _v(workbook, "wind_speed")
     extra = None
-    if len(speed) == THREE_DIGIT_GROUP:
+    if len(speed) == THREE_DIGIT_GROUP and speed.isdigit():
         extra = f"00{speed}"
         speed = "99"
     return f"{total}{direction}{_slashes(speed, 2)}", extra
@@ -366,21 +367,9 @@ def synop_tac(workbook: SynopWorkbook) -> str:
     return " ".join(parts) + "="
 
 
+# The same exclusions as the checks, so both call the same sheet a NIL report.
 _DATA_FIELDS = tuple(
-    field
-    for field in SynopWorkbook.model_fields
-    if field
-    not in (
-        "report_type",
-        "day",
-        "time_utc",
-        "station_id",
-        "wind_indicator",
-        "s3_remarks",
-        "metar_text",
-        "notes",
-        "observer_initials",
-    )
+    field for field in SynopWorkbook.model_fields if field not in NOT_DATA
 )
 
 

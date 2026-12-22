@@ -75,6 +75,8 @@ interface Props {
   canEmail?: boolean;
   /** Holds `eregister.observations.publish` (#3424); the button is hidden otherwise. */
   canPublish?: boolean;
+  /** The hour the readings were taken for, when the form now shows another one. */
+  earlierHour?: string | null;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
   emailBlocked?: string | null;
   expectedMetar?: string | null;
@@ -85,6 +87,8 @@ interface Props {
   onSaveStationSettings?: (
     settings: StationSettings
   ) => Promise<SettingsSaveResult>;
+  /** Clears the readings and keeps the hour; absent while something still runs. */
+  onStartEmpty?: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onValidate: () => void;
   onValidationIssuesChange: (
@@ -241,6 +245,7 @@ export function ERegisterWorkbook({
   approval,
   canEmail = true,
   canPublish = true,
+  earlierHour = null,
   emailBlocked = null,
   issues,
   validationStatus,
@@ -253,6 +258,7 @@ export function ERegisterWorkbook({
   onValidationIssuesChange,
   onValidationStateChange,
   onValidate,
+  onStartEmpty,
   onSubmit,
   onSaveStationSettings,
   stationSettings = null,
@@ -261,9 +267,6 @@ export function ERegisterWorkbook({
     (issue) => (issue.severity ?? "error") === "error"
   );
   const warnings = issues.filter((issue) => issue.severity === "warning");
-  // The sign digit of a signed value ("0254" = sign 0, 280 tenths) is remembered
-  // while the digits beside it are still being keyed.
-  const [leads, setLeads] = useState<Record<string, string>>({});
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle"
   );
@@ -299,7 +302,6 @@ export function ERegisterWorkbook({
     <RegisterTable
       context={{ station: stationSettings }}
       key={section.title}
-      leads={leads}
       renderValue={(column: FieldColumn, layer) => {
         const upper = layer === "upper" ? column.upper : undefined;
         const keys = upper ? [upper.key] : columnKeys(column);
@@ -321,7 +323,7 @@ export function ERegisterWorkbook({
               )}
               readOnly
               tabIndex={-1}
-              value={cellValue(column, shown, leads)}
+              value={cellValue(column, shown)}
             />
           );
         }
@@ -336,9 +338,9 @@ export function ERegisterWorkbook({
         if (column.wide) width = "w-56 text-left";
         else if (column.size === "md") width = "w-16";
         else if (sign) width = "w-8";
-        let value = cellValue(column, values, leads);
+        let value = cellValue(column, values);
         if (upper) value = values[upper.key] ?? "";
-        else if (sign) value = signDigit(column, values, leads);
+        else if (sign) value = signDigit(column, values);
         const entry = (
           <Input
             aria-describedby={describedBy(severity)}
@@ -361,13 +363,8 @@ export function ERegisterWorkbook({
               if (upper) {
                 onValueChange(upper.key, text);
               } else {
-                const result = cellUpdates(column, text, values, leads);
-                const { lead } = result;
-                if (lead !== undefined) {
-                  setLeads((current) => ({ ...current, [column.key]: lead }));
-                }
-                for (const [key, value] of result.updates) {
-                  onValueChange(key, value);
+                for (const [key, keyed] of cellUpdates(column, text, values)) {
+                  onValueChange(key, keyed);
                 }
               }
               onValidationIssuesChange((current) =>
@@ -439,6 +436,26 @@ export function ERegisterWorkbook({
                 </dl>
               </SectionCard>
             </div>
+            {earlierHour ? (
+              <div
+                className="border-border border-l-warning bg-card text-foreground flex flex-wrap items-center gap-3 rounded-md border border-l-4 px-3 py-2 text-xs"
+                role="status"
+              >
+                <p>
+                  These readings are from {earlierHour.replace("T", " ")} UTC.
+                  For a new observation, start with an empty form.
+                </p>
+                <Button
+                  disabled={!onStartEmpty}
+                  onClick={onStartEmpty}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Start {observedAt.slice(11)} UTC empty
+                </Button>
+              </div>
+            ) : null}
             {REGISTER_SECTIONS.slice(1).map(renderTable)}
             <div className="flex flex-wrap items-start gap-4">
               <TimeMarks

@@ -16,11 +16,11 @@ def get_engine() -> AsyncEngine | None:
             raise ValueError("WXWATCH_DATABASE_URL must use PostgreSQL")
         _engine = create_async_engine(
             url.set(drivername="postgresql+asyncpg"),
-            pool_pre_ping=True,
             hide_parameters=True,
             connect_args={"timeout": 3, "command_timeout": 3},
+            **db_timeouts.async_pool_options(),
         )
-        db_timeouts.install_asyncpg_settings(_engine)
+        db_timeouts.install_asyncpg_settings(_engine, include_idle_in_transaction=True)
     return _engine
 
 

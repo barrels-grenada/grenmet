@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.config import wis2box_cap_config
 from src.cap.models import CapAlert, CapJobEvent, CapMessageType, CapScope, CapStatus
+from src.cap.picture import Standing
 from src.storage.wis2box_incoming import wis2box_incoming_config
 
 # Channels without a publisher are not queued. A queued row would finish like a
@@ -25,17 +26,23 @@ PUBLISH_JOB_KINDS = (
 PICTURE_KINDS = ("publish.social_image", "publish.static_map")
 
 
-def enqueue_picture_redraws(*, session: AsyncSession, alert: CapAlert) -> None:
-    """Draw a cancelled or replaced warning's pictures again.
+def enqueue_picture_redraws(
+    *, session: AsyncSession, alert: CapAlert, standing: Standing
+) -> None:
+    """Draw a cancelled, replaced or ended warning's pictures again.
 
     Nothing else is sent for it: the Cancel or Update message has its own jobs.
+    ``standing`` is the key ``pictures.state_of`` gives for that change, kept in the
+    payload so that a redraw which gave up is not queued again for the same state.
     """
     if alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC:
         return
     for kind in PICTURE_KINDS:
         session.add(
             CapJobEvent(
-                alert_id=alert.id, kind=kind, payload={"alert_id": str(alert.id)}
+                alert_id=alert.id,
+                kind=kind,
+                payload={"alert_id": str(alert.id), "standing": standing},
             )
         )
 

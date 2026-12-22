@@ -12,8 +12,11 @@ export default function PagesLayout({
 }) {
   return (
     // Responsive container — intentional layout exception, not a spacing token
-    // Same gutters as the masthead so the page aligns with the logo.
-    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 xl:px-8">
+    // Same gutters as the masthead so the page aligns with the logo. At least one
+    // screen tall, like the loading screen: the footer is below the fold before and
+    // after a short page arrives, so it never jumps into view (layout shift 0.13 on
+    // a desktop, /weather/conditions).
+    <div className="mx-auto min-h-svh max-w-6xl px-4 pb-12 sm:px-6 xl:px-8">
       <SiteBreadcrumbs />
       <PageTransition>{children}</PageTransition>
     </div>

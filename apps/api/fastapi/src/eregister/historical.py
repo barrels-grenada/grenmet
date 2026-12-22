@@ -61,17 +61,24 @@ class Conversion:
     sent: int = 0  # left alone: an email or WIS2 file was queued or sent
     converted: int = 0  # changed (or, in a dry run, would be)
     other_live: int = 0  # live rows in the month that are not the importer's drafts
+    changed_meanwhile: int = 0  # left alone: saved by hand after they were chosen
 
 
+# One test of "the importer's own draft", used to choose the rows and again in the
+# update: the mark in the notes, no replaced original, still a draft. A row somebody
+# saves by hand in between (its mark becomes "Edited, ...") is then not converted.
+_IMPORTED_DRAFT = (
+    "state = 'draft' AND supersedes_id IS NULL"
+    " AND starts_with(coalesce(body->>'notes', ''), :prefix)"
+)
 _CANDIDATES = text(
     """
     SELECT id, review_outcome IS NOT NULL AS reviewed
     FROM register_observations
-    WHERE station_id = :station AND kind = 'SYNOP' AND state = 'draft'
-      AND starts_with(coalesce(body->>'notes', ''), :prefix)
+    WHERE station_id = :station AND kind = 'SYNOP' AND %IMPORTED_DRAFT%
       AND observed_at >= :start AND observed_at < :end
     ORDER BY observed_at
-    """
+    """.replace("%IMPORTED_DRAFT%", _IMPORTED_DRAFT)
 )
 _OTHER_LIVE = text(
     """
@@ -79,16 +86,17 @@ _OTHER_LIVE = text(
     WHERE station_id = :station AND kind = 'SYNOP'
       AND state NOT IN ('rejected', 'superseded')
       AND observed_at >= :start AND observed_at < :end
-      AND NOT (state = 'draft' AND starts_with(coalesce(body->>'notes', ''), :prefix))
-    """
+      AND NOT (%IMPORTED_DRAFT%)
+    """.replace("%IMPORTED_DRAFT%", _IMPORTED_DRAFT)
 )
 _CONVERT = text(
     """
     UPDATE register_observations
     SET state = 'historical', updated_at = now()
-    WHERE id = ANY(CAST(:ids AS uuid[])) AND state = 'draft' AND review_outcome IS NULL
+    WHERE id = ANY(CAST(:ids AS uuid[])) AND %IMPORTED_DRAFT%
+      AND review_outcome IS NULL
     RETURNING id
-    """
+    """.replace("%IMPORTED_DRAFT%", _IMPORTED_DRAFT)
 )
 
 
@@ -133,11 +141,13 @@ async def convert_month(
     changed = [
         row[0]
         for row in await register.execute(
-            _CONVERT, {"ids": [str(row_id) for row_id in eligible]}
+            _CONVERT,
+            {"ids": [str(row_id) for row_id in eligible], "prefix": IMPORT_NOTE_PREFIX},
         )
     ]
     await register.commit()
     result.converted = len(changed)
+    result.changed_meanwhile = len(eligible) - len(changed)
     audit_service.set_actor(app_session, actor.id)
     for row_id in changed:
         await audit_service.record_change(

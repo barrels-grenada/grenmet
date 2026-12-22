@@ -593,7 +593,17 @@ async def test_month_summary_does_not_count_historical_as_provisional(register_d
     await public_tests.put(s, at(7), state="draft", s3_rainfall_24h="0010")
     summary = await public.month_summary(s, "2026-09", public_tests.NOW)
     assert summary is not None
-    assert summary.provisional is True
+    assert summary.provisional is False  # a keyed draft is not public
+    await public_tests.put(
+        s,
+        at(8),
+        state="draft",
+        s3_rainfall_24h="0010",
+        notes=f"{cl1_import.IMPORT_NOTE_PREFIX}, row 8.",
+    )
+    summary = await public.month_summary(s, "2026-09", public_tests.NOW)
+    assert summary is not None
+    assert summary.provisional is True  # an imported draft is public, provisional
 
 
 async def test_current_conditions_prefer_the_newest_live_reading_over_history(
@@ -607,11 +617,13 @@ async def test_current_conditions_prefer_the_newest_live_reading_over_history(
     )
     # The public current conditions never show archive data.
     assert await public.latest(s, now) is None
-    await public_tests.insert(s, minutes_ago=30, state="draft", air_temp="30.0")
+    keyed = await public_tests.insert(s, minutes_ago=30, state="draft", air_temp="30.0")
+    assert await public.latest(s, now) is None  # a keyed draft is not public
+    await public_tests.set_state(s, keyed, "accepted")
     live = await public.latest(s, now)
     assert live is not None
     assert live.temperature_c == 30.0
-    assert live.status == "provisional"
+    assert live.status == "accepted"
     await public_tests.insert(s, minutes_ago=10, state="accepted", air_temp="31.0")
     newest = await public.latest(s, now)
     assert newest is not None
@@ -634,3 +646,57 @@ async def test_public_endpoint_never_shows_archive_data(register_db):
             assert (await client.get(public_tests.URL)).json() == {"observation": None}
     finally:
         app.dependency_overrides.pop(get_public_session, None)
+
+
+class SavedByHandMeanwhile:
+    """An app session that, when the converter looks for sends (after it has chosen
+    its rows and before it updates them), has somebody save the hour by hand."""
+
+    def __init__(self, db: AsyncSession, observation: str) -> None:
+        self.db = db
+        self.observation = observation
+
+    async def scalars(self, *args: Any, **kwargs: Any) -> Any:
+        await register_exec(
+            "UPDATE register_observations SET"
+            " body = jsonb_set(body, '{notes}', to_jsonb(CAST(:n AS text)))"
+            " WHERE id = :i",
+            i=self.observation,
+            n="Edited, from the hourly sheet, row 1.",
+        )
+        return await self.db.scalars(*args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.db, name)
+
+
+async def test_an_hour_saved_by_hand_while_the_converter_runs_is_not_converted(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    _client, importer = send_client
+    await import_hours(
+        db_async,
+        importer,
+        cl1_tests.cells(c2=1, c3=8),  # edited by hand in between
+        cl1_tests.cells(c2=5, c3=8),  # converted
+        state="draft",
+    )
+    ids = {
+        str(r["at"]): str(r["id"])
+        for r in await register_rows(
+            "SELECT id, to_char(observed_at AT TIME ZONE 'UTC', 'DD HH24') AS at"
+            " FROM register_observations"
+        )
+    }
+    async with register_session() as register:
+        result = await historical.convert_month(
+            register=register,
+            app_session=SavedByHandMeanwhile(db_async, ids["01 12"]),
+            actor=importer,
+            month="2026-10",
+            apply=True,
+        )
+    assert (result.candidates, result.converted, result.changed_meanwhile) == (2, 1, 1)
+    after = await states()
+    assert after["01 12"] == "draft"
+    assert after["05 12"] == "historical"

@@ -61,7 +61,8 @@ LIVE_STATES: frozenset[RegisterState] = frozenset(
     {DRAFT, QC_PENDING, ACCEPTED, HISTORICAL}
 )
 REVIEWABLE_STATES: frozenset[RegisterState] = LIVE_STATES
-# Rejected or superseded: never sent, and not public. A historical record is never
+# Rejected: never sent, and not public. Superseded: never sent; it stays public only
+# as the approved version while its correction waits (``public.py``, ``superseded_from``). A historical record is never
 # sent either, whatever EREGISTER_SEND_REQUIRE_ACCEPTED says, but it is public.
 NOT_SENDABLE_STATES: frozenset[RegisterState] = frozenset(
     {REJECTED, SUPERSEDED, HISTORICAL}

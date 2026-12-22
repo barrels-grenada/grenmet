@@ -240,7 +240,9 @@ daily checks 1 to 3 go on.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
    WMO would get a duplicate. eRegister keeps every hour from before the switch went on unsent:
    approving it, correcting it and Recover do not send it. Only a hand send can, after the person
-   ticks "The old system did not send this hour". That name and time are recorded. Nobody ticks it
+   ticks "The old system did not send this hour". That name and time are recorded. The reviewer
+   does it in GMS Admin, hourly register, on the card **Send an approved hour by hand**, which
+   shows the approved values of the chosen hour and sends exactly those. Nobody ticks it
    before the GMS lead has settled with the platform runtime that neither route sent the hour. A
    correction of an earlier hour is recorded only: the GMS lead has the old route send it. The one
    exception is an hour that eRegister has sent by hand: approving its correction sends that too.

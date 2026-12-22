@@ -958,3 +958,18 @@ it("shows each action to the holder of its key alone (#3424)", async () => {
     screen.queryByRole("button", { name: "Email observation" })
   ).toBeNull();
 });
+
+it.each([
+  ["eregister.observations.publish", true],
+  ["eregister.observations.accept", false],
+])("offers sending an approved hour with %s: %s", async (key, shown) => {
+  mocks.access.mockReturnValue({
+    data: { is_superuser: false, permission_keys: ["eregister.observe", key] },
+  });
+  mocks.list.mockResolvedValue({ data: { observations: [], total: 0 } });
+  render(<ERegister />);
+  await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+  expect(screen.queryByText("Send an approved hour by hand") !== null).toBe(
+    shown
+  );
+});

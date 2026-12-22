@@ -37,6 +37,19 @@ export function failedAction(error: DeskError): {
 }
 
 /**
+ * Names what was not saved, above FastAPI's own words, when FastAPI refuses the
+ * values. The shared title speaks of the alert, which is wrong for a record
+ * that belongs to one.
+ */
+export function withRefusalTitle<T>(
+  result: DeskActionResult<T>,
+  title: string
+): DeskActionResult<T> {
+  if (result.ok || result.error.kind !== "validation") return result;
+  return failedAction({ ...result.error, title });
+}
+
+/**
  * Runs one desk write with the signed-in forecaster's staff token. The gate is
  * checked here, in the server action, because a server action is a public POST
  * endpoint: the browser's page checks are not enough. FastAPI checks again.

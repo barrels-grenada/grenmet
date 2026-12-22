@@ -10,6 +10,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import get_password_hash
 from src.utils.datetime import utc_now
+from tests.factories import drop_name
 
 BASE = "/api/v1/auth/apps/cms"
 
@@ -73,6 +74,10 @@ async def test_cms_grant_downgrade_revoke_and_staff_isolation(
     assert identity.status_code == 200
     assert "cms.homepage.manage" in identity.json()["permission_keys"]
     assert "cms.publish.stories" in identity.json()["permission_keys"]
+    assert identity.json()["shown_name"] == "CMS Writer"
+    await drop_name(db_async, user)
+    identity = await async_client.get(f"{BASE}/me", headers=headers)
+    assert identity.json()["shown_name"] is None
     for path in [
         "/api/v1/auth/users",
         "/api/v1/hr/profile/me",

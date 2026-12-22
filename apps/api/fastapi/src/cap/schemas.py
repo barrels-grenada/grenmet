@@ -13,6 +13,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from src.cap.models import (
     CapAreaKind,
@@ -899,17 +900,39 @@ class CapDisseminationEntryPublic(BaseModel):
     recipient: str | None = None
     note: str | None = None
     recorded_by_user_id: uuid.UUID | None = None
+    recorded_by_name: str | None = Field(
+        default=None,
+        description="Name of the person who recorded it, never an email address or "
+        'username. "Former staff member" for a deleted account; null when no name is '
+        "known.",
+    )
     created_at: UtcDateTime
 
 
 class CapPostEventReviewCreate(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(
+        min_length=1, max_length=4000, description="A blank note is refused."
+    )
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _not_blank(cls, value: object) -> object:
+        # Before the length check, so an empty note gets the same plain words.
+        if isinstance(value, str) and not value.strip():
+            raise PydanticCustomError("blank_note", "Write the note first.")
+        return value
 
 
 class CapPostEventReviewPublic(BaseModel):
     id: uuid.UUID
     body: str
     recorded_by_user_id: uuid.UUID | None = None
+    recorded_by_name: str | None = Field(
+        default=None,
+        description="Name of the person who wrote it, never an email address or "
+        'username. "Former staff member" for a deleted account; null when no name is '
+        "known.",
+    )
     created_at: UtcDateTime
 
 

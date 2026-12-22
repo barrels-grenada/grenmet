@@ -3,10 +3,11 @@
 Needs ``wxproducts.products.export`` and access to the product kind (the desk's
 per-kind access, ``product_access``): a kind the person may not author is left out. Each row is one published revision: product, kind, issue
 time, revision, action, when it was published, the forecaster's name and the product
-fields. The forecaster id is never exported; a name that is an email address (the
-fallback when a user has no name) is left blank, and so is a ``forecaster`` entry or
-anything email-shaped inside the fields. Batches are read by keyset on the
-revision id, each on a session of its own, so a long download holds no connection.
+fields. The forecaster id is never exported; the name comes from
+``service.actor_names`` ("GMS forecaster" when there is none to show), and a
+``forecaster`` entry or anything email-shaped inside the fields is left blank. Batches
+are read by keyset on the revision id, each on a session of its own, so a long download
+holds no connection.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
@@ -89,7 +90,7 @@ def _row(revision: ProductRevision, kind: str, name: str) -> dict[str, Any]:
         "revision": revision.revision,
         "action": revision.action,
         "published_at": revision.created_at,
-        "forecaster": "" if "@" in name else name,
+        "forecaster": name,
         "fields": fields,
     }
 

@@ -276,9 +276,13 @@ rollout_batches() {
 }
 
 # Fails before any change to the running stack when a disk is too full.
+free_space_kb() {
+  df -Pk "$1" | awk 'NR==2 {print $4}'
+}
+
 require_free_space() {
   local path=$1 required_gb=$2 purpose=$3 free_kb
-  free_kb=$(df -Pk "$path" | awk 'NR==2 {print $4}')
+  free_kb=$(free_space_kb "$path")
   printf "Free disk space on %s: %s GB (need %s GB)\n" "$path" "$((free_kb / 1024 / 1024))" "$required_gb"
   if (( free_kb < required_gb * 1024 * 1024 )); then
     echo "Not enough free disk space $purpose: $((free_kb / 1024 / 1024)) GB free on $path, ${required_gb} GB required. Free space on this host and re-run the deploy; the running stack was not touched." >&2
@@ -359,11 +363,20 @@ free -m | awk 'NR <= 3'
 # The runner writes logs and step summaries under its temp directory; a full disk
 # there fails the job without a useful error (staging, 2026-10-07).
 require_free_space "${RUNNER_TEMP:-${TMPDIR:-/tmp}}" "${RUNNER_MIN_FREE_GB:-2}" "for the runner"
-# Nothing else prunes old release images, and a full pull needs several GB. Only
-# images no container uses and that are older than IMAGE_PRUNE_AGE (default 72h)
-# are removed, so the running stack and the last release's rollback window stay.
+# Nothing else prunes old release images, and a full pull needs several GB. First
+# only images no container uses and that are older than IMAGE_PRUNE_AGE (default
+# 72h) are removed, so recent releases stay on the host.
 docker image prune --all --force --filter "until=${IMAGE_PRUNE_AGE:-72h}" | tail -n 1
-require_free_space "$(docker info --format '{{.DockerRootDir}}')" "${DEPLOY_MIN_FREE_GB:-6}" "to pull images"
+docker_root=$(docker info --format '{{.DockerRootDir}}')
+# Several deploys in one day leave every old image younger than the age limit, and
+# the pull then has no room (staging, 22 Dec 2026). Rather than stop, remove every
+# image no container uses: the running release keeps its images, a rollback pulls
+# its own by digest again (pull-verify), and volumes are never touched.
+if (( $(free_space_kb "$docker_root") < ${DEPLOY_MIN_FREE_GB:-6} * 1024 * 1024 )); then
+  echo "Less than ${DEPLOY_MIN_FREE_GB:-6} GB free after removing unused images older than ${IMAGE_PRUNE_AGE:-72h}: removing every image no container uses (the running release keeps its images; volumes are never touched)."
+  docker image prune --all --force | tail -n 1
+fi
+require_free_space "$docker_root" "${DEPLOY_MIN_FREE_GB:-6}" "to pull images"
 
 phase pull-verify
 docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml

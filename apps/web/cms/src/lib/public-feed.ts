@@ -2,6 +2,7 @@ import type { CollectionConfig, Field, Payload, Where } from "payload";
 import { DeskUpdates } from "../collections/desk-updates";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
+import { READ_AUTHOR_NAMES, readableAuthorName } from "./author-name";
 import { NOTE_KIND } from "./duty-note";
 import type { EditorialLink } from "./editorial-links";
 import { editorialLinksSchema } from "./editorial-links";
@@ -99,7 +100,7 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
       doc[CATEGORY_FIELD[collection]]
     ),
     summary: (doc.summary as string | undefined) ?? null,
-    authorName: (doc.authorName as string | undefined) ?? null,
+    authorName: readableAuthorName(doc.authorName),
     authorRole: (doc.authorRole as string | undefined) ?? null,
     format: (doc.format as string | undefined) ?? null,
     mediaUrl: (doc.mediaUrl as string | undefined) ?? null,
@@ -137,6 +138,7 @@ export async function findArticles(
 ): Promise<PublicArticle[]> {
   const result = await payload.find({
     collection,
+    context: { [READ_AUTHOR_NAMES]: true },
     overrideAccess: false,
     depth: 1,
     limit: slug ? 1 : limit,
@@ -327,6 +329,7 @@ export async function findHomepage(payload: Payload, now: Date = new Date()) {
   const [lead, featured] = await Promise.all([
     payload.find({
       collection: "stories",
+      context: { [READ_AUTHOR_NAMES]: true },
       depth: 1,
       limit: 1,
       overrideAccess: false,

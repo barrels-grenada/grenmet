@@ -48,7 +48,12 @@ from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
-from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.factories import (
+    assign_role,
+    drop_name,
+    make_role_with_permission,
+    make_user,
+)
 from tests.iwxxm_support import require_schemas
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -1216,6 +1221,18 @@ async def test_queue_filters_by_state_and_pages(
     assert row["coded"].startswith("AAXX 30124 78958")
     assert row["actor_name"]
     assert isinstance(row["issues"], list)
+
+
+async def test_a_recorder_without_a_name_never_shows_an_email(
+    db_async: AsyncSession,
+) -> None:
+    named, unnamed = await make_user(db_async), await make_user(db_async)
+    await drop_name(db_async, unnamed)
+    ids = {str(named.id), str(unnamed.id), "not-an-id"}
+    assert await entries.actor_names(db_async, ids) == {
+        str(named.id): "Test User",
+        str(unnamed.id): None,
+    }
 
 
 @pytest.mark.usefixtures("incoming")
@@ -2683,6 +2700,32 @@ async def test_override_reason_must_be_10_to_500_characters_after_cleaning(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_override_never_shows_an_email_as_the_reviewers_name(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    observation = await accepted_with_failed_bufr(client, monkeypatch)
+    reviewer = await as_staff(db_async, "eregister.qc")
+    await drop_name(db_async, reviewer)
+    body = {"reason": OVERRIDE_REASON}
+    response = await client.post(override_url(observation), json=body)
+    assert response.status_code == 200, response.text
+    override = response.json()["bufr"]["override"]
+    assert (override["by"], override["by_name"]) == (str(reviewer.id), None)
+    assert (await stored_bufr(observation))["override"]["by_name"] is None
+
+    # An older record saved the address itself: it stays stored and is not shown.
+    monkeypatch.setattr(qc.shown_names, "name_of", lambda _user: "asha@example.test")
+    response = await client.post(override_url(observation), json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["bufr"]["override"]["by_name"] is None
+    stored = (await stored_bufr(observation))["override"]
+    assert stored["by_name"] == "asha@example.test"
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
 async def test_override_keeps_the_cleaned_reason_and_the_reviewer(
     send_client: tuple[httpx.AsyncClient, User],
     db_async: AsyncSession,
@@ -2696,6 +2739,7 @@ async def test_override_keeps_the_cleaned_reason_and_the_reviewer(
     assert response.status_code == 200, response.text
     override = response.json()["bufr"]["override"]
     assert override["by"] == str(reviewer.id)
+    assert override["by_name"] == "Test User"
     assert override["reason"] == OVERRIDE_REASON
     assert override["at"]
     stored = await stored_bufr(observation)

@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
@@ -438,30 +439,22 @@ async def correct(
     return saved
 
 
-async def actor_names(app_session: AsyncSession, actor_ids: set[str]) -> dict[str, str]:
+async def actor_names(
+    app_session: AsyncSession, actor_ids: set[str]
+) -> dict[str, str | None]:
     valid: list[UUID] = []
     for value in actor_ids:
         try:
             valid.append(UUID(value))
         except ValueError:
             continue
-    if not valid:
-        return {}
-    rows = await app_session.execute(
-        select(User.id, User.first_name, User.last_name, User.email).where(
-            User.id.in_(valid)
-        )
-    )
-    names: dict[str, str] = {}
-    for user_id, first, last, email in rows:
-        full = " ".join(part for part in (first, last) if part).strip()
-        names[str(user_id)] = full or email
-    return names
+    names = await shown_names.names_of(app_session, valid)
+    return {str(user_id): name for user_id, name in names.items()}
 
 
 def listing_row(
     row: dict[str, Any],
-    names: dict[str, str],
+    names: dict[str, str | None],
 ) -> RegisterObservationRead:
     """A listing row. Stored rows are checked as saved, without today's station amounts."""
     item = RegisterObservationRead.model_validate(row)

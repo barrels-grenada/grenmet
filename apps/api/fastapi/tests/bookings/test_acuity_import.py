@@ -641,7 +641,8 @@ async def test_column_map_lets_renamed_headers_be_read(db_async: AsyncSession) -
 async def test_the_report_never_prints_a_personal_value(db_async: AsyncSession) -> None:
     salon = await _salon(db_async)
     report = await _run(db_async, salon, apply=True)
-    text = report.format()
+    # The target line prints the random organisation id, which can contain "0102".
+    text = report.format().replace(salon.org_id, "<organisation>")
     for personal in (
         "Ada",
         "Example",

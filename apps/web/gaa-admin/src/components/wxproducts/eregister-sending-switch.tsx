@@ -14,15 +14,42 @@ import { useState } from "react";
 import { SectionCard } from "./eregister-ui";
 
 export type SendingResult = "saved" | "forbidden" | "error";
+export type SendingState = "loading" | "on" | "off" | "unknown";
 
 interface Props {
   onSet: (enabled: boolean) => Promise<SendingResult>;
-  sendsOff: boolean;
+  sending: SendingState;
   station: string;
 }
 
+/** The switch as the API reports it. No value means not known, never "on". */
+export function toSendingState(enabled: boolean | undefined): SendingState {
+  if (enabled === undefined) return "unknown";
+  return enabled ? "on" : "off";
+}
+
+function StateText({ sending, station }: Pick<Props, "sending" | "station">) {
+  if (sending === "loading") {
+    return <>Station {station}: reading the sending switch.</>;
+  }
+  if (sending === "unknown") {
+    return (
+      <>
+        Station {station}: the sending switch could not be read. Sending may be
+        on or off. Reload the page to check.
+      </>
+    );
+  }
+  return (
+    <>
+      Station {station}: sending is <strong>{sending}</strong>.
+    </>
+  );
+}
+
 const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
-  error: "The sending switch could not be changed. Try again.",
+  error:
+    "The change could not be confirmed. Check the state above before you try again.",
   forbidden: "You are not allowed to change the sending switch.",
 };
 
@@ -30,12 +57,20 @@ const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
  * The per-station sending switch (#4261, #4288). Off means approving an
  * observation records it only: no WIS2 file and no email, for the parallel run
  * beside the old route. Shown only to holders of `eregister.stations.sending`.
+ * A switch that could not be read can still be turned off, never on.
  */
-export function SendingSwitchCard({ onSet, sendsOff, station }: Props) {
+export function SendingSwitchCard({ onSet, sending, station }: Props) {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const turningOn = sendsOff;
+  const offersOn = sending === "off";
+  // Fixed when the dialog opens, so that a later reading cannot turn "off" into "on".
+  const [turningOn, setTurningOn] = useState(offersOn);
+
+  function ask() {
+    setTurningOn(offersOn);
+    setAsking(true);
+  }
 
   async function confirm() {
     setSaving(true);
@@ -56,17 +91,16 @@ export function SendingSwitchCard({ onSet, sendsOff, station }: Props) {
     <SectionCard className="w-fit max-w-full" title="Sending">
       <div className="flex flex-col gap-3 p-4 text-sm">
         <p data-testid="sending-state">
-          Station {station}: sending is{" "}
-          <strong>{sendsOff ? "off" : "on"}</strong>.
+          <StateText sending={sending} station={station} />
         </p>
         <div>
           <Button
-            disabled={saving}
-            onClick={() => setAsking(true)}
+            disabled={saving || sending === "loading"}
+            onClick={ask}
             type="button"
             variant="outline"
           >
-            {turningOn ? "Turn sending on" : "Turn sending off"}
+            {offersOn ? "Turn sending on" : "Turn sending off"}
           </Button>
         </div>
         {failure ? (

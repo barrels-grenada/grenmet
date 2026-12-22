@@ -11,6 +11,10 @@ export type CapPostEventReviewPublic = {
   body: string;
   recorded_by_user_id?: string | null;
   /**
+   * @description Name of the person who wrote it, never an email address or username. "Former staff member" for a deleted account; null when no name is known.
+   */
+  recorded_by_name?: string | null;
+  /**
    * Format: `date-time`
    */
   created_at: string;

@@ -29,8 +29,8 @@ const MAYBE_SAVED: DeskError = {
 };
 
 /**
- * Adds a review note to a closed warning. The note is trimmed here and the
- * server action refuses a blank one again.
+ * Adds a review note to a closed warning. The note is trimmed here, and FastAPI
+ * refuses a blank one too.
  */
 export function PostEventReviewForm({ alertId }: { alertId: string }) {
   const router = useRouter();

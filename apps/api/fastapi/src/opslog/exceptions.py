@@ -18,6 +18,11 @@ class OpsLogEntryNotFoundError(AppException):
         super().__init__("Entry not found", status.HTTP_404_NOT_FOUND)
 
 
+class OpsLogHandoverNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Handover not found", status.HTTP_404_NOT_FOUND)
+
+
 class OpsLogConflictError(AppException):
     """A write the log's rules or state refuse (409)."""
 

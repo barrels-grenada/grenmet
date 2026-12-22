@@ -125,7 +125,7 @@ from src.cap.sign import (
     sign_and_verify,
     signing_key_ref,
 )
-from src.cap.tasks import enqueue_publish_side_effects
+from src.cap.tasks import enqueue_picture_redraws, enqueue_publish_side_effects
 from src.cap.transitions import (
     CANCELLATION_STATE,
     EVER_PUBLISHED_STATES,
@@ -1222,6 +1222,8 @@ async def _publish(
         signed=alert.signed,
         signing_failed=alert.signing_failed,
     )
+    for predecessor in replaced:
+        enqueue_picture_redraws(session=session, alert=predecessor)
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1374,6 +1376,7 @@ async def cancel_alert(
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
     )
+    enqueue_picture_redraws(session=session, alert=alert)
     _record_audit(
         session=session,
         alert_id=alert.id,

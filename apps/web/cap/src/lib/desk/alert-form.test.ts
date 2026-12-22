@@ -123,7 +123,7 @@ describe("a draft that has Advisory", () => {
     const { form } = formFromAlert(alert, catalogue);
     expect(form.product).toBeNull();
     expect(blockingError(form, catalogue)).toBe(
-      "This draft had Advisory, which is no longer offered. Choose the product: Outlook, Watch or Warning."
+      "This draft had Advisory, which is no longer offered. Choose the product: Outlook, Watch or Warning. For a green advisory, issue a green GMS alert in the GMS portal."
     );
   });
 });

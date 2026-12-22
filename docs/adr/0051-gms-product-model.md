@@ -129,7 +129,8 @@ Only free and open-source tools and free public data may be used.
 
 The owner decided that the warning desk offers only Outlook, Watch and Warning.
 This completes the September 2026 policy to retire Advisory, including the Small
-Craft Advisory, as a warning product.
+Craft Advisory, as a warning product
+(`docs/archive/cap-warning-handoff-2026-09-24.md`, "Policy decisions made by GMS").
 
 - An advisory is a green GMS alert with the notice type Advisory.
 - The API refuses Advisory when staff create or edit a warning. Existing records,

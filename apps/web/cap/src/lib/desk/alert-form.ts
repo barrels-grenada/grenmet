@@ -78,6 +78,8 @@ export interface EditCarryOver {
   otherInfo: CapInfoCreate[];
   /** Parameters of the first info block the form does not manage. */
   otherParameters: CapNameValue[];
+  /** A retired product was dropped from a later block. */
+  removedFromOtherInfo?: boolean;
 }
 
 const SOURCE_PARAMETERS = new Set([
@@ -310,6 +312,9 @@ export function formFromAlert(
       otherParameters: parameters.filter(
         (item) => !MANAGED_PARAMETERS.has(item.value_name)
       ),
+      removedFromOtherInfo:
+        !alert.import_source &&
+        rest.some((info) => (info.parameters ?? []).some(isRetiredProduct)),
     },
   };
 }
@@ -335,7 +340,7 @@ export function blockingError(
   if (!form.product) {
     const choose = "Choose the product: Outlook, Watch or Warning.";
     return form.retiredProduct
-      ? `This draft had Advisory, which is no longer offered. ${choose}`
+      ? `This draft had Advisory, which is no longer offered. ${choose} For a green advisory, issue a green GMS alert in the GMS portal.`
       : choose;
   }
   if (needsColour(catalogue, form.product) && !form.colour) {

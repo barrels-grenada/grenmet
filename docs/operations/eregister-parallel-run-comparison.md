@@ -46,10 +46,24 @@ period is in both records and matches, 1 when any hour differs or is missing or 
 cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
 export holds another station (export `station_id=78958` only).
 
-An old cell that cannot be read shows as `(cannot be read)` and is always listed, also for the
-weather indicator and the 909 group, which are not compared otherwise. An empty weather
-indicator is listed the same way when the sheet has weather beside it. An element that is empty
-in both records is not listed. Reasons:
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
+height that no cloud can have. An element that is empty in both records is not listed. What the
+sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
+the type or height of a cloud layer without an amount. A sheet without a weather indicator is
+not a difference by itself. An eRegister row that is not accepted does not count.
+
+Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
+of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
+accept it there. So it is not a difference when only the sheet shows it, eRegister's indicator
+is one of those, and the sheet's own indicator is one of those, 0 or empty.
+Weather of significance that only one record shows is always a difference: correct the record
+that is wrong.
+
+What a rule let pass is never hidden. It is printed after the differences with the rule and how
+often, and each one is a line with both values in the report, with a reason that starts with
+`not counted`: weather without significance, no weather indicator in the old record, or a
+calculated value within the tolerance. It does not change the exit status. Read these lines
+too, and raise one that looks wrong with the GMS lead. Reasons for a difference:
 
 | Reason | Meaning |
 | --- | --- |
@@ -58,11 +72,12 @@ in both records is not listed. Reasons:
 | `not recorded in the old system, not accepted in eRegister` | Neither record holds this hour: the observation was missed, or both files leave it out. Check `missing-hours` and the paper register the same day. |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
 | `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
+| `accepted in eRegister at a time that is not on the hour` | An accepted row between two hours, with its time. It is not used for the hour: reopen and reject it, then enter the hour itself. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,
-dew point, humidity, sea level pressure, present and past weather, cloud types and the
-four cloud layers. The sheet has no rainfall, gust, extremes, pressure tendency or
+dew point, humidity, sea level pressure, the weather indicator, present and past weather,
+cloud types, the four cloud layers and the 909 group. The sheet has no rainfall, gust, extremes, pressure tendency or
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference

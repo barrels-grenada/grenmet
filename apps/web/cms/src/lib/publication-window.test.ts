@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOnSite, liveWhere } from "./publication-window";
+import { isOnSite, publicWhere } from "./publication-window";
 
 const NOW = new Date("2026-10-29T12:00:00.000Z");
 const iso = (offsetHours: number) =>
@@ -38,7 +38,7 @@ describe("what is on the site", () => {
 
 describe("the public query", () => {
   it("requires published status and both windows, plus the caller's conditions", () => {
-    const where = liveWhere(NOW, { kind: { equals: "update" } });
+    const where = publicWhere("stories", NOW, { kind: { equals: "world" } });
     expect(where).toEqual({
       and: [
         { status: { equals: "published" } },
@@ -54,7 +54,28 @@ describe("the public query", () => {
             { unpublishAt: { greater_than: NOW.toISOString() } },
           ],
         },
-        { kind: { equals: "update" } },
+        { kind: { equals: "world" } },
+      ],
+    });
+  });
+  it("keeps a live post until its expiry, and a note only while it has one", () => {
+    expect(publicWhere("live-posts", NOW).and).toContainEqual({
+      or: [
+        { expiresAt: { greater_than: NOW.toISOString() } },
+        { expiresAt: { exists: false }, kind: { not_equals: "note" } },
+      ],
+    });
+  });
+  it("keeps a sky note to its own days, by Grenada's calendar", () => {
+    // 02:30 UTC on 30 Oct is still 29 Oct in Grenada.
+    const evening = new Date("2026-10-30T02:30:00.000Z");
+    expect(publicWhere("discover", evening).and).toContainEqual({
+      or: [
+        { type: { not_equals: "sky-note" } },
+        {
+          startsOn: { less_than: "2026-10-30T00:00:00.000Z" },
+          endsOn: { greater_than_equal: "2026-10-29T00:00:00.000Z" },
+        },
       ],
     });
   });

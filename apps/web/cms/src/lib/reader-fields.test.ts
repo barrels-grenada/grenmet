@@ -1,0 +1,82 @@
+import type { CollectionConfig, Field } from "payload";
+import { describe, expect, it } from "vitest";
+import { DeskUpdates } from "../collections/desk-updates";
+import { Discover } from "../collections/discover";
+import { LivePosts } from "../collections/live-posts";
+import { Questions } from "../collections/questions";
+import { ReportNotes } from "../collections/report-notes";
+import { Stories } from "../collections/stories";
+import type { EditorialSlug } from "./reader-fields";
+import { feedRead, limitReaderFields, READER_FIELDS } from "./reader-fields";
+
+const COLLECTIONS: CollectionConfig[] = [
+  DeskUpdates,
+  Discover,
+  LivePosts,
+  Questions,
+  ReportNotes,
+  Stories,
+];
+
+const named = (fields: Field[]) =>
+  fields
+    .flatMap((field) => (field.type === "row" ? field.fields : [field]))
+    .filter((field) => field.type !== "ui");
+
+async function readable(fields: Field[], req: object): Promise<string[]> {
+  const names: string[] = [];
+  for (const field of named(fields)) {
+    if (!("name" in field)) continue;
+    const read = field.access?.read;
+    if (!read || (await read({ req } as never))) names.push(field.name);
+  }
+  return names.sort();
+}
+
+describe.each(COLLECTIONS)("who reads the fields of $slug", (collection) => {
+  const { fields } = collection;
+  const all = named(fields).flatMap((field) =>
+    "name" in field ? [field.name] : []
+  );
+
+  it("gives a signed-out request the listed fields and no others", async () => {
+    const listed = READER_FIELDS[collection.slug as EditorialSlug];
+    expect(await readable(fields, {})).toEqual([...listed].sort());
+    // Only a feed's own context counts, whatever else a request carries.
+    expect(
+      await readable(fields, { context: {}, query: feedRead().context })
+    ).toEqual([...listed].sort());
+  });
+  it("gives staff every field, and a feed all but the author's account", async () => {
+    expect(await readable(fields, { user: { id: 1 } })).toEqual(
+      [...all].sort()
+    );
+    expect(await readable(fields, feedRead())).toEqual(
+      all.filter((name) => name !== "author").sort()
+    );
+  });
+});
+
+describe("a field added later", () => {
+  it("stays with staff until it is listed, also inside a row", async () => {
+    const added = limitReaderFields("stories", [
+      { name: "title", type: "text" },
+      { name: "deskRemark", type: "text" },
+      { type: "row", fields: [{ name: "rowRemark", type: "text" }] },
+    ]);
+    expect(await readable(added, {})).toEqual(["title"]);
+  });
+  it("cannot hide in a container the list does not know", () => {
+    const remark: Field = { name: "deskRemark", type: "text" };
+    expect(() =>
+      limitReaderFields("stories", [
+        { type: "collapsible", label: "Desk", fields: [remark] },
+      ])
+    ).toThrow("collapsible");
+    expect(() =>
+      limitReaderFields("stories", [
+        { type: "tabs", tabs: [{ label: "Desk", fields: [remark] }] },
+      ])
+    ).toThrow("tabs");
+  });
+});

@@ -1,7 +1,8 @@
 import type { Payload, Where } from "payload";
 import type { SiteCollection } from "./gms-site";
 import { LIVE_POST_PATH, siteAddress, sitePath } from "./gms-site";
-import { liveWhere } from "./publication-window";
+import { publicWhere } from "./publication-window";
+import { feedRead } from "./reader-fields";
 
 /**
  * The posts the daily digest reads (FastAPI `src/subscriptions/newsletter.py`,
@@ -71,27 +72,18 @@ export async function findNewsletterItems(
   const since = new Date(now.getTime() - NEWSLETTER_WINDOW_MS).toISOString();
   const lists = await Promise.all(
     NEWSLETTER_COLLECTIONS.map(async (collection) => {
-      // A live post shows in the digest only while it is current, and only as a
-      // general update (the other tabs have no page to link to).
+      // A live post goes in the digest only as a general update (the other tabs
+      // have no page to link to).
       const extra: Where[] =
-        collection === "live-posts"
-          ? [
-              { kind: { equals: "update" } },
-              {
-                or: [
-                  { expiresAt: { exists: false } },
-                  { expiresAt: { greater_than: now.toISOString() } },
-                ],
-              },
-            ]
-          : [];
+        collection === "live-posts" ? [{ kind: { equals: "update" } }] : [];
       const result = await payload.find({
         collection,
-        overrideAccess: false,
+        ...feedRead(),
         depth: 0,
         limit: PER_COLLECTION_LIMIT,
         sort: "-publishedAt",
-        where: liveWhere(
+        where: publicWhere(
+          collection,
           now,
           { includeInNewsletter: { equals: true } },
           { publishedAt: { greater_than: since } },

@@ -2,11 +2,9 @@ import type {
   CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
   Field,
-  FieldAccess,
 } from "payload";
 import { APIError } from "payload";
 import { canPublish, staffField } from "../access";
-import { READ_AUTHOR_NAMES } from "../lib/author-name";
 import { isLive, PUBLISHED } from "../lib/publication-status";
 
 /**
@@ -81,10 +79,6 @@ export const stampPublication: CollectionBeforeValidateHook = ({
   return data;
 };
 
-/** Staff, and the public feed, which checks the name before readers see it. */
-const readAuthorName: FieldAccess = ({ req }) =>
-  Boolean(req.user) || req.context?.[READ_AUTHOR_NAMES] === true;
-
 export const workflowFields: Field[] = [
   {
     name: "status",
@@ -148,8 +142,7 @@ export const workflowFields: Field[] = [
       description:
         "The author's first and last name, shown on the site. Without both, the site shows Grenada Meteorological Service.",
     },
-    // Readers get it through the public feed only (lib/author-name.ts).
-    access: { read: readAuthorName },
+    // Readers get it through the public feed only, which checks it (lib/author-name.ts).
   },
   {
     name: "author",
@@ -158,5 +151,14 @@ export const workflowFields: Field[] = [
     required: true,
     admin: { readOnly: true, position: "sidebar" },
     access: { read: staffField },
+  },
+  // Payload adds this field when it is missing. It is listed so that who reads it follows
+  // the same rule as the other fields (lib/reader-fields.ts).
+  {
+    name: "createdAt",
+    type: "date",
+    index: true,
+    label: "Created At",
+    admin: { disableBulkEdit: true, hidden: true },
   },
 ];

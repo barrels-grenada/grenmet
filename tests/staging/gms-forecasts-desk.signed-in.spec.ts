@@ -1,4 +1,4 @@
-import { ERROR_BOUNDARY, FORECASTS_HEADING } from "./app-words";
+import { FORECASTS_HEADING, PORTAL_ERROR } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -51,7 +51,7 @@ test.describe("GMS portal, forecasts desk", {
     await expect(
       page.getByRole("heading", { level: 1, name: FORECASTS_HEADING })
     ).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(PORTAL_ERROR)).toHaveCount(0);
     expectNoPageErrors(errors);
   });
 });

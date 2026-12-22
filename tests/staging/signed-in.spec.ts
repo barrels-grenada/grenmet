@@ -1,4 +1,4 @@
-import { ERROR_BOUNDARY } from "./app-words";
+import { PORTAL_ERROR } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -51,7 +51,7 @@ test("a staff member signs in and reaches the products desk and the register", a
       "a desk page answered with an error"
     ).toBeLessThan(400);
     await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(PORTAL_ERROR)).toHaveCount(0);
   }
   expectNoPageErrors(errors);
 });

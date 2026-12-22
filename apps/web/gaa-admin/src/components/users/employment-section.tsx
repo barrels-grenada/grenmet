@@ -40,6 +40,7 @@ import {
 } from "@/lib/employment-end";
 import { invalidateAfterEmploymentChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
 
 interface EmploymentSectionProps {
   currentEmployment: EmploymentRecordPublic | undefined;
@@ -210,8 +211,9 @@ export function EmploymentSection({
   const queryClient = useQueryClient();
   const createEmploymentMutation = useHrCreateHrEmployment();
   const updateEmploymentMutation = useHrUpdateHrEmployment();
-  const employmentBusy =
-    createEmploymentMutation.isPending || updateEmploymentMutation.isPending;
+  const employmentBusy = useOneChange(
+    createEmploymentMutation.isPending || updateEmploymentMutation.isPending
+  );
 
   const [emp, setEmp] = useState<EmploymentDraft>({
     department_id: "",

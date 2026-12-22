@@ -38,6 +38,11 @@ export const STEP_UP_AGAIN_MESSAGE =
 /** Shown when the person closes the code prompt instead of giving a code. */
 export const STEP_UP_CANCELLED_MESSAGE = "Cancelled. This change was not made.";
 
+/** Said when the refusal arrives after the dialog was closed: nobody can give a code there. */
+export function notMadeMessage(username: string): string {
+  return `A change for ${username} was not made: it needs a fresh two-step check. Open the person again to make it.`;
+}
+
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */
 export function isStepUpRequired(error: unknown): boolean {
   if (statusOf(error) !== 403 || !error || typeof error !== "object") {

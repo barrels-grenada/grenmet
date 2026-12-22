@@ -10,6 +10,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
+import { useOneChange } from "./one-change";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
@@ -103,7 +104,9 @@ function SignInSetupDetails({
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
   // Locked while a link is made or waits for its code: what is shown is what is sent.
-  const locked = issue.isPending || revoke.isPending || stepUp.waiting;
+  const locked = useOneChange(
+    issue.isPending || revoke.isPending || stepUp.waiting
+  );
 
   async function create(afterCode = false) {
     setError(null);

@@ -4,6 +4,7 @@ import type {
   RoleAssignmentScope,
   RolePublic,
   UserPublic,
+  UserRoleAssignmentCreate,
 } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
@@ -43,9 +44,11 @@ import { reportError } from "@/lib/report-error";
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
 import { EmploymentSection } from "./employment-section";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import { SignInSetup } from "./sign-in-setup";
 import {
   isStepUpRequired,
+  notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -132,6 +135,12 @@ function assignFailure(
   };
 }
 
+/** One role as it is sent. Fixed when Assign is pressed: a retry sends the same again. */
+interface RoleRequest {
+  readonly body: UserRoleAssignmentCreate;
+  readonly role: RolePublic;
+}
+
 /** What happened to one role in a batch: assigned, or refused with a message. */
 type RoleOutcome =
   | { roleId: string; roleName: string; assigned: true }
@@ -208,7 +217,15 @@ interface ManageUserDialogProps {
   user: UserPublic;
 }
 
-export function ManageUserDialog({
+export function ManageUserDialog(props: ManageUserDialogProps) {
+  return (
+    <OneChangeAtATime>
+      <ManageUser {...props} />
+    </OneChangeAtATime>
+  );
+}
+
+function ManageUser({
   user,
   roles,
   open: controlledOpen,
@@ -223,7 +240,8 @@ export function ManageUserDialog({
   const [roleDepartment, setRoleDepartment] = useState("");
   const [roleExpiry, setRoleExpiry] = useState("");
   const [roleResults, setRoleResults] = useState<RoleOutcome[] | null>(null);
-  const [assigning, setAssigning] = useState(false);
+  // The batch that is being sent. It gives the lock back only if no later one has it.
+  const [batch, setBatch] = useState<symbol | null>(null);
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -244,17 +262,24 @@ export function ManageUserDialog({
     user.id,
     () => {
       setSelectedRoleIds([]);
+      setRoleScope("SELF");
+      setRoleDepartment("");
+      setRoleExpiry("");
       setRoleResults(null);
     },
     stepUp.cancel
   );
 
-  // The person can change while the request or the code check is in flight.
+  // The dialog can close, or show somebody else, while the request or the code check
+  // is in flight.
   function askForSession(
     session: typeof sessionRef.current,
     retry: () => void
   ) {
-    if (session.key !== user.id || session !== sessionRef.current) return;
+    if (session !== sessionRef.current) {
+      toast.info(notMadeMessage(user.username));
+      return;
+    }
     stepUp.ask(() => {
       if (session === sessionRef.current) retry();
     });
@@ -279,14 +304,11 @@ export function ManageUserDialog({
   const revokeMutation = useAuthDeleteRoleAssignment();
   const updateUserMutation = useAuthUpdateUser();
   // One change at a time, and what is shown is what is sent.
-  const locked =
-    assigning ||
-    revokeMutation.isPending ||
-    updateUserMutation.isPending ||
-    stepUp.waiting;
-  // A retry after the code runs the latest closure, not the one that was refused.
-  const addRolesRef = useRef<(afterStepUp?: boolean) => Promise<void>>(
-    async () => undefined
+  const locked = useOneChange(
+    batch !== null ||
+      revokeMutation.isPending ||
+      updateUserMutation.isPending ||
+      stepUp.waiting
   );
 
   const departmentsQuery = useHrListDepartments(
@@ -333,22 +355,27 @@ export function ManageUserDialog({
     });
   }
 
-  /** Assigns one role with the current scope fields and returns its outcome. */
-  async function assignOne(role: RolePublic): Promise<RoleOutcome> {
+  function requestFor(role: RolePublic): RoleRequest {
+    return {
+      body: {
+        user_id: user.id,
+        role_id: role.id,
+        organisation_id: employmentQuery.data?.organisation_id,
+        scope: isSuperuser ? roleScope : "SELF",
+        department_id:
+          isSuperuser && roleScope === "DEPARTMENT" ? roleDepartment : null,
+        effective_to: roleExpiry
+          ? new Date(`${roleExpiry}Z`).toISOString()
+          : null,
+      },
+      role,
+    };
+  }
+
+  /** Sends one role and returns its outcome. */
+  async function assignOne({ body, role }: RoleRequest): Promise<RoleOutcome> {
     try {
-      await assignMutation.mutateAsync({
-        body: {
-          user_id: user.id,
-          role_id: role.id,
-          organisation_id: employmentQuery.data?.organisation_id,
-          scope: isSuperuser ? roleScope : "SELF",
-          department_id:
-            isSuperuser && roleScope === "DEPARTMENT" ? roleDepartment : null,
-          effective_to: roleExpiry
-            ? new Date(`${roleExpiry}Z`).toISOString()
-            : null,
-        },
-      });
+      await assignMutation.mutateAsync({ body });
       return { roleId: role.id, roleName: role.name, assigned: true };
     } catch (error) {
       // The batch handles this one: it asks for the code and tries again.
@@ -365,47 +392,35 @@ export function ManageUserDialog({
   }
 
   /** One call per role; stops at the first step-up refusal, which hits them all. */
-  async function assignBatch(batch: RolePublic[]) {
+  async function assignBatch(requests: RoleRequest[]) {
     const outcomes: RoleOutcome[] = [];
-    for (const role of batch) {
+    for (const [index, request] of requests.entries()) {
       try {
-        outcomes.push(await assignOne(role));
+        outcomes.push(await assignOne(request));
       } catch (error) {
         if (!isStepUpRequired(error)) throw error;
-        return { outcomes, needsStepUp: true };
+        return { outcomes, refused: requests.slice(index) };
       }
     }
-    return { outcomes, needsStepUp: false };
-  }
-
-  /** A batch refused for step-up: ask once; a retry that is refused again stops. */
-  function askAgain(outcomes: RoleOutcome[], afterStepUp: boolean) {
-    if (outcomes.length > 0) setRoleResults(outcomes);
-    if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-    else askForSession(sessionRef.current, retryAddRoles);
-  }
-
-  function retryAddRoles() {
-    addRolesRef
-      .current(true)
-      .catch((error) => reportError(error, "hr-role-assign-retry"));
+    return { outcomes, refused: [] };
   }
 
   /**
-   * Assigns each selected role with the same scope fields, one call at a time.
-   * A refusal on one role does not stop the others; every outcome is shown.
-   * Roles that were assigned leave the selection; refused ones stay ticked so
-   * the admin can retry or untick them.
+   * Sends each request, one call at a time. A refusal on one role does not stop the
+   * others; every outcome is shown. Roles that were assigned leave the selection;
+   * refused ones stay ticked so the admin can retry or untick them. When a fresh code
+   * is needed it asks once and sends exactly the requests that were refused.
    */
-  async function addRoles(afterStepUp = false): Promise<void> {
-    const batch = selectedRoles;
-    if (batch.length === 0) return;
+  async function sendRoles(
+    requests: RoleRequest[],
+    afterStepUp = false
+  ): Promise<void> {
     const session = sessionRef.current;
-    if (session.key !== user.id) return;
+    const mine = Symbol("batch");
     setRoleResults(null);
-    setAssigning(true);
+    setBatch(mine);
     try {
-      const { outcomes, needsStepUp } = await assignBatch(batch);
+      const { outcomes, refused } = await assignBatch(requests);
       const assignedIds = outcomes
         .filter((outcome) => outcome.assigned)
         .map((outcome) => outcome.roleId);
@@ -414,17 +429,24 @@ export function ManageUserDialog({
         setSelectedRoleIds((current) =>
           current.filter((id) => !assignedIds.includes(id))
         );
-        if (needsStepUp) {
-          askAgain(outcomes, afterStepUp);
-        } else if (assignedIds.length === outcomes.length) {
+        if (refused.length === 0 && assignedIds.length === outcomes.length) {
           // Full success: one toast, no inline copy.
           toast.success(
-            `Assigned ${batch.map((r) => r.name).join(", ")} to ${user.username}`
+            `Assigned ${requests.map(({ role }) => role.name).join(", ")} to ${user.username}`
           );
-        } else {
+        } else if (outcomes.length > 0) {
           // Partial failure: the successes stay visible beside the refusals.
           setRoleResults(outcomes);
         }
+      }
+      if (refused.length > 0) {
+        if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
+        else
+          askForSession(session, () => {
+            sendRoles(refused, true).catch((error) =>
+              reportError(error, "hr-role-assign-retry")
+            );
+          });
       }
       if (assignedIds.length > 0) {
         try {
@@ -434,11 +456,9 @@ export function ManageUserDialog({
         }
       }
     } finally {
-      setAssigning(false);
+      setBatch((current) => (current === mine ? null : current));
     }
   }
-
-  addRolesRef.current = addRoles;
 
   async function revoke(
     assignmentId: string,
@@ -689,7 +709,7 @@ export function ManageUserDialog({
                 disabled={assignHint !== null || locked}
                 onClick={() => {
                   roleList.current?.focus();
-                  return addRoles();
+                  return sendRoles(selectedRoles.map(requestFor));
                 }}
                 size="sm"
                 type="button"

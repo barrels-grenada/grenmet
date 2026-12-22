@@ -13,8 +13,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -48,9 +50,16 @@ export function CmsAccessControl({
     setCmsAccess(stored);
     setCmsError(stepUp.waiting ? CHANGED_ELSEWHERE_MESSAGE : null);
   }, [stored, stepUp.cancel, stepUp.waiting]);
+  // Closing the dialog can take this section away while its request is on the way.
+  useLayoutEffect(
+    () => () => {
+      session.current = { stored: null };
+    },
+    []
+  );
 
   // Locked while it saves or waits for its code: what is shown is what is sent.
-  const locked = updateUserMutation.isPending || stepUp.waiting;
+  const locked = useOneChange(updateUserMutation.isPending || stepUp.waiting);
 
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
@@ -73,6 +82,7 @@ export function CmsAccessControl({
       if (isStepUpRequired(error)) {
         if (session.current !== started) {
           if (session.current.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+          else toast.info(notMadeMessage(user.username));
           return;
         }
         if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);

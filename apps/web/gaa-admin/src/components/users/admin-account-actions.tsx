@@ -11,6 +11,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
 import type { SuperuserActionFailure } from "./superuser-action-error";
 import {
@@ -51,7 +52,9 @@ export function AdminAccountActions({
   const reasonValid =
     trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
   // A change waiting for its code is not finished: the panel stays locked.
-  const busy = activate.isPending || resend.isPending || stepUp.waiting;
+  const busy = useOneChange(
+    activate.isPending || resend.isPending || stepUp.waiting
+  );
   const activateRef = useRef<HTMLButtonElement | null>(null);
   const resendRef = useRef<HTMLButtonElement | null>(null);
   const lastMode = useRef<Mode>(null);

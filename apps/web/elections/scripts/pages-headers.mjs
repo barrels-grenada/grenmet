@@ -12,6 +12,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 
 const REPORT_ONLY = "  Content-Security-Policy-Report-Only:";
+const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
+
+/** Fails the build if the headers that ship name a report address (#2348). */
+export function assertNoReportAddress(headersText) {
+  if (REPORT_ADDRESS.test(headersText)) {
+    throw new Error(
+      "out/_headers names a report address: a static site must not report straight to Sentry"
+    );
+  }
+}
 
 /**
  * Merges the built headers into a `_headers` file. The base file's report-only
@@ -52,4 +62,7 @@ if (import.meta.main) {
       withReporting(baseText, reportingEntries)
     );
   }
+  assertNoReportAddress(
+    readFileSync(new URL("../out/_headers", import.meta.url), "utf8")
+  );
 }

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { apiBaseUrl } from "./static-export.mjs";
 
 const MDX_EXTENSION = /\.mdx$/u;
-const REPORT_URI = /report-uri /u;
+const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "out");
 const problems = [];
@@ -82,9 +82,9 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     );
   }
   // A static site has no report intake: no report address may ship (#2348).
-  if (REPORT_URI.test(headers)) {
+  if (REPORT_ADDRESS.test(headers)) {
     problems.push(
-      "out/_headers has a report-uri: a static site must not report straight to Sentry"
+      "out/_headers names a report address: a static site must not report straight to Sentry"
     );
   }
   // The API origin is inlined into the client bundle at build time.

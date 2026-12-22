@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { withCspReporting } from "./csp-report-headers.mjs";
 
-const DSN = "https://examplekey@sentry.example.test/42";
 const BASE = [
   "/*",
   "  X-Frame-Options: DENY",
@@ -10,8 +9,8 @@ const BASE = [
   "",
 ].join("\n");
 
-test("a DSN adds no report address", () => {
-  assert.equal(withCspReporting(BASE, { dsn: DSN }), BASE);
+test("a policy without a report address is left as it is", () => {
+  assert.equal(withCspReporting(BASE), BASE);
 });
 
 test("a report address already in the file is removed", () => {

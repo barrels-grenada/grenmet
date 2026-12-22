@@ -36,16 +36,3 @@ export function withCspReporting(headersText) {
   }
   return out.join("\n");
 }
-
-/** The process environment; static-site build scripts read it through here. */
-export function buildEnvironment() {
-  return process.env;
-}
-
-/** `{ dsn, environment }` for `withCspReporting`, from the build variables. */
-export function cspReportingFromEnv(env = buildEnvironment()) {
-  return {
-    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
-    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
-  };
-}

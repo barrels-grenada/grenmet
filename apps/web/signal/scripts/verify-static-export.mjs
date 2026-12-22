@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
 
-const REPORT_URI = /report-uri /u;
+const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
 const DRAFT_FLAG = /^draft:\s*true\s*$/mu;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // The same env files `next build` read: a value only in .env.local reached the bundle.
@@ -104,9 +104,9 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     );
   }
   // A static site has no report intake: no report address may ship (#2348).
-  if (REPORT_URI.test(headers)) {
+  if (REPORT_ADDRESS.test(headers)) {
     problems.push(
-      "out/_headers has a report-uri: a static site must not report straight to Sentry"
+      "out/_headers names a report address: a static site must not report straight to Sentry"
     );
   }
   // The API origin the client chunks inline must be the one this build is meant to

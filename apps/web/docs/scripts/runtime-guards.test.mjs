@@ -62,7 +62,7 @@ const REQUIRED_VERSION_MESSAGE = /Requires Node\.js 24\.2/u;
 const FOUND_OLD_VERSION_MESSAGE = /found 20\.19\.0/u;
 const IMPORT_META_MESSAGE = /import\.meta\.main/u;
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const REPORT_CHECK = /if \(REPORT_URI\.test\(headers\)\)/u;
+const REPORT_CHECK = /if \(REPORT_ADDRESS\.test\(headers\)\)/u;
 const NODE_GUARD =
   /assertNodeRuntime\(process\.versions\.node, typeof import\.meta\.main === "boolean"\)/u;
 

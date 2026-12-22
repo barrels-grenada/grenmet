@@ -1,12 +1,12 @@
 /**
- * Content-Security-Policy builder for the Next.js apps. Every app sends the
- * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
+ * Content-Security-Policy builder for the Next.js apps. An app sends the
+ * Report-Only header, and an app in `ENFORCED_APPS` also enforces the policy.
+ * A nonce app with no error reporting (no DSN) sends only the enforcing header.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
  * every Docker-hosted host; Worker-hosted apps send them from `security-headers.ts`
  * (#3366). This module only produces the CSP headers (and the
- * Reporting-Endpoints header when a report URL exists). Apps in
- * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
+ * Reporting-Endpoints header for an app with its own `/csp-report` intake).
  *
  * Most apps are statically rendered, so per-request nonces are impossible and
  * their policy uses `'unsafe-inline'` for scripts (Next inlines flight data).

@@ -5,7 +5,7 @@ import {
   buildContentSecurityPolicy,
   contentSecurityPolicyHeaders,
 } from "@barrelsgd/ui/lib/content-security-policy";
-import { withReporting } from "./pages-headers.mjs";
+import { assertNoReportAddress, withReporting } from "./pages-headers.mjs";
 
 const baseText = readFileSync(
   new URL("../public/_headers", import.meta.url),
@@ -61,4 +61,15 @@ test("outside production no reporting headers are added", () => {
     isProduction: false,
   });
   assert.equal(withReporting(baseText, reporting), baseText);
+});
+
+test("the build check rejects any form of report address", () => {
+  assert.doesNotThrow(() => assertNoReportAddress(baseText));
+  for (const line of [
+    "  Content-Security-Policy: default-src 'self'; report-uri https://x.test/r",
+    "  Content-Security-Policy: default-src 'self'; report-to csp-endpoint",
+    '  Reporting-Endpoints: csp-endpoint="https://x.test/r"',
+  ]) {
+    assert.throws(() => assertNoReportAddress(`/*\n${line}\n`), line);
+  }
 });

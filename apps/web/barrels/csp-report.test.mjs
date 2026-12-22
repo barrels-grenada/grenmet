@@ -10,17 +10,14 @@ const vercel = JSON.parse(
 
 test("build.mjs sends _headers through the CSP report helper (#2901)", () => {
   assert.ok(build.includes("withCspReporting(headerRules.join"));
-  assert.ok(build.includes("cspReportingFromEnv()"));
 });
 
-test("the barrels policy names no report address, DSN or not (#2348)", () => {
+test("the barrels policy names no report address (#2348)", () => {
   const csp = vercel.headers[0].headers.find(
     (header) => header.key === "Content-Security-Policy"
   );
   const source = `/*\n  Content-Security-Policy: ${csp.value}\n`;
-  const text = withCspReporting(source, {
-    dsn: "https://examplekey@sentry.example.test/42",
-  });
+  const text = withCspReporting(source);
   assert.equal(text, source);
   assert.ok(!text.includes("report-"));
 });

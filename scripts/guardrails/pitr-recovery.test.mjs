@@ -789,6 +789,13 @@ const BASE_FAILURES = {
   "the database does not answer": ["settings", { STUB_PSQL_EXIT: "2" }],
   "the bucket does not answer": ["bucket", { STUB_BACKUPS_EXIT: "1" }],
   "the push fails": ["push", { STUB_BASE_EXIT: "1" }],
+  "the push fails after it named the new one": [
+    "push",
+    {
+      STUB_BASE_EXIT: "1",
+      STUB_BASE_SAYS: `INFO: Started backup with name ${NEW} at LSN 0/3000028`,
+    },
+  ],
   "WAL-G does not name the new one": ["listing", { STUB_BASE_SAYS: "INFO" }],
   "the bucket shows no new one": [
     "listing",
@@ -826,7 +833,9 @@ for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
     assert.ok(run.result.endsWith(` ${step}\n`), run.result);
     assert.equal(run.deletes.length, step === "retention" ? 1 : 0);
     // Known as this server's own from the moment it exists, and good only when checked.
-    if (step === "pages") assert.match(run.added, LIST_MADE);
+    if (step === "pages" || step === "push") {
+      assert.match(run.added, LIST_MADE);
+    }
     if (step === "listing") assert.match(run.added, LIST_MADE_OR_NOTHING);
     const dry = baseBackup(t, { args: [], ...overrides });
     assert.equal(dry.result, null, "a dry run left a result");
@@ -843,7 +852,8 @@ test("base backup: ends before a waiting deploy gives up on the lock", () => {
     repoFile("infra/postgres/pitr/pitr-base-backup.sh"),
     "utf8"
   ).replace(COMMENT_LINE, "");
-  // Each limit, and what a command that ignores it gets on top.
+  // Each limit, and what a command that ignores it gets on top. The dry run's own calls
+  // are in this sum too, which covers the settings query that runs twice.
   const limits = [...script.matchAll(LIMITED)].map(
     ([, grace, limit]) => Number(grace) + Number(limit)
   );

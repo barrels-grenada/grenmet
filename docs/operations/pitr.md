@@ -284,7 +284,8 @@ back up and remove, and changes nothing. With `--confirm` it:
 
 It also keeps a list of the base backups it made in `/var/lib/postgresql/pitr-base-backups`:
 `made` once one exists, `good` once its pages are checked. Before a restore, compare: start only
-from one that is marked `good` there, if the server still has the list.
+from one that is marked `good` there. If the server is gone, its list is too: keep a copy of the
+names with the private key.
 
 **How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
 gives no number: choose the interval by the storage the WAL takes, and by how long you accept
@@ -353,18 +354,32 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | Step | What to do |
 | --- | --- |
 | `settings` | `archive_mode is not on`: the database runs without the recovery overlay, or did not answer; see [the switch](#the-switch). `data_checksums is not on`: switch it on with [`pg_checksums`](https://www.postgresql.org/docs/18/app-pgchecksums.html) while the database is stopped, in a quiet window |
-| `bucket`, `push`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
-| `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one |
-| `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. If one of us made it by hand, [add it to the list](#one-made-by-hand). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
+| `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
+| `push` | The same check first. If it passes, look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
+| `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
+| `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
 
 Then start the service again. The next good run clears the alert.
 
-### One made by hand
+### One of ours that is not on the list
 
-Take base backups only with the script. One that somebody here made in another way counts as
-unknown until its name is on the server's list. As `made` it is never the one that is kept:
+`wal-g backup-list` shows the names and times. A base backup of ours can be missing from the list
+in three ways:
+
+- somebody here made it by hand (take base backups only with the script);
+- a run was killed just after it reached the bucket: its time matches a run in the journal
+  that did not finish;
+- the list itself was lost: then every one is unknown, and each time matches a finished run in
+  the journal.
+
+A real name is `base_` and 24 characters from `0-9` and `A-F`. Never paste anything else into a
+command: it is not ours. Ask the person who made one by hand, because adding a name silences
+the alert.
+
+Add each of ours as `made`, never as `good`. It is then never the one that is kept, and
+removal goes on once a newly checked one is older than 35 days:
 
 ```bash
 docker exec -u postgres grenmet-staging-db-1 sh -c 'echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) <name> made" >>/var/lib/postgresql/pitr-base-backups'
@@ -373,8 +388,9 @@ docker exec -u postgres grenmet-staging-db-1 sh -c 'echo "$(date -u +%Y-%m-%dT%H
 ### Leftovers
 
 A base backup that was cut off leaves files that the weekly removal skips. When the bucket is
-larger than expected, look at what WAL-G would remove from before the oldest base backup, then
-run it again with `--confirm`. The local drill does not cover this command:
+larger than expected and the health check reports no unknown base backup, look at what WAL-G
+would remove from before the oldest base backup. Read that dry run, then run it again with
+`--confirm`. The local drill does not cover this command:
 
 ```bash
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g delete garbage BACKUPS'
@@ -441,7 +457,7 @@ export PITR_POSTGRES_IMAGE='ghcr.io/barrels-grenada/postgres-walg@<digest>'
 export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker run --rm -e WALG_S3_PREFIX --env-file <(grep -v "^WALG_PGP_KEY" ~/pitr-restore-secrets) "$PITR_POSTGRES_IMAGE" wal-g backup-list   # needs no key
-BASE=base_...                                    # the newest one BEFORE T, not LATEST
+BASE=base_...                                    # the newest one BEFORE T that is "good" on the server's list, not LATEST
 docker volume create pitr-test
 docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets \
   "$PITR_POSTGRES_IMAGE" sh -c '

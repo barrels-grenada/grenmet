@@ -52,14 +52,12 @@ FROM ghcr.io/marcus100/base/python:3.14-slim-trixie@sha256:38252129834048ebaf378
 # listing ITS bundled msgpack/setuptools versions. Trivy treats that file as authoritative
 # for the whole Python target and reports those stale versions as "installed" even after
 # the upgrade above — the file is inert metadata, not something pip needs to run, so
-# removing it doesn't affect pip itself (kept as an escape hatch, see below).
+# removing it doesn't affect pip itself.
 RUN python -m pip install --no-cache-dir --upgrade "msgpack>=1.2.3" "setuptools>=78.1.1" \
     && find /usr/local/lib -name "bom.cdx.json" -delete
 
-
-# uv is no longer on any startup path — prestart and the worker run straight off
-# the venv on PATH. Kept only as an escape hatch for ad-hoc `docker exec` ops.
-COPY --from=builder /bin/uv /bin/uv
+# uv stays in the builder stage: prestart, the API and the workers run straight
+# off the venv on PATH, and so does any `docker exec` command (`python -m ...`).
 
 # Upgrade every package inherited from the pinned base, then install curl and
 # WeasyPrint's text layout (Pango/HarfBuzz/fontconfig, forecast PDFs). Bump this
@@ -93,11 +91,11 @@ RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
 # below then lands already owned by appuser, so no recursive chown is needed.
 # A `chown -R /app` after the fact rewrites the entire venv into a second layer,
 # roughly doubling image size and adding minutes to the build.
-# HOME/UV_CACHE_DIR support explicit operational commands; production startup
-# uses the installed virtual environment without resolving dependencies.
+# Production startup uses the installed virtual environment without resolving
+# dependencies.
 RUN groupadd -r appuser \
     && useradd -r -g appuser -u 1000 -m appuser \
-    && mkdir -p /app/nhc-archive /home/appuser/.cache/uv \
+    && mkdir -p /app/nhc-archive \
     && chown appuser:appuser /app /app/nhc-archive \
     && chown -R appuser:appuser /home/appuser
 
@@ -105,9 +103,7 @@ RUN groupadd -r appuser \
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
-    HOME=/home/appuser \
-    UV_CACHE_DIR=/home/appuser/.cache/uv \
-    UV_LINK_MODE=copy
+    HOME=/home/appuser
 
 # Keep the workspace root stable across builder and runtime stages.
 WORKDIR /app
@@ -117,7 +113,7 @@ WORKDIR /app
 COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 COPY --from=builder --chown=appuser:appuser /app/scripts/gms-ingest /app/scripts/gms-ingest
 
-# Copy workspace metadata used by uv-powered operational commands
+# Copy workspace metadata, so the image records what its venv was built from
 COPY --chown=appuser:appuser pyproject.toml uv.lock ./
 COPY --chown=appuser:appuser apps/api/fastapi/pyproject.toml apps/api/fastapi/pyproject.toml
 COPY --chown=appuser:appuser scripts/scrapy-wxwatch/pyproject.toml scripts/scrapy-wxwatch/pyproject.toml

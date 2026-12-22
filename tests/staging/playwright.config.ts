@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { accountPool } from "../kit/accounts";
 import {
   isStagingDomain,
+  quarantinedSources,
   SIGNED_IN_ARTIFACTS,
   signedInSpecMatchers,
 } from "./journey-policy";
@@ -117,14 +118,21 @@ if (!(localTarget || isStagingDomain(stagingDomain))) {
  */
 const SPEC_DIR = join(process.cwd(), "tests/staging");
 const SPEC_FILE = /\.spec\.(?:ts|mts|js|mjs)$/u;
-const signedInSpecs = signedInSpecMatchers(
-  readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
-    .filter((name) => SPEC_FILE.test(name))
-    .map((name) => ({
-      name,
-      source: readFileSync(join(SPEC_DIR, name), "utf8"),
-    }))
-);
+const specs = readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
+  .filter((name) => SPEC_FILE.test(name))
+  .map((name) => ({
+    name,
+    source: readFileSync(join(SPEC_DIR, name), "utf8"),
+  }));
+const signedInSpecs = signedInSpecMatchers(specs);
+// Reported as skipped only where grepInvert leaves quarantined tests out. A hand
+// run against staging runs them (that is how one gets fixed), so listing them
+// there would be false. Readiness reads the CI journeys log only; it never reads
+// the production-sites run.
+const quarantined =
+  (process.env.CI || localTarget) && !productionOnly
+    ? quarantinedSources(process.cwd())
+    : [];
 
 const PUBLIC_AND_SITES_SPEC = /(?:public|sites)\.spec\.ts/u;
 const PUBLIC_SPEC = /public\.spec\.ts/u;
@@ -199,6 +207,8 @@ const REQUIRE_FLAGS = {
   requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
   // The GitHub job summary; the skip report writes there (#3535).
   summaryFile: process.env.GITHUB_STEP_SUMMARY,
+  // The skips release readiness accepts, so the report can label each one.
+  acceptedFile: join(process.cwd(), "scripts/ops/accepted-journey-skips.json"),
 };
 
 export default defineConfig<StagingOptions>({
@@ -225,7 +235,11 @@ export default defineConfig<StagingOptions>({
   grepInvert: process.env.CI ? SKIP_IN_CI : SKIP_LOCALLY,
   workers: 2,
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
-  metadata: { stagingSha: process.env.STAGING_SHA },
+  // And the quarantined journeys safe-list-reporter.ts counts as skipped.
+  metadata: {
+    stagingSha: process.env.STAGING_SHA,
+    quarantinedJourneys: quarantined,
+  },
   reporter: process.env.CI
     ? [
         // Not `list`: that prints every failure's full message, which for a

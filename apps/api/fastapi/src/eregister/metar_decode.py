@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, TREND_WORDS
+from .value_limits import WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
 
@@ -74,6 +75,13 @@ def flight_category(
     return _CATEGORIES[rank]
 
 
+def _possible_knots(typed: str | None) -> int | None:
+    """A typed speed, or None for none and for one outside ``value_limits``."""
+    if typed is None or int(typed) > WIND_MAX_KT:
+        return None
+    return int(typed)
+
+
 def decode(metar_text: str) -> DecodedMetar:
     """Read wind, visibility and ceiling from the main body of a METAR or SPECI."""
     tokens = [t for t in re.split(r"[\s=]+", metar_text.strip().upper()) if t]
@@ -93,8 +101,8 @@ def decode(metar_text: str) -> DecodedMetar:
             raw_direction, raw_speed, raw_gust = wind.groups()
             variable = raw_direction == "VRB"
             direction = None if variable else int(raw_direction)
-            speed = int(raw_speed)
-            gust = None if raw_gust is None else int(raw_gust)
+            speed = _possible_knots(raw_speed)
+            gust = _possible_knots(raw_gust)
         elif token == "CAVOK":
             visibility = CAVOK_VISIBILITY_M
         elif visibility is None and _VISIBILITY.match(token):

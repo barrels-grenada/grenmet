@@ -7,7 +7,7 @@ import { plannedRewrites } from "./src/lib/planned-routes";
 import { routeMoveRedirects } from "./src/lib/route-moves";
 import { STORM_CACHE_CONTROL } from "./src/lib/storm-cache";
 
-// CSP is Report-Only until a clean report window (docs/security.md). Outside
+// CSP is enforced, with a Report-Only copy (ENFORCED_APPS, docs/security.md). Outside
 // production the helper returns no headers, so the rule is left out.
 const CSP_HEADERS = contentSecurityPolicyHeaders({
   app: "gms",
@@ -17,6 +17,9 @@ const CSP_HEADERS = contentSecurityPolicyHeaders({
 });
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.

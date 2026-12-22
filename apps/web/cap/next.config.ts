@@ -29,12 +29,15 @@ const CSP_HEADERS = contentSecurityPolicyHeaders({
 });
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
   poweredByHeader: false,
   reactCompiler: true,
   experimental: {
+    agentUpgrade: false,
     // Server actions default to a 1 MB body. The desk's CAP import accepts up
     // to 5 MiB of XML (apps/api/fastapi/src/cap/validation.py) and JSON
     // escaping adds some overhead, so 6 MB is the smallest limit that never

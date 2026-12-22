@@ -150,8 +150,8 @@ def allowed_actions(
 ) -> list[str]:
     """The offered actions the state allows, in ``OFFERED_ACTIONS`` order.
 
-    ``synop`` applies the SYNOP-only rule. Permissions, the four-eyes rule and the
-    validation of the workbook are not part of the table; the service enforces them.
+    ``synop`` applies the SYNOP-only rule. Permissions and the validation of the
+    workbook are not part of the table; they are enforced outside it.
     """
     return [
         action

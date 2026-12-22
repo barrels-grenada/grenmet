@@ -52,7 +52,7 @@ export function authDeleteRoleMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/auth/roles/{role_id}`
- * @description Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.
+ * @description Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.
  * @summary Delete role
  */
 export function useAuthDeleteRole<TContext>(

@@ -73,11 +73,6 @@ async def _setup(db: AsyncSession, client: httpx.AsyncClient):
     return studio, (await _slots(client, studio))[0]
 
 
-async def _wrong(client, studio, slot, code="000000"):
-    # A guess that cannot be the real code.
-    return await _confirm(client, studio, slot, code)
-
-
 # --- happy path -------------------------------------------------------------------------
 
 

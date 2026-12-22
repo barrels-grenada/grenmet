@@ -31,9 +31,9 @@ const CHECKLIST = {
   hasArea: true,
   hasLevel: true,
   hasMessage: true,
-  isActualStatus: true,
   riskAssessed: true,
-};
+  status: "Actual",
+} as const;
 
 describe("EventTermNote", () => {
   it("shows the term, its code, its icon and the credit", () => {

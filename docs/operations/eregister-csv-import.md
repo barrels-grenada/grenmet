@@ -44,8 +44,11 @@ uv run --frozen --package fast-back python scripts/import_cl1_synop.py \
   --apply --actor <your-register-username>
 ```
 
-Use `--historical` instead of `--apply` only when the hours are an archive
-(they are saved as historical records, not drafts).
+Add `--historical` to `--apply` only when the hours are an archive (they are
+saved as historical records, not drafts). Drafts may go back to 1 January 2000
+and an archive to 1 January 1984; a row outside that, or dated in the future, is
+listed as `impossible_date` and not saved. Pass `--historical` on the dry run
+too when the archive is older than 2000.
 
 ## Step 2: daily values (dry run first)
 

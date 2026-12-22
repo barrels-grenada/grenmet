@@ -28,7 +28,15 @@ async def test_get_delivery_over_http(
     body = response.json()
     assert body["alert_id"] == alert_id
     keys = [c["key"] for c in body["channels"]]
-    assert keys == ["public_feed", "email", "push", "webhooks", "social", "wis2box"]
+    assert keys == [
+        "public_feed",
+        "email",
+        "push",
+        "webhooks",
+        "social",
+        "map",
+        "wis2box",
+    ]
     # A draft has gone nowhere.
     assert body["channels"][0]["status"] == "not_queued"
 

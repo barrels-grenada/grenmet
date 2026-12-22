@@ -150,7 +150,10 @@ export async function SectorDeskCard({
   header?: boolean;
 } = {}) {
   if (await isSectionHidden("explore-today")) return null;
-  const week = await loadWeek();
+  const [week, { cardPictures }] = await Promise.all([
+    loadWeek(),
+    fetchHomeContent(),
+  ]);
   const { outlook, tiles } = week;
   const summary = tiles
     ? weekSummary(tiles, outlook?.complete !== false)
@@ -193,8 +196,8 @@ export async function SectorDeskCard({
           <p className="text-body-base leading-body-base">{summary.text}</p>
         )}
         <WeekNotices {...week} />
-        {/* No product sits behind the week: a standard Grenada photo (owner, 10 Nov 2026). */}
-        <CardPictureArea picture={STOCK_PICTURES.week} />
+        {/* No product sits behind the week: the CMS picture, else a standard Grenada photo (owner, 10 Nov 2026). */}
+        <CardPictureArea picture={cardPictures?.week ?? STOCK_PICTURES.week} />
         <ul aria-label="Sectors this week" className="grid grid-cols-6 gap-1.5">
           {SECTORS.map(({ value, label }) => {
             const { Icon } = SECTOR_TILES[value];

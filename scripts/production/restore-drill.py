@@ -10,8 +10,9 @@ restorable; it skips incomplete sets and accepts an older migration revision
 (issue #1416).
 
 Reads backups only. It never connects to a live database, keeps the restored data
-in a tmpfs-backed container, prints table names and row counts but never row
-contents, and always removes the container and the downloaded dumps.
+in a tmpfs-backed container with no network and fixed memory, CPU and process limits,
+prints table names and row counts but never row contents, and always removes the
+container and the downloaded dumps.
 
 With --api-check it also starts the release's API image against the restored
 databases on an internal Docker network (no route to any other service), requires
@@ -21,11 +22,14 @@ the health check and a few authenticated reads to pass, and removes it again.
 import argparse
 import base64
 import datetime
+import email.utils
 import json
 import os
 import re
+import resource
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,8 +39,16 @@ from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
+REVISION = re.compile(r"[0-9A-Za-z_]+")
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
+MIB = 1024 * 1024
+# The whole set was 3 MiB on 21 December 2026. To raise it: docs/operations/restore-drill.md.
+DEFAULT_MAX_DOWNLOAD_MIB = 512
+MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
+MAX_DATABASES = 50  # there are seven
+# Choosing and downloading the backup takes seconds; it runs on the production host.
+DOWNLOAD_SECONDS = 15 * 60
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -52,12 +64,24 @@ YEAR_FOLDER = re.compile(r"production/\d{4}/")
 # backup-core.py writes <environment>/core/<batch>/<database>.dump, then
 # <batch>/success.json only after every upload is verified.
 CORE_BATCH = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}")
+# A core set takes minutes to write; its folder is named when it starts.
+MAX_CORE_BACKUP = datetime.timedelta(hours=6)
+# Every backup uploaded from this time on is encrypted (#2356). The last plaintext ones
+# expire in mid-January 2027; after that only encrypted dumps need to be accepted.
+ENCRYPTED_SINCE = datetime.datetime(2026, 12, 14, tzinfo=datetime.UTC)
 PICKS = ("newest", "oldest")
 # Optional API check (--api-check, ADR-0021 step 4).
 DEFAULT_API_TIMEOUT = 300
 API_PORT = 8000
 API_PYTHON = "/app/.venv/bin/python"
 DEFAULT_MAIN_DATABASE = "app_prod"
+# The scheduled drill runs on the production host, so its database gets a share of that
+# host and no more. The in-memory disk counts towards the memory. The numbers are worked
+# out in docs/operations/restore-drill.md, "Database limits".
+DEFAULT_TMPFS_SIZE = "768m"
+DEFAULT_MEMORY = "1g"
+DATABASE_CPUS = "1"
+DATABASE_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
 # repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
 # step with the options of postgres_image in .github/workflows/restore-drill.yml.
@@ -138,13 +162,27 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def start_time_limit(seconds, task):
+    """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
+
+    def stop(_signal, _frame):
+        raise TimeoutError(f"{task} took longer than {seconds // 60} minutes")
+
+    signal.signal(signal.SIGALRM, stop)
+    signal.alarm(seconds)
+
+
 class NoCompleteSet(ValueError):
     """A backup source holds no usable set: none is complete, or it is past the age
     limit. Unlike tampering (a plain ValueError), another source may still hold one."""
 
 
 def completed_at(marker):
-    completed = datetime.datetime.fromisoformat(marker["completed_at"])
+    try:
+        completed = datetime.datetime.fromisoformat(marker["completed_at"])
+    except ValueError:
+        # Python's own message would repeat the marker's text.
+        raise ValueError("Backup timestamp is not a date") from None
     if completed.tzinfo is None:
         raise ValueError("Backup timestamp must include a timezone")
     return completed
@@ -160,27 +198,52 @@ def read_manifest(marker, environment, now, max_age_hours=DEFAULT_MAX_AGE_HOURS)
     if age.total_seconds() < 0:
         raise ValueError("Backup marker is dated in the future")
     if age > datetime.timedelta(hours=max_age_hours):
+        # Before the encryption check: an old marker may predate encryption.
         raise NoCompleteSet(f"core backup older than {max_age_hours} hours")
+    require_encrypted(entries)
     return entries
 
 
+def require_encrypted(entries):
+    """Raise unless every (database, key) is an encrypted dump."""
+    plain = sorted({name for name, key in entries if not key.endswith(".age")})
+    if plain:
+        raise ValueError(f"Backup is not encrypted: {', '.join(plain)}")
+
+
 def manifest_entries(marker, environment):
-    """[(database, object key)] from a completion marker, refusing unsafe ones."""
+    """[(database, object key)] from a completion marker, refusing unsafe ones.
+
+    Every key must be <environment>/core/<batch>/<database>.dump[.age], as
+    backup-core.py writes it, in one batch that started shortly before the marker."""
     if marker.get("environment") != environment:
         raise ValueError("Backup manifest is for another environment")
     entries = marker.get("databases") or []
     names = [item["database"] for item in entries]
     if not names or len(set(names)) != len(names):
         raise ValueError("Backup manifest must list each database once")
-    prefix = f"{environment}/core/"
-    result = []
+    batches, result = set(), []
     for item in entries:
-        key = item["key"]
-        if not DB_NAME.fullmatch(item["database"]):
+        name, key = item["database"], item["key"]
+        if not DB_NAME.fullmatch(name):
             raise ValueError("Backup manifest has an invalid database name")
-        if not key.startswith(prefix) or ".." in key.split("/") or key.endswith("/"):
+        folders, _, file = key.rpartition("/")
+        root, _, batch = folders.rpartition("/")
+        if (
+            root != f"{environment}/core"
+            or not CORE_BATCH.fullmatch(batch)
+            or file not in (f"{name}.dump", f"{name}.dump.age")
+        ):
             raise ValueError("Backup manifest has an unexpected object key")
-        result.append((item["database"], key))
+        batches.add(batch)
+        result.append((name, key))
+    if len(batches) > 1:
+        raise ValueError("Backup manifest mixes several backup sets")
+    started = datetime.datetime.strptime(
+        batches.pop().split("-")[0], "%Y%m%dT%H%M%SZ"
+    ).replace(tzinfo=datetime.UTC)
+    if not datetime.timedelta(0) <= completed_at(marker) - started <= MAX_CORE_BACKUP:
+        raise ValueError("Backup manifest's time does not match its set")
     return result
 
 
@@ -245,9 +308,11 @@ def newest_core(marker, now, required, max_age_hours):
 
 def newest_daily(keys, now, required, max_age_hours):
     """(taken, entries) of the newest nightly dumps; taken is the earliest required one."""
-    # Before looking for gaps, so that a gap cannot hide it.
-    if any(parsed[1] > now for parsed in map(parse_daily_key, keys) if parsed):
+    # Every listed dump, before looking for gaps, so that a gap cannot hide a bad one.
+    dumps = [(parsed, key) for key in keys if (parsed := parse_daily_key(key))]
+    if any(taken > now for (_, taken), _ in dumps):
         raise ValueError("A nightly dump is dated in the future")
+    require_encrypted([(name, key) for (name, _), key in dumps])
     entries = discover_daily(keys, now, required, max_age_hours)
     taken = min(parse_daily_key(key)[1] for name, key in entries if name in required)
     return taken, entries
@@ -445,6 +510,11 @@ def describe_backup(backup):
     """One summary line for the backup set that was restored."""
     sealed = backup.get("encrypted_only")
     line = _describe_pick(backup)
+    if "download_bytes" in backup:
+        line += (
+            f"\n- Download: {backup['download_bytes'] / MIB:.1f} MiB of the "
+            f"{backup['download_limit_mib']} MiB limit"
+        )
     if sealed:
         line += (
             f"\n- Encrypted, not restored: {', '.join(sealed)}. Only the age header was "
@@ -495,7 +565,10 @@ def render_summary(
     # Nothing restored (encrypted backups, no key): never headline that as a pass.
     headline = (
         "ENCRYPTED, NOT RESTORED"
-        if verdict == "PASSED" and backup and backup.get("encrypted_only") and not results
+        if verdict == "PASSED"
+        and backup
+        and backup.get("encrypted_only")
+        and not results
         else verdict
     )
     lines = [
@@ -561,6 +634,47 @@ class Source:
         # List instead of head-object: an access or network error must stop the drill,
         # not look like a missing marker.
         return key in self.list_keys(key)
+
+    def head(self, key, field):
+        """One field of an object's metadata, read without downloading the object."""
+        return run(
+            [
+                "aws",
+                "s3api",
+                "head-object",
+                "--bucket",
+                os.environ["DO_SPACES_BUCKET"],
+                "--key",
+                key,
+                "--query",
+                field,
+                "--output",
+                "text",
+                "--endpoint-url",
+                os.environ["DO_SPACES_ENDPOINT"],
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def size(self, key):
+        """An object's size in bytes."""
+        if self.source_dir:
+            return (self.source_dir / key).stat().st_size
+        return int(self.head(key, "ContentLength"))
+
+    def uploaded_at(self, key):
+        """When the bucket received an object (a local file's modification time)."""
+        if self.source_dir:
+            return datetime.datetime.fromtimestamp(
+                (self.source_dir / key).stat().st_mtime, datetime.UTC
+            )
+        text = self.head(key, "LastModified")
+        try:
+            return datetime.datetime.fromisoformat(text)
+        except ValueError:
+            # AWS CLI 1 prints the HTTP form.
+            return email.utils.parsedate_to_datetime(text)
 
     def list_daily(self, now, days=3):
         """Object keys under production/YYYY/MM/DD/ for today and the days before."""
@@ -669,10 +783,14 @@ class Source:
                 keys += self.list_keys(folder)
         return keys
 
-    def fetch(self, key, destination):
+    def fetch(self, key, destination, size):
+        """Download an object of ``size`` bytes, as read just before."""
         if self.source_dir:
             shutil.copyfile(self.source_dir / key, destination)
             return
+        # The object may have changed since, so the download cannot write a file larger
+        # than that (or 1 MiB, for the CLI's own small files).
+        most = max(size, MIB)
         run(
             [
                 "aws",
@@ -683,15 +801,18 @@ class Source:
                 "--endpoint-url",
                 os.environ["DO_SPACES_ENDPOINT"],
                 "--only-show-errors",
-            ]
+            ],
+            preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (most, most)),
         )
 
 
 class ThrowawayPostgres:
-    def __init__(self, image, tmpfs_size):
+    def __init__(self, image, tmpfs_size, memory):
         self.name = f"restore-drill-{secrets.token_hex(4)}"
         self.image = image
         self.tmpfs_size = tmpfs_size
+        self.memory = memory
+        self.network = ["--network", "none"]  # every command goes through docker exec
         self.password = secrets.token_urlsafe(24)
 
     def data_mounts(self):
@@ -768,16 +889,53 @@ class ThrowawayPostgres:
                 # any CalledProcessError message.
                 "-e",
                 "POSTGRES_PASSWORD",
+                *self.network,
+                "--memory",
+                self.memory,
+                "--memory-swap",  # the same value: no swap on top
+                self.memory,
+                "--cpus",
+                DATABASE_CPUS,
+                "--pids-limit",
+                DATABASE_PIDS,
+                "--security-opt",
+                "no-new-privileges",
+                # Nothing on the host's disk but a small log.
+                "--read-only",
+                "--tmpfs",
+                "/tmp:rw,size=16m",
+                "--tmpfs",
+                "/var/run/postgresql:rw,size=16m",
+                "--log-opt",
+                "max-size=10m",
+                "--log-opt",
+                "max-file=1",
                 *self.data_mounts(),
                 self.image,
+                "postgres",
+                "-c",
+                # The write-ahead log shares the data limit; the default would let it take
+                # 1 GB of it.
+                "max_wal_size=128MB",
             ],
             stdout=subprocess.DEVNULL,
             env={**os.environ, "POSTGRES_PASSWORD": self.password},
         )
         self.assert_memory_only()
         for _ in range(90):
+            # Over TCP: while the image sets itself up, a temporary server answers on the
+            # socket only and is stopped again before the real one starts.
             ready = subprocess.run(
-                ["docker", "exec", self.name, "pg_isready", "-U", "postgres"],
+                [
+                    "docker",
+                    "exec",
+                    self.name,
+                    "pg_isready",
+                    "-h",
+                    "127.0.0.1",
+                    "-U",
+                    "postgres",
+                ],
                 capture_output=True,
                 check=False,
             )
@@ -845,9 +1003,12 @@ class ThrowawayPostgres:
                 check=False,
             )
         if result.returncode:
-            # pg_restore errors can quote data; report only that it failed.
+            # pg_restore errors can quote data; report only that it failed, and whether
+            # the restored data outgrew its limit.
+            full = b"No space left on device" in result.stderr
             raise RuntimeError(
                 f"pg_restore failed for {database} (exit {result.returncode})"
+                + (": the data is over --tmpfs-size" if full else "")
             )
 
     def inspect(self, database):
@@ -871,6 +1032,10 @@ class ThrowawayPostgres:
                 self.psql(database, f"SELECT version_num FROM public.{version_table}")
                 or [None]
             )[0]
+        if revision and not REVISION.fullmatch(revision):
+            raise ValueError(
+                f"{database} has a migration revision that is not a plain name"
+            )
         return counts, version_table, revision
 
     def stop(self):
@@ -940,26 +1105,31 @@ class ApiUnderTest:
                 )
         return plain, secret
 
-    def start(self):
-        run(
-            ["docker", "network", "create", "--internal", self.network],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        self.network_created = True
+    def create_network(self):
+        """Call before the database starts: a container without a network cannot join one."""
         run(
             [
                 "docker",
                 "network",
-                "connect",
-                "--alias",
-                "drill-db",
+                "create",
+                "--internal",
+                # No address of the host on it either (Docker 28 and later).
+                "--opt",
+                "com.docker.network.bridge.gateway_mode_ipv4=isolated",
                 self.network,
-                self.postgres.name,
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        self.network_created = True
+        self.postgres.network = [
+            "--network",
+            self.network,
+            "--network-alias",
+            "drill-db",
+        ]
+
+    def start(self):
         plain, secret = self._environment()
         command = [
             "docker",
@@ -1180,7 +1350,7 @@ def drill(args):
     source = Source(environment, args.source_dir)
     work = Path(tempfile.mkdtemp(prefix="restore-drill-"))
     work.chmod(0o700)
-    postgres = ThrowawayPostgres(args.image, args.tmpfs_size)
+    postgres = ThrowawayPostgres(args.image, args.tmpfs_size, args.memory)
     api = (
         ApiUnderTest(args.api_image, postgres, [], args.main_database)
         if args.api_check
@@ -1192,14 +1362,18 @@ def drill(args):
     required = tuple(item for item in args.required.split(",") if item)
     try:
         started = time.monotonic()
+        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
         has_marker = source.exists(marker_key)
 
         def load(key):
+            size = source.size(key)
+            if size > MAX_MARKER_BYTES:
+                raise ValueError("Backup marker is larger than any real one")
             path = work / "marker.json"
-            source.fetch(key, path)
+            source.fetch(key, path, size)
             return json.loads(path.read_text())
 
         if args.pick == "oldest":
@@ -1222,18 +1396,17 @@ def drill(args):
         elif environment == "production":
             # Only a hand-run core backup writes the marker, so it can be weeks old
             # while the nightly dumps are fine: look at both, take the latest (#3403).
-            finders = [
+            def core_set():
+                if not has_marker:
+                    raise NoCompleteSet("core backup, no marker found")
+                return newest_core(load(marker_key), now, required, args.max_age_hours)
+
+            taken, entries, unused = latest_set(
                 lambda: newest_daily(
                     source.list_daily(now), now, required, args.max_age_hours
-                )
-            ]
-            if has_marker:
-                finders.append(
-                    lambda: newest_core(
-                        load(marker_key), now, required, args.max_age_hours
-                    )
-                )
-            taken, entries, unused = latest_set(*finders)
+                ),
+                core_set,
+            )
             backup["taken_at"] = taken.isoformat()
             if unused:
                 backup["unused"] = unused
@@ -1252,15 +1425,36 @@ def drill(args):
             }
         core = any(key.startswith(f"{environment}/core/") for _, key in entries)
         backup["source"] = "core" if core else "daily"
+        if len(entries) > MAX_DATABASES:
+            raise ValueError(f"The backup set lists {len(entries)} databases")
+        # Only the oldest pick can hold a plaintext dump, and only one that the bucket
+        # got before backups were encrypted (#2356).
+        plain = [key for _, key in entries if not key.endswith(".age")]
+
+        def refuse_later_plaintext():
+            if any(source.uploaded_at(key) >= ENCRYPTED_SINCE for key in plain):
+                require_encrypted(entries)
+
+        refuse_later_plaintext()
+        # The whole set is measured before the first dump is downloaded.
+        sizes = {key: source.size(key) for _, key in entries}
+        size = sum(sizes.values())
+        backup["download_bytes"] = size
+        backup["download_limit_mib"] = args.max_download_mib
+        if size > args.max_download_mib * MIB:
+            raise ValueError(
+                f"The backup set is {size / MIB:.1f} MiB, over the "
+                f"{args.max_download_mib} MiB download limit. If the databases really "
+                "grew this much, raise the limit: docs/operations/restore-drill.md"
+            )
         dumps, sealed = {}, []
         for name, key in entries:
             if not key.endswith(".age"):
-                # Legacy plaintext object from before encryption (#2356).
                 dumps[name] = work / f"{name}.dump"
-                source.fetch(key, dumps[name])
+                source.fetch(key, dumps[name], sizes[key])
                 continue
             encrypted = work / f"{name}.dump.age"
-            source.fetch(key, encrypted)
+            source.fetch(key, encrypted, sizes[key])
             check_age_header(encrypted)
             if args.age_identity:
                 dumps[name] = work / f"{name}.dump"
@@ -1274,10 +1468,15 @@ def drill(args):
                 problems.append(
                     "the API check needs --age-identity: encrypted backups cannot be restored without the private key"
                 )
+        # Again, for an object that changed after the first look.
+        refuse_later_plaintext()
+        signal.alarm(0)
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
         if dumps:
+            if api:
+                api.create_network()
             postgres.start()
         timings["start database"] = time.monotonic() - started
 
@@ -1335,6 +1534,7 @@ def drill(args):
     ) as error:
         problems.append(f"drill stopped: {describe(error)}")
     finally:
+        signal.alarm(0)
         if api:
             api.stop()
         postgres.stop()
@@ -1387,9 +1587,16 @@ def main(argv=None):
     parser.add_argument(
         "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
     )
-    parser.add_argument("--tmpfs-size", default="4g")
+    parser.add_argument("--tmpfs-size", default=DEFAULT_TMPFS_SIZE)
+    parser.add_argument("--memory", default=DEFAULT_MEMORY)
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
     parser.add_argument("--max-age-hours", type=int, default=DEFAULT_MAX_AGE_HOURS)
+    parser.add_argument(
+        "--max-download-mib",
+        type=int,
+        default=DEFAULT_MAX_DOWNLOAD_MIB,
+        help="Refuse a backup set larger than this, before downloading it",
+    )
     parser.add_argument("--non-alembic", default=DEFAULT_NON_ALEMBIC)
     parser.add_argument(
         "--required",

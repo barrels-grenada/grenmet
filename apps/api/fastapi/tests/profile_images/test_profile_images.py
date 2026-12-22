@@ -302,7 +302,7 @@ async def test_hr_removes_an_unsuitable_photo_and_it_is_audited(
     department = await make_department(db_async)
     await make_employee(db_async, user=owner, department_id=department.id)
     hr = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    role, _ = await make_role_with_permission(db_async, "hr.profile_photo.remove")
     await assign_role(db_async, user=hr, role=role, scope=RoleAssignmentScope.ALL)
 
     response = await async_client.delete(
@@ -373,7 +373,7 @@ async def test_the_hr_profile_links_to_the_photo(
 
 async def _hr_over(session: AsyncSession, department_id: str) -> Any:
     hr = await make_user(session)
-    role, _ = await make_role_with_permission(session, "hr.employment.manage")
+    role, _ = await make_role_with_permission(session, "hr.profile_photo.remove")
     await assign_role(
         session,
         user=hr,

@@ -20,5 +20,9 @@ DOMAIN = Domain(
         Mount("aviation_reports.validation", "src.aviation_reports.router:router"),
     ),
     # The source of aerodrome reports for other modules (#2888).
-    registrations=("src.aviation_reports.aerodrome_reports",),
+    registrations=(
+        "src.aviation_reports.aerodrome_reports",
+        # METARs and SPECIs for TAF verification (#4102).
+        "src.aviation_reports.verification_source",
+    ),
 )

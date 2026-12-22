@@ -31,4 +31,9 @@ export const climateIndicesYearSchema = z.object({
    * Provisional
    */
   provisional: z.boolean(),
+  /**
+   * To Date
+   * The year is not over, so `annual` is for the year to date.
+   */
+  to_date: z.boolean().optional().default(false),
 });

@@ -12,7 +12,6 @@ import secrets
 from datetime import timedelta
 from typing import Any
 
-import jwt
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
@@ -26,7 +25,7 @@ from src.auth.eligibility import is_eligible_for_app
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
 from src.auth.permissions import seed_permissions_and_roles_async
-from src.auth.utils import ALGORITHM, create_access_token
+from src.auth.utils import create_access_token, decode_access_token
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 from src.feature_flags.models import FeatureFlag
@@ -136,9 +135,7 @@ async def sign_in(async_client: Any, secret: str) -> Any:
 
 
 def claims_of(token: str) -> dict[str, Any]:
-    return jwt.decode(
-        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
-    )
+    return decode_access_token(token)
 
 
 # --- the definition ----------------------------------------------------------

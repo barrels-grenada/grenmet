@@ -1,3 +1,5 @@
+import { checkWords } from "@/lib/desk/check-words";
+
 /**
  * Turns a failed desk request into words a forecaster can act on. FastAPI
  * returns `{detail: string}` for its own refusals and, for a malformed request,
@@ -54,9 +56,12 @@ function readDetail(error: unknown): unknown {
   return detail;
 }
 
+/** One message has a "; " of its own ("...no colour yet; remove the colour"). */
+const BETWEEN_PROBLEMS = /; (?!remove the colour)/u;
+
 function splitList(text: string): string[] {
   return text
-    .split("; ")
+    .split(BETWEEN_PROBLEMS)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -96,7 +101,7 @@ function describeValidation(
   }
   if (text.startsWith(VALIDATION_PREFIX)) {
     return {
-      items: splitList(text.slice(VALIDATION_PREFIX.length)),
+      items: checkWords(splitList(text.slice(VALIDATION_PREFIX.length))),
       kind: "validation",
       status,
       title: "The alert did not pass the CAP checks.",

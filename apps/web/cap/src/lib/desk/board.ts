@@ -98,7 +98,11 @@ export interface CardSeverity {
 
 /** The issued colour and its words for a card; never a colour without words. */
 export function cardSeverity(alert: CapAlertPublic): CardSeverity {
-  const severity = alert.info?.[0]?.severity;
+  return severityWords(alert.info?.[0]?.severity);
+}
+
+/** The colour and words for one CAP severity (one part of a warning). */
+export function severityWords(severity: string | undefined): CardSeverity {
   const level = severityLevel(
     severity === "Extreme" ||
       severity === "Severe" ||

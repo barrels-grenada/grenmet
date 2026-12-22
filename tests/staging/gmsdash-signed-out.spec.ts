@@ -1,3 +1,4 @@
+import { METEOGRAM_HEADING } from "./app-words";
 import { appUrl, expect, host, test } from "./staging";
 
 const AUTH_HOST_URL = appUrl("auth");
@@ -7,8 +8,6 @@ const AUTH_HOST_URL = appUrl("auth");
  * A signed-out visitor is sent to sign-in before any meteogram loads. No
  * account is needed, so this journey always runs.
  */
-
-const METEOGRAM_HEADING = /^meteogram$/iu;
 
 test.describe("GMS Pro, signed out", {
   // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.

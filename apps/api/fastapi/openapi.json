@@ -2959,7 +2959,7 @@
           "roles"
         ],
         "summary": "Create role",
-        "description": "Create a role (superuser only; the admin console also needs a recent step-up).",
+        "description": "Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authCreateRole",
         "security": [
           {
@@ -3113,7 +3113,7 @@
           "roles"
         ],
         "summary": "Update role",
-        "description": "Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
+        "description": "Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authUpdateRole",
         "security": [
           {
@@ -3210,7 +3210,7 @@
           "roles"
         ],
         "summary": "Delete role",
-        "description": "Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
+        "description": "Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.",
         "operationId": "authDeleteRole",
         "security": [
           {
@@ -43298,6 +43298,109 @@
         }
       }
     },
+    "/api/v1/notifications/notices/options": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "List who a notice can be sent to",
+        "description": "The organisation's departments, and the roles held in it, with how many people a notice to each would reach now (the sender and people with both channels off are not counted). Requires notifications.notice.send in the organisation.",
+        "operationId": "notificationsListNotificationNoticeOptions",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeTargetsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "No organisation_id from someone in none or several organisations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope for this organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 30 reads a minute by one account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Notificationslistnotificationnoticeoptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/notices": {
       "post": {
         "tags": [
@@ -43361,7 +43464,7 @@
             "description": "Unprocessable Content"
           },
           "400": {
-            "description": "No department or role named",
+            "description": "No department or role named, or no organisation_id from someone in none or several organisations",
             "content": {
               "application/json": {
                 "schema": {
@@ -43391,7 +43494,7 @@
             }
           },
           "429": {
-            "description": "Ten notices an hour per sender",
+            "description": "Ten notices an hour per sender; the wait in seconds is in Retry-After and in `retry_after`",
             "content": {
               "application/json": {
                 "schema": {
@@ -51699,7 +51802,7 @@
           "cap"
         ],
         "summary": "Read a warning's dissemination log and review notes",
-        "description": "The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it. Requires `cap.alert.read`.",
         "operationId": "capGetAlertDissemination",
         "security": [
           {
@@ -51776,7 +51879,7 @@
           "cap"
         ],
         "summary": "Record a channel a warning was disseminated on",
-        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.",
+        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. The time may be at most five minutes ahead and not before the minute the warning was published. Requires `cap.dissemination.record`. Audited.",
         "operationId": "capRecordAlertDissemination",
         "security": [
           {
@@ -51817,14 +51920,14 @@
             }
           },
           "422": {
+            "description": "The time is in the future or before the warning was published (`errors` says which), or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            },
-            "description": "Unprocessable Content"
+            }
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -51875,7 +51978,7 @@
           "cap"
         ],
         "summary": "Add a post-event review note to a closed warning",
-        "description": "Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
+        "description": "Adds a review note once the warning has expired or been cancelled. A blank note is refused. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
         "operationId": "capRecordAlertPostEventReview",
         "security": [
           {
@@ -54345,7 +54448,7 @@
           "utils"
         ],
         "summary": "Send a test email",
-        "description": "Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
+        "description": "Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).",
         "operationId": "utilsTestEmail",
         "security": [
           {
@@ -54406,7 +54509,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
+            "description": "Rate limit exceeded, or five were tried for the mailbox this hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -54419,6 +54522,16 @@
                     }
                   ],
                   "title": "Response 429 Utilstestemail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The email could not be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -56669,7 +56782,7 @@
           "profile-images"
         ],
         "summary": "Remove someone's profile photo",
-        "description": "For an unsuitable photo. Requires hr.employment.manage over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.",
+        "description": "For an unsuitable photo. Requires hr.profile_photo.remove over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.",
         "operationId": "profileImagesRemove",
         "security": [
           {
@@ -64439,7 +64552,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run; the year counts the runs ending in it), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings for the year; `years` holds the whole-year values of every year with readings, or is null when they cannot be calculated. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -82310,7 +82423,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use sign-in setup link",
-        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. A superuser also needs a fresh step-up on the console or GMS portal session (403 `step_up_required`). Rate limited per administrator and per account.",
         "operationId": "authIssueSignInSetup",
         "security": [
           {
@@ -82371,7 +82484,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission, MFA session required, own account, owner, or privileged account (superuser required)",
+            "description": "Insufficient permission, MFA session required, own account, owner, privileged account (superuser required), or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -88808,7 +88921,7 @@
           "staff-setup"
         ],
         "summary": "Edit a role permission bundle",
-        "description": "Edit a role permission bundle.",
+        "description": "Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
         "operationId": "hrUpdateRoleConfiguration",
         "security": [
           {
@@ -88996,7 +89109,7 @@
           "staff-setup"
         ],
         "summary": "Add a staff member in one step",
-        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). A superuser who sends role_ids needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved), as on `POST /auth/role-assignments`; a request with no roles does not. Superusers may act for any organisation. The older three-step routes still work.",
         "operationId": "hrAddStaffMember",
         "security": [
           {
@@ -96126,6 +96239,826 @@
           },
           "409": {
             "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/entries/{entry_id}/follow-up": {
+      "put": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Mark an entry as an open item, or close it",
+        "description": "An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing.",
+        "operationId": "opslogSetEntryFollowUp",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLogFollowUpUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogEntryPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/logs/{log_id}/handovers": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "List a log's shift handovers",
+        "description": "Newest first, withdrawn ones included; archived logs too. Counts leave out what you may not see.",
+        "operationId": "opslogListHandovers",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Log Id"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Hand over a shift",
+        "description": "Copies the log's open items, and the items closed inside the period you state (at most 31 days, not in the future), with your note. A log takes one handover for each shift start. Someone else acknowledges it.",
+        "operationId": "opslogCreateHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Log Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLogHandoverCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Read a shift handover",
+        "description": "The items as they stood when it was made. Private items need `opslog.entries.private`.",
+        "operationId": "opslogGetHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/acknowledge": {
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Acknowledge a shift handover",
+        "description": "Records you and the time, once. Not the person who made it, and not a withdrawn one. Nothing about the handover changes afterwards.",
+        "operationId": "opslogAcknowledgeHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/take-back": {
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Withdraw my mistaken shift handover",
+        "description": "Only the person who made it, and only until someone acknowledges it. It stays on record, marked as withdrawn.",
+        "operationId": "opslogTakeBackHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/pdf": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Download a shift handover as PDF",
+        "description": "The same content as the handover you can read.",
+        "operationId": "opslogGetHandoverPdf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -108215,6 +109148,202 @@
         }
       }
     },
+    "/api/v1/forecast-verification/org/tafs": {
+      "get": {
+        "tags": [
+          "forecast-verification"
+        ],
+        "summary": "TAF scores at an aerodrome",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count. A period with more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422).",
+        "operationId": "forecastVerificationOrgTafs",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "aerodrome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}$",
+              "description": "ICAO location indicator",
+              "default": "TGPY",
+              "title": "Aerodrome"
+            },
+            "description": "ICAO location indicator"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day; 29 days before the last if left out",
+              "title": "Start"
+            },
+            "description": "First day; 29 days before the last if left out"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day; yesterday if left out",
+              "title": "End"
+            },
+            "description": "Last day; yesterday if left out"
+          },
+          {
+            "name": "start_hour",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TafStartHour"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only TAFs valid from this UTC hour",
+              "title": "Start Hour"
+            },
+            "description": "Only TAFs valid from this UTC hour"
+          },
+          {
+            "name": "include_groups",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Off scores the prevailing forecast without TEMPO and PROB",
+              "default": true,
+              "title": "Include Groups"
+            },
+            "description": "Off scores the prevailing forecast without TEMPO and PROB"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafVerification"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Forecastverificationorgtafs"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The weather database is unavailable, or other scores are still being worked out (with `Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/briefings": {
       "post": {
         "tags": [
@@ -112531,6 +113660,18 @@
             },
             "type": "array",
             "title": "Permission Keys"
+          },
+          "shown_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown Name",
+            "description": "The name to show beside this person's work, or null when there is none to show. Never show the username or email address instead."
           }
         },
         "type": "object",
@@ -123295,6 +124436,11 @@
             "type": "array",
             "title": "Author User Ids"
           },
+          "self_approval_allowed": {
+            "type": "boolean",
+            "title": "Self Approval Allowed",
+            "default": false
+          },
           "self_approved": {
             "type": "boolean",
             "title": "Self Approved",
@@ -124608,6 +125754,18 @@
             ],
             "title": "Recorded By User Id"
           },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who recorded it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -125568,7 +126726,8 @@
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
-            "title": "Body"
+            "title": "Body",
+            "description": "A blank note is refused."
           }
         },
         "type": "object",
@@ -125599,6 +126758,18 @@
               }
             ],
             "title": "Recorded By User Id"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who wrote it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
           },
           "created_at": {
             "type": "string",
@@ -129334,6 +130505,34 @@
         "title": "ClimateIndices",
         "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
       },
+      "ClimateIndicesRecordYear": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "annual",
+          "provisional"
+        ],
+        "title": "ClimateIndicesRecordYear"
+      },
       "ClimateIndicesResponse": {
         "properties": {
           "climate": {
@@ -129345,6 +130544,21 @@
                 "type": "null"
               }
             ]
+          },
+          "years": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClimateIndicesRecordYear"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years",
+            "description": "Whole-year values for every year with readings, oldest first, with the same missing-data rule as `climate.annual`; null when they could not be calculated."
           }
         },
         "type": "object",
@@ -129373,6 +130587,12 @@
           "provisional": {
             "type": "boolean",
             "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
           }
         },
         "type": "object",
@@ -146700,6 +147920,55 @@
         "title": "NoticeCreate",
         "description": "A notice to a department, a role, or a role within a department."
       },
+      "NoticeDepartmentOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients",
+            "description": "People a notice to it would reach now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "recipients"
+        ],
+        "title": "NoticeDepartmentOption"
+      },
+      "NoticeRoleOption": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The value to send as `role`"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recipients": {
+            "type": "integer",
+            "title": "Recipients",
+            "description": "People a notice to it would reach now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "recipients"
+        ],
+        "title": "NoticeRoleOption"
+      },
       "NoticeSentPublic": {
         "properties": {
           "recipients": {
@@ -146712,6 +147981,31 @@
           "recipients"
         ],
         "title": "NoticeSentPublic"
+      },
+      "NoticeTargetsPublic": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeDepartmentOption"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeRoleOption"
+            },
+            "type": "array",
+            "title": "Roles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departments",
+          "roles"
+        ],
+        "title": "NoticeTargetsPublic",
+        "description": "What the caller may name in a notice."
       },
       "NotificationParams": {
         "properties": {
@@ -148041,6 +149335,30 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "follow_up_closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Closed At"
+          },
           "comments": {
             "items": {
               "$ref": "#/components/schemas/OpsLogCommentPublic"
@@ -148212,6 +149530,30 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "follow_up_closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Closed At"
           }
         },
         "type": "object",
@@ -148296,6 +149638,562 @@
         "type": "object",
         "title": "OpsLogEntryUpdate",
         "description": "Only the fields sent change. The earlier values stay in the history."
+      },
+      "OpsLogFollowUpUpdate": {
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open"
+        ],
+        "title": "OpsLogFollowUpUpdate",
+        "description": "``open: true`` carries the entry to every following handover until it is\nclosed with ``open: false``."
+      },
+      "OpsLogHandoverCreate": {
+        "properties": {
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_from",
+          "period_to"
+        ],
+        "title": "OpsLogHandoverCreate",
+        "description": "The shift being handed over, as the person handing over states it."
+      },
+      "OpsLogHandoverItem": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private"
+          },
+          "marked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Marked At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverUpdateLine"
+            },
+            "type": "array",
+            "title": "Updates"
+          },
+          "updates_omitted": {
+            "type": "integer",
+            "title": "Updates Omitted"
+          },
+          "edited_since": {
+            "type": "boolean",
+            "title": "Edited Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "occurred_at",
+          "text",
+          "author_name",
+          "automatic",
+          "category",
+          "location",
+          "private",
+          "marked_at",
+          "closed_at",
+          "closed_by_name",
+          "updates",
+          "updates_omitted",
+          "edited_since"
+        ],
+        "title": "OpsLogHandoverItem"
+      },
+      "OpsLogHandoverList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverSummary"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "skip": {
+            "type": "integer",
+            "title": "Skip"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_period_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Period From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "limit",
+          "skip",
+          "has_more",
+          "next_period_from"
+        ],
+        "title": "OpsLogHandoverList",
+        "description": "Newest first."
+      },
+      "OpsLogHandoverPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "log_id": {
+            "type": "string",
+            "title": "Log Id"
+          },
+          "log_name": {
+            "type": "string",
+            "title": "Log Name"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "created_by_me": {
+            "type": "boolean",
+            "title": "Created By Me"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "acknowledged_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By Name"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "closed_count": {
+            "type": "integer",
+            "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
+          },
+          "open_items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverItem"
+            },
+            "type": "array",
+            "title": "Open Items"
+          },
+          "closed_items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverItem"
+            },
+            "type": "array",
+            "title": "Closed Items"
+          },
+          "open_omitted": {
+            "type": "integer",
+            "title": "Open Omitted"
+          },
+          "closed_omitted": {
+            "type": "integer",
+            "title": "Closed Omitted"
+          },
+          "open_items_since": {
+            "type": "integer",
+            "title": "Open Items Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "log_id",
+          "log_name",
+          "period_from",
+          "period_to",
+          "note",
+          "created_by_name",
+          "created_by_me",
+          "created_at",
+          "acknowledged_by_name",
+          "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
+          "open_count",
+          "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private",
+          "open_items",
+          "closed_items",
+          "open_omitted",
+          "closed_omitted",
+          "open_items_since"
+        ],
+        "title": "OpsLogHandoverPublic"
+      },
+      "OpsLogHandoverSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "log_id": {
+            "type": "string",
+            "title": "Log Id"
+          },
+          "log_name": {
+            "type": "string",
+            "title": "Log Name"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "created_by_me": {
+            "type": "boolean",
+            "title": "Created By Me"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "acknowledged_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By Name"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "closed_count": {
+            "type": "integer",
+            "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "log_id",
+          "log_name",
+          "period_from",
+          "period_to",
+          "note",
+          "created_by_name",
+          "created_by_me",
+          "created_at",
+          "acknowledged_by_name",
+          "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
+          "open_count",
+          "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private"
+        ],
+        "title": "OpsLogHandoverSummary"
+      },
+      "OpsLogHandoverUpdateLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "author_name",
+          "created_at"
+        ],
+        "title": "OpsLogHandoverUpdateLine",
+        "description": "A comment on an item's entry, as it stood when the handover was made."
       },
       "OpsLogList": {
         "properties": {
@@ -174672,6 +176570,121 @@
         ],
         "title": "TafCancel"
       },
+      "TafCategoryScore": {
+        "properties": {
+          "category": {
+            "type": "integer",
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "hours_observed": {
+            "type": "number",
+            "title": "Hours Observed"
+          },
+          "hours_forecast": {
+            "type": "number",
+            "title": "Hours Forecast"
+          },
+          "hours_hit": {
+            "type": "number",
+            "title": "Hours Hit"
+          },
+          "pod": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "hours_observed",
+          "hours_forecast",
+          "hours_hit",
+          "pod",
+          "far",
+          "csi"
+        ],
+        "title": "TafCategoryScore",
+        "description": "One ceiling, visibility or flight category."
+      },
+      "TafCategoryScores": {
+        "properties": {
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "correct_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Rate"
+          },
+          "bust_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bust Rate"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/TafCategoryScore"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours",
+          "correct_rate",
+          "bust_rate",
+          "categories"
+        ],
+        "title": "TafCategoryScores"
+      },
       "TafChange": {
         "properties": {
           "wind_direction_deg": {
@@ -174790,6 +176803,46 @@
         "title": "TafCheck",
         "description": "The check names the revision the checker read; an edit since is a 409."
       },
+      "TafCoverage": {
+        "properties": {
+          "tafs_expected": {
+            "type": "integer",
+            "title": "Tafs Expected"
+          },
+          "tafs_scored": {
+            "type": "integer",
+            "title": "Tafs Scored"
+          },
+          "tafs_unreadable": {
+            "type": "integer",
+            "title": "Tafs Unreadable"
+          },
+          "reports_unreadable": {
+            "type": "integer",
+            "title": "Reports Unreadable"
+          },
+          "observed_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tafs_expected",
+          "tafs_scored",
+          "tafs_unreadable",
+          "reports_unreadable",
+          "observed_rate"
+        ],
+        "title": "TafCoverage"
+      },
       "TafCreate": {
         "properties": {
           "aerodrome": {
@@ -174821,6 +176874,66 @@
           "forecast"
         ],
         "title": "TafCreate"
+      },
+      "TafEventScore": {
+        "properties": {
+          "hours_observed": {
+            "type": "number",
+            "title": "Hours Observed"
+          },
+          "hours_hit": {
+            "type": "number",
+            "title": "Hours Hit"
+          },
+          "false_alarm_hours": {
+            "type": "number",
+            "title": "False Alarm Hours"
+          },
+          "pod": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours_observed",
+          "hours_hit",
+          "false_alarm_hours",
+          "pod",
+          "far",
+          "csi"
+        ],
+        "title": "TafEventScore",
+        "description": "Something that happens or does not: rain, a gust, light wind."
       },
       "TafForecast": {
         "properties": {
@@ -174921,6 +177034,113 @@
         "type": "object",
         "title": "TafGroup",
         "description": "Conditions: the base forecast, or what a change group says changes."
+      },
+      "TafGroupElement": {
+        "type": "string",
+        "enum": [
+          "ceiling",
+          "visibility",
+          "weather",
+          "wind",
+          "gust"
+        ],
+        "title": "TafGroupElement"
+      },
+      "TafGustScore": {
+        "properties": {
+          "hours_observed": {
+            "type": "number",
+            "title": "Hours Observed"
+          },
+          "hours_hit": {
+            "type": "number",
+            "title": "Hours Hit"
+          },
+          "false_alarm_hours": {
+            "type": "number",
+            "title": "False Alarm Hours"
+          },
+          "pod": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          },
+          "speed_right_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Right Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours_observed",
+          "hours_hit",
+          "false_alarm_hours",
+          "pod",
+          "far",
+          "csi",
+          "speed_right_rate"
+        ],
+        "title": "TafGustScore"
+      },
+      "TafHitScore": {
+        "properties": {
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours",
+          "hit_rate"
+        ],
+        "title": "TafHitScore"
       },
       "TafIwxxm": {
         "properties": {
@@ -175065,6 +177285,133 @@
           "total_pages"
         ],
         "title": "TafPage"
+      },
+      "TafPhenomenon": {
+        "type": "string",
+        "enum": [
+          "thunderstorm",
+          "rain",
+          "obscuration"
+        ],
+        "title": "TafPhenomenon"
+      },
+      "TafProbScore": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafGroupElement"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "verified_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Rate"
+          },
+          "verified_with_weather_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified With Weather Rate"
+          },
+          "improved_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Improved Rate"
+          },
+          "hurt_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hurt Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "verified_rate",
+          "verified_with_weather_rate",
+          "improved_rate",
+          "hurt_rate"
+        ],
+        "title": "TafProbScore",
+        "description": "How PROB groups fared for one element other than weather."
+      },
+      "TafProbWeatherScore": {
+        "properties": {
+          "phenomenon": {
+            "$ref": "#/components/schemas/TafPhenomenon"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "verified_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phenomenon",
+          "hours",
+          "verified_rate"
+        ],
+        "title": "TafProbWeatherScore"
+      },
+      "TafProjectionScore": {
+        "properties": {
+          "from_hour": {
+            "type": "integer",
+            "title": "From Hour"
+          },
+          "to_hour": {
+            "type": "integer",
+            "title": "To Hour"
+          },
+          "score": {
+            "$ref": "#/components/schemas/TafScore"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_hour",
+          "to_hour",
+          "score"
+        ],
+        "title": "TafProjectionScore",
+        "description": "The score of one stretch of the forecast, in hours after validity began."
       },
       "TafPublic": {
         "properties": {
@@ -175243,6 +177590,65 @@
         ],
         "title": "TafPublic"
       },
+      "TafScore": {
+        "properties": {
+          "ceiling": {
+            "$ref": "#/components/schemas/TafCategoryScores"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/TafCategoryScores"
+          },
+          "flight_category": {
+            "$ref": "#/components/schemas/TafCategoryScores"
+          },
+          "wind_direction": {
+            "$ref": "#/components/schemas/TafHitScore"
+          },
+          "wind_speed": {
+            "$ref": "#/components/schemas/TafHitScore"
+          },
+          "wind": {
+            "$ref": "#/components/schemas/TafHitScore"
+          },
+          "light_wind": {
+            "$ref": "#/components/schemas/TafEventScore"
+          },
+          "gusts": {
+            "$ref": "#/components/schemas/TafGustScore"
+          },
+          "weather": {
+            "items": {
+              "$ref": "#/components/schemas/TafWeatherScore"
+            },
+            "type": "array",
+            "title": "Weather"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ceiling",
+          "visibility",
+          "flight_category",
+          "wind_direction",
+          "wind_speed",
+          "wind",
+          "light_wind",
+          "gusts",
+          "weather"
+        ],
+        "title": "TafScore"
+      },
+      "TafStartHour": {
+        "type": "integer",
+        "enum": [
+          0,
+          6,
+          12,
+          18
+        ],
+        "title": "TafStartHour",
+        "description": "UTC hour a routine TAF is valid from."
+      },
       "TafStatus": {
         "type": "string",
         "enum": [
@@ -175254,6 +177660,96 @@
           "discarded"
         ],
         "title": "TafStatus"
+      },
+      "TafTempoScore": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafGroupElement"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "justified_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justified Rate"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "improved_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Improved Rate"
+          },
+          "should_be_prevailing_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Should Be Prevailing Rate"
+          },
+          "benign_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benign Rate"
+          },
+          "hurt_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hurt Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "justified_rate",
+          "hit_rate",
+          "improved_rate",
+          "should_be_prevailing_rate",
+          "benign_rate",
+          "hurt_rate"
+        ],
+        "title": "TafTempoScore",
+        "description": "How TEMPO groups fared for one element, over the hours they were in force.\n\nWeather is counted once for each phenomenon, so its hours can be up to three times\nthose of the groups. The justified, should-be-prevailing, benign and hurt rates add\nup to 1, apart from rounding."
       },
       "TafUpdate": {
         "properties": {
@@ -175287,6 +177783,156 @@
         ],
         "title": "TafUpdate",
         "description": "A draft is edited by sending it whole again."
+      },
+      "TafVerification": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "start_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Hour"
+          },
+          "tempo_prob_included": {
+            "type": "boolean",
+            "title": "Tempo Prob Included"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/TafCoverage"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/TafScore"
+          },
+          "projections": {
+            "items": {
+              "$ref": "#/components/schemas/TafProjectionScore"
+            },
+            "type": "array",
+            "title": "Projections"
+          },
+          "tempo": {
+            "items": {
+              "$ref": "#/components/schemas/TafTempoScore"
+            },
+            "type": "array",
+            "title": "Tempo"
+          },
+          "prob": {
+            "items": {
+              "$ref": "#/components/schemas/TafProbScore"
+            },
+            "type": "array",
+            "title": "Prob"
+          },
+          "prob_weather": {
+            "items": {
+              "$ref": "#/components/schemas/TafProbWeatherScore"
+            },
+            "type": "array",
+            "title": "Prob Weather"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "start",
+          "end",
+          "start_hour",
+          "tempo_prob_included",
+          "basis",
+          "coverage",
+          "overall",
+          "projections",
+          "tempo",
+          "prob",
+          "prob_weather"
+        ],
+        "title": "TafVerification"
+      },
+      "TafWeatherScore": {
+        "properties": {
+          "hours_observed": {
+            "type": "number",
+            "title": "Hours Observed"
+          },
+          "hours_hit": {
+            "type": "number",
+            "title": "Hours Hit"
+          },
+          "false_alarm_hours": {
+            "type": "number",
+            "title": "False Alarm Hours"
+          },
+          "pod": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          },
+          "phenomenon": {
+            "$ref": "#/components/schemas/TafPhenomenon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours_observed",
+          "hours_hit",
+          "false_alarm_hours",
+          "pod",
+          "far",
+          "csi",
+          "phenomenon"
+        ],
+        "title": "TafWeatherScore"
       },
       "TaskCreate": {
         "properties": {

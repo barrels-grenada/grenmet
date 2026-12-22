@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
@@ -9,11 +9,11 @@ const auth = vi.hoisted(() => {
     status: number;
     detail: string;
     errors: unknown[];
-    constructor(status: number, detail: string) {
+    constructor(status: number, detail: string, errors: unknown[] = []) {
       super(detail);
       this.status = status;
       this.detail = detail;
-      this.errors = [];
+      this.errors = errors;
     }
   }
   return { FakeApiError };
@@ -48,10 +48,6 @@ beforeEach(() => {
     entries: [],
     reviews: [],
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("recordDissemination", () => {
@@ -116,22 +112,29 @@ describe("recordDissemination", () => {
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
   });
 
-  it("refuses a time in the future, which could never be corrected, but allows a clock a few minutes fast", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-21T18:30:00Z"));
-    for (const [at, ok] of [
-      ["2026-12-21T18:34:00.000Z", true],
-      ["2026-12-21T18:36:00.000Z", false],
-      ["2027-12-21T18:30:00.000Z", false],
-    ] as const) {
-      const result = await recordDissemination(
-        ALERT,
-        entry({ disseminated_at: at })
+  // FastAPI owns the two time rules, so the desk repeats its words.
+  it("shows FastAPI's own text when it refuses the time, under a title about the entry", async () => {
+    for (const text of [
+      "That time is in the future. Check the date and time.",
+      "That time is before this warning was published (21 Dec 2026, 14:20 Grenada time). Check the date and time.",
+    ]) {
+      writes.recordCapDissemination.mockRejectedValue(
+        new auth.FakeApiError(422, text, [
+          { loc: ["body"], msg: text, type: "log_time" },
+        ])
       );
-      expect(result.ok).toBe(ok);
-      if (!result.ok) expect(result.error.items.join()).toContain("future");
+      const result = await recordDissemination(ALERT, entry());
+      expect(result).toEqual({
+        error: {
+          items: [text],
+          kind: "validation",
+          status: 422,
+          title: "The entry could not be saved.",
+        },
+        ok: false,
+      });
     }
-    expect(writes.recordCapDissemination).toHaveBeenCalledTimes(1);
+    expect(report.reportError).not.toHaveBeenCalled();
   });
 
   it("accepts a recipient of 200 characters and a note of 2000, and refuses one character more", async () => {

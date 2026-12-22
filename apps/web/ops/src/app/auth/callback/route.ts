@@ -9,6 +9,7 @@ export function GET(request: NextRequest) {
   if (!env.OPS_SSO_CLIENT_SECRET) {
     return new NextResponse("Single sign-on is not configured", {
       status: 503,
+      headers: { "Cache-Control": "private, no-store" },
     });
   }
   return completeAppSignIn(getAuthConfig(), request, {

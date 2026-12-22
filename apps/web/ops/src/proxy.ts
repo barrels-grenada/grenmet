@@ -4,10 +4,15 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH } from "@/lib/notice";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -71,9 +76,32 @@ export function proxy(request: NextRequest) {
     }
     return response;
   };
-  const next = () =>
-    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  const next = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    spendFlash(request, response);
+    return withCsp(response);
+  };
   return route(request, next, withCsp);
+}
+
+/**
+ * A notice shows once: this request still carries the flash cookie, the next
+ * one will not. A raw header, because `response.cookies.set` would also hide
+ * the cookie from the page being rendered now.
+ */
+function spendFlash(request: NextRequest, response: NextResponse) {
+  const { pathname } = request.nextUrl;
+  if (
+    !(HANDOVER_LIST_PATH.test(pathname) && request.cookies.has(FLASH_COOKIE))
+  ) {
+    return;
+  }
+  response.headers.append(
+    "set-cookie",
+    `${FLASH_COOKIE}=; Path=${pathname}; Max-Age=0; HttpOnly; SameSite=Lax`
+  );
 }
 
 function route(
@@ -82,6 +110,16 @@ function route(
   withCsp: (response: NextResponse) => NextResponse
 ) {
   const { pathname, search } = request.nextUrl;
+  // A router fetch of an address that ends at the sign-in host (another origin)
+  // gets a plain answer, so Next loads it as a full page: connect-src would
+  // block the redirect (#2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    const plain = fullPageOnlyResponse();
+    return withCsp(new NextResponse(plain.body, plain));
+  }
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which says so
   // instead of redirecting again (that would loop).

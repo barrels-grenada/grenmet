@@ -13,6 +13,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from src.cap.models import (
     CapAreaKind,
@@ -365,6 +366,10 @@ class CapAlertPublic(BaseModel):
     # Desk detail read only (``GET /cap/alerts/{id}``): the creator and everyone who
     # saved an edit. Each counts as an author for self-approval and for review.
     author_user_ids: list[uuid.UUID] = Field(default_factory=list)
+    # Desk detail read only: whether today's approval policy lets an author approve
+    # their own warning. False on every other read. For showing the right buttons;
+    # ``approve_alert`` reads the policy again and decides.
+    self_approval_allowed: bool = False
     # The author approved their own warning (ADR-0023 amendment 2026-12-20).
     self_approved: bool = False
     # Self-approved and no colleague has marked it reviewed yet.
@@ -899,17 +904,39 @@ class CapDisseminationEntryPublic(BaseModel):
     recipient: str | None = None
     note: str | None = None
     recorded_by_user_id: uuid.UUID | None = None
+    recorded_by_name: str | None = Field(
+        default=None,
+        description="Name of the person who recorded it, never an email address or "
+        'username. "Former staff member" for a deleted account; null when no name is '
+        "known.",
+    )
     created_at: UtcDateTime
 
 
 class CapPostEventReviewCreate(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(
+        min_length=1, max_length=4000, description="A blank note is refused."
+    )
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _not_blank(cls, value: object) -> object:
+        # Before the length check, so an empty note gets the same plain words.
+        if isinstance(value, str) and not value.strip():
+            raise PydanticCustomError("blank_note", "Write the note first.")
+        return value
 
 
 class CapPostEventReviewPublic(BaseModel):
     id: uuid.UUID
     body: str
     recorded_by_user_id: uuid.UUID | None = None
+    recorded_by_name: str | None = Field(
+        default=None,
+        description="Name of the person who wrote it, never an email address or "
+        'username. "Former staff member" for a deleted account; null when no name is '
+        "known.",
+    )
     created_at: UtcDateTime
 
 

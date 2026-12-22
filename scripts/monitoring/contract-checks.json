@@ -429,6 +429,10 @@
     },
     "skip": [
       {
+        "path": "/api/v1/notifications/notices/options",
+        "reason": "needs notifications.notice.send, which no default role or monitoring account holds; counts the recipients of every department and role"
+      },
+      {
         "path": "/api/v1/organisations/admin/people-report",
         "reason": "reads every membership, employment, contact and role assignment row for an ADR-0088 audit; run on demand, not nightly"
       },
@@ -458,6 +462,10 @@
       },
       {
         "path": "/api/v1/forecast-verification/org/mbia",
+        "reason": "needs an organisation with the gaa-admin entitlement and the gaa-admin.forecast-verification.read key; the sweep's role accounts hold neither (#4102)"
+      },
+      {
+        "path": "/api/v1/forecast-verification/org/tafs",
         "reason": "needs an organisation with the gaa-admin entitlement and the gaa-admin.forecast-verification.read key; the sweep's role accounts hold neither (#4102)"
       },
       {

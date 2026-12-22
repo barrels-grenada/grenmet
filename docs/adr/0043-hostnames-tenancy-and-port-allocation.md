@@ -1,5 +1,9 @@
 # ADR-0043: Hostnames, tenancy and port allocation
 
+> **Note, 22 December 2026:** `apps/web/admin` is now deployed, at
+> `admin.barrels.gd`; the Evidence below describes the date of writing. Current
+> hosts and ports: [ports](../ports.md).
+
 ## Status
 
 Accepted (merged in #498). Owner-approved direction 2026-10-21; this ADR was phase P0 (docs and

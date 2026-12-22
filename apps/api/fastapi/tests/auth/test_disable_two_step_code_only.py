@@ -20,6 +20,7 @@ from src.auth.models import User
 from src.auth.utils import create_access_token, get_password_hash_async
 from src.exceptions import AppException
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -125,12 +126,12 @@ async def test_the_emailed_code_alone_is_not_enough(
     db_async: AsyncSession,
     sent_codes: list[tuple[str, str]],
 ) -> None:
-    user, _ = await make_code_only_user(db_async)
+    user, secret = await make_code_only_user(db_async)
     await async_client.post(SEND_CODE, headers=_headers(user))
     response = await async_client.post(
         DISABLE,
         headers=_headers(user),
-        json={"email_code": sent_codes[0][1], "code": "000000"},
+        json={"email_code": sent_codes[0][1], "code": wrong_authenticator_code(secret)},
     )
     assert response.status_code == 400
     await db_async.refresh(user)
@@ -170,7 +171,7 @@ async def test_a_wrong_authenticator_code_keeps_the_emailed_code_usable(
     refused = await async_client.post(
         DISABLE,
         headers=_headers(user),
-        json={"email_code": code, "code": "000000"},
+        json={"email_code": code, "code": wrong_authenticator_code(secret)},
     )
     assert refused.status_code == 400
     accepted = await async_client.post(

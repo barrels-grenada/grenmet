@@ -21,7 +21,7 @@ from src.organisations.models import (
     new_grant_id,
 )
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/opslog/org"
@@ -571,3 +571,27 @@ def test_log_keepers_and_supervisors_hold_the_edit_key() -> None:
         keys = role_bundles.bundle_keys(role)
         assert keys is not None
         assert "opslog.entries.edit" in keys
+
+
+async def test_an_author_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    start = await drop_name(db_async, world.writer)
+    log = await _log(async_client, world)
+    entry = await _entry(async_client, world, log["id"], world.writer)
+    assert entry.status_code == 201, entry.text
+    comment = await async_client.post(
+        f"{API}/entries/{entry.json()['id']}/comments",
+        headers=world.h(world.writer),
+        json={"text": "Electrician called"},
+    )
+    assert comment.status_code == 201, comment.text
+    detail = await async_client.get(
+        f"{API}/entries/{entry.json()['id']}", headers=world.h(world.owner)
+    )
+    assert detail.status_code == 200, detail.text
+    for shown in (entry, comment, detail):
+        assert shown.json()["author_name"] is None
+        assert start not in shown.text
+    assert detail.json()["comments"][0]["author_name"] is None

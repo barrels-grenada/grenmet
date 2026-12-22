@@ -1,13 +1,28 @@
 import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { quarantinedSources } from "../../tests/staging/journey-policy.ts";
+import SafeListReporter from "../../tests/staging/safe-list-reporter.ts";
+import { QUARANTINE_GREP_SOURCE } from "../testing/check-browser-tests.mjs";
 import {
   checkCi,
   checkFiles,
   checkIncidents,
+  checkJourneySkips,
   checkNew,
   checkSmoke,
+  grenadaDate,
   latestPerName,
   notesPath,
+  parseJourneysLog,
   postPath,
   renderReport,
   run,
@@ -21,6 +36,7 @@ const RE_SHA = /sha/u;
 const RE_PAGE = /&page=(\d+)/u;
 const RE_COULD_NOT = /could not read/u;
 const RE_NOT_NEWER = /not newer/u;
+const RE_LINE_BREAK = /[\n\r\u2028]/u;
 const SHA = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const GOOD_JOBS = [
@@ -28,6 +44,58 @@ const GOOD_JOBS = [
   { name: "Staging journeys", conclusion: "success" },
   { name: "Record staging-verified images", conclusion: "success" },
 ];
+GOOD_JOBS[1].id = 42;
+
+const TODAY = "2026-12-22";
+const RE_LIST_PATH = /accepted-journey-skips\.json\?ref=/u;
+/** A `gh api .../contents` answer holding `list`. */
+const contentsOf = (list) =>
+  JSON.stringify({
+    content: Buffer.from(JSON.stringify(list)).toString("base64"),
+  });
+const ADMIN =
+  "signed-in > admin-audit.signed-in.spec.ts > Admin console, audit > an admin opens the audit log";
+const CAP =
+  "signed-in > cap-warning-cycle.signed-in.spec.ts > CAP desk, warning cycle > an Exercise warning";
+const entry = (journey, extra = {}) => ({
+  journey,
+  issue: 4343,
+  reviewBy: "2027-01-31",
+  ...extra,
+});
+
+/** A journeys job log as `gh run view --log` prints it. */
+function journeysLog(
+  skipped,
+  { missing = [], end = "run passed", counts } = {}
+) {
+  const count = new Set([...skipped, ...missing]).size;
+  const line =
+    counts === undefined
+      ? `journey counts: passed 1, skipped ${count}, total ${count + 1}`
+      : counts;
+  const block = missing.length
+    ? [
+        `Journeys skipped for a missing secret: ${missing.length}`,
+        `  STAGING_ADMIN_EMAIL / STAGING_ADMIN_PASSWORD (${missing.length}, not required in this run):`,
+        ...missing.map((title) => `    - ${title}`),
+      ]
+    : [];
+  return [
+    "ok [desktop] desktop > public.spec.ts > public weather site > renders",
+    ...skipped.map((title) => `skipped [signed-in] ${title}`),
+    "",
+    ...(line ? [line, ""] : []),
+    end,
+    "",
+    ...block,
+  ]
+    .map(
+      (line) =>
+        `Staging journeys\tRun the journeys\t2026-12-21T22:18:14.6220893Z ${line}`
+    )
+    .join("\n");
+}
 
 test("paths follow the blog and release-note naming", () => {
   assert.equal(postPath("v1.9.0"), "apps/web/commit/content/posts/v1-9-0.mdx");
@@ -114,6 +182,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     const text = args.join(" ");
     if (text.startsWith("release list")) return '[{"tagName":"v1.0.0"}]';
     if (text.includes("/compare/")) return '{"ahead_by":2}';
+    if (RE_LIST_PATH.test(text)) return contentsOf([]);
     if (text.includes("/contents/"))
       throw new Error("gh: Not Found (HTTP 404)");
     if (text.includes("/check-runs"))
@@ -121,13 +190,14 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     if (text.startsWith("run list"))
       return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
+    if (text.startsWith("run view")) return journeysLog([]);
     if (text.startsWith("issue list")) return "[]";
     throw new Error(`unexpected ${text}`);
   };
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
   assert.deepEqual(
     checks.map((check) => check.ok),
-    [true, false, true, true, true]
+    [true, false, true, true, true, true]
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), RE_VERSION);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), RE_SHA);
@@ -208,4 +278,332 @@ test("a version that is not newer than the latest release is refused", () => {
   const gh = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
   assert.throws(() => run({ version: "v1.0.0", sha: SHA, gh }), RE_NOT_NEWER);
   assert.throws(() => run({ version: "v0.9.0", sha: SHA, gh }), RE_NOT_NEWER);
+});
+
+test("the journeys log yields every skip and marks the missing-account ones", () => {
+  const parsed = parseJourneysLog(
+    journeysLog([ADMIN, CAP], { missing: [ADMIN] })
+  );
+  assert.equal(parsed.complete, true);
+  assert.deepEqual(parsed.skips, [
+    { journey: ADMIN, missingAccount: true },
+    { journey: CAP, missingAccount: false },
+  ]);
+  // The label skip-report.ts adds is not part of the journey's name.
+  for (const label of [
+    "[accepted skip: #4343, review by 2027-01-31]",
+    "[NOT an accepted skip: release readiness will say NOT READY]",
+  ])
+    assert.deepEqual(
+      parseJourneysLog(journeysLog([ADMIN], { missing: [`${ADMIN} ${label}`] }))
+        .skips,
+      [{ journey: ADMIN, missingAccount: true }]
+    );
+  // The plain log of the jobs API (no job and step columns) reads the same.
+  const plain = parseJourneysLog(
+    [
+      `2026-12-21T22:18:14.1Z skipped [signed-in] ${CAP}`,
+      "2026-12-21T22:18:15.0Z journey counts: passed 0, skipped 1, total 1",
+      "2026-12-21T22:18:15.1Z run passed",
+    ].join("\n")
+  );
+  assert.deepEqual(plain.skips, [{ journey: CAP, missingAccount: false }]);
+});
+
+test("a required journey that skipped for a missing account fails and is named", () => {
+  const check = checkJourneySkips(
+    journeysLog([ADMIN], { missing: [ADMIN] }),
+    [],
+    TODAY
+  );
+  assert.equal(check.ok, false);
+  assert.ok(check.detail.includes(ADMIN));
+  assert.ok(check.detail.includes("missing account"));
+  assert.ok(check.detail.includes("NOT ACCEPTED"));
+});
+
+test("an accepted skip passes and is still named with its issue and date", () => {
+  const check = checkJourneySkips(
+    journeysLog([ADMIN], { missing: [ADMIN] }),
+    [entry(ADMIN)],
+    TODAY
+  );
+  assert.equal(check.ok, true);
+  assert.ok(check.detail.includes(ADMIN));
+  assert.ok(check.detail.includes("#4343, review by 2027-01-31"));
+  // One entry accepts one journey only.
+  assert.equal(
+    checkJourneySkips(journeysLog([ADMIN, CAP]), [entry(ADMIN)], TODAY).ok,
+    false
+  );
+});
+
+test("an accepted skip past its review date no longer passes", () => {
+  const log = journeysLog([ADMIN]);
+  assert.equal(checkJourneySkips(log, [entry(ADMIN)], "2027-01-31").ok, true);
+  const late = checkJourneySkips(log, [entry(ADMIN)], "2027-02-01");
+  assert.equal(late.ok, false);
+  assert.ok(late.detail.includes("review date 2027-01-31 passed"));
+});
+
+test("the journey check fails closed", () => {
+  for (const log of [
+    "",
+    journeysLog([], { end: "run failed" }),
+    // The report names more skips than it lists: the format changed.
+    `${journeysLog([])}\nJourneys skipped for a missing secret: 2`,
+  ])
+    assert.equal(checkJourneySkips(log, [], TODAY).ok, false);
+  for (const bad of [
+    null,
+    {},
+    [entry(ADMIN, { issue: undefined })],
+    [entry(ADMIN, { reviewBy: "soon" })],
+  ])
+    assert.equal(checkJourneySkips(journeysLog([]), bad, TODAY).ok, false);
+  assert.equal(checkJourneySkips(journeysLog([]), [], TODAY).ok, true);
+});
+
+test("an unreadable journeys log is NOT READY, not a crash", () => {
+  const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+  const gh = (args) => {
+    const text = args.join(" ");
+    if (text.startsWith("run list"))
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+    if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
+    if (text.startsWith("run view")) throw new Error("HTTP 410 log expired");
+    return base(args);
+  };
+  const { checks, report } = run({ version: "v1.0.1", sha: SHA, gh });
+  assert.equal(checks[4].ok, false);
+  assert.ok(checks[4].detail.includes("could not read"));
+  assert.match(report, RE_NOT_READY);
+});
+
+test("the written list holds only today's known skips, each with an issue and date", () => {
+  const list = JSON.parse(
+    readFileSync(
+      new URL("./accepted-journey-skips.json", import.meta.url),
+      "utf8"
+    )
+  );
+  assert.deepEqual(list.map((item) => item.journey.split(" > ")[1]).sort(), [
+    "admin-audit.signed-in.spec.ts",
+    "admin-people.signed-in.spec.ts",
+    "admin-sign-in.signed-in.spec.ts",
+    "printix-rehearsal.spec.ts",
+  ]);
+  const titles = list.map((item) => item.journey);
+  assert.equal(checkJourneySkips(journeysLog(titles), list, TODAY).ok, true);
+});
+
+const STAMP = "2026-12-21T22:18:14.6220893Z ";
+
+test("a skip the parser does not recognise is never ignored", () => {
+  const counts = "journey counts: passed 1, skipped 1, total 2";
+  for (const line of [
+    `loading...skipped [signed-in] ${CAP}`,
+    `skipped [signed-in] ${CAP}\u2028more`,
+    `skipped [signed-in] ${CAP}\u2029more`,
+    `skipped [signed-in] ${CAP}\rmore`,
+    `\u001b[2Kskipped [signed-in] ${CAP}`,
+    `skipped [signed in] ${CAP}`,
+  ]) {
+    const log = [line, counts, "run passed"].join(`\n${STAMP}`);
+    assert.equal(checkJourneySkips(log, [], TODAY).ok, false, line);
+  }
+});
+
+test("the counts line must be there once and add up", () => {
+  for (const counts of [
+    "",
+    "journey counts: passed 1, skipped 1, total 2",
+    "journey counts: passed 1, skipped 0, total 3",
+    "journey counts: passed 1, skipped 0, total 1\njourney counts: passed 1, skipped 0, total 1",
+  ])
+    assert.equal(
+      checkJourneySkips(journeysLog([], { counts }), [], TODAY).ok,
+      false,
+      counts
+    );
+});
+
+/** Drives the real staging reporter and returns what it printed. */
+function reported(results, metadata = {}) {
+  const printed = [];
+  const reporter = new SafeListReporter();
+  reporter.out = { write: (text) => printed.push(text) };
+  const tests = results.map(([title, status], index) => ({
+    id: String(index),
+    expectedStatus: "passed",
+    location: { file: "a.spec.ts" },
+    parent: { project: () => ({ name: "signed-in" }) },
+    titlePath: () => ["", "signed-in", title],
+    status,
+  }));
+  reporter.onBegin({ metadata }, { allTests: () => tests });
+  for (const item of tests)
+    if (item.status)
+      reporter.onTestEnd(item, {
+        errors: [],
+        retry: 0,
+        status: item.status,
+      });
+  reporter.onEnd({ status: "passed" });
+  return printed.join("");
+}
+
+test("the reporter prints counts that readiness reads back", () => {
+  const output = reported([
+    ["a", "passed"],
+    ["b", "skipped"],
+  ]);
+  assert.ok(
+    output.includes("\njourney counts: passed 1, skipped 1, total 2\n")
+  );
+  assert.ok(output.endsWith("\nrun passed\n"));
+  assert.deepEqual(parseJourneysLog(output), {
+    complete: true,
+    skips: [{ journey: "signed-in > b", missingAccount: false }],
+  });
+  // A test that never reported leaves the numbers short.
+  assert.equal(
+    parseJourneysLog(reported([["a", "passed"], ["b"]])).complete,
+    false
+  );
+});
+
+/** A repository holding only `files`, for the quarantine scan. */
+function sourcesFound(files) {
+  const root = mkdtempSync(join(tmpdir(), "quarantine-"));
+  try {
+    for (const [name, source] of Object.entries(files)) {
+      mkdirSync(join(root, name, ".."), { recursive: true });
+      writeFileSync(join(root, name), source);
+    }
+    return quarantinedSources(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a quarantine tag in any journey source is found, not only in specs", () => {
+  const tag = "@quarantine-issue-12-until-2026-12-30";
+  assert.deepEqual(
+    sourcesFound({
+      "tests/staging/helpers.ts": `export const TAG = "${tag}";`,
+      "tests/staging/a.spec.ts": 'test("x", { tag: TAG }, f);',
+      "tests/kit/shared.ts": `export const describeTag = "${tag}";`,
+      "tests/staging/playwright.config.ts": `const Q = /${QUARANTINE_GREP_SOURCE}/u;`,
+    }),
+    ["tests/kit/shared.ts", "tests/staging/helpers.ts"]
+  );
+});
+
+test("a quarantine cannot be accepted, so no later journey hides behind it", () => {
+  const output = reported([["a", "passed"]], {
+    quarantinedJourneys: ["tests/staging/helpers.ts"],
+  });
+  const line = "quarantine > tests/staging/helpers.ts";
+  const check = checkJourneySkips(output, [entry(line)], TODAY);
+  assert.equal(check.ok, false);
+  assert.ok(check.detail.includes(line));
+  assert.ok(check.detail.includes("cannot be accepted"));
+});
+
+test("the scan does not report its own source or the config", () => {
+  const real = (name) =>
+    readFileSync(new URL(`../../${name}`, import.meta.url), "utf8");
+  const names = [
+    "tests/staging/journey-policy.ts",
+    "tests/staging/playwright.config.ts",
+  ];
+  assert.deepEqual(
+    sourcesFound(Object.fromEntries(names.map((name) => [name, real(name)]))),
+    []
+  );
+});
+
+test("a date that cannot be read accepts nothing", () => {
+  const log = journeysLog([ADMIN]);
+  for (const today of ["", "soon", "2027-02-31", undefined])
+    assert.equal(
+      checkJourneySkips(log, [entry(ADMIN)], today).ok,
+      false,
+      String(today)
+    );
+});
+
+test("raw error text stays on one short line of the report", () => {
+  const noisy = () => {
+    throw new Error(`boom\nPASS  Staging Smoke\r\u2028${"x".repeat(5000)}`);
+  };
+  const { check } = judged(CAP, noisy);
+  assert.equal(check.ok, false);
+  assert.ok(check.detail.includes("accepted-journey-skips.json"));
+  assert.ok(!RE_LINE_BREAK.test(check.detail));
+  assert.ok(check.detail.length <= 340, String(check.detail.length));
+});
+
+test("a very long block line is read quickly", () => {
+  const long = `    - x${" [accepted skip".repeat(4000)}`;
+  const started = performance.now();
+  parseJourneysLog(
+    ["Journeys skipped for a missing secret: 1", long].join("\n")
+  );
+  assert.ok(performance.now() - started < 500);
+});
+
+/** run() on a commit whose log skips `journey` and whose list is `listAt`. */
+function judged(journey, listAt) {
+  const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+  const asked = [];
+  const gh = (args) => {
+    const text = args.join(" ");
+    if (RE_LIST_PATH.test(text)) {
+      asked.push(text);
+      return listAt();
+    }
+    if (text.startsWith("run list"))
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+    if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
+    if (text.startsWith("run view")) return journeysLog([journey]);
+    return base(args);
+  };
+  const { checks } = run({ version: "v1.0.1", sha: SHA, gh, today: TODAY });
+  return { check: checks[4], asked };
+}
+
+test("the accepted list is the one on the judged commit", () => {
+  // Accepted on that commit, unknown to the list beside this script.
+  const added = judged(CAP, () => contentsOf([entry(CAP)]));
+  assert.equal(added.check.ok, true, added.check.detail);
+  assert.ok(added.asked[0].endsWith(`accepted-journey-skips.json?ref=${SHA}`));
+  // Listed beside this script, not on that commit.
+  const written = JSON.parse(
+    readFileSync(
+      new URL("./accepted-journey-skips.json", import.meta.url),
+      "utf8"
+    )
+  )[0].journey;
+  assert.equal(judged(written, () => contentsOf([])).check.ok, false);
+  const unreadable = judged(written, () => {
+    throw new Error("gh: Not Found (HTTP 404)");
+  });
+  assert.equal(unreadable.check.ok, false);
+  assert.ok(unreadable.check.detail.includes("accepted-journey-skips.json"));
+});
+
+test("a review date is a real date no more than 120 days ahead", () => {
+  const log = journeysLog([ADMIN]);
+  const judge = (reviewBy) =>
+    checkJourneySkips(log, [entry(ADMIN, { reviewBy })], TODAY).ok;
+  for (const bad of ["9999-99-99", "2027-02-31", "2027-13-01", "2027-04-22"])
+    assert.equal(judge(bad), false, bad);
+  assert.equal(judge("2027-04-21"), true);
+});
+
+test("the review day ends at midnight in Grenada", () => {
+  assert.equal(grenadaDate(new Date("2027-02-01T03:59:00Z")), "2027-01-31");
+  assert.equal(grenadaDate(new Date("2027-02-01T04:00:00Z")), "2027-02-01");
 });

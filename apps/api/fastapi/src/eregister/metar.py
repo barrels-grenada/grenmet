@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass
 from math import floor
 
+from . import value_limits
 from .corrections import COR_MODIFIER
 from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 
@@ -67,6 +68,14 @@ _LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3}|///)(CB|TCU)?$")
 _VERTICAL = re.compile(r"^VV(\d{3}|///)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
 _QNH = re.compile(r"^Q(\d{4})$")
+# A wind or temperature in any form it is typed in, right or not: only for its number.
+# Without a direction only two or three digits are a speed: 0905KT is 09005KT with a digit
+# left out, not 905 kt.
+_ANY_WIND = re.compile(
+    r"^(?:(?:VRB|\d{3})P?(\d{2,99})|P?(\d{2,3}))(?:GP?(\d{2,99}))?(KTS?|MPS)$"
+)
+_ANY_TEMPERATURE = re.compile(r"^([M-]?\d{1,99})/([M-]?\d{1,99}|//)?$")
+_SPACE_BEFORE_UNIT = re.compile(r"(?<=\d) (?=(?:KTS?|MPS)\b)")
 
 
 @dataclass(frozen=True)
@@ -398,6 +407,55 @@ def _warn(code: str, message: str) -> SynopValidationIssue:
     )
 
 
+def _whole_degrees(token: str) -> int:
+    return -int(token[1:]) if token.startswith(("M", "-")) else int(token)
+
+
+def _typed_tokens(workbook: SynopWorkbook) -> list[str]:
+    """The groups of the typed METAR before any trend or remark."""
+    typed = (workbook.metar_text or "").strip().upper()
+    return _main_body([t for t in re.split(r"[\s=]+", typed) if t])
+
+
+def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
+    """Errors for a typed wind or temperature outside ``value_limits``.
+
+    Apart from ``compare``, which needs an observation to compare with: a report without
+    one is checked too. A group that is not in the standard form is read for its number
+    and named in the sentence; with a possible number it stays a warning.
+    """
+    problems: list[str | None] = []
+    typed_text = _SPACE_BEFORE_UNIT.sub("", " ".join(_typed_tokens(workbook)))
+    for token in typed_text.split():
+        standard = _WIND.match(token) or _TEMPERATURE.match(token)
+        named = "" if standard else f" ({token})"
+        if wind := _ANY_WIND.match(token):
+            directed, alone, gust, unit = wind.groups()
+            indicator = "1" if unit == "MPS" else ""
+            for label, typed in (("wind", directed or alone), ("gust", gust)):
+                if typed is not None:
+                    problems.append(
+                        value_limits.wind_problem(
+                            f"METAR {label}{named}", int(typed), indicator
+                        )
+                    )
+        elif pair := _ANY_TEMPERATURE.match(token):
+            for label, typed in zip(
+                ("temperature", "dew point"), pair.groups(), strict=True
+            ):
+                if typed not in (None, "//"):
+                    problems.append(
+                        value_limits.temperature_problem(
+                            f"METAR {label}{named}", _whole_degrees(typed)
+                        )
+                    )
+    return [
+        SynopValidationIssue(field=FIELD, code="out_of_range", message=problem)
+        for problem in dict.fromkeys(problems)
+        if problem
+    ]
+
+
 def _wind_issues(want: Expected, tokens: list[str]) -> list[SynopValidationIssue]:
     typed = next((m for t in tokens if (m := _WIND.match(t))), None)
     if want.wind is None:
@@ -627,10 +685,9 @@ def compare(
 
     ``want`` is an already computed ``expected`` for the same workbook and decoded values.
     """
-    typed_text = (workbook.metar_text or "").strip().upper()
-    if not typed_text:
+    if not (workbook.metar_text or "").strip():
         return []
-    tokens = _main_body([t for t in re.split(r"[\s=]+", typed_text) if t])
+    tokens = _typed_tokens(workbook)
     want = want or expected(workbook, decoded)
     cavok = "CAVOK" in tokens
     return [

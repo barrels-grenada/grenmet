@@ -95,6 +95,39 @@ describe("formFromAlert", () => {
   });
 });
 
+describe("a draft that has Advisory", () => {
+  const advisory = { value: "Advisory", value_name: "GMS:product" };
+  const kept = { value: "kept", value_name: "partner:extra" };
+
+  it("can be saved when a later information block has it too", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo({ parameters: [advisory] }),
+        deskInfo({ id: "i2", language: "fr", parameters: [advisory, kept] }),
+      ],
+    });
+    const { carryOver, form } = formFromAlert(alert, catalogue);
+    form.product = "Watch";
+    const body = buildUpdatePayload(form, catalogue, carryOver);
+    expect(body.info?.[1]?.parameters).toEqual([kept]);
+  });
+
+  it("opens with no product and asks for Outlook, Watch or Warning", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    const { form } = formFromAlert(alert, catalogue);
+    expect(form.product).toBeNull();
+    expect(blockingError(form, catalogue)).toBe(
+      "This draft had Advisory, which is no longer offered. Choose the product: Outlook, Watch or Warning. For a green advisory, issue a green GMS alert in the GMS portal."
+    );
+  });
+});
+
 describe("blockingError and buildCreatePayload", () => {
   it("asks for the message, a category, a product and a colour in turn", () => {
     const form = emptyForm();

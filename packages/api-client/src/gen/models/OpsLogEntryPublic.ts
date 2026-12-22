@@ -27,4 +27,6 @@ export type OpsLogEntryPublic = {
    * Format: `date-time`
    */
   created_at: string;
+  follow_up_at?: string | null;
+  follow_up_closed_at?: string | null;
 };

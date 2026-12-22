@@ -124,3 +124,19 @@ Only free and open-source tools and free public data may be used.
   `src/worker/AGENTS.md` (which today forbids automatic NHC collection) and
   `src/cap/AGENTS.md`; GMS approval of the CAP pre-fill wording; update
   `docs/operations/gms-products.md`.
+
+## Amendment, 22 December 2026: three warning products
+
+The owner decided that the warning desk offers only Outlook, Watch and Warning.
+This completes the September 2026 policy to retire Advisory, including the Small
+Craft Advisory, as a warning product
+(`docs/archive/cap-warning-handoff-2026-09-24.md`, "Policy decisions made by GMS").
+
+- An advisory is a green GMS alert with the notice type Advisory.
+- The API refuses Advisory when staff create or edit a warning. Existing records,
+  their public pages, feeds and XML, cancellation, imported warnings and stored
+  hazard profile templates are unchanged, so the value stays in the stored types.
+- A copy or Issue Update of an old Advisory warning starts with no product.
+- "Small Craft Advisory" is no longer a suggested event; "Rough Seas" and
+  "Hazardous Swell" stay.
+- Whether a marine hazard is tied to a colour is not decided.

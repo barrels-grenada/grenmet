@@ -120,6 +120,39 @@ with the evidence kept in the issue:
 The switch is a database setting, not an environment value: it changes with no deploy,
 and a restart does not reset it.
 
+**A whole day on staging with one command.** It does the first half of step 3 for a full day:
+it records and approves 24 made-up hours for a past UTC day, as an observer does, and then does
+daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
+Pressing publish and email by hand and seeing both refused stays a step for a person.
+
+Run it in bash from `apps/api/fastapi`, from 00:30 UTC after the chosen day, with that day in
+place of the date. Run `uv sync --frozen --package fast-back` once before, so that nothing is
+installed while the account is in use. The command asks for the account and forgets it when it
+ends; leave the code empty for an account without an authenticator:
+
+```bash
+(read -rp "Email: " REHEARSAL_EMAIL; IFS= read -rsp "Password: " REHEARSAL_PASSWORD; echo; read -rp "Code: " REHEARSAL_CODE; export REHEARSAL_EMAIL REHEARSAL_PASSWORD REHEARSAL_CODE; uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29)
+```
+
+- **Sending has to be off on staging before the chosen day begins** (20:00 in Grenada the
+  evening before). A switch holder there (`eregister-qc`) turns it off; the account of the
+  rehearsal cannot. A day on which sending was still on is refused, because check 3 could not pass.
+- It only talks to staging. It also refuses to start while sending is on, or when the day
+  already holds an hour, also a rejected one.
+- Use your own staging account with `eregister-observer` and `gms-lead` (GMS Admin on staging,
+  Users, Manage roles and access), never a borrowed one. Take a role that you only needed for
+  this away again afterwards. Never put the password in a file here.
+- **The hours stay in staging's register as approved reports of the real station.** Never
+  publish, email, recover, correct or approve one afterwards. Before sending goes on again on
+  staging, confirm where staging sends. Staging's public weather pages show these hours too,
+  and its export does not mark them as made up: never use it for check 5. Use a new day each
+  time, and one that the observers do not practise on.
+- Exit status: 0 every check passed, 1 a check failed or the run stopped part way, 2 it refused
+  to start and recorded nothing. **After a FAIL in check 1 or 3, or a run that stopped, stay on
+  staging:** make sure that sending is off there (a switch holder on staging can turn it off),
+  look at the sends of that day's hours there and reject a leftover draft. **Change nothing in
+  production:** sections 6 and 7 are about the real run, not about this rehearsal.
+
 ## 3. Daily checks (each UTC day, after 00:30 UTC for the day before)
 
 The reviewer does them, except check 2 and the QC flags of check 4, which a GMS lead does,

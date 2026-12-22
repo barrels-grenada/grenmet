@@ -214,7 +214,10 @@ function EditorNotices({
       {carryOver && carryOver.otherInfo.length > 0 ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           This alert has {carryOver.otherInfo.length + 1} information blocks.
-          The desk edits the first; the others are saved unchanged.
+          The desk edits the first.{" "}
+          {carryOver.removedFromOtherInfo
+            ? "Saving removes Advisory from the other blocks and keeps the rest unchanged."
+            : "The others are saved unchanged."}
         </p>
       ) : null}
     </>
@@ -710,12 +713,12 @@ export function AlertEditor(props: AlertEditorProps) {
                 fields.event.trim() &&
                 fields.description.trim()
             )}
-            isActualStatus={fields.status === "Actual"}
             riskAssessed={
               fields.severity !== "Unknown" ||
               fields.urgency !== "Unknown" ||
               fields.certainty !== "Unknown"
             }
+            status={fields.status}
           />
         </div>
       </div>

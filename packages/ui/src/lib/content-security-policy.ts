@@ -1,18 +1,18 @@
 /**
- * Content-Security-Policy builder for the Next.js apps. Every app sends the
- * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
+ * Content-Security-Policy builder for the Next.js apps. An app sends the
+ * Report-Only header, and an app in `ENFORCED_APPS` also enforces the policy.
+ * A nonce app with no error reporting (no DSN) sends only the enforcing header.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
  * every Docker-hosted host; Worker-hosted apps send them from `security-headers.ts`
  * (#3366). This module only produces the CSP headers (and the
- * Reporting-Endpoints header when a report URL exists). Apps in
- * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
+ * Reporting-Endpoints header for an app with its own `/csp-report` intake).
  *
  * Most apps are statically rendered, so per-request nonces are impossible and
  * their policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
  * Apps in `NONCE_APPS` set a nonce policy per request in their proxy instead.
  * The Report-Only header never blocks anything; an enforcing header is sent
- * only for apps in `ENFORCED_APPS`, after their report window is clean.
+ * only for apps in `ENFORCED_APPS`.
  *
  * Development (`isProduction: false`) emits no header: Next dev needs
  * `'unsafe-eval'` and websockets for HMR, and dev reports would only add noise.
@@ -319,8 +319,9 @@ export function sentryReporting(
 
 /**
  * Apps that send an enforcing `Content-Security-Policy`, in addition to the
- * Report-Only header. Add an app here only after its report window is clean
- * (docs/security.md).
+ * Report-Only header. Add an app here after a clean report window, or, before
+ * its first production traffic and with no third-party origin, after a browser
+ * walk of a production build (docs/security.md).
  */
 export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "admin",
@@ -335,6 +336,11 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   // The public weather site: static policy, no production CSP report for 14
   // days with public traffic, checked 21 Dec 2026 (#2348).
   "gms",
+  // Staff apps with no third-party origin, enforced before their first
+  // production traffic: the evidence is a browser walk of a production build,
+  // not a report window (#2348).
+  "hr",
+  "ops",
 ]);
 
 /**
@@ -344,8 +350,8 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * sends no CSP header for them, because a static header could not carry the
  * nonce. Nonces make every page of the app dynamically rendered (#2348):
  * admin from slice 2, account and auth from slice 3, bookings from slice 4,
- * gmsdash from slice 5, gaa-admin and hr from slice 6 (Report-Only first: gmsdash,
- * gaa-admin and hr are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
+ * gmsdash from slice 5, gaa-admin and hr from slice 6 (gmsdash and gaa-admin
+ * are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
  * (next-themes' or the theme boot script) must carry the nonce, read with
  * `scriptNonceFromHeaders`.
  */
@@ -369,20 +375,24 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
 export const CSP_REPORT_PATH = "/csp-report";
 
 /**
- * Apps whose browser reports to their own `/csp-report` route. The nonce apps,
- * plus `gms`: it keeps its static policy (a nonce would make the cached
- * `/alerts` pages dynamic) but its page addresses carry tokens
- * (`/climate/newsletter/preferences?token=`, `/preview?token=`), which must
- * never reach Sentry (ADR-0037).
+ * Apps whose browser reports to their own `/csp-report` route: every app with a
+ * server to run one. A report sent straight to Sentry carries the page's full
+ * address (tokens in a query string, `/preview?token=`) and reaches it from the
+ * visitor's own connection; neither may happen (ADR-0037). The static exports
+ * (docs, signal, mbia, elections, babydoll) have no route handler, so their
+ * policy names no report address until there is an intake of our own (#2348).
  */
 export const SAME_ORIGIN_REPORT_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   ...NONCE_APPS,
+  "cap",
+  "cms",
+  "events",
   "gms",
 ]);
 
-/** Where an app's browser sends violation reports. */
-function reportTarget(app: CspApp, sentry: SentryReporting): string {
-  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+/** Where an app's browser sends violation reports; null when it has no intake. */
+function reportTarget(app: CspApp): string | null {
+  return SAME_ORIGIN_REPORT_APPS.has(app) ? CSP_REPORT_PATH : null;
 }
 
 export interface CspOptions {
@@ -416,6 +426,7 @@ export function buildContentSecurityPolicy({
 }: CspOptions): string {
   const extra = APP_SOURCES[app];
   const sentry = sentryReporting(dsn, environment);
+  const report = sentry && reporting ? reportTarget(app) : null;
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
     "script-src": nonce
@@ -446,9 +457,9 @@ export function buildContentSecurityPolicy({
     "base-uri": ["'self'"],
     "frame-ancestors": ["'self'"],
     "worker-src": ["'self'"],
-    ...(sentry && reporting
+    ...(report
       ? {
-          "report-uri": [reportTarget(app, sentry)],
+          "report-uri": [report],
           "report-to": ["csp-endpoint"],
         }
       : {}),
@@ -488,11 +499,11 @@ export function contentSecurityPolicyHeaders(
       value: buildContentSecurityPolicy(options),
     });
   }
-  const sentry = sentryReporting(options.dsn, options.environment);
-  if (sentry) {
+  const report = reportTarget(options.app);
+  if (report && sentryReporting(options.dsn, options.environment)) {
     headers.push({
       key: "Reporting-Endpoints",
-      value: `csp-endpoint="${reportTarget(options.app, sentry)}"`,
+      value: `csp-endpoint="${report}"`,
     });
   }
   return headers;

@@ -6,11 +6,15 @@ import { dependencyObservations, trivyObservation } from "./audit-security.mjs";
 
 export const REPO = GRENMET_REPO;
 const CHECK_NAME = /^[a-zA-Z0-9 ()/_.:-]{1,100}$/u;
-// knip loads the Payload CMS config, which validates its env at import time;
-// without placeholders knip exits 2 and the audit records a false failure.
-const KNIP_ENV = [
+// knip loads two configs that check their env at import time: the Payload CMS
+// config, and the UI smoke Playwright config, which needs the name of an app
+// with a smoke setup (scripts/ci/ui-smoke/plan.mjs). Without placeholders knip
+// exits 2 and the audit records a false failure (#974, #975). The `knip` and
+// `knip:unused` scripts in package.json carry the same values.
+export const KNIP_ENV = [
   "PAYLOAD_SECRET=knip-placeholder-secret-0123456789",
   "DATABASE_URL=postgres://knip@localhost/knip",
+  "UI_SMOKE_APP=auth",
 ];
 const AUDIT_SOURCE = /^scripts\/agents\/audit-/u;
 const SOURCE_AREA = /^(apps|packages|scripts)\//u;

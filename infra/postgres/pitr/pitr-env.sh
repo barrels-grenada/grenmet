@@ -31,3 +31,6 @@ if [ -z "$gen" ]; then
 fi
 WALG_S3_PREFIX="${PITR_WALG_S3_PREFIX:?PITR_WALG_S3_PREFIX not set}/$gen/$sysid"
 export WALG_S3_PREFIX
+# walg-archive.sh writes here and pitr-health.sh reports it until someone deletes it. On
+# the data volume, so it outlives the container, and beside PGDATA, so no backup holds it.
+PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived

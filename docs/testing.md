@@ -210,21 +210,28 @@ Where each floor is enforced:
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report
   are skipped.
 - **Web, in CI.** `ci-web.yml` runs the `web-coverage` job: one matrix entry per
-  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
-  `signal`), each running `pnpm -C <app> run test:coverage` and then
+  app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsadmin` (gaa-admin),
+  `gmsdash`, `mbia`, `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
-  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
-  pushes run only the apps whose files changed (shared packages and root files
-  select all, as in image selection); promotion PRs and pushes run all of them. A
-  skipped matrix leaves the gate green only when selection succeeded.
-- **gaa-admin is not in CI coverage.** Its full run takes about 40 minutes locally
-  and hit a 30 s test timeout under instrumentation, so its floor is enforced only
-  by `pnpm -C apps/web/gaa-admin run test:coverage` on a developer machine. Add it
-  to `coverageApps` only after a measured CI run fits the job timeout. If that
-  happens, shard it with `vitest run --coverage --shard=i/n --reporter=blob` and
-  merge in a final job with `vitest --mergeReports --coverage`; do not check a
-  floor per shard.
+  vitest run (#3267), except gaa-admin, which also runs in the sharded
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Which apps a
+  run measures is decided in `scripts/ci/select-images.mjs` (`narrowCoverage`
+  and the entry point's reuse of earlier results). A pull request into dev
+  measures the apps whose image its diff selects, and every app when a path is
+  one the web tests read (API sources, the contract, the generated client,
+  `docs/ports.md`) or is code that no web image owns. Every other run of the web
+  tests measures every app: the merge queue, a dev push the queue did not test,
+  and a promotion PR that cannot reuse dev's results. A run that selects no web
+  tests (a documentation-only diff, for example) measures none, and neither does
+  a run that reuses earlier results: a dev push the merge queue already tested,
+  or a promotion PR whose tree passed on dev. A skipped matrix leaves the gate
+  green only when selection succeeded.
+- **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
+  in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.
+  If it outgrows the job timeout, shard it with
+  `vitest run --coverage --shard=i/n --reporter=blob` and merge in a final job with
+  `vitest --mergeReports --coverage`; do not check a floor per shard.
 
 ## Endpoint ledger
 
@@ -311,8 +318,11 @@ suite was not needed.
   in the queue. `Run Tests` accepts that skip only for a `pull_request` event with
   selected targets and a successful `test-shard`; any other skip fails. Shared modules,
   `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
-  pull request too. Adding the `ci:full` label does not re-trigger CI: re-run the
-  workflow (or push) afterwards for the label to take effect.
+  pull request too. A selection holding more than 2,000 test functions
+  (`MAX_SELECTED_TESTS`) is too much for one job and also runs the whole suite,
+  in the eight shards. Adding the `ci:full` label does not re-trigger CI, and a
+  re-run does not see it either (it reuses the original event): push a commit
+  afterwards, for example a merge of `dev`.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
@@ -369,10 +379,8 @@ reason, because `coverage-baseline.json` is a high-risk path in `risk-tier.mjs`)
 Thresholds are only as honest as the measurement. The web figures on 2026-10-18
 were measured on the default coverage scope of each app (files the suite loads),
 except mbia and signal, which use `src/**` as configured. Keep the scope
-unchanged when raising a floor; changing it moves the number. gaa-admin's floor was
-not re-measured on 2026-10-18 because a full coverage run there took about 41
-minutes locally and hit a 30 s test timeout under instrumentation, so its floor
-stays at the committed value.
+unchanged when raising a floor; changing it moves the number. gaa-admin's floor
+(`src/**`) was measured on 2026-12-22: 80.02 lines, 75.15 branches.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
 Vitest and `node --test` suites but no coverage report); adding one is a separate change.
@@ -397,6 +405,25 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | Auth: `two-step.spec.ts` | no account in `E2E_ACCOUNTS` has a TOTP secret | the code step runs in the staging release gate (`STAGING_E2E_TOTP_SECRET`); the journeys stack has no two-step account | skips |
 | GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
 | API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
+
+**Skips and the release.** `scripts/ops/release-readiness.mjs` reads the
+`Staging journeys` log of the commit and says NOT READY when any journey skipped,
+whatever the reason, unless it is listed in
+`scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
+date that has not passed. A quarantine tag anywhere in
+`tests/staging` or `tests/kit` is NOT READY (`quarantine > <file>`) and cannot
+be accepted, because the excluded journeys cannot be named. Only runs that leave
+quarantined tests out list them (CI and the local target): a hand run against
+staging runs them. A log whose listed skips do not match the
+reporter's `journey counts` line is NOT READY, as is a run made before the
+reporter printed that line. A deleted spec is not a skip: nothing here reports
+it, so removing a journey is for review to catch. The list is read at the judged
+commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
+most 120 days ahead. It names every skipped journey, and the job summary
+labels each missing-account skip as accepted or not. Adding or extending an entry
+is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
+journeys, which skip when their sign-in secrets are not set, and the Printix
+rehearsal, which is run by hand.
 
 ## Current gaps and follow-up
 

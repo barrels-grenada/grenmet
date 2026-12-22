@@ -1,3 +1,9 @@
+import {
+  DASHBOARD_HEADING,
+  ERROR_BOUNDARY,
+  ORGANISATIONS_HEADING,
+  RAW_GUIDANCE_NOTE,
+} from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
@@ -12,11 +18,6 @@ import {
  * GMS Pro home and sees their organisations. Nothing is requested or
  * changed.
  */
-
-const DASHBOARD_HEADING = /^gms pro$/iu;
-const ORGANISATIONS_HEADING = /^your organisations$/iu;
-const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
-const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("GMS Pro home", {
   // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.

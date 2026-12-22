@@ -80,11 +80,16 @@ def test_publish_enqueues_email_and_push_jobs() -> None:
     assert "publish.push" in PUBLISH_JOB_KINDS
 
 
-def test_mqtt_and_wis2_are_neither_queued_nor_handled() -> None:
-    """No "skipped" rows for channels that are not configured: they are not queued."""
+def test_mqtt_and_wis2_are_not_in_the_always_queued_kinds() -> None:
+    """No "skipped" rows for channels that are not configured: they are not queued.
+
+    WIS2 has a handler, but it is queued only while its settings are set (see
+    ``tests/cap/test_wis2_queue.py``).
+    """
     for kind in ("publish.mqtt", "publish.wis2box"):
         assert kind not in PUBLISH_JOB_KINDS
-        assert kind not in KIND_HANDLERS
+    assert "publish.mqtt" not in KIND_HANDLERS
+    assert "publish.wis2box" in KIND_HANDLERS
 
 
 def test_unconfigured_channels_are_reported_as_not_configured() -> None:

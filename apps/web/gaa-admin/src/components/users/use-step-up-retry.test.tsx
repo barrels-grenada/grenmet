@@ -1,3 +1,4 @@
+import { configureApiClient } from "@barrelsgd/api-client";
 import {
   cleanup,
   fireEvent,
@@ -5,18 +6,40 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { toast } from "sonner";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
+import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
+vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-function Host() {
+function Host({
+  cancelled,
+  onCancel,
+  retry = () => undefined,
+}: {
+  cancelled?: string;
+  onCancel?: () => void;
+  retry?: () => void;
+}) {
   const { ask, prompt } = useStepUpRetry();
   return (
     <>
-      <button onClick={() => ask(() => undefined)} type="button">
+      <button onClick={() => ask(retry, { cancelled, onCancel })} type="button">
         Save
       </button>
       {prompt}
@@ -24,7 +47,18 @@ function Host() {
   );
 }
 
-afterEach(cleanup);
+const server = setupServer();
+beforeAll(() => {
+  configureApiClient({ baseURL: "http://localhost" });
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterAll(() => server.close());
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  refresh.mockClear();
+  vi.mocked(toast.info).mockClear();
+});
 
 describe("useStepUpRetry prompt", () => {
   it("asks the passkey for the access action, never the pay one", async () => {
@@ -38,5 +72,71 @@ describe("useStepUpRetry prompt", () => {
       expect(startPasskeyStepUpAction).toHaveBeenCalledWith("other_admin")
     );
     expect(startPasskeyStepUpAction).not.toHaveBeenCalledWith("view_pay");
+  });
+
+  it("closes on cancel, says so, and never runs the change", () => {
+    const retry = vi.fn();
+    const onCancel = vi.fn();
+    render(<Host onCancel={onCancel} retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      STEP_UP_CANCELLED_MESSAGE
+    );
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "cancelled",
+      () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: "Cancel this change" })
+        ),
+    ],
+    ["closed with its screen", () => cleanup()],
+  ])(
+    "never runs a change %s while its code is still being checked",
+    async (_how, end) => {
+      const retry = vi.fn();
+      const checking = vi.fn();
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.post(
+          "http://localhost/api/v1/auth/sessions/me/step-up",
+          async () => {
+            checking();
+            await held;
+            return HttpResponse.json({
+              step_up_verified_at: "2026-12-21T10:00:00Z",
+            });
+          }
+        )
+      );
+      render(<Host retry={retry} />);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(checking).toHaveBeenCalledOnce());
+      end();
+      answer();
+      // The form refreshes the page after a good code, so by then the answer is in.
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+      expect(retry).not.toHaveBeenCalled();
+    }
+  );
+
+  it("says what the screen asked it to when a cancel means more there", () => {
+    render(<Host cancelled="The account exists." />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith("The account exists.");
   });
 });

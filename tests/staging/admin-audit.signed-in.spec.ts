@@ -1,12 +1,7 @@
-import {
-  ADMIN_ERROR_BOUNDARY,
-  openAdminConsole,
-  requireAdminTestAccount,
-} from "./admin";
+import { openAdminConsole, requireAdminTestAccount } from "./admin";
+import { AUDIT_HEADING, ERROR_BOUNDARY } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
-
-const AUDIT_HEADING = /^audit log$/iu;
 
 /**
  * Read-only journey (#2902): an admin opens the audit log of the admin
@@ -30,7 +25,7 @@ test.describe("Admin console, audit", {
       page.getByRole("heading", { level: 1, name: AUDIT_HEADING })
     ).toBeVisible();
     await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(ADMIN_ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);
   });
 });

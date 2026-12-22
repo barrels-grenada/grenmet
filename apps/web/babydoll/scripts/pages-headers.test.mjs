@@ -8,23 +8,14 @@ const base = readFileSync(
   "utf8"
 );
 
-test("the headers stay report-only and gain the report address with a DSN", () => {
+test("the headers stay report-only with no report address (#2348)", () => {
   assert.ok(
     !base.split("\n").some((l) => l.startsWith("  Content-Security-Policy:"))
   );
-  const text = withCspReporting(base, {
-    dsn: "https://examplekey@sentry.example.test/42",
-    environment: "production",
-  });
+  const text = withCspReporting(base);
   const policy = text
     .split("\n")
     .find((l) => l.startsWith("  Content-Security-Policy-Report-Only:"));
-  assert.ok(
-    policy?.includes(
-      "; report-uri https://sentry.example.test/api/42/security/"
-    )
-  );
-  assert.ok(policy?.endsWith("; report-to csp-endpoint"));
-  assert.ok(text.includes('\n  Reporting-Endpoints: csp-endpoint="'));
-  assert.equal(withCspReporting(base, {}), base);
+  assert.ok(policy);
+  assert.equal(text, base);
 });

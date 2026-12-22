@@ -2,17 +2,20 @@ name: Dependency review
 
 # Blocks a pull request into dev that adds or upgrades a dependency to a
 # version with a known high or critical vulnerability. Reads the dependency
-# diff from the GitHub API only; never runs repository code. Also denies a newly
+# diff from the GitHub API only; never runs repository code. Also runs in the
+# merge queue, so the check can be required on dev. Also denies a newly
 # added dependency under a strong-copyleft licence (docs/legal/third-party-notices.md).
 
 on:
   pull_request:
     branches: [dev]
+  merge_group:
+    types: [checks_requested]
 
 permissions: {}
 
 concurrency:
-  group: dependency-review-${{ github.event.pull_request.number }}
+  group: dependency-review-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

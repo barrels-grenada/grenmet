@@ -1,8 +1,6 @@
-import { ISSUE_TIMES, LAND_FORECAST_KINDS } from "@barrelsgd/gms/products";
+import { FORECAST_ISSUE_TIMES } from "@barrelsgd/gms/products";
 
-/** Forecast issue times in Grenada (AST, UTC−4 all year), from the shared list. */
-export const FORECAST_ISSUE_TIMES: readonly string[] =
-  LAND_FORECAST_KINDS.flatMap((kind) => ISSUE_TIMES[kind] ?? []).sort();
+/** Grenada is AST, UTC−4 all year. */
 const AST_OFFSET_HOURS = 4;
 
 /** "07:00, 12:00 or 18:00", for editor help and comments. */

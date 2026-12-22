@@ -1,3 +1,4 @@
+import { FORECAST_ISSUE_TIMES } from "@barrelsgd/gms/products";
 import { PageHeader } from "@/components/page-header";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
@@ -7,6 +8,12 @@ import { UnavailableNotice } from "@/components/pages/unavailable-notice";
 import { weatherFromForecast } from "@/lib/forecast-selection";
 import { fetchPublicForecast } from "@/lib/products";
 import { forecastRows, hasIssuedForecast } from "@/lib/weather-pages";
+
+/** "07:00, 12:00 and 18:00", from the shared issue times. */
+const ISSUE_TIMES_TEXT = FORECAST_ISSUE_TIMES.join(", ").replace(
+  /, (?=[^,]*$)/u,
+  " and "
+);
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -57,7 +64,7 @@ export default async function FiveDayPage() {
       <PageSection heading="Issue schedule">
         <Prose
           paragraphs={[
-            "Forecasts are issued three times a day, at 07:00, 12:00 and 18:00 Grenada time (AST), and amended whenever conditions change materially. The evening forecast covers tonight and the next four days.",
+            `Forecasts are issued three times a day, at ${ISSUE_TIMES_TEXT} Grenada time (AST), and amended whenever conditions change materially. The evening forecast covers tonight and the next four days.`,
           ]}
         />
       </PageSection>

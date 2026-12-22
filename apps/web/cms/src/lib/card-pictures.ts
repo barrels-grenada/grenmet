@@ -1,0 +1,115 @@
+import type { CardPictureKind } from "@barrelsgd/gms/card-pictures";
+import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
+import type { Payload, PayloadRequest } from "payload";
+import { PUBLISHED } from "./publication-status";
+import { isOnSite } from "./publication-window";
+
+type Doc = Record<string, unknown>;
+
+const text = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
+
+interface Siblings {
+  image?: unknown;
+  showFrom?: unknown;
+}
+
+/** A picture needs to be an image with a text description (its Alt text). */
+export async function checkPicture(
+  value: unknown,
+  { req }: { req: PayloadRequest }
+): Promise<true | string> {
+  if (!value) return true;
+  const id = typeof value === "object" ? (value as { id?: unknown }).id : value;
+  if (typeof id !== "number" && typeof id !== "string")
+    return "Choose a picture from the media library.";
+  const media = (await req.payload.findByID({
+    collection: "media",
+    id,
+    depth: 0,
+    disableErrors: true,
+    req,
+  })) as unknown as Doc | null;
+  if (!media) return "That picture is no longer in the media library.";
+  if (!text(media.mimeType).startsWith("image/"))
+    return "Choose an image, not a document or a video.";
+  return text(media.alt)
+    ? true
+    : "Give this picture Alt text in the media library first.";
+}
+
+export function checkPictureCredit(
+  value: unknown,
+  { siblingData }: { siblingData: unknown }
+): true | string {
+  const { image } = (siblingData ?? {}) as Siblings;
+  return image && !text(value) ? "Add the credit for this picture." : true;
+}
+
+const time = (value: unknown) =>
+  typeof value === "string" || value instanceof Date
+    ? new Date(value).getTime()
+    : Number.NaN;
+
+export function checkShowUntil(
+  value: unknown,
+  { siblingData }: { siblingData: unknown }
+): true | string {
+  const { showFrom } = (siblingData ?? {}) as Siblings;
+  return time(value) <= time(showFrom)
+    ? "Show until must be after Show from."
+    : true;
+}
+
+export interface PublicCardPicture {
+  alt: string;
+  credit: string;
+  src: string;
+}
+export type PublicCardPictures = Partial<
+  Record<CardPictureKind, PublicCardPicture>
+>;
+
+/** The pictures showing at `now`, complete ones only; no staff fields. */
+export function toCardPictures(
+  global: Doc,
+  now: Date = new Date()
+): PublicCardPictures {
+  const pictures: PublicCardPictures = {};
+  for (const { key } of CARD_PICTURE_KINDS) {
+    const entry = (global[key] ?? {}) as Doc;
+    const media = (entry.image ?? {}) as Doc;
+    const picture = {
+      alt: text(media.alt),
+      credit: text(entry.credit),
+      src: text(media.url),
+    };
+    const showing = isOnSite(
+      {
+        status: PUBLISHED,
+        publishAt: entry.showFrom,
+        unpublishAt: entry.showUntil,
+      },
+      now
+    );
+    if (showing && picture.alt && picture.credit && picture.src)
+      pictures[key] = picture;
+  }
+  return pictures;
+}
+
+/**
+ * Read with access overridden because the global itself is staff-only (it holds
+ * pictures that are not showing yet); `toCardPictures` is the public shape.
+ */
+export async function findCardPictures(
+  payload: Payload,
+  now: Date = new Date()
+): Promise<PublicCardPictures> {
+  const global = await payload.findGlobal({
+    slug: "card-pictures",
+    depth: 1,
+    overrideAccess: true,
+  });
+  return toCardPictures(global as unknown as Doc, now);
+}

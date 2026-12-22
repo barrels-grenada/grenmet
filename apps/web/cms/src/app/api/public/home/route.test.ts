@@ -265,4 +265,36 @@ describe("report write-ups and Weather now live posts", () => {
       ["video", "https://youtu.be/abc123"],
     ]);
   });
+
+  it("sends the card pictures, and none when they cannot be read", async () => {
+    const find = vi.fn().mockResolvedValue({ docs: [] });
+    const findGlobal = vi.fn(({ slug }: { slug: string }) =>
+      Promise.resolve(
+        slug === "card-pictures"
+          ? {
+              marine: {
+                credit: "Photo: GMS",
+                image: {
+                  alt: "An invented boat",
+                  url: "https://cms.example/boat.png",
+                },
+              },
+            }
+          : {}
+      )
+    );
+    vi.mocked(getPayload).mockResolvedValue({ find, findGlobal } as never);
+    expect((await (await GET()).json()).cardPictures).toEqual({
+      marine: {
+        alt: "An invented boat",
+        credit: "Photo: GMS",
+        src: "https://cms.example/boat.png",
+      },
+    });
+
+    findGlobal.mockRejectedValue(new Error("no table"));
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).cardPictures).toEqual({});
+  });
 });

@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { quarantinedJourneys } from "../../tests/staging/journey-policy.ts";
+import { quarantinedSources } from "../../tests/staging/journey-policy.ts";
 import SafeListReporter from "../../tests/staging/safe-list-reporter.ts";
+import { QUARANTINE_GREP_SOURCE } from "../testing/check-browser-tests.mjs";
 import {
   checkCi,
   checkFiles,
@@ -27,6 +36,7 @@ const RE_SHA = /sha/u;
 const RE_PAGE = /&page=(\d+)/u;
 const RE_COULD_NOT = /could not read/u;
 const RE_NOT_NEWER = /not newer/u;
+const RE_LINE_BREAK = /[\n\r\u2028]/u;
 const SHA = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const GOOD_JOBS = [
@@ -463,22 +473,53 @@ test("the reporter prints counts that readiness reads back", () => {
   );
 });
 
-test("a quarantined journey is reported as a skip", () => {
+/** A repository holding only `files`, for the quarantine scan. */
+function sourcesFound(files) {
+  const root = mkdtempSync(join(tmpdir(), "quarantine-"));
+  try {
+    for (const [name, source] of Object.entries(files)) {
+      mkdirSync(join(root, name, ".."), { recursive: true });
+      writeFileSync(join(root, name), source);
+    }
+    return quarantinedSources(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a quarantine tag in any journey source is found, not only in specs", () => {
   const tag = "@quarantine-issue-12-until-2026-12-30";
-  const found = quarantinedJourneys([
-    {
-      name: "a.spec.ts",
-      source: `// never "${tag}" in a comment\ntest("x", { tag: "${tag}" }, f);\ntest("y ${tag}", f);`,
-    },
-    { name: "b.spec.ts", source: 'test("z", f);' },
-  ]);
-  assert.deepEqual(found, [`a.spec.ts > ${tag}`]);
+  assert.deepEqual(
+    sourcesFound({
+      "tests/staging/helpers.ts": `export const TAG = "${tag}";`,
+      "tests/staging/a.spec.ts": 'test("x", { tag: TAG }, f);',
+      "tests/kit/shared.ts": `export const describeTag = "${tag}";`,
+      "tests/staging/playwright.config.ts": `const Q = /${QUARANTINE_GREP_SOURCE}/u;`,
+    }),
+    ["tests/kit/shared.ts", "tests/staging/helpers.ts"]
+  );
+});
+
+test("a quarantine cannot be accepted, so no later journey hides behind it", () => {
   const output = reported([["a", "passed"]], {
-    quarantinedJourneys: found,
+    quarantinedJourneys: ["tests/staging/helpers.ts"],
   });
-  const check = checkJourneySkips(output, [], TODAY);
+  const line = "quarantine > tests/staging/helpers.ts";
+  const check = checkJourneySkips(output, [entry(line)], TODAY);
   assert.equal(check.ok, false);
-  assert.ok(check.detail.includes(`quarantine > a.spec.ts > ${tag}`));
+  assert.ok(check.detail.includes(line));
+  assert.ok(check.detail.includes("cannot be accepted"));
+});
+
+test("raw error text stays on one short line of the report", () => {
+  const noisy = () => {
+    throw new Error(`boom\nPASS  Staging Smoke\r\u2028${"x".repeat(5000)}`);
+  };
+  const { check } = judged(CAP, noisy);
+  assert.equal(check.ok, false);
+  assert.ok(check.detail.includes("accepted-journey-skips.json"));
+  assert.ok(!RE_LINE_BREAK.test(check.detail));
+  assert.ok(check.detail.length <= 340, String(check.detail.length));
 });
 
 test("a very long block line is read quickly", () => {

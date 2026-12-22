@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { accountPool } from "../kit/accounts";
 import {
   isStagingDomain,
-  quarantinedJourneys,
+  quarantinedSources,
   SIGNED_IN_ARTIFACTS,
   signedInSpecMatchers,
 } from "./journey-policy";
@@ -128,7 +128,7 @@ const signedInSpecs = signedInSpecMatchers(specs);
 // Reported as skipped wherever grepInvert leaves the quarantine out.
 const quarantined =
   (process.env.CI || localTarget) && !productionOnly
-    ? quarantinedJourneys(specs)
+    ? quarantinedSources(process.cwd())
     : [];
 
 const PUBLIC_AND_SITES_SPEC = /(?:public|sites)\.spec\.ts/u;

@@ -29,6 +29,8 @@ const ACCEPTED_SKIPS = "scripts/ops/accepted-journey-skips.json";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const MAX_REVIEW_DAYS = 120;
 const DAY_MS = 86_400_000;
+const MAX_ERROR = 300;
+const BLANKS = /[\s\p{Cc}]+/gu;
 // A log line: optional "job<TAB>step<TAB>" (gh run view) and timestamp.
 const LOG_PREFIX =
   /^(?:[^\t]*\t[^\t]*\t)?\uFEFF?(?:\d{4}-\d{2}-\d{2}T[\d:.]+Z )?/u;
@@ -234,6 +236,12 @@ function validAccepted(list) {
 
 function judgeSkip(skip, accepted, today) {
   const cause = skip.missingAccount ? "missing account" : "skipped";
+  // A quarantine names a file, not its journeys, so no entry can cover it.
+  if (skip.journey.startsWith("quarantine > "))
+    return {
+      ok: false,
+      line: `- ${skip.journey} (NOT ACCEPTED: a quarantine cannot be accepted; fix or delete the test)`,
+    };
   const entry = accepted.find((item) => item.journey === skip.journey);
   let verdict = "NOT ACCEPTED";
   let ok = false;
@@ -294,6 +302,11 @@ function acceptedAt(api, repo, sha) {
   }
 }
 
+// Raw error text must not add lines to the report.
+function oneLine(text) {
+  return String(text).replace(BLANKS, " ").slice(0, MAX_ERROR);
+}
+
 // Any failure to read the run, its log or the list is NOT READY, never a pass.
 function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
   try {
@@ -308,7 +321,7 @@ function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
     return result(
       JOURNEYS_CHECK,
       false,
-      `could not read the skipped journeys: ${error?.message}`
+      `could not read the skipped journeys: ${oneLine(error?.message)}`
     );
   }
 }

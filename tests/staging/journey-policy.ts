@@ -11,6 +11,9 @@
  * spec's own source, so a new signed-in spec cannot forget it.
  */
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 /** Any destructured sign-in account, or a helper that signs in. */
 const SIGNED_IN_USE =
   /\{[^}]*\b(?:account|adminAccount)\b[^}]*\}|\b(?:signInWithPassword|openAdminConsole|openPasswordSignIn)\(|STAGING_[A-Z_]*(?:PASSWORD|TOTP)/u;
@@ -231,27 +234,28 @@ function unsafeThrowMessages(source: string): string[] {
   return found;
 }
 
-const QUARANTINE_TAG =
-  /(?<=["'`\s])@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=["'`\s])/gu;
-const COMMENT_LINE = /^\s*(?:\/\/|\/?\*)/u;
+// The config's own grepInvert pattern, the one mention that tags nothing.
+const QUARANTINE_PATTERN = String.raw`@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}`;
+const SOURCE_FILE = /\.(?:ts|mts|js|mjs)$/u;
+const JOURNEY_DIRS = ["tests/kit", "tests/staging"];
 
 /**
- * The quarantine tags in the specs, as `<file> > <tag>`. The config leaves
- * quarantined tests out of the run, so no reporter ever sees them; this is how
- * they are still reported as skipped.
+ * The journey sources under `root` that mention a quarantine tag. grepInvert
+ * leaves quarantined tests out before any reporter sees them, and a tag can sit
+ * in a helper or on a describe, so which journeys went cannot be named. Any
+ * mention therefore counts, and readiness never accepts it.
  */
-export function quarantinedJourneys(
-  specs: readonly { name: string; source: string }[]
-): string[] {
-  const found = new Set<string>();
-  for (const spec of specs) {
-    for (const line of spec.source.split("\n")) {
-      if (!COMMENT_LINE.test(line)) {
-        for (const [tag] of line.matchAll(QUARANTINE_TAG)) {
-          found.add(`${spec.name} > ${tag}`);
-        }
-      }
-    }
-  }
-  return [...found];
+export function quarantinedSources(root: string): string[] {
+  return JOURNEY_DIRS.filter((dir) => existsSync(join(root, dir))).flatMap(
+    (dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
+        .filter((name) => SOURCE_FILE.test(name))
+        .filter((name) =>
+          readFileSync(join(root, dir, name), "utf8")
+            .replaceAll(QUARANTINE_PATTERN, "")
+            .includes("@quarantine")
+        )
+        .map((name) => `${dir}/${name}`)
+        .sort()
+  );
 }

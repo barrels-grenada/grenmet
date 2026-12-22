@@ -13,7 +13,7 @@ This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker 
 runs on its own dedicated Digital Ocean droplet.
 The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch and, since 18 Dec 2026, a `staging` project each for the homepage, Commit and Elections (note below the domain table); Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
 
-Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
+Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings`, `account`, `hr` and `ops` as Workers (staging when the `staging` branch moves; production as jobs of the release's one `Production Pipeline` run, so one `production` approval covers the droplet and every Worker, or by manual run on a release tag, which asks for its own approval). `gaa-admin` and `admin` have the same kind of workflow. Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
 Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
 
@@ -47,7 +47,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
   `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
-  that tree. `latest` and the release tag move after the production deploy.
+  that tree. The same run deploys the Cloudflare Workers, behind the same single
+  `production` approval ([runbook section 4](operations/release-runbook.md#4-publish-the-release-deploys-prod)). `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list
   (`DEPLOY_IMAGE_DIGESTS`).
 - Promotion checks, before any retag: the required checks passed by the same

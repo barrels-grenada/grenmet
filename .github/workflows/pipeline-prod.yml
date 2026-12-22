@@ -7,6 +7,9 @@ name: Production Pipeline
 # (verified again here) and on the staging → main pull request. Release events
 # execute the workflow file from the TAGGED commit.
 #
+# The same run deploys the Cloudflare Workers, so a release waits for one
+# `production` approval (#1634, release runbook section 4).
+#
 # Re-deploying an EXISTING release (rollback or retry) does not need this
 # pipeline: use the "Deploy" workflow's manual dispatch with environment=production
 # and the release tag instead (docs/operations/release-runbook.md).
@@ -78,6 +81,86 @@ jobs:
     permissions:
       contents: read
       packages: read
+
+  # The Cloudflare Workers of the release (ADR-0073), as jobs of this run so that
+  # one `production` approval covers the droplet and every Worker (#1634). A job
+  # that starts waiting after an approval can be asked for again, so these need
+  # exactly what `deploy` needs and never `deploy` or each other: all of them
+  # start waiting together. Nothing needs them, so a failed Worker stops no other
+  # deploy, the rollback or the image tags. `secrets: inherit` as `deploy` does:
+  # an environment secret still reaches only the job that names the environment,
+  # after the approval.
+  worker-account:
+    name: Worker account
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-account-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-admin:
+    name: Worker admin
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-admin-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-bookings:
+    name: Worker bookings
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-bookings-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-events:
+    name: Worker events
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-events-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gaa-admin:
+    name: Worker gaa-admin
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gaa-admin-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gms:
+    name: Worker gms
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gms-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gmsdash:
+    name: Worker gmsdash
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gmsdash-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-hr:
+    name: Worker hr
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-hr-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-ops:
+    name: Worker ops
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-ops-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
 
   # `latest` and the release tag move only after production accepted the release.
   publish-tags:

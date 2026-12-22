@@ -68,7 +68,8 @@ take a while; the production deploy then waits for your click.
    items in "Release notes checklist", then press **Publish release** on the
    Releases page **[phone]** (`release-runbook.md`, section 4).
 4. Approve the deployment: open the `Production Pipeline` run, **Review
-   deployments**, tick `production`, **Approve and deploy** **[phone]**
+   deployments**, tick `production`, **Approve and deploy** **[phone]**. This one
+   approval covers the droplet and every Cloudflare Worker
    (`release-runbook.md`, section 4).
 5. If the deploy fails, read the red phase name in the run summary
    (`deployment.md`, "Reading a failed deploy"). A failure in the `smoke` phase

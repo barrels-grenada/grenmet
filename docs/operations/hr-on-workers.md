@@ -25,7 +25,7 @@ Sentry on workerd, known risks). This page lists what differs.
   files, which Workers Static Assets serve before the Worker runs.
   `src/static-headers.test.ts` keeps them equal to `baselineSecurityHeaders()`.
 
-- `.github/workflows/deploy-hr-workers.yml` (#2273): builds and deploys on a `staging` push and a published release, as `deploy-gmsdash-workers.yml` does. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment (optional variable `SENTRY_DSN_HR`) and never attaches a domain.
+- `.github/workflows/deploy-hr-workers.yml` (#2273): builds and deploys on a `staging` push and, called by the `Production Pipeline`, on a published release, as `deploy-gmsdash-workers.yml` does. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment (optional variable `SENTRY_DSN_HR`) and never attaches a domain.
 - Edge: `hr` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`); the staging host has an Access application in `infra/cloudflare/tofu/staging`.
 
 Not in this slice: the release-scope entry, a Compose service and a Traefik route (HR has no Docker service).
@@ -150,10 +150,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut `v1.28.1` (or the next tag), approve the `production` environment for the
-   Docker deploy and for `deploy-hr-workers.yml` and `deploy-ops-workers.yml`, and wait for
-   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: both
-   Worker runs green; `hr-web` and `ops-web` appear in
+3. **Release.** Cut `v1.28.1` (or the next tag), approve `production` once on the `Production Pipeline`
+   run (the Docker deploy and every Worker), and wait for
+   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
+   `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/hr`;
    `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's

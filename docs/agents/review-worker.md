@@ -63,7 +63,7 @@ The worker now takes no lock when nothing could change the outcome:
   completed is kept in the advisory cache as soon as it finishes, so a later
   failure in the same run (for example the security review) does not repeat it.
 - **Diff too large (advisory mode).** When the diff is over the review size
-  limit, `codex-review.mjs` exits with status 219, separate from other
+  limit, `codex-review.mjs` exits with status 4, separate from other
   failures. The worker logs `skipped` with the reason "The diff is too large for
   the advisory review.", counts no error, posts no comment and goes on to the
   next PR. The head is settled, so later runs take no claim until the head,

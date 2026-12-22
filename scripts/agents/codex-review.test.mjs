@@ -1093,3 +1093,11 @@ test("an oversize diff gives its own exit status; a failing git diff keeps statu
     (error) => !error.diffTooLarge
   );
 });
+
+test("a reviewer process that exits with the oversize status is reported as a plain failure", () => {
+  const stub = fakeSpawn({ codexStatus: DIFF_TOO_LARGE_STATUS });
+  const result = runQuiet([], { collect: gather(), spawn: stub.spawn });
+  assert.equal(result.code, 1);
+  assert.notEqual(result.code, DIFF_TOO_LARGE_STATUS);
+  assert.ok(DIFF_TOO_LARGE_STATUS < 200 || DIFF_TOO_LARGE_STATUS > 245);
+});

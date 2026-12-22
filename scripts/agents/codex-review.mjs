@@ -129,8 +129,10 @@ const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
 // systemd exit status for a CAPABILITIES step failure.
 const CAPABILITY_UNSUPPORTED_STATUS = 218;
 // Exit status when the diff is over the size limit: the review cannot run, and
-// repeating it cannot help, so callers tell it apart from other failures.
-export const DIFF_TOO_LARGE_STATUS = 219;
+// repeating it cannot help, so callers tell it apart from other failures. It
+// must stay outside the statuses systemd (200 to 245) and the reviewer process
+// can produce; the pass-through of the reviewer's status below guards it.
+export const DIFF_TOO_LARGE_STATUS = 4;
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -922,6 +924,15 @@ function sandboxCapabilities(spawn) {
   }
 }
 
+/** The reviewer process's own status, never the oversize status. */
+function reviewerExitStatus(status) {
+  return status === null ||
+    status === undefined ||
+    status === DIFF_TOO_LARGE_STATUS
+    ? 1
+    : status;
+}
+
 function reportCodexFailure(codex) {
   const diagnostics = [
     codex.status === CAPABILITY_UNSUPPORTED_STATUS && !codex.error
@@ -1031,7 +1042,7 @@ function runReview({
     pin = undefined;
     if (codex.status !== 0) {
       reportCodexFailure(codex);
-      return codex.status ?? 1;
+      return reviewerExitStatus(codex.status);
     }
     if (!existsSync(outFile)) {
       console.error("codex exited 0 but wrote no findings.");

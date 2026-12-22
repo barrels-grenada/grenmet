@@ -164,7 +164,7 @@ async def test_a_report_keyed_just_before_the_hour_is_saved(
     assert response.status_code == 201, response.text
 
 
-@pytest.mark.parametrize("year", ["2062", "1926", "0001"])
+@pytest.mark.parametrize("year", ["2062", "1990", "1926", "0001"])
 async def test_the_check_before_saving_says_the_same(
     send_client: Client, year: str
 ) -> None:
@@ -317,3 +317,4 @@ def test_the_sheet_preview_blocks_a_row_with_an_impossible_year(
     assert report.status == status
     codes = [issue.code for issue in report.errors]
     assert codes == ([CODE] if status == "blocked" else [])
+    assert all("Check the year" in issue.message for issue in report.errors)

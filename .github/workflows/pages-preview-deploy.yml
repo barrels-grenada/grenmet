@@ -187,7 +187,8 @@ jobs:
           turbo-cache: "false"
 
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: bash scripts/ci/install-chromium.sh
 
       - name: Wait for each preview to answer
         run: |

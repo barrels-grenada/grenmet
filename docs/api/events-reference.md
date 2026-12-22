@@ -29,6 +29,7 @@ current in the PR that changes the behaviour.
 - Status lifecycles: `transitions.py` (`move_listing`, `move_order`, `move_ticket`, `move_connection`); compare a stored string with an enum member by converting it first. `schemas.ListingStatusName` must match the enums (`tests/events/test_transitions.py`).
 - Business rules live in `service/` split by area and re-exported from `service/__init__.py`; imports point one way: `common` ← `people` ← `discover` ← `organiser_admin`, `messaging` ← `people`, `network` ← `discover`/`messaging`/`people`. Do not add an import that closes a cycle.
 - Safety rules (`people.py`, `messaging.py`) hold for every client: DMs only between accepted connections or shared active group members (`can_message`, re-checked on send); blocks hide both people and drop any connection; `visibility='connections'` profiles expose only name/headline; join requests to `approval` groups stay `pending`.
+- **Names and page addresses (`member_names.py`):** every name or address shown for a member goes through `shown_members`, never straight from `member_profiles`. A name saved from the account follows the shared rule (`src/auth/shown_names.py`) and the account's name today; with none to show, members see `Member` and organiser screens get null. A profile with no name gets a neutral address (`member-` and the first 12 characters of the user id), also for older profiles, whose saved address keeps working. Nobody can choose another member's neutral address. Nothing stored is rewritten.
 
 ### Listings, catalogue and direction
 

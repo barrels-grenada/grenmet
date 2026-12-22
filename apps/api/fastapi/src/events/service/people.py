@@ -1,6 +1,5 @@
 """Profiles, blocks, connections and the direct-message permission check."""
 
-import re
 import secrets
 import uuid
 from collections.abc import Sequence
@@ -11,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.utils.datetime import utc_now
 
-from .. import schemas
+from .. import member_names, schemas
 from ..exceptions import EventsConflict, EventsNotFound
 from ..models import (
     Block,
@@ -24,13 +23,10 @@ from ..transitions import ConnectionStatus, GroupMemberStatus
 # --- Profiles and people ----------------------------------------------------------
 
 
-_HANDLE_STRIP = re.compile(r"[^a-z0-9]+")
-
-
 async def _unique_handle(db: AsyncSession, seed: str) -> str:
-    base = _HANDLE_STRIP.sub("-", seed.lower()).strip("-")[:20] or "member"
-    if len(base) < 2:
-        base = f"{base}-member"
+    base = member_names.handle_base(seed)
+    if member_names.is_neutral_handle(base):  # belongs to whoever has that user id
+        base = "member"
     candidate = base
     for _ in range(6):
         if (
@@ -48,11 +44,13 @@ async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
     profile = await db.get(MemberProfile, user.id)
     if profile is not None:
         return profile
-    display = user.full_name.strip() or user.email.split("@", 1)[0]
+    seed, name = member_names.new_names(user)
     profile = MemberProfile(
         user_id=user.id,
-        handle=await _unique_handle(db, user.first_name or display),
-        display_name=display[:80],
+        handle=await _unique_handle(db, seed)
+        if seed
+        else member_names.neutral_handle(user.id),
+        display_name=name,
         interests=[],
         intents=[],
     )
@@ -62,9 +60,14 @@ async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
 
 
 async def _profile_by_handle(db: AsyncSession, handle: str) -> MemberProfile:
+    """Finds a member by the address saved on the profile or by the neutral one."""
     profile = await db.scalar(
         select(MemberProfile).where(MemberProfile.handle == handle)
     )
+    if profile is None:
+        neutral = member_names.has_neutral_handle(handle)
+        if neutral is not None:
+            profile = await db.scalar(select(MemberProfile).where(neutral).limit(1))
     if profile is None:
         raise EventsNotFound("Member not found")
     return profile
@@ -142,17 +145,8 @@ async def can_message(
 async def _chips(
     db: AsyncSession, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, schemas.PersonChip]:
-    if not ids:
-        return {}
-    rows = await db.execute(
-        select(
-            MemberProfile.user_id, MemberProfile.handle, MemberProfile.display_name
-        ).where(MemberProfile.user_id.in_(set(ids)))
-    )
-    return {
-        user_id: schemas.PersonChip(handle=handle, display_name=name)
-        for user_id, handle, name in rows.all()
-    }
+    shown = await member_names.shown_members(db, ids)
+    return {user_id: member.chip for user_id, member in shown.items()}
 
 
 async def update_profile(
@@ -160,13 +154,18 @@ async def update_profile(
 ) -> MemberProfile:
     profile = await get_or_create_profile(db, user)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    # A form sends back what it was shown; that is not a change.
+    chip = (await _chips(db, [user.id]))[user.id]
+    for field, value in (("handle", chip.handle), ("display_name", chip.display_name)):
+        if changes.get(field) == value:
+            del changes[field]
     if "handle" in changes and changes["handle"] != profile.handle:
         taken = await db.scalar(
             select(MemberProfile.user_id).where(
                 MemberProfile.handle == changes["handle"]
             )
         )
-        if taken is not None:
+        if taken is not None or member_names.is_neutral_handle(changes["handle"]):
             raise EventsConflict("That handle is taken")
     for key, value in changes.items():
         setattr(profile, key, value)
@@ -176,5 +175,8 @@ async def update_profile(
     return profile
 
 
-def my_profile(profile: MemberProfile) -> schemas.MyProfile:
-    return schemas.MyProfile.model_validate(profile, from_attributes=True)
+async def my_profile(db: AsyncSession, profile: MemberProfile) -> schemas.MyProfile:
+    """The member's own profile, with the name and address others see."""
+    chip = (await _chips(db, [profile.user_id]))[profile.user_id]
+    mine = schemas.MyProfile.model_validate(profile, from_attributes=True)
+    return mine.model_copy(update=chip.model_dump())

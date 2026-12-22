@@ -15,7 +15,6 @@ from ..exceptions import EventsForbidden, EventsNotFound
 from ..models import (
     Group,
     GroupMember,
-    MemberProfile,
     Message,
     Thread,
     ThreadParticipant,
@@ -45,15 +44,16 @@ async def _thread_title(
     if thread.kind == "group" and thread.group_id:
         group = await db.get(Group, thread.group_id)
         return (group.name if group else "Group chat"), (group.slug if group else None)
-    other = await db.scalar(
-        select(MemberProfile.display_name)
-        .join(ThreadParticipant, ThreadParticipant.user_id == MemberProfile.user_id)
-        .where(
-            ThreadParticipant.thread_id == thread.id,
-            ThreadParticipant.user_id != viewer_id,
+    others = (
+        await db.scalars(
+            select(ThreadParticipant.user_id).where(
+                ThreadParticipant.thread_id == thread.id,
+                ThreadParticipant.user_id != viewer_id,
+            )
         )
-    )
-    return other or "Conversation", None
+    ).all()
+    chip = next(iter((await _chips(db, others)).values()), None)
+    return chip.display_name if chip else "Conversation", None
 
 
 async def list_threads(db: AsyncSession, user: User) -> list[schemas.ThreadSummary]:
@@ -184,15 +184,13 @@ async def send_message(
     thread = await _participant_thread(db, user, thread_id)
     if not await _can_send(db, thread, user):
         raise EventsForbidden("You can't message in this conversation")
-    profile = await get_or_create_profile(db, user)
+    await get_or_create_profile(db, user)
     message = Message(thread_id=thread.id, author_id=user.id, body=body.body.strip())
     db.add(message)
     await db.commit()
     return schemas.MessagePublic(
         id=message.id,
-        author=schemas.PersonChip(
-            handle=profile.handle, display_name=profile.display_name
-        ),
+        author=(await _chips(db, [user.id]))[user.id],
         body=message.body,
         sent_at=message.sent_at,
         mine=True,

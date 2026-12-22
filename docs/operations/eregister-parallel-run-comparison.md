@@ -22,9 +22,12 @@ line: hour, element, both values and the reason.
 1. The GMS lead opens the month's workbook at the hourly sheet, once the 19:00 hour in Grenada
    is in it, and uses File, Save a Copy, "CSV UTF-8 (Comma delimited)". Save a **copy**: "Save
    As" turns the open workbook itself into a CSV. This should take about two minutes a day (an
-   estimate, not timed yet). A copy of the whole workbook is fine too; the platform runtime
-   then saves the CSV. Keep it outside the repository (for example `/home/<you>/private/78958/`); never keep station
-   sheets or exports inside the repo, and never commit a real sheet.
+   estimate, not timed yet). The CSV is better than a copy of the whole workbook, because it holds only
+   the hourly sheet. If it is the workbook, the platform runtime saves the CSV and deletes its copy of
+   the workbook at once. Keep the CSV outside the repository (for example
+   `/home/<you>/private/78958/`); never keep station sheets or exports inside the repo, and never commit
+   a real sheet. The copies of the sheets and exports are deleted once the run is decided; GMS keeps
+   the originals.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
@@ -96,4 +99,6 @@ cloud types, the four cloud layers and the 909 group. The sheet has no rainfall,
 station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference
-is training; one that points to an eRegister fault blocks the go decision (section 4.2).
+is training; one that points to an eRegister fault blocks the go decision (section 4.2). If the
+paper register shows that the report which went out was wrong, whoever sent it sends the corrected one,
+the way they do today (runbook, top of the page).

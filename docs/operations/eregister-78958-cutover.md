@@ -22,8 +22,10 @@ The new **eRegister** in GMS Admin becomes the third record. The owner has decid
 How the three records work together (Barrels project lead, 22 Dec 2026):
 
 - During the run the paper register, the Excel sheet and the present routes carry on exactly as today.
-  eRegister is the only addition and sends nothing to WMO (#4228). The public weather pages use its
-  readings.
+  eRegister is the only addition and sends nothing to WMO (#4228). The public weather pages show its
+  approved hours.
+- A correction in eRegister does not reach WMO during the run: whoever sent a wrong report sends the
+  corrected one, the way they do today (runbook, top of the page).
 - eRegister is compared with the Excel sheet for every UTC day, when the sheet for that day is
   complete, because that one can be saved as a file. The paper register settles any difference.
 - The change from the present routes to eRegister gets a plan of its own, agreed with everybody it
@@ -192,6 +194,9 @@ All true, else log the reason:
 - Every difference against the Excel sheet has an explanation. This one may be logged later, when
   the sheet for the day is complete.
 
+The GMS lead also asks the EDIS sender once a day whether every report went out (runbook, check 7).
+That does not count for the go decision.
+
 ### 4.2 Go decision, Monday 18 January 2027
 
 Go means that the run was good. It does not turn sending on: that waits for the plan for the change
@@ -235,7 +240,7 @@ flag with no subject. The worker picks it up within 30 seconds. Switch off with
 | Cross-check          | `GET /eregister/awc-crosscheck`; job `crosscheck_awc_metars`                                              |
 | Comparison           | `GET /eregister/export`, then `scripts/compare_parallel_run.py` (#4227)                                   |
 | Alert                | flag `eregister-observation-alerts`; `/feature-flags/admin`                                               |
-| Public               | `GET /eregister/public/current`, `/public/month-summary` (rejected and replaced rows are never shown) |
+| Public               | `GET /eregister/public/current`, `/public/month-summary` (a rejected row is never shown)              |
 
 ## 6. Rollback
 
@@ -248,8 +253,8 @@ decision, not a repair.
    it is found on during the run, a switch holder does this at once.
    Approvals then queue nothing, waiting files and emails are cancelled and hand sends are
    refused; no role needs to change. A WIS2 file already sent cannot be unsent, and a
-   correction made while sending is off is recorded only: tell the GMS lead, who has it sent
-   by the present routes.
+   correction made while sending is off is recorded only. If eRegister sent wrong values, the GMS
+   lead has the corrected report sent by the present routes (runbook, section 7).
 3. **Silence the alert:** disable the flag `eregister-observation-alerts`.
 4. **Wrong data kept in the register:** reject a draft (`.../reject`, reason 3+
    characters); rejected rows are never public or sent. Correct an approved hour
@@ -261,7 +266,8 @@ decision, not a repair.
    paper record through `POST /eregister/observations` (or the CL1 import,
    `docs/operations/eregister-csv-import.md`, which saves drafts only on a local
    machine and needs the owner's go for anything else).
-6. Record the reason in the issue (#3041) and fix before trying again.
+6. Record the reason privately and fix before trying again. The issue (#3041) is public: it gets the
+   decision, not the reason.
 
 ## 7. Sign-off
 

@@ -22,7 +22,7 @@ eRegister,** so that the extra work never delays it.
 otherwise in writing.
 
 **The SYNOP email through EDIS stops only when your GMS lead tells you in writing: "Stop the email
-from hour X."** Until you have that in writing, send it every hour. If you are not sure, call your
+from hour X UTC (Y in Grenada)."** Until you have that in writing, send it every hour. If you are not sure, call your
 GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF stay on EDIS. The Excel
 sheet stops after the email, and the paper register last of all.
 
@@ -57,8 +57,9 @@ This guide names no person and no contact: your GMS lead gives you those.
 
 - **Save draft** keeps what you typed without approving it. A draft is not counted as the
   hour being recorded.
-- **eRegister sends nothing to WMO during the run, but the public weather pages use your readings.** So
-  enter only real values, never a trial, and correct a wrong one at once.
+- **eRegister sends nothing to WMO during the run, but the public weather pages show an hour once you
+  approve it.** So enter only real values, never a trial. Correct a wrong one at once and approve the
+  correction: until then the pages can still show the wrong values.
 - **Save and approve** checks, saves and approves in one step. If there are
   notes it asks you to confirm them first. When it says **Approved** the hour is
   recorded.
@@ -90,8 +91,10 @@ This guide names no person and no contact: your GMS lead gives you those.
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
   carries a correction label.
-- **During the run a correction here does not reach WMO.** If the same mistake is in the paper
-  register, the Excel sheet or the report you sent, correct it there too, the way you do today.
+- **During the run a correction here does not reach WMO.** If eRegister shows a mistake after your
+  report has gone out, check the report you sent. If that was wrong too, whoever sent it sends the
+  corrected report, the way you do today, and tells the GMS lead. Correct the same mistake in the
+  paper register and the Excel sheet too.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, the original stays listed.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
@@ -123,6 +126,8 @@ This guide names no person and no contact: your GMS lead gives you those.
 
 - Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
   ends with the 19:00 hour in Grenada.
+- Your GMS lead asks once a day whether the report of every hour went out. If one did not, say so. It
+  is then sent the way you do today for a missed hour, never from eRegister.
 - The Excel sheet is complete up to the 19:00 hour too, that evening or as soon as you fill it in
   from paper: a day is compared with eRegister when its sheet is complete. The paper register
   settles any difference.

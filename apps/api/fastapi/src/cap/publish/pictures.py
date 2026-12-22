@@ -87,6 +87,39 @@ def shown_key(
     return None if key is None else str(key)
 
 
+#: The standings after which a warning's picture must no longer say it is in force.
+_OVER = ("cancelled", "replaced", "ended")
+
+
+async def known_out_of_date(
+    *, session: AsyncSession, alert_id: uuid.UUID, kind: str
+) -> bool:
+    """Whether the stored picture of ``kind`` is known to show an old state (#4738).
+
+    Known means it was stored under a key other than the warning's present one. A
+    picture with no recorded key is known to be old only once the warning is
+    cancelled, replaced or ended. No stored picture is not known to be old. At most
+    five queries, the last four only when a picture was stored.
+    """
+    jobs = list(
+        await session.scalars(
+            select(CapJobEvent).where(
+                CapJobEvent.alert_id == alert_id,
+                CapJobEvent.kind == kind,
+                CapJobEvent.status == CapJobStatus.SUCCEEDED,
+            )
+        )
+    )
+    if not jobs:
+        return False
+    alert = await session.get(CapAlert, alert_id)
+    if alert is None:
+        return False
+    _, key_now = await state_of(session=session, alert=alert, now=utc_now())
+    shown = shown_key(jobs)
+    return key_now in _OVER if shown is None else shown != key_now
+
+
 def _covers(job: CapJobEvent, key: str) -> bool:
     """Whether the newest job leaves nothing to queue for the state ``key``."""
     if job.status in (CapJobStatus.QUEUED, CapJobStatus.RUNNING):

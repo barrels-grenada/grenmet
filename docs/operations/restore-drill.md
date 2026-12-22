@@ -67,10 +67,15 @@ RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.
 python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
-the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
-`pg_restore --list` on the result (or the full drill command above). Delete the plaintext
-afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th. It
+takes about 10 minutes and writes no readable copy to disk.
+
+1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
+2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download**.
+3. In Ubuntu (WSL) run `bash ~/grenmet/scripts/production/test-backup-key.sh`. When it asks, drag in the key file and press Enter. You can also paste the key; then clear the clipboard afterwards (Windows+V, **Clear all**).
+4. `PASSED: <n> tables`: add the line that it prints to the [practice record](run-it-alone.md#practice-record) and delete the download.
+5. `FAILED: ...`: do what that line says. If the other copy of the key and the backup of the day before fail too, the backups are unreadable: stop and raise it at once.
+
 Losing the private key loses every encrypted backup, so keep two offline copies.
 
 ### File, Sutron and weather archives (#3486)

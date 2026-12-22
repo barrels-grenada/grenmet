@@ -1983,3 +1983,96 @@ test("with code and security both required, a failed security review keeps the c
   assert.ok(!second.calls.includes("review:code"));
   assert.ok(second.calls.includes("review:security"));
 });
+
+const noReceipt = () => ({ code: 1, receipt: null });
+
+function captureStderr(action) {
+  const lines = [];
+  const original = console.error;
+  console.error = (line) => lines.push(String(line));
+  try {
+    action();
+  } finally {
+    console.error = original;
+  }
+  return lines;
+}
+
+test("failed attempts that posted no review back off at the cap and are never final", () => {
+  const settled = new Map();
+  let at = T0;
+  const waits = [];
+  for (let n = 0; n < 6; n++) {
+    const early = n === 0 ? null : advisoryRun(settled, at - MIN);
+    if (early) {
+      assert.equal(early.outcome.outcome, "skipped");
+      assert.deepEqual(early.calls, []);
+    }
+    const attempt = advisoryRun(settled, at, { reviewResult: noReceipt });
+    assert.ok(attempt.error);
+    assert.ok(attempt.calls.includes("review:code"));
+    assert.notEqual(settled.get(588).retryAt, null);
+    waits.push(settled.get(588).retryAt - at);
+    at = settled.get(588).retryAt;
+  }
+  assert.deepEqual(
+    waits,
+    [5, 10, 20, 40, 60, 60].map((m) => m * MIN)
+  );
+  assert.equal(settled.get(588).failures, 0);
+});
+
+test("three failed attempts with a posted review are final and say so once", () => {
+  const settled = new Map();
+  let at = T0;
+  const lines = captureStderr(() => {
+    for (let n = 0; n < 3; n++) {
+      assert.ok(
+        advisoryRun(settled, at, { reviewResult: failingReview }).error
+      );
+      at = settled.get(588).retryAt ?? at;
+    }
+  });
+  assert.equal(settled.get(588).retryAt, null);
+  assert.deepEqual(lines, [
+    "PR 588: 3 advisory reviews failed on this head; no more attempts until the head, base or labels change, or --pr 588 --retry.",
+  ]);
+});
+
+test("only posted reviews count toward the limit when attempts are mixed", () => {
+  const settled = new Map();
+  const steps = [
+    noReceipt,
+    failingReview,
+    noReceipt,
+    failingReview,
+    failingReview,
+  ];
+  let at = T0;
+  const finals = [];
+  const lines = captureStderr(() => {
+    for (const reviewResult of steps) {
+      advisoryRun(settled, at, { reviewResult });
+      finals.push(settled.get(588).retryAt === null);
+      at = settled.get(588).retryAt ?? at;
+    }
+  });
+  assert.deepEqual(finals, [false, false, false, false, true]);
+  assert.equal(settled.get(588).failures, 3);
+  assert.equal(lines.length, 1);
+});
+
+test("a receipt for a different head does not count as a posted review", () => {
+  const settled = new Map();
+  const other = (_kind, info) => ({
+    code: 1,
+    receipt: { ...createReviewReceipt(info, CLEAN), head: "9".repeat(40) },
+  });
+  let at = T0;
+  for (let n = 0; n < 4; n++) {
+    advisoryRun(settled, at, { reviewResult: other });
+    at = settled.get(588).retryAt;
+  }
+  assert.equal(settled.get(588).failures, 0);
+  assert.notEqual(settled.get(588).retryAt, null);
+});

@@ -52,9 +52,14 @@ The worker now takes no lock when nothing could change the outcome:
 - **Failed review (advisory mode).** When an advisory review fails or comes
   back incomplete, the worker records it for that PR, head, base and label set
   and takes no claim while the back-off runs: 5 minutes, then 10, 20, 40 and at
-  most 60. The third failed attempt on the same head, base and labels is final:
-  no more attempts until the head, base or labels change, or
-  `--pr <n> --retry` is used. A new head starts again from zero. A review that
+  most 60. Only an attempt whose review was posted (the wrapper writes its
+  receipt only after the comment is posted) counts toward the limit: the third
+  such failure on the same head, base and labels is final, with no more
+  attempts until the head, base or labels change, or `--pr <n> --retry` is
+  used, and the worker prints one line saying it has stopped trying. An attempt
+  that produced no review (the reviewer could not run, for example during an
+  outage) is retried with the same back-off and never becomes final, so reviews
+  resume by themselves. A new head starts again from zero. A review that
   completed is kept in the advisory cache as soon as it finishes, so a later
   failure in the same run (for example the security review) does not repeat it.
 - **Diff too large (advisory mode).** When the diff is over the review size

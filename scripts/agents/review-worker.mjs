@@ -256,20 +256,27 @@ function recordFailedReview(settled, pr, options, now, failure) {
     previous?.head === pr.head.sha &&
     previous?.base === pr.base.sha &&
     previous?.labels === labels;
-  const failures = (sameRevision ? previous.failures : 0) + 1;
+  // Every failed attempt drives the back-off; only a posted review counts
+  // toward the limit, so an outage never makes a PR final.
+  const attempts = (sameRevision ? previous.attempts : 0) + 1;
+  const failures =
+    (sameRevision ? previous.failures : 0) + (failure.reviewPosted ? 1 : 0);
+  const final = failures >= MAX_FAILED_REVIEWS;
   settled.set(pr.number, {
     head: pr.head.sha,
     base: pr.base.sha,
     labels,
     merge: Boolean(options.merge),
-    attempts: failures,
+    attempts,
     failures,
-    retryAt:
-      failures >= MAX_FAILED_REVIEWS
-        ? null
-        : now +
-          Math.min(BACKOFF_FIRST_MS * 2 ** (failures - 1), BACKOFF_MAX_MS),
+    retryAt: final
+      ? null
+      : now + Math.min(BACKOFF_FIRST_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS),
   });
+  if (final)
+    console.error(
+      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts until the head, base or labels change, or --pr ${pr.number} --retry.`
+    );
   options.persistSettled?.();
 }
 
@@ -1027,7 +1034,13 @@ function executeReview(api, pr, kind, info, advisory) {
     tooLarge.diffTooLarge = true;
     throw tooLarge;
   }
-  if (failed) throw new Error(`${kind} review failed or requested changes.`);
+  if (failed) {
+    const error = new Error(`${kind} review failed or requested changes.`);
+    // The wrapper clears the receipt at the start and writes it only after the
+    // comment is posted, so a receipt for this head means a review was posted.
+    error.reviewPosted = result.receipt?.head === pr.head.sha;
+    throw error;
+  }
   return { result, completed };
 }
 

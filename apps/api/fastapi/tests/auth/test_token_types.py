@@ -18,11 +18,12 @@ import pytest
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import signed_jwt
 from src.auth.app_dependencies import user_for_app
 from src.auth.config import auth_settings
+from src.auth.signed_jwt import ALGORITHM
 from src.auth.utils import (
     ACCESS_TOKEN_TYPE,
-    ALGORITHM,
     generate_password_reset_token,
 )
 from src.exceptions import AuthenticationError
@@ -30,33 +31,35 @@ from src.organisations.dependencies import decode_bearer
 from tests.auth.test_token_session_revocation import _account, _me, _sign_in
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-#: Modules allowed to verify a JWT signed with ``SECRET_KEY`` themselves: the
-#: access-token decoder, and the subscription-link issuer, which checks its own
-#: claims. (Nothing verifies the password-reset preview token.)
-DECODERS = {"auth/utils.py", "subscriptions/service.py"}
+#: Modules allowed to call PyJWT: the shared signer for ``SECRET_KEY`` tokens, and
+#: the Google ID token check, which verifies Google's signature.
+CODECS = {"auth/signed_jwt.py", "auth/modern_service.py"}
 
 
 def _claims(token: str) -> dict[str, object]:
-    return jwt.decode(
-        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
-    )
+    return jwt.decode(token, options={"verify_signature": False})
 
 
 def _sign(claims: dict[str, object]) -> str:
+    """A current token with exactly these claims (key id, issuer and audience set)."""
+    app = claims.get("app")
+    return signed_jwt.sign(
+        {"typ": ACCESS_TOKEN_TYPE, **claims},
+        audience=signed_jwt.access_audience(None if app is None else str(app)),
+    )
+
+
+def _untyped(claims: dict[str, object]) -> str:
+    """A token from before #2185 and #2919: no ``typ``, key id, issuer or audience."""
+    old = {k: v for k, v in claims.items() if k not in {"typ", "iss", "aud"}}
     return jwt.encode(
-        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
+        old, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
     )
 
 
 def _reshaped(token: str, **changes: object) -> str:
     """The same live claims (user, session, expiry) with ``typ`` changed or removed."""
-    claims = _claims(token)
-    for key, value in changes.items():
-        if value is None:
-            claims.pop(key, None)
-        else:
-            claims[key] = value
-    return _sign(claims)
+    return _sign({**_claims(token), **changes})
 
 
 @pytest.mark.asyncio
@@ -81,11 +84,18 @@ async def test_a_token_of_another_type_is_refused(
 
 @pytest.mark.asyncio
 async def test_untyped_tokens_still_work_while_they_drain(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        signed_jwt,
+        "LEGACY_CLAIMS_ACCEPTED_UNTIL",
+        datetime.now(UTC) + timedelta(days=1),
+    )
     user = await _account(db_async)
     tokens = await _sign_in(async_client, user.email)
-    assert await _me(async_client, _reshaped(tokens["access"], typ=None)) == 200
+    assert await _me(async_client, _untyped(_claims(tokens["access"]))) == 200
 
 
 def test_organisation_verifier_refuses_another_type() -> None:
@@ -128,49 +138,34 @@ async def test_app_verifier_refuses_another_type(db_async: AsyncSession) -> None
         await user_for_app(db_async, bearer("subscription"), "events")
 
 
-def _decodes_with_secret(call: ast.Call) -> bool:
+def _calls_jwt_codec(call: ast.Call) -> bool:
     target = call.func
-    if not (
+    return (
         isinstance(target, ast.Attribute)
-        and target.attr == "decode"
+        and target.attr in {"decode", "encode"}
         and isinstance(target.value, ast.Name)
         and target.value.id == "jwt"
-    ):
-        return False
-    return any(
-        isinstance(node, ast.Attribute) and node.attr == "SECRET_KEY"
-        for argument in [*call.args, *(kw.value for kw in call.keywords)]
-        for node in ast.walk(argument)
     )
 
 
-def test_only_the_decoder_verifies_access_tokens() -> None:
-    """A new verifier that calls ``jwt.decode`` itself would skip the ``typ`` check."""
+def test_only_the_shared_signer_signs_and_verifies() -> None:
+    """A module calling PyJWT itself would skip the key id, issuer, audience and
+    ``typ`` checks, and would not follow a key rotation (#2185, #2919)."""
     offenders = []
     for path in sorted(SRC.rglob("*.py")):
         module = path.relative_to(SRC).as_posix()
-        if module in DECODERS:
+        if module in CODECS:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         offenders.extend(
             f"{module}:{node.lineno}"
             for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and _decodes_with_secret(node)
+            if isinstance(node, ast.Call) and _calls_jwt_codec(node)
         )
     assert not offenders, (
-        "Verify access tokens with src.auth.utils.decode_access_token, not "
-        "jwt.decode:\n" + "\n".join(offenders)
+        "Sign and verify with src.auth.signed_jwt (access tokens: "
+        "src.auth.utils.decode_access_token), not PyJWT:\n" + "\n".join(offenders)
     )
-
-
-def test_every_secret_key_token_names_its_type() -> None:
-    """Every module that signs a JWT with ``SECRET_KEY`` sets a ``typ`` claim."""
-    missing = []
-    for path in sorted(SRC.rglob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        if "jwt.encode(" in text and "SECRET_KEY" in text and '"typ"' not in text:
-            missing.append(path.relative_to(SRC).as_posix())
-    assert not missing, f"Add a typ claim to the tokens signed in: {missing}"
 
 
 def test_password_reset_preview_token_is_not_an_access_token() -> None:

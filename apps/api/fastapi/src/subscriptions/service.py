@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.config import auth_settings
+from src.auth import signed_jwt
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppValidationError
@@ -47,8 +47,6 @@ ACCEPTED_MESSAGE = (
     "Follow the link in it to finish."
 )
 
-_ALGORITHM = "HS256"
-
 
 # ── Tokens (stateless, signed with the app secret) ───────────────────────────
 
@@ -64,8 +62,18 @@ def _make_token(
     }
     if ttl is not None:
         claims["exp"] = datetime.now(UTC) + ttl
-    return jwt.encode(
-        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=_ALGORITHM
+    return signed_jwt.sign(claims, audience=signed_jwt.SUBSCRIPTION_AUDIENCE)
+
+
+def _verify_token(token: str, *, verify_exp: bool = True) -> dict[str, Any]:
+    return signed_jwt.verify(
+        token,
+        typ="subscription",
+        audience=lambda _: signed_jwt.SUBSCRIPTION_AUDIENCE,
+        # Links sent before #2185 have no ``typ``.
+        legacy_types=("subscription", None),
+        keep_unexpiring_legacy=True,
+        verify_exp=verify_exp,
     )
 
 
@@ -75,9 +83,7 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
     An expired token raises ``jwt.ExpiredSignatureError`` so the caller can say
     "expired" instead of "invalid"."""
     try:
-        claims = jwt.decode(
-            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[_ALGORITHM]
-        )
+        claims = _verify_token(token)
         if claims.get("purpose") != purpose:
             return None
         return uuid.UUID(str(claims["sub"]))
@@ -90,12 +96,7 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
 def _unverified_subscription_id(token: str, *, purpose: str) -> uuid.UUID | None:
     """Subscription id of an expired token of this purpose, to find its list only."""
     try:
-        claims = jwt.decode(
-            token,
-            auth_settings.SECRET_KEY.get_secret_value(),
-            algorithms=[_ALGORITHM],
-            options={"verify_exp": False},
-        )
+        claims = _verify_token(token, verify_exp=False)
         if claims.get("purpose") != purpose:
             return None
         return uuid.UUID(str(claims["sub"]))

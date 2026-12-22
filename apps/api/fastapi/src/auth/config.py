@@ -132,6 +132,9 @@ class AuthConfig(BaseSettings):
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []
 
     SECRET_KEY: SecretStr = SecretStr(secrets.token_urlsafe(32))
+    # Retired SECRET_KEY values, as a JSON array, that still verify the tokens they
+    # signed after a rotation; only SECRET_KEY signs (src/auth/signed_jwt.py, #2919).
+    AUTH_PREVIOUS_SECRET_KEYS: list[SecretStr] = []
     # Legacy OAuth2 bearer token (/auth/token). Short-lived by default: the
     # primary web path is the cookie-session (15-min access + 30-day rotating
     # session via /auth/sessions/refresh), so bearer tokens need not be long-lived.
@@ -200,7 +203,7 @@ class AuthConfig(BaseSettings):
             raise ValueError(
                 f"{var_name} is required in {self.ENVIRONMENT} environment"
             )
-        min_lengths = {"SECRET_KEY": 32}
+        min_lengths = {"SECRET_KEY": 32, "AUTH_PREVIOUS_SECRET_KEYS": 32}
         min_length = min_lengths.get(var_name, 8)
         if len(value) < min_length:
             raise ValueError(
@@ -267,6 +270,10 @@ class AuthConfig(BaseSettings):
         secret_key = self.SECRET_KEY.get_secret_value()
         self._check_default_secret("SECRET_KEY", secret_key)
         self._validate_secret_strength("SECRET_KEY", secret_key)
+        for previous in self.AUTH_PREVIOUS_SECRET_KEYS:
+            value = previous.get_secret_value()
+            self._check_default_secret("AUTH_PREVIOUS_SECRET_KEYS", value)
+            self._validate_secret_strength("AUTH_PREVIOUS_SECRET_KEYS", value)
         if self.ENVIRONMENT != "local" and self.BCRYPT_ROUNDS < 12:
             raise ValueError(
                 f"BCRYPT_ROUNDS must be at least 12 in the {self.ENVIRONMENT} "

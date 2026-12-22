@@ -40,7 +40,7 @@ export default defineConfig({
       exclude: ["src/**/*.test.{ts,tsx}", "src/test/**"],
       // Floors only rise; mirrored in scripts/guardrails/coverage-baseline.json.
       // Kept at the committed floors (not rounded) so they are not lowered.
-      thresholds: { lines: 64.8, branches: 63.7 },
+      thresholds: { lines: 79.5, branches: 74.7 },
     },
   },
   resolve: {

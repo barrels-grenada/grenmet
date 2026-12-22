@@ -28,6 +28,7 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
 
 import csv
 import io
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
@@ -75,6 +76,9 @@ LAYER_COLUMNS = ((22, 23, 24), (26, 27, 28), (29, 30, 31), (32, 33, 34))
 HEIGHT_UNIT_M = 10  # the sheet's layer height is metres / 10
 LAYER_HEIGHT_CODES = (*range(0, 51), *range(56, 90))
 MAX_REMARK_LENGTH = 4000
+# How far a cell may be from a whole number and still hold one: a formula leaves
+# 140.0000000001. A cell with 10.4 holds no code.
+WHOLE_NUMBER_SLACK = 0.001
 
 (
     YEAR,
@@ -100,6 +104,8 @@ MAX_REMARK_LENGTH = 4000
     MID_CLOUD_TYPE,
     HIGH_CLOUD_TYPE,
 ) = range(22)
+# Filled by formulas in the sheet, so a fraction there is no typing error.
+CALCULATED_COLUMNS = (SEA_LEVEL_PRESSURE, RELATIVE_HUMIDITY, DEW_POINT)
 REMARKS = 35
 GROUP_909 = 36
 
@@ -157,14 +163,24 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
 
 def _number(cell: str) -> float | None:
     try:
-        return float(cell.strip())
+        value = float(cell.strip())
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
-def _whole(cell: str) -> int | None:
+def _rounded(cell: str) -> int | None:
+    """The nearest whole number, for a column that the sheet calculates."""
     value = _number(cell)
     return None if value is None else round(value)
+
+
+def whole_number(cell: str) -> int | None:
+    """The whole number a person typed, or none. A fraction is never rounded away."""
+    value = _number(cell)
+    if value is None or abs(value - round(value)) > WHOLE_NUMBER_SLACK:
+        return None
+    return round(value)
 
 
 def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
@@ -187,13 +203,16 @@ def _digits(
     width: int = 1,
     slash: bool = False,
 ) -> str | None:
-    """A coded value zero-padded to ``width`` (a "/" passes when ``slash``)."""
+    """A coded value zero-padded to ``width`` (a "/" passes when ``slash``).
+
+    A fraction is unreadable, except in a column that the sheet calculates.
+    """
     cell = cells[column].strip()
     if not cell:
         return None
     if slash and cell == "/":
         return "/"
-    value = _whole(cell)
+    value = _rounded(cell) if column in CALCULATED_COLUMNS else whole_number(cell)
     if value is None or value < 0:
         _problem(issues, name, cell)
         return None
@@ -215,7 +234,7 @@ def _is_unobserved(cells: Sequence[str]) -> bool:
 
 
 def _local_time(cells: Sequence[str], zone: timezone) -> datetime | None:
-    year, month, day, hour = (_whole(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
+    year, month, day, hour = (whole_number(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
     if None in (year, month, day, hour):
         return None
     try:
@@ -251,7 +270,7 @@ def _weather_code(
     cell = cells[column].strip()
     if not cell:
         return None
-    value = _whole(cell)
+    value = whole_number(cell)
     if value is None or not 0 <= value <= MAX_WEATHER_CODE:
         _problem(issues, name, cell)
         return None
@@ -324,8 +343,11 @@ def _workbook(
     weather, weather_note = _weather(cells, issues)
     body.update(weather)
     body.update(_layers(cells, issues))
-    group_909 = _whole(cells[GROUP_909])
-    if group_909 is not None and not 0 <= group_909 <= MAX_WEATHER_CODE:
+    group_909 = whole_number(cells[GROUP_909])
+    # Text there is left alone, a number that is no code is not.
+    if (_number(cells[GROUP_909]) is not None and group_909 is None) or (
+        group_909 is not None and not 0 <= group_909 <= MAX_WEATHER_CODE
+    ):
         _problem(issues, "s3_group_909", cells[GROUP_909])
     elif group_909:
         body["s3_group_909"] = f"909{group_909:02d}"

@@ -290,6 +290,11 @@ def test_script_refuses_a_period_that_cannot_be_checked(
         ({"c10": 120}, "present_wx"),
         ({"c36": "x"}, "s3_group_909"),
         ({"c36": 120}, "s3_group_909"),
+        # Never rounded to the code that eRegister holds.
+        ({"c7": 9.4}, "wind_speed"),
+        ({"c13": 302.4}, "air_temp"),
+        ({"c36": 0.4}, "s3_group_909"),
+        ({"c22": 0, "c23": 7.6}, "s3_layer1_form"),
         # A layer without an amount is no layer for the importer.
         ({"c22": "", "c23": "x"}, "s3_layer1_form"),
         ({"c22": 0, "c24": "x"}, "s3_layer1_height"),
@@ -563,9 +568,15 @@ def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
 
 
-def test_a_number_too_large_to_read_exits_with_2(tmp_path: Path) -> None:
-    args = _files(tmp_path, sheet(row(c12="inf")), [])
-    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+@pytest.mark.parametrize("cell", ["inf", "nan", "1e999"])
+def test_a_cell_that_is_no_number_is_listed_and_does_not_stop_the_day(
+    tmp_path: Path, cell: str
+) -> None:
+    args = _files(tmp_path, sheet(row(c12=cell)), [export_row(matching_fields())])
+    report = tmp_path / "report.csv"
+    assert compare_parallel_run.main([*args, *ONE_HOUR, "--report", str(report)]) == 1
+    [_header, line] = report.read_text(encoding="utf-8").splitlines()
+    assert parallel_compare.UNREADABLE in line
 
 
 def test_a_file_problem_exits_with_2_and_shows_no_folder(

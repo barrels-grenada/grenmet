@@ -60,7 +60,8 @@ N" and fails every day of that month, because nobody can tell which hour it is. 
 row in the CSV copy, never in the workbook, and run again.
 
 A sheet cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
-height that no cloud can have. An element that is empty in both records is not listed. What the
+height that no cloud can have, and a typed value with a fraction (a wind speed of 10.4): it is
+never rounded to the value in eRegister. An element that is empty in both records is not listed. What the
 sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
 the type or height of a cloud layer without an amount. Weather typed as 0 counts as nothing
 recorded, unless the indicator says that weather is in the report. A sheet without a weather

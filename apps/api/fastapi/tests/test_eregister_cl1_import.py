@@ -147,6 +147,50 @@ def test_an_unreadable_cell_blocks_the_hour_with_the_field_named() -> None:
     assert errors(report)["air_temp"] == "unreadable_cell"
 
 
+@pytest.mark.parametrize(
+    ("column", "value", "name"),
+    [
+        (4, "6.5", "total_cloud"),
+        (6, "8.2", "wind_dir"),
+        (7, "10.4", "wind_speed"),
+        (8, "66.6", "visibility"),
+        (10, "6.4", "present_wx"),
+        (11, "22.4", "past_wx_1"),
+        (13, "30.2", "air_temp"),
+        (14, "267.6", "wet_bulb"),
+        (18, "3.7", "low_cloud_amount"),
+        (22, "2.4", "s3_layer1_amount"),
+        (23, "8.4", "s3_layer1_form"),
+        (36, "30.4", "s3_group_909"),
+        (7, "nan", "wind_speed"),
+        (7, "inf", "wind_speed"),
+    ],
+)
+def test_a_typed_cell_with_a_fraction_is_never_rounded_away(
+    column: int, value: str, name: str
+) -> None:
+    (report,) = check([cells(**{f"c{column}": value})])
+    assert report.status == "blocked"
+    assert errors(report)[name] == "unreadable_cell"
+
+
+def test_a_fraction_in_the_hour_is_no_time() -> None:
+    (report,) = check([cells(c3="12.4")])
+    assert report.status == "unreadable"
+
+
+def test_what_a_formula_leaves_behind_the_point_is_no_fraction() -> None:
+    plain, formula = check(
+        [
+            cells(c7=9, c12=140, c16=77, c17=256),
+            cells(c3=13, c7="9.0000000001", c12=140.2, c16=77.3, c17=256.4),
+        ]
+    )
+    assert formula.errors == []
+    for name in ("wind_speed", "msl_pressure", "relative_humidity", "dew_point"):
+        assert getattr(formula.workbook, name) == getattr(plain.workbook, name)
+
+
 def test_an_unreadable_date_is_reported_without_a_time() -> None:
     (report,) = check([cells(c2="x")])
     assert report.status == "unreadable"

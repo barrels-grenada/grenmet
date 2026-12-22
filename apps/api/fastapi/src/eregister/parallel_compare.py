@@ -240,10 +240,11 @@ def _unreadable(
         if not cell:
             fields.discard(name)
             continue
-        value = _finite(cell)
-        if value is None or (
-            name.endswith("_height") and not 0 <= value <= MAX_SHEET_HEIGHT
-        ):
+        if name.endswith("_height"):
+            value = _finite(cell)
+            if value is None or not 0 <= value <= MAX_SHEET_HEIGHT:
+                fields.add(name)
+        elif cl1_import.whole_number(cell) is None:
             fields.add(name)
     return dict.fromkeys(fields, UNREADABLE)
 

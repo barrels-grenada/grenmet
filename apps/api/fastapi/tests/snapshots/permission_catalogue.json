@@ -1070,7 +1070,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Choose featured and hidden homepage sections"
+      "description": "Choose featured and hidden homepage sections and card pictures"
     },
     "cms.publish.desk-updates": {
       "binding": "global",

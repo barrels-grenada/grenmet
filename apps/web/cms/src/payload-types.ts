@@ -421,6 +421,7 @@ export interface Media {
    * Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".
    */
   credit?: string | null;
+  uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1320,6 +1321,7 @@ export interface DiscoverSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   credit?: T;
+  uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1445,7 +1447,7 @@ export interface CardPicture {
   id: number;
   briefing?: {
     /**
-     * Its Alt text in the media library is the description read to screen readers.
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
      */
     image?: (number | null) | Media;
     /**
@@ -1453,17 +1455,19 @@ export interface CardPicture {
      */
     credit?: string | null;
     /**
-     * Optional. Empty: from now.
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
      */
     showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
     /**
-     * Optional. Empty: until you change it.
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
      */
     showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
   };
   marine?: {
     /**
-     * Its Alt text in the media library is the description read to screen readers.
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
      */
     image?: (number | null) | Media;
     /**
@@ -1471,17 +1475,19 @@ export interface CardPicture {
      */
     credit?: string | null;
     /**
-     * Optional. Empty: from now.
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
      */
     showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
     /**
-     * Optional. Empty: until you change it.
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
      */
     showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
   };
   outlook?: {
     /**
-     * Its Alt text in the media library is the description read to screen readers.
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
      */
     image?: (number | null) | Media;
     /**
@@ -1489,17 +1495,19 @@ export interface CardPicture {
      */
     credit?: string | null;
     /**
-     * Optional. Empty: from now.
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
      */
     showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
     /**
-     * Optional. Empty: until you change it.
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
      */
     showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
   };
   climate?: {
     /**
-     * Its Alt text in the media library is the description read to screen readers.
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
      */
     image?: (number | null) | Media;
     /**
@@ -1507,17 +1515,19 @@ export interface CardPicture {
      */
     credit?: string | null;
     /**
-     * Optional. Empty: from now.
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
      */
     showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
     /**
-     * Optional. Empty: until you change it.
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
      */
     showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
   };
   week?: {
     /**
-     * Its Alt text in the media library is the description read to screen readers.
+     * Best as 16:9, at least 1200 x 675 pixels. Its Alt text in the media library is the description read to screen readers.
      */
     image?: (number | null) | Media;
     /**
@@ -1525,13 +1535,15 @@ export interface CardPicture {
      */
     credit?: string | null;
     /**
-     * Optional. Empty: from now.
+     * Optional, Grenada time. Empty: from now. A later time takes the current picture down at once; the standard photo shows until then.
      */
     showFrom?: string | null;
+    showFrom_tz?: 'America/Grenada' | null;
     /**
-     * Optional. Empty: until you change it.
+     * Optional, Grenada time. Empty: until you change it. A change shows on the next page load.
      */
     showUntil?: string | null;
+    showUntil_tz?: 'America/Grenada' | null;
   };
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1575,7 +1587,9 @@ export interface CardPicturesSelect<T extends boolean = true> {
         image?: T;
         credit?: T;
         showFrom?: T;
+        showFrom_tz?: T;
         showUntil?: T;
+        showUntil_tz?: T;
       };
   marine?:
     | T
@@ -1583,7 +1597,9 @@ export interface CardPicturesSelect<T extends boolean = true> {
         image?: T;
         credit?: T;
         showFrom?: T;
+        showFrom_tz?: T;
         showUntil?: T;
+        showUntil_tz?: T;
       };
   outlook?:
     | T
@@ -1591,7 +1607,9 @@ export interface CardPicturesSelect<T extends boolean = true> {
         image?: T;
         credit?: T;
         showFrom?: T;
+        showFrom_tz?: T;
         showUntil?: T;
+        showUntil_tz?: T;
       };
   climate?:
     | T
@@ -1599,7 +1617,9 @@ export interface CardPicturesSelect<T extends boolean = true> {
         image?: T;
         credit?: T;
         showFrom?: T;
+        showFrom_tz?: T;
         showUntil?: T;
+        showUntil_tz?: T;
       };
   week?:
     | T
@@ -1607,7 +1627,9 @@ export interface CardPicturesSelect<T extends boolean = true> {
         image?: T;
         credit?: T;
         showFrom?: T;
+        showFrom_tz?: T;
         showUntil?: T;
+        showUntil_tz?: T;
       };
   updatedAt?: T;
   createdAt?: T;

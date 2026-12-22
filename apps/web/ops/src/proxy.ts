@@ -86,6 +86,8 @@ export function proxy(request: NextRequest) {
   return route(request, next, withCsp);
 }
 
+const FOLLOWING_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/following$/u;
+
 /**
  * A notice shows once: this request still carries the flash cookie, the next
  * one will not. A raw header, because `response.cookies.set` would also hide
@@ -94,7 +96,10 @@ export function proxy(request: NextRequest) {
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
   if (
-    !(HANDOVER_LIST_PATH.test(pathname) && request.cookies.has(FLASH_COOKIE))
+    !(
+      request.cookies.has(FLASH_COOKIE) &&
+      (HANDOVER_LIST_PATH.test(pathname) || FOLLOWING_PATH.test(pathname))
+    )
   ) {
     return;
   }

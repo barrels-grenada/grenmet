@@ -12,11 +12,10 @@ import {
 } from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import type { FormKind } from "@/lib/notice";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
-
-export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
 
 const AFTER_PATH = /[?#]/u;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -33,15 +32,14 @@ const STATUS: Record<ActionResult["kind"], number> = {
 };
 
 export function messageOf(result: ActionResult): string {
-  if ("message" in result) return result.message;
-  if (result.kind === "not-found") return "Organisation not found.";
-  return "Your session ended. Sign in again.";
+  if (result.kind === "signed-out") return "Your session ended. Sign in again.";
+  return result.message ?? "Organisation not found.";
 }
 
 /**
- * The shared shape of the two write routes: same-origin only, a signed-in
+ * The shared shape of write routes: same-origin only, a signed-in
  * person, a size-capped validated body. A script answers JSON; a plain form
- * post (scripts off) gets a redirect back to the Now view and a short-lived
+ * post (scripts off) gets a redirect back to its page and a short-lived
  * flash cookie with the outcome, so a link alone can never show a notice.
  */
 export async function handleAction<S extends z.ZodType>(
@@ -97,7 +95,7 @@ export async function handleAction<S extends z.ZodType>(
   }
   const response = redirectBack(
     request,
-    form,
+    result.kind === "ok" && result.form ? result.form : form,
     invalid ? "invalid" : result.kind,
     back ?? `/${encodeURIComponent(org)}`
   );

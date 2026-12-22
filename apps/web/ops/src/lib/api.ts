@@ -6,6 +6,8 @@ import {
   incidentPageSchema,
   incidentTimelinePublicSchema,
   myMembershipPublicSchema,
+  opsLogCategoryFollowSchema,
+  opsLogCategoryListSchema,
   opsLogCommentPublicSchema,
   opsLogEntryDetailSchema,
   opsLogEntryPageSchema,
@@ -13,6 +15,7 @@ import {
   opsLogHandoverListSchema,
   opsLogHandoverPublicSchema,
   opsLogListSchema,
+  opsLogSummarySubscriptionSchema,
   opsPictureSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
@@ -135,6 +138,64 @@ export async function listLogs(
       organisationId
     )
   ).data;
+}
+
+export function getSummarySubscription(
+  accessToken: string,
+  organisationId: string,
+  logId: string
+) {
+  return get(
+    `/opslog/org/logs/${safeId(logId)}/summary-subscription`,
+    opsLogSummarySubscriptionSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+export function setSummarySubscription(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  subscribed: boolean
+) {
+  return request(
+    "PUT",
+    `/opslog/org/logs/${safeId(logId)}/summary-subscription`,
+    opsLogSummarySubscriptionSchema,
+    accessToken,
+    organisationId,
+    { subscribed }
+  );
+}
+
+export function listLogCategories(
+  accessToken: string,
+  organisationId: string,
+  logId: string
+) {
+  return get(
+    `/opslog/org/logs/${safeId(logId)}/categories`,
+    opsLogCategoryListSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+export function setCategoryFollow(
+  accessToken: string,
+  organisationId: string,
+  categoryId: string,
+  following: boolean
+) {
+  return request(
+    "PUT",
+    `/opslog/org/categories/${safeId(categoryId)}/follow`,
+    opsLogCategoryFollowSchema,
+    accessToken,
+    organisationId,
+    { following }
+  );
 }
 
 /** Write an entry (`POST /opslog/org/logs/{id}/entries`). */

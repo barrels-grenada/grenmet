@@ -70,6 +70,14 @@ export const followUpFormSchema = z.object({
   change: z.enum(["open", "close"]),
 });
 
+const choice = z.union([
+  z.boolean(),
+  z.enum(["true", "false"]).transform((value) => value === "true"),
+]);
+
+export const summaryFormSchema = z.object({ subscribed: choice });
+export const categoryFollowFormSchema = z.object({ following: choice });
+
 /** Acknowledging sends nothing but the confirmation. */
 export const acknowledgeFormSchema = z.object({});
 

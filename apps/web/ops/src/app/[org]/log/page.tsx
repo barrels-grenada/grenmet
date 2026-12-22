@@ -1,6 +1,7 @@
 import type { OpsLogEntryPage } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { LogSelect } from "@/components/log-select";
 import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
@@ -107,6 +108,14 @@ export default async function LogPage({
         >
           Shift handover
         </a>
+        {result.kind === "ok" && result.logId ? (
+          <a
+            className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+            href={`${base}/log/following?log=${encodeURIComponent(result.logId)}`}
+          >
+            What I hear about
+          </a>
+        ) : null}
       </div>
       {result.kind === "ok" ? (
         <>
@@ -116,20 +125,7 @@ export default async function LogPage({
             method="get"
           >
             {result.logs.length > 1 ? (
-              <label className="block text-sm">
-                Log
-                <select
-                  className={`${FIELD} block`}
-                  defaultValue={result.logId ?? ""}
-                  name="log"
-                >
-                  {result.logs.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <LogSelect logId={result.logId} logs={result.logs} />
             ) : null}
             <label className="block text-sm">
               Day

@@ -22,13 +22,14 @@ import {
   OpsApiError,
   openIncident,
 } from "@/lib/api";
+import type { FormKind } from "@/lib/notice";
 import { findMembership } from "@/lib/organisations";
 
 export type ActionResult =
-  | { kind: "ok"; message: string }
+  | { kind: "ok"; message: string; form?: FormKind }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
-  | { kind: "not-found" }
+  | { kind: "not-found"; message?: string }
   | { kind: "forbidden"; message: string }
   | { kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
@@ -275,6 +276,21 @@ export type LogEntryLoad =
   | { kind: "no-access" }
   | { kind: "unavailable" };
 
+export async function openLogFor(
+  accessToken: string,
+  slug: string,
+  logId?: string
+) {
+  const membership = await membershipFor(accessToken, slug);
+  if (!membership) return null;
+  const { organisation } = membership;
+  const logs = (await listLogs(accessToken, organisation.id))
+    .filter((l) => !l.archived_at)
+    .map((l) => ({ id: l.id, name: l.name }));
+  const log = logs.find((l) => l.id === logId) ?? logs[0];
+  return { organisation, logs, log };
+}
+
 /**
  * The open logs and one log's entries for a day window. `logId` picks a log
  * (the first open one when absent or unknown); `from`/`to` are ISO instants.
@@ -285,19 +301,15 @@ export async function loadLogScreen(
   filters: { logId?: string; from?: string; to?: string; q?: string }
 ): Promise<LogLoad> {
   try {
-    const membership = await membershipFor(accessToken, slug);
-    if (!membership) return { kind: "not-found" };
-    const orgId = membership.organisation.id;
-    const logs = (await listLogs(accessToken, orgId))
-      .filter((l) => !l.archived_at)
-      .map((l) => ({ id: l.id, name: l.name }));
-    const log = logs.find((l) => l.id === filters.logId) ?? logs[0];
+    const selection = await openLogFor(accessToken, slug, filters.logId);
+    if (!selection) return { kind: "not-found" };
+    const { organisation, logs, log } = selection;
     const page = log
-      ? await listLogEntries(accessToken, orgId, log.id, filters)
+      ? await listLogEntries(accessToken, organisation.id, log.id, filters)
       : null;
     return {
       kind: "ok",
-      organisationName: membership.organisation.name,
+      organisationName: organisation.name,
       logs,
       logId: log?.id ?? null,
       page,

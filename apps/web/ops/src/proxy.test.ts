@@ -81,13 +81,25 @@ describe("proxy content security policy", () => {
   );
 });
 
-describe("the handover notice", () => {
+describe("log notices", () => {
   const cookies = "ops_session=abc; ops_flash=conflict.entry";
 
   it("is spent as the handover list is served, so a reload has none", () => {
     const response = proxy(request("/gaa/log/handovers", cookies));
     expect(response.headers.get("set-cookie")).toContain(
       "ops_flash=; Path=/gaa/log/handovers; Max-Age=0"
+    );
+  });
+
+  it("spends a follow notice on the page for the chosen log", () => {
+    const response = proxy(
+      request(
+        "/gaa/log/following?log=olg_2",
+        "ops_session=abc; ops_flash=ok.follow"
+      )
+    );
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/following; Max-Age=0"
     );
   });
 

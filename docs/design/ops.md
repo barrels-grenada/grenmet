@@ -69,6 +69,13 @@ at the foot of the sidebar. Colours stay the GMS palette.
    open items, items closed in the shift, an acknowledge button for someone else
    and a PDF download. Used on phones too: one column, 44 px controls.
 
+7. **What I hear about (`/<org>/log/following`)** sits beside Shift handover on
+   the log page. It keeps the chosen log and offers the same picker for several
+   open logs. The daily summary shows the current choice in words. Categories
+   sit under their parents, with “Covered by” naming the category already
+   followed. Each has its own button. Plain forms return to the same log with
+   a notice. The wall screen has no link or controls.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

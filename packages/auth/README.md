@@ -158,6 +158,11 @@ the bare session name is read only until `BARE_COOKIE_READ_UNTIL`. The API
 reads GMS Admin's cookie by its bare name, so that app's `proxy.ts` sends it
 under that name.
 
+After a rollback to a release without the prefix, the `__Host-` cookies stay in
+browsers and that release neither reads nor clears them. Releasing again can
+bring back a session from before the rollback, even after a sign-out in between:
+end sessions (revoke them in the API) before that second release.
+
 #### `readSessionCookie(config)`
 
 Read the session token from the incoming request cookie store.

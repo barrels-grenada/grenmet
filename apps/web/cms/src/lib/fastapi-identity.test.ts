@@ -1,5 +1,6 @@
 import type { AuthConfig } from "@barrelsgd/auth";
 import { sessionTokenFrom } from "@barrelsgd/auth/server";
+import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   readFastApiIdentity,
@@ -96,6 +97,35 @@ describe("FastAPI is the identity authority", () => {
   });
 });
 
+const HEADERS = [
+  "",
+  "s=bare",
+  "__Host-s=host",
+  "s=bare; __Host-s=host",
+  "__Host-s=host; s=bare",
+  "__Host-s=first; __Host-s=last",
+  "s=first; s=last",
+  "\u00a0__Host-s=other; __Host-s=host",
+  "__Host-s=host; \u00a0__Host-s=other",
+  "\u00a0__Host-s=other",
+  "a=1; \u00a0__Host-s=other; s=bare",
+  "\u00a0s=other",
+  "a=1;\t__Host-s=tab",
+  "a=1;__Host-s=close",
+  "a=1;    __Host-s=spaced",
+  "__Host-s =space-before-equals; s=bare",
+  "__Host-s= space-after-equals",
+  '__Host-s="quoted"',
+  "__Host-s=a%20b",
+  "__Host-s=%E0%A4%A; s=bare",
+  "__Host-s=good; __Host-s=%",
+  "__Host-s=%; __Host-s=good",
+  "__Host-s=; s=bare",
+  "__Host-s; s=bare",
+  "__host-s=other-case; s=bare",
+  "x__Host-s=other",
+];
+
 describe("the session cookie, read from a raw header", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -108,28 +138,20 @@ describe("the session cookie, read from a raw header", () => {
       vi.stubEnv("NODE_ENV", mode);
       for (const now of [Date.UTC(2026, 11, 24), Date.UTC(2027, 0, 31)]) {
         vi.useFakeTimers({ now });
-        for (const pairs of [
-          [],
-          [["s", "bare"]],
-          [["__Host-s", "host"]],
-          [
-            ["s", "bare"],
-            ["__Host-s", "host"],
-          ],
-          [
-            ["s", "bare"],
-            ["__Host-s", ""],
-          ],
-        ] as [string, string][][]) {
-          const jar = new Map(pairs.map(([name, value]) => [name, { value }]));
+        for (const cookie of HEADERS) {
+          const headers = new Headers({ cookie });
+          const request = new NextRequest("https://cms.test/", { headers });
           expect(
-            sessionTokenFromHeader(
-              pairs.map((pair) => pair.join("=")).join("; "),
-              "s"
-            )
-          ).toBe(sessionTokenFrom(jar, "s"));
+            sessionTokenFromHeader(headers.get("cookie"), "s"),
+            JSON.stringify(cookie)
+          ).toBe(sessionTokenFrom(request.cookies, "s"));
         }
       }
     }
   );
+
+  it("does not take a look-alike name for the session", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(sessionTokenFromHeader("\u00a0__Host-s=other", "s")).toBeUndefined();
+  });
 });

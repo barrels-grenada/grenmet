@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ delete: vi.fn(), set: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(jar) }));
@@ -32,6 +32,7 @@ import { GET } from "./route";
 
 const HEX_64 = /^[0-9a-f]{64}$/u;
 
+beforeEach(() => vi.stubEnv("NODE_ENV", "production"));
 afterEach(() => vi.clearAllMocks());
 
 it("remembers a safe return address across the Google round trip", async () => {

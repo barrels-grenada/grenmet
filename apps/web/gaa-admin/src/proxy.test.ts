@@ -188,7 +188,15 @@ describe("the session cookie on the rewrites to FastAPI", () => {
   it("goes under the name the API reads, from the __Host- cookie", () => {
     expect(
       cookieSent("test-session=bare; theme=dark; __Host-test-session=host")
-    ).toBe("theme=dark; test-session=host");
+    ).toBe("test-session=host");
+  });
+
+  it("sends no look-alike name as a session", () => {
+    expect(
+      cookieSent(
+        "\u00a0__Host-test-session=other; \u00a0test-session=other; theme=dark"
+      )
+    ).toBeNull();
   });
 
   it("still accepts the bare name while it is read", () => {

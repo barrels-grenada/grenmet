@@ -47,6 +47,7 @@ async function outcome() {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
   vi.clearAllMocks();
   passkeyUpgradeDestination.mockResolvedValue(null);
   const values: Record<string, string> = {

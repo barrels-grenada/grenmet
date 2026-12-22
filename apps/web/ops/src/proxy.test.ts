@@ -71,3 +71,13 @@ describe("proxy content security policy", () => {
     }
   });
 });
+
+describe("a deployed app's session cookie", () => {
+  it("is read under its __Host- name", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    mode.nodeEnv = "production";
+    const response = await proxy(request("/gaa", "__Host-ops_session=abc"));
+    expect(response.headers.get("location")).toBeNull();
+    vi.unstubAllEnvs();
+  });
+});

@@ -842,7 +842,7 @@ app) can start a handoff. Staff apps (`gaa-admin`, `cms`) have no sign-in routes
 their own: their handoff requires an approved staff account and their sessions mint
 ordinary staff tokens without an `app` claim. `POST /auth/sessions` ignores an
 `app_name` that names any registered app. The cookie-authenticated routes read
-GMS Admin's host-only cookie, `admin_session` (`BROWSER_SESSION_COOKIE_NAME`).
+GMS Admin's host-only cookie (`__Host-admin_session` in a deployed browser; its proxy sends the API `admin_session`, `BROWSER_SESSION_COOKIE_NAME`).
 
 Barrels HR registers as the `hr` staff client. Its handoff and redeem endpoints
 return 503 while `HR_SSO_CLIENT_SECRET` is empty. An approved staff account gets an

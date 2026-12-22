@@ -7,6 +7,8 @@ const auth = vi.hoisted(() => ({
   logoutSession: vi.fn(),
   readSessionCookie: vi.fn(),
   getRequestOrigin: (headers: Headers) => `https://${headers.get("host")}`,
+  isSameOrigin: (headers: Headers) =>
+    headers.get("origin") === `https://${headers.get("host")}`,
 }));
 vi.mock("@barrelsgd/auth/server", () => auth);
 vi.mock("@barrelsgd/auth", () => ({ isAuthApiError: () => false }));

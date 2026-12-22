@@ -34,3 +34,16 @@ describe("proxy (signed-out editor visits)", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 });
+
+describe("a deployed app's session cookie", () => {
+  it("is read under its __Host- name", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = proxy(
+      new NextRequest("https://cms.barrels.test/admin", {
+        headers: { cookie: "__Host-cms_session=abc" },
+      })
+    );
+    expect(response.headers.get("location")).toBeNull();
+    vi.unstubAllEnvs();
+  });
+});

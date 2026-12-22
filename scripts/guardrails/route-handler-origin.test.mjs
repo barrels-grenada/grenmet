@@ -52,6 +52,10 @@ const FROM_REQUEST = [
   /(?<![\w$])_?(?:request|req)(?:\??\.clone\(\))?\??\.(?:url|nextUrl)\b/u,
   // const { url } = request
   /\{[^{}]*\b(?:url|nextUrl)\b[^{}]*\}\s*=\s*_?(?:request|req)(?![\w$.(])/u,
+  // ({ url }: Request)
+  /\(\s*\{[^{}]*\b(?:url|nextUrl)\b[^{}]*\}\s*:\s*(?:Next)?Request\b/u,
+  // request["url"]
+  /(?<![\w$])_?(?:request|req)(?:\?\.)?\[\s*["'](?:url|nextUrl)["']\s*\]/u,
 ];
 
 function usesRequestAddress(source, allowed) {
@@ -81,6 +85,10 @@ test("the check catches every way of using the request's own address", () => {
     "request.clone().url",
     "_request.url",
     "ctx.request.url",
+    "function GET({ url }: Request) {}",
+    "({ method, nextUrl }: NextRequest) => method",
+    'request["url"]',
+    "req?.['nextUrl']",
     'const a = { Accept: "*/*" }; go(request.url); /* end */',
     'fetch("https://a.test", request.url)',
     "legacyAccountRedirect(new URL(request.url).origin, request.url)",

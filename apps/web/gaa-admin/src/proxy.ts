@@ -132,20 +132,15 @@ function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
 }
 
 /**
- * The API reads this app's session cookie by its bare name
- * (BROWSER_SESSION_COOKIE_NAME), so a deployed app sends the session it accepts
- * under that name and no other copy of it.
+ * The API reads one cookie: this app's session, by its bare name
+ * (BROWSER_SESSION_COOKIE_NAME). A deployed app sends the session it accepts
+ * under that name and nothing else: the API trims names more loosely than the
+ * browser compares them.
  */
 function apiCookieHeader(request: NextRequest): string {
   const name = getSessionCookieName();
-  const own = new Set([name, hostCookieName(name)]);
-  const pairs = request.cookies
-    .getAll()
-    .filter((cookie) => !own.has(cookie.name))
-    .map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`);
   const token = sessionTokenFrom(request.cookies, name);
-  if (token) pairs.push(`${name}=${encodeURIComponent(token)}`);
-  return pairs.join("; ");
+  return token ? `${name}=${encodeURIComponent(token)}` : "";
 }
 
 /**
@@ -170,8 +165,13 @@ function rewriteToApi(request: NextRequest, target: URL): NextResponse {
       headers.set(header, value);
     }
   }
-  if (renamed && headers.has("cookie")) {
-    headers.set("cookie", apiCookieHeader(request));
+  if (renamed) {
+    const cookie = apiCookieHeader(request);
+    if (cookie) {
+      headers.set("cookie", cookie);
+    } else {
+      headers.delete("cookie");
+    }
   }
   return NextResponse.rewrite(target, { request: { headers } });
 }

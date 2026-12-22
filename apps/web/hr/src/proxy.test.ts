@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isPublicPath, proxy } from "@/proxy";
 
 function request(path: string, cookie?: string) {
@@ -41,5 +41,14 @@ describe("proxy", () => {
     expect(isPublicPath("/signinx")).toBe(false);
     expect(isPublicPath("/authority")).toBe(false);
     expect(isPublicPath("/api/healthz")).toBe(false);
+  });
+});
+
+describe("a deployed app's session cookie", () => {
+  it("is read under its __Host- name", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = await proxy(request("/", "__Host-hr_session=abc"));
+    expect(response.headers.get("location")).toBeNull();
+    vi.unstubAllEnvs();
   });
 });

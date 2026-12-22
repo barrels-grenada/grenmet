@@ -85,6 +85,7 @@ function expectBindingCleared() {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
   passkeyUpgradeDestination.mockResolvedValue(null);
   mockCookies.get.mockReturnValue({ value: "binding" });
 });

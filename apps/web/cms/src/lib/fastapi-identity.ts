@@ -18,19 +18,23 @@ export interface StaffIdentity {
 // migration image loads this file without that package. The test holds the two
 // to the same answers.
 const BARE_COOKIE_READ_UNTIL = Date.UTC(2027, 0, 31);
+const PAIR_SEPARATOR = /; */u;
 
+// As Next's cookie store reads a header: names are compared exactly (only the
+// spaces after `;` are removed), the last readable value wins, and a value that
+// cannot be decoded is skipped.
 function cookieValue(header: string | null, name: string): string | undefined {
-  const found = header
-    ?.split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-  if (found === undefined) return;
-  try {
-    return decodeURIComponent(found.slice(name.length + 1));
-  } catch {
-    // Present but unreadable: still the cookie that counts.
-    return "";
+  let value: string | undefined;
+  for (const pair of header?.split(PAIR_SEPARATOR) ?? []) {
+    const at = pair.indexOf("=");
+    if ((at === -1 ? pair : pair.slice(0, at)) !== name) continue;
+    try {
+      value = at === -1 ? "true" : decodeURIComponent(pair.slice(at + 1));
+    } catch {
+      // Skipped, as above.
+    }
   }
+  return value;
 }
 
 export function sessionTokenFromHeader(

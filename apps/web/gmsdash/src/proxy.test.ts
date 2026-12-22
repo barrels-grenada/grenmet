@@ -203,3 +203,12 @@ describe("proxy content security policy (nonce, Report-Only)", () => {
     expect(call("/", SESSION).headers.get(POLICY_HEADER)).toBeNull();
   });
 });
+
+describe("a deployed app's session cookie", () => {
+  it("is read under its __Host- name", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = await call("/", "__Host-gmsdash_session=abc", true);
+    expect(response.headers.get("location")).toBeNull();
+    vi.unstubAllEnvs();
+  });
+});

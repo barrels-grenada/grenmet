@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
 
 function load(nodeEnv: string) {
   vi.resetModules();
+  vi.stubEnv("NODE_ENV", nodeEnv);
   vi.doMock("./env", () => ({ env: { NODE_ENV: nodeEnv } }));
   return import("./code-link-cookies");
 }

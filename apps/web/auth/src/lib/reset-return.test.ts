@@ -12,6 +12,7 @@ vi.mock("./return-to", () => ({
 import { rememberResetReturn, takeResetReturn } from "./reset-return";
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
   jar.get.mockReset();
   jar.set.mockReset();
 });

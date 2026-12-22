@@ -240,3 +240,12 @@ describe("proxy drops a client-sent CSP request header (#2348)", () => {
     }
   });
 });
+
+describe("a deployed app's session cookie", () => {
+  it("is read under its __Host- name", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = await call("/", "__Host-barrels_admin_session=abc", true);
+    expect(response.headers.get("location")).toBeNull();
+    vi.unstubAllEnvs();
+  });
+});

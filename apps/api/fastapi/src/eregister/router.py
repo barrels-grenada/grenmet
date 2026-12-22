@@ -1518,7 +1518,7 @@ async def public_month_summary(
     summary="MBIA climate indices for one year",
     description=(
         "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
-        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "accepted SYNOPs (and imported hours not yet accepted), for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
         "and from 1 mm; a day without a total ends a run; the year counts the runs "
@@ -1530,7 +1530,7 @@ async def public_month_summary(
         "variable, or a year with more than 15 or any such month, is null and the "
         "variable is listed in `incomplete`; `*_days` and `expected_days` give "
         "coverage, so the current year reads incomplete, not low. "
-        "Provisional until every contributing reading is accepted. `climate` is "
+        "Provisional while an imported hour in the period is not accepted. `climate` is "
         "null with no readings for the year; `years` holds the whole-year values "
         "of every year with readings, or is null when they cannot be calculated. "
         "Returns 503 when the register is unavailable."

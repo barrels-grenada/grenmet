@@ -5,8 +5,8 @@ the pages from going empty: an hour the hourly-sheet importer made (its notes be
 with ``IMPORT_NOTE_PREFIX``) is public while still a draft, labelled provisional
 until accepted. Archive (``historical``) hours are official as recorded. A
 correction that is not approved yet changes nothing: the version it replaces stays
-public until the correction is accepted. ``PUBLIC_HOURS_CTE`` holds the rule once;
-every query here reads it. Rejected readings never appear. Only the decoded fields
+public until the correction is accepted. ``PUBLIC_ROW`` holds the rule once;
+every public query reads it. Rejected readings never appear. Only the decoded fields
 in ``PublicObservation`` leave this module.
 """
 
@@ -377,44 +377,54 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     )
 
 
-# The one place that decides which stored rows may be shown. ``public_hours`` has
-# one row per hour: the newest version that is approved (or, for an imported
-# hour, still a draft) and not rejected. ``state`` there is the version's own
-# state: a version a correction replaced is ``superseded``, and ``superseded_from``
-# holds what it was, so an approved version stays public until its correction is
-# accepted. A keyed draft, a reopened hour (no longer accepted) and a legacy
-# superseded row that remembers no earlier state are not shown. Bind
-# ``:station`` and ``:import_mark`` (``IMPORT_NOTE_PREFIX``) with it.
-PUBLIC_HOURS_CTE = """
-public_hours AS (
-  SELECT DISTINCT ON (o.station_id, o.kind, o.observed_at)
-         o.id, o.station_id, o.station_name, o.kind, o.observed_at,
-         o.created_at, o.body, o.state
-  FROM (
-    SELECT r.id, r.station_id, r.station_name, r.kind, r.observed_at,
-           r.created_at, r.body,
-           CASE WHEN r.state = 'superseded'
-                THEN CAST(r.superseded_from AS text)
-                ELSE CAST(r.state AS text) END AS state
-    FROM register_observations r
-    WHERE r.kind = 'SYNOP' AND r.station_id = :station
-  ) o
-  WHERE o.state = 'accepted'
-     OR o.state = 'historical'
-     OR (o.state IN ('draft', 'qc_pending')
-         AND starts_with(
-               COALESCE(CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
-                             THEN o.body -> 'workbook' -> 'notes'
-                             ELSE o.body -> 'notes' END #>> '{}', ''),
-               :import_mark))
-  ORDER BY o.station_id, o.kind, o.observed_at, o.created_at DESC, o.id DESC
+# The one place that decides which stored rows may be shown, written as a test
+# on one row so that a query keeps walking the station-time index and stops at
+# the first hit. A row is public when its own state is accepted or historical, or
+# it is an imported draft or qc_pending row (its notes start with the import mark).
+# "Its own state" is ``superseded_from`` for a row a correction replaced, so an
+# approved version stays public until its correction is accepted; a keyed draft,
+# a reopened hour (no longer accepted) and a legacy superseded row that remembers
+# no earlier state are not shown. And no later version of the same hour (by
+# ``created_at``, then ``id``) is public itself, so a correction takes the hour
+# over once it is accepted. A query names the row ``o``, binds ``:station`` and
+# ``:import_mark`` (``IMPORT_NOTE_PREFIX``), and writes ``%PUBLIC_ROW%`` for the test
+# and ``%PUBLIC_STATE%`` for the state to show (see ``public_query``).
+_OWN_STATE = """CASE WHEN {a}.state = 'superseded'
+                 THEN CAST({a}.superseded_from AS text)
+                 ELSE CAST({a}.state AS text) END"""
+_OWN_NOTES = """COALESCE(
+               CASE WHEN jsonb_typeof({a}.body -> 'workbook') = 'object'
+                    THEN {a}.body -> 'workbook' -> 'notes'
+                    ELSE {a}.body -> 'notes' END #>> '{}', '')"""
+_SHOWN = """(({own} IN ('accepted', 'historical'))
+          OR ({own} IN ('draft', 'qc_pending')
+              AND starts_with({notes}, :import_mark)))"""
+
+
+def _shown(alias: str) -> str:
+    return (_SHOWN.replace("{own}", _OWN_STATE).replace("{notes}", _OWN_NOTES)).replace(
+        "{a}", alias
+    )
+
+
+PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
+_NO_LATER_VERSION = """(%SHOWN_O%
+      AND NOT EXISTS (
+        SELECT 1 FROM register_observations n
+        WHERE n.station_id = o.station_id AND n.kind = o.kind
+          AND n.observed_at = o.observed_at
+          AND (n.created_at, n.id) > (o.created_at, o.id)
+          AND %SHOWN_N%))"""
+PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
+    "%SHOWN_N%", _shown("n")
 )
-"""
 
 
-def public_query(select_sql: str) -> TextClause:
-    """A query that reads ``public_hours``: the rule above, then ``select_sql``."""
-    return text("".join(("WITH ", PUBLIC_HOURS_CTE, select_sql)))
+def public_query(sql: str) -> TextClause:
+    """``sql`` with ``%PUBLIC_ROW%`` and ``%PUBLIC_STATE%`` filled in, as a query."""
+    return text(
+        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
+    )
 
 
 # /public/current never shows archive data: historical rows are left out of
@@ -423,10 +433,13 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
     result = await session.execute(
         public_query(
             """
-            SELECT o.station_id, o.station_name, o.observed_at, o.state, o.body
-            FROM public_hours o
-            WHERE o.state <> 'historical'
+            SELECT o.station_id, o.station_name, o.observed_at,
+                   %PUBLIC_STATE% AS state, o.body
+            FROM register_observations o
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
               AND o.observed_at <= :latest
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 1
             """
@@ -481,9 +494,11 @@ async def _day_extremes(
         public_query(
             """
             SELECT o.body
-            FROM public_hours o
-            WHERE o.state <> 'historical'
+            FROM register_observations o
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
               AND o.observed_at >= :start AND o.observed_at < :before
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 24
             """
@@ -520,12 +535,14 @@ DRY_DAY_MM = Decimal(1)
 
 _MONTH_SQL = public_query(
     """
-    , usable AS (
-      SELECT o.station_name, o.observed_at, o.state,
+    WITH usable AS (
+      SELECT o.station_name, o.observed_at, %PUBLIC_STATE% AS state,
              CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                   THEN o.body -> 'workbook' ELSE o.body END AS wb
-      FROM public_hours o
-      WHERE o.observed_at >= :start AND o.observed_at < :stop
+      FROM register_observations o
+      WHERE o.kind = 'SYNOP' AND o.station_id = :station
+        AND o.observed_at >= :start AND o.observed_at < :stop
+        AND %PUBLIC_ROW%
     ),
     raw AS (
       SELECT station_name, observed_at, state,
@@ -603,8 +620,10 @@ _WIND_SQL = public_query(
     SELECT o.observed_at,
            CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                 THEN o.body -> 'workbook' ELSE o.body END AS wb
-    FROM public_hours o
-    WHERE o.observed_at >= :start AND o.observed_at < :stop
+    FROM register_observations o
+    WHERE o.kind = 'SYNOP' AND o.station_id = :station
+      AND o.observed_at >= :start AND o.observed_at < :stop
+      AND %PUBLIC_ROW%
     ORDER BY o.observed_at
     """
 )

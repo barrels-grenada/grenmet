@@ -2882,8 +2882,8 @@ the period and `incomplete` lists the variables withheld (`rain`, `tx`, `tn`, `t
 The current, unfinished year therefore reads incomplete, not low. This changed the
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
-`provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+`provisional` is true while a contributing
+imported hour is not yet `accepted`; a keyed draft and a correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional, to_date}` under the same rules, whichever
 `year` was asked for; `to_date` (also on `climate`) is true until the year is over.

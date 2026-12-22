@@ -12,6 +12,7 @@ lists what differs.
 
 ## What is in the repository
 
+- `apps/web/ops/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on Ops at 65 KiB and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/ops/wrangler.jsonc`: Workers `ops-web` (production) and
   `ops-web-staging`; R2 incremental-cache buckets; public vars
   (`AUTH_API_URL`, `AUTH_APP_URL`, `AUTH_API_V1_STR`, `BARRELS_RUNTIME=workers`,
@@ -163,6 +164,20 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    Worker that holds it (account, admin, bookings, events, gaa-admin, gms, gmsdash, hr, ops); a holder
    left on the old value stops forwarding visitor addresses and its sign-ins share one bucket. Observability stays off: `"enabled": false` in both `wrangler.jsonc`, and the
    dashboard shows no request logs.
+4a. **Request body limit check, before attaching.** Do not attach a domain until the released
+   version answers 413 to an oversized request (#2351). The production Workers have no
+   address of their own (`workers_dev` is off), so run the check on the staging Workers
+   after confirming the deploy run for staging built the release commit (Actions, the
+   `staging` run of `deploy-hr-workers.yml` and `deploy-ops-workers.yml`; its sha equals
+   the tag's). Staging is behind Cloudflare Access: send the staging service token the same
+   way the staging smoke does (`docs/env.md`, the staging Access service token row). Then:
+   - HR: POST a body of 2 MiB + 1 byte (`head -c 2097153 /dev/zero`) to
+     `https://hr.staging.barrels.gd/signin`; expect 413.
+   - Ops: POST a body of 65 KiB + 1 byte (`head -c 66561 /dev/zero`) to
+     `https://ops.staging.barrels.gd/api/picture/gaa`; expect 413.
+
+   Any other answer means the release is not the expected one: stop, do not attach. A 403
+   or an Access login page means the service token was not sent.
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
 6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
@@ -175,6 +190,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    - Full sign-in through `https://auth.barrels.gd`; an organisation page loads (HR staff page,
      ops Now view); an ops non-member gets 404.
    - Security headers and the CSP Report-Only header are present (`curl -sI`).
+   - The body limit holds on the live hosts: the 4a checks against `https://hr.barrels.gd/signin` and `https://ops.barrels.gd/api/picture/gaa` (no Access token) answer 413.
    - `wrangler tail` shows no 403 from the API.
    - A Sentry test event from HR arrives (no personal data).
    - The GMS portal's HR link lands on `https://hr.barrels.gd`.

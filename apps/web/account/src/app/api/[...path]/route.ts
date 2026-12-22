@@ -107,6 +107,11 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
   for (const headerName of HOP_BY_HOP_RESPONSE_HEADERS) {
     responseHeaders.delete(headerName);
   }
+  // The API sets no global no-store, and these responses are personal: a
+  // response with no Cache-Control of its own is never cached by a shared cache.
+  if (!responseHeaders.has("cache-control")) {
+    responseHeaders.set("cache-control", "private, no-store");
+  }
   // A redirect (307 to presigned storage for a photo) is passed through as is:
   // the browser follows it, and the proxy never follows it itself.
   return new NextResponse(upstreamResponse.body, {

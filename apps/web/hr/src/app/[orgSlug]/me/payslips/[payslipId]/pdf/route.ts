@@ -5,6 +5,9 @@ import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
+/** A stalled API must not hold a Worker request open. */
+const API_TIMEOUT_MS = 10_000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 interface PdfContext {
@@ -36,18 +39,28 @@ export async function GET(
 
   const config = getAuthConfig();
   let response: Response;
+  // The deadline covers only the wait for the response headers; it is cleared
+  // before the PDF body streams so a slow download is not cut off.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
     response = await fetch(
       `${config.authApiBaseUrl}${config.authApiPrefix}/hr/payroll/payslips/${payslipId}/pdf`,
       {
         headers: { authorization: `Bearer ${session.accessToken}` },
         cache: "no-store",
+        signal: controller.signal,
       }
     );
   } catch (error) {
+    clearTimeout(timer);
     reportError(error, "hr-payslip-pdf");
-    return fail(503, "Download unavailable");
+    return NextResponse.json(
+      { detail: "Download unavailable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
   }
+  clearTimeout(timer);
 
   if (response.status === 200 && response.body) {
     const headers = new Headers({

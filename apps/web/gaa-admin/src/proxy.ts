@@ -227,12 +227,19 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
  * with a dot in it, i.e. a filename. next/image fetches those server-side
  * without the session cookie, so redirecting them to /signin makes every image
  * fail to render. The `/wxwatch` pages carry no dot and stay behind auth.
+ *
+ * `api/` is exempt (#2351): for a matched path Next copies the whole request
+ * body before the proxy runs, so any signed-out POST would hold up to the copy
+ * limit in memory, and a large upload would be cut at 10 MB. `/api/[...path]`
+ * checks the origin, the session cookie and the token exchange before it reads
+ * the body. The lookahead needs the slash, so a bare `/api` and `/apiary` still
+ * go through the proxy.
  */
 export const config = {
   matcher: [
     "/",
     // maplibre-gl-worker.mjs: the map's web worker (src/lib/maplibre-worker.ts);
     // a redirect to /signin would leave every map blank.
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|images/|wxwatch/.*\\.).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|images/|api/|wxwatch/.*\\.).*)",
   ],
 };

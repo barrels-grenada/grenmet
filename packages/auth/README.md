@@ -268,7 +268,7 @@ redirect(buildSharedSignInUrl(authConfig, { origin, returnTo: "/dashboard" }));
 
 #### `getRequestOrigin(requestHeaders)`
 
-Derive the request origin from headers (`x-forwarded-host` → `host` fallback). Use this to build absolute return URLs.
+Derive the request origin from headers. A deployed app uses only `Host` (the name the proxy or Cloudflare routed); development also honours `x-forwarded-host`. Use this to build absolute return URLs.
 
 #### `getSafeLocalReturnTo(value)`
 

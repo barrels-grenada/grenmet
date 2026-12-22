@@ -42,6 +42,8 @@ Uses `@barrelsgd/auth/server` directly; sign-in goes through auth.barrels.gd.
 
 Consumes FastAPI endpoints (HR, auth, CAP, wxproducts, wxwatch, stores, transport, janitorial) via `@barrelsgd/api-client`. Initialised in `src/components/providers/ApiProvider.tsx`. Configured via `src/lib/api.ts`.
 
+Lists of people, roles and permissions are read whole with `src/lib/read-pages.ts` (page 1, then the rest four at a time, at most 100 pages of 100). Never read page 1 only. `readPages` returns what it got with a `gap` (a later page failed, the list changed between reads, or it is over the maximum), and the screen must say so (`users/pages-notice.tsx`) and must not claim that nobody matches; `readAllPages` throws instead, for screens that must not work on part of a list. The staff table and Add staff use the hooks in `users/use-all-pages.ts`, whose query keys start with the generated ones so an invalidation refreshes them.
+
 ## Route groups
 
 ```text

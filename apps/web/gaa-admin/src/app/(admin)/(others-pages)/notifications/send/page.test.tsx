@@ -1,4 +1,5 @@
 import type { NoticeTargetsPublic } from "@barrelsgd/api-client";
+import { configureApiClient } from "@barrelsgd/api-client";
 import {
   fireEvent,
   render,
@@ -14,6 +15,7 @@ import { sendNotice } from "./actions";
 import SendNoticePage from "./page";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => window.location.origin,
   getAuthApiPrefix: () => "/api/v1",
@@ -26,6 +28,7 @@ vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const ORGANISATIONS = `${window.location.origin}/api/v1/hr/organisations`;
 const NOTICES = `${window.location.origin}/api/v1/notifications/notices`;
 const OPTIONS = `${NOTICES}/options`;
+const STEP_UP = `${window.location.origin}/api/v1/auth/sessions/me/step-up`;
 const organisation = { id: "org", name: "Airport", code: "A" };
 const targets: NoticeTargetsPublic = {
   departments: [
@@ -39,7 +42,10 @@ const server = setupServer(
   http.get(OPTIONS, () => HttpResponse.json(targets))
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  configureApiClient({ baseURL: window.location.origin });
+  server.listen({ onUnhandledRequest: "error" });
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -80,6 +86,29 @@ it("shows each target with how many people it reaches", async () => {
   expect(choices.getByText("Role · Shift lead · 1 person")).toBeEnabled();
 });
 
+it.each(["Title", "Message"])(
+  "asks before Back to notifications discards a typed %s",
+  async (label) => {
+    await renderPage();
+    const back = { name: "Back to notifications" };
+    expect(screen.getByRole("link", back)).toHaveAttribute(
+      "href",
+      "/notifications"
+    );
+    const field = screen.getByLabelText(label);
+    fireEvent.change(field, { target: { value: "Draft" } });
+    fireEvent.click(screen.getByRole("button", back));
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(dialog.getByRole("link", { name: "Discard draft" })).toHaveAttribute(
+      "href",
+      "/notifications"
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(field).toHaveValue("Draft");
+  }
+);
+
 it("sends a notice and reports the count even on a double click", async () => {
   const posts: unknown[] = [];
   server.use(
@@ -97,6 +126,12 @@ it("sends a notice and reports the count even on a double click", async () => {
   expect(dialog).toHaveTextContent(
     "Airport · Department · Operations · 23 people"
   );
+  expect(dialog).toHaveTextContent(
+    "This cannot be undone. People may also get it by email."
+  );
+  expect(dialog).toHaveTextContent(
+    "The count can include people with roles set in the notification settings."
+  );
   expect(dialog).toHaveTextContent(TITLE);
   expect(dialog).toHaveTextContent(MESSAGE);
   expect(posts).toHaveLength(0);
@@ -104,9 +139,9 @@ it("sends a notice and reports the count even on a double click", async () => {
   fireEvent.click(send);
   expect(send).toBeDisabled();
   fireEvent.click(send);
-  expect(
-    await screen.findByText("The notice reached 21 people.")
-  ).toBeVisible();
+  const result = await screen.findByText("The notice reached 21 people.");
+  expect(result).toBeVisible();
+  await waitFor(() => expect(result).toHaveFocus());
   expect(screen.queryByRole("button", REVIEW)).toBeNull();
   expect(posts).toEqual([
     {
@@ -141,6 +176,8 @@ it("allows keyboard cancellation and sends the selected role key", async () => {
 
 it.each([
   { header: "45", hint: "Try again in 45 seconds." },
+  { header: "60", hint: "Try again in 1 minute." },
+  { header: "61", hint: "Try again in 2 minutes." },
   { header: null, hint: "Try again later." },
   { header: "invalid", hint: "Try again later." },
 ])("shows when to try again after a 429 ($header)", async (testCase) => {
@@ -157,6 +194,53 @@ it.each([
   fireEvent.click(review());
   expect(await screen.findByRole("alert")).toHaveTextContent(hint);
   expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
+});
+
+async function verifyAndRetry(outcome: "sent" | "refused") {
+  const requests: unknown[] = [];
+  server.use(
+    http.post(NOTICES, async ({ request }) => {
+      requests.push(await request.json());
+      if (requests.length === 1 || outcome === "refused") {
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      return HttpResponse.json({ recipients: 23 }, { status: 201 });
+    }),
+    http.post(STEP_UP, async ({ request }) => {
+      requests.push(await request.json());
+      return HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" });
+    })
+  );
+  await renderPage();
+  fireEvent.click(review());
+  const code = await screen.findByLabelText("Authenticator code");
+  expect(screen.getByLabelText("Message")).toBeDisabled();
+  expect(requests).toHaveLength(1);
+  fireEvent.change(code, { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  return requests;
+}
+
+it("retries the same notice once after the code is accepted", async () => {
+  const requests = await verifyAndRetry("sent");
+  expect(
+    await screen.findByText("The notice reached 23 people.")
+  ).toBeVisible();
+  const draft = { department_id: "ops", title: TITLE, message: MESSAGE };
+  expect(requests).toEqual([draft, { code: "123456" }, draft]);
+});
+
+it("stops after a second step-up refusal and keeps the draft", async () => {
+  const requests = await verifyAndRetry("refused");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "still refused after the code"
+  );
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
+  expect(requests).toHaveLength(3);
 });
 
 const NO_PERMISSION = "You do not have permission to send notices";
@@ -213,9 +297,32 @@ it("asks which organisation before reading its groups", async () => {
   expect(requested).toEqual(["b"]);
 });
 
+it("counts down and sends all 792 message characters", async () => {
+  const message = "a".repeat(791);
+  const posts: unknown[] = [];
+  server.use(
+    http.post(NOTICES, async ({ request }) => {
+      posts.push(await request.json());
+      return HttpResponse.json({ recipients: 1 }, { status: 201 });
+    })
+  );
+  await renderPage();
+  fill("department:ops", message);
+  const field = screen.getByLabelText("Message");
+  expect(field).toHaveAccessibleDescription("1 character left");
+  fireEvent.change(field, { target: { value: `${message}!` } });
+  expect(field).toHaveAccessibleDescription("0 characters left");
+  fireEvent.click(screen.getByRole("button", REVIEW));
+  fireEvent.click(screen.getByRole("button", SEND));
+  expect(await screen.findByText("The notice reached 1 person.")).toBeVisible();
+  expect(posts).toEqual([
+    { department_id: "ops", title: TITLE, message: `${message}!` },
+  ]);
+});
+
 it("keeps an oversized paste for editing and blocks review", async () => {
   await renderPage();
-  const longText = "a".repeat(1001);
+  const longText = "a".repeat(793);
   fill("department:ops", longText);
   fireEvent.click(screen.getByRole("button", REVIEW));
   expect(screen.getByRole("alert")).toHaveTextContent("Shorten the message");
@@ -223,15 +330,28 @@ it("keeps an oversized paste for editing and blocks review", async () => {
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-it("keeps the draft when delivery cannot be confirmed", async () => {
-  server.use(http.post(NOTICES, () => HttpResponse.error()));
-  await renderPage();
-  fireEvent.click(review());
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Check with a recipient"
-  );
-  expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
-});
+it.each([408, 503, "network"])(
+  "keeps the draft and repeats the delivery warning on review after %s",
+  async (failure) => {
+    server.use(
+      http.post(NOTICES, () =>
+        typeof failure === "number"
+          ? new HttpResponse(null, { status: failure })
+          : HttpResponse.error()
+      )
+    );
+    await renderPage();
+    fireEvent.click(review());
+    const warning = "Check with a recipient before sending again.";
+    expect(await screen.findByRole("alert")).toHaveTextContent(warning);
+    expect(screen.getByLabelText("Message")).toHaveValue(MESSAGE);
+    fireEvent.click(screen.getByRole("button", REVIEW));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(warning);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(warning);
+  }
+);
 
 it("rejects blank, oversized or combined notices before posting", async () => {
   const post = vi.fn(() => HttpResponse.json({ recipients: 1 }));
@@ -240,7 +360,7 @@ it("rejects blank, oversized or combined notices before posting", async () => {
   for (const change of [
     { title: " " },
     { title: "a".repeat(121) },
-    { message: "a".repeat(1001) },
+    { message: "a".repeat(793) },
     { department_id: "ops" },
   ]) {
     const result = await sendNotice("org", { ...draft, ...change });

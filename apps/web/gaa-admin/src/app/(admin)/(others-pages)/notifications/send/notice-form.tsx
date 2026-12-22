@@ -14,17 +14,21 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { PageHeader } from "@/components/layout/page-header";
 import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
+import { MESSAGE_LIMIT } from "./notice-limits";
 
 type Target = NoticeDepartmentOption | NoticeRoleOption;
 
@@ -42,7 +46,16 @@ function audience(target: Target) {
 }
 
 const TITLE_LIMIT = 120;
-const MESSAGE_LIMIT = 1000;
+const DELIVERY_WARNING =
+  "Delivery could not be confirmed. Check with a recipient before sending again.";
+
+function messageCount(length: number) {
+  const remaining = MESSAGE_LIMIT - length;
+  if (remaining < 0 || remaining > 100) {
+    return `${length} / ${MESSAGE_LIMIT} characters`;
+  }
+  return remaining === 1 ? "1 character left" : `${remaining} characters left`;
+}
 
 function textError(title: string, message: string) {
   if (!(title.trim() && message.trim())) {
@@ -55,6 +68,39 @@ function textError(title: string, message: string) {
     return `Shorten the message to ${MESSAGE_LIMIT} characters or fewer.`;
   }
   return "";
+}
+
+export function NoticeHeader({ dirty = false }: { dirty?: boolean }) {
+  const back = dirty ? (
+    <AlertDialog>
+      <AlertDialogTrigger className="text-info text-sm underline">
+        Back to notifications
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogTitle>Discard this draft?</AlertDialogTitle>
+        <AlertDialogDescription>
+          Your title and message will be lost if you leave.
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogAction render={<Link href="/notifications" />}>
+            Discard draft
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : (
+    <Link className="text-info text-sm underline" href="/notifications">
+      Back to notifications
+    </Link>
+  );
+  return (
+    <PageHeader
+      actions={back}
+      description="You can send up to 10 notices an hour. Drafts are lost when you leave."
+      title="Send a notice"
+    />
+  );
 }
 
 export function NoticeForm({
@@ -73,11 +119,17 @@ export function NoticeForm({
   const [review, setReview] = useState<Target | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [uncertain, setUncertain] = useState(false);
   const [reached, setReached] = useState<number | null>(null);
+  const resultLine = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
   const stepUp = useStepUpRetry();
   const locked = sending || stepUp.waiting;
   const dirty = reached === null && Boolean(title || message);
+
+  useEffect(() => {
+    if (reached !== null) resultLine.current?.focus();
+  }, [reached]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -105,14 +157,14 @@ export function NoticeForm({
       } else if (result.stepUp) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => confirm(true));
+      } else if (result.uncertain) {
+        setUncertain(true);
       } else {
         setError(result.error);
       }
     } catch (cause) {
       reportError(cause, "send-notice");
-      setError(
-        "Check with a recipient before retrying. Delivery is uncertain."
-      );
+      setUncertain(true);
     } finally {
       setReview(null);
       setSending(false);
@@ -122,21 +174,29 @@ export function NoticeForm({
 
   if (reached !== null) {
     return (
-      <div className="space-y-3 text-sm">
-        <p className="font-medium wrap-anywhere" role="status">
-          {reached === 0
-            ? "The notice reached nobody."
-            : `The notice reached ${people(reached)}.`}
-        </p>
-        <a className="text-info underline" href="/notifications/send">
-          Write another notice
-        </a>
-      </div>
+      <>
+        <NoticeHeader />
+        <div className="space-y-3 text-sm">
+          <p
+            className="font-medium wrap-anywhere"
+            ref={resultLine}
+            role="status"
+            tabIndex={-1}
+          >
+            {reached === 0
+              ? "The notice reached nobody."
+              : `The notice reached ${people(reached)}.`}
+          </p>
+          <a className="text-info underline" href="/notifications/send">
+            Write another notice
+          </a>
+        </div>
+      </>
     );
   }
 
   const available = groups.some((group) => group.recipients > 0);
-  return (
+  const editor = (
     <div className="bg-card space-y-4 rounded-xl border p-4 text-sm">
       <h2 className="text-lg font-semibold wrap-anywhere">
         {organisation.name}
@@ -213,9 +273,14 @@ export function NoticeForm({
                 className="text-muted-foreground text-xs tabular-nums"
                 id={`${id}-message-count`}
               >
-                {message.length} / {MESSAGE_LIMIT} characters
+                {messageCount(message.length)}
               </span>
             </div>
+            {uncertain ? (
+              <p className="text-destructive" role="alert">
+                {DELIVERY_WARNING}
+              </p>
+            ) : null}
             {error ? (
               <p className="text-destructive" role="alert">
                 {error}
@@ -238,6 +303,16 @@ export function NoticeForm({
           <AlertDialogTitle>Send this notice?</AlertDialogTitle>
           <AlertDialogDescription>
             {organisation.name} · {review ? audience(review) : null}
+            <span className="block">
+              The count can include people with roles set in the notification
+              settings.
+            </span>
+            <span className="block">
+              This cannot be undone. People may also get it by email.
+            </span>
+            {uncertain ? (
+              <span className="text-destructive block">{DELIVERY_WARNING}</span>
+            ) : null}
           </AlertDialogDescription>
           <div className="min-w-0 space-y-2 text-sm">
             <p className="font-semibold">{title.trim()}</p>
@@ -256,5 +331,11 @@ export function NoticeForm({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+  return (
+    <>
+      <NoticeHeader dirty={dirty} />
+      {editor}
+    </>
   );
 }

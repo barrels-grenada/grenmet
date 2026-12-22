@@ -12,7 +12,8 @@ recorded in another system today. The owner has decided (14, 15 and 16 Dec 2026)
   2027, 00 UTC** (20:00 on Sunday 3 January in Grenada), with the old method kept as the
   fallback.
 - If the run is clean for **two weeks** (to Sunday 17 January), eRegister becomes the
-  only method; the decision is taken on Monday 18 January.
+  only method; the decision is taken on Monday 18 January. Until the cutover hour,
+  observers keep recording both ways.
 - eRegister is the source of truth that publishes 78958 to WIS2 (#619, #2221), and the old
   system does not publish under this identifier. The decision for the run (#4228) assumes
   the opposite, that the old route keeps reporting. **To confirm with GMS before the run.**
@@ -210,7 +211,8 @@ repair.
 
 1. **During the run:** observers keep the old method as the record; stop entering in
    eRegister (or continue record-only). Nothing to undo in the old system.
-2. **Stop publishing from eRegister:** turn the sending switch off (runbook, section 6).
+2. **Stop publishing from eRegister:** turn the sending switch off (runbook, section 6). If
+   it is found on during the run, a switch holder does this at once.
    Approvals then queue nothing, waiting files and emails are cancelled and hand sends are
    refused; no role needs to change. A WIS2 file already sent cannot be unsent, and a
    correction made while sending is off is recorded only: tell the GMS lead, who has the old

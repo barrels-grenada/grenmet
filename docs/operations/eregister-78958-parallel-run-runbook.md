@@ -15,6 +15,9 @@ UTC, so the run starts on Sunday evening, not on Monday morning:
 
 If double recording starts only on Monday morning, 4 January fails checks 2 and 5.
 
+**After the last hour, observers keep recording both ways until the cutover** (section 5).
+The two weeks are what is judged; the old route stays the only sender until the switch.
+
 The sending switch (#4261) and its control in GMS Admin (#4319) are in release v1.28.0.
 
 **To confirm with GMS before the run: does the old system report 78958 to WMO today?** This
@@ -54,7 +57,7 @@ Decisions this runbook relies on:
 | Switch holder | Any account with `eregister.stations.sending` (granted with `eregister-qc`). Two people hold it, so the flip never waits for one person |
 | Reviewer (duty or senior forecaster, `eregister-qc`) | Does daily checks 1 and 3, reviews the day (check 4), explains each difference of check 5 and logs the results |
 | Observers (`eregister-observer`) | Enter and approve each hour as in the observers' guide |
-| GMS lead (`gms-lead`) | Does daily check 2, the QC flags of check 4 and the export of check 5; weekly review, calls rollback, recommends go or no-go |
+| GMS lead (`gms-lead`) | Does daily check 2 and the QC flags of check 4; gives the platform runtime the old sheet and the export for check 5; weekly review, calls rollback, recommends go or no-go |
 | Owner | Approves the go decision and the cutover hour |
 
 **A GMS lead does three of the daily checks.** Missing hours (check 2) needs
@@ -110,9 +113,11 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
 1. **Switch still off.** The hourly register shows the yellow "Sending is switched off"
    banner. If it does not, reload once and read `sends_enabled` in
    `GET /api/v1/eregister/stations/78958/settings`: the page also says "on" when it could
-   not read the setting. If it is `true`, stop: tell the platform runtime at once,
-   because an approval may have queued a send. Check `GET /observations/{id}/sends` for the
-   day's hours and follow section 7 if anything went out.
+   not read the setting. If it is `true`, **a switch holder turns sending off at once**,
+   without waiting for anyone, and reads `sends_enabled: false`. Then tell the platform
+   runtime and the GMS lead, because an approval may have queued a send. Check
+   `GET /observations/{id}/sends` for the day's hours and follow section 7 if anything went
+   out.
 2. **Every hour accepted.** GMS Admin, Missing hours (`/wxproducts/hourly/missing`), for the
    UTC day: every hour reads "Recorded, not sent (accepted)". In the API
    (`GET /api/v1/eregister/org/missing-hours`) that is status `recorded` **and**
@@ -170,7 +175,7 @@ in checkable form):
 | 1 | Fourteen consecutive UTC days (4 to 17 January) with checks 1 to 4 passed, or every exception explained, fixed and not repeated | Daily log |
 | 2 | Comparison: every difference explained; none traced to an eRegister fault; data-entry differences fall week on week | Differences reports |
 | 3 | Every hour of the 14 days accepted in eRegister: each of the 336 hours has `observation_state: accepted` in `missing-hours` (a `recorded` status alone is not enough, it includes draft and qc_pending), and the alert-flag success metric holds (all hours recorded for 7 days) | `missing-hours` daily log, flag metric |
-| 4 | `qms-metrics` `archive_completeness` is 100% in both weeks (hours with an accepted or historical SYNOP in the register). The `products_on_time` metric is **not** a criterion: it reads only eRegister `sent` WIS2 rows (`qms.py`, `deliveries.py`), and the run sends none, so it reads 0% by construction. On time is judged at cutover instead (section 5, step 5) | Weekly reading |
+| 4 | `qms-metrics` `archive_completeness` is 100% in both weeks (hours with an accepted or historical SYNOP in the register). The `products_on_time` metric is **not** a criterion: it reads only eRegister `sent` WIS2 rows (`qms.py`, `deliveries.py`), and the run sends none, so it reads 0% by construction. On time is judged at cutover instead (section 5, step 6) | Weekly reading |
 | 5 | No open incident for eRegister, no unresolved QC flag that points to a fault | `incident-runbook.md`, `qc-flags` |
 | 6 | Cutover preconditions in section 5 are ready (wis2box up, recipients set, monitoring configured) | Section 5 checklist |
 | 7 | Observers and reviewers say they are ready; the GMS lead recommends; the owner approves | Issue comments |
@@ -191,24 +196,29 @@ production: rehearse on staging.
 Choose a quiet hour with the old route's owner, the GMS lead and the platform runtime on
 hand. The aim is that exactly one system sends each hour.
 
+From 18 January to the cutover, sending stays off, observers keep recording both ways, and
+daily checks 1 to 3 go on.
+
 1. **Agree the first hour** that eRegister will send, in UTC, and the same hour the old
-   route stops sending for 78958. Write both in the issue.
+   route stops sending for 78958. Write both in the issue. The GMS lead tells every observer
+   this hour before the flip.
 2. **Preconditions** (plan, section 1.2): production `WIS2BOX_*` set and a test file reaches
    wis2box, `EREGISTER_OBS_RECIPIENTS` set, `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker
    job `send_wis2_publications` running, the `eregister-sends` and `wis2-sends` monitors
    configured. Do not switch on without them: every approval would then store refused sends
    and alert duty, and no report would go out.
-3. **Close the run's hours first.** Every hour before the agreed one is approved: check 2
-   shows no missing, draft or waiting hour. **After the flip, approving any earlier hour
-   sends it**, also a leftover draft or an hour keyed late from paper.
+3. **Close the earlier hours first.** Every hour before the agreed one is approved, from the
+   run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
+   the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed
+   late from paper.
 4. **Flip.** A switch holder, on the GMS lead's word, after the hour before the agreed one is
    approved and before the agreed hour itself: **Turn sending on** on the Sending card in GMS
    Admin. Then read `sends_enabled: true` in `GET /api/v1/eregister/stations/78958/settings`.
    The card alone is not proof: it also says "on" when it could not read the setting.
-5. **Do not send the run's hours.** The old route already reported them, and WMO would get
-   duplicates. Nothing in eRegister stops this yet (section 9, item 6). So after the flip, for
-   an hour of the run: never press publish, email or Recover, and do not key, approve, correct
-   or reopen one without asking the platform runtime first.
+5. **Do not send any hour before the agreed one.** The old route already reported it, and
+   WMO would get a duplicate. Nothing in eRegister stops this yet (section 9, item 6). So after
+   the flip, for any earlier hour: never press publish, email or Recover, and do not key,
+   approve, correct or reopen one without asking the platform runtime first.
 6. **Watch the first three hours.** For each: accepted, then `GET /observations/{id}/sends`
    shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` counts the hour
    on time (this is where on time is first measurable). Platform runtime confirms the file is on wis2box and the old route sent nothing
@@ -224,6 +234,7 @@ hand. The aim is that exactly one system sends each hour.
 | Off, before 20:00 on Sunday 3 January | Switch holder, asked by the platform runtime | GMS Admin, hourly register, Sending card: **Turn sending off** |
 | Read | Anyone with register access | `GET /api/v1/eregister/stations/78958/settings` (`sends_enabled`). The banner on the same page proves "off"; no banner does not prove "on" |
 | On, at cutover | Switch holder, on the GMS lead's word after the owner's go | Same card: **Turn sending on** |
+| Off again, if found on during the run | Switch holder, at once, without waiting for anyone | Same card: **Turn sending off** |
 | Off again, rollback | Switch holder, on the GMS lead's word, at any hour | Same card: **Turn sending off** |
 
 The card calls `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": false}` or
@@ -238,25 +249,33 @@ Two kinds, as the plan says: the run is a decision, not a repair.
 **During the run.** Observers keep the old method as the record. Either stop entering in
 eRegister, or continue record-only. Nothing is undone in the old system.
 
-If eRegister sent an hour by mistake: do not resend or delete it. Tell the GMS lead and the
-owner the same day, and write the cause in the issue. If its values were wrong, correct them in
-eRegister too, but that is recorded only while sending is off: **the GMS lead has the old route
-send the correction.** The same holds for any wrong report during the run.
+If eRegister sent an hour by mistake:
+
+1. **A switch holder turns sending off at once** and reads `sends_enabled: false`. While it is
+   on, every approval and every correction sends another report.
+2. Do not resend or delete the hour. Tell the GMS lead and the owner the same day, and write
+   the cause in the issue.
+3. If its values were wrong, correct them in eRegister only now. With sending off that is
+   recorded only: **the GMS lead has the old route send the correction.** The same holds for
+   any wrong report during the run.
 
 **After cutover.**
 
 1. The GMS lead calls it. A switch holder turns sending off and confirms the banner.
    Approvals stop queuing sends at once, and files and emails still waiting are cancelled. A
    file whose transfer has already started still goes out, and a sent file cannot be unsent.
-   List the hours whose files were cancelled (`GET /observations/{id}/sends`): the deliveries
-   page shows an unsent hour of the off time as "Sending off", not as missing.
-2. Old route resumes for 78958 from an agreed hour (the GMS lead names it) and also reports the
-   cancelled hours, so no hour is unsent.
+2. Old route resumes for 78958 from an agreed hour (the GMS lead names it). **No hour before
+   it may stay unsent.** The reviewer lists every hour since the cutover that has no WIS2 row
+   with status `sent` (`GET /observations/{id}/sends`): its file was cancelled, or it was
+   approved with sending off and has no row at all. The deliveries page does not show them as
+   missing, but as "Sending off". The platform runtime checks wis2box for each, and the old
+   route reports those that are not there.
 3. Hours entered in eRegister while the old route was down are checked with the comparison
    script, and any hour that was not sent by either route is raised with the GMS lead.
 4. Wrong data is never deleted. A draft is rejected (`.../reject`); an approved hour is
    corrected (`.../correct`), because reject is refused for it, and reopen is refused once its
-   file is queued or sent.
+   file is queued or sent. With sending off the correction is recorded only: the GMS lead has
+   the old route send it.
 5. Record the reason in #3041 and fix before trying again; a second attempt restarts the
    14-day clock unless the owner agrees otherwise.
 
@@ -271,6 +290,7 @@ send the correction.** The same holds for any wrong report during the run.
 | Daily | Reviewer | GMS lead | Log of checks, only on a fail | Issue comment |
 | Weekly (Sunday evening) | Reviewer | GMS lead, owner | Weekly table and recommendation | Issue comment |
 | Monday 18 January | GMS lead | Owner | Go or no-go recommendation against section 4 | Issue comment |
+| Before the cutover hour | GMS lead | Observers | The first hour eRegister sends; from then on, ask before entering or changing any earlier hour | Staff notice |
 | Cutover hour | Platform runtime | GMS lead, old-route operators, wis2box operator | Switch flipped, first hour reference | Issue comment, plus a call at the first hour |
 | Any rollback | GMS lead | Owner, observers, old-route operators | Reason, hour the old route resumes | Same day, issue comment and staff notice |
 | After declaring | GMS lead | Observers | eRegister is the only method; paper record is fallback only | Staff notice |
@@ -280,27 +300,33 @@ contact them.
 
 ### The observers' notice (to go out by 23 December)
 
-> **Hourly observations: two weeks of recording twice**
+> **Hourly observations: recording twice from Sunday 3 January, 20:00**
 >
-> From Sunday 3 January you record every hourly observation at Maurice Bishop International
-> Airport (station 78958) twice: the old way, as now, and in the eRegister in GMS Admin.
+> From 20:00 on Sunday 3 January, Grenada time, you record every hourly observation at Maurice
+> Bishop International Airport (station 78958) twice: the old way, as now, and in the eRegister
+> in GMS Admin.
 >
 > - **First hour:** 20:00 on Sunday 3 January, Grenada time (00:00 UTC on Monday 4 January).
-> - **Last hour:** 19:00 on Sunday 17 January, Grenada time (23:00 UTC).
+>   The eRegister counts days in UTC, so the first day starts on Sunday evening.
+> - **The two weeks that are checked** end with the 19:00 observation on Sunday 17 January,
+>   Grenada time (23:00 UTC).
+> - **Do not stop there.** Keep recording both ways until your GMS lead tells you the first
+>   hour that the eRegister sends.
 >
-> The eRegister counts days in UTC, so the first day starts on Sunday evening. If you are on
-> duty that evening, start with the 20:00 observation.
+> How to do it:
 >
 > - Every hour counts, day and night. Press **Save and approve** for each one: a draft does
 >   not count.
 > - The old way stays the official record. If the eRegister does not work, keep recording the
 >   old way and tell your GMS lead.
-> - During these two weeks the eRegister sends nothing out. Do not press its send buttons or
+> - While you record twice, the eRegister sends nothing out. Do not press its send buttons or
 >   Recover.
-> - If you miss an hour in the eRegister, enter it the same day. After 17 January, ask your GMS
->   lead before you enter or change any hour of these two weeks.
+> - If you miss an hour in the eRegister, enter it as soon as you can and tell your GMS lead.
+> - Once your GMS lead has told you the first hour that the eRegister sends, ask them before you
+>   enter or change any earlier hour.
 > - Before the first hour, sign in once with your own account and come to a practice session.
->   Your GMS lead will give you the times.
+>   Your GMS lead will give you the times. Practise only in that session, not in the real
+>   eRegister.
 > - If you cannot sign in, call your GMS lead. Record the hour the old way meanwhile, and do
 >   not use someone else's account.
 
@@ -318,7 +344,7 @@ Checked against `dev` on 22 December 2026.
 | 3 | Plan wording on hand sends | Closed: the plan says they are refused |
 | 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
 | 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 14 days |
-| 6 | An hour of the run can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | **Open (#3041).** To be closed before sending goes on. Until then section 5, steps 3 and 5 are the only guard |
+| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | **Open (#3041).** To be closed before sending goes on. Until then section 5, steps 3 and 5 are the only guard |
 | 7 | The hourly register says "sending is on" when it could not read the switch | **Open (#3041).** Check 1 says how to tell |
 
 ## 10. Items outside the code

@@ -13,8 +13,9 @@
 | Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
 
 One page for the observer on duty. For the two weeks of the run you record every
-hour of station 78958 twice: the old way, and here. The old method stays the
-record and the fallback. This guide names no person and no contact: your GMS lead
+hour of station 78958 twice: the old way, and here. **Do not stop after the last hour:**
+keep recording both ways until your GMS lead tells you the first hour that the eRegister
+sends. The old method stays the record and the fallback. This guide names no person and no contact: your GMS lead
 gives you those.
 
 ## Before your first hour
@@ -53,7 +54,7 @@ gives you those.
   every observer, without pressing anything else. **During the record-only parallel
   run, sending is switched off for station 78958, so approving records the hour and
   nothing is sent.** The GMS Admin banner says so (#4263), and any send that is
-  refused is logged. Do not press the send buttons during the run.
+  refused is logged. Do not press the send buttons while you record both ways.
 - The **Send last obs** and **Email observation** buttons are hidden if your role
   does not allow them. Only the email button explains why it is blocked, and only
   before the hour is approved.
@@ -84,9 +85,9 @@ gives you those.
   Do not wait for the app. Note each missed hour with its UTC time and the reason.
 - **When it is back:** key the missed hours in order from your paper record, with
   the right observation hour, then Save and approve each. Tell your GMS lead which
-  hours were entered late so the daily check can explain them. After 17 January ask your GMS
-  lead before you enter or change any hour of the run: sending may be on again, and approving
-  it would send a second report.
+  hours were entered late so the daily check can explain them.
+- **Once your GMS lead has told you the first hour that the eRegister sends:** ask them before
+  you enter or change any earlier hour. Approving it would send a second report.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.

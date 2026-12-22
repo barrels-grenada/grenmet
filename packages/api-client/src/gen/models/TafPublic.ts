@@ -29,7 +29,7 @@ export type TafPublic = {
   } | null;
   revision: number;
   text: string;
-  findings: AviationIssue[];
+  findings: AviationIssue[] | null;
   /**
    * Format: `uuid`
    */

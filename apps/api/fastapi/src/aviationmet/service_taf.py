@@ -102,10 +102,14 @@ def text_of(taf: Taf) -> str:
     return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
 
 
-def findings_of(taf: Taf, text: str) -> list[AviationIssue]:
+def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
     """What the coding rules say about the text (#4102). Advice for the forecaster:
     no finding stops a check or an issue, so a wrong rule never holds back a TAF. For the
-    same reason a fault in the rules is shown as a finding, never a failed request."""
+    same reason a fault in the rules is shown as a finding, never a failed request.
+
+    ``None`` once the TAF is no longer a draft or checked: its text cannot change."""
+    if taf.status not in (TafStatus.DRAFT.value, TafStatus.CHECKED.value):
+        return None
     try:
         return validate_aviation(
             "TAF",
@@ -115,8 +119,13 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue]:
             valid_from=taf.valid_from,
             valid_to=taf.valid_to,
         )
-    except Exception:
-        logger.exception("aviationmet TAF %s coding check failed", taf.id)
+    except Exception as exc:
+        # The TAF id is enough to run the rules again; the text stays out of the log.
+        logger.error(
+            "aviationmet TAF %s coding check failed",
+            taf.id,
+            extra={"area": "aviationmet", "error_type": type(exc).__name__},
+        )
         return [CODING_CHECK_FAILED]
 
 

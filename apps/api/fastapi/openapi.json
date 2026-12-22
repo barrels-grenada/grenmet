@@ -177556,10 +177556,17 @@
             "title": "Text"
           },
           "findings": {
-            "items": {
-              "$ref": "#/components/schemas/AviationIssue"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Findings"
           },
           "drafted_by": {

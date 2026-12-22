@@ -134,6 +134,17 @@ describe("creating a warning", () => {
       screen.getByText("Status: Exercise. This is not a live warning")
     ).toBeVisible();
   });
+
+  it("names the chosen status in the ready-to-submit list", () => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(
+      screen.getByText("Status is Actual: this goes to the public")
+    ).toBeVisible();
+    fireEvent.change(screen.getByLabelText(PATTERN_3), {
+      target: { value: "Exercise" },
+    });
+    expect(screen.getByText("Status is Exercise: practice only")).toBeVisible();
+  });
 });
 
 describe("editing a saved draft", () => {

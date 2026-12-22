@@ -2,6 +2,7 @@
 
 import type {
   CapSeverity,
+  CapStatus,
   CapUrgency,
   GmsCataloguePublic,
   GmsColour,
@@ -169,8 +170,8 @@ export interface ReadinessChecklistProps {
   /** Product chosen, and a colour for every product except an Outlook. */
   hasLevel: boolean;
   hasMessage: boolean;
-  isActualStatus: boolean;
   riskAssessed: boolean;
+  status: CapStatus;
 }
 
 export function ReadinessChecklist({
@@ -179,7 +180,7 @@ export function ReadinessChecklist({
   hasMessage,
   riskAssessed,
   hasArea,
-  isActualStatus,
+  status,
 }: ReadinessChecklistProps) {
   const items = [
     { ok: hasMessage, text: "Headline, event and description present" },
@@ -189,7 +190,14 @@ export function ReadinessChecklist({
     { ok: hasLevel, text: "Product and colour chosen" },
     { ok: riskAssessed, text: "Severity, urgency, certainty assessed" },
     { ok: hasArea, text: "At least one area selected" },
-    { ok: isActualStatus, text: "Status is Actual (not a drill)" },
+    // Information, always ticked: an unticked Exercise invites a switch to Actual.
+    {
+      ok: true,
+      text:
+        status === "Actual"
+          ? "Status is Actual: this goes to the public"
+          : `Status is ${status}: practice only`,
+    },
   ];
   return (
     <div className="border-gm-border bg-card shadow-card rounded-xl border p-4">

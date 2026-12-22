@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
-import { LivePreview } from "./live-preview";
+import { LivePreview, ReadinessChecklist } from "./live-preview";
 
 const CONTACT = "meteorology@gaa.gd; 1-473-444-4142";
 
@@ -28,5 +28,26 @@ describe("LivePreview contact line (#1365)", () => {
     expect(address.closest("div")?.textContent).toBe(
       `Issued by Grenada Meteorological Service · ${CONTACT}`
     );
+  });
+});
+
+describe("ReadinessChecklist status line", () => {
+  it.each([
+    ["Actual", "Status is Actual: this goes to the public"],
+    ["Exercise", "Status is Exercise: practice only"],
+    ["Test", "Status is Test: practice only"],
+  ] as const)("shows %s as information, never as missing", (status, text) => {
+    render(
+      <ReadinessChecklist
+        hasArea={false}
+        hasLevel={false}
+        hasMessage={false}
+        riskAssessed={false}
+        status={status}
+      />
+    );
+    const lines = screen.getAllByRole("listitem");
+    const ticked = lines.filter((line) => line.querySelector("svg"));
+    expect(ticked.map((line) => line.textContent)).toEqual([text]);
   });
 });

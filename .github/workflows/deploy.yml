@@ -145,6 +145,17 @@ jobs:
           # with an 18 CORE_POSTGRES_IMAGE (docs/operations/postgres-18-upgrade.md).
           # Never export PGDATA_VOLUME itself: Compose prefers the shell, even empty.
           CORE_PGDATA_VOLUME: ${{ vars.CORE_PGDATA_VOLUME }}
+          # Point-in-time recovery (docs/operations/pitr.md). Unset is off, and then
+          # nothing below is used. PITR_POSTGRES_IMAGE is a repository variable, so that
+          # recovery-image-scan.yml scans the image that runs.
+          PITR_ENABLED: ${{ vars.PITR_ENABLED }}
+          PITR_POSTGRES_IMAGE: ${{ vars.PITR_POSTGRES_IMAGE }}
+          PITR_WALG_GENERATION: ${{ vars.PITR_WALG_GENERATION }}
+          PITR_WALG_S3_PREFIX: ${{ vars.PITR_WALG_S3_PREFIX }}
+          PITR_WALG_PGP_PUBLIC_KEY: ${{ vars.PITR_WALG_PGP_PUBLIC_KEY }}
+          PITR_R2_ENDPOINT: ${{ secrets.PITR_R2_ENDPOINT }}
+          PITR_R2_ACCESS_KEY_ID: ${{ secrets.PITR_R2_ACCESS_KEY_ID }}
+          PITR_R2_SECRET_ACCESS_KEY: ${{ secrets.PITR_R2_SECRET_ACCESS_KEY }}
           CORE_PRIVATE_IP: ${{ vars.CORE_PRIVATE_IP }}
           POSTGIS_RESTORE_VERIFIED: ${{ vars.POSTGIS_RESTORE_VERIFIED }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}

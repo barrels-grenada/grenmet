@@ -33,10 +33,16 @@ from src.cap.models import (
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
+    CapLifecycleState,
+    CapMessageType,
+    CapReference,
+    CapScope,
+    CapStatus,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
-from src.cap.picture import severity_rank
+from src.cap.picture import Part, Standing
+from src.cap.publish.content import referenced_alert
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -415,39 +421,104 @@ async def publish_pdf(
     }
 
 
+_PICTURED = frozenset(
+    {CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL}
+)
+
+
+async def standing(*, session: AsyncSession, alert: CapAlert) -> Standing:
+    """What has happened to a warning, as stored now."""
+    later = set(
+        await session.scalars(
+            select(CapAlert.msg_type)
+            .join(CapReference, CapReference.alert_id == CapAlert.id)
+            .where(
+                CapReference.identifier == alert.identifier,
+                CapAlert.published_at.is_not(None),
+                CapAlert.status == CapStatus.ACTUAL,
+                CapAlert.scope == CapScope.PUBLIC,
+            )
+        )
+    )
+    state = await session.scalar(
+        select(CapAlert.lifecycle_state).where(CapAlert.id == alert.id)
+    )
+    if CapMessageType.CANCEL in later or state == CapLifecycleState.CANCELLED:
+        return "cancelled"
+    return "replaced" if CapMessageType.UPDATE in later else "current"
+
+
+async def _picture_parts(*, session: AsyncSession, alert: CapAlert) -> list[Part]:
+    """The blocks to draw; a Cancel without any borrows the cancelled warning's."""
+
+    async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
+        result = await session.scalars(
+            select(CapInfo)
+            .where(CapInfo.alert_id == alert_id)
+            .order_by(CapInfo.sequence)
+        )
+        return list(result.all())
+
+    infos = await blocks(alert.id)
+    source = alert.id
+    if not infos and alert.msg_type == CapMessageType.CANCEL:
+        referenced = await referenced_alert(session, alert)
+        if referenced is not None:
+            source = referenced.id
+            infos = await blocks(source)
+    areas: dict[uuid.UUID, list[str]] = {}
+    for area in await _alert_areas(session=session, alert_id=source):
+        areas.setdefault(area.info_id, []).append(area.area_desc)
+    return [
+        Part(
+            severity=info.severity.value,
+            headline=info.headline,
+            areas=tuple(areas.get(info.id, ())),
+            expires=info.expires,
+            all_clear="AllClear" in info.response_types,
+        )
+        for info in infos
+    ]
+
+
 async def publish_social_image(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
     """Render a severity-coloured social card (Pillow) and store it."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
-    info_result = await session.execute(
-        select(CapInfo).where(CapInfo.alert_id == alert.id).order_by(CapInfo.sequence)
-    )
-    infos = list(info_result.scalars().all())
-    if not infos:
-        # The card is decoration built from the info block; with none there is
+    if alert.msg_type not in _PICTURED:
+        return {"skipped": True, "reason": "no picture for this message type"}
+    parts = await _picture_parts(session=session, alert=alert)
+    if not parts:
+        # The card is decoration built from the info blocks; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
         return {"skipped": True, "reason": "no info block", "kind": job.kind}
-    areas = await _alert_areas(session=session, alert_id=alert.id)
-    # The headline of the most severe block, the first of them when several tie.
-    main = max(infos, key=lambda info: severity_rank(info.severity.value))
 
-    png = await run_in_threadpool(
-        render_social_image,
-        identifier=alert.identifier,
-        headline=main.headline,
-        severities=[info.severity.value for info in infos],
-        message_type=alert.msg_type.value,
-        area_names=[area.area_desc for area in areas],
-    )
     key = f"cap/{alert.identifier}-social.png"
-    try:
-        await run_in_threadpool(
-            storage_service.put_object, key, png, content_type="image/png"
+    stands = await standing(session=session, alert=alert)
+    for _attempt in range(2):
+        png = await run_in_threadpool(
+            render_social_image,
+            identifier=alert.identifier,
+            message_type=alert.msg_type.value,
+            parts=parts,
+            standing=stands,
         )
-    except StorageNotConfiguredError:
-        return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
+        try:
+            await run_in_threadpool(
+                storage_service.put_object, key, png, content_type="image/png"
+            )
+        except StorageNotConfiguredError:
+            return {
+                "skipped": True,
+                "reason": "storage not configured",
+                "kind": job.kind,
+            }
+        # Cancelled or replaced while drawing: draw it again, not over the top.
+        drawn, stands = stands, await standing(session=session, alert=alert)
+        if stands == drawn:
+            break
     return {
         "image_url": attachments.public_url(alert.identifier, "social"),
         "bytes": len(png),

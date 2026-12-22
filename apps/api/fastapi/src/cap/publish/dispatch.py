@@ -27,6 +27,7 @@ from src.cap.models import (
 )
 from src.cap.publish import email_channel, last_known_good, publishers, push_channel
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
+from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -127,6 +128,10 @@ async def _no_longer_in_force(
         CapMessageType.UPDATE,
     ):
         return None
+    if job.kind in PICTURE_KINDS and (
+        await publishers.standing(session=session, alert=alert) != "current"
+    ):
+        return None  # it says CANCELLED or REPLACED, never the old warning
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,

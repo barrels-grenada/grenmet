@@ -5,12 +5,24 @@ no network). Used by the social-image and static-map publishers.
 from __future__ import annotations
 
 import io
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import MultiPoint
 
-from src.cap.picture import font, heading, longest_that_fits
+from src.cap.picture import (
+    SEE_FULL,
+    Part,
+    Standing,
+    area_lines,
+    characters_that_fit,
+    clean,
+    font,
+    other_lines,
+    summarise,
+    text_lines,
+    when,
+)
 
 
 def _font() -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -18,86 +30,42 @@ def _font() -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 _CARD_WIDTH, _CARD_HEIGHT, _CARD_PAD = 1200, 630, 60
-_MORE = "see the full warning"
-# Text is cut to this before it is measured, which keeps drawing time bounded.
-_MAX_TEXT = 600
-_MAX_AREAS = 100
-
-
-def _characters(text: str, measure: Callable[[str], float], width: int) -> int:
-    """How many of the first characters of ``text`` fit in ``width``."""
-    return longest_that_fits(len(text), lambda n: measure(text[:n]) <= width)
-
-
-def _lines(text: str, size: int, count: int) -> list[str] | None:
-    """``text`` wrapped to the card in at most ``count`` lines, or None if too long."""
-    if len(text) > count * 200:  # far more than fits: not worth measuring
-        return None
-    width = _CARD_WIDTH - 2 * _CARD_PAD
-    measure = font(size).getlength
-    lines: list[str] = []
-    rest = text
-    while rest and len(lines) < count:
-        end = _characters(rest, measure, width)
-        if end < len(rest) and (space := rest.rfind(" ", 0, end + 1)) > 0:
-            end = space
-        lines.append(rest[: max(end, 1)].strip())
-        rest = rest[max(end, 1) :].strip()
-    return None if rest else lines
-
-
-def _headline_lines(headline: str) -> list[str]:
-    words = " ".join(headline[:_MAX_TEXT].split()).split(" ")
-    whole = len(headline) <= _MAX_TEXT
-    if whole and (lines := _lines(" ".join(words), 40, 4)) is not None:
-        return lines
-
-    def cut(n: int) -> list[str] | None:
-        return _lines(f"{' '.join(words[:n])} ({_MORE})", 40, 4)
-
-    return cut(longest_that_fits(len(words), lambda n: cut(n) is not None)) or []
-
-
-def _area_lines(names: Sequence[str]) -> list[str]:
-    """Every area by name, or as many as fit and where to find the rest."""
-    unique = list(
-        dict.fromkeys(" ".join(name[:_MAX_TEXT].split()) for name in names[:_MAX_AREAS])
-    )
-    whole = len(names) <= _MAX_AREAS and all(len(n) <= _MAX_TEXT for n in names)
-    if whole and (lines := _lines("; ".join(unique), 30, 3)) is not None:
-        return lines
-
-    def some(n: int) -> list[str] | None:
-        if not n:
-            return _lines(f"For the areas, {_MORE}.", 30, 3)
-        named = "; ".join(unique[:n])
-        return _lines(f"{named}; and more areas: {_MORE}.", 30, 3)
-
-    return some(longest_that_fits(len(unique), lambda n: some(n) is not None)) or []
 
 
 def render_social_image(
     *,
     identifier: str,
-    headline: str,
-    severities: Sequence[str],
     message_type: str,
-    area_names: Sequence[str],
+    parts: Sequence[Part],
+    standing: Standing = "current",
 ) -> bytes:
     """1200x630 card in the warning's colour, for social sharing."""
-    top = heading(severities, message_type)
-    img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), top.color)
+    said = summarise(parts, message_type, standing)
+    width = _CARD_WIDTH - 2 * _CARD_PAD
+    img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), said.color)
     draw = ImageDraw.Draw(img)
 
     def write(y: int, text: str, size: int, shade: int = 255) -> None:
         draw.text((_CARD_PAD, y), text, fill=(shade, shade, shade), font=font(size))
 
-    write(40, top.title, 68)
-    for row, line in enumerate(_headline_lines(headline)):
-        write(150 + row * 54, line, 40)
-    for row, line in enumerate(_area_lines(area_names)):
-        write(400 + row * 42, line, 30, 240)
-    write(_CARD_HEIGHT - 66, identifier[:80], 22, 225)
+    size = 68
+    while size > 40 and font(size).getlength(said.title) > width:
+        size -= 4
+    write(32, said.title, size)
+    for row, line in enumerate(text_lines(said.headline, 40, width, 3)):
+        write(136 + row * 52, line, 40)
+    if said.until:
+        write(300, f"Until {when(said.until)} (Grenada time)", 30)
+    for row, line in enumerate(area_lines(said.areas, 30, width, 3)):
+        write(356 + row * 42, line, 30)
+    for row, line in enumerate(other_lines(said.others, 26, width, 2)):
+        write(488 + row * 36, line, 26, 240)
+    if said.incomplete:
+        write(560, f"Some text cannot be shown: {SEE_FULL}.", 22, 240)
+    reference, _ = clean(identifier, 200)
+    if characters_that_fit(reference, 20, width) < len(reference):
+        reference = f"{reference[: characters_that_fit(reference, 20, width - 40)]}…"
+    write(_CARD_HEIGHT - 36, reference, 20, 225)
     return _to_png(img)
 
 

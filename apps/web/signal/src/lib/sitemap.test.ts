@@ -5,7 +5,6 @@ vi.mock("@/lib/env", () => ({
 }));
 
 import robots from "@/app/robots";
-import sitemap from "@/app/sitemap";
 import { buildSitemap, PRIVATE_DISALLOW, STATIC_PUBLIC_PATHS } from "./sitemap";
 
 const SITE = "https://signal.barrels.gd";
@@ -45,10 +44,9 @@ describe("signal sitemap", () => {
 });
 
 describe("signal robots", () => {
-  it("lets crawlers read the pages so they see noindex, and names no sitemap", () => {
+  it("disallows the status page and names the sitemap on the signal host", () => {
     const result = robots();
-    expect(result.sitemap).toBeUndefined();
-    expect(sitemap()).toEqual([]);
+    expect(result.sitemap).toBe("https://signal.barrels.gd/sitemap.xml");
     const disallow = (result.rules as { disallow: string[] }).disallow;
     expect(disallow).toEqual(expect.arrayContaining(["/subscribe/status"]));
     expect((result.rules as { allow: string }).allow).toBe("/");

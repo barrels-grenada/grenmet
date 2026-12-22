@@ -49,8 +49,6 @@ export const metadata: Metadata = {
     type: "website",
   },
   twitter: { card: "summary" },
-  // Dated, unreviewed previews: kept out of search results until there is news.
-  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({

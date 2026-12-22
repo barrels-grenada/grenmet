@@ -42,11 +42,6 @@ describe("Signal titles and share metadata", () => {
     expect(metadata.twitter).toEqual({ card: "summary" });
   });
 
-  it("asks search engines not to index any page", async () => {
-    const { metadata } = await import("./layout");
-    expect(metadata.robots).toEqual({ index: false, follow: false });
-  });
-
   it("says at the top of every page that this is an old preview", async () => {
     const { default: RootLayout } = await import("./layout");
     const html = renderToStaticMarkup(RootLayout({ children: "page body" }));

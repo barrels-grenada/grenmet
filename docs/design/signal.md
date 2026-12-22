@@ -210,8 +210,9 @@ integration phase and must never substitute demo content for a failed feed.
 Keep the skip link first, one h1 per page, meaningful section labels, visible
 keyboard focus and wrapping navigation. Main actions are at least 44px tall.
 Verify 320px and desktop widths, 200% text enlargement, original article and edition
-URLs, empty topics, no-image stories, local search and sample notices. Every page is
-`noindex` while the site is a preview, and one ink-on-gold line above the masthead says so.
+URLs, empty topics, no-image stories, local search and sample notices. Signal is indexed
+by search engines (owner decision, 16 Nov 2026); only the subscription status page is `noindex`.
+While the stories are previews, one ink-on-gold line above the masthead says so.
 
 ### Image provenance
 

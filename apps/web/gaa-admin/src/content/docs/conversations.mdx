@@ -16,14 +16,16 @@ Practise only on the staging desk (`cap.staging.barrels.gd/desk`; check for `sta
 On the saved alert's page, choose **Validate** and resolve reported problems. Tick the box to confirm you have reviewed the saved alert and its validation results, then choose **Request review**.
 
 ## Approve and publish
-With the warning awaiting approval, validate and tick the box again, then choose **Approve**. Whether you may approve your own warning depends on the organisation's approval policy; a self-approved warning is then reviewed by a colleague.
+With the warning awaiting approval, validate and tick the box again, then choose **Approve**. Whether you may approve your own warning depends on the organisation's approval policy. A colleague reviews a self-approved warning afterwards; publishing does not wait for that review.
+
+Before you publish a real warning, check that **Status** is what you intend.
 
 Validate and tick the box once more, choose **Publish** and confirm with **Publish now**. Saving or approving alone does not publish a warning.
 
 After publication, verify the message identifier, status, area, validity and text in the intended feed. Public website display and external dissemination are separate checks.
 
 ## Updates and cancellations
-To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
+To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
 
 An expired warning cannot be cancelled.
 
@@ -35,4 +37,4 @@ The desk menu also holds **Areas** (predefined areas), **Audit**, **Feeds** (ext
 
 Integrations does not prove that a recipient received a message. **Import** saves a draft for review; validate it before publication.
 
-An import keeps the **Status** of its source, so check it: an imported draft can be Actual.
+An import keeps the **Status** of its source, so check it: an imported draft can be Actual. An imported warning needs an extra tick before it is published.

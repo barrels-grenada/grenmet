@@ -42,7 +42,7 @@ on:
           - "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
           - "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f"
       api_check:
-        description: "Also start the release's API image against the restored databases and require health plus authenticated reads (production only; leave off for the first human-timed run)"
+        description: "Also start the release's API image against the restored databases and require health plus authenticated reads (production only). Leave off: run it by hand on another machine, see docs/operations/restore-drill.md"
         required: false
         default: false
         type: boolean
@@ -211,6 +211,7 @@ jobs:
       # takes too long. Its label holds this run's id, so nothing else on the host can match.
       - name: Remove what a killed drill left
         if: always()
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           mine="label=gd.barrels.restore-drill=${GITHUB_RUN_ID:?}"

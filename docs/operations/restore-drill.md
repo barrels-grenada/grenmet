@@ -275,7 +275,8 @@ A drill that you started by hand and that was killed outright (`kill -9`) cannot
 - The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
 - With the API check, its container and network stay. Find them with
   `docker ps --all --filter label=gd.barrels.restore-drill=local` and
-  `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them.
+  `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them soon: the
+  API's log can quote restored data.
 
 "**… was not removed**" means a container or network is still there after a minute of
 trying, and the line ends with the command that removes it. Run it on the host that ran the
@@ -296,9 +297,11 @@ pass proves restoration, migration match and row floors only, not recovery of th
 running application, and the recovery time stays unverified. **Do the first human-timed
 run without it**, so the proven path is measured on its own, then try it as a second run.
 
-Enable it with the `api_check` input (production backup set only), or locally with
-`--api-check --api-image <image>`. After the restore and the migration and row checks
-pass, the drill:
+Run it by hand with `--api-check --api-image <image>`, on a machine that may hold the data and
+has 3 GB of memory free. Leave the workflow's `api_check` input off: its job runs on the
+production host, where the API and the database may take 2 GB together, more than is free
+there, and it has no private key for the encrypted dumps. After the restore and the migration
+and row checks pass, the drill:
 
 1. Pulls the release's API image (`ghcr.io/<repo>:production-sha-<commit>`, the tag
    `build-api-image.yml` publishes), refuses one whose revision or environment label
@@ -330,13 +333,11 @@ pass, the drill:
    does not show there: restore the dumps by hand as well, on a machine that may hold them.
 
 The API container has limits of its own, on top of the [database's](#database-limits):
-768 MB of memory without swap, half a CPU, 100 processes, a read-only disk with 64 MB of
+1 GB of memory without swap, as in the deploy, half a CPU, 100 processes, a read-only disk with 64 MB of
 `/tmp` in memory, and a log of at most 10 MB. It ends itself after 35 minutes, as the
 database does. Measured on 22 December 2026 with a development image and empty databases, on a
 laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
 until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
-Do not run the API check on the production host: with the database's own limit it may take
-1.75 GB, more than is free there.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
 `packages: read` for the pull), the runner needs Docker and about 1 GB of extra disk

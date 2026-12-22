@@ -122,7 +122,7 @@ DEFAULT_MEMORY = "1g"
 DATABASE_CPUS = "1"
 DATABASE_PIDS = "100"
 # The API check's container, on top of the database.
-API_MEMORY = "768m"
+API_MEMORY = "1g"  # as the deploy file gives it
 API_CPUS = "0.5"
 API_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
@@ -239,11 +239,15 @@ def read_output(process, output):
                 )
 
 
+class StopNow(RuntimeError):
+    """A time limit or a signal: nothing may come between this and the cleanup."""
+
+
 def start_time_limit(seconds, task):
     """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
 
     def stop(_signal, _frame):
-        raise TimeoutError(f"{task} took longer than {seconds // 60} minutes")
+        raise StopNow(f"{task} took longer than {seconds // 60} minutes")
 
     signal.signal(signal.SIGALRM, stop)
     signal.alarm(seconds)
@@ -253,7 +257,7 @@ def clean_up_when_stopped():
     """A cancelled drill still cleans up: raise, instead of ending on the spot."""
 
     def stop(number, _frame):
-        raise RuntimeError(f"stopped by {signal.Signals(number).name}")
+        raise StopNow(f"stopped by {signal.Signals(number).name}")
 
     for number in STOP_SIGNALS:
         # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
@@ -289,13 +293,37 @@ def remove(removal, listing, name):
     problem = (
         f"{name} was not removed. Remove it by hand: docker {' '.join(removal)} {name}"
     )
-    print(problem, file=sys.stderr)
+    try:
+        print(problem, file=sys.stderr)
+    except (OSError, ValueError):  # fmt: skip
+        pass  # The terminal is gone: the rest must still be removed.
     return [problem]
 
 
 def remove_container(name):
     # -v also removes an anonymous volume, so no restored data is left on the runner.
     return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
+
+
+def clean_up(work, postgres, api):
+    """Remove all that the drill made. Returns the problems."""
+    problems = []
+    try:
+        # First, because a stop here would skip the cleanup. The time limit is one too.
+        for number in STOP_SIGNALS:
+            signal.signal(number, signal.SIG_IGN)
+        signal.alarm(0)
+    finally:
+        # The decrypted dumps before anything that waits for Docker.
+        shutil.rmtree(work, ignore_errors=True)
+        if work.exists():
+            problems.append(f"the downloaded dumps are still in {work}")
+        if api:
+            problems += api.stop()
+        problems += postgres.stop()
+        if api:
+            problems += api.remove_network()
+    return problems
 
 
 class NoCompleteSet(ValueError):
@@ -1395,11 +1423,18 @@ class ApiUnderTest:
 
     def explain(self, error):
         """``describe``, and why the container stopped or its command was killed."""
-        if not self.running():
-            return f"{describe(error)} (container stopped: {self.why_it_stopped()})"
-        if getattr(error, "returncode", None) == 137:
-            return f"{describe(error)} (probably over its {API_MEMORY} memory limit)"
-        return describe(error)
+        said = describe(error)
+        if isinstance(error, StopNow):
+            return said
+        try:
+            if not self.running():
+                return f"{said} (container stopped: {self.why_it_stopped()})"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            return said
+        # The database has a limit of its own, so only for a command in this container.
+        if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
+            return f"{said} (probably over its {API_MEMORY} memory limit)"
+        return said
 
     def wait_healthy(self, timeout):
         deadline = time.monotonic() + timeout
@@ -1579,8 +1614,8 @@ def drill(args):
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
-    clean_up_when_stopped()
     try:
+        clean_up_when_stopped()
         started = time.monotonic()
         start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
         now = datetime.datetime.now(datetime.UTC)
@@ -1755,17 +1790,7 @@ def drill(args):
     ) as error:
         problems.append(f"drill stopped: {describe(error)}")
     finally:
-        signal.alarm(0)
-        for number in STOP_SIGNALS:  # a second one must not cut the cleanup short
-            signal.signal(number, signal.SIG_IGN)
-        if api:
-            problems += api.stop()
-        problems += postgres.stop()
-        if api:
-            problems += api.remove_network()
-        shutil.rmtree(work, ignore_errors=True)
-        if work.exists():
-            problems.append(f"the downloaded dumps are still in {work}")
+        problems += clean_up(work, postgres, api)
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )

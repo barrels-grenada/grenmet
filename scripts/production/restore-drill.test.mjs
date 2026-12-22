@@ -1653,7 +1653,7 @@ test("the API container is bounded, and ends itself as well", () => {
   const start = apiRunCommand(drillRun({ flags: API }));
   const [memory] = valuesOf(start, "--memory");
   if (
-    !(memory && inMib(memory) <= 768) ||
+    !(memory && inMib(memory) <= 1024) ||
     valuesOf(start, "--memory-swap")[0] !== memory
   ) {
     fail(`memory ${memory}, with swap ${valuesOf(start, "--memory-swap")}`);
@@ -1851,6 +1851,51 @@ const NOT_REMOVED = [
   /restore-drill-net-[0-9a-f]{8} was not removed.*docker network rm/u,
 ];
 
+test("nothing cuts the cleanup short once it has begun", () => {
+  python(`
+import sys, tempfile, types
+from pathlib import Path
+
+real, order = drill.signal.signal, []
+def cleaned(work):
+    def stop(name):
+        def record():
+            order.append(name if not work.exists() else "dumps still there")
+            return [name + " left"]
+        return record
+    api = types.SimpleNamespace(stop=stop("api"), remove_network=stop("network"))
+    postgres = types.SimpleNamespace(stop=stop("database"))
+    return drill.clean_up(work, postgres, api)
+
+drill.signal.signal = lambda number, _: order.append(number)
+drill.signal.alarm = lambda _: order.append("limit off")
+said = cleaned(Path(tempfile.mkdtemp()))
+assert order == [*drill.STOP_SIGNALS, "limit off", "api", "database", "network"], order
+assert said == ["api left", "database left", "network left"], said
+
+# A signal in the moment before they are ignored.
+def late(*_):
+    raise drill.StopNow("stopped by SIGTERM")
+drill.signal.signal, order[:] = late, []
+try:
+    cleaned(Path(tempfile.mkdtemp()))
+except drill.StopNow:
+    pass
+assert order == ["api", "database", "network"], order
+drill.signal.signal = real
+
+# Docker removes nothing and the terminal is gone.
+drill.CLEANUP_SECONDS = 0
+class Gone:
+    def write(self, _):
+        raise BrokenPipeError
+stderr, sys.stderr = sys.stderr, Gone()
+said = drill.remove_container("restore-drill-x")
+sys.stderr = stderr
+assert len(said) == 1 and "was not removed" in said[0], said
+`);
+});
+
 test("nohup still keeps the drill running when its terminal closes", () => {
   python(`
 hangup, ignored = drill.signal.SIGHUP, drill.signal.SIG_IGN
@@ -2014,7 +2059,7 @@ test("an API that stops during the reads says why", () => {
   for (const [env, said] of [
     [
       { FAKE_TOKEN_KILLED: "1" },
-      "docker exited with 137 (probably over its 768m memory limit)",
+      "docker exited with 137 (probably over its 1g memory limit)",
     ],
     [
       { FAKE_TOKEN_KILLED: "1", FAKE_STOPS_AT: "DRILL_USER_ID" },
@@ -2022,7 +2067,7 @@ test("an API that stops during the reads says why", () => {
     ],
     [
       { FAKE_STOPS_AT: "DRILL_TOKEN", FAKE_ENDED: "137 true" },
-      "no more answers (container stopped: exit 137; probably over its 768m memory limit)",
+      "no more answers (container stopped: exit 137; probably over its 1g memory limit)",
     ],
   ]) {
     const run = drillRun({ flags: API, env });
@@ -2030,6 +2075,49 @@ test("an API that stops during the reads says why", () => {
       fail(run.stdout);
     }
   }
+});
+
+test("a time limit or a signal goes to the cleanup without asking Docker why", () => {
+  python(`
+import os, time
+api = object.__new__(drill.ApiUnderTest)
+api.name = "api"
+asked = []
+api.running = lambda: asked.append(1) or False
+api.why_it_stopped = lambda: "exit 1"
+drill.start_time_limit(60, "This")
+drill.clean_up_when_stopped()
+for number, said in (
+    (drill.signal.SIGALRM, "This took longer than 1 minutes"),
+    (drill.signal.SIGTERM, "stopped by SIGTERM"),
+):
+    try:
+        os.kill(os.getpid(), number)
+        time.sleep(5)
+    except (OSError, RuntimeError) as error:
+        assert api.explain(error).endswith(said), api.explain(error)
+    else:
+        raise AssertionError(said)
+drill.signal.alarm(0)
+assert asked == []
+`);
+});
+
+test("why the API failed is only said of the API, and never stops the drill", () => {
+  python(`
+api = object.__new__(drill.ApiUnderTest)
+api.name = "api"
+api.running = lambda: True
+def killed(name):
+    return drill.subprocess.CalledProcessError(137, ["docker", "exec", name, "psql"])
+assert api.explain(killed("database")) == "docker exited with 137"
+assert "probably over its" in api.explain(killed("api"))
+def too_much():
+    raise RuntimeError("docker wrote more than 4 MiB of output")
+api.running = lambda: False
+api.why_it_stopped = too_much
+assert api.explain(killed("api")) == "docker exited with 137"
+`);
 });
 
 const API_LOG_WORDS = /hunter2|someone|psycopg|undefined/iu;
@@ -2050,7 +2138,7 @@ test("a stopped API says why without repeating its log", () => {
   if (
     run.code === 0 ||
     !said.includes(
-      "exited before it became healthy (exit 1; probably over its 768m memory limit; " +
+      "exited before it became healthy (exit 1; probably over its 1g memory limit; " +
         "errors: ValueError, ProgrammingError; settings named: EMAIL_HASH_PEPPER)"
     )
   ) {
@@ -2063,7 +2151,7 @@ test("a stopped API says why without repeating its log", () => {
     flags: API,
     env: { FAKE_EXITED: "1", FAKE_ENDED: "137 false" },
   });
-  if (!killed.stdout.includes("(exit 137; probably over its 768m")) {
+  if (!killed.stdout.includes("(exit 137; probably over its 1g")) {
     fail(killed.stdout);
   }
   const quiet = drillRun({ flags: API, env: { FAKE_EXITED: "1" } });
@@ -2268,7 +2356,7 @@ function cleanupStep(containerTries, networkTries, failing = []) {
   );
   if (
     start < workflowStep("Restore drill").start ||
-    !text.includes("\n        if: always()\n")
+    !text.includes("\n        if: always()\n        timeout-minutes: 5\n")
   ) {
     fail("the cleanup step must follow the drill, whatever its result");
   }

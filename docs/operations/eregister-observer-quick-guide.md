@@ -13,7 +13,8 @@
 | Last hour of the run | 19:00, Sunday 17 January 2027 | 23:00, Sunday 17 January |
 
 One page for the observer on duty. **What you do today goes on unchanged:** the paper register,
-the Excel sheet and the email through EDIS. For the run you also record every hour of station
+the Excel sheet, the email through EDIS, and any other form or website where you enter the hour
+today. For the run you also record every hour of station
 78958 here, in the new eRegister in GMS Admin. That is the only addition.
 
 **Do not stop after the last hour.** Keep all of it going, every hour, also when the new eRegister
@@ -23,6 +24,10 @@ starts to send.
 From that hour you do not send it. Until you have had that word, send it every hour. If you are not
 sure, call your GMS lead, and send the hour if you cannot reach them. METAR, SPECI and TAF stay on
 EDIS.
+
+**Another form or website where you enter the hour today** (for example the one of CMO) also goes on
+until your GMS lead gives you the word for it, with the hour. They will tell you when to stop that
+one: it is not the same hour as for the email.
 
 The Excel sheet may stop only after that email, and the paper register last of all, each when your
 GMS lead says so. This guide names no person and no contact: your GMS lead gives you those.

@@ -120,7 +120,7 @@
     "@types/node": "catalog:",
     "husky": "catalog:",
     "knip": "catalog:",
-    "supports-color": "8.1.1",
+    "supports-color": "11.0.0",
     "lint-staged": "catalog:",
     "turbo": "catalog:",
     "ultracite": "catalog:"

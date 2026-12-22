@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateDiscover } from "../collections/discover";
-import {
-  daysApart,
-  grenadaToday,
-  pickDaily,
-  pickOnThisDay,
-  toQuiz,
-} from "./public-feed";
+import { grenadaToday } from "./grenada-day";
+import { daysApart, pickDaily, pickOnThisDay, toQuiz } from "./public-feed";
 
 describe("Grenada dates", () => {
   it("uses Grenada's calendar day, not UTC's", () => {

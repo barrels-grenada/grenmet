@@ -7,31 +7,35 @@ import { Media } from "../collections/media";
 import { Questions } from "../collections/questions";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
+import { feedRead } from "./reader-fields";
 import { limitReaderSort } from "./reader-sort";
 
 const run = (
   sort: unknown,
-  { overrideAccess, user }: { overrideAccess?: boolean; user?: unknown } = {}
+  {
+    context,
+    overrideAccess,
+    user,
+  }: { context?: object; overrideAccess?: boolean; user?: unknown } = {}
 ) =>
   limitReaderSort({
     args: { sort },
     overrideAccess,
-    req: { user },
+    req: { context, user },
   } as unknown as Parameters<typeof limitReaderSort>[0]);
 
 describe("the order a signed-out request may ask for", () => {
-  it.each([
-    undefined,
-    "",
-    "-publishedAt",
-    "createdAt",
-    ["featuredOrder", "-publishedAt"],
-  ])("allows %j", (sort) => {
-    expect(run(sort)).toBeUndefined();
-  });
+  it.each([undefined, "", "-publishedAt", "id", ["updatedAt", "-publishedAt"]])(
+    "allows %j",
+    (sort) => {
+      expect(run(sort)).toBeUndefined();
+    }
+  );
   it.each([
     "authorName",
     "-authorName",
+    "createdAt",
+    "featuredOrder",
     "author",
     "author.email",
     "authorName.x",
@@ -43,7 +47,8 @@ describe("the order a signed-out request may ask for", () => {
   ])("refuses %j", (sort) => {
     expect(() => run(sort)).toThrow("Sort by one of");
   });
-  it("does not limit staff or server-side reads", () => {
+  it("does not limit staff, the public feeds or server-side reads", () => {
+    expect(run("featuredOrder", feedRead())).toBeUndefined();
     expect(run("authorName", { user: { id: 1 } })).toBeUndefined();
     expect(run("authorName", { overrideAccess: true })).toBeUndefined();
   });

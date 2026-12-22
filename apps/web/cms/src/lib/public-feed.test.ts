@@ -1,7 +1,6 @@
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "../collections/desk-updates";
-import { READ_AUTHOR_NAMES } from "./author-name";
 import type { EditorialLink } from "./editorial-links";
 import {
   findArticles,
@@ -11,6 +10,7 @@ import {
   toBasedOn,
   toLivePost,
 } from "./public-feed";
+import { feedRead } from "./reader-fields";
 
 describe("optionLabel", () => {
   it("reads labels from the schema", () => {
@@ -45,14 +45,14 @@ describe("the author of an article", () => {
   it("is read with the posts, in one query for each list", async () => {
     const find = vi.fn().mockResolvedValue({ docs: [] });
     const payload = { find, findGlobal: async () => ({}) };
-    const named = { context: { [READ_AUTHOR_NAMES]: true } };
+    const named = feedRead();
     await findArticles(payload as unknown as Payload, "stories");
     expect(find.mock.calls).toEqual([[expect.objectContaining(named)]]);
     find.mockClear();
     await findHomepage(payload as unknown as Payload);
     expect(find.mock.calls).toEqual([
       [expect.objectContaining({ collection: "stories", ...named })],
-      [expect.not.objectContaining(named)],
+      [expect.objectContaining({ collection: "questions", ...named })],
     ]);
   });
 });

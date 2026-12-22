@@ -4,7 +4,7 @@ import type {
   CollectionConfig,
   Field,
 } from "payload";
-import { editContent, editorsOnly, readContent, staffOnly } from "../access";
+import { editContent, editorsOnly, readPosts, staffOnly } from "../access";
 import { getEnv } from "../env";
 import { relatedLinksField, validateRelatedLinks } from "../fields/common";
 import { buildSlug, slugField } from "../fields/slug";
@@ -15,6 +15,8 @@ import {
 } from "../fields/workflow";
 import { isPreviewCollection, previewHref } from "../lib/preview-link";
 import { recordPublication } from "../lib/publication-log";
+import type { EditorialSlug } from "../lib/reader-fields";
+import { limitReaderFields } from "../lib/reader-fields";
 import { limitReaderSort } from "../lib/reader-sort";
 import { distributeForSocial } from "../lib/social-distribution";
 
@@ -40,7 +42,7 @@ interface EditorialOptions {
   requireMainProduct?: boolean;
   /** Replaces the standard review rule (the duty note has its own). */
   review?: CollectionBeforeChangeHook;
-  slug: string;
+  slug: EditorialSlug;
   titleField?: string;
   withLinks?: boolean;
 }
@@ -89,7 +91,7 @@ export function editorialCollection({
     },
     access: {
       create: staffOnly,
-      read: readContent,
+      read: readPosts(slug),
       update: editContent,
       delete: editorsOnly,
       readVersions: staffOnly,
@@ -114,12 +116,12 @@ export function editorialCollection({
       ],
     },
     // Links belong with the content, before the sharing and search settings.
-    fields: [
+    fields: limitReaderFields(slug, [
       ...fields.filter((field) => !AFTER_LINKS.has(fieldName(field))),
       ...(withLinks ? [relatedLinksField] : []),
       ...fields.filter((field) => AFTER_LINKS.has(fieldName(field))),
       slugField,
       ...workflowFields,
-    ],
+    ]),
   };
 }

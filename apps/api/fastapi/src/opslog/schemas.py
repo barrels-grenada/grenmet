@@ -70,6 +70,9 @@ class OpsLogCategoryPublic(BaseModel):
 
 class OpsLogCategoryList(BaseModel):
     data: list[OpsLogCategoryPublic]
+    following: list[str] = Field(
+        description="Ids of the listed categories that you follow directly."
+    )
 
 
 class OpsLogEntryCreate(BaseModel):

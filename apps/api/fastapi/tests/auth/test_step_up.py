@@ -393,6 +393,22 @@ ROUTES = [
     ("POST", "/api/v1/auth/role-assignments", {}),
     ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
     ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
+    # The staff screens' role grant and sign-in link (#2274).
+    (
+        "POST",
+        "/api/v1/hr/org/staff",
+        {
+            "email": "a@b.co",
+            "department_id": "d",
+            "grade_id": "g",
+            "role_ids": [str(ID)],
+        },
+    ),
+    (
+        "POST",
+        f"/api/v1/auth/onboarding/{ID}/sign-in-setup",
+        {"identity_confirmed": True},
+    ),
     # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
     # verification, members and Printix access.
     ("PUT", f"/api/v1/organisations/{ORG}/apps/bookings", {"enabled": True}),
@@ -838,6 +854,8 @@ ADR_SECTION_3_REQUIRED = [
     ("DELETE", "/api/v1/auth/users/{}"),
     ("POST", "/api/v1/auth/onboarding/{}/activation"),
     ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
+    ("POST", "/api/v1/auth/onboarding/{}/sign-in-setup"),
+    ("POST", "/api/v1/hr/org/staff"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
     ("PUT", "/api/v1/hr/setup/product-access/{}"),
 ]

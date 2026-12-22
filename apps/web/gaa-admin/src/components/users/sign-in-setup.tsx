@@ -10,6 +10,11 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
+import { useStepUpRetry } from "./use-step-up-retry";
 
 const TRAILING_DOT = /\.$/u;
 const REASON_MIN = 3;
@@ -82,6 +87,7 @@ function SignInSetupDetails({
   const [reason, setReason] = useState("");
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const stepUp = useStepUpRetry();
 
   // Closing the dialog unmounts this panel: clear mutation state with it.
   useEffect(
@@ -96,8 +102,9 @@ function SignInSetupDetails({
   const reasonValid =
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
-  async function create() {
+  async function create(afterCode = false) {
     setError(null);
+    stepUp.cancel();
     try {
       const result = await issue.mutateAsync({
         path: { user_id: user.id },
@@ -106,6 +113,11 @@ function SignInSetupDetails({
       setLink(result);
       resetIssue();
     } catch (caught) {
+      if (isStepUpRequired(caught)) {
+        if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => void create(true));
+        return;
+      }
       const refusal = describeRefusal(caught);
       if (refusal === null) {
         reportError(caught, "sign-in-setup");
@@ -204,7 +216,7 @@ function SignInSetupDetails({
         disabled={
           !(confirmed && reasonValid) || issue.isPending || revoke.isPending
         }
-        onClick={create}
+        onClick={() => void create()}
         type="button"
         variant="outline"
       >
@@ -242,6 +254,7 @@ function SignInSetupDetails({
         </div>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
+      {stepUp.prompt}
     </section>
   );
 }

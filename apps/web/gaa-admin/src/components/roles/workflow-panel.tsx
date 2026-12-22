@@ -84,10 +84,14 @@ function WorkflowEditor({
       const wasRetry = retried.current;
       retried.current = false;
       if (!isStepUpRequired(error) || wasRetry) return;
-      stepUp.ask(() => {
-        retried.current = true;
-        save.mutate();
-      });
+      stepUp.ask(
+        () => {
+          retried.current = true;
+          save.mutate();
+        },
+        // A cancelled change is not a failed one.
+        { onCancel: () => save.reset() }
+      );
     },
     onSuccess: () => {
       retried.current = false;

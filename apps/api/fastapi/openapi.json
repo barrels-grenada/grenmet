@@ -82320,7 +82320,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use sign-in setup link",
-        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. A superuser also needs a fresh step-up on the console or GMS portal session (403 `step_up_required`). Rate limited per administrator and per account.",
         "operationId": "authIssueSignInSetup",
         "security": [
           {
@@ -82381,7 +82381,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission, MFA session required, own account, owner, or privileged account (superuser required)",
+            "description": "Insufficient permission, MFA session required, own account, owner, privileged account (superuser required), or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -89006,7 +89006,7 @@
           "staff-setup"
         ],
         "summary": "Add a staff member in one step",
-        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). A superuser who sends role_ids needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved), as on `POST /auth/role-assignments`; a request with no roles does not. Superusers may act for any organisation. The older three-step routes still work.",
         "operationId": "hrAddStaffMember",
         "security": [
           {

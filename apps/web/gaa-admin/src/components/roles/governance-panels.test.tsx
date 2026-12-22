@@ -255,6 +255,53 @@ describe("Governance panels", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(screen.queryByText(WORKFLOW_SAVE_FAILED)).toBeNull();
   });
+  it.each([
+    {
+      panel: <WorkflowPanel />,
+      row: "gms · Leave request",
+      save: "Save workflow",
+      url: "workflows/template-1",
+    },
+    {
+      panel: <PermissionSetsPanel />,
+      row: MANAGEMENT_SUMMARY,
+      save: "Save management permissions",
+      url: "roles/:id",
+    },
+  ])(
+    "$save: cancelling the code leaves no failure behind",
+    async ({ panel, row, save, url }) => {
+      let puts = 0;
+      server.use(
+        http.get(`${base}/api/v1/auth/permissions`, () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "p-1",
+                key: "workflow.instance.action",
+                description: "Act",
+              },
+            ],
+            count: 1,
+          })
+        ),
+        http.put(`${base}/api/v1/hr/setup/${url}`, () => {
+          puts += 1;
+          return stepUpRefusal();
+        })
+      );
+      show(panel);
+      fireEvent.click(await screen.findByText(row));
+      fireEvent.click(screen.getByRole("button", { name: save }));
+      await screen.findByLabelText("Authenticator code");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel this change" })
+      );
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+      expect(puts).toBe(1);
+    }
+  );
   it("closes the code prompt when a later workflow save goes through without it", async () => {
     let puts = 0;
     server.use(

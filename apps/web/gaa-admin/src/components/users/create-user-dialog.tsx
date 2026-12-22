@@ -200,6 +200,17 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     setOpen(false);
   }
 
+  /** The account exists: clear the form, so it cannot be created a second time. */
+  async function closeUnfinished() {
+    setForm(INITIAL_FORM);
+    setOpen(false);
+    await invalidateAfterUserOnboard(queryClient, { departmentId }).catch(
+      () => {
+        toast.error("Refresh Staff to load the created account.");
+      }
+    );
+  }
+
   async function onboardingFailed(
     error: unknown,
     createdUserId: string | null,
@@ -212,26 +223,27 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     if (createdUserId && isStepUpRequired(error)) {
       // The account exists; only the role step was refused. Ask for the code and
       // run that step again, never the account creation.
-      stepUp.ask(() => {
-        finishOnboarding(createdUserId).catch((retryError) =>
-          onboardingFailed(retryError, createdUserId, true)
-        );
-      });
+      stepUp.ask(
+        () => {
+          finishOnboarding(createdUserId).catch((retryError) =>
+            onboardingFailed(retryError, createdUserId, true)
+          );
+        },
+        {
+          cancelled:
+            "Account created, but its roles were not given. Open the existing account in Staff to finish; do not create it again.",
+          onCancel: () => void closeUnfinished(),
+        }
+      );
       return;
     }
     const detail =
       error instanceof Error ? error.message : "Something went wrong";
     if (createdUserId) {
-      setForm(INITIAL_FORM);
-      setOpen(false);
       toast.error(
         `Account created, but setup is incomplete: ${detail}. Open the existing account in Staff to finish; do not create it again.`
       );
-      await invalidateAfterUserOnboard(queryClient, { departmentId }).catch(
-        () => {
-          toast.error("Refresh Staff to load the created account.");
-        }
-      );
+      await closeUnfinished();
     } else toast.error(`Account creation failed: ${detail}`);
   }
 

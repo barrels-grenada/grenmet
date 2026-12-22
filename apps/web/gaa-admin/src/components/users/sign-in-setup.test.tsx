@@ -10,9 +10,21 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { SignInSetup } from "./sign-in-setup";
+import {
+  STEP_UP_AGAIN_MESSAGE,
+  STEP_UP_CANCELLED_MESSAGE,
+} from "./superuser-action-error";
+
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const user: UserPublic = {
   id: "target-user",
@@ -220,4 +232,68 @@ it("revokes an issued link", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Revoke link" }));
   await waitFor(() => expect(revoked).toBe(true));
   await waitFor(() => expect(screen.queryByDisplayValue(LINK)).toBeNull());
+});
+
+/** Refuse the first `refusals` requests until a code is given; returns the count. */
+function serveLinkNeedingCode(refusals: number) {
+  const calls = { count: 0 };
+  server.use(
+    http.post(SETUP_URL, () => {
+      calls.count++;
+      return calls.count <= refusals
+        ? HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          )
+        : HttpResponse.json(
+            { activation_url: LINK, expires_at: "2026-10-10T00:00:00Z" },
+            { status: 201 }
+          );
+    }),
+    http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
+    )
+  );
+  return calls;
+}
+
+/** Fill the panel and press Create; the code prompt opens. */
+function createLink() {
+  renderPanel();
+  openPanel();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fillReason();
+  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  return screen.findByLabelText("Authenticator code");
+}
+
+it("asks for the code when the link needs it, then shows the link", async () => {
+  const calls = serveLinkNeedingCode(1);
+  fireEvent.change(await createLink(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(await screen.findByDisplayValue(LINK)).toBeTruthy();
+  expect(calls.count).toBe(2);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("keeps the reason and makes no link when the code is cancelled", async () => {
+  const calls = serveLinkNeedingCode(1);
+  await createLink();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(toast.info).toHaveBeenCalledWith(STEP_UP_CANCELLED_MESSAGE);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(screen.queryByDisplayValue(LINK)).toBeNull();
+  expect((screen.getByLabelText(REASON_LABEL) as HTMLInputElement).value).toBe(
+    "Work mailbox not live yet"
+  );
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect(calls.count).toBe(1);
+});
+
+it("says so, and stops, when the link is refused again after the code", async () => {
+  const calls = serveLinkNeedingCode(2);
+  fireEvent.change(await createLink(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(await screen.findByText(STEP_UP_AGAIN_MESSAGE)).toBeTruthy();
+  expect(calls.count).toBe(2);
 });

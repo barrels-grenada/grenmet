@@ -3,8 +3,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { toast } from "sonner";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { AddStaffDialog } from "./add-staff-dialog";
+import {
+  STEP_UP_AGAIN_MESSAGE,
+  STEP_UP_CANCELLED_MESSAGE,
+} from "./superuser-action-error";
+
+vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const BASE = "http://localhost";
 const added: unknown[] = [];
@@ -82,4 +92,134 @@ it("adds a person in one form and names what was done", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent(
     "Account created, placed in Airport ops, approved."
   );
+});
+
+const ROLE_ID = "00000000-0000-4000-8000-0000000000a2";
+
+/** Serve one extra role and refuse the first `refusals` saves; returns what was sent. */
+function serveRoleNeedingCode(refusals: number) {
+  const sent: unknown[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () =>
+      HttpResponse.json({ data: [{ id: ROLE_ID, name: "reader" }], count: 1 })
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+      sent.push(await request.json());
+      return sent.length <= refusals
+        ? HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          )
+        : HttpResponse.json({
+            user_id: "00000000-0000-4000-8000-000000000002",
+            email: "new@example.com",
+            account_created: true,
+            approved: true,
+            department_id: "airport_ops",
+            grade_id: "GRADE_ONE",
+            roles_granted: ["reader"],
+            roles_already_held: [],
+            email_sent: true,
+            message: "Account created, granted reader.",
+          });
+    }),
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
+    )
+  );
+  return sent;
+}
+
+/** Fill the whole form, tick the role and press Add staff; the prompt opens. */
+async function addPersonWithRole() {
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <AddStaffDialog />
+    </QueryClientProvider>
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" })[0] as HTMLElement
+  );
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "new@example.com" },
+  });
+  fireEvent.change(await screen.findByLabelText("Department and grade"), {
+    target: { value: "GRADE_ONE" },
+  });
+  fireEvent.click(await screen.findByLabelText("reader"));
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  return screen.findByLabelText("Authenticator code");
+}
+
+it("asks for the code when roles are given, then adds the person once", async () => {
+  const sent = serveRoleNeedingCode(1);
+  fireEvent.change(await addPersonWithRole(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(
+    await screen.findByText("Done. Account created, granted reader.")
+  ).toBeTruthy();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[1]).toMatchObject({ role_ids: [ROLE_ID] });
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("keeps what was typed, and sends nothing more, when the code is cancelled", async () => {
+  const sent = serveRoleNeedingCode(1);
+  await addPersonWithRole();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(toast.info).toHaveBeenCalledWith(STEP_UP_CANCELLED_MESSAGE);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(screen.getByLabelText("Email address")).toHaveValue("new@example.com");
+  expect(screen.getByLabelText("Department and grade")).toHaveValue(
+    "GRADE_ONE"
+  );
+  expect(screen.getByLabelText("reader")).toBeChecked();
+  expect(sent).toHaveLength(1);
+});
+
+it("sends an empty role list when no role is ticked, which needs no code", async () => {
+  const sent = serveRoleNeedingCode(0);
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <AddStaffDialog />
+    </QueryClientProvider>
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" })[0] as HTMLElement
+  );
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "new@example.com" },
+  });
+  fireEvent.change(await screen.findByLabelText("Department and grade"), {
+    target: { value: "GRADE_ONE" },
+  });
+  // Ticked and unticked again: that is no role, not a role to confirm.
+  fireEvent.click(await screen.findByLabelText("reader"));
+  fireEvent.click(screen.getByLabelText("reader"));
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ role_ids: [] });
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("says so, and stops, when Add staff is refused again after the code", async () => {
+  const sent = serveRoleNeedingCode(2);
+  fireEvent.change(await addPersonWithRole(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(await screen.findByText(STEP_UP_AGAIN_MESSAGE)).toBeTruthy();
+  expect(sent).toHaveLength(2);
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
 });

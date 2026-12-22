@@ -293,6 +293,69 @@ describe("employee documents", () => {
     );
   });
 
+  describe("file size (#2351)", () => {
+    const LIMIT = 25 * 1024 * 1024;
+
+    /** A file that reports `size` without holding that many bytes. */
+    function fileOfSize(size: number) {
+      const file = new File(["%PDF-1.4 test"], "scan.pdf", {
+        type: "application/pdf",
+      });
+      Object.defineProperty(file, "size", { value: size });
+      return file;
+    }
+
+    async function submitFile(file: File) {
+      show();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Upload document" })
+      );
+      fireEvent.change(screen.getByLabelText("Title"), {
+        target: { value: "Big scan" },
+      });
+      fireEvent.change(screen.getByLabelText("File"), {
+        target: { files: [file] },
+      });
+      fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
+    }
+
+    it("sends a file exactly at the limit", async () => {
+      uploadDocument.mockReturnValue({ unwrap: async () => record });
+      await submitFile(fileOfSize(LIMIT));
+      await waitFor(() => expect(uploadDocument).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([
+      ["just over", LIMIT + 1],
+      ["far over", 500 * 1024 * 1024],
+    ])(
+      "does not send a file %s the limit, and names the limit",
+      async (_label, size) => {
+        await submitFile(fileOfSize(size));
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+          "A document may be at most 25 MB"
+        );
+        expect(uploadDocument).not.toHaveBeenCalled();
+      }
+    );
+
+    it("shows the same message when the server answers 413", async () => {
+      uploadDocument.mockReturnValue({
+        unwrap: () =>
+          Promise.reject(
+            Object.assign(new Error("Request failed"), {
+              status: 413,
+              data: "Request Entity Too Large",
+            })
+          ),
+      });
+      await submitFile(fileOfSize(1024));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A document may be at most 25 MB"
+      );
+    });
+  });
+
   it("treats an expiry date as valid through that day", () => {
     expect(expiryLabel("2026-09-10", "2026-09-10")).toBe("Expires today");
     expect(expiryLabel(null, "2026-09-10")).toBe("No expiry date");

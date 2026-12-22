@@ -59,7 +59,7 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/auth/roles/{role_id}`
- * @description Update a role's name or description (superuser only; the admin console also needs a recent step-up).
+ * @description Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).
  * @summary Update role
  */
 export function useAuthUpdateRole<TContext>(

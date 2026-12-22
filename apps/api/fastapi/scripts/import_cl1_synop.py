@@ -195,7 +195,10 @@ async def run(args: argparse.Namespace, rows: list[tuple[int, list[str]]]) -> No
             "Note: the station's pressure amounts are not available, so the sheet's dew point and humidity are not cross-checked.\n"
         )
     reports = cl1_import.check_sheet(
-        rows, amounts, utc_offset_hours=args.utc_offset_hours
+        rows,
+        amounts,
+        utc_offset_hours=args.utc_offset_hours,
+        archive=args.historical,
     )
     summary(reports)
     if args.report:

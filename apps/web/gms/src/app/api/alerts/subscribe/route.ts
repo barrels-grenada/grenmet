@@ -22,7 +22,13 @@ export async function POST(request: Request) {
   try {
     const accepted = await subscriptionsSubscribe({
       client: await visitorClient(),
-      body: { list_key: ALERTS_LIST_KEY, email: parsed.data.email },
+      body: {
+        list_key: ALERTS_LIST_KEY,
+        email: parsed.data.email,
+        ...(parsed.data.turnstileToken
+          ? { turnstile_token: parsed.data.turnstileToken }
+          : {}),
+      },
     })
       .unwrap()
       .catch(redactRequest);
@@ -31,6 +37,15 @@ export async function POST(request: Request) {
       { status: 202 }
     );
   } catch (error) {
+    if (error instanceof ResponseError && error.status === 400) {
+      return NextResponse.json(
+        {
+          error:
+            "We could not verify the security check. Please complete it and try again.",
+        },
+        { status: 400 }
+      );
+    }
     if (error instanceof ResponseError && error.status === 429) {
       return NextResponse.json(
         { error: "Too many attempts. Please try again in a minute." },

@@ -2959,7 +2959,7 @@
           "roles"
         ],
         "summary": "Create role",
-        "description": "Create a role (superuser only; the admin console also needs a recent step-up).",
+        "description": "Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authCreateRole",
         "security": [
           {
@@ -3113,7 +3113,7 @@
           "roles"
         ],
         "summary": "Update role",
-        "description": "Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
+        "description": "Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authUpdateRole",
         "security": [
           {
@@ -3210,7 +3210,7 @@
           "roles"
         ],
         "summary": "Delete role",
-        "description": "Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
+        "description": "Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.",
         "operationId": "authDeleteRole",
         "security": [
           {
@@ -54345,7 +54345,7 @@
           "utils"
         ],
         "summary": "Send a test email",
-        "description": "Sends a fixed test email to the requested address, at most five a minute for each account. Needs operations.test_email.send (a superuser holds it, no default role does).",
+        "description": "Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).",
         "operationId": "utilsTestEmail",
         "security": [
           {
@@ -54406,7 +54406,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
+            "description": "Rate limit exceeded, or five were tried for the mailbox this hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -54419,6 +54419,16 @@
                     }
                   ],
                   "title": "Response 429 Utilstestemail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The email could not be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -88808,7 +88818,7 @@
           "staff-setup"
         ],
         "summary": "Edit a role permission bundle",
-        "description": "Edit a role permission bundle.",
+        "description": "Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
         "operationId": "hrUpdateRoleConfiguration",
         "security": [
           {

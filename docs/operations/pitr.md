@@ -231,8 +231,8 @@ Do not switch production on until 1, 2, 3, 5 and 6 are true (staging may run wit
 ## Enable (staging first)
 
 The commands name staging's container, `grenmet-staging-db-1`. In production it is
-`grenmet-db-1`, and the lock in step 5 is `/var/lock/grenmet-core-production.lock`; the
-staging lock protects nothing there and shows no error.
+`grenmet-db-1`, and the service in step 4 is `grenmet-base-backup@production`, which picks the
+database and the lock.
 
 1. Check that `deploy.yml` passes the values, and what is [still missing](#still-missing) for this environment. Do not start the overlay by hand: a deploy deletes its secrets file when it ends, and the next one undoes the change.
 2. Check that `recovery-image.txt` holds the digest you tested. Add the `PITR_*` values, set `PITR_ENABLED` to `true` and deploy. The run warns that there is no base backup yet; step 4 takes it. PostgreSQL restarts once (about a minute; `archive_mode` needs a restart). Do it in a quiet window; production with the owner present, after a fresh dump.
@@ -246,11 +246,16 @@ docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/
    If listing works but a push is refused with a checksum or chunked-upload error, set
    `AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` (a [WAL-G setting](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/STORAGES.md)) in the overlay. Not needed locally; not tried on R2.
 
-4. Take the first base backup, after a dry run of it, then check:
+4. Take the first base backup. First a dry run, which changes nothing:
 
 ```bash
 docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-base-backup.sh
-docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm
+```
+
+   Then [install the timer](#install-the-timer): the first start of its service takes the base
+   backup, under the lock that deploys use. Then check:
+
+```bash
 docker exec grenmet-staging-db-1 psql -c "select pg_switch_wal()"
 docker exec -u postgres grenmet-staging-db-1 sh /opt/grenmet/pitr/pitr-health.sh
 docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st stat "wal_005/$(wal-g st ls wal_005/ | awk "END{print \$7}")"'
@@ -259,8 +264,7 @@ docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g
    The last command asks R2 for one stored segment, as the archive script does after a
    refused push. Its 7th column must be that segment's name; a version id after it is fine.
 
-5. Install the timer of the [weekly base backup](#weekly-base-backup).
-6. Turn on the daily alert, once `main` has this code: add `pitr` to the environment's
+5. Turn on the daily alert, once `main` has this code: add `pitr` to the environment's
    `MONITORING_BACKUP_KINDS` ([daily monitoring](launch-monitoring-inputs.md)).
 
 ## Weekly base backup
@@ -276,7 +280,8 @@ back up and remove, and changes nothing. With `--confirm` it:
    bucket lists one that this server did not make;
 3. removes what no restore to the last 35 days needs. It keeps the newest good base backup from
    before those 35 days, because a restore to the first of them starts there. Extra backups on
-   one day push nothing out, and a damaged or unchecked one never counts;
+   one day push nothing out, and a damaged or unchecked one never counts. The ages come from the
+   bucket's clock, so a wrong clock on the server cannot make a new backup look old;
 4. leaves its result in `/var/lib/postgresql/pitr-base-backup`, beside the data. The
    [health check](#verify-health-check) reports every result but a finished one, so a failure
    shows in the daily alert the same morning, and as a warning in the next deploy. A run that
@@ -286,6 +291,11 @@ It also keeps a list of the base backups it made in `/var/lib/postgresql/pitr-ba
 `made` once one exists, `good` once its pages are checked. Before a restore, compare: start only
 from one that is marked `good` there. If the server is gone, its list is too: keep a copy of the
 names with the private key.
+
+**By hand, start the service**, never the script with `--confirm`:
+`sudo systemctl start grenmet-base-backup@staging.service`. The service takes the same lock as a
+deploy, so a deploy cannot restart the database halfway. The script itself only makes sure that
+no other base backup is running.
 
 **How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
 gives no number: choose the interval by the storage the WAL takes, and by how long you accept
@@ -300,8 +310,10 @@ change `OnCalendar` in the timer to daily: retention goes by age, so nothing els
 **Why not `wal-g delete retain FULL 5`.** It counts backups, so a few taken by hand on one day
 would remove the older ones that the window still needs. The
 [WAL-G manual](https://github.com/wal-g/wal-g/blob/v3.0.10/docs/PostgreSQL.md#delete-retention-ordering-and---use-sentinel-time)
-also asks for a dry run first and for `--use-sentinel-time`, which orders backups by their real
-time; the script does both.
+also asks for a dry run first, which the script has. It adds `--use-sentinel-time` for a bucket
+path that holds backups of several clusters. Here each cluster and each generation has its own
+path, and that option would order backups by the server's clock, so the script leaves it out:
+WAL-G then goes by the names, which follow the log.
 
 ### Install the timer
 
@@ -356,10 +368,10 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `settings` | `archive_mode is not on`: the database runs without the recovery overlay, or did not answer; see [the switch](#the-switch). `data_checksums is not on`: switch it on with [`pg_checksums`](https://www.postgresql.org/docs/18/app-pgchecksums.html) while the database is stopped, in a quiet window |
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
 | `push` | The same check first. If it passes, look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
-| `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
+| `pages` | Start the service again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
-| No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
+| No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran. `another base backup is still running`: stopping the service does not stop the run in the container. It ends by itself within 30 minutes |
 
 Then start the service again. The next good run clears the alert.
 
@@ -368,7 +380,7 @@ Then start the service again. The next good run clears the alert.
 `wal-g backup-list` shows the names and times. A base backup of ours can be missing from the list
 in three ways:
 
-- somebody here made it by hand (take base backups only with the script);
+- somebody here made it by hand with WAL-G (take base backups only with the service);
 - a run was killed just after it reached the bucket: its time matches a run in the journal
   that did not finish. If the journal says that the name was already taken, it is not ours;
 - the list itself was lost: then every one is unknown, and each time matches a finished run in
@@ -493,7 +505,7 @@ Pass criteria, all on staging:
    docker exec -e WALG_S3_MAX_RETRIES=0 grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g st put /etc/hostname lock-test && wal-g st ls | grep lock-test; sleep 5; wal-g st put -f /etc/hostname lock-test; wal-g st rm lock-test.zst; wal-g st ls | grep lock-test'
    ```
 
-   Then run the weekly script once with `--confirm`: it must end without an error while the lock is on.
+   Then start `grenmet-base-backup@staging.service` once: it must end without an error while the bucket's lock is on.
 6. Clean up: `docker rm -f pitr-test && docker volume rm pitr-test`, delete `~/pitr-restore-secrets`, drop the marker table on staging, and if you logged in to pull the image, `docker logout ghcr.io` and delete that token.
 
 Repeat from the oldest kept base backup, with a target just after it, once a month, matching the oldest-copy drill.

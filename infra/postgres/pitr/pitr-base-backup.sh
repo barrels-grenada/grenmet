@@ -2,6 +2,7 @@
 # Takes a base backup, then removes the ones that no restore needs any more (#2195).
 # Run it in the db container as postgres. On the host grenmet-base-backup@.timer does so
 # every week, under the lock deploys use (docs/operations/pitr.md, "Weekly base backup").
+# To take one by hand start its service, which takes the same lock.
 #   sh /opt/grenmet/pitr/pitr-base-backup.sh             dry run: changes nothing
 #   sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm   takes the backup
 # It leaves its result in $PITR_BASE_BACKUP. pitr-health.sh reports every result but a
@@ -28,6 +29,17 @@ case "$keep_days" in
     ;;
 esac
 [ "$keep_days" -gt 28 ] || echo "KEEP_DAYS=$keep_days is within the bucket lock of 28 days" >&2
+
+# Never two at once: they would share the result, the list and the removal. The lock of the
+# service ends when that is stopped, but the run in the container goes on. This one ends with
+# the last program that the run started.
+if [ "$confirm" = yes ]; then
+  exec 9>>"$PITR_BASE_BACKUP.lock"
+  flock -n 9 || {
+    echo "another base backup is still running: nothing was started" >&2
+    exit 1
+  }
+fi
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 record() { # record <started|failed|done> <step or backup name>
@@ -75,16 +87,22 @@ only_ours() {
 # The newest good one from before the window stays, because a restore to the window's first
 # days starts from it. WAL-G's own "retain" counts backups instead: a few extra ones on one
 # day would push out the older ones that the window still needs.
-window=$(date -u -d "$keep_days days ago" +%Y-%m-%dT%H:%M:%SZ)
-oldest_needed() {
+# Only the bucket's clock counts: its time for each backup, and for the new one as "now".
+# By this server's clock, or the times on its list, a fresh one could count as old.
+# WAL-G removes in the order of the names, which follow the log, so no clock changes it
+# (--use-sentinel-time would: that is this server's clock). It gets the lowest name of all
+# that must stay, so nothing newer than the one that is kept can go, whatever its name.
+oldest_needed() { # oldest_needed <time now> [<name of the new one, which is not an old one>]
+  window=$(date -u -d "$1 $keep_days days ago" +%Y-%m-%dT%H:%M:%SZ)
   {
     sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
     printf '%s\n' "$listing" | pitr_backups | sed 's/^/bucket /'
-  } | awk -v window="$window" '
-    $1 == "own" && $4 == "good" && $2 <= window {at[$3] = $2}
-    $1 == "bucket" {there[$3] = 1}
+  } | awk -v window="$window" -v new="${2:-}" '
+    $1 == "own" && $4 == "good" {good[$3] = 1}
+    $1 == "bucket" {at[$3] = $2}
     END {
-      for (name in at) if ((name in there) && at[name] > best) {best = at[name]; keep = name}
+      for (name in at) if ((name in good) && name != new && at[name] <= window && at[name] > from) from = at[name]
+      if (from) for (name in at) if (at[name] >= from && (!keep || name < keep)) keep = name
       print keep
     }'
 }
@@ -94,13 +112,14 @@ if [ "$confirm" = no ]; then
   echo "DRY RUN, nothing changes. --confirm would back up $size, next to $(printf '%s\n' "$listing" | pitr_backups | grep -c . || true) base backups."
   step=unknown
   only_ours
-  keep=$(oldest_needed)
+  # There is no new one to take the bucket's time from, and nothing is removed here.
+  keep=$(oldest_needed "$(now)")
   if [ -n "$keep" ]; then
-    echo "It would keep $keep and everything newer, and remove:"
+    echo "By this server's clock it would keep $keep and everything newer, and remove:"
     step=retention
-    timeout -k 10 180 wal-g delete before "$keep" --use-sentinel-time
+    timeout -k 10 180 wal-g delete before "$keep"
   else
-    echo "It would remove nothing: no good base backup of this server is older than $keep_days days."
+    echo "By this server's clock it would remove nothing: no good base backup of this server is older than $keep_days days."
   fi
   exit 0
 fi
@@ -125,7 +144,8 @@ cat "$log"
 step=listing
 [ -n "$new" ] || refuse "WAL-G did not say which base backup it made"
 listing=$(timeout -k 10 40 wal-g backup-list --json 2>/dev/null)
-printf '%s\n' "$listing" | pitr_backups | grep -q " $new\$" || refuse "the bucket does not list $new"
+stored=$(printf '%s\n' "$listing" | pitr_backups | sed -n "s/ $new\$//p")
+[ -n "$stored" ] || refuse "the bucket does not list $new"
 
 step=pages
 ! grep -q 'Invalid page header' "$log" || refuse "$new holds a page with a damaged header: nothing older is removed"
@@ -141,9 +161,9 @@ step=unknown
 only_ours
 
 step=retention
-keep=$(oldest_needed)
+keep=$(oldest_needed "$stored" "$new")
 if [ -n "$keep" ]; then
-  timeout -k 10 180 wal-g delete before "$keep" --use-sentinel-time --confirm
+  timeout -k 10 180 wal-g delete before "$keep" --confirm
 fi
 record done "$new"
 echo "Base backup $new finished"

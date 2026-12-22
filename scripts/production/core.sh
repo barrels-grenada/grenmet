@@ -142,7 +142,7 @@ finish() {
     # The production pipeline reads this step output to tell a failed external
     # acceptance (smoke) from any other failure before it rolls back (issue #2338).
     printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
-    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke ]]; then
+    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke && "$current_phase" != recovery-check ]]; then
       echo "The whole project was stopped to recreate its network, so nothing is serving until a deploy succeeds."
     elif [[ "$current_phase" == databases ]]; then
       echo "Database services were starting; migrations did not run."
@@ -152,6 +152,8 @@ finish() {
       echo "Migrations started; previous application containers are still running against the new schema."
     elif [[ "$current_phase" == start ]]; then
       echo "New application containers were starting; a partial release may be running."
+    elif [[ "$current_phase" == recovery-check ]]; then
+      echo "The new release is running and passed external acceptance; the recovery health check did not finish."
     else
       echo "The new release is running but failed external acceptance."
     fi
@@ -333,8 +335,20 @@ python3 ../../scripts/production/render-env.py "$DEPLOY_ENV.env" runtime/.env.lo
 # render-env.py may fill STORAGE_* from the staging fallback, and Compose prefers
 # the shell even when empty: drop the raw copies so runtime/.env.local decides.
 unset STORAGE_ENDPOINT_URL STORAGE_REGION STORAGE_BUCKET STORAGE_ACCESS_KEY_ID STORAGE_SECRET_ACCESS_KEY
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --quiet
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --format json | node ../../scripts/ci/check-release-scope.mjs --compose
+# Point-in-time recovery (docs/operations/pitr.md) is on only when render-env.py checked
+# its settings and wrote this line. Off, this deploy is the same as without the feature.
+compose_files=(-f docker-compose.deploy.yml)
+recovery_image=""
+if grep -qxF 'PITR_ENABLED="true"' runtime/.env.local; then
+  compose_files+=(-f docker-compose.pitr.yml)
+  recovery_image=$(sed -n 's/^PITR_POSTGRES_IMAGE="\(.*\)"$/\1/p' runtime/.env.local)
+  echo "Point-in-time recovery is on: the database runs $recovery_image and archives its WAL."
+fi
+# As above: only the checked values may reach Compose.
+unset PITR_ENABLED PITR_POSTGRES_IMAGE PITR_WALG_GENERATION PITR_WALG_S3_PREFIX PITR_WALG_PGP_PUBLIC_KEY \
+  PITR_R2_ENDPOINT PITR_R2_ACCESS_KEY_ID PITR_R2_SECRET_ACCESS_KEY
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --quiet
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --format json | node ../../scripts/ci/check-release-scope.mjs --compose
 # Resolved before anything changes: service lists come from the release registry, so scope and delivery cannot drift.
 data_services=$(node ../../scripts/ci/check-release-scope.mjs --print data)
 migration_services=$(node ../../scripts/ci/check-release-scope.mjs --print migration)
@@ -379,7 +393,7 @@ fi
 require_free_space "$docker_root" "${DEPLOY_MIN_FREE_GB:-6}" "to pull images"
 
 phase pull-verify
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml
 # The lock file keeps each service's `profiles:` but not the profile selection, which
 # lives in the env files. Without it every later read of the lock (the image inventory
 # below, the pull and digest checks) omits the profiled services (`rollback`). Export
@@ -412,6 +426,16 @@ if [[ -z "${DEPLOY_IMAGE_DIGESTS// /}" && "${ALLOW_UNPROMOTED_DEPLOY:-}" != true
 fi
 expected_digests=" ${DEPLOY_IMAGE_DIGESTS:-} "
 while IFS= read -r image; do
+  # The recovery image is not part of a release: recovery-image.txt pins it instead.
+  # CORE_POSTGRES_IMAGE is not used while recovery is on, so an update there must not
+  # look deployed: the image has to be built on exactly that one. That also keeps the
+  # major version equal to the data volume's, which render-env.py checks.
+  if [[ -n "$recovery_image" && "$image" == "$recovery_image" ]]; then
+    recovery_base=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.digest"}}' "$image")
+    [[ "$recovery_base" == sha256:* && "$recovery_base" == "${CORE_POSTGRES_IMAGE##*@}" ]] ||
+      { echo "The approved recovery image is not built on CORE_POSTGRES_IMAGE (its base is ${recovery_base:-not recorded}): change both together (docs/operations/pitr.md)" >&2; exit 1; }
+    continue
+  fi
   case "$image" in
     ghcr.io/*)
       if [[ -n "${DEPLOY_IMAGE_DIGESTS// /}" ]]; then
@@ -620,3 +644,15 @@ fi
 phase smoke
 domain=$(python3 -c 'import sys; from pathlib import Path; print(next(line.split("=", 1)[1] for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith("BASE_DOMAIN=")))' "$DEPLOY_ENV.env")
 node ../../scripts/production/smoke.mjs "$domain"
+
+# A deploy with a wrong key or bucket looks fine until a restore is needed. The release
+# is live by now, so this only warns.
+if [[ -n "$recovery_image" ]]; then
+  phase recovery-check
+  recovery_note="Point-in-time recovery"
+  recovery_report=$(timeout 90 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T -u postgres db sh /opt/grenmet/pitr/pitr-health.sh 2>/dev/null) ||
+    recovery_note="::warning::Point-in-time recovery needs attention (docs/operations/pitr.md)"
+  # One short line of plain characters: it goes to the public log and the run summary.
+  recovery_report=$(printf '%s' "$recovery_report" | tr '\n' ';' | tr -cd '[:alnum:] .,:;()_%/+-' | cut -c1-600)
+  gate_note "$recovery_note: ${recovery_report:-the health check did not answer}"
+fi

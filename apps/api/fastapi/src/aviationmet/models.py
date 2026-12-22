@@ -122,6 +122,8 @@ class AviationWarning(Base):
             "supersedes_id IS NULL OR supersedes_id <> id", name="supersedes_other"
         ),
         sa.Index("warning_organisation_status_idx", "organisation_id", "status"),
+        # The foreign key's own lookup: the open-amendment index below is partial.
+        sa.Index("warning_supersedes_id_idx", "supersedes_id"),
         # One open amendment (a draft or checked warning) per issued warning.
         sa.Index(
             "warning_one_open_amendment",
@@ -365,6 +367,8 @@ class Taf(Base):
             name="checked_signed",
         ),
         sa.Index("taf_organisation_status_idx", "organisation_id", "status"),
+        # The foreign key's own lookup: the open-amendment index below is partial.
+        sa.Index("taf_supersedes_id_idx", "supersedes_id"),
         sa.Index(
             "taf_aerodrome_issued_idx", "organisation_id", "aerodrome", "issued_at"
         ),

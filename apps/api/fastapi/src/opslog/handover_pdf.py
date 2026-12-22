@@ -41,13 +41,23 @@ def _para(text: str, css: str = "") -> str:
     return f'<p class="{css}">{escape(text)}</p>'
 
 
+#: What the PDF prints of one entry or update, so long ones do not run to pages.
+MAX_PRINTED_CHARS = 1500
+
+
+def _cut(text: str) -> str:
+    if len(text) <= MAX_PRINTED_CHARS:
+        return text
+    return f"{text[:MAX_PRINTED_CHARS]} [cut here; the log has the rest]"
+
+
 def _item(item: OpsLogHandoverItem) -> str:
     author = "Automatic entry" if item.automatic else item.author_name or "Unknown"
     facts = [_when(item.occurred_at), author]
     facts += [f for f in (item.category, item.location) if f]
     if item.private:
         facts.append("Private")
-    parts = [_para(" | ".join(facts), "meta"), _para(item.text)]
+    parts = [_para(" | ".join(facts), "meta"), _para(_cut(item.text))]
     if item.edited_since:
         parts.append(_para("Edited since this handover was made.", "meta"))
     if item.updates_omitted:
@@ -58,7 +68,7 @@ def _item(item: OpsLogHandoverItem) -> str:
         parts.append(
             _para(
                 f"Update {_when(update.created_at)}, "
-                f"{update.author_name or 'Unknown'}: {update.text}",
+                f"{update.author_name or 'Unknown'}: {_cut(update.text)}",
                 "update",
             )
         )

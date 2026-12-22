@@ -126,7 +126,7 @@ async def history_for(
     found: dict[int, SynopWorkbook] = {}
     for row in rows:
         hours = hour_of.get(row["observed_at"])
-        if hours is None:
+        if hours is None or not isinstance(row["body"], dict):
             continue
         try:
             found[hours] = encode.workbook_from_body(row["body"])
@@ -474,11 +474,15 @@ def listing_row(
     names: dict[str, str | None],
 ) -> RegisterObservationRead:
     """A listing row. Stored rows are checked as saved, without today's station amounts."""
-    item = RegisterObservationRead.model_validate(row)
+    stored_body = row["body"] or {}
+    # One body that is not an object must not take the whole list down.
+    body = stored_body if isinstance(stored_body, dict) else {}
+    item = RegisterObservationRead.model_validate({**row, "body": body})
     item.actor_name = names.get(str(row["actor_id"]))
     if row["kind"] == "SYNOP":
-        body = row["body"] or {}
-        item.issues = validation_issues(body, row["observed_at"], None, stored=True)
+        item.issues = validation_issues(
+            stored_body, row["observed_at"], None, stored=True
+        )
         # Only an importer draft nobody has touched: a reviewed, corrected or
         # edited row keeps its own warnings.
         if (

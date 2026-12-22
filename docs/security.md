@@ -247,6 +247,13 @@ How the fix job limits the App:
   on `dev` applies to this scan only after promotion, so the daily run can stay
   red until then.
 
+`.github/workflows/recovery-image-scan.yml` applies the same policy to the
+[point-in-time recovery](operations/pitr.md) database image, which the owner publishes outside
+a release, so the two scans above do not cover it. It scans the image on a pull request that
+changes it, and the approved digest in `scripts/production/recovery-image.txt` on the pull
+request that approves it and then daily on `main`. It opens no fix pull request; a red daily
+run comments on the `factory-landed` issue.
+
 ### Exceptions
 
 `.github/security/vulnerability-exceptions.json` starts empty. An exception

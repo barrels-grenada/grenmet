@@ -69,7 +69,7 @@ python3 scripts/production/restore-drill.py production --heads heads.json --age-
 ```
 
 **Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th. It
-takes about 10 minutes and writes no readable copy to disk.
+takes about 10 minutes, and no file is written.
 
 **The key file stays on its offline medium.** Use it only from there: never save it on the laptop
 or in a synced folder (OneDrive, iCloud and the like), and never open it or copy its text. Never
@@ -84,9 +84,15 @@ send the key file, its text or the backup to anyone, an AI agent included.
    git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)
    ```
 
+   If your Downloads folder is somewhere else, for example in OneDrive, use the same line with the path of the backup in quotes at its end:
+
+   ```bash
+   git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh) 'C:\Users\<name>\OneDrive\Downloads\<file>'
+   ```
+
 5. When it asks for the key file, connect the medium, drag the file from there into the window and press Enter. Nothing shows while you do. If the key file has a passphrase, type it when it asks.
 6. `PASSED: <n> tables, <n> rows`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name. If a number is much lower than the last time, raise it. The first time, run it once with each copy of the key.
-7. `FAILED: ...`: do what that line says. The script takes the newest backup in Downloads, so delete that one before you try the backup of the day before. If you ask for help, share only the `FAILED` line. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
+7. No `PASSED` line, whatever else you see, means it did not pass. `FAILED: ...`: do what that line says. The script takes the newest backup in Downloads, so delete that one before you try the backup of the day before; after a change of key, a backup from before the change needs the old key. If you ask for help, share only the `FAILED` line. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
 8. At the end, also after `FAILED`: take the medium out and delete the download. Then run `wsl --shutdown` in PowerShell: the next start of Ubuntu brings the timers back.
 
 `PASSED` proves that this copy of the key opens this file, that nothing of the file is missing, that
@@ -105,7 +111,7 @@ at once:
    - **Chat or agent session:** delete the conversation, and the copy that an agent keeps on the computer (`~/.claude/projects`, `~/.codex/sessions`).
    - **Document, e-mail or message:** delete it, also from the bin, and its older versions.
 2. Make a new key pair and replace the old line in `infra/backups/age-recipients.txt` at once, not after 30 days: [After a leak of the backup key](secret-rotation.md#after-a-leak-of-the-backup-key).
-3. The new line counts only once it is on `main`; the same list has the fast way there. Look at the file on `main` first. Only then run the nightly backup by hand and test the new file with the new key, by the steps above. A backup from before that opens only with the old key, so `FAILED` with the new one does not mean that the backups are lost.
+3. The new line counts only once it is on `main`; the same list has the fast way there. Look at the file on `main` first. Only then run the nightly backup by hand and test the new file with the new key, by the steps above. A backup from before that opens only with the old key, so `FAILED` with the new one does not mean that the backups are lost. If the new key fails on the new file, correct the new line; never bring the old one back.
 4. The exposed key still opens every older backup. When the new one has passed, limit who can reach the older ones or delete them sooner than after 30 days. Keep the old key offline only as long as they are needed.
 
 Losing the private key loses every encrypted backup, so keep two offline copies.

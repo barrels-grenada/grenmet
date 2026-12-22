@@ -526,23 +526,25 @@ Steps (owner, on an offline machine for 1 and 5):
    other backups get the line later: see "When each backup gets the new line" below.
 4. Verify with the **new** private key: do the
    [monthly manual decrypt test](restore-drill.md#encrypted-backups) on a backup made
-   after step 3. The key file stays on its offline medium and no readable copy is written
-   to disk. The scheduled drill only checks the age header, not that a key opens it, so
+   after step 3. The key file stays on its offline medium, and no file is written. The
+   scheduled drill only checks the age header, not that a key opens it, so
    this manual step is the real proof.
 5. **Routine rotation:** after 30 days, when no live backup is encrypted only to the old
    key, remove the old line in a second pull request (owner-merge) and retire the old
    private key per your offline policy. After a leak, follow the list below instead.
 
 **Go back:** remove the new line (backups then use the old key again), but never after a
-leak. Except after a leak, never remove the old line before step 4 succeeds with the new
-key. Never delete the old private key until you have decided the old backups can go.
+leak: then correct the new line. Except after a leak, never remove the old line before
+step 4 succeeds with the new key. Never delete the old private key until you have decided
+the old backups can go.
 
 ### After a leak of the backup key
 
 Also when the key was only shown or pasted by mistake. Do not wait, and do not keep both
 lines:
 
-1. Make the new pair as in step 1 above and try it on a word:
+1. Make the new pair as in step 1 above and try it on a word, with exactly the line that
+   goes into the pull request:
    `echo test | age -r <new public line> | age -d -i <new key file>` prints `test`.
 2. **Replace** the old line in a pull request into `dev`, which the owner merges at once.
 3. **Get the new line on `main`.** The nightly backup runs from `main` and reads the file
@@ -561,6 +563,8 @@ lines:
    `gh workflow run backup-database.yml --ref main`.
 5. Test that new backup with the new key, as in step 4 above. An older one opens only with
    the old key, so `FAILED` with the new key does not mean that the older backups are lost.
+   If the new key fails on the new backup, correct the new line in the same way and test
+   again. Never bring the old line back.
 6. Backups already made for the leaked key stay readable by whoever holds that key and a
    copy of the object; rotation cannot fix that. Limit who can reach them, or delete them
    sooner than after 30 days.

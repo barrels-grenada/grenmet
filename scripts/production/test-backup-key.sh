@@ -3,9 +3,9 @@
 # (docs/operations/restore-drill.md), for a person at a computer:
 #   bash scripts/production/test-backup-key.sh [<backup file>]
 # Without a file it takes the newest app_prod backup in the Windows Downloads folder.
-# It decrypts in memory, so no readable copy of the backup or the key reaches the disk. It
-# never prints the key or anything from the backup but the number of tables and rows, and its
-# last line is "PASSED: <n> tables, <n> rows" or "FAILED: <why>".
+# It decrypts in memory and writes no file. It never prints the key or anything from the backup
+# but the number of tables and rows, and its last line is "PASSED: <n> tables, <n> rows" or
+# "FAILED: <why>".
 # No "set -e": every step that can fail says what to do about it.
 set -uo pipefail
 export LC_ALL=C

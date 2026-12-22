@@ -175,9 +175,10 @@ checks"). A real recovery has no recorded time.
    file from the DigitalOcean console, close every other program of this
    account, then run
    `git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)`.
-   It writes no readable copy to disk and ends with `PASSED` or `FAILED`. The
-   key file stays on its offline medium, and neither it nor the backup goes to
-   anyone, an AI agent included (`restore-drill.md`, "Encrypted backups",
+   No file is written. It ends with `PASSED` or `FAILED`; no `PASSED` line,
+   whatever else you see, means it did not pass. The key file stays on its
+   offline medium, and neither it nor the backup goes to anyone, an AI agent
+   included (`restore-drill.md`, "Encrypted backups",
    "Monthly manual decrypt test", has the steps, also for a key that was shown
    by mistake). **[computer]**
 3. If it fails, do what its last line says, and share only that line. If no copy

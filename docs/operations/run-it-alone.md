@@ -179,20 +179,27 @@ checks"). A real recovery has no recorded time.
    Restore Drill → Run workflow**, environment `production`. **[phone]**
    (`restore-drill.md`, "Run it" and "Schedule").
 2. The drill cannot decrypt, because the private key is offline. Do the manual
-   test after the drill on the 1st: download the newest `.age` object of
-   `app_prod` (the doc gives no download command; see Gap), then
-   `age -d -i ~/path/to/age-key.txt -o app_prod.dump <object>.dump.age`, then
-   `pg_restore --list app_prod.dump`. The plaintext dump holds staff and client
-   data: write it only to an encrypted disk, never a synced folder (OneDrive,
-   iCloud and the like), and delete it as soon as the check is done
-   (`restore-drill.md`, "Encrypted backups", "Monthly manual decrypt test").
-   **[computer]**
-3. If decrypting fails, the backups are unreadable: stop and raise it at once.
+   test after the drill on the 1st or the 15th: download the newest `app_prod`
+   file from the DigitalOcean console, close every other program of this
+   account, then run
+   `git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)`.
+   No file is written. It ends with `PASSED` or `FAILED`; no `PASSED` line,
+   whatever else you see, means it did not pass. The key file stays on its
+   offline medium, and neither it nor the backup goes to anyone, an AI agent
+   included (`restore-drill.md`, "Encrypted backups",
+   "Monthly manual decrypt test", has the steps, also for a key that was shown
+   by mistake). **[computer]**
+3. If it fails, do what its last line says, and share only that line. If no copy
+   of the key opens any backup, the backups are unreadable: stop and raise it at
+   once.
 
 **Real restore ([computer], isolated host only).**
 
-1. Decrypt one dump as above, with the same plaintext rules (encrypted disk,
-   never a synced folder, delete after).
+1. Download one dump as above and decrypt it:
+   `age -d -i /path/on/the/medium/age-key.txt -o app_prod.dump <object>.dump.age`. The
+   plaintext dump holds staff and client data: write it only to an encrypted
+   disk, never a synced folder (OneDrive, iCloud and the like), and delete it as
+   soon as you are done.
 2. Start a PostgreSQL container on the isolated restore host with a name
    starting `grenmet-restore-` and the label `grenmet.restore=true`. Never label
    a production container this way (`storage-delivery.md`, restore paragraph; the
@@ -201,8 +208,8 @@ checks"). A real recovery has no recorded time.
    (`restore-drill.md`). It restores into a new isolated database, never into
    production.
 
-**Good looks like.** The drill run is green; the manual test lists the dump's
-contents with no error; the restored database shows the expected tables.
+**Good looks like.** The drill run is green; the manual test ends with
+`PASSED: <n> tables, <n> rows`; the restored database shows the expected tables.
 
 **Real dates recorded in the docs.** Drill run 41789991594 passed on 2026-11-04
 and run 42679143332 on 2026-11-09, which closed
@@ -223,12 +230,8 @@ manual decrypt test.
 - Point-in-time recovery has a test procedure on staging only
   (`pitr.md`, "Restore to a timestamp (staging test procedure)"); no production
   procedure.
-- No download command is given for fetching an encrypted object from the backup
-  bucket by hand (the drill's read-only credential is in CI; the docs mention
-  only that `aws s3 cp` keeps modification times). The exact bucket path,
-  command and who holds a credential for it are missing, and the exact
-  `postgres` image and `docker run` line for the restore container are not
-  written in one place.
+- The exact `postgres` image and `docker run` line for the restore container are
+  not written in one place.
 - The key is held offline by the owner. Nothing in the docs says where the two
   copies are or how to fetch one at night.
 
@@ -484,6 +487,7 @@ the scheduled restore drills in section 3, which are not the owner's unaided run
 | --- | --- | --- |
 | Deploy to staging and to production | | |
 | Roll back production | | |
+| Open a production backup with the private key | | |
 | Restore a backup, with the manual decrypt test | | |
 | Rotate a secret | | |
 | Add a permission key | | |

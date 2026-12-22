@@ -107,7 +107,8 @@ function SetupDialog({
               const emailCode = step.emailCodeRequired
                 ? readForm(event.currentTarget, "email_code")
                 : undefined;
-              run(async () => {
+              // run catches activation errors and shows the message below.
+              void run(async () => {
                 const result = await activateMfa(code, emailCode);
                 onEnabled(result.recovery_codes.length);
                 setStep({ kind: "done", codes: result.recovery_codes });
@@ -421,15 +422,17 @@ export function TwoStepSettings({
     onOk: (value: T) => void
   ) {
     setChangeError("");
-    try {
-      await run(task, (result) => {
+    await run(
+      task,
+      (result) => {
         if (result.status === "ok") onOk(result.value);
         else setChangeError(result.message);
-      });
-    } catch (error) {
-      reportError(error, "auth-two-step");
-      setChangeError("That did not work. Try again in a moment.");
-    }
+      },
+      (error) => {
+        reportError(error, "auth-two-step");
+        setChangeError("That did not work. Try again in a moment.");
+      }
+    );
   }
 
   const setupDialog = (
@@ -460,22 +463,26 @@ export function TwoStepSettings({
                 setStarting(true);
                 setStartError(null);
                 try {
-                  await run(beginMfa, (result) => {
-                    if (result.status === "ok") {
-                      setSetup({
-                        kind: "scan",
-                        secret: result.value.secret,
-                        uri: result.value.provisioning_uri,
-                        emailCodeRequired:
-                          result.value.email_code_required === true,
-                      });
-                    } else {
-                      setStartError(result.message);
+                  await run(
+                    beginMfa,
+                    (result) => {
+                      if (result.status === "ok") {
+                        setSetup({
+                          kind: "scan",
+                          secret: result.value.secret,
+                          uri: result.value.provisioning_uri,
+                          emailCodeRequired:
+                            result.value.email_code_required === true,
+                        });
+                      } else {
+                        setStartError(result.message);
+                      }
+                    },
+                    () => {
+                      setStartError(
+                        "Unable to start authenticator setup. If you have tried several times, wait 30 minutes or try again tomorrow."
+                      );
                     }
-                  });
-                } catch {
-                  setStartError(
-                    "Unable to start authenticator setup. If you have tried several times, wait 30 minutes or try again tomorrow."
                   );
                 } finally {
                   setStarting(false);

@@ -64,6 +64,31 @@ describe("ChangePasswordForm", () => {
     );
   });
 
+  it("confirm gate reports a rejected replay to the caller", async () => {
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(confirmItsYouAction).mockResolvedValueOnce({ ok: true });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Password change failed. Try again."
+    );
+    expect(changeAccountPassword).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole("region", { name: "Confirm it's you" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Change password" })
+    ).toBeEnabled();
+  });
+
   it("shows the refusal and does not claim success", async () => {
     vi.mocked(changeAccountPassword).mockResolvedValue({
       status: "error",

@@ -165,6 +165,55 @@ describe("TwoStepSettings", () => {
     ).toBeInTheDocument();
   });
 
+  it("sends the change again only after Confirm it's you is accepted", async () => {
+    let accept: (result: { ok: true }) => void = () => undefined;
+    vi.mocked(disableMfa)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce(ok({ enabled: false }));
+    vi.mocked(confirmItsYouAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        accept = resolve;
+      })
+    );
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    typeInto("Account password", "secret-password");
+    typeInto("Authenticator code", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await waitFor(() => expect(confirmItsYouAction).toHaveBeenCalledOnce());
+    expect(disableMfa).toHaveBeenCalledOnce();
+    accept({ ok: true });
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+    expect(disableMfa).toHaveBeenCalledTimes(2);
+  });
+
+  it("says so when the change fails after Confirm it's you", async () => {
+    vi.mocked(disableMfa)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await screen.findByRole("region", { name: "Confirm it's you" });
+    typeInto("Account password", "secret-password");
+    typeInto("Authenticator code", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That did not work. Try again in a moment."
+    );
+    expect(disableMfa).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+  });
+
   it("lets a lost authenticator turn two-step off with password and recovery code", async () => {
     vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue(
       ok({ enabled: false })

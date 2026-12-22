@@ -52,11 +52,12 @@ export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
               (result) => {
                 if (result.status === "ok") setChanged(true);
                 else setError(result.message);
+              },
+              (caught) => {
+                reportError(caught, "account-security-password");
+                setError("Password change failed. Try again.");
               }
             );
-          } catch (caught) {
-            reportError(caught, "account-security-password");
-            setError("Password change failed. Try again.");
           } finally {
             setBusy(false);
           }

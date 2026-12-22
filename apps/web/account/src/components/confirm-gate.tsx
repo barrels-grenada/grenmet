@@ -13,7 +13,7 @@ export type Settled<T> = Exclude<GuardedResult<T>, { status: "confirm" }>;
  * when the API wants a fresh confirmation it shows the confirm box on the page, and
  * once that is accepted it runs the same change again, so nothing is retyped and
  * no one is signed out. `onSettled` gets every other result, including the one from
- * the second run. `gate` is the box to render (null while nothing is asked).
+ * the second run. `onRejected` handles a failed call on either run.
  */
 export function useConfirmGate({
   hasPassword,
@@ -25,26 +25,30 @@ export function useConfirmGate({
   readonly gate: ReactNode;
   readonly run: <T>(
     task: () => Promise<GuardedResult<T>>,
-    onSettled: (result: Settled<T>) => void
+    onSettled: (result: Settled<T>) => void,
+    onRejected: (error: unknown) => void
   ) => Promise<void>;
 } {
   const [asked, setAsked] = useState<string | null>(null);
-  const again = useRef<(() => void) | null>(null);
+  const again = useRef<(() => Promise<void>) | null>(null);
 
   const run = useCallback(
     async <T,>(
       task: () => Promise<GuardedResult<T>>,
-      onSettled: (result: Settled<T>) => void
+      onSettled: (result: Settled<T>) => void,
+      onRejected: (error: unknown) => void
     ): Promise<void> => {
-      const result = await task();
-      if (result.status === "confirm") {
-        again.current = () => {
-          run(task, onSettled);
-        };
-        setAsked(result.message);
-        return;
+      try {
+        const result = await task();
+        if (result.status === "confirm") {
+          again.current = () => run(task, onSettled, onRejected);
+          setAsked(result.message);
+          return;
+        }
+        onSettled(result);
+      } catch (error) {
+        onRejected(error);
       }
-      onSettled(result);
     },
     []
   );
@@ -58,7 +62,7 @@ export function useConfirmGate({
           const next = again.current;
           again.current = null;
           setAsked(null);
-          next?.();
+          return next?.();
         }}
         twoStep={twoStep}
       />

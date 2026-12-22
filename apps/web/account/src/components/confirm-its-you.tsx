@@ -27,19 +27,22 @@ export function ConfirmItsYou({
 }: {
   readonly hasPassword: boolean;
   readonly message: string;
-  readonly onConfirmed: () => void;
+  readonly onConfirmed: () => void | Promise<void>;
   readonly twoStep: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  async function run(task: () => Promise<ConfirmResult>, onOk: () => void) {
+  async function run(
+    task: () => Promise<ConfirmResult>,
+    onOk: () => void | Promise<void>
+  ) {
     setBusy(true);
     setError("");
     try {
       const result = await task();
-      if (result.ok) onOk();
+      if (result.ok) await onOk();
       else setError(result.message);
     } catch {
       setError("We could not check that. Try again.");
@@ -93,8 +96,12 @@ export function ConfirmItsYou({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          // This box can sit inside the form that asked for it: without this, that
+          // form would send its change too, before the check is accepted.
+          event.stopPropagation();
           const data = new FormData(event.currentTarget);
-          run(() => confirmItsYouAction(data), onConfirmed);
+          // run catches failed checks and shows the error here.
+          void run(() => confirmItsYouAction(data), onConfirmed);
         }}
       >
         {hasPassword ? (

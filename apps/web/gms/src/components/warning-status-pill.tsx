@@ -45,11 +45,12 @@ const WORDS_FROM = {
 
 /**
  * Longer words do not fit beside the menu of the main bar on one line: the menu
- * then ran over the logo and the search button. They stand smaller, on two lines.
+ * then ran over the logo and the search button. They stand on two lines, at the
+ * same size: "Take action now · 1 active" is one of them, and the red level must
+ * not look smaller than the milder ones. Two 20 px lines fit the 44 px button.
  */
 const ONE_LINE_LENGTH = 22;
-const LONG_IN_MAIN_BAR =
-  "xl:text-body-sm xl:max-w-60 xl:leading-tight xl:text-balance";
+const LONG_IN_MAIN_BAR = "xl:leading-body-sm xl:max-w-60 xl:text-balance";
 
 export function WarningStatusPill({
   alerts,

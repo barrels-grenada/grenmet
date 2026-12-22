@@ -49,13 +49,19 @@ describe("Footer", () => {
     const list = screen.getByRole("list", { name: "GMS on social media" });
     const links = within(list).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
-      "GMS on X",
       "GMS on Facebook",
       "GMS on Instagram",
-      "GMS on YouTube",
-      "GMS on LinkedIn",
       "GMS on WhatsApp",
     ]);
+  });
+
+  it("links to an account, never to a network's front page", () => {
+    render(<Footer />);
+    const list = screen.getByRole("list", { name: "GMS on social media" });
+    for (const link of within(list).getAllByRole("link")) {
+      const { pathname } = new URL(link.getAttribute("href") ?? "");
+      expect(pathname).not.toBe("/");
+    }
   });
 
   it("draws every mark as hidden inline SVG with no visible text, so the label is the whole name", () => {
@@ -68,20 +74,15 @@ describe("Footer", () => {
         "true"
       );
     }
-    const linkedin = within(list).getByRole("link", {
-      name: "GMS on LinkedIn",
-    });
-    expect(linkedin.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
     // Every social button is the same round size, so they sit in one row.
     for (const link of within(list).getAllByRole("link")) {
       expect(link).toHaveClass("size-11", "rounded-full");
     }
-    const xLink = within(list).getByRole("link", { name: "GMS on X" });
-    const svg = xLink.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    const facebook = within(list).getByRole("link", {
+      name: "GMS on Facebook",
+    });
+    const svg = facebook.querySelector("svg");
     expect(svg?.querySelector("path")?.getAttribute("d")).toMatch(PATH_START);
-    expect(xLink).not.toHaveTextContent("X");
   });
 
   it("aligns its rows to the page column like the header", () => {

@@ -119,7 +119,11 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
    once**, without waiting for anyone, and reads `sends_enabled: false`. Then tell the platform
    runtime and the GMS lead, because an approval may have queued a send. Check
    `GET /observations/{id}/sends` for the day's hours and follow section 7 if anything went
-   out.
+   out. If turning off fails too, or `false` cannot be read back, tell the platform runtime and
+   the GMS lead at once. The check stays failed until `false` is read, and until then nobody
+   approves an hour: the GMS lead tells the observer on duty to save each hour in eRegister
+   without approving it, and tells them when to approve again. After any error while turning
+   sending off, follow "If turning off ends in an error" in section 6.
 2. **Every hour accepted.** GMS Admin, Missing hours (`/wxproducts/hourly/missing`), for the
    UTC day: every hour reads "Recorded, not sent (accepted)". In the API
    (`GET /api/v1/eregister/org/missing-hours`) that is status `recorded` **and**
@@ -129,9 +133,10 @@ Log each check as pass or fail with the date. A fail needs a reason in the log.
    (`missing_hours.LIVE_STATES`), and an hour with no record at all is `missing`. An hour
    that is `missing`, `draft` or `qc_pending` is chased with the observer on duty the same
    day; it fails the check until accepted.
-3. **No stray sends.** Two reads. (a) GMS Admin, WMO deliveries
-   (`/wxproducts/hourly/deliveries`): the day shows 24 under "Sending off" and nothing on
-   time or late; any on-time or late report is a fail (the old route is the only sender).
+3. **No stray sends** (at the flip this check is replaced by section 5, step 8). Two reads.
+   (a) GMS Admin, WMO deliveries (`/wxproducts/hourly/deliveries`): the day shows 24 under
+   "Sending off" and nothing on time or late; any on-time or late report is a fail (the old
+   route is the only sender).
    "Sending off" counts every unsent hour, also one that nobody recorded, so it never
    replaces check 2. (b) `wmo-deliveries` never shows queued or failed
    rows, so for each of the day's 24 hours also open `GET /observations/{id}/sends` and
@@ -207,7 +212,7 @@ daily checks 1 to 3 go on.
 1. **Agree the first hour** that eRegister will send, in UTC, and the same hour the old
    route stops sending for 78958. Write both in the issue. The GMS lead tells every observer,
    reviewer and switch holder this hour before the flip. **Observers record both ways up to
-   it**, and on paper until step 7 ends.
+   it**, and on paper until the week in step 7 ends.
 2. **Preconditions** (plan, section 1.2): production `WIS2BOX_*` set and a test file reaches
    wis2box, `EREGISTER_OBS_RECIPIENTS` set, `EREGISTER_SEND_REQUIRE_ACCEPTED` true, worker
    job `send_wis2_publications` running, the `eregister-sends` and `wis2-sends` monitors
@@ -217,23 +222,39 @@ daily checks 1 to 3 go on.
    run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
    the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed
    late from paper.
-4. **Flip.** A switch holder, on the GMS lead's word, after the hour before the agreed one is
-   approved and before the agreed hour itself: **Turn sending on** on the Sending card in GMS
-   Admin. Then read `sends_enabled: true` in `GET /api/v1/eregister/stations/78958/settings`.
-   The setting is the proof, not the card. The GMS lead then tells the observer on duty and
-   the reviewer that sending is on.
+4. **Flip**, after the hour before the agreed one is approved and before the agreed hour
+   itself:
+   - Just before it, the GMS lead tells the observer on duty, the reviewer and **every switch
+     holder** that sending is about to go on. The observer does not approve the agreed hour
+     until told that it is on. From now on, everyone asks the GMS lead before they enter,
+     change or approve an earlier hour (step 5).
+   - A switch holder, on the GMS lead's word: **Turn sending on** on the Sending card in GMS
+     Admin. Then read `sends_enabled: true` in
+     `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
+   - The GMS lead tells the same people at once that sending is on and stays on. Daily check 1
+     ends here: a switch holder who has not heard would see no banner and turn sending off.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
    WMO would get a duplicate. Nothing in eRegister stops this yet (section 9, item 6). So after
    the flip, for any earlier hour: never press publish, email or Recover, and do not key,
-   approve, correct or reopen one without asking the platform runtime first.
-6. **Watch the first three hours.** If the agreed hour was approved before the flip, nothing
-   was sent for it: check that the old route did not send it, then send it by hand. For each: accepted, then `GET /observations/{id}/sends`
-   shows WIS2 `sent` within 30 minutes and email `sent`, and `wmo-deliveries` counts the hour
-   on time (this is where on time is first measurable). Platform runtime confirms the file is on wis2box and the old route sent nothing
-   for these hours.
+   approve, correct or reopen one before the GMS lead has settled it with the platform runtime.
+6. **Watch the first three hours.** For each: accepted, then
+   `GET /observations/{id}/sends` shows WIS2 `sent` within 30 minutes and email `sent`, and
+   `wmo-deliveries` counts the hour on time (this is where on time is first measurable).
+   Platform runtime confirms the file is on wis2box and the old route sent nothing for these
+   hours.
+   **If the agreed hour was approved before the flip,** eRegister did not send it. Do not send it
+   by hand or with Recover: the send buttons on the hourly register save what the form holds
+   first, and that can replace the approved hour with a correction. The platform runtime has the
+   old route send that hour too, and the next hour that is not approved yet becomes the agreed
+   one. Write it in the issue, and the GMS lead tells everyone from step 4.
 7. **Declare** the cutover in the issue once three hours are clean. The old method stays
    as fallback for one more week (paper record only, not sent), then the owner and GMS lead
    decide what happens to it.
+8. **Look for an earlier hour that went out twice**, on the day after the flip and then every day
+   for a week. The reviewer opens GMS Admin, WMO deliveries (`/wxproducts/hourly/deliveries`),
+   which shows 30 days. Before the flip day no day has a report on time or late, and the flip day
+   has none more than its hours from the agreed one on. If one is there, tell the platform
+   runtime and the GMS lead, and do not correct or resend that hour before they answer.
 
 ## 6. Who flips `sends_enabled`, and how
 
@@ -247,6 +268,13 @@ daily checks 1 to 3 go on.
 
 The card calls `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": false}` or
 `{"enabled": true}`. Never share a login.
+
+**If turning off ends in an error,** sending can be off while an email or a file still waits to go
+out. Look at `GET /observations/{id}/sends` for the latest hours. If a row says `queued`,
+or you cannot tell, a switch holder makes the "off" call above once more, with the
+platform runtime's help: repeating it is safe, and it cancels what is still waiting. The card may
+offer only **Turn sending on** by then. Do not press it.
+
 Every change records the person, the time and the before and after values in the audit
 trail, and each refused WIS2 send is audited (entity `eregister_send_refused`).
 
@@ -269,12 +297,14 @@ If eRegister sent an hour by mistake:
 
 **After cutover.**
 
-1. The GMS lead calls it. A switch holder turns sending off and confirms the banner.
-   Approvals stop queuing sends at once, and files and emails still waiting are cancelled. A
-   file whose transfer has already started still goes out, and a sent file cannot be unsent.
+1. The GMS lead calls it. A switch holder turns sending off and reads `sends_enabled: false`.
+   Approvals stop queuing sends at once, and files and emails still waiting are cancelled. If
+   turning off ends in an error, they may not be: follow section 6. A file whose transfer has
+   already started still goes out, and a sent file cannot be unsent.
 2. Old route resumes for 78958 from an agreed hour (the GMS lead names it). **No hour before
-   it may stay unsent.** Once that hour has passed, the reviewer goes through every UTC hour
-   from the cutover up to it, and lists each one that:
+   it may stay unsent.** Once that hour has passed, the reviewer first approves or rejects every
+   open correction, then goes through every UTC hour from the cutover up to it, and lists each
+   one that:
    - has no record in eRegister, or
    - has no WIS2 row with status `sent` (`GET /observations/{id}/sends`): its file was
      cancelled, or it was approved with sending off and has no row at all, or
@@ -282,10 +312,12 @@ If eRegister sent an hour by mistake:
 
    The deliveries page is no proof: such an hour may show as "Sending off" or as missing. The
    platform runtime checks wis2box for each. A correction has the same file name as the
-   original, so a file there does not prove that the correction arrived. Approve or reject any
-   open correction first. The old route then sends **one** report for each of these hours: the
-   latest approved values if nothing arrived, or the latest approved correction if only the
-   original did.
+   original, so a file there does not prove that the correction arrived. Take an hour off the
+   list only when the platform runtime confirms that its latest approved values went out, from
+   eRegister or by the old route. The old route then sends **one** report for each hour left:
+   - nothing went out: the latest approved values, or the paper record when eRegister has none;
+   - earlier values went out, by either route: the latest approved values, marked as a
+     correction.
 3. Hours entered in eRegister while the old route was down are checked with the comparison
    script, and any hour that was not sent by either route is raised with the GMS lead.
 4. Wrong data is never deleted. A draft is rejected (`.../reject`); an approved hour is

@@ -221,8 +221,8 @@ export interface LivePost {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * CMS access is managed by system administrators in GMS Admin → Users.
@@ -402,8 +402,8 @@ export interface DeskUpdate {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Images and documents for GMS website content.
@@ -558,8 +558,8 @@ export interface ReportNote {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Stories from our atmosphere and ocean: features that explain the weather, the sea and the climate around us.
@@ -697,8 +697,8 @@ export interface Story {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Questions about the weather: the questions people ask, each with a short answer and a full explainer.
@@ -825,8 +825,8 @@ export interface Question {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Discover: On this day, quizzes, Did you know facts and sky notes. Tonight's sun and moon times are calculated automatically.
@@ -912,8 +912,8 @@ export interface Discover {
    */
   authorName?: string | null;
   author: number | User;
-  updatedAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 /**
  * Written automatically each time an item is published, taken down or scheduled. Editors can read it; nobody can change it.
@@ -1061,8 +1061,8 @@ export interface LivePostsSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1113,8 +1113,8 @@ export interface DeskUpdatesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1165,8 +1165,8 @@ export interface ReportNotesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1220,8 +1220,8 @@ export interface StoriesSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1265,8 +1265,8 @@ export interface QuestionsSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1311,8 +1311,8 @@ export interface DiscoverSelect<T extends boolean = true> {
   unpublishAt?: T;
   authorName?: T;
   author?: T;
-  updatedAt?: T;
   createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

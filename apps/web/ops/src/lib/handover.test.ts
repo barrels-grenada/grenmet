@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  acknowledgeHandover: vi.fn(),
+  createHandover: vi.fn(),
+  getHandover: vi.fn(),
+  getHandoverPdf: vi.fn(),
+  listHandovers: vi.fn(),
+  listLogs: vi.fn(),
+  listMyMemberships: vi.fn(),
+  setLogEntryFollowUp: vi.fn(),
+  takeBackHandover: vi.fn(),
+  OpsApiError: class extends Error {
+    readonly status: number;
+    constructor(status: number) {
+      super(String(status));
+      this.status = status;
+    }
+  },
+}));
+vi.mock("@/lib/api", () => api);
+
+import { fetchHandoverPdf, handOver, takeOver } from "./handover";
+import { handoverFormSchema } from "./inputs";
+import { toLocalInput } from "./log-day";
+
+const form = { from: "2026-12-21T06:00", to: "2026-12-21T18:00" };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.listMyMemberships.mockResolvedValue([
+    {
+      status: "active",
+      organisation: { id: "org_1", slug: "gaa", name: "Airport" },
+    },
+  ]);
+});
+
+describe("the hand-over form", () => {
+  it("reads the times as Grenada time", () => {
+    expect(handoverFormSchema.parse(form)).toMatchObject({
+      from: "2026-12-21T06:00:00-04:00",
+      to: "2026-12-21T18:00:00-04:00",
+    });
+  });
+
+  it("refuses a shift that ends before it starts or is over 31 days", () => {
+    for (const bad of [
+      { from: form.to, to: form.from },
+      { from: "2026-10-01T06:00", to: form.to },
+      { from: "yesterday", to: form.to },
+    ]) {
+      expect(handoverFormSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it("offers an end time that is never before now", () => {
+    expect(toLocalInput(new Date("2026-12-21T22:00:30Z"), true)).toBe(
+      "2026-12-21T18:01"
+    );
+    expect(toLocalInput(new Date("2026-12-21T22:00:30Z"))).toBe(
+      "2026-12-21T18:00"
+    );
+  });
+});
+
+describe("handover writes", () => {
+  it("sends the period and the note", async () => {
+    const input = handoverFormSchema.parse({ ...form, note: " Quiet " });
+    expect((await handOver("tok", "gaa", "olg_1", input)).kind).toBe("ok");
+    expect(api.createHandover).toHaveBeenCalledWith("tok", "org_1", "olg_1", {
+      period_from: "2026-12-21T06:00:00-04:00",
+      period_to: "2026-12-21T18:00:00-04:00",
+      note: "Quiet",
+    });
+  });
+
+  it("says why a second acknowledgement is refused", async () => {
+    api.acknowledgeHandover.mockRejectedValue(new api.OpsApiError(409));
+    const result = await takeOver("tok", "gaa", "olh_1");
+    expect(result).toMatchObject({ kind: "conflict" });
+    expect("message" in result && result.message).toContain("Already");
+  });
+
+  it("shows the API's reason for a refusal", async () => {
+    api.createHandover.mockRejectedValue(
+      Object.assign(new api.OpsApiError(422), {
+        detail: "The shift cannot end in the future",
+      })
+    );
+    const input = handoverFormSchema.parse(form);
+    expect(await handOver("tok", "gaa", "olg_1", input)).toEqual({
+      kind: "failed",
+      message: "The shift cannot end in the future",
+    });
+  });
+
+  it("is not found for an organisation the person is not in", async () => {
+    expect((await takeOver("tok", "other", "olh_1")).kind).toBe("not-found");
+    expect(api.acknowledgeHandover).not.toHaveBeenCalled();
+    expect(await fetchHandoverPdf("tok", "other", "olh_1")).toBe(404);
+  });
+
+  it("passes a PDF refusal on and hides an API failure", async () => {
+    api.getHandoverPdf.mockRejectedValue(new api.OpsApiError(403));
+    expect(await fetchHandoverPdf("tok", "gaa", "olh_1")).toBe(403);
+    api.getHandoverPdf.mockRejectedValue(new Error("boom"));
+    expect(await fetchHandoverPdf("tok", "gaa", "olh_1")).toBe(502);
+  });
+});

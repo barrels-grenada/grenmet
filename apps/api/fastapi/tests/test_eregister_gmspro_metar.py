@@ -139,6 +139,23 @@ async def test_returns_the_latest_accepted_metar_decoded(
     assert "PRIVATE" not in response.text
 
 
+async def test_a_stored_metar_that_is_not_text_is_skipped(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    await _put(register, minutes_ago=60)
+    odd = await _put(register, minutes_ago=5, kind="SYNOP")
+    await register.execute(
+        text(
+            "UPDATE register_observations"
+            " SET body = jsonb_set(body, '{metar_text}', '5') WHERE id = :id"
+        ),
+        {"id": odd},
+    )
+    await register.commit()
+    response = await async_client.get(URL, headers=await _headers(db_async))
+    assert response.json()["metar"]["raw_text"] == METAR.rstrip("=")
+
+
 async def test_reads_a_synop_entrys_typed_metar_and_skips_a_corrected_original(
     async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
 ) -> None:

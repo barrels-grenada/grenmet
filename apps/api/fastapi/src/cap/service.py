@@ -1221,6 +1221,9 @@ async def _publish(
         scope=alert.scope,
         signed=alert.signed,
         signing_failed=alert.signing_failed,
+        # Another sender's warning, or an update of one, is not handed to wis2box.
+        imported=alert.import_source is not None
+        or any(item.import_source is not None for item in replaced),
     )
     for predecessor in replaced:
         enqueue_picture_redraws(session=session, alert=predecessor)
@@ -1375,6 +1378,8 @@ async def cancel_alert(
         scope=cancellation.scope,
         signed=cancellation.signed,
         signing_failed=cancellation.signing_failed,
+        imported=alert.import_source is not None
+        or cancellation.import_source is not None,
     )
     enqueue_picture_redraws(session=session, alert=alert)
     _record_audit(

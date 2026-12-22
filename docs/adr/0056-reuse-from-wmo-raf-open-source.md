@@ -130,6 +130,27 @@ on what terms.
      month; item 5 covers the immediate need.
    - Their station vendor connectors: none until the station make is known.
 
+## Amendment, 22 December 2026: item 1 is a file drop
+
+Item 1 publishes a warning by writing its stored CAP XML as one file into the wis2box
+incoming storage (the route the wis2box CAP guide describes for "any other data type"),
+not by the one-message MQTT format. No MQTT client and no new dependency are needed.
+
+- Job `publish.wis2box` (`src/cap/publish/wis2_channel.py`) runs after the publish
+  commit and writes `<prefix>/<msgtype>_<sent>_<slug>.xml` through
+  `src/storage/wis2box_incoming.py`. A failure never holds up a publish or a cancel.
+- It is queued only while `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target
+  are both set, and only for Actual, Public Alert, Update and Cancel messages. The
+  job takes status, scope and message type from the database row and refuses a
+  document that does not itself state the same identifier, status, scope, message type
+  and sent time.
+- An unsafe key or a mismatching document is a permanent failure: it is not retried.
+- **Open decision (policy, for the service):** alerts imported from another sender
+  (`import_source` set) are left out. Publishing another sender's warning under the
+  GMS topic is a choice for GMS; until it is made the answer is no.
+- Not settled by the documentation: how wis2box treats an Update or a Cancel (each
+  message is written as its own file), and the folder layout of a CAP dataset.
+
 ## Consequences
 
 - One stack stays one stack; every item above lands in an existing domain

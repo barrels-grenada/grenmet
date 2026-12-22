@@ -62,7 +62,7 @@ from src.cap.schemas import (
     CapWebhookUpdate,
     GmsCataloguePublic,
 )
-from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.cap.tasks import not_configured_channels
 from src.cap.validation import validate_webhook_url
 from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils import secret_box
@@ -545,7 +545,7 @@ async def list_integrations(
             }
             for item in mqtt_brokers
         ],
-        "publish_channels": [dict(channel) for channel in NOT_CONFIGURED_CHANNELS],
+        "publish_channels": not_configured_channels(),
         "job_events": [
             {
                 "id": str(item.id),

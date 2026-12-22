@@ -63,6 +63,38 @@ describe("AlertGroups links", () => {
     ).toHaveAttribute("href", "/alerts");
   });
 
+  it.each(["Actual", "Exercise"])(
+    "names the warnings of other hazards below a list of its own (%s)",
+    (status) => {
+      const own = result(status);
+      const other = result("Actual");
+      if (own.status !== "ok" || other.status !== "ok")
+        throw new Error("setup");
+      const sea = own.groups.map((group) => ({
+        ...group,
+        alerts: group.alerts.map((alert) => ({
+          ...alert,
+          event: "Rough Seas",
+        })),
+        name: "Marine / Small Craft",
+      }));
+      render(
+        <AlertGroups
+          only={["Marine / Small Craft"]}
+          result={{ ...own, groups: [...sea, ...other.groups] }}
+        />
+      );
+      const line = screen.getByText(OTHER_WARNINGS);
+      expect(line).toHaveTextContent("Strong Wind");
+      expect(line).not.toHaveTextContent("Rough Seas");
+    }
+  );
+
+  it("has no such line on the page with all warnings", () => {
+    render(<AlertGroups result={result("Actual")} />);
+    expect(screen.queryByText(OTHER_WARNINGS)).toBeNull();
+  });
+
   it("does not name a drill of another hazard as a warning", () => {
     render(
       <AlertGroups only={["Flood / Heavy Rain"]} result={result("Exercise")} />

@@ -86,11 +86,14 @@ describe("cancelledWarning", () => {
     ).toBe("withdrawn");
   });
 
-  it("is nothing for a warning, a Cancel with its own text, or one without a reference", () => {
+  it("is that warning too when the Cancel message has a text of its own", () => {
+    expect(cancelledWarning(alert({ msg_type: "Cancel", references }))).toBe(
+      "withdrawn"
+    );
+  });
+
+  it("is nothing for a warning, or a Cancel without a reference", () => {
     expect(cancelledWarning(alert({ references }))).toBeNull();
-    expect(
-      cancelledWarning(alert({ msg_type: "Cancel", references }))
-    ).toBeNull();
     expect(
       cancelledWarning(alert({ info: [], msg_type: "Cancel", references: [] }))
     ).toBeNull();

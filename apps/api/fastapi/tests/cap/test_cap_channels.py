@@ -242,12 +242,13 @@ async def test_push_success_updates_state_and_payload(
 
 
 @pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("own_text", [False, True])
 async def test_a_cancellation_links_to_the_page_of_the_cancelled_warning(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, own_text: bool
 ) -> None:
-    """The Cancel message has no text of its own, so it has no page."""
+    """Also when the Cancel has a text of its own: only that page says cancelled."""
     warning = await _add_published_alert(db_async)
-    cancel = await _add_published_alert(db_async, with_info=False)
+    cancel = await _add_published_alert(db_async, with_info=own_text)
     cancel.msg_type = CapMessageType.CANCEL
     cancel.note = "Issued in error"
     db_async.add(

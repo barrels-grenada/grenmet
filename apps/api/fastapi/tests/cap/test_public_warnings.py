@@ -185,12 +185,26 @@ def test_a_new_weather_event_needs_a_page_or_a_decision():
         ("Strong winds", "Wind"),
         ("Rain and strong winds", "Flood / Heavy Rain"),
         ("Seismic sea wave", "Tsunami"),
+        ("Tsunami wave", "Tsunami"),
+        ("Tsunami: stay off the sea", "Tsunami"),
+        ("Coastal flooding after a tsunami", "Tsunami"),
+        ("Small-Craft Advisory", "Marine / Small Craft"),
+        ("Small\u2011craft advisory", "Marine / Small Craft"),
+        ("Storm Warning for mariners", "Marine / Small Craft"),
+        ("Surfing conditions", "Marine / Small Craft"),
+        ("Seawater temperature", "Marine / Small Craft"),
+        ("Groundswell", "Marine / Small Craft"),
+        ("Rip-current risk", "Coastal Hazard"),
+        ("Storm-surge", "Coastal Hazard"),
+        ("Heat-wave", "Heat"),
+        ("Crosswinds", "Wind"),
+        ("Ash over the Windward Islands", OTHER),
         ("Tropical wave", OTHER),
         ("Disease outbreak", OTHER),
         ("Window of calm in August", OTHER),
     ],
 )
-def test_a_typed_event_is_grouped_by_whole_words(event: str, group: str):
+def test_a_typed_event_finds_the_page_of_its_hazard(event: str, group: str):
     assert _group_of(event) == group
 
 

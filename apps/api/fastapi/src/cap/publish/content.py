@@ -99,15 +99,15 @@ async def load_content(
 ) -> AlertContent | None:
     """Content for an alert; a Cancel borrows the text of the alert it cancels.
 
-    Its link borrows too: the page of the cancelled warning says that it was
-    cancelled and why, and a Cancel without a text of its own has no page.
+    The link of every Cancel, also of one with a text of its own, opens the page of
+    the cancelled warning: that page says that it was cancelled and why.
     """
     info = await _info_for(session, alert.id)
     page = alert.identifier
-    if info is None:
+    if info is None or alert.msg_type == CapMessageType.CANCEL:
         referenced = await referenced_alert(session, alert)
         if referenced is not None:
-            info = await _info_for(session, referenced.id)
+            info = info or await _info_for(session, referenced.id)
             page = referenced.identifier
     if info is None:
         return None

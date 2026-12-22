@@ -128,9 +128,10 @@ function GroupCard({
 }
 
 /**
- * A page about one hazard never gives an all-clear on its own: it names the real
- * warnings of the other hazards. A warning can also stand in a group that the
- * reader does not expect, because its event is free text.
+ * A page about one hazard never speaks for the others: it names the real warnings
+ * that it does not list, also below a list of its own (a drill, or a warning for
+ * rough seas while a gale warning stands under Wind). A warning can also stand in a
+ * group that the reader does not expect, because its event is free text.
  */
 function OtherWarnings({
   alerts,
@@ -140,7 +141,7 @@ function OtherWarnings({
   const events = [...new Set(alerts.map((alert) => alert.event))];
   if (events.length === 0) return null;
   return (
-    <p className="text-body text-gm-text-primary leading-body mt-2 font-semibold">
+    <p className="text-body text-gm-text-primary leading-body font-semibold">
       Other warnings in effect: {events.join(", ")}.{" "}
       <Link className="text-gm-blue-ink underline" href="/alerts">
         See all warnings in effect
@@ -182,18 +183,22 @@ export function AlertGroups({
     ? result.groups.filter((group) => only.includes(group.name))
     : result.groups;
   const total = groups.reduce((sum, group) => sum + group.alerts.length, 0);
+  const others = (
+    <OtherWarnings
+      alerts={result.groups
+        .filter((group) => !groups.includes(group))
+        .flatMap((group) => group.alerts)
+        .filter((alert) => alert.status === "Actual")}
+    />
+  );
 
   if (total === 0) {
     return (
-      <div className="rounded-gm-card border-gm-border bg-background border p-4 lg:p-5">
+      <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
         <p className="text-body text-gm-text-secondary leading-body">
           {emptyLabel}
         </p>
-        <OtherWarnings
-          alerts={result.groups
-            .flatMap((group) => group.alerts)
-            .filter((alert) => alert.status === "Actual")}
-        />
+        {others}
       </div>
     );
   }
@@ -205,6 +210,7 @@ export function AlertGroups({
         .map((group) => (
           <GroupCard group={group} icons={icons} key={group.name} />
         ))}
+      {others}
       <EventIconsCredit
         catalogue={
           groups.some((group) =>

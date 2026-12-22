@@ -136,7 +136,11 @@ src/app/
 - **Words for alerts:** the green-level products GMS issues
   are **GMS alerts**; yellow, orange and red notices are **warnings** (CAP).
   Each hazard page (`/alerts/bulletins/<hazard>`) shows both, with a
-  how-to-prepare link from `src/lib/hazard-pages.ts`. A page that leaves the
+  how-to-prepare link from `src/lib/hazard-pages.ts`. A page about one hazard
+  also names the real warnings that it does not list ("Other warnings in effect",
+  `AlertGroups` with `only`), with or without a list of its own. The address of a
+  Cancel message opens the warning it cancels, which says cancelled and why
+  (`cancelledWarning`). A page that leaves the
   menu but still redirects goes into `RETIRED_MENU_PAGES` in
   `packages/gms/src/link-recognition.ts`, so a stored CMS link stays a page and
   not a warning identifier.

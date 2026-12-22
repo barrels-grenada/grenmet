@@ -81,7 +81,7 @@ catalog:
   dexie: "^4.4.7"
   # Test-only stand-in for the phone's database (owner approved 16 Nov 2026).
   fake-indexeddb: "^6.2.9"
-  typescript: "^7.1.2"
+  typescript: "7.1.2"
 
 
   # Styling

@@ -2032,6 +2032,88 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
 });
 
+// The step that follows the drill, run as it stands in the workflow against a `docker`
+// that lists one container and one network until each was removed this many times.
+function cleanupStep(containerTries, networkTries) {
+  const workflow = readFileSync(".github/workflows/restore-drill.yml", "utf8");
+  const drill = workflow.indexOf('--pick "$DRILL_PICK"');
+  const start = workflow.indexOf("- name: Remove what a killed drill left");
+  const step = workflow.slice(start, workflow.indexOf("\n\n", start));
+  if (start < drill || !step.includes("\n        if: always()\n")) {
+    fail("the cleanup step must follow the drill, whatever its result");
+  }
+  const script = step.split("        run: |\n")[1].replaceAll("          ", "");
+  const work = mkdtempSync(join(tmpdir(), "drill-cleanup-"));
+  try {
+    const log = join(work, "log");
+    writeFileSync(log, "");
+    writeFileSync(
+      join(work, "docker"),
+      `#!/usr/bin/env bash
+echo "$*" >> "${log}"
+case "$1 $2" in
+  "ps --all") kind="rm " id=c1 tries=${containerTries} ;;
+  "network ls") kind="network rm " id=n1 tries=${networkTries} ;;
+  *) exit 1 ;;
+esac
+[[ "$(grep -c "^$kind.*$id" "${log}")" -ge "$tries" ]] || echo "$id"
+`,
+      { mode: 0o755 }
+    );
+    writeFileSync(join(work, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+    const run = spawnSync("bash", ["-c", script], {
+      encoding: "utf8",
+      env: { PATH: `${work}:${process.env.PATH}`, GITHUB_RUN_ID: "77" },
+    });
+    return { ...run, log: readFileSync(log, "utf8").split("\n") };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+test("the workflow removes what a killed drill left, or fails", () => {
+  const nothing = cleanupStep(0, 0);
+  if (nothing.status !== 0 || nothing.log.some((x) => x.includes("rm "))) {
+    fail(nothing.log.join("\n") + nothing.stderr);
+  }
+  const late = cleanupStep(2, 2);
+  if (
+    late.status !== 0 ||
+    !late.log.includes("rm --force --volumes c1") ||
+    !late.log.includes("network rm n1")
+  ) {
+    fail(late.log.join("\n") + late.stderr);
+  }
+  const stuck = [cleanupStep(1000, 0), cleanupStep(0, 1000)];
+  for (const run of stuck) {
+    if (run.status !== 1 || !run.stderr.includes("still on the host")) {
+      fail(run.log.join("\n") + run.stderr);
+    }
+  }
+  // It looks only for this run's label, which the drill puts on all it creates.
+  const listed = [late, ...stuck]
+    .flatMap((run) => run.log)
+    .filter((x) => x.includes("--filter"));
+  if (
+    listed.some((x) => !x.endsWith("label=gd.barrels.restore-drill=77")) ||
+    listed.length < 4
+  ) {
+    fail(listed.join("\n"));
+  }
+  const run = drillRun({ flags: API, env: { GITHUB_RUN_ID: "77" } });
+  const created = run.argv.filter(
+    (a) => a[0] === "run" || (a[0] === "network" && a[1] === "create")
+  );
+  if (
+    created.length !== 3 ||
+    created.some(
+      (a) => valuesOf(a, "--label")[0] !== "gd.barrels.restore-drill=77"
+    )
+  ) {
+    fail(JSON.stringify(created));
+  }
+});
+
 test("an image outside the pinned allowlist is refused before any docker command", () => {
   const work = mkdtempSync(join(tmpdir(), "drill-image-"));
   try {

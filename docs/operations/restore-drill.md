@@ -263,8 +263,10 @@ At a limit the drill stops, cleans up and says which limit it was. The time limi
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
 
 It also cleans up when it is told to stop (Ctrl+C, or SIGTERM). A drill that is killed
-outright cannot, so the database container ends and removes itself after 35 minutes, and
-the restored data goes with it.
+outright, as in a cancelled job, cannot. In the workflow the step after it, "Remove what a
+killed drill left", removes its containers and network and fails if one stays. Without the
+workflow, the database container ends and removes itself after 35 minutes, and the restored
+data goes with it.
 
 "**… was not removed**" means a container or network is still there after a minute of
 trying, and the line ends with the command that removes it. Run it on the host that ran the

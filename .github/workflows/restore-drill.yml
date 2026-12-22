@@ -205,6 +205,24 @@ jobs:
             --result-file restore-drill-result.json \
             "${api_flags[@]}"
 
+      # The drill cleans up after itself, but not when a cancelled or timed-out job kills
+      # it. Its label holds this run's id, so nothing else on the host can match.
+      - name: Remove what a killed drill left
+        if: always()
+        run: |
+          set -euo pipefail
+          mine="label=gd.barrels.restore-drill=${GITHUB_RUN_ID:?}"
+          for _ in {1..15}; do
+            containers="$(docker ps --all --quiet --filter "$mine")"
+            networks="$(docker network ls --quiet --filter "$mine")"
+            [[ -n "$containers$networks" ]] || exit 0
+            xargs -r docker rm --force --volumes <<<"$containers" || true
+            xargs -r docker network rm <<<"$networks" || true
+            sleep 2
+          done
+          echo "::error::A container or network of this drill is still on the host. It may hold restored data: list it with docker ps --all --filter $mine" >&2
+          exit 1
+
       # Counts and timings only; the result never contains row contents.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

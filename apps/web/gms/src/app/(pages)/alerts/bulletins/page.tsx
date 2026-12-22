@@ -11,6 +11,7 @@ export default function BulletinProductsPage() {
         title="GMS alerts"
       />
       <PublishedProducts
+        emptyHeading="None in effect"
         kinds={
           Object.keys(
             BULLETIN_CATEGORIES

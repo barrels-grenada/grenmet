@@ -16,6 +16,7 @@ export default function ForecastProductsPage() {
         title="Issued forecasts"
       />
       <PublishedProducts
+        emptyHeading="No current issue"
         kinds={Object.keys(PRODUCT_KINDS) as (keyof typeof PRODUCT_KINDS)[]}
       />
       <p className="text-body-sm leading-body-sm">

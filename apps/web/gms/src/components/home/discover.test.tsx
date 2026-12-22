@@ -135,7 +135,7 @@ it("keeps the sky card when the CMS is down, and hides on request", async () => 
 
 it("shows no calculated moon phase; the tile says it is coming and keeps the sun times", () => {
   const card = skyCard(NOW, null);
-  expect(card.title).toBe("Moon and tides coming soon");
+  expect(card.title).toBe("Moon phases coming soon");
   expect(card.title).not.toMatch(MOON_PHASE_WORDS);
   expect(card.detail).toMatch(SUN_TIMES);
 });
@@ -153,7 +153,7 @@ it("keeps the Discover section with the moon tile alone when no CMS card is publ
     })
   );
   render(await Discover({ now: NOW }));
-  expect(screen.getByText("Moon and tides coming soon")).toBeInTheDocument();
+  expect(screen.getByText("Moon phases coming soon")).toBeInTheDocument();
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
 });
 

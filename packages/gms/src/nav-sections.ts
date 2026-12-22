@@ -402,10 +402,10 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         heading: "Sun & sky",
         links: [
-          coming(
+          link(
             "Sunrise, sunset and moon",
             "/weather/sun-and-sky",
-            "Sun times, twilight and moon phase"
+            "Sun times and day length for seven days"
           ),
           link(
             "Night sky",

@@ -169,6 +169,8 @@ async def test_csv_header_and_rows_are_stable(async_client, db_async, batch_sess
     rows = list(csv.reader(io.StringIO(response.text)))
     assert rows[0] == CSV_HEADER
     assert len(rows) == 1 + 3
+    # The first row's name was saved as an email address.
+    assert rows[1][rows[0].index("forecaster")] == "GMS forecaster"
     body = response.text
     assert "secret-id" not in body
     assert "a@example.test" not in body

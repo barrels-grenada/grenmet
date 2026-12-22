@@ -14,6 +14,8 @@ import {
 
 interface WarningLevelPickerProps {
   colour: GmsColour | null;
+  /** Why the next choice is blank on a saved warning. */
+  note?: string;
   onChange: (product: GmsProduct, colour: GmsColour | null) => void;
   product: GmsProduct | null;
 }
@@ -30,6 +32,7 @@ const OPTION =
 export function WarningLevelPicker({
   product,
   colour,
+  note,
   onChange,
 }: WarningLevelPickerProps) {
   const catalogue = useGmsCatalogue();
@@ -38,7 +41,10 @@ export function WarningLevelPicker({
 
   return (
     <div className="grid gap-4">
-      <fieldset className="grid gap-1.5 border-none p-0">
+      <fieldset
+        aria-describedby={note && !product ? `${id}-product-note` : undefined}
+        className="grid gap-1.5 border-none p-0"
+      >
         <legend className="text-gm-text-primary text-label mb-1.5">
           Product *
         </legend>
@@ -73,6 +79,15 @@ export function WarningLevelPicker({
             );
           })}
         </div>
+        {note && !product && (
+          <p
+            className="text-body-sm text-gm-text-muted leading-body-sm"
+            id={`${id}-product-note`}
+            role="status"
+          >
+            {note}
+          </p>
+        )}
       </fieldset>
 
       {product === "Outlook" && (
@@ -83,7 +98,10 @@ export function WarningLevelPicker({
       )}
 
       {showColour && (
-        <fieldset className="grid gap-1.5 border-none p-0">
+        <fieldset
+          aria-describedby={`${id}-colour-note`}
+          className="grid gap-1.5 border-none p-0"
+        >
           <legend className="text-gm-text-primary text-label mb-1.5">
             Colour *
           </legend>
@@ -118,10 +136,14 @@ export function WarningLevelPicker({
               );
             })}
           </div>
-          <p aria-live="polite" className="text-body-sm text-gm-text-muted">
+          <p
+            aria-live="polite"
+            className="text-body-sm text-gm-text-muted"
+            id={`${id}-colour-note`}
+          >
             {colour
               ? `Sets CAP severity to ${severityForColour(catalogue, colour)}.`
-              : "Choose the impact colour from the guideline matrix."}
+              : (note ?? "Choose the impact colour from the guideline matrix.")}
           </p>
         </fieldset>
       )}

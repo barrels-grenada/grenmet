@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertsIcon, AlertsSummary } from "@/components/alerts-summary";
 import { CHECKING_ALERTS } from "@/components/with-alerts";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsDisplayLevel } from "@/lib/cap-alerts";
+import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
@@ -43,6 +43,15 @@ const WORDS_FROM = {
   xl: "sr-only xl:not-sr-only",
 } as const;
 
+/**
+ * Longer words do not fit beside the menu of the main bar on one line: the menu
+ * then ran over the logo and the search button. They stand on two lines, at the
+ * same size: "Take action now · 1 active" is one of them, and the red level must
+ * not look smaller than the milder ones. Two 20 px lines fit the 44 px button.
+ */
+const ONE_LINE_LENGTH = 22;
+const LONG_IN_MAIN_BAR = "xl:leading-body-sm xl:max-w-60 xl:text-balance";
+
 export function WarningStatusPill({
   alerts,
   green,
@@ -55,11 +64,14 @@ export function WarningStatusPill({
   /** Show the words from this width up; screen readers only when omitted. */
   wordsFrom?: keyof typeof WORDS_FROM;
 }) {
+  const long =
+    wordsFrom === "xl" && alertsSummary(alerts, green).length > ONE_LINE_LENGTH;
   return (
     <Link
       className={cn(
         PILL,
         WARNING_LEVEL_SURFACE[alertsDisplayLevel(alerts, green)],
+        long && LONG_IN_MAIN_BAR,
         className
       )}
       href="/alerts"

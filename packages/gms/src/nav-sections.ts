@@ -120,7 +120,7 @@ export const NAV_SECTIONS: NavSection[] = [
           link(
             "Marine",
             "/alerts/bulletins/marine",
-            "Small craft advisories and rough seas"
+            "Small craft alerts and rough seas"
           ),
           link(
             "Coastal",
@@ -458,9 +458,9 @@ export const NAV_SECTIONS: NavSection[] = [
             "High-resolution wave modelling"
           ),
           link(
-            "Small craft advisories",
+            "Small craft alerts and warnings",
             "/marine/small-craft",
-            "Advisories in effect for small vessels"
+            "Marine alerts and warnings for small vessels"
           ),
         ],
       },

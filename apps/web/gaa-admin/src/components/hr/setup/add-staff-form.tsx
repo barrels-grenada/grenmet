@@ -1,15 +1,16 @@
 "use client";
 
 import type { GradeSetup, StaffAddResult } from "@barrelsgd/api-client";
-import { useAuthGetRoles } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useMemo, useState } from "react";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { PagesNotice } from "@/components/users/pages-notice";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
+import { useAllRoles } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { addStaff } from "./setup-api";
 
@@ -44,11 +45,14 @@ export function AddStaffForm({
   submitLabel = "Add staff",
 }: AddStaffFormProps) {
   const fieldId = useId();
-  const rolesQuery = useAuthGetRoles({ query: { page: 1, size: 100 } });
+  const rolesQuery = useAllRoles();
   const roles = useMemo(
-    () => (rolesQuery.data?.data ?? []).filter((r) => r.name !== STAFF_ROLE),
+    () => (rolesQuery.data?.items ?? []).filter((r) => r.name !== STAFF_ROLE),
     [rolesQuery.data]
   );
+  const rolesGap = rolesQuery.isError
+    ? "failed"
+    : (rolesQuery.data?.gap ?? null);
   const active = grades.filter((grade) => grade.is_active);
   const [gradeId, setGradeId] = useState(defaultGradeId);
   const [roleIds, setRoleIds] = useState<string[]>([]);
@@ -166,6 +170,15 @@ export function AddStaffForm({
                 </label>
               ))}
             </fieldset>
+          )}
+          {rolesGap && (
+            <PagesNotice
+              busy={rolesQuery.isFetching}
+              gaps={[["roles", rolesGap]]}
+              onRetry={() => {
+                rolesQuery.refetch();
+              }}
+            />
           )}
           <div>
             <Button disabled={busy || !grade} type="submit">

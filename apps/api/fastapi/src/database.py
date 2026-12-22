@@ -145,11 +145,9 @@ _async_engine_kwargs: dict[str, Any] = {
 def async_pool_options() -> dict[str, Any]:
     """Pool settings for the main async engine outside tests (see Settings.DB_POOL_*)."""
     return {
-        "pool_pre_ping": True,
+        **db_timeouts.async_pool_options(),
         "pool_size": settings.DB_POOL_SIZE,
         "max_overflow": settings.DB_MAX_OVERFLOW,
-        "pool_timeout": settings.DB_POOL_TIMEOUT,
-        "pool_recycle": settings.DB_POOL_RECYCLE,
     }
 
 

@@ -62006,7 +62006,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site as provisional.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -64454,7 +64454,7 @@
           "eregister"
         ],
         "summary": "Latest public observation at MBIA",
-        "description": "Anonymous. The newest SYNOP for station 78958 that has not been rejected or superseded, decoded into public units and labelled provisional until accepted. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. The newest accepted SYNOP for station 78958 from the last 7 days, decoded into public units. A saved hour that is not accepted is left out, and so is a correction until it is accepted: the approved version stays. A reopened hour is left out until accepted again. An hour made by the hourly-sheet import is shown as provisional until accepted. `observation` is null when there is none. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicCurrentConditions",
         "responses": {
           "200": {
@@ -64489,7 +64489,7 @@
           "eregister"
         ],
         "summary": "MBIA month-to-date summary",
-        "description": "Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from non-rejected SYNOPs for station 78958, for one UTC month (default: the current month to date). Provisional until every contributing reading is accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from accepted SYNOPs (and imported hours not yet accepted) for station 78958, for one UTC month (default: the current month to date). Provisional while an imported hour in it is not accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicMonthSummary",
         "parameters": [
           {
@@ -64564,7 +64564,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run; the year counts the runs ending in it), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings for the year; `years` holds the whole-year values of every year with readings, or is null when they cannot be calculated. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from accepted SYNOPs (and imported hours not yet accepted), for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run; the year counts the runs ending in it), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional while an imported hour in the period is not accepted. `climate` is null with no readings for the year; `years` holds the whole-year values of every year with readings, or is null when they cannot be calculated. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -177508,6 +177508,20 @@
             "type": "string",
             "title": "Text"
           },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
           "drafted_by": {
             "type": "string",
             "format": "uuid",
@@ -177592,6 +177606,7 @@
           "delta",
           "revision",
           "text",
+          "findings",
           "drafted_by",
           "checked_by",
           "checked_at",

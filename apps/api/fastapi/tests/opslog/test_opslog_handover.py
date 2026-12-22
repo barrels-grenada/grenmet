@@ -597,3 +597,29 @@ async def test_the_ops_app_knows_every_refusal_of_a_new_handover(
     assert len(set(reasons)) == 5, reasons
     for reason in reasons:
         assert f'"{reason}"' in listed
+
+
+async def test_each_item_counts_its_own_updates_left_out(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(handover, "MAX_UPDATES", 1)
+    world = await _world(db_async)
+    log_id = (await _log(async_client, world))["id"]
+    written = {"Three": 3, "Two": 2, "None": 0}
+    for text, count in written.items():
+        entry = await _item(async_client, world, log_id, text)
+        for n in range(count):
+            made = await async_client.post(
+                f"{API}/entries/{entry}/comments",
+                headers=world.h(world.writer),
+                json={"text": f"{text} {n}"},
+            )
+            assert made.status_code == 201, made.text
+
+    items = (await _hand_over(async_client, world, log_id)).json()["open_items"]
+    assert {
+        item["text"]: (item["updates_omitted"], [u["text"] for u in item["updates"]])
+        for item in items
+    } == {"Three": (2, ["Three 2"]), "Two": (1, ["Two 1"]), "None": (0, [])}

@@ -54,6 +54,8 @@ export const DRAFT_REASONS: readonly string[] = [
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
 const CHUNK = 3500;
+/** What is signed: the draft and when it was made (epoch milliseconds). */
+type Signed = Draft & { at: number };
 /** A base64 SHA-256 and the dot before it. */
 const SEAL_LENGTH = 45;
 
@@ -84,7 +86,7 @@ function unseal(value: string): string {
   return same ? text : "";
 }
 
-function encode(draft: Draft): string {
+function encode(draft: Signed): string {
   const bytes = new TextEncoder().encode(JSON.stringify(draft));
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
 }
@@ -94,10 +96,11 @@ export function draftCookies(draft: Draft): [string, string][] {
   const fields = Object.fromEntries(
     Object.entries(draft.fields).filter(([name]) => KEPT.includes(name))
   );
-  let text = encode({ ...draft, fields });
+  const at = Date.now();
+  let text = encode({ ...draft, fields, at });
   if (text.length + SEAL_LENGTH > CHUNK * DRAFT_COOKIES.length) {
     // Far over any field's limit: keep the reason, not the text.
-    text = encode({ ...draft, fields: {} });
+    text = encode({ ...draft, fields: {}, at });
   }
   const sealed = seal(text);
   return DRAFT_COOKIES.map((name, i) => [
@@ -114,6 +117,11 @@ function isFields(value: unknown): value is Record<string, string> {
   );
 }
 
+/** The signature, not only the cookie's lifetime, sets how long a draft lasts. */
+function isFresh(at: unknown): boolean {
+  return typeof at === "number" && Date.now() - at <= DRAFT_MAX_AGE * 1000;
+}
+
 /** The kept draft, only for the person who typed it and what it was about. */
 export function draftFor(
   read: (name: string) => string | undefined,
@@ -123,8 +131,11 @@ export function draftFor(
   if (!text) return null;
   try {
     const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-    const value = JSON.parse(new TextDecoder().decode(bytes)) as Draft;
-    return value.by === by &&
+    const { at, ...value } = JSON.parse(
+      new TextDecoder().decode(bytes)
+    ) as Signed;
+    return isFresh(at) &&
+      value.by === by &&
       value.about === about &&
       typeof value.reason === "string" &&
       isFields(value.fields)

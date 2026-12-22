@@ -27,7 +27,8 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 
 Method, differences from the 2007 workbook, and limits: `docs/operations/taf-verification.md`.
 
-- `taf/` is pure (no database, network, clock or FastAPI) and is also used by `scripts/verify_tafs.py`: `conditions.py` (categories, report reading), `timeline.py` (five minute slots, variability), `groups.py` (TEMPO, PROB), `score.py` (counts). TAFs are read by the platform reader `src/iwxxm/taf.py`; do not write a second one.
+- `taf/` is pure (no database, network, clock or FastAPI) and is also used by `scripts/verify_tafs.py`: `conditions.py` (categories, report reading), `timeline.py` (five minute slots, variability), `groups.py` (TEMPO, PROB), `score.py` (counts, persistence), `accuracy.py` (ICAO ranges and shares, on the exact values in `conditions.Exact`).
+  `taf_service.score_texts` scores twice: the second time without light rain, for `moderate_rain` only. TAFs are read by the platform reader `src/iwxxm/taf.py`; do not write a second one.
 - `taf_service.py` turns counts into `schemas_taf.py`; computed on request, nothing stored, scoring runs in a worker thread, one at a time per process and with the main database session released, at most 92 days, 10 requests a minute per account.
 - Only the caller's organisation's original TAFs, as issued; amendments are never scored and never remove the original. A TAF is never scored before its issue time.
 - Never add results by forecaster: that is staff data and needs the owner's decision first.
@@ -36,4 +37,4 @@ Method, differences from the 2007 workbook, and limits: `docs/operations/taf-ver
 
 ## Tests
 
-`tests/forecast_verification/` (`test_scoring.py` pure, `test_sources.py` real weather and register databases, `test_service_and_route.py`; TAFs: `test_taf_scoring.py` pure, with the manual's examples and real TGPY messages, `test_taf_route.py` route and sources, `test_verify_tafs_script.py`).
+`tests/forecast_verification/` (`test_scoring.py` pure, `test_sources.py` real weather and register databases, `test_service_and_route.py`; TAFs: `test_taf_scoring.py` pure, with the manual's examples and real TGPY messages, `test_taf_accuracy.py` pure, with Hong Kong's worked example, `test_taf_route.py` route and sources, `test_verify_tafs_script.py`).

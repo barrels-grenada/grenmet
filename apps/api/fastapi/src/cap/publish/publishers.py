@@ -367,6 +367,18 @@ async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[Ca
     return list(result.scalars().all())
 
 
+def area_rings(area: CapArea) -> list[list[list[float]]]:
+    """Every outline an area carries: polygons, multipolygons and GeoJSON geometry."""
+    rings = list(area.polygons)
+    rings += [ring for multipolygon in area.multipolygons for ring in multipolygon]
+    geometry: dict[str, Any] = area.geometry or {}
+    if geometry.get("type") == "Polygon":
+        rings += geometry.get("coordinates", [])[:1]
+    elif geometry.get("type") == "MultiPolygon":
+        rings += [part[0] for part in geometry.get("coordinates", []) if part]
+    return rings
+
+
 async def publish_pdf(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
@@ -454,11 +466,19 @@ async def publish_social_image(
 async def publish_static_map(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
-    """Render a schematic map of the alert's area polygons (Pillow, no basemap)."""
+    """Draw the alert's areas over the Grenada map (Pillow, no tile service)."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
     areas = await _alert_areas(session=session, alert_id=alert.id)
-    polygons = [ring for area in areas for ring in area.polygons]
+    polygons = [ring for area in areas for ring in area_rings(area)]
+    info = (
+        await session.execute(
+            select(CapInfo.severity)
+            .where(CapInfo.alert_id == alert.id)
+            .order_by(CapInfo.sequence)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
     area_desc = areas[0].area_desc if areas else ""
 
     png = await run_in_threadpool(
@@ -466,6 +486,8 @@ async def publish_static_map(
         polygons=polygons,
         identifier=alert.identifier,
         area_desc=area_desc,
+        severity=info.value if info else "Unknown",
+        circles=[circle for area in areas for circle in area.circles],
     )
     if png is None:
         return {"skipped": True, "reason": "no polygon geometry", "kind": job.kind}

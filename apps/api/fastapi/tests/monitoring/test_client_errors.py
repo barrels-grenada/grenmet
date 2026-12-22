@@ -4,11 +4,13 @@ No cookie, no echo of the input, and nothing reaches Sentry except the five tags
 the app sends (app, area, error_class, digest, release).
 """
 
+import asyncio
 import json
 import logging
 import os
+import socket
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,12 +18,14 @@ from typing import Any
 import httpx
 import pytest
 import redis as redis_sync
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 
 from src.monitoring import forward_budget, service
 from src.monitoring.config import monitoring_settings
 from src.monitoring.schemas import ClientErrorApp
 from src.rate_limit import limiter
-from src.redis_config import redis_config
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 from src.telemetry import scrub_sentry_event
 from src.utils.datetime import utc_now
 from tests.dependency_policy import missing_dependency
@@ -53,15 +57,24 @@ REQUEST_BLOCK = {
 }
 
 
-def _redis_answers(url: str) -> bool:
-    """True when a Redis server answers a ping on ``url`` (a set but dead URL skips)."""
-    client = redis_sync.Redis.from_url(url, socket_connect_timeout=1, socket_timeout=1)
-    try:
-        return bool(client.ping())
-    except redis_sync.RedisError:
-        return False
-    finally:
-        client.close()
+def _real_redis_url() -> str:
+    """``REDIS_URL`` once a server answers on it. Missing or dead: skip, or fail in CI."""
+    url = os.environ.get("REDIS_URL")
+    answered = False
+    if url:
+        # Generous: a busy runner must not read as a missing server.
+        client = redis_sync.Redis.from_url(
+            url, socket_connect_timeout=10, socket_timeout=10
+        )
+        try:
+            answered = bool(client.ping())
+        except redis_sync.RedisError:
+            pass
+        finally:
+            client.close()
+    if not url or not answered:
+        missing_dependency("needs a reachable Redis server (REDIS_URL) (#4341)")
+    return url
 
 
 def _use_real_counter(
@@ -473,15 +486,59 @@ async def test_no_shared_counter_configured_forwards_nothing(
     assert sentry == []
 
 
+@pytest.fixture
+def silent_redis_url() -> Generator[str]:
+    """A TCP server that accepts connections and never answers, like a hung Redis."""
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("127.0.0.1", 0))
+    server.listen(16)
+    try:
+        yield f"redis://127.0.0.1:{server.getsockname()[1]}/0"
+    finally:
+        server.close()
+
+
+def test_the_counter_uses_the_request_path_time_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(forward_budget, "_client", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", "redis://127.0.0.1:1/0")
+
+    client = forward_budget._redis()
+
+    assert client is not None
+    kwargs = client.connection_pool.connection_kwargs
+    assert kwargs["socket_timeout"] == REQUEST_REDIS_TIMEOUT_SECONDS
+    assert kwargs["socket_connect_timeout"] == REQUEST_REDIS_TIMEOUT_SECONDS
+
+
+@pytest.mark.asyncio
+async def test_a_redis_that_answers_too_slowly_forwards_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    silent_redis_url: str,
+) -> None:
+    monkeypatch.setattr(forward_budget, "_client", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", silent_redis_url)
+    caplog.set_level(logging.INFO, logger=forward_budget.__name__)
+    client = forward_budget._redis()
+    assert client is not None
+    # One attempt, so the wait is the production limit once and not once per retry.
+    client.set_retry(Retry(NoBackoff(), 0))
+
+    # Without a limit this would wait forever.
+    async with asyncio.timeout(5):
+        assert await forward_budget.admit() is False
+
+    assert "the shared counter did not answer" in caplog.text
+
+
 @pytest.mark.asyncio
 async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    url = os.environ.get("REDIS_URL")
-    if not url or not _redis_answers(url):
-        missing_dependency("needs a reachable Redis server (REDIS_URL) (#4341)")
-    _use_real_counter(monkeypatch, caplog, url, "hourly-count")
+    _use_real_counter(monkeypatch, caplog, _real_redis_url(), "hourly-count")
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)
     hour = datetime(2090, 1, 1, 0, tzinfo=UTC)
 
@@ -560,12 +617,7 @@ async def test_one_noisy_app_cannot_use_another_apps_reserve(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    url = os.environ.get("REDIS_URL")
-    if not url or not _redis_answers(url):
-        pytest.skip(
-            "needs a reachable Redis server (REDIS_URL) (#4341, review by 2027-01-31)"
-        )
-    _use_real_counter(monkeypatch, caplog, url, "app-reserve")
+    _use_real_counter(monkeypatch, caplog, _real_redis_url(), "app-reserve")
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 8)
     hour = datetime(2090, 1, 1, 0, tzinfo=UTC)
 

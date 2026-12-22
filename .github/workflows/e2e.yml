@@ -452,8 +452,8 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.staging != 'false') }}
     runs-on: ubuntu-latest
     # To be set from about ten measured runs (#4367); 30 minutes to start with.
-    # The step limits below add up to 29: set-up 15, the run 12, the result steps 2.
-    # The first run took 74 s to set up and 8 min 8 s to run.
+    # The step limits below add up to 29: set-up 16, the run 11, the result steps 2.
+    # Measured twice: about 80 s to set up and 8 minutes to run.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -526,9 +526,10 @@ jobs:
       - name: Install Chromium
         id: install_chromium
         continue-on-error: true
-        timeout-minutes: 5
+        # A slow Ubuntu mirror once passed 110 s twice; a shorter attempt would fail more often.
+        timeout-minutes: 6
         env:
-          CHROMIUM_ATTEMPT_SECONDS: "30"
+          CHROMIUM_ATTEMPT_SECONDS: "55"
         run: bash scripts/ci/install-chromium.sh
 
       - name: Run the staging journeys on the local stack
@@ -538,7 +539,7 @@ jobs:
         # time limit was reached (no status was written).
         if: ${{ !cancelled() && steps.set_up_python.outcome == 'success' && steps.install_uv.outcome == 'success' && steps.install_api_dependencies.outcome == 'success' && steps.set_up_node_and_pnpm.outcome == 'success' && steps.playwright.outcome == 'success' && steps.restore_the_playwright_browser.outcome == 'success' && steps.install_chromium.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 11
         # Report only: the script's status is kept in an output and the step ends
         # green; the next step turns it into the PASSED, FAILED or DID NOT RUN line.
         # The text log stays in the job log (no artifact). The skip report goes to its

@@ -24,19 +24,21 @@ router = APIRouter()
 
 # The newest accepted observation that carries a METAR: a SYNOP entry's typed
 # ``metar_text``, or the TAC of a METAR or SPECI row. A corrected original is skipped;
-# a time in the future is a typo and never shown as current (as ``public.latest``).
+# a time in the future is a typo and never shown as current (as ``public.latest``), and
+# a stored ``metar_text`` that is not text is no METAR (``value_types``).
 _LATEST_METAR = text(
     """
-    SELECT o.observed_at,
-           CASE WHEN o.kind = 'SYNOP' THEN o.body ->> 'metar_text' ELSE o.raw_tac END
-             AS metar_text
+    SELECT o.observed_at, m.metar_text
     FROM register_observations o
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN o.kind <> 'SYNOP' THEN o.raw_tac
+                  WHEN jsonb_typeof(o.body -> 'metar_text') = 'string'
+                  THEN o.body ->> 'metar_text' END AS metar_text
+    ) m
     WHERE o.station_id = :station
       AND o.state = 'accepted'
       AND o.observed_at <= :latest
-      AND btrim(coalesce(
-            CASE WHEN o.kind = 'SYNOP' THEN o.body ->> 'metar_text' ELSE o.raw_tac END,
-            '')) <> ''
+      AND btrim(coalesce(m.metar_text, '')) <> ''
       AND NOT EXISTS (
         SELECT 1 FROM register_observations newer
         WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'

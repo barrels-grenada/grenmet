@@ -31,7 +31,7 @@ The main database holds every domain that is not listed separately above (auth, 
 Rules:
 
 - Use Alembic for schema changes.
-- Run `docker compose exec api uv run --frozen --package fast-back alembic upgrade head` to apply migrations in the API container.
+- Run `docker compose exec api uv run --frozen --package fast-back alembic upgrade head` to apply migrations in the local API container (the production image has no `uv`; prestart runs `alembic` there).
 - Run API tests after migration changes.
 - Keep migration files committed with the model change.
 
@@ -249,7 +249,7 @@ WIS 2.0 is the WMO's next-generation information system for global meteorologica
 | SURFACE → wis2box observation publisher | Verified on sandbox | Gate 2 production cutover |
 | Core observation data published to Global Cache | Gap — requires production cutover and global verification | Gate 2 |
 | WIS2Downloader operational feed | Confirmation required — no repository evidence | Gate 3 |
-| CAP alerts published to WIS2 | Gap — no WIS2 publish job is queued; it starts once the local wis2box is live (owner decision 2026-10-30) | Gate 4 |
+| CAP alerts published to WIS2 | Built, off by default — the WIS2 publish job is queued only when both CAP WIS2 settings are set; not switched on until the order-of-hand-off limit is settled and the local wis2box is live | Gate 4 |
 
 Capability gates, ownership, evidence requirements, and the distinction between
 observation and CAP publishing are maintained in the

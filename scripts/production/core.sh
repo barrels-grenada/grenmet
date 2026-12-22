@@ -142,7 +142,7 @@ finish() {
     # The production pipeline reads this step output to tell a failed external
     # acceptance (smoke) from any other failure before it rolls back (issue #2338).
     printf 'failed_phase=%s\n' "${current_phase:-none}" >> "${GITHUB_OUTPUT:-/dev/null}"
-    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke ]]; then
+    if [[ "$project_stopped" == true && "$current_phase" != start && "$current_phase" != smoke && "$current_phase" != recovery-check ]]; then
       echo "The whole project was stopped to recreate its network, so nothing is serving until a deploy succeeds."
     elif [[ "$current_phase" == databases ]]; then
       echo "Database services were starting; migrations did not run."
@@ -152,6 +152,8 @@ finish() {
       echo "Migrations started; previous application containers are still running against the new schema."
     elif [[ "$current_phase" == start ]]; then
       echo "New application containers were starting; a partial release may be running."
+    elif [[ "$current_phase" == recovery-check ]]; then
+      echo "The new release is running and passed external acceptance; the recovery health check did not finish."
     else
       echo "The new release is running but failed external acceptance."
     fi
@@ -276,9 +278,13 @@ rollout_batches() {
 }
 
 # Fails before any change to the running stack when a disk is too full.
+free_space_kb() {
+  df -Pk "$1" | awk 'NR==2 {print $4}'
+}
+
 require_free_space() {
   local path=$1 required_gb=$2 purpose=$3 free_kb
-  free_kb=$(df -Pk "$path" | awk 'NR==2 {print $4}')
+  free_kb=$(free_space_kb "$path")
   printf "Free disk space on %s: %s GB (need %s GB)\n" "$path" "$((free_kb / 1024 / 1024))" "$required_gb"
   if (( free_kb < required_gb * 1024 * 1024 )); then
     echo "Not enough free disk space $purpose: $((free_kb / 1024 / 1024)) GB free on $path, ${required_gb} GB required. Free space on this host and re-run the deploy; the running stack was not touched." >&2
@@ -329,8 +335,20 @@ python3 ../../scripts/production/render-env.py "$DEPLOY_ENV.env" runtime/.env.lo
 # render-env.py may fill STORAGE_* from the staging fallback, and Compose prefers
 # the shell even when empty: drop the raw copies so runtime/.env.local decides.
 unset STORAGE_ENDPOINT_URL STORAGE_REGION STORAGE_BUCKET STORAGE_ACCESS_KEY_ID STORAGE_SECRET_ACCESS_KEY
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --quiet
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --format json | node ../../scripts/ci/check-release-scope.mjs --compose
+# Point-in-time recovery (docs/operations/pitr.md) is on only when render-env.py checked
+# its settings and wrote this line. Off, this deploy is the same as without the feature.
+compose_files=(-f docker-compose.deploy.yml)
+recovery_image=""
+if grep -qxF 'PITR_ENABLED="true"' runtime/.env.local; then
+  compose_files+=(-f docker-compose.pitr.yml)
+  recovery_image=$(sed -n 's/^PITR_POSTGRES_IMAGE="\(.*\)"$/\1/p' runtime/.env.local)
+  echo "Point-in-time recovery is on: the database runs $recovery_image and archives its WAL."
+fi
+# As above: only the checked values may reach Compose.
+unset PITR_ENABLED PITR_POSTGRES_IMAGE PITR_WALG_GENERATION PITR_WALG_S3_PREFIX PITR_WALG_PGP_PUBLIC_KEY \
+  PITR_R2_ENDPOINT PITR_R2_ACCESS_KEY_ID PITR_R2_SECRET_ACCESS_KEY
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --quiet
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --format json | node ../../scripts/ci/check-release-scope.mjs --compose
 # Resolved before anything changes: service lists come from the release registry, so scope and delivery cannot drift.
 data_services=$(node ../../scripts/ci/check-release-scope.mjs --print data)
 migration_services=$(node ../../scripts/ci/check-release-scope.mjs --print migration)
@@ -359,14 +377,23 @@ free -m | awk 'NR <= 3'
 # The runner writes logs and step summaries under its temp directory; a full disk
 # there fails the job without a useful error (staging, 2026-10-07).
 require_free_space "${RUNNER_TEMP:-${TMPDIR:-/tmp}}" "${RUNNER_MIN_FREE_GB:-2}" "for the runner"
-# Nothing else prunes old release images, and a full pull needs several GB. Only
-# images no container uses and that are older than IMAGE_PRUNE_AGE (default 72h)
-# are removed, so the running stack and the last release's rollback window stay.
+# Nothing else prunes old release images, and a full pull needs several GB. First
+# only images no container uses and that are older than IMAGE_PRUNE_AGE (default
+# 72h) are removed, so recent releases stay on the host.
 docker image prune --all --force --filter "until=${IMAGE_PRUNE_AGE:-72h}" | tail -n 1
-require_free_space "$(docker info --format '{{.DockerRootDir}}')" "${DEPLOY_MIN_FREE_GB:-6}" "to pull images"
+docker_root=$(docker info --format '{{.DockerRootDir}}')
+# Several deploys in one day leave every old image younger than the age limit, and
+# the pull then has no room (staging, 22 Dec 2026). Rather than stop, remove every
+# image no container uses: the running release keeps its images, a rollback pulls
+# its own by digest again (pull-verify), and volumes are never touched.
+if (( $(free_space_kb "$docker_root") < ${DEPLOY_MIN_FREE_GB:-6} * 1024 * 1024 )); then
+  echo "Less than ${DEPLOY_MIN_FREE_GB:-6} GB free after removing unused images older than ${IMAGE_PRUNE_AGE:-72h}: removing every image no container uses (the running release keeps its images; volumes are never touched)."
+  docker image prune --all --force | tail -n 1
+fi
+require_free_space "$docker_root" "${DEPLOY_MIN_FREE_GB:-6}" "to pull images"
 
 phase pull-verify
-docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml
+docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local "${compose_files[@]}" -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml
 # The lock file keeps each service's `profiles:` but not the profile selection, which
 # lives in the env files. Without it every later read of the lock (the image inventory
 # below, the pull and digest checks) omits the profiled services (`rollback`). Export
@@ -399,6 +426,16 @@ if [[ -z "${DEPLOY_IMAGE_DIGESTS// /}" && "${ALLOW_UNPROMOTED_DEPLOY:-}" != true
 fi
 expected_digests=" ${DEPLOY_IMAGE_DIGESTS:-} "
 while IFS= read -r image; do
+  # The recovery image is not part of a release: recovery-image.txt pins it instead.
+  # CORE_POSTGRES_IMAGE is not used while recovery is on, so an update there must not
+  # look deployed: the image has to be built on exactly that one. That also keeps the
+  # major version equal to the data volume's, which render-env.py checks.
+  if [[ -n "$recovery_image" && "$image" == "$recovery_image" ]]; then
+    recovery_base=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.digest"}}' "$image")
+    [[ "$recovery_base" == sha256:* && "$recovery_base" == "${CORE_POSTGRES_IMAGE##*@}" ]] ||
+      { echo "The approved recovery image is not built on CORE_POSTGRES_IMAGE (its base is ${recovery_base:-not recorded}): change both together (docs/operations/pitr.md)" >&2; exit 1; }
+    continue
+  fi
   case "$image" in
     ghcr.io/*)
       if [[ -n "${DEPLOY_IMAGE_DIGESTS// /}" ]]; then
@@ -607,3 +644,15 @@ fi
 phase smoke
 domain=$(python3 -c 'import sys; from pathlib import Path; print(next(line.split("=", 1)[1] for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith("BASE_DOMAIN=")))' "$DEPLOY_ENV.env")
 node ../../scripts/production/smoke.mjs "$domain"
+
+# A deploy with a wrong key or bucket looks fine until a restore is needed. The release
+# is live by now, so this only warns.
+if [[ -n "$recovery_image" ]]; then
+  phase recovery-check
+  recovery_note="Point-in-time recovery"
+  recovery_report=$(timeout 90 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T -u postgres db sh /opt/grenmet/pitr/pitr-health.sh 2>/dev/null) ||
+    recovery_note="::warning::Point-in-time recovery needs attention (docs/operations/pitr.md)"
+  # One short line of plain characters: it goes to the public log and the run summary.
+  recovery_report=$(printf '%s' "$recovery_report" | tr '\n' ';' | tr -cd '[:alnum:] .,:;()_%/+-' | cut -c1-600)
+  gate_note "$recovery_note: ${recovery_report:-the health check did not answer}"
+fi

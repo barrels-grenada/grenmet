@@ -845,14 +845,14 @@ async def test_job_abandoned_on_the_final_attempt_is_failed_and_reported(
 async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
     db_async: AsyncSession,
 ) -> None:
-    """Jobs queued before MQTT and WIS2 were retired are not left to exhaust."""
+    """Jobs queued before MQTT was retired are not left to exhaust."""
     from src.cap.publish.dispatch import (
         RETIRED_CHANNEL_REASON,
         retire_unconfigured_channel_jobs,
     )
 
     queued = await _add_job(db_async, "publish.mqtt")
-    failed = await _add_job(db_async, "publish.wis2box")
+    failed = await _add_job(db_async, "publish.mqtt")
     failed.status = CapJobStatus.FAILED
     failed.attempts = 5
     db_async.add(failed)

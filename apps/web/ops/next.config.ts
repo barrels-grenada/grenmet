@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 import { PROXY_BODY_LIMIT_BYTES } from "./src/lib/proxy-body-limit";
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -18,7 +20,10 @@ const nextConfig: NextConfig = {
   // a chunked request over the cap with no Content-Length can reach the handler
   // cut short instead of getting a 413 (memory stays bounded; not a security
   // issue). A request with a Content-Length over the cap still gets the 413.
-  experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
+  experimental: {
+    agentUpgrade: false,
+    proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES,
+  },
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
   // clean report window, docs/security.md). The second rule keeps only the

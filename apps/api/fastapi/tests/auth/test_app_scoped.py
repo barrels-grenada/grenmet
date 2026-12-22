@@ -1,6 +1,5 @@
 """App-scoped accounts and sessions (ADR-0016): Barrels Events first."""
 
-import jwt
 import pytest
 from sqlalchemy import select
 
@@ -8,7 +7,7 @@ from src.auth import app_service, otp, service
 from src.auth.config import auth_settings
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
-from src.auth.utils import ALGORITHM, create_access_token, get_password_hash
+from src.auth.utils import create_access_token, decode_access_token, get_password_hash
 from src.exceptions import AppException
 
 BASE = "/api/v1/auth/apps/events"
@@ -41,15 +40,9 @@ def test_app_tokens_carry_the_app_claim():
     from datetime import timedelta
 
     token = create_access_token("abc", timedelta(minutes=5), app="events")
-    claims = jwt.decode(
-        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
-    )
+    claims = decode_access_token(token)
     assert claims["app"] == "events"
-    legacy = jwt.decode(
-        create_access_token("abc", timedelta(minutes=5)),
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    legacy = decode_access_token(create_access_token("abc", timedelta(minutes=5)))
     assert "app" not in legacy
 
 
@@ -80,11 +73,7 @@ async def test_email_code_creates_member_with_only_the_events_role(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["session"]["app_name"] == "events"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert claims["app"] == "events"
 
     user = await service.get_user_by_email(
@@ -148,11 +137,7 @@ async def test_app_session_exchange_and_refresh_keep_the_app_claim(
         "/api/v1/auth/sessions/access-token", json={"session_token": secret}
     )
     assert exchanged.status_code == 200
-    claims = jwt.decode(
-        exchanged.json()["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(exchanged.json()["access_token"])
     assert claims["app"] == "events"
     refreshed = await async_client.post(
         "/api/v1/auth/sessions/refresh", json={"session_token": secret}

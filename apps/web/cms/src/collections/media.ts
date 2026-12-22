@@ -7,6 +7,7 @@ import {
   stampUploader,
   uploadedByField,
 } from "../lib/media-access";
+import { limitReaderSort } from "../lib/reader-sort";
 
 /**
  * Media files are public and rarely change, so browsers and any cache in front
@@ -34,7 +35,10 @@ export const Media: CollectionConfig = {
     update: editMedia,
     delete: editorsOnly,
   },
-  hooks: { beforeChange: [stampUploader] },
+  hooks: {
+    beforeOperation: [limitReaderSort],
+    beforeChange: [stampUploader],
+  },
   upload: {
     staticDir: mediaDirectory,
     modifyResponseHeaders: mediaResponseHeaders,

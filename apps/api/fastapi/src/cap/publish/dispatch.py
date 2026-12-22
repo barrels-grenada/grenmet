@@ -25,7 +25,13 @@ from src.cap.models import (
     CapScope,
     CapStatus,
 )
-from src.cap.publish import email_channel, last_known_good, publishers, push_channel
+from src.cap.publish import (
+    email_channel,
+    last_known_good,
+    publishers,
+    push_channel,
+    wis2_channel,
+)
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
 from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
@@ -40,6 +46,7 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
 _RETRY_MAX_SECONDS = 3600
+DEFAULT_MAX_ATTEMPTS = 5
 
 # A job is queued, claimed (running), then succeeded, skipped or failed. A failed job
 # is claimed again when due. Skipped covers both a handler that chose not to act and
@@ -175,6 +182,7 @@ KIND_HANDLERS: dict[str, Handler] = {
     "publish.last_known_good": last_known_good.publish_last_known_good,
     "publish.email": email_channel.publish_email,
     "publish.push": push_channel.publish_push,
+    "publish.wis2box": wis2_channel.publish_wis2box_job,
 }
 
 
@@ -184,6 +192,7 @@ async def dispatch_job(
     job: CapJobEvent,
     http_client: httpx.AsyncClient,
     deadline: float | None = None,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
 ) -> CapJobEvent:
     """Run a single job's handler and persist its outcome (status/attempts/result)."""
     # Commit RUNNING before anything is sent, so another worker tick no longer
@@ -231,7 +240,12 @@ async def dispatch_job(
         _set_status(job, CapJobStatus.FAILED)
         job.result = {**exc.details, "error_class": "PublishError"}
         rounds = _progress_rounds(previous_result)
-        if _webhooks_moved_on(job, previous_result) and rounds < (
+        if exc.details.get("permanent") is True:
+            # Only an error that says so is never retried: the attempts are used up
+            # and the exhausted-job check reports it. Every other error retries.
+            job.attempts = max(job.attempts, max_attempts)
+            job.next_retry_at = None
+        elif _webhooks_moved_on(job, previous_result) and rounds < (
             WEBHOOK_PROGRESS_ROUNDS_MAX
         ):
             # The batch ran out of time after reaching new hooks: this run made progress,
@@ -334,12 +348,10 @@ async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> in
     return len(jobs)
 
 
-# Channels that no longer have a publisher (owner decision 2026-10-30). Jobs queued
+# MQTT has no publisher (owner decision 2026-10-30). Jobs queued
 # for them before that decision are retired here, not left to fail as exhausted.
-RETIRED_CHANNEL_KINDS = ("publish.mqtt", "publish.wis2box")
-RETIRED_CHANNEL_REASON = (
-    "channel not configured: MQTT is not planned and WIS2 waits for the local wis2box"
-)
+RETIRED_CHANNEL_KINDS = ("publish.mqtt",)
+RETIRED_CHANNEL_REASON = "channel not configured: MQTT is not planned"
 
 
 async def retire_unconfigured_channel_jobs(*, session: AsyncSession) -> int:
@@ -368,7 +380,7 @@ async def process_due_jobs(
     *,
     session: AsyncSession,
     limit: int = 20,
-    max_attempts: int = 5,
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     http_client: httpx.AsyncClient | None = None,
 ) -> int:
     """Process QUEUED jobs (and FAILED jobs under the retry limit). Returns count handled.
@@ -401,7 +413,11 @@ async def process_due_jobs(
             if job is None:
                 break
             await dispatch_job(
-                session=session, job=job, http_client=client, deadline=deadline
+                session=session,
+                job=job,
+                http_client=client,
+                deadline=deadline,
+                max_attempts=max_attempts,
             )
             handled += 1
         if handled:

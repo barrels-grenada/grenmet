@@ -20,6 +20,7 @@ import test from "node:test";
 
 const SECRET = "secret-marker-must-not-leak";
 const ROW_DATA = "row-data-must-not-leak";
+const FIXED_DB_SCRIPTS = /^dbdir=.+\/db-scripts$/mu;
 const SOURCE_IMAGE = `postgres:17@sha256:${"1".repeat(64)}`;
 const TARGET_IMAGE = `postgres:18@sha256:${"8".repeat(64)}`;
 const NEW_VOLUME = "grenmet-staging_pgdata18";
@@ -349,6 +350,12 @@ test("refusals in the preflight leave the database and services untouched", () =
       "already holds data",
     ],
     [{ TEST_FREE_KB: String(1024 * 1024) }, "Not enough free disk"],
+    [
+      {
+        TEST_SOURCE_IMAGE: `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`,
+      },
+      "Set PITR_ENABLED to false",
+    ],
     [{ TEST_SOURCE_VERSION: "180001" }, "is not newer than the running 18"],
   ]) {
     const { status, output, log } = run(UPGRADE, env);
@@ -379,7 +386,7 @@ test("free disk counts the data three times on one disk, and per disk when separ
 test("the upgrade starts the db with the db scripts mounted from the fixed path (#3917)", () => {
   const { status, output, log } = run(UPGRADE);
   assert.equal(status, 0, output);
-  assert.match(log, /^dbdir=.+\/db-scripts$/mu);
+  assert.match(log, FIXED_DB_SCRIPTS);
 });
 
 test("an upgrade holds the writers, dumps, marks, switches, restores, checks and reopens in order", () => {

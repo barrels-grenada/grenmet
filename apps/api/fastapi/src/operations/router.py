@@ -77,12 +77,13 @@ _warned_schema_ahead = False
 logger = logging.getLogger(__name__)
 
 ERROR_MAILBOX_CAPPED = (
-    "That mailbox has had its test emails for this hour. Try again later."
+    "Too many test emails were tried for that mailbox this hour. Try again later."
 )
 ERROR_TEST_EMAIL_FAILED = "The test email could not be sent"
 
 # Test emails one mailbox may get in an hour, from every sender together: the password
-# recovery cap, on its own key (#3424). Fails open without Redis, like that one.
+# recovery cap, on its own key (#3424). Like that one it counts attempts, so a failed
+# send uses it too, and it fails open without Redis.
 TEST_EMAIL_MAILBOX_LIMIT = LoginLockout(
     redis_url=redis_config.REDIS_URL,
     max_attempts=5,
@@ -90,6 +91,15 @@ TEST_EMAIL_MAILBOX_LIMIT = LoginLockout(
     window_seconds=3600,
     prefix="testemailsend",
 )
+
+
+class SendFailedError(AppException):
+    """502 for a test email that could not be sent; the log line is the one report."""
+
+    report_to_sentry = False
+
+    def __init__(self) -> None:
+        super().__init__(ERROR_TEST_EMAIL_FAILED, status.HTTP_502_BAD_GATEWAY)
 
 
 class SchemaMismatchError(RuntimeError):
@@ -116,16 +126,16 @@ router = APIRouter(prefix="/utils", tags=["utils"])
     "/test-email/",
     status_code=status.HTTP_201_CREATED,
     summary="Send a test email",
-    description="Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox. Needs operations.test_email.send (a superuser holds it, no default role does).",
+    description="Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).",
     responses={
         **AUTHENTICATED,
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
-            "description": "Rate limit exceeded, or the mailbox has had five this hour",
+            "description": "Rate limit exceeded, or five were tried for the mailbox this hour",
         },
         status.HTTP_502_BAD_GATEWAY: {
             "model": ApiError,
-            "description": "The mail provider did not take the email",
+            "description": "The email could not be sent",
         },
     },
 )
@@ -152,9 +162,7 @@ async def test_email(
             "Test email could not be sent",
             extra={"actor_id": str(sender.id), "error_type": type(exc).__name__},
         )
-        raise AppException(
-            ERROR_TEST_EMAIL_FAILED, status.HTTP_502_BAD_GATEWAY
-        ) from None
+        raise SendFailedError() from None
     logger.info("Test email sent", extra={"actor_id": str(sender.id)})
     return Message(message="Test email sent")
 

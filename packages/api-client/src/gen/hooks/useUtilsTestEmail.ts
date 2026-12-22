@@ -60,7 +60,7 @@ export function utilsTestEmailMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/utils/test-email/`
- * @description Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox. Needs operations.test_email.send (a superuser holds it, no default role does).
+ * @description Sends a fixed test email to the requested address, at most five a minute for each account and five an hour to each mailbox (failed attempts count). Needs operations.test_email.send (a superuser holds it, no default role does).
  * @summary Send a test email
  */
 export function useUtilsTestEmail<TContext>(

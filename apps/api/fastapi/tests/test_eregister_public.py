@@ -557,6 +557,7 @@ async def keep(
     superseded_from=None,
     supersedes=None,
     created_minutes=0,
+    decided=False,
     **fields,
 ):
     identifier = uuid4()
@@ -565,11 +566,11 @@ async def keep(
             """
             INSERT INTO register_observations
               (id, station_id, station_name, kind, observed_at, body, state,
-               superseded_from, supersedes_id, actor_id, created_at)
+               superseded_from, supersedes_id, actor_id, created_at, qc_at)
             VALUES (:id, '78958', 'MBIA', 'SYNOP', :at, CAST(:body AS jsonb),
                     CAST(:state AS register_state),
                     CAST(:was AS register_state), :supersedes, 'PRIVATE-ACTOR',
-                    :created)
+                    :created, CASE WHEN :decided THEN now() END)
             """
         ),
         {
@@ -579,6 +580,7 @@ async def keep(
             "state": state,
             "was": superseded_from,
             "supersedes": supersedes,
+            "decided": decided,
             "created": datetime(2026, 11, 10, tzinfo=UTC)
             + timedelta(minutes=created_minutes),
         },
@@ -591,13 +593,14 @@ async def shown(session, at=CHECKED_AT):
     return await public.latest(session, at)
 
 
-async def set_state(session, identifier, state):
+async def set_state(session, identifier, state, *, decided=False):
+    """Set a state; ``decided`` stamps ``qc_at``, as accept, reject and reopen do."""
     await session.execute(
         text(
-            "UPDATE register_observations SET state = CAST(:s AS register_state)"
-            " WHERE id = :id"
+            "UPDATE register_observations SET state = CAST(:s AS register_state),"
+            " qc_at = CASE WHEN :decided THEN now() ELSE qc_at END WHERE id = :id"
         ),
-        {"s": state, "id": identifier},
+        {"s": state, "id": identifier, "decided": decided},
     )
     await session.commit()
 
@@ -745,7 +748,89 @@ async def test_a_reopened_hour_is_not_public_until_it_is_accepted_again(register
     assert seen.temperature_c == 35.0
 
 
-async def test_a_reopened_correction_leaves_the_approved_version_public(register_db):
+async def test_a_reopened_correction_does_not_bring_back_the_replaced_value(
+    register_db,
+):
+    s = register_db
+    original = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    correction = await keep(
+        s,
+        HOUR,
+        state="accepted",
+        supersedes=original,
+        created_minutes=5,
+        decided=True,
+        air_temp="33.0",
+    )
+    await keep(s, HOUR - timedelta(hours=1), state="accepted", air_temp="28.0")
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 33.0
+    # Reopened: the 29.0 was officially replaced and stays off the page.
+    await set_state(s, correction, "qc_pending", decided=True)
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.observed_at) == (28.0, HOUR - timedelta(hours=1))
+    # A new save of the reopened row (draft, qc_at kept) changes nothing.
+    await set_state(s, correction, "draft")
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 28.0
+
+
+async def test_a_new_correction_of_a_reopened_hour_shows_once_approved(register_db):
+    s = register_db
+    first = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    second = await keep(
+        s,
+        HOUR,
+        state="superseded",
+        superseded_from="qc_pending",
+        supersedes=first,
+        created_minutes=5,
+        decided=True,
+        air_temp="33.0",
+    )
+    third = await keep(
+        s,
+        HOUR,
+        state="draft",
+        supersedes=second,
+        created_minutes=10,
+        air_temp="31.0",
+    )
+    assert await shown(s) is None
+    await set_state(s, third, "accepted", decided=True)
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 31.0
+
+
+async def test_a_reopened_correction_that_is_then_rejected_returns_the_original(
+    register_db,
+):
+    s = register_db
+    # What reject leaves: the original is restored to accepted.
+    original = await keep(s, HOUR, state="accepted", air_temp="29.0", decided=True)
+    await keep(
+        s,
+        HOUR,
+        state="rejected",
+        supersedes=original,
+        created_minutes=5,
+        decided=True,
+        air_temp="33.0",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 29.0
+
+
+async def test_a_correction_never_decided_hides_nothing(register_db):
     s = register_db
     original = await keep(
         s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
@@ -761,6 +846,36 @@ async def test_a_reopened_correction_leaves_the_approved_version_public(register
     seen = await shown(s)
     assert seen is not None
     assert seen.temperature_c == 29.0
+
+
+async def test_the_import_mark_does_not_count_on_a_correction(register_db):
+    s = register_db
+    original = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    await keep(
+        s,
+        HOUR,
+        state="draft",
+        supersedes=original,
+        created_minutes=5,
+        air_temp="33.0",
+        notes=IMPORTED,
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (29.0, "accepted")
+
+
+async def test_an_hour_older_than_seven_days_is_no_current_reading(register_db):
+    s = register_db
+    now = datetime(2026, 11, 20, 12, tzinfo=UTC)
+    await keep(s, now - timedelta(days=8), state="accepted", air_temp="29.0")
+    assert await public.latest(s, now) is None
+    await keep(s, now - timedelta(days=6), state="accepted", air_temp="30.0")
+    seen = await public.latest(s, now)
+    assert seen is not None
+    assert seen.temperature_c == 30.0
 
 
 async def test_day_extremes_leave_out_a_keyed_draft_and_keep_imported_hours(

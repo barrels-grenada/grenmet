@@ -385,8 +385,9 @@ def decode(row: dict[str, Any]) -> PublicObservation:
 # approved version stays public until its correction is accepted; a keyed draft,
 # a reopened hour (no longer accepted) and a legacy superseded row that remembers
 # no earlier state are not shown. And no later version of the same hour (by
-# ``created_at``, then ``id``) is public itself, so a correction takes the hour
-# over once it is accepted. A query names the row ``o``, binds ``:station`` and
+# ``created_at``, then ``id``) is public itself or has been decided and reopened
+# (``_HIDES``), so a correction takes the hour over once it is accepted and the old
+# value does not come back when that correction is reopened. A query names the row ``o``, binds ``:station`` and
 # ``:import_mark`` (``IMPORT_NOTE_PREFIX``), and writes ``%PUBLIC_ROW%`` for the test
 # and ``%PUBLIC_STATE%`` for the state to show (see ``public_query``).
 _OWN_STATE = """CASE WHEN {a}.state = 'superseded'
@@ -396,15 +397,30 @@ _OWN_NOTES = """COALESCE(
                CASE WHEN jsonb_typeof({a}.body -> 'workbook') = 'object'
                     THEN {a}.body -> 'workbook' -> 'notes'
                     ELSE {a}.body -> 'notes' END #>> '{}', '')"""
+# The import mark counts only on a row nobody has corrected into existence: a
+# correction (``supersedes_id``) is a person's work, whatever its notes say.
 _SHOWN = """(({own} IN ('accepted', 'historical'))
           OR ({own} IN ('draft', 'qc_pending')
+              AND {a}.supersedes_id IS NULL
               AND starts_with({notes}, :import_mark)))"""
+# A later version also hides the older ones when it was decided once and is open
+# again: ``qc_at`` is written by accept, reject and reopen only, never by a save,
+# so a draft or qc_pending row that has it was approved or refused before. A value
+# that was officially replaced does not come back while its replacement is reopened.
+_HIDES = """({shown}
+          OR ({own} IN ('draft', 'qc_pending') AND {a}.qc_at IS NOT NULL))"""
 
 
 def _shown(alias: str) -> str:
     return (_SHOWN.replace("{own}", _OWN_STATE).replace("{notes}", _OWN_NOTES)).replace(
         "{a}", alias
     )
+
+
+def _hides(alias: str) -> str:
+    return (
+        _HIDES.replace("{shown}", _shown(alias)).replace("{own}", _OWN_STATE)
+    ).replace("{a}", alias)
 
 
 PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
@@ -414,9 +430,9 @@ _NO_LATER_VERSION = """(%SHOWN_O%
         WHERE n.station_id = o.station_id AND n.kind = o.kind
           AND n.observed_at = o.observed_at
           AND (n.created_at, n.id) > (o.created_at, o.id)
-          AND %SHOWN_N%))"""
+          AND %HIDES_N%))"""
 PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
-    "%SHOWN_N%", _shown("n")
+    "%HIDES_N%", _hides("n")
 )
 
 
@@ -425,6 +441,11 @@ def public_query(sql: str) -> TextClause:
     return text(
         sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
     )
+
+
+# An hour older than this is no current condition. The bound also keeps the query
+# from walking the archive; the page has its notice for "no reading".
+LATEST_LOOKBACK = timedelta(days=7)
 
 
 # /public/current never shows archive data: historical rows are left out of
@@ -437,7 +458,7 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
                    %PUBLIC_STATE% AS state, o.body
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
-              AND o.observed_at <= :latest
+              AND o.observed_at <= :latest AND o.observed_at > :oldest
               AND %PUBLIC_ROW%
               AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
@@ -449,6 +470,7 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
             "station": MBIA_STATION,
             "import_mark": IMPORT_NOTE_PREFIX,
             "latest": now.astimezone(UTC) + timedelta(minutes=15),
+            "oldest": now.astimezone(UTC) - LATEST_LOOKBACK,
         },
     )
     row = result.mappings().first()

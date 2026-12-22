@@ -25,6 +25,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    cl1_import,
     climate_cache,
     climate_public,
     crosscheck,
@@ -106,8 +107,8 @@ from .schemas import (
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
 
-# Saved readings show on the public weather site at once (``public.py``), so only
-# register staff may record or read them. QC and senders already work the
+# A saved reading shows on the public weather site once accepted, and an imported
+# one at once (``public.py``), so only register staff may record or read them. QC and senders already work the
 # register, and their roles predate ``eregister.observe``, so they keep access.
 # Far inside PostgreSQL's int64 OFFSET range; larger values reached the database and 500ed.
 MAX_OFFSET = 10_000_000
@@ -358,6 +359,8 @@ async def create_register_observation(
 ) -> RegisterObservationRead:
     _require_register_access(user)
     response.headers["Cache-Control"] = "no-store"
+    # The import mark is the importer's: a person's save is never taken for its row.
+    body.body = cl1_import.without_import_mark(body.body)
     row, created = await entries.create(
         register=session, app_session=app_session, data=body, user=user
     )
@@ -409,6 +412,7 @@ async def correct_register_observation(
         current_user=user, permission_key="eregister.observations.correct"
     )
     response.headers["Cache-Control"] = "no-store"
+    body.body = cl1_import.without_import_mark(body.body)
     # Before the register changes: a file already on its way to WIS2 finishes first,
     # and the publisher leaves the hour alone until the replaced file is held (#2597).
     await sends.lock_hour_of(app_session, session, observation_id)
@@ -1443,10 +1447,12 @@ async def put_station_sending(
     response_model=PublicCurrentConditions,
     summary="Latest public observation at MBIA",
     description=(
-        "Anonymous. The newest accepted SYNOP for station 78958, decoded into "
-        "public units. A saved hour that is not accepted is left out, and so is "
-        "a correction until it is accepted: the approved version stays. An hour "
-        "made by the hourly-sheet import is shown as provisional until accepted. "
+        "Anonymous. The newest accepted SYNOP for station 78958 from the last 7 "
+        "days, decoded into public units. A saved hour that is not accepted is "
+        "left out, and so is a correction until it is accepted: the approved "
+        "version stays. A reopened hour is left out until accepted again. An "
+        "hour made by the hourly-sheet import is shown as provisional until "
+        "accepted. `observation` is null when there is none. "
         "Returns 503 when the register is unavailable."
     ),
     responses={503: {"description": "Register unavailable"}},

@@ -88,14 +88,12 @@ put them in a file, a chat or a shell history line.
 Why `ops.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
 does not exempt the host. The production Worker `ops-web` exists since 22 December
-2026 but has no public address yet. On `dev` the allowlist in
-`scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
-do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
-`deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
-`AUTH_ALLOWED_RETURN_HOSTS` with hr and ops) are in `v1.28.0`. So the rule must be applied
-**from a release tag that contains the allowlist**: applying from `main` before the release is
-a no-op and the drift check passes falsely; applying from `dev` makes the daily
-`cloudflare-drift.yml` (it runs on `main`) fail until the release lands.
+2026 but has no public address yet. `dev`, `main` and
+the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
+`scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
+The go-live release is the first release after `v1.28.1` at the earliest: it must
+contain their production deploy jobs. The rule is applied from that release's tag
+(step 6).
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
@@ -132,11 +130,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
      `production`; confirm the API container has them (`render-env.py` writes them).
-   - Release contents (run by the author on 21 Dec): `git show v1.28.0:` has
-     `scripts/production/cloudflare-hosts.json` **without** `hr` and `ops`, has **no**
-     `.github/workflows/deploy-hr-workers.yml` or `deploy-ops-workers.yml`, and **has**
-     `HR_APP_URL`, `OPS_APP_URL` and both hosts in `AUTH_ALLOWED_RETURN_HOSTS` in
-     `infra/docker/docker-compose.deploy.yml`. A new release is therefore required.
+   - Release contents (checked 22 Dec): `v1.28.1` has `hr` and `ops` in
+     `scripts/production/cloudflare-hosts.json`, `deploy-hr-workers.yml`,
+     `deploy-ops-workers.yml`, and `HR_APP_URL`, `OPS_APP_URL` and both hosts in
+     `AUTH_ALLOWED_RETURN_HOSTS` in `infra/docker/docker-compose.deploy.yml`.
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
@@ -150,7 +147,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut the next tag after the change that lets one approval release everything, approve
+3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
+   production deploy jobs), approve
    `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
    all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
    `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in
@@ -207,8 +205,7 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
-planned v1.28.1): HR now forwards the visitor address as ops does, but only when
+Go-live blocker (N1), fixed in code by #4583 (released in `v1.28.1`): HR now forwards the visitor address as ops does, but only when
 `TRUSTED_WEB_SECRET` is set, so it must be a production Worker secret on `hr-web` in step 4
 (details in `docs/operations/hr-on-workers.md`).
 
@@ -229,7 +226,8 @@ stay signed in after a rollback.
 - `/` answers 307 to `/signin?returnTo=%2F` with the nonce CSP header.
 - `/signin?sign_in=expired` answers 200. In that one response, the nonce in the
   `content-security-policy-report-only` header matches every script and preload tag
-  (18 of 18), and none lacks it.
+  (18 of 18), and none lacks it. That build predates enforcement: without error
+  reporting, `ops` now sends only the enforcing `content-security-policy` header.
 - A `/_next/static` chunk carries the baseline headers (HSTS, nosniff, frame and
   referrer) from `public/_headers`.
 

@@ -53,15 +53,17 @@ WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
 def _public(taf: Taf) -> TafPublic:
+    text = service_taf.text_of(taf)
     return TafPublic.model_validate(
         {
             **{
                 name: getattr(taf, name)
                 for name in TafPublic.model_fields
-                if name not in {"text", "forecast"}
+                if name not in {"text", "forecast", "findings"}
             },
             "forecast": taf.forecast or None,
-            "text": service_taf.text_of(taf),
+            "text": text,
+            "findings": service_taf.findings_of(taf, text),
         }
     )
 

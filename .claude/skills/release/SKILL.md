@@ -11,11 +11,11 @@ that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
 opens and merges the staging PR at the hourly weekday cuts, 08:17 to 17:17 Grenada,
 with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows the owner's one daily
-approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback is on. Monitor each staging
+approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback runs only while `AUTO_ROLLBACK_ENABLED` is `true`. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's
 explicit authorization each time. Never bypass protection, hooks, or failing checks.
 
-**Automation:** on (`PROMOTE_STAGING_ENABLED=true`; check with
+**Automation:** runs while `PROMOTE_STAGING_ENABLED` is `true` (read it with
 `gh variable get PROMOTE_STAGING_ENABLED`). While it is on, do NOT open, edit or
 merge the staging PR by hand; do not arm auto-merge. The remaining review is
 reading the staging smoke comment (or the `staging-smoke` issue) and the

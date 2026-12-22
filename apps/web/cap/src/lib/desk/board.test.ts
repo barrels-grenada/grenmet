@@ -107,6 +107,48 @@ describe("Cancel messages on the board", () => {
   });
 });
 
+describe("alerts awaiting review that are older than the lists", () => {
+  const ended = deskAlert({
+    expired_at: "2026-10-01T00:00:00Z",
+    id: "id-old",
+    identifier: "gms-old",
+    lifecycle_state: "CANCELLED",
+    review_pending: true,
+  });
+  const cancel = { ...cancelOf("gms-old"), review_pending: true };
+
+  it("have a card outside the cap, once each", () => {
+    const newest = Array.from({ length: ENDED_LIMIT }, (_, n) =>
+      deskAlert({
+        expired_at: "2026-12-20T00:00:00Z",
+        id: `id-${n}`,
+        identifier: `gms-${n}`,
+        lifecycle_state: "EXPIRED",
+      })
+    );
+    for (const published of [[], [cancel]]) {
+      const section = boardSections(
+        [[[]], [[]], [[]], [published], [newest, []]],
+        NOW,
+        undefined,
+        [cancel, ended]
+      )[4];
+      expect(section?.alerts.map((a) => a.id)).toEqual([
+        ...newest.map((a) => a.id),
+        "id-cancel",
+        "id-old",
+      ]);
+      expect(section?.marks?.["id-cancel"]).toEqual({ awaitingReview: true });
+    }
+  });
+
+  it("leave the other stages alone", () => {
+    const draft = deskAlert({ id: "id-draft", review_pending: true });
+    const sections = boardSections([], NOW, undefined, [draft]);
+    expect(sections.flatMap((s) => s.alerts)).toEqual([]);
+  });
+});
+
 describe("an older API that ignores exclude_cancel", () => {
   it("never lets a full page of Cancel messages read as none in force", () => {
     const data = [cancelOf("a", "id-a"), cancelOf("b", "id-b")];

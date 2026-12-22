@@ -406,7 +406,7 @@ def _wis2_hour_key(station_id: str, observed_at: datetime) -> Any:
 async def lock_wis2_hour(
     session: AsyncSession, station_id: str, observed_at: datetime
 ) -> None:
-    """One at a time for a station-hour: queue, correct, reopen, hold or deliver.
+    """One at a time for an hour: queue, correct, reopen, hold, release, deliver.
 
     An original and its correction write one filename, so they must not interleave:
     without this an original paused after claiming the gate could commit its send row

@@ -59,9 +59,9 @@ STATE_UNREAD = (
     "Could not read the observation state",
     "eRegister sends deferred: the observation state is unreadable",
 )
-# A run starts no file after this long. One file takes about 80 s at worst (storage
-# timeouts and retries), so the run ends before the worker's 300 s job limit. That
-# limit would free the hour's lock while the transfer thread is still sending.
+# A run starts no file after this long. A silent storage endpoint ends one file in
+# about 80 s (timeouts and retries), so the run ends before the worker's 300 s job
+# limit, which would free the hour's lock while the transfer thread is still sending.
 RUN_SECONDS = 120
 OBSERVATION_MISSING = "Not sent: the register does not have this observation"
 # What ``_observation_state`` answers for it; not a register state.

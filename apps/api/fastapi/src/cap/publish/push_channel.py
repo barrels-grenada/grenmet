@@ -86,10 +86,10 @@ async def publish_push(
         else:
             failures.append({"subscription_id": sub_id, "error": outcome.error or ""})
 
-        # The outcome and who has the warning are committed together, so a run that
-        # is stopped later never sends to this browser again.
         job.result = {"delivered": delivered.copy()}
         session.add(job)
+        # commit: the outcome and who has the warning are saved together, so a run that
+        # is stopped later never sends to this browser again.
         await session.commit()
     if failures:
         raise PublishError(

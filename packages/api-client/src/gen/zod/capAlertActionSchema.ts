@@ -19,6 +19,6 @@ export const capAlertActionSchema = z.object({
    * The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared.
    */
   expected_content_version: z
-    .union([z.string(), z.null().nullable()])
+    .union([z.string().max(64), z.null().nullable()])
     .optional(),
 });

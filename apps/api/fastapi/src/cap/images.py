@@ -70,6 +70,7 @@ def render_social_image(
 Ring = list[list[float]]
 Bounds = tuple[float, float, float, float]  # min_lon, min_lat, max_lon, max_lat
 Color = tuple[int, int, int]
+Points = list[tuple[float, float]]
 
 MAP_CREDIT = "Boundaries: geoBoundaries, © OpenStreetMap contributors (ODbL)"
 BASEMAP = Path(__file__).parent / "basemap" / "grenada_parishes.geojson"
@@ -123,15 +124,24 @@ def render_area_map(
     area_desc: str,
     severity: str = "Unknown",
     circles: Sequence[dict[str, float]] = (),
+    surfaces: Sequence[list[Ring]] = (),
 ) -> bytes | None:
     """The warning area drawn over a map of Grenada, Carriacou and Petite Martinique.
 
-    Falls back to the outline alone when there is no shape to place on the map or
+    ``surfaces`` are GeoJSON polygons: an outer ring, then any holes, which are
+    left unshaded. Falls back to the outline alone when there is no shape to place on the map or
     drawing the map fails, so a fault here never stops the image. Returns None
     when there is no geometry at all.
     """
+    outlines = [*polygons, *(ring for surface in surfaces for ring in surface)]
     try:
-        shapes = _usable_shapes(polygons, circles)
+        round_rings = _circle_rings(circles)
+        outlines += round_rings
+        shapes: list[list[Points]] = []
+        for rings in [*([ring] for ring in [*polygons, *round_rings]), *surfaces]:
+            usable = [_points(ring) for ring in rings]
+            if usable and _encloses(usable[0]):
+                shapes.append([usable[0], *filter(_encloses, usable[1:])])
         if shapes:
             png = _render_on_map(
                 shapes=shapes,
@@ -147,23 +157,25 @@ def render_area_map(
             extra={"error_type": type(exc).__name__},
         )
     return _render_outline(
-        polygons=polygons, identifier=identifier, area_desc=area_desc
+        polygons=outlines, identifier=identifier, area_desc=area_desc
     )
 
 
-def _usable_shapes(
-    polygons: list[Ring], circles: Sequence[dict[str, float]]
-) -> list[list[tuple[float, float]]]:
-    """Rings that enclose an area: the polygons, then each circle as a ring."""
-    shapes: list[list[tuple[float, float]]] = []
-    for ring in polygons:
-        points = [
-            (p[0], p[1])
-            for p in ring
-            if len(p) >= 2 and math.isfinite(p[0]) and math.isfinite(p[1])
-        ]
-        if len(set(points)) >= 3 and Polygon(points).convex_hull.area > _MIN_AREA_DEG2:
-            shapes.append(points)
+def _points(ring: Ring) -> Points:
+    return [
+        (p[0], p[1])
+        for p in ring
+        if len(p) >= 2 and math.isfinite(p[0]) and math.isfinite(p[1])
+    ]
+
+
+def _encloses(points: Points) -> bool:
+    return len(set(points)) >= 3 and Polygon(points).convex_hull.area > _MIN_AREA_DEG2
+
+
+def _circle_rings(circles: Sequence[dict[str, float]]) -> list[Ring]:
+    """Each circle with a centre and a radius as a ring of 90 points."""
+    rings: list[Ring] = []
     for circle in circles:
         lon, lat = circle.get("lon", math.nan), circle.get("lat", math.nan)
         radius = circle.get("radius", 0.0)
@@ -171,16 +183,16 @@ def _usable_shapes(
             continue
         d_lat = radius / _KM_PER_DEGREE
         d_lon = d_lat / max(math.cos(math.radians(lat)), 0.01)
-        shapes.append(
+        rings.append(
             [
-                (
+                [
                     lon + d_lon * math.cos(math.tau * step / 90),
                     lat + d_lat * math.sin(math.tau * step / 90),
-                )
+                ]
                 for step in range(90)
             ]
         )
-    return shapes
+    return rings
 
 
 @lru_cache(maxsize=1)
@@ -205,7 +217,7 @@ def _bounds(points: list[tuple[float, float]]) -> Bounds:
     return min(lons), min(lats), max(lons), max(lats)
 
 
-def _view(shapes: list[list[tuple[float, float]]]) -> Bounds | None:
+def _view(outers: list[Points]) -> Bounds | None:
     """All three islands, widened to take in shapes nearby; None if all are far off."""
     west, south, east, north = _bounds(
         [p for _, rings in _basemap() for ring in rings for p in ring]
@@ -217,8 +229,8 @@ def _view(shapes: list[list[tuple[float, float]]]) -> Bounds | None:
         north + _REACH_DEG,
     )
     seen = False
-    for shape in shapes:
-        s_west, s_south, s_east, s_north = _bounds(shape)
+    for outer in outers:
+        s_west, s_south, s_east, s_north = _bounds(outer)
         if (
             s_east < limit[0]
             or s_west > limit[2]
@@ -243,12 +255,12 @@ def _view(shapes: list[list[tuple[float, float]]]) -> Bounds | None:
 
 def _render_on_map(
     *,
-    shapes: list[list[tuple[float, float]]],
+    shapes: list[list[Points]],
     identifier: str,
     area_desc: str,
     severity: str,
 ) -> bytes | None:
-    view = _view(shapes)
+    view = _view([shape[0] for shape in shapes])
     if view is None:
         return None
     west, south, east, north = view
@@ -275,17 +287,22 @@ def _render_on_map(
 
     # One mask for every shape, so overlapping areas are not shaded twice.
     mask = Image.new("L", size, 0)
-    mask_draw = ImageDraw.Draw(mask)
-    for shape in shapes:
-        mask_draw.polygon(big(shape), fill=_FILL_ALPHA)
+    for outer, *holes in shapes:
+        # Holes are cut from their own polygon only, not from another one over them.
+        own = Image.new("L", size, 0)
+        own_draw = ImageDraw.Draw(own)
+        own_draw.polygon(big(outer), fill=_FILL_ALPHA)
+        for hole in holes:
+            own_draw.polygon(big(hole), fill=0)
+        mask = ImageChops.lighter(mask, own)
     img = Image.composite(Image.new("RGB", size, color), img, mask)
     draw = ImageDraw.Draw(img)
 
     for ring in land:
         draw.line([*ring, ring[0]], fill=_BORDER, width=2 * _SCALE, joint="curve")
     _draw_coast(img, land)
-    for shape in shapes:
-        ring = big(shape)
+    for points in (ring for shape in shapes for ring in shape):
+        ring = big(points)
         closed = [*ring, ring[0], ring[1]]
         draw.line(closed, fill=_WHITE, width=8 * _SCALE, joint="curve")
         draw.line(closed, fill=color, width=4 * _SCALE, joint="curve")

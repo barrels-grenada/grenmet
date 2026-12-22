@@ -7,13 +7,13 @@ import time
 from collections.abc import Sequence
 
 import pytest
-from PIL import Image
-from shapely.geometry import Point, Polygon, shape
+from PIL import Image, ImageChops
+from shapely.geometry import Point, shape
 
 from src.cap import images
 from src.cap.images import render_area_map, render_social_image
 from src.cap.models import CapArea
-from src.cap.publish.publishers import area_rings
+from src.cap.publish.publishers import area_rings, area_surfaces
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _IDENTIFIER = "EXERCISE-GRD-2026-001"
@@ -46,6 +46,7 @@ def _draw(
     polygons: list[list[list[float]]],
     severity: str = "Severe",
     circles: Sequence[dict[str, float]] = (),
+    surfaces: Sequence[list[list[list[float]]]] = (),
 ) -> bytes | None:
     return render_area_map(
         polygons=polygons,
@@ -53,6 +54,7 @@ def _draw(
         area_desc=_AREA_DESC,
         severity=severity,
         circles=circles,
+        surfaces=surfaces,
     )
 
 
@@ -161,14 +163,40 @@ def test_town_dots_sit_in_their_parish(town: str, parish: str) -> None:
     assert shape(_PARISHES[parish]).distance(Point(lon, lat)) < 0.0065
 
 
-def test_area_rings_reads_polygons_multipolygons_and_geometry() -> None:
+def test_area_outlines_are_read_from_every_geometry_field() -> None:
     ring = _box(-61.7, 12.0, -61.6, 12.1)
+    hole = _box(-61.67, 12.03, -61.63, 12.07)
     area = CapArea(
         area_desc="EXERCISE",
         polygons=[ring],
         multipolygons=[[ring, ring]],
-        geometry={"type": "MultiPolygon", "coordinates": [[ring]]},
+        geometry={"type": "MultiPolygon", "coordinates": [[ring, hole]]},
     )
-    rings = area_rings(area)
-    assert len(rings) == 4
-    assert all(Polygon(r).area > 0 for r in rings)
+    assert area_rings(area) == [ring, ring, ring]
+    assert area_surfaces(area) == [[ring, hole]]
+    area.geometry = {"type": "Polygon", "coordinates": [ring, hole]}
+    assert area_surfaces(area) == [[ring, hole]]
+
+
+def test_hole_in_a_geojson_area_is_left_unshaded() -> None:
+    outer = _box(-61.70, 12.26, -61.46, 12.42)  # open sea
+    hole = _box(-61.62, 12.30, -61.54, 12.38)
+    solid = _open(_draw([], surfaces=[[outer]]))
+    holed = _open(_draw([], surfaces=[[outer, hole]]))
+    changed = ImageChops.difference(solid, holed).getbbox()
+    assert changed is not None
+    left, top, right, bottom = changed
+    centre = ((left + right) // 2, (top + bottom) // 2)
+    assert solid.getpixel(centre) != images._SEA
+    assert holed.getpixel(centre) == images._SEA
+
+
+def test_fallback_outline_includes_circles(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken() -> None:
+        raise OSError("base map unreadable")
+
+    monkeypatch.setattr(images, "_basemap", broken)
+    circle = {"lat": 12.05, "lon": -61.75, "radius": 8.0}
+    png = _draw([], circles=[circle])
+    assert png == _outline(images._circle_rings([circle]))
+    assert not _is_map(png)

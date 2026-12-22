@@ -368,15 +368,20 @@ async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[Ca
 
 
 def area_rings(area: CapArea) -> list[list[list[float]]]:
-    """Every outline an area carries: polygons, multipolygons and GeoJSON geometry."""
+    """The CAP outlines of an area: its polygons and multipolygons."""
     rings = list(area.polygons)
     rings += [ring for multipolygon in area.multipolygons for ring in multipolygon]
+    return rings
+
+
+def area_surfaces(area: CapArea) -> list[list[list[list[float]]]]:
+    """The GeoJSON polygons of an area, each an outer ring and then its holes."""
     geometry: dict[str, Any] = area.geometry or {}
     if geometry.get("type") == "Polygon":
-        rings += geometry.get("coordinates", [])[:1]
-    elif geometry.get("type") == "MultiPolygon":
-        rings += [part[0] for part in geometry.get("coordinates", []) if part]
-    return rings
+        return [geometry.get("coordinates", [])]
+    if geometry.get("type") == "MultiPolygon":
+        return list(geometry.get("coordinates", []))
+    return []
 
 
 async def publish_pdf(
@@ -488,6 +493,7 @@ async def publish_static_map(
         area_desc=area_desc,
         severity=info.value if info else "Unknown",
         circles=[circle for area in areas for circle in area.circles],
+        surfaces=[surface for area in areas for surface in area_surfaces(area)],
     )
     if png is None:
         return {"skipped": True, "reason": "no polygon geometry", "kind": job.kind}

@@ -270,7 +270,13 @@ def test_a_high_non_cumulonimbus_layer_may_be_typed() -> None:
 
 def test_trend_and_remark_cloud_is_not_main_body_cloud() -> None:
     clear = "07015KT 9999 NSC 28/21 Q1013"
-    for tail in ("TEMPO 4000 SHRA BKN010", "BECMG FEW020", "RMK CB OVR BKN040"):
+    for tail in (
+        "TEMPO 4000 SHRA BKN010",
+        "BECMG FEW020",
+        "RMK CB OVR BKN040",
+        "RMKS BKN040",
+        "REMARKS: BKN040",
+    ):
         assert "metar_cloud_extra" not in codes(f"{clear} {tail}", total_cloud="0")
 
 

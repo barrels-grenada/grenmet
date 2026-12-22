@@ -20,6 +20,7 @@ LIMIT_C = "the limit is -10 to 50 °C."
 LIMIT_KT = "the limit is 250 kt."
 LIKE_A_WIND = "Type it like 09015KT or 09015G25KT."
 LIKE_A_TEMPERATURE = "Type it like 28/21."
+ANOTHER_GROUP = "If it is another group, check how it is typed."
 
 # The change to a good report, the field, and the sentence that is shown next to it.
 IMPOSSIBLE = [
@@ -178,6 +179,9 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
                 ("28/213", "dew point (28/213) 213.0 °C"),
                 ("-15/21", "temperature (-15/21) -15.0 °C"),
                 ("///60", "dew point (///60) 60.0 °C"),
+                ("280 / 21", "temperature (280/21) 280.0 °C"),
+                ("280/ 21", "temperature (280/21) 280.0 °C"),
+                ("28/ 213", "dew point (28/213) 213.0 °C"),
             )
         ),
     ],
@@ -210,6 +214,9 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "1/2",
         "28/",
         "28///",
+        "28 / 21",
+        "15K",
+        "10KM",
         "///21",
         "/////",
         "9" * 390,
@@ -229,6 +236,11 @@ def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
         "METAR TGPY 191200Z 09015KT 1/2SM P6SM M1/4SM 1 1/2SM WS020/09045KT 28/21 A2992",
         "METAR K2G4 191200Z AUTO 09015KT 10SM CLR 28/21 A3004",
         "METAR TGPY 191200Z 09015KT 9999 ///015 //////CB 28/21 Q1013 RMK T0280/021 090300KT.",
+        *(
+            f"METAR TGPY 191200Z 09015KT 9999 FEW018 28/21 Q1013 {word} T0280/0210 090300KT"
+            for word in ("RMKS", "RMK:", "REMARKS", "REMARKS:", "TEMPO", "NOSIG=")
+        ),
+        "METAR TGPY 191200Z 09015KT 9999 R10 RWY10L R10LL/1200 R88////// 28/21 Q1013",
     ],
 )
 def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
@@ -251,6 +263,14 @@ def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
         "09015KT9999",
         "090300KT.",
         "09030000KT",
+        "090300KMH",
+        "090300KNT",
+        "090300KNOTS",
+        "090300K",
+        "300KNOTS",
+        "R09300KT",
+        "R090300KMH",
+        "020/09045KT",
         "9" * 390 + "KT",
     ],
 )
@@ -260,7 +280,8 @@ def test_a_wind_that_cannot_be_read_is_refused(group: str) -> None:
     assert errors(group) == [
         (
             "invalid_format",
-            f"METAR group {shown} cannot be read as a wind. {LIKE_A_WIND}",
+            f"METAR group {shown} cannot be read as a wind. {LIKE_A_WIND} "
+            f"{ANOTHER_GROUP}",
         )
     ]
 
@@ -269,6 +290,13 @@ def test_a_wind_that_cannot_be_read_is_refused(group: str) -> None:
     "group",
     [
         "28/21Q1013",
+        "28210/",
+        "2" * 380 + "/",
+        "280-21",
+        "28-21",
+        "RVR10/1200",
+        "R1/1200",
+        "SCT018/020",
         "60//",
         "28//",
         "28/21.",
@@ -288,7 +316,7 @@ def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
         (
             "invalid_format",
             f"METAR group {shown} cannot be read as a temperature and dew point. "
-            f"{LIKE_A_TEMPERATURE}",
+            f"{LIKE_A_TEMPERATURE} {ANOTHER_GROUP}",
         )
     ]
 

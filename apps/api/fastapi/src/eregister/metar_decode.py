@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, TREND_WORDS
+from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_body
 from .value_limits import WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
@@ -84,12 +84,8 @@ def _possible_knots(typed: str | None) -> int | None:
 
 def decode(metar_text: str) -> DecodedMetar:
     """Read wind, visibility and ceiling from the main body of a METAR or SPECI."""
-    tokens = [t for t in re.split(r"[\s=]+", metar_text.strip().upper()) if t]
-    end = next(
-        (i for i, t in enumerate(tokens) if t in TREND_WORDS or t == "RMK"),
-        len(tokens),
-    )
-    body = tokens[:end]
+    typed = re.split(r"[\s=]+", metar_text.strip().upper())
+    body = main_body([token for token in typed if token])
     direction: int | None = None
     variable = False
     speed: int | None = None

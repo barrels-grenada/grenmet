@@ -60,7 +60,8 @@ VISIBILITY_70KM = 88  # the last 5 km step; 89 is over 70 km
 AMOUNT_WORDS = (("FEW", 1, 2), ("SCT", 3, 4), ("BKN", 5, 7), ("OVC", 8, 8))
 CLOUD_OVER_21KM = 89
 HUNDREDS_TO_THOUSAND_STEP = 100  # above 10 000 ft bases are in 1000 ft steps
-TREND_WORDS = frozenset({"TEMPO", "BECMG", "NOSIG", "RMK"})
+TREND_WORDS = frozenset({"TEMPO", "BECMG", "NOSIG"})
+REMARK_WORDS = ("RMK", "REMARK")  # also as RMKS, RMK: or REMARKS
 
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
 _VISIBILITY = re.compile(r"^\d{4}$")
@@ -79,16 +80,24 @@ _ANY_TEMPERATURE = re.compile(
     r"^(?:([M-]?\d{1,4})/([M-]?\d{1,4}|//)?|///([M-]?\d{1,2}))$"
 )
 _SPACE_BEFORE_UNIT = re.compile(r"(?<=\d) (?=(?:KTS?|MPS)\b)")
-# What only a wind has: a unit with a number, a gust between digits, VRB with a number.
-_LIKE_WIND = re.compile(r"\d(?:KT|MPS)|\d.*(?:KTS?|MPS)\W*$|\d\dGP?\d\d|^VRB\d")
-# What only a temperature and dew point has: a number beside a slash.
+_SPACE_AT_SLASH = re.compile(r"(?<=\d)(?: / |/ )(?=[M-]?\d{1,3}(?: |$))")
+# What only a wind has: a unit with a number, also a misspelt one (KNT, KMH; KM is a
+# distance), a gust between digits, VRB with a number.
+_LIKE_WIND = re.compile(
+    r"\d(?:KT|MPS)|\d.*(?:KTS?|MPS)\W*$|\d{3}K(?!M$)|\d\dGP?\d\d|^VRB\d"
+)
+# What only a temperature and dew point has: a number beside a slash, or two with a
+# hyphen between them.
 _LIKE_TEMPERATURE = re.compile(
-    r"\d/[M-]?\d|^[M-]?\d[^/]*/.*\d|^[M-]?\d{1,3}/|^/[M-]?\d"
+    r"\d/[M-]?\d|^[M-]?\d[^/]*/.*\d|^[M-]?\d+/|^/[M-]?\d|^[M-]?\d{1,4}-\d{1,4}$"
 )
 # The other groups of a report with the same marks: runway, wind shear, visibility.
-_OTHER_GROUP = re.compile(r"^(?:R(?:WY)?\d\d|WS\d{3}/|[PM]?\d{1,2}/\d{1,2}SM$)")
+_OTHER_GROUP = re.compile(
+    r"^(?:R(?:WY)?\d\d[LCR]{0,2}(?:/|$)|WS\d{3}/|[PM]?\d{1,2}/\d{1,2}SM$)"
+)
 _WIND_FORM = "Type it like 09015KT or 09015G25KT."
 _TEMPERATURE_FORM = "Type it like 28/21."
+_ANOTHER_GROUP = "If it is another group, check how it is typed."
 SHOWN_GROUP = 20
 
 
@@ -428,14 +437,14 @@ def _whole_degrees(token: str) -> int:
 def _typed_tokens(workbook: SynopWorkbook) -> list[str]:
     """The groups of the typed METAR before any trend or remark."""
     typed = (workbook.metar_text or "").strip().upper()
-    return _main_body([t for t in re.split(r"[\s=]+", typed) if t])
+    return main_body([t for t in re.split(r"[\s=]+", typed) if t])
 
 
 def _unreadable(token: str, element: str, form: str) -> tuple[str, str]:
     shown = token if len(token) <= SHOWN_GROUP else f"{token[:SHOWN_GROUP]}…"
     return (
         "invalid_format",
-        f"METAR group {shown} cannot be read as a {element}. {form}",
+        f"METAR group {shown} cannot be read as a {element}. {form} {_ANOTHER_GROUP}",
     )
 
 
@@ -482,9 +491,10 @@ def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
     one is checked too. A group that is not in the standard form is read for its number
     and named in the sentence; with a possible number it stays a warning. A group that
     looks like a wind or a temperature and cannot be read is refused, because its number
-    cannot be checked.
+    cannot be checked. Any other group is left alone.
     """
     typed_text = _SPACE_BEFORE_UNIT.sub("", " ".join(_typed_tokens(workbook)))
+    typed_text = _SPACE_AT_SLASH.sub("/", typed_text)
     found = [p for token in typed_text.split() for p in _group_problems(token)]
     return [
         SynopValidationIssue(field=FIELD, code=code, message=message)
@@ -708,10 +718,14 @@ def _pressure_issues(want: Expected, tokens: list[str]) -> list[SynopValidationI
     return []
 
 
-def _main_body(tokens: list[str]) -> list[str]:
+def main_body(tokens: list[str]) -> list[str]:
     """The tokens before any trend or remark, whose cloud groups are not the main body."""
-    end = next((i for i, t in enumerate(tokens) if t in TREND_WORDS), len(tokens))
-    return tokens[:end]
+    ends = (
+        i
+        for i, token in enumerate(tokens)
+        if token in TREND_WORDS or token.startswith(REMARK_WORDS)
+    )
+    return tokens[: next(ends, len(tokens))]
 
 
 def compare(

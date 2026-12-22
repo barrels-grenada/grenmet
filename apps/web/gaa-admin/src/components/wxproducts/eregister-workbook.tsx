@@ -32,7 +32,8 @@ interface Station {
 
 type ValidationIssue = SynopValidationIssue;
 type Status = "idle" | "checking" | "valid" | "invalid" | "error";
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+/** "unchanged": the hour is already approved with these values; nothing was saved. */
+type SaveStatus = "idle" | "saving" | "saved" | "unchanged" | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
 export interface ApprovalController {
@@ -638,6 +639,12 @@ export function ERegisterWorkbook({
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
               Draft saved. Approve it to send it to WIS2 and email.
+            </p>
+          )}
+          {saveStatus === "unchanged" && approval?.status !== "approved" && (
+            <p className="text-muted-foreground text-xs" role="status">
+              This hour is already approved with these values. Nothing was
+              changed.
             </p>
           )}
           {saveStatus === "error" && (

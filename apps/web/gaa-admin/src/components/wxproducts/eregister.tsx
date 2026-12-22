@@ -211,7 +211,7 @@ export function ERegister() {
     "idle" | "checking" | "valid" | "invalid" | "error"
   >("idle");
   const [saveState, setSaveState] = useState<
-    "idle" | "saving" | "saved" | "error"
+    "idle" | "saving" | "saved" | "unchanged" | "error"
   >("idle");
   const [approvalStatus, setApprovalStatus] =
     useState<ApprovalController["status"]>("idle");
@@ -444,7 +444,7 @@ export function ERegister() {
       if (settled.kind === "approved") {
         if (sameValues) {
           await announceApproved(settled.id);
-          setSaveState("saved");
+          setSaveState("unchanged");
           return { kind: "approved", id: settled.id };
         }
         setApprovalStatus("approved");
@@ -454,7 +454,7 @@ export function ERegister() {
     }
     const approvedId = approvedAsKeyed();
     if (approvedId) {
-      setSaveState("saved");
+      setSaveState("unchanged");
       return { kind: "approved", id: approvedId };
     }
     setSaveState("saving");
@@ -497,6 +497,15 @@ export function ERegister() {
     if (!holder) {
       setSaveState("error");
       return null;
+    }
+    // The list may still be loading, or the hour is older than its 24 rows.
+    if (
+      holder.state === "accepted" &&
+      holdsValues(holder.body, structuredValues, stationSettings)
+    ) {
+      markApproved(holder, JSON.stringify(structuredValues));
+      setSaveState("unchanged");
+      return { kind: "approved", id: holder.id };
     }
     const canReplace = confirmed
       ? sameEntry(holder, confirmed)
@@ -879,6 +888,9 @@ export function ERegister() {
           if (key !== "metar_text") setExpectedMetar(null);
           // Editing after a decision or a question starts the approval over.
           setApprovalStatus("idle");
+          setSaveState((current) =>
+            current === "unchanged" ? "idle" : current
+          );
           setReplacement(null);
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}

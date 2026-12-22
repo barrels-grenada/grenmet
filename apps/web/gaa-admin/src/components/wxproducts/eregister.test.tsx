@@ -775,6 +775,7 @@ const CORRECTION = {
 };
 const REPLACE = "Replace it with my values";
 const DRAFT_SAVED = /Draft saved\./u;
+const ALREADY_APPROVED = /already approved with these values/u;
 const CHANGED_ENTRY =
   "Not approved: the entry was changed after you saved it. Look at the observation list, then try again.";
 
@@ -905,6 +906,40 @@ it("closes the replacement question on Escape or an edit", async () => {
   approve();
   await screen.findByRole("alertdialog");
   editAirTemperature();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+// The list of the start does not show these values; the look at who holds the hour does.
+async function openApprovedWithTheSameValues() {
+  await openHeldHour(ACCEPTED);
+  mocks.list.mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        observations: [
+          { ...ACCEPTED, body: mocks.create.mock.calls[0]?.[0].body.body },
+        ],
+      },
+    })
+  );
+}
+
+it("changes nothing and does not ask when the approved entry already has these values", async () => {
+  await openApprovedWithTheSameValues();
+  clickButton("Save draft");
+  await screen.findByText(ALREADY_APPROVED);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  editAirTemperature();
+  expect(screen.queryByText(ALREADY_APPROVED)).toBeNull();
+});
+
+it("says approved without approving again when the approved entry already has these values", async () => {
+  await openApprovedWithTheSameValues();
+  approve();
+  await screen.findByText(APPROVED_TEXT);
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(mocks.correct).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();

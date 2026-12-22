@@ -171,6 +171,53 @@ def test_an_update_shows_the_block_that_has_started_before_a_later_one():
     assert shown(later) == ["From this evening"]
 
 
+def test_of_two_blocks_that_start_later_the_next_one_is_shown():
+    later = info(
+        sequence=0,
+        headline="Tomorrow",
+        effective=NOW + timedelta(hours=12),
+        expires=None,
+    )
+    sooner = info(
+        sequence=1, headline="Tonight", effective=NOW + timedelta(hours=1), expires=None
+    )
+    update = alert(msg_type="Update", info=[later, sooner])
+    result = service.select_public_warnings([update], NOW)
+    assert [a.headline for g in result.groups for a in g.alerts] == ["Tonight"]
+
+
+@pytest.mark.parametrize(
+    ("times", "starts"),
+    [
+        ({"effective": NOW - timedelta(hours=1)}, None),
+        ({"effective": NOW}, None),
+        ({"effective": None}, None),
+        ({"effective": NOW + timedelta(hours=1)}, NOW + timedelta(hours=1)),
+        # In effect now for a hazard that is expected tonight.
+        (
+            {
+                "effective": NOW - timedelta(hours=1),
+                "onset": NOW + timedelta(hours=6),
+            },
+            NOW + timedelta(hours=6),
+        ),
+        # In effect, and the hazard has started too.
+        (
+            {
+                "effective": NOW - timedelta(hours=2),
+                "onset": NOW - timedelta(hours=1),
+            },
+            None,
+        ),
+    ],
+)
+def test_the_start_is_given_while_it_is_ahead(times, starts):
+    update = alert(msg_type="Update", info=[info(**times, expires=None)])
+    result = service.select_public_warnings([update], NOW)
+    (shown,) = [a for g in result.groups for a in g.alerts]
+    assert shown.starts == starts
+
+
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
 def test_status_is_preserved(status):
     result = service.select_public_warnings([alert(status=status)], NOW)

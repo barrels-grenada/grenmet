@@ -22,8 +22,9 @@ import {
 } from "@/lib/warning-level";
 
 /**
- * One warning: a level stripe, the level in words, then what, where and
- * until when — the same fields in the same order on every card. Colour comes
+ * One warning: a level stripe, the level in words, then what, where, from when
+ * while the start is still ahead, and until when — the same fields in the same
+ * order on every card. Colour comes
  * from `severityLevel`, so a card always matches the header pill.
  */
 function AlertCard({
@@ -35,6 +36,7 @@ function AlertCard({
 }) {
   const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
+  const from = formatWarningTime(alert.starts);
   const until = formatWarningTime(alert.expires);
   const linked = hasWarningPage(alert.status);
   const frame =
@@ -78,6 +80,12 @@ function AlertCard({
               ? alert.areas.join(", ")
               : "Grenada, Carriacou and Petite Martinique"}
           </span>
+          {from ? (
+            <>
+              <span className="text-gm-text-secondary font-semibold">From</span>
+              <span>{from}</span>
+            </>
+          ) : null}
           <span className="text-gm-text-secondary font-semibold">Until</span>
           <span>{until ?? "Until further notice"}</span>
         </span>

@@ -266,6 +266,11 @@ def _has_started(info: CapInfoPublic, instant: datetime) -> bool:
     return info.effective is None or _as_naive(info.effective) <= instant
 
 
+def _start_ahead(info: CapInfoPublic, instant: datetime) -> datetime | None:
+    start = info.onset or info.effective
+    return start if start is not None and _as_naive(start) > instant else None
+
+
 def select_public_warnings(
     alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
@@ -303,7 +308,8 @@ def select_public_warnings(
         info = min(
             candidates,
             key=lambda item: (
-                not _has_started(item, instant),
+                # Started blocks first, then the one that starts next.
+                max(_as_naive(item.effective or now), instant),
                 not item.language.lower().startswith("en"),
                 item.sequence,
                 str(item.id),
@@ -315,6 +321,7 @@ def select_public_warnings(
             event=info.event,
             headline=info.headline,
             areas=[area.area_desc for area in info.areas],
+            starts=_start_ahead(info, instant),
             expires=info.expires,
             severity=info.severity,
             status=alert.status,

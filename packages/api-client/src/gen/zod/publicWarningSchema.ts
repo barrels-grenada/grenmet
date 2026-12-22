@@ -30,6 +30,11 @@ export const publicWarningSchema = z.object({
    */
   areas: z.array(z.string()),
   /**
+   * Starts
+   * When the hazard is expected to start (CAP onset, else effective), while that is still ahead of `as_of`. Null once it has started, or when the warning states no start.
+   */
+  starts: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Expires
    */
   expires: z.union([z.iso.datetime(), z.null().nullable()]),

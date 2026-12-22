@@ -160860,6 +160860,19 @@
             "type": "array",
             "title": "Areas"
           },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts",
+            "description": "When the hazard is expected to start (CAP onset, else effective), while that is still ahead of `as_of`. Null once it has started, or when the warning states no start."
+          },
           "expires": {
             "anyOf": [
               {

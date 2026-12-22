@@ -2998,7 +2998,8 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An Update is selected from the moment it is
 published, also when it takes effect later, because publishing it ended the
 warning it replaces. An active English block is preferred, then
-sequence/ID order, with one displayed warning per alert. Existing display
+sequence/ID order, with one displayed warning per alert. `starts` gives the start (onset, else
+effective) while it is still ahead of `as_of`, and is null once it has passed. Existing display
 hazard groups are retained, with unmatched events under Other warnings.
 These event-name groups are presentation categories, not CAP event codes.
 

@@ -10,6 +10,7 @@ import {
 } from "@/lib/warning-level";
 
 const NOT_LIVE = /Exercise: not a live warning/u;
+const SIX_PM = /6:00\s?pm AST$/u;
 
 function result(status: string): AlertsResult {
   return {
@@ -38,6 +39,25 @@ describe("AlertGroups links", () => {
   it("links an Actual warning to its page", () => {
     render(<AlertGroups result={result("Actual")} />);
     expect(screen.getByRole("link").getAttribute("href")).toBe("/alerts/GD-9");
+  });
+
+  it("says from when a warning counts while its start is still ahead", () => {
+    const ahead = result("Actual");
+    if (ahead.status !== "ok") throw new Error("setup");
+    const groups = ahead.groups.map((group) => ({
+      ...group,
+      alerts: group.alerts.map((alert) => ({
+        ...alert,
+        starts: "2026-10-24T22:00:00Z",
+      })),
+    }));
+    const { unmount } = render(<AlertGroups result={{ ...ahead, groups }} />);
+    expect(screen.getByText("From").nextElementSibling).toHaveTextContent(
+      SIX_PM
+    );
+    unmount();
+    render(<AlertGroups result={result("Actual")} />);
+    expect(screen.queryByText("From")).toBeNull();
   });
 
   it("shows an Exercise card labelled and without a link", () => {

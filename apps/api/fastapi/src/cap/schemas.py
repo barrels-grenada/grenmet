@@ -795,6 +795,14 @@ class PublicWarning(BaseModel):
     event: str
     headline: str
     areas: list[str]
+    starts: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "When the hazard is expected to start (CAP onset, else effective), while "
+            "that is still ahead of `as_of`. Null once it has started, or when the "
+            "warning states no start."
+        ),
+    )
     expires: UtcDateTime | None
     severity: CapSeverity
     status: CapStatus

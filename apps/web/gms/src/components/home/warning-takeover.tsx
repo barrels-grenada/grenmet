@@ -56,6 +56,14 @@ export function WarningTakeover({ alerts }: { alerts: AlertsResult }) {
                     ? alert.areas.join(", ")
                     : "Grenada, Carriacou and Petite Martinique"}
                 </dd>
+                {alert.starts ? (
+                  <>
+                    <dt className="text-gm-text-secondary font-semibold">
+                      From
+                    </dt>
+                    <dd>{formatWarningTime(alert.starts)}</dd>
+                  </>
+                ) : null}
                 <dt className="text-gm-text-secondary font-semibold">Until</dt>
                 <dd>
                   {formatWarningTime(alert.expires) ?? "Until further notice"}

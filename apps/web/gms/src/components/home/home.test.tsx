@@ -38,6 +38,7 @@ const result = (alerts: PublicAlert[]): AlertsResult => ({
 });
 
 const NO_OBSERVATION_LABEL = /^No current observation · /u;
+const SIX_PM = /6:00\s?pm AST$/u;
 
 describe("WarningTakeover", () => {
   it("renders the live take-action alert and links to it", () => {
@@ -51,6 +52,20 @@ describe("WarningTakeover", () => {
     expect(
       screen.getByRole("link", { name: "Read the warning" })
     ).toHaveAttribute("href", "/alerts/urn%3Agms%3A1");
+  });
+
+  it("says from when a red warning counts while its start is still ahead", () => {
+    const { unmount } = render(
+      <WarningTakeover
+        alerts={result([alert({ starts: "2026-10-24T22:00:00Z" })])}
+      />
+    );
+    expect(screen.getByText("From").nextElementSibling).toHaveTextContent(
+      SIX_PM
+    );
+    unmount();
+    render(<WarningTakeover alerts={result([alert({ starts: null })])} />);
+    expect(screen.queryByText("From")).toBeNull();
   });
 
   it.each([

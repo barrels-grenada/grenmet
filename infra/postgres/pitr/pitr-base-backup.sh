@@ -115,10 +115,9 @@ export WALG_STOP_BACKUP_TIMEOUT
 log=$(mktemp)
 pushed=0
 timeout -k 30 1080 wal-g backup-push "$PGDATA" --verify >"$log" 2>&1 || pushed=$?
-# On the list before anything else can fail, and after a failed push too, because the
-# backup can be in the bucket all the same. WAL-G says its name when it starts and when
-# it ends; the bucket's word for it is not enough.
-new=$(sed -n 's/.* backup with name \(base_[0-9A-F]\{24\}\).*/\1/p' "$log" | tail -n 1)
+# On the list before anything else can fail. Only the name that WAL-G says it wrote: it
+# also says one when it starts, before it knows whether that name is already taken.
+new=$(sed -n 's/.*Wrote backup with name \(base_[0-9A-F]\{24\}\).*/\1/p' "$log" | tail -n 1)
 [ -z "$new" ] || echo "$(now) $new made" >>"$PITR_BASE_BACKUPS"
 cat "$log"
 [ "$pushed" = 0 ] || exit "$pushed"

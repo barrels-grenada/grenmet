@@ -370,7 +370,7 @@ in three ways:
 
 - somebody here made it by hand (take base backups only with the script);
 - a run was killed just after it reached the bucket: its time matches a run in the journal
-  that did not finish;
+  that did not finish. If the journal says that the name was already taken, it is not ours;
 - the list itself was lost: then every one is unknown, and each time matches a finished run in
   the journal.
 

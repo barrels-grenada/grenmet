@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.cap.models import (
     CapAlert,
@@ -310,6 +311,26 @@ def _due_clause(*, now: Any, max_attempts: int) -> Any:
     )
 
 
+def _no_picture_drawing(*, now: Any) -> Any:
+    """True while no picture job is RUNNING and fresh, so a picture may be claimed.
+
+    One picture is drawn at a time: a storage outage then holds one place, not one
+    per run (#4738). A RUNNING job whose worker died is stale after ``_STALE_RUNNING``
+    and no longer counts. A failed picture is FAILED, not RUNNING, so its backoff
+    frees the place.
+    """
+    drawing = aliased(CapJobEvent)
+    return ~(
+        select(drawing.id)
+        .where(
+            drawing.kind.in_(PICTURE_KINDS),
+            drawing.status == CapJobStatus.RUNNING,
+            drawing.updated_at > now - _STALE_RUNNING,
+        )
+        .exists()
+    )
+
+
 async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> int:
     """Mark RUNNING jobs whose worker died on the last attempt as FAILED.
 
@@ -400,7 +421,14 @@ async def process_due_jobs(
         while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
-                .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
+                .where(
+                    _due_clause(now=(now := utc_now()), max_attempts=max_attempts),
+                    # Pictures wait while one is being drawn; messages never do.
+                    or_(
+                        CapJobEvent.kind.not_in(PICTURE_KINDS),
+                        _no_picture_drawing(now=now),
+                    ),
+                )
                 # Every picture waits for every message, of this warning or
                 # another, and a map for every card too.
                 .order_by(

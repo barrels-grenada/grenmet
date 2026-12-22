@@ -276,7 +276,10 @@ async def validate_synop_observation(
     impossible = (
         []
         if body.observed_at is None
-        else observation_date.check(body.observed_at, now=datetime.now(UTC))
+        # A correction keeps its date, which may be an archive one (``entries.correct``).
+        else observation_date.check(
+            body.observed_at, now=datetime.now(UTC), archive=body.is_correction
+        )
     )
     # The saved observations of the previous hours, for the hour-to-hour warnings.
     history = (

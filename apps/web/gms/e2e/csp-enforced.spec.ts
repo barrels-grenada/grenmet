@@ -249,6 +249,12 @@ test.describe("enforced content security policy with analytics accepted", {
     );
   });
 
+  // Background prefetches (`?_rsc=`) can still be in a forwarding route when a
+  // test ends; drop the routes so a late one cannot fail the test (#2348).
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   for (const path of ["/", "/about"]) {
     test(`${path} loads the Google tag and its collect calls without a violation`, {
       tag: "@smoke",

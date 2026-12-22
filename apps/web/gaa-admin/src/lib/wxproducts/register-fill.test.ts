@@ -96,7 +96,9 @@ describe("register fill for the midday forecast", () => {
   it("says why when there is nothing to fill", () => {
     expect(
       registerFill({ date: "2026-11-11", fields, observation: null }).notes
-    ).toEqual(["No accepted observation is in the register yet."]);
+    ).toEqual([
+      "No accepted observation from the last 7 days is in the register.",
+    ]);
     expect(
       registerFill({
         date: "2026-11-11",

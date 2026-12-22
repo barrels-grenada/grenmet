@@ -46,6 +46,7 @@ def test_iwxxm_imports_no_product_sqlalchemy_or_fastapi() -> None:
             top = parts[1] if parts[0] == "src" and len(parts) > 1 else ""
             if (
                 name.startswith("src..")
+                or name == "src.models"  # it imports FastAPI
                 or top in products
                 or top == "eregister"
                 or parts[0] in BANNED_TOP

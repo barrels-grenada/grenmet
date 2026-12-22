@@ -48,6 +48,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     created_at: "2026-12-17T08:00:00Z",
     delta: null,
     drafted_by: "alice",
+    findings: [],
     forecast: null,
     id: "t1",
     issued_at: null,

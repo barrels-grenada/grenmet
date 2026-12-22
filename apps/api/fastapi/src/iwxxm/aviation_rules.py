@@ -11,22 +11,29 @@ report SPECI only gets a plausibility warning; with it (``previous_message``)
 the report is compared against the Annex 3 App. 3 2.3 criteria, and TAF change
 groups are compared with the prevailing forecast against App. 5 1.3
 (``aviation_changes``). Both are advisory.
+
+Two products show these findings: the message composer (``aviation_reports``) and the
+TAF desk (``aviationmet``), so the rules live in this platform module (ADR-0077, #4102).
 """
 
 import re
 from calendar import monthrange
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
+from pydantic import BaseModel
+
 from . import aviation_changes as changes
-from .schemas import AviationIssue
 
 Kind = Literal["METAR", "SPECI", "TAF"]
 
 MIN_TAF_HOURS = 6
 MAX_TAF_HOURS = 30
-MAX_CHANGE_HOURS = 4
+#: BECMG only. A TEMPO or PROB period has no longest length.
+MAX_BECMG_HOURS = 4
+#: More change groups than this are advised against, not refused.
+MAX_CHANGE_GROUPS = 5
 MAX_TREND_MINUTES = 120
 MAX_CLOUD_LAYERS = 4
 MAX_WEATHER_GROUPS = 3
@@ -59,6 +66,7 @@ TAF_PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
 TAF_FM = re.compile(r"^FM(\d{2})(\d{2})(\d{2})$")
 TAF_TEMP = re.compile(r"^(TX|TN)(M?\d{2})/(\d{2})(\d{2})Z$")
 PROB = re.compile(r"^PROB(30|40)$")
+TAF_STATUS = ("AMD", "COR", "CCA", "CCB")
 CAVOK = "CAVOK"
 SIGNIFICANT_PHENOMENA = ("TS", "FZ", "SQ", "FC", "GR", "GS", "DS", "SS")
 CAVOK_VIS_M = 9999
@@ -103,6 +111,16 @@ ALTIMETER_MAX = 3200
 TAF_TEMPERATURE_GROUPS = 2
 
 
+class AviationIssue(BaseModel):
+    """One coded-message finding. `error` is a code violation; `warning` is practice."""
+
+    severity: Literal["error", "warning"]
+    code: str
+    group: str | None = None
+    message: str
+    rule: str
+
+
 def _rule(code: str) -> str:
     return {
         "metar": "WMO-No. 306 FM 15; ICAO Annex 3 App. 3",
@@ -114,6 +132,7 @@ def _rule(code: str) -> str:
 class _Report:
     kind: Kind
     issues: list[AviationIssue] = field(default_factory=list)
+    _seen: set[tuple[str, str, str, str | None]] = field(default_factory=set)
 
     def add(
         self,
@@ -122,6 +141,11 @@ class _Report:
         message: str,
         group: str | None = None,
     ) -> None:
+        # The same fault in two groups reads the same; once is enough.
+        key = (severity, code, message, group)
+        if key in self._seen:
+            return
+        self._seen.add(key)
         self.issues.append(
             AviationIssue(
                 severity=severity,
@@ -622,7 +646,9 @@ def _change_state(
             if section.weather or section.seen_nsw
             else None
         ),
-        cloud=changes.Cloud(_ceiling_ft(section)) if section.has_cloud_info else None,
+        cloud=changes.Cloud(_ceiling_ft(section), section.has_cb)
+        if section.has_cloud_info
+        else None,
     )
 
 
@@ -1017,9 +1043,12 @@ def _require_groups(r: _Report, section: _Section) -> None:
         r.error("missing_qnh", "Pressure group (QPHPHPHPH) is missing.")
 
 
+def _thunder(section: _Section) -> bool:
+    return any("TS" in w and not w.startswith("VC") for w in section.weather)
+
+
 def _cross_checks(r: _Report, section: _Section) -> None:
-    thunder = any("TS" in w and not w.startswith("VC") for w in section.weather)
-    if thunder and not section.has_cb and not section.cavok:
+    if _thunder(section) and not section.has_cb and not section.cavok:
         r.warn(
             "ts_without_cb",
             "Thunderstorm reported without CB/TCU cloud in the cloud groups.",
@@ -1120,6 +1149,15 @@ class _Calendar:
             delta += self.month_days
         return delta * 24 + hour
 
+    def days_from_start(self, day: int) -> int:
+        """Days from the validity start to the nearest day of this number, before or
+        after it: a TAF is issued close to its start, often the evening before."""
+        month = self.month_days or MAX_DAY
+        delta = day - self.start_day
+        if delta > month // 2:
+            return delta - month
+        return delta + month if delta < -(month // 2) else delta
+
 
 def _month_days(*moments: datetime | None) -> int | None:
     for moment in moments:
@@ -1141,7 +1179,7 @@ def _taf_header(
         i = 1
     else:
         r.error("missing_type", "Start the message with TAF.")
-    if i < len(tokens) and tokens[i] in ("AMD", "COR", "CCA", "CCB"):
+    if i < len(tokens) and tokens[i] in TAF_STATUS:
         i += 1
     if i >= len(tokens) or not ICAO.match(tokens[i]):
         r.error("missing_location", "The ICAO location indicator (CCCC) follows.")
@@ -1153,6 +1191,18 @@ def _taf_header(
             tokens[i],
         )
     i += 1
+    if i < len(tokens) and tokens[i] in TAF_STATUS:
+        r.error(
+            "status_place",
+            f"{tokens[i]} goes before the location: TAF {tokens[i]} {station}.",
+            tokens[i],
+        )
+        i += 1
+    if i < len(tokens) and re.fullmatch(r"\d{6}", tokens[i]):
+        r.error(
+            "issue_time", f"The issue time needs the letter Z: {tokens[i]}Z.", tokens[i]
+        )
+        tokens[i] += "Z"
     clock = _clock(tokens[i]) if i < len(tokens) else None
     if clock is None or not _valid_time(*clock):
         r.error(
@@ -1197,18 +1247,18 @@ def _taf_header(
     start, end = calendar.hours(d1, h1), calendar.hours(d2, h2)
     if start is not None and end is not None:
         length = end - start
-        if not MIN_TAF_HOURS <= length <= MAX_TAF_HOURS:
+        # An amendment covers what is left of the TAF it replaces.
+        least = 1 if "AMD" in tokens[:4] else MIN_TAF_HOURS
+        if not least <= length <= MAX_TAF_HOURS:
             r.error(
                 "validity_length",
-                f"A TAF is valid for 6 to 30 hours; this one covers {length} h.",
+                f"{'An amendment' if least == 1 else 'A TAF'} is valid for {least} to "
+                f"{MAX_TAF_HOURS} hours; this one covers {length} h.",
                 token,
             )
-        issue_hours = calendar.hours(int(clock[0]), int(clock[1]))
-        if (
-            issue_hours is not None
-            and issue_hours > start + 1
-            and tokens[0:2] == ["TAF", station]
-        ):
+        if calendar.days_from_start(int(clock[0])) * 24 + int(
+            clock[1]
+        ) > start + 1 and tokens[0:2] == ["TAF", station]:
             r.warn(
                 "issue_after_start",
                 "The TAF is issued after its validity begins.",
@@ -1236,7 +1286,14 @@ def _check_validity_inputs(
             "Validity start differs from the draft's validity start.",
             token,
         )
-    if valid_to and (valid_to.day, valid_to.hour) != (d2, h2 % 24):
+    # Hour 24 of a day is hour 00 of the next (year 1 has no day before its first).
+    last_hour = (
+        valid_to - timedelta(hours=1)
+        if valid_to and valid_to.year > 1 and h2 == MAX_END_HOUR
+        else None
+    )
+    ends = (last_hour.day, last_hour.hour + 1) if last_hour else None
+    if valid_to and (ends or (valid_to.day, valid_to.hour)) != (d2, h2):
         r.error(
             "time_mismatch",
             "Validity end differs from the draft's validity end.",
@@ -1279,11 +1336,10 @@ def _pair_period(
         r.error(
             "change_outside", "The change period lies outside the TAF validity.", token
         )
-    limit = MAX_CHANGE_HOURS
-    if end - start > limit:
+    if group == "BECMG" and end - start > MAX_BECMG_HOURS:
         r.error(
             "change_length",
-            f"{group} periods do not exceed {limit} hours.",
+            f"A BECMG period does not exceed {MAX_BECMG_HOURS} hours.",
             token,
         )
     return start, end
@@ -1323,6 +1379,53 @@ def _taf_complete(r: _Report, section: _Section, label: str) -> None:
         r.error("missing_cloud", f"{label}: cloud, NSC, VV or CAVOK is missing.")
 
 
+def _warn_no_cb(r: _Report, group: str | None) -> None:
+    r.warn("ts_without_cb", "Thunderstorm forecast without CB/TCU cloud.", group)
+
+
+def _stated(section: _Section) -> set[str]:
+    """The elements a change group states. CAVOK states all but the wind."""
+    stated = {
+        "wind": section.wind is not None,
+        "visibility": section.has_visibility,
+        "weather": bool(section.weather) or section.seen_nsw or section.cavok,
+        "cloud": section.has_cloud_info,
+    }
+    return {element for element, there in stated.items() if there}
+
+
+@dataclass(frozen=True)
+class _Span:
+    kind: str
+    #: The kind with its period, as the forecaster reads it.
+    name: str
+    start: int
+    end: int
+    stated: set[str]
+
+
+def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
+    """Two groups of one kind that state the same element at the same time leave the
+    reader to guess which applies. Each group is named once, with the first it overlaps:
+    a finding for every pair would let one long message fill the answer."""
+    for other in spans:
+        both = sorted(new.stated & other.stated)
+        if (
+            other.kind == new.kind
+            and new.start < other.end
+            and other.start < new.end
+            and both
+        ):
+            r.warn(
+                "changes_overlap",
+                f"It overlaps {other.name} and both state the {' and '.join(both)}: "
+                "a reader cannot tell which applies.",
+                new.name,
+            )
+            break
+    spans.append(new)
+
+
 def _validate_taf(
     r: _Report,
     text: str,
@@ -1346,6 +1449,8 @@ def _validate_taf(
     base = _Section()
     i = _taf_elements(r, tokens, i, base, base=True)
     _taf_complete(r, base, "Base forecast")
+    if _thunder(base) and not base.has_cb and not base.cavok:
+        _warn_no_cb(r, None)
     _finish_section(r, base, label="Base forecast")
     temps: list[tuple[str, int]] = []
     while i < len(tokens) and (m := TAF_TEMP.match(tokens[i])):
@@ -1367,17 +1472,21 @@ def _validate_taf(
             "temperature_extremes", "Maximum temperature is below the minimum.", "TX"
         )
     last_fm: int | None = None
+    groups = 0
+    spans: list[_Span] = []
     prevailing = _change_state(base, NO_WEATHER)
 
     def check_change(group: str, section: _Section, *, replaces: bool) -> None:
         nonlocal prevailing
         state = _change_state(section, NO_WEATHER if replaces else prevailing)
+        if _thunder(section) and not (state.cloud and state.cloud.convective):
+            _warn_no_cb(r, group)
         if not changes.taf_criteria(prevailing, state):
             r.warn(
                 "taf_change_criteria",
-                f"{group}: no Annex 3 App. 5 1.3 change criterion (wind, visibility, "
-                "weather, cloud base thresholds) is met against the prevailing "
-                "forecast. Include a change group only for a significant change.",
+                "This group can be left out: nothing in it changes the prevailing "
+                "forecast by the limits of Annex 3 App. 5 1.3 (wind, visibility, "
+                "weather, cloud base).",
                 group,
             )
         if group.startswith(("BECMG", "FM")):
@@ -1408,7 +1517,8 @@ def _validate_taf(
                 last_fm = start * 60 + minute
             i = _taf_elements(r, tokens, i, section, base=False)
             _taf_complete(r, section, token)
-            check_change(token, section, replaces=True)
+            name = token
+            check_change(name, section, replaces=True)
         elif token in ("BECMG", "TEMPO") or PROB.match(token):
             group = token
             if PROB.match(token):
@@ -1425,23 +1535,30 @@ def _validate_taf(
                     "change_period", f"{group} is followed by YYG1G1/YYG2G2.", token
                 )
                 break
-            _pair_period(r, tokens[i], calendar, window, group)
+            start_hour, end_hour = _pair_period(r, tokens[i], calendar, window, group)
+            name = f"{group} {tokens[i]}" if TAF_PERIOD.match(tokens[i]) else group
             i += 1
             i = _taf_elements(r, tokens, i, section, base=False)
-            if not (
-                section.wind
-                or section.has_visibility
-                or section.weather
-                or section.seen_nsw
-                or section.has_cloud_info
-            ):
-                r.error("change_empty", f"{group} states no change element.", token)
+            if start_hour is not None and end_hour is not None:
+                _check_overlap(
+                    r,
+                    spans,
+                    _Span(group, name, start_hour, end_hour, _stated(section)),
+                )
+            if _stated(section):
+                check_change(name, section, replaces=False)
             else:
-                check_change(group, section, replaces=False)
+                r.error("change_empty", f"{name} states no change element.", name)
         else:
             r.error("unknown_group", f"{token} is not a recognised TAF group.", token)
             continue
-        _finish_section(r, section, label=token)
+        groups += 1
+        _finish_section(r, section, label=name)
+    if groups > MAX_CHANGE_GROUPS:
+        r.warn(
+            "many_changes",
+            f"{groups} change groups: more than {MAX_CHANGE_GROUPS} are advised against.",
+        )
 
 
 # --- entry point ---------------------------------------------------------------------

@@ -155,6 +155,8 @@ async def get_case(
         bio=organiser.bio,
         logo_file_id=organiser.logo_file_id,
         verification_reason=organisation.verification_reason,
+        # The case decides on the organisation, not on an account, so the shared name rule
+        # applies here too.
         owners=[
             schemas.VerificationCaseOwner(
                 name=shown_names.name_of(user) or "Unnamed",

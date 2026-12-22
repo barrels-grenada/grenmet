@@ -8,13 +8,14 @@ import pytest
 from sqlalchemy import select, update
 
 from src.auth.models import User
-from src.events import member_names
+from src.events import member_names, router
 from src.events.models import MemberProfile
 from src.events.schemas import ConnectionCreate
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 from tests.events.support import (
     ALEX,
     BASE,
+    DANA,
     SessionFactory,
     client_as,
     make_user,
@@ -501,21 +502,76 @@ async def test_a_neutral_address_belongs_to_one_member(events_db):
     assert saved == "alex"
 
 
-@pytest.mark.asyncio
-async def test_member_pages_have_one_limit_whatever_the_address(events_db, monkeypatch):
-    await profiles(events_db, ALEX)
+@pytest.fixture
+def limits(monkeypatch):
     monkeypatch.setattr(limiter, "enabled", True)
     limiter.reset()
-    try:
-        async with client_as(ALEX) as client:
+    yield
+    limiter.reset()
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_member_pages_have_one_limit_whatever_the_address(events_db):
+    await profiles(events_db, ALEX, DANA)
+    for visitor in (ALEX, None):
+        async with client_as(visitor) as client:
             for n in range(60):
                 page = await client.get(f"{BASE}/people/nobody-{n}")
                 assert page.status_code == 404, (n, page.text)
             assert (await client.get(f"{BASE}/people/alex")).status_code == 429
-            # Blocking has a count of its own, shared with unblocking.
-            for n in range(30):
-                block = await client.put(f"{BASE}/blocks/nobody-{n}")
-                assert block.status_code == 404, (n, block.text)
-            assert (await client.delete(f"{BASE}/blocks/alex")).status_code == 429
-    finally:
-        limiter.reset()
+    # Members behind one network address do not use up each other's count.
+    async with client_as(DANA) as client:
+        assert (await client.get(f"{BASE}/people/alex")).status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_blocking_and_unblocking_share_one_limit(events_db):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+        for n in range(30):
+            block = await client.put(f"{BASE}/blocks/nobody-{n}")
+            assert block.status_code == 404, (n, block.text)
+        assert (await client.delete(f"{BASE}/blocks/dana")).status_code == 429
+    async with client_as(DANA) as client:
+        assert (await client.put(f"{BASE}/blocks/alex")).status_code == 204
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("limits")
+async def test_changing_a_profile_has_a_limit_for_each_member(events_db):
+    await profiles(events_db, ALEX, DANA)
+    async with client_as(ALEX) as client:
+        for n in range(10):
+            saved = await client.patch(
+                f"{BASE}/me/profile", json={"headline": f"Runner {n}"}
+            )
+            assert saved.status_code == 200, (n, saved.text)
+        refused = await client.patch(f"{BASE}/me/profile", json={"handle": "dana"})
+        assert refused.status_code == 429
+    async with client_as(DANA) as client:
+        taken = await client.patch(f"{BASE}/me/profile", json={"handle": "alex"})
+        assert taken.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("route", "scope", "amounts"),
+    [
+        (router.get_person, "events-member-page", (60, 600)),
+        (router.update_my_profile, "events-profile", (10, 60)),
+        (router.block_member, "events-block", (30, 300)),
+        (router.unblock_member, "events-block", (30, 300)),
+    ],
+)
+def test_each_limit_also_counts_by_the_hour(route, scope, amounts):
+    found = limiter._route_limits[f"{route.__module__}.{route.__name__}"]
+    a_minute, an_hour = amounts
+    # The minute is counted first, so a refused request does not use up the hour.
+    assert [str(limit.limit) for limit in found] == [
+        f"{a_minute} per 1 minute",
+        f"{an_hour} per 1 hour",
+    ]
+    assert {(limit.scope, limit.key_func) for limit in found} == {
+        (scope, account_address)
+    }

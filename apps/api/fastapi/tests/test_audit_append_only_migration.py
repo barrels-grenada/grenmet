@@ -2,7 +2,9 @@
 
 Autocommit connection like ``tests/test_scoped_org_wide_roles_migration.py``. The
 database is at head, so the test downgrades this one step, checks the previous
-state (rows can be changed again), upgrades, and always leaves the triggers in place.
+state (rows can be changed again), upgrades, and always leaves the database as the
+migrations at head define it: this revision creates its functions without a
+``search_path``, which 2027-01-11 (#2196) pins later, so that step runs again too.
 """
 
 import os
@@ -24,11 +26,12 @@ from src.database import engine
 from tests.database_target import require_owned_database
 
 REVISION = "auditappendonly20270105"
+PIN_REVISION = "pinfunctionsearchpath20270111"
 TRIGGERS = {"audit_entry_append_only", "baseline_audit_read_only"}
 
 
-def _module() -> ModuleType:
-    target = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(REVISION)
+def _module(revision: str = REVISION) -> ModuleType:
+    target = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(revision)
     assert target is not None
     return target.module
 
@@ -99,3 +102,6 @@ async def test_downgrade_restores_the_previous_state_and_upgrade_the_guard(
         finally:
             if _triggers(connection) != TRIGGERS:
                 _run(connection, _module().upgrade)
+            # Later tests on this database, the schema health check among them,
+            # must see the functions as head leaves them.
+            _run(connection, _module(PIN_REVISION).upgrade)

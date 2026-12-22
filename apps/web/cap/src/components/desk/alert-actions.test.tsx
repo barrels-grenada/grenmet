@@ -225,6 +225,19 @@ describe("the check", () => {
     expect(main).toBeEnabled();
   });
 
+  it("says a draft with the retired product cannot go out before anyone approves it", async () => {
+    const sentence =
+      "This draft still has the retired product Advisory. Open Edit draft, choose Outlook, Watch or Warning, and save, or ask a colleague who can edit.";
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [sentence], is_valid: false, warnings: [] })
+    );
+    show(own(), ALL, AUTHOR);
+    expect(await screen.findByText(`Error: ${sentence}`)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeDisabled();
+  });
+
   it("announces a check that could not run and offers it again", async () => {
     api.capValidateAlert.mockReturnValue(noAnswer());
     show(deskAlert());

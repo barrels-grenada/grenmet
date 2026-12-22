@@ -153,6 +153,7 @@ export function AlertBoardFilter({
   const [query, setQuery] = useState("");
   const searchId = useId();
   const shown = visibleSections(sections, filter, query);
+  const unseen = (reviewPendingTotal ?? 0) - reviewPendingCount(sections);
   let filterLabel: string | null = null;
   if (filter === REVIEW_PENDING) filterLabel = "Review pending";
   else if (filter !== ALL_STATES) filterLabel = CHIP_LABEL[filter];
@@ -213,6 +214,9 @@ export function AlertBoardFilter({
       {filterLabel ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           Showing {filterLabel} only.{" "}
+          {filter === REVIEW_PENDING && unseen > 0
+            ? `${unseen} more could not be shown on this board. `
+            : null}
           <button
             className="text-info inline-flex min-h-11 items-center underline"
             onClick={() => setFilter(ALL_STATES)}

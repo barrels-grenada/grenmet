@@ -5,8 +5,10 @@ httpx client. On any delivery failure it raises ``PublishError`` (details record
 the job; the dispatcher marks it FAILED for retry). On success it returns a JSON-able
 result dict.
 
-MQTT and WIS2 have no handler: they are not queued (see ``src/cap/tasks.py``
-NOT_CONFIGURED_CHANNELS).
+MQTT has no handler and is not queued (see ``src/cap/tasks.py``
+NOT_CONFIGURED_CHANNELS). WIS2 (``publish.wis2box``, ``wis2_channel.py``) is queued
+only when ``WIS2BOX_CAP_TOPIC_HIERARCHY`` and a wis2box storage target are both set;
+it is off by default.
 """
 
 from __future__ import annotations

@@ -21,7 +21,7 @@ from src.storage.wis2box_incoming import (
 def _no_real_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test can reach a real wis2box target, whatever the machine's settings hold."""
     for name in list(os.environ):
-        if name.startswith("WIS2BOX_"):
+        if name.upper().startswith("WIS2BOX_"):
             monkeypatch.delenv(name, raising=False)
 
 

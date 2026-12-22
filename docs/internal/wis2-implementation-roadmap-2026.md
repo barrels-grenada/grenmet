@@ -51,10 +51,13 @@ For GMS, this produces two independent operational paths:
 | Consume external data | WIS2 Global Services → WIS2Downloader → forecasting workstations | No deployment evidence in the repository; confirmation required |
 
 CAP publication is a third, separate path. The verified SURFACE observation
-publisher does not activate a grenmet CAP WIS2 job. None is queued today (the
-retired `publish.wis2box` kind is gone; the integrations view reports WIS2 as
-`not_configured`). A CAP WIS2 publisher must be built, and wis2box must be live,
-before CAP alerts can be described as published to WIS 2.0.
+publisher does not activate a grenmet CAP WIS2 job. The CAP hand-off
+(`publish.wis2box`, a file drop into the wis2box incoming storage, #913) is queued
+only when `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target are both set,
+and is off by default; until then the integrations view reports WIS2 as
+`not_configured`. Its order-of-hand-off limit (ADR-0056 amendment) must be settled
+before it is switched on, and wis2box must be live, before CAP alerts can be
+described as published to WIS 2.0.
 
 ## September 2026 CMO evidence refinement
 
@@ -190,7 +193,9 @@ freshness/error monitoring, and a documented recovery procedure.
 - Sequence DAYCLI, CLIMAT, and upper-air mappings after stable hourly
   observations.
 - Implement CAP-to-WIS2 publication as its own tested worker path; do not infer
-  CAP readiness from the observation publisher.
+  CAP readiness from the observation publisher. The worker path is built
+  and off by default (queued only when both its settings are set); the local
+  wis2box must be live and the order of hand-off settled before it is switched on.
 - Resolve NOAA LRGS/GOES acquisition and retention ownership as part of the
   satellite automation workstream.
 

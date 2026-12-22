@@ -787,6 +787,44 @@ async def test_new_nhc_product_tells_gms_staff_once(sources: AsyncSession) -> No
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 
+async def test_first_weather_sweep_only_notifies_for_today_and_the_last_hour(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.database import async_session_factory
+
+    staff = await _staff(sources)
+    # Already tomorrow in UTC, still 21:00 on the 23rd in Grenada.
+    now = datetime(2026, 10, 24, 1, tzinfo=UTC)
+    await _publish(sources, "evening", "2026-10-22T18:00")
+    since = now - timedelta(hours=1)
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES"
+            " ('old', 'outlook', 'downloaded', :old),"
+            " ('recent', 'outlook', 'downloaded', :since),"
+            " ('future', 'outlook', 'downloaded', :future)"
+        ),
+        {
+            "old": since - timedelta(seconds=1),
+            "since": since,
+            "future": now + timedelta(seconds=1),
+        },
+    )
+    await sources.commit()
+    for module in ("wxproducts", "wxwatch"):
+        monkeypatch.setattr(
+            f"src.{module}.database.create_session", async_session_factory
+        )
+    sweeps = [wxproducts_sweeps.run, wxwatch_sweeps.run]
+    assert await gms_sweeps.run(sources, sweeps, now) == 2
+    (forecast,) = await _told(sources, staff, gms.FORECAST_OVERDUE)
+    assert forecast.entity_id == "evening:2026-10-23"
+    (product,) = await _told(sources, staff, gms.NHC_PRODUCT)
+    assert product.entity_id == "recent"
+    assert product.repeat_count == 1
+    assert await gms_sweeps.run(sources, sweeps, now) == 0
+
+
 class _Broken:
     async def execute(self, *_args: object, **_kwargs: object) -> None:
         raise RuntimeError("source down")
@@ -880,6 +918,19 @@ async def test_failed_sends_are_told_without_an_eregister_database(
     monkeypatch.setattr(register_database, "create_session", lambda: None)
 
     assert await eregister_sweeps.run(sources) == 1
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_missing_deployed_register_fails_after_sending_failure_alerts(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.config import settings
+
+    sender = await _failed_wis2_send(sources)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr("src.eregister.database.create_session", lambda: None)
+    with pytest.raises(RuntimeError, match="EREGISTER_DATABASE_URL"):
+        await gms_sweeps.run(sources, [eregister_sweeps.run])
     assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
 
 

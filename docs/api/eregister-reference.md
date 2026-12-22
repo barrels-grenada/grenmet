@@ -62,6 +62,8 @@ invariants and says which section to read. Paths without a folder are files in
 
 ## Send actions (email and WIS2)
 
+The GMS sweep checks failed sends in the main database first. If `EREGISTER_DATABASE_URL` is missing, the deployed worker reports a failed sweep after the other modules run. Daily forecast scoring also requires the register.
+
 - **Freshness feed:** `monitoring_feed.py` (manifest `registrations`) adds the `wis2box_publications` feed (15 min window, on only when a wis2box sink is set) to the staff freshness report through `monitoring.feeds.register_feed`; monitoring imports no eRegister code (#2873).
 
 - `POST /observations/{id}/email` and `/publish` (permissions `eregister.observations.email` and `.publish`) and `GET /observations/{id}/sends`. `sends.py` queues; `encoders/encode.py` is pure (FM 12 TAC from the keyed groups; the csv2bufr `Surface-RA-IV-100` CSV from the decoded SI values); `publisher.py` is the ARQ job body (`send_wis2_publications`, every 30 s).

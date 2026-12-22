@@ -235,6 +235,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
     )
     register = register_database.create_session()
     if register is None:
+        await gms_sweeps.missing_database("EREGISTER_DATABASE_URL")
         return total
     async with register:
         total += await gms_sweeps.run_steps(

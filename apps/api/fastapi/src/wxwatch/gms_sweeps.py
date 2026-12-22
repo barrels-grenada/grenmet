@@ -28,10 +28,15 @@ async def nhc_products(
             await archive.execute(
                 text(
                     "SELECT id, product_key FROM archive_nhc_events"
-                    " WHERE outcome = 'downloaded' AND retrieved_at >= :since"
+                    " WHERE outcome = 'downloaded'"
+                    " AND retrieved_at BETWEEN :since AND :now"
                     " ORDER BY retrieved_at LIMIT :limit"
                 ),
-                {"since": moment - NHC_LOOKBACK, "limit": gms_sweeps.MAX_ROWS},
+                {
+                    "since": moment - NHC_LOOKBACK,
+                    "now": moment,
+                    "limit": gms_sweeps.MAX_ROWS,
+                },
             )
         )
         .mappings()
@@ -61,6 +66,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
 
     archive = archive_database.create_session()
     if archive is None:
+        await gms_sweeps.missing_database("WXWATCH_DATABASE_URL")
         return 0
     async with archive:
         return await gms_sweeps.run_steps(

@@ -76,6 +76,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
 
     weather = weather_database.create_session()
     if weather is None:
+        await gms_sweeps.missing_database("WXPRODUCTS_DATABASE_URL")
         return 0
     async with weather:
         return await gms_sweeps.run_steps(

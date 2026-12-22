@@ -20,6 +20,7 @@ from sqlalchemy import text
 
 from src import verification_sources
 from src.verification_sources import ObservedDay
+from src.worker import cron_monitor
 
 from . import database as register_database
 from . import public
@@ -66,6 +67,7 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
     """One entry per Grenada day in ``first`` to ``last`` with an approved reading."""
     session = register_database.create_session()
     if session is None:
+        await cron_monitor.missing_database("score_forecasts", "EREGISTER_DATABASE_URL")
         return []
     start = _local_midnight(first)
     stop = _local_midnight(last + timedelta(days=1))

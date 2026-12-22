@@ -474,6 +474,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${FASTAPI_DB_USER:?FASTAPI_DB_USER required}
       POSTGRES_PASSWORD: ${FASTAPI_DB_PASSWORD:?FASTAPI_DB_PASSWORD required}
+      # GMS sweeps, forecast scoring and draft cleanup use the API runtime login.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
+      WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
+      # Small weather pools: a few short jobs use them (docs/env.md connection budget).
+      WXPRODUCTS_DATABASE_POOL_SIZE: "2"
+      WXPRODUCTS_DATABASE_MAX_OVERFLOW: "2"
+      WXWATCH_DATABASE_POOL_SIZE: "2"
+      WXWATCH_DATABASE_MAX_OVERFLOW: "2"
       # The WIS2 publisher reads each station's sending switch in the register (#4261).
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       # Main pool per worker process (docs/env.md connection budget).
@@ -544,6 +552,10 @@ services:
       EMAIL_RENDER_URL: ${EMAIL_RENDER_URL:-}
       EMAIL_RENDER_SECRET: ${EMAIL_RENDER_SECRET:-}
       NOTIFICATIONS_WEB_BASE_URL: https://gms.${BASE_DOMAIN}
+      # Booking invitations, rebooking links and event tickets in worker emails.
+      AUTH_FRONTEND_URL: https://auth.${BASE_DOMAIN}
+      BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
+      EVENTS_APP_URL: https://events.${BASE_DOMAIN}
       # Notification emails keep a link only to the portal or a registered app
       # (notifications/dispatch.py link_url); without this, an HR app link (flag
       # hr-app-notification-links) is dropped from the email (#4265).

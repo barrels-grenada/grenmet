@@ -197,6 +197,26 @@ async def test_no_weather_database_means_no_forecasts(
     assert await wx_source.forecast_days(DAY, DAY) == []
 
 
+@pytest.mark.parametrize("domain", ["wxproducts", "eregister"])
+async def test_scoring_fails_on_a_missing_deployed_source(
+    domain: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from src.config import settings
+    from src.forecast_verification import jobs
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(wx_database, "create_session", lambda: None)
+    monkeypatch.setattr(register_database, "create_session", lambda: None)
+    if domain == "eregister":
+        monkeypatch.setattr(
+            verification_sources, "forecast_days", AsyncMock(return_value=[])
+        )
+    with pytest.raises(RuntimeError, match=f"{domain.upper()}_DATABASE_URL"):
+        await jobs.score_forecasts({})
+
+
 async def _reading(
     session: AsyncSession,
     observed_at: datetime,

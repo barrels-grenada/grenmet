@@ -82,6 +82,23 @@ Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 (`core.sh`). The deploy deletes that file during cleanup; containers still
 receive their configured runtime secrets.
 
+The main `worker` uses the same database settings as the API for its jobs.
+Compose requires the existing rendered values in both environments.
+
+| Worker setting | Rendered value | Jobs |
+| --- | --- | --- |
+| `WXPRODUCTS_DATABASE_URL` | `WXPRODUCTS_RUNTIME_DB_URL` | Overdue forecasts, forecast scoring and aviation draft cleanup |
+| `WXWATCH_DATABASE_URL` | `WXWATCH_DB_URL` | New NHC products, failed NHC requests and stale image feeds |
+| `EREGISTER_DATABASE_URL` | `EREGISTER_DATABASE_URL` | Register alerts, forecast scoring, observation checks and WIS2 publishing |
+
+The worker is deliberately not given `JANITORIAL_DATABASE_URL`: the photo sweep
+it would start deletes uploads and has never run on the servers. Switching it on
+is the owner's decision.
+
+Only `prestart` uses the weather-products owner URL. The separate `nhc-worker`
+uses the WxWatch archive for requested downloads. The main worker also gets
+`AUTH_FRONTEND_URL`, `BOOKINGS_APP_URL` and `EVENTS_APP_URL` for email links.
+
 FastAPI publishes as `ghcr.io/barrels-grenada/grenmet:<tag>`. Web apps use
 `ghcr.io/barrels-grenada/barrelsgd-<app>:<tag>`; see the
 [image inventory](web/deployment.md#docker-images).

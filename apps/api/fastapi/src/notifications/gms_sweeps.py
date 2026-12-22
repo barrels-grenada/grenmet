@@ -11,7 +11,7 @@ Each sweep reads its source (the main database, or the weather products, eRegist
 or NHC archive database), decides who is owed a notification, and calls
 ``gms.tell`` with a ``dedupe_key`` built from the item, so running a sweep twice,
 or the cron firing again after a restart, never notifies twice for the same item.
-Sweeps whose database is not configured are skipped. Notifications carry a
+Missing databases fail the deployed job after the other sweeps. Notifications carry a
 summary and a link only: no error text, medical or personal detail.
 """
 
@@ -22,12 +22,18 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.worker import cron_monitor
+
 logger = logging.getLogger(__name__)
 
 MAX_ROWS = 50
 
 Step = Callable[[], Awaitable[int]]
 Sweep = Callable[[AsyncSession, datetime | None], Awaitable[int]]
+
+
+async def missing_database(setting: str) -> None:
+    await cron_monitor.missing_database("run_gms_notification_sweeps", setting)
 
 
 def utc_moment(now: datetime | None) -> datetime:
@@ -77,19 +83,23 @@ async def run(
     session: AsyncSession, sweeps: Iterable[Sweep], now: datetime | None = None
 ) -> int:
     """Run every module's sweeps (``src.domains.notification_sweeps``); one failing
-    module never blocks another. A module that fails (its source database cannot
-    be opened, say) is logged with its module name; the job itself still succeeds,
-    like a failing step inside a module."""
+    module never blocks another. Report missing configuration after the loop.
+    Other module and step errors remain isolated and logged."""
     total = 0
+    missing: cron_monitor.MissingDatabaseError | None = None
     for sweep in sweeps:
         module = getattr(sweep, "__module__", "")
         try:
             total += await sweep(session, now)
+        except cron_monitor.MissingDatabaseError as exc:
+            missing = exc
         except Exception:
             logger.exception("GMS notification sweep failed", extra={"sweep": module})
             try:
                 await session.rollback()
             except Exception:
                 logger.exception("GMS sweep rollback failed", extra={"sweep": module})
+    if missing is not None:
+        raise missing
     logger.info("GMS notification sweeps finished", extra={"notified": total})
     return total

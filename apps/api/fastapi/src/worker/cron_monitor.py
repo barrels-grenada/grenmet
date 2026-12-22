@@ -30,6 +30,30 @@ logger = logging.getLogger(__name__)
 # ``tests/worker/test_cron_monitor.py`` checks that each ARQ cron job is here, so a
 # new scheduled job cannot ship without a check-in.
 MONITORED: dict[str, dict[str, Any]] = {}
+_warned_databases: set[tuple[str, str]] = set()
+
+
+class MissingDatabaseError(RuntimeError):
+    """A deployed job cannot run without its database setting."""
+
+
+async def missing_database(
+    job: str, setting: str, ctx: dict[str, Any] | None = None
+) -> None:
+    """Warn once per process and fail every run. A standalone job passes its
+    context for the failure counter. Shared runners handle their own failures."""
+    if _environment() in {"local", "test"}:
+        return
+    if (job, setting) not in _warned_databases:
+        _warned_databases.add((job, setting))
+        logger.warning("%s requires %s", job, setting, extra={"area": job})
+    if ctx is not None:
+        from src import operational_metrics
+
+        await operational_metrics.record_job(
+            ctx.get("redis"), job, str(ctx.get("job_id", "")), False
+        )
+    raise MissingDatabaseError(f"{job} requires {setting}")
 
 
 def slug(job_name: str, environment: str) -> str:

@@ -46,8 +46,9 @@ memory cap). Run the `land` skill's pre-merge checklist (`pre-merge.md`), read t
 migrations first, and write the release notes while CI runs. Report findings.
 Stop and ask if anything is red.
 
-Merges into `dev` carry on at any time (`docs/scrum.md` → Release): the
-automatic cuts take whatever is on `dev` at each hourly cut. In a manual
+Merges into `dev` carry on at any time, except while Staging Smoke has been red
+for more than two hours, when only its fix is queued (`docs/scrum.md` → Release,
+rule 2). The automatic cuts take whatever is on `dev` at each hourly cut. In a manual
 promotion, land the last PRs back to back before opening the promotion PR.
 
 **2. dev → staging**
@@ -101,3 +102,5 @@ for the user to spot-check.
 
 **Output style:** one short status line per gate as you pass it. At each human
 gate, say exactly what to click/run and nothing else.
+
+After a production release, run the review: `docs/operations/release-runbook.md`, step 6.

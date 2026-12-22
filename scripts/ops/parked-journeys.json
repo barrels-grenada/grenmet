@@ -1,0 +1,30 @@
+[
+  {
+    "spec": "shopkeeper-sale.spec.ts",
+    "reason": "Shop Keeper is a parked product."
+  },
+  {
+    "spec": "games-bingo.spec.ts",
+    "reason": "Games is a parked product."
+  },
+  {
+    "spec": "salesbus-today.spec.ts",
+    "reason": "Salesbus is a parked product."
+  },
+  {
+    "spec": "printix-rehearsal.spec.ts",
+    "reason": "The Events Scanner rehearsal belongs to a parked product."
+  },
+  {
+    "spec": "bookings-front-door.spec.ts",
+    "reason": "Bookings is a parked product."
+  },
+  {
+    "spec": "bookings-front-door.signed-in.spec.ts",
+    "reason": "Bookings is a parked product."
+  },
+  {
+    "spec": "events-signed-out.spec.ts",
+    "reason": "Events is a parked product."
+  }
+]

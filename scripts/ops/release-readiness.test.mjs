@@ -197,7 +197,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
   assert.deepEqual(
     checks.map((check) => check.ok),
-    [true, false, true, true, true, true]
+    [true, false, true, true, true, true, true]
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), RE_VERSION);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), RE_SHA);

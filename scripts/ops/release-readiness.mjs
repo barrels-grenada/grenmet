@@ -14,13 +14,20 @@
 //   6. no `incident` issue is open,
 // and prints a one-screen report. Exit 0 only when every check passes. The
 // release request message must quote the report and the Staging Smoke run link.
-// The list in 5 is read at the judged commit, not from this checkout.
+// The list in 5 is read at the judged commit, not from this checkout. A failed
+// journey of a parked product (parked-journeys.json, #1634, also read at that
+// commit) is a named warning and does not fail the report.
 // Read-only: it only calls `gh api` and `gh run`.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { latestReleaseTag } from "../ci/next-release-tag.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import {
+  PARKED_FILE,
+  PARKED_WARNING,
+  parkedSpecs,
+} from "./parked-journeys.mjs";
 
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
@@ -39,7 +46,7 @@ const SKIPPED_LINE = /^skipped \[[\w-]+\] (.+?)(?: \(retry #\d+\))?$/u;
 const MISSING_HEADER = /^Journeys skipped for a missing secret: (\d+)$/u;
 const BLOCK_ITEM = "    - ";
 const COUNTS_LINE =
-  /^journey counts: passed (\d+), skipped (\d+), total (\d+)$/u;
+  /^journey counts: passed (\d+), skipped (\d+)(?:, warned (\d+))?, total (\d+)$/u;
 const SMOKE_JOBS = [
   "Smoke test staging",
   "Staging journeys",
@@ -150,10 +157,14 @@ function blockTitle(line) {
 }
 
 /** Passed plus skipped is every journey, and every skip was read by name. */
-function countsAgree(counts, journeys) {
+function countsAgree(counts, journeys, warned) {
   if (counts.length !== 1) return false;
-  const [passed, skipped, total] = counts[0];
-  return passed + skipped === total && skipped === journeys.size;
+  const [passed, skipped, warnings, total] = counts[0];
+  return (
+    passed + skipped + warnings === total &&
+    skipped === journeys.size &&
+    warnings === warned.size
+  );
 }
 
 // Reads one log line into `seen`: a block header, a line of that block, or a
@@ -173,7 +184,9 @@ function readLine(seen, line) {
   const skip = SKIPPED_LINE.exec(line);
   const count = COUNTS_LINE.exec(line);
   if (skip) seen.skipped.add(skip[1]);
-  if (count) seen.counts.push(count.slice(1).map(Number));
+  if (count) seen.counts.push(count.slice(1).map((n) => Number(n ?? 0)));
+  if (line.startsWith(`${PARKED_WARNING}: `))
+    seen.warned.add(line.slice(PARKED_WARNING.length + 2));
   if (line === "run passed") seen.passed = true;
 }
 
@@ -189,6 +202,7 @@ export function parseJourneysLog(log) {
   const seen = {
     skipped: new Set(),
     missing: new Set(),
+    warned: new Set(),
     counts: [],
     passed: false,
     announced: 0,
@@ -196,11 +210,14 @@ export function parseJourneysLog(log) {
   };
   for (const raw of String(log ?? "").split("\n"))
     readLine(seen, raw.replace(ANSI, "").replace(LOG_PREFIX, "").trimEnd());
-  const { skipped, missing, counts, passed, announced } = seen;
+  const { skipped, missing, warned, counts, passed, announced } = seen;
   const journeys = new Set([...skipped, ...missing]);
   return {
     complete:
-      passed && missing.size === announced && countsAgree(counts, journeys),
+      passed &&
+      missing.size === announced &&
+      countsAgree(counts, journeys, warned),
+    ...(warned.size > 0 && { warned: [...warned] }),
     skips: [...journeys].map((journey) => ({
       journey,
       missingAccount: missing.has(journey),
@@ -291,6 +308,47 @@ export function checkJourneySkips(log, accepted, today, link = "") {
   );
 }
 
+const PARKED_CHECK = "Parked-product journeys (warn only)";
+
+/**
+ * Names each failed parked journey in the log. `parked` reads the judged
+ * commit's list; a warning for a journey that is not on it fails the report.
+ */
+export function checkParked(log, parked, link = "") {
+  const { complete, warned = [] } = parseJourneysLog(log);
+  const done = (ok, detail, warn = false) => ({
+    ...result(PARKED_CHECK, ok, detail, link),
+    warn,
+  });
+  // checkJourneySkips already fails an unreadable log.
+  if (!complete && warned.length === 0)
+    return done(true, "not read: no complete journeys report");
+  if (warned.length === 0) return done(true, "no parked journey failed");
+  let list = new Set();
+  try {
+    list = parked();
+  } catch {
+    // Nothing is parked, so every warning below is refused.
+  }
+  // The title is "project > spec file > ...".
+  const unlisted = warned.filter((title) => !list.has(title.split(" > ")[1]));
+  const lines = warned.map((title) =>
+    unlisted.includes(title)
+      ? `- ${title} (NOT PARKED on this commit: it blocks)`
+      : `- ${title} (${PARKED_WARNING})`
+  );
+  return done(
+    unlisted.length === 0,
+    [`${warned.length} failed:`, ...lines].join("\n      "),
+    unlisted.length === 0
+  );
+}
+
+function parkedAt(api, repo, sha) {
+  const file = api(`repos/${repo}/contents/${PARKED_FILE}?ref=${sha}`);
+  return parkedSpecs(Buffer.from(file.content, "base64").toString("utf8"));
+}
+
 // The list on the judged commit, so a journey renamed or accepted there is
 // judged by its own list. The file is owner-merge.
 function acceptedAt(api, repo, sha) {
@@ -310,21 +368,26 @@ function oneLine(text) {
 }
 
 // Any failure to read the run, its log or the list is NOT READY, never a pass.
-function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
+function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
   try {
     const smoke = newestSmokeRun(sha, runs);
     const job =
       smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
     if (!job)
-      return result(JOURNEYS_CHECK, false, "no Staging journeys job to read");
+      return [result(JOURNEYS_CHECK, false, "no Staging journeys job to read")];
     const log = gh(["run", "view", "--job", String(job.id), "--log"]);
-    return checkJourneySkips(log, accepted(), today, smoke.url);
+    return [
+      checkJourneySkips(log, accepted(), today, smoke.url),
+      checkParked(log, parked, smoke.url),
+    ];
   } catch (error) {
-    return result(
-      JOURNEYS_CHECK,
-      false,
-      `could not read the skipped journeys: ${oneLine(error?.message)}`
-    );
+    return [
+      result(
+        JOURNEYS_CHECK,
+        false,
+        `could not read the skipped journeys: ${oneLine(error?.message)}`
+      ),
+    ];
   }
 }
 
@@ -339,6 +402,11 @@ export function checkIncidents(open) {
   );
 }
 
+function mark(check) {
+  if (!check.ok) return "FAIL";
+  return check.warn ? "WARN" : "PASS";
+}
+
 export function renderReport({ version, sha, tag, checks }) {
   const ready = checks.every((check) => check.ok);
   const lines = [
@@ -347,7 +415,7 @@ export function renderReport({ version, sha, tag, checks }) {
     `Production is at: ${tag ?? "unknown"}`,
     "",
     ...checks.flatMap((check) => [
-      `${check.ok ? "PASS" : "FAIL"}  ${check.name}`,
+      `${mark(check)}  ${check.name}`,
       `      ${check.detail}${check.link ? `\n      ${check.link}` : ""}`,
     ]),
     "",
@@ -428,12 +496,13 @@ export function run({
     checkFiles(version, present),
     checkCi(checkRuns),
     checkSmoke(sha, smokeRuns, jobsOf),
-    journeySkips({
+    ...journeyChecks({
       sha,
       runs: smokeRuns,
       jobsOf,
       gh,
       accepted: () => acceptedAt(api, repo, sha),
+      parked: () => parkedAt(api, repo, sha),
       today,
     }),
     checkIncidents(incidents),

@@ -85,6 +85,7 @@ function SignOutItem({ option }: { readonly option: NavUserSignOut }) {
 export function NavUser({ user, links = [], signOut }: NavUserProps) {
   const { isMobile } = useSidebar();
   const options = toList(signOut);
+  const initials = getInitials(user.name);
 
   return (
     <SidebarMenu>
@@ -93,7 +94,7 @@ export function NavUser({ user, links = [], signOut }: NavUserProps) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton
-                aria-label={`Account menu for ${user.name}`}
+                aria-label={`Account menu for ${initials} ${user.name} ${user.email}`}
                 className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
                 size="lg"
               />
@@ -101,9 +102,7 @@ export function NavUser({ user, links = [], signOut }: NavUserProps) {
           >
             <Avatar className="h-8 w-8 rounded-lg">
               <AvatarImage alt="" src={user.avatar || undefined} />
-              <AvatarFallback className="rounded-lg">
-                {getInitials(user.name)}
-              </AvatarFallback>
+              <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user.name}</span>

@@ -168,19 +168,19 @@ export function AlertBoardFilter({
               >
                 <span>
                   {section.title}{" "}
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="text-foreground/80 tabular-nums">
                     ({section.alerts.length})
                   </span>
                 </span>
               </h2>
               {section.hint ? (
-                <p className="text-caption text-muted-foreground">
+                <p className="text-caption text-foreground/80">
                   {section.hint}
                 </p>
               ) : null}
             </div>
             {section.alerts.length === 0 ? (
-              <p className="text-body-sm text-muted-foreground px-1 py-2">
+              <p className="text-body-sm text-foreground/80 px-1 py-2">
                 {(countIn(sections, section.state) ?? 0) > 0
                   ? "No alerts in this stage match the search."
                   : section.empty}

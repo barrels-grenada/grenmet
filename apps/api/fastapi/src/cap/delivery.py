@@ -204,7 +204,10 @@ async def retry_channel(
         # A retry re-sends the original Alert to subscribers and webhooks: never
         # for a warning that has been cancelled, expired or not yet published.
         raise CapStateError(
-            "A delivery can only be retried while the warning is published."
+            "A picture can only be redrawn for a published, cancelled or expired "
+            "warning."
+            if picture
+            else "A delivery can only be retried while the warning is published."
         )
     job = (
         await session.execute(

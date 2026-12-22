@@ -34,6 +34,15 @@ describe("retryDelivery", () => {
     );
   });
 
+  it.each(["social", "map"])("retries the %s picture", async (channel) => {
+    expect((await retryDelivery(ALERT, channel)).ok).toBe(true);
+    expect(writes.retryCapDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      ALERT,
+      channel
+    );
+  });
+
   it("refuses without the permission, before calling FastAPI", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ deliveryRetry: false }));
     const result = await retryDelivery(ALERT, "push");

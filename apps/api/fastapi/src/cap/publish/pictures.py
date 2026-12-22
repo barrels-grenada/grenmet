@@ -1,5 +1,6 @@
 """Whether a warning's pictures still say what has happened to it (#4665)."""
 
+import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
@@ -25,7 +26,13 @@ MAX_REDRAWS_PER_RUN = 20
 # The check looks at warnings or parts withdrawn or ended this recently.
 _SWEEP_WINDOW = timedelta(days=7)
 _MAX_SWEPT = 500
-_BUSY = (CapJobStatus.QUEUED, CapJobStatus.RUNNING, CapJobStatus.FAILED)
+# The newest job is waiting, or ran and stored nothing: queue no other one.
+_LEFT_ALONE = (
+    CapJobStatus.QUEUED,
+    CapJobStatus.RUNNING,
+    CapJobStatus.FAILED,
+    CapJobStatus.SKIPPED,
+)
 
 
 async def state_of(
@@ -82,9 +89,9 @@ async def queue_stale_pictures(
 ) -> int:
     """Queue a redraw for each picture that shows an old state, ``limit`` at most.
 
-    A picture already waiting is left alone, and so is one whose redraw failed:
-    a person retries that from the delivery view. The warning's row is locked, so
-    two runs at once never queue the same redraw twice. Commits.
+    A picture already waiting is left alone, and so is one whose redraw failed or
+    was skipped: a person retries a failed one from the delivery view. Commits
+    after each warning, so only one row is locked at a time.
     """
     now = utc_now()
     since = now - _SWEEP_WINDOW
@@ -97,8 +104,8 @@ async def queue_stale_pictures(
         )
         .exists()
     )
-    alerts = await session.scalars(
-        select(CapAlert)
+    alert_ids = await session.scalars(
+        select(CapAlert.id)
         .where(
             CapAlert.status == CapStatus.ACTUAL,
             CapAlert.scope == CapScope.PUBLIC,
@@ -117,37 +124,56 @@ async def queue_stale_pictures(
         )
         .order_by(CapAlert.updated_at.desc())
         .limit(_MAX_SWEPT)
-        .with_for_update(skip_locked=True)
     )
     queued = 0
-    for alert in alerts.all():
+    for alert_id in alert_ids.all():
         if queued >= limit:
             break
-        rows = await session.scalars(
-            select(CapJobEvent)
-            .where(
-                CapJobEvent.alert_id == alert.id,
-                CapJobEvent.kind.in_(PICTURE_KINDS),
-            )
-            .order_by(CapJobEvent.created_at)
-            .execution_options(populate_existing=True)
+        queued += await _queue_redraws(
+            session=session, alert_id=alert_id, now=now, limit=limit - queued
         )
-        jobs = list(rows.all())
-        if not jobs:
+        # commit: frees this warning's row lock before the next one is taken
+        await session.commit()
+    return queued
+
+
+async def _queue_redraws(
+    *, session: AsyncSession, alert_id: uuid.UUID, now: datetime, limit: int
+) -> int:
+    """Queue one warning's out-of-date pictures. Another run's locked row is
+    skipped, so two runs at once never queue the same redraw twice."""
+    alert = await session.scalar(
+        select(CapAlert)
+        .where(CapAlert.id == alert_id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    if alert is None:
+        return 0
+    rows = await session.scalars(
+        select(CapJobEvent)
+        .where(
+            CapJobEvent.alert_id == alert.id,
+            CapJobEvent.kind.in_(PICTURE_KINDS),
+        )
+        .order_by(CapJobEvent.created_at)
+        .execution_options(populate_existing=True)
+    )
+    jobs = list(rows.all())
+    if not jobs:
+        return 0
+    _, key = await state_of(session=session, alert=alert, now=now)
+    queued = 0
+    for kind in PICTURE_KINDS:
+        mine = [job for job in jobs if job.kind == kind]
+        if queued >= limit or not mine or mine[-1].status in _LEFT_ALONE:
             continue
-        _, key = await state_of(session=session, alert=alert, now=now)
-        for kind in PICTURE_KINDS:
-            mine = [job for job in jobs if job.kind == kind]
-            if queued >= limit or not mine or mine[-1].status in _BUSY:
-                continue
-            if shown_key(mine) in (None, key):
-                continue
-            session.add(
-                CapJobEvent(
-                    alert_id=alert.id,
-                    kind=kind,
-                    payload={"alert_id": str(alert.id)},
-                )
+        if shown_key(mine) in (None, key):
+            continue
+        session.add(
+            CapJobEvent(
+                alert_id=alert.id, kind=kind, payload={"alert_id": str(alert.id)}
             )
-            queued += 1
+        )
+        queued += 1
     return queued

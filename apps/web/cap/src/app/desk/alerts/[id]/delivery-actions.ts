@@ -8,7 +8,7 @@ import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
 
 /** The channels that run as jobs; the only ones that can be retried. */
-const RETRYABLE = new Set(["email", "push", "webhooks", "social"]);
+const RETRYABLE = new Set(["email", "push", "webhooks", "social", "map"]);
 
 /**
  * Retry one failed delivery channel. The gate and `cap.delivery.retry` are

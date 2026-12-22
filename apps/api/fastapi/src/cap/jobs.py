@@ -36,7 +36,6 @@ async def expire_cap_alerts(ctx: dict[str, Any]) -> int:
         )
         try:
             await pictures.queue_stale_pictures(session=session)
-            await session.commit()
         except Exception as exc:  # pictures never fail the expiry that was done
             logger.exception(
                 "CAP stale picture check failed",

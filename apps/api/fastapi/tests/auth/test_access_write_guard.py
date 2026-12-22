@@ -1,4 +1,4 @@
-"""Every write that can give someone access asks a superuser for a recent code, or says why not.
+"""Writes seen giving someone access ask a superuser for a recent code, or say why not.
 
 ``test_step_up.py`` finds superuser and admin routes by how they check the caller. That
 misses a route any keyed manager may call which gives access all the same. This test looks
@@ -6,15 +6,25 @@ at what a route does instead, in every module. A write route counts when
 
 * it names an account-administration key or a key that needs two-step sign-in, or
 * its handler reaches code that writes one of ``GRANT``: a role assignment, a membership
-  or its role, a grant, an invitation, an app switched on, a product's access policy,
-  an API key, a scanner's pass or pairing, a role's permissions, superuser status or an
-  approved registration.
+  or its role, a membership or scan grant, an invitation, an app switched on, a
+  product's access policy, an API key, a scanner's pass or pairing, a role's
+  permissions, superuser status or an approved registration.
 
-Each one is gated (ADR-0070 section 3), listed as ungated in ``test_step_up.py``, or
-listed here with its reason. It reads ``src`` functions called by name, four calls deep,
-through decorators, nested functions and imports made inside a function. A grant made
-through a method, a callback, ``setattr`` or plain SQL is not seen, nor is a field that is
-not in ``GRANT``: list such a route by hand.
+Each one it finds is gated (ADR-0070 section 3), listed as ungated in
+``test_step_up.py``, or listed here with its reason.
+
+A pass is not proof that no other write gives access. The test does not see
+
+* a grant whose class or field is not in ``GRANT``, which is a fixed list of names: a
+  module's own grant class counts only once it is added there;
+* a key named inside ``service.function()`` or read as ``module.CONSTANT``: keys are
+  looked for in the handler, its dependencies and the helpers they call by bare name,
+  three calls deep;
+* a grant made through a method, a callback, ``setattr`` or plain SQL: grants are
+  followed through ``src`` functions called as ``name`` or ``module.name``, four calls
+  deep, through decorators, nested functions and imports made inside a function.
+
+Check a route like that by hand.
 """
 
 import inspect

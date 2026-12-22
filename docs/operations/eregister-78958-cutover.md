@@ -8,17 +8,16 @@
 The hourly observations of station 78958 (MBIA, manual, 24 hours a day) have two records
 today: the **paper register**, and the **Excel sheet** (the eRegister in Excel, a workbook per
 month, also called the CL1 sheet). The hourly SYNOP goes to WMO in two ways: by email through EDIS
-(the **EDIS email**; confirmed by the owner on 22 Dec 2026), and on WIS2 from a server of the
-Caribbean Meteorological Organization, under GMS's centre name `gd-metservice` (the **CMO report**;
-seen from outside for every hour of 21 and 22 Dec 2026 that was looked up). The new **eRegister** in GMS Admin
-becomes the third record. The owner has decided (14, 15 and 16 Dec 2026):
+(the **EDIS email**; confirmed by the owner on 22 Dec 2026), and on WIS2 through a platform of the
+Caribbean Meteorological Organization (the **CMO report**; details to be confirmed with CMO). The new
+**eRegister** in GMS Admin becomes the third record. The owner has decided (14, 15 and 16 Dec 2026):
 
 - The observers run eRegister **beside what they do today from Monday 4 January 2027, 00 UTC**
   (20:00 on Sunday 3 January in Grenada), and what they do today is kept as the fallback.
 - If the run is clean for **two weeks** (to Sunday 17 January), eRegister takes over; the
   decision is taken on Monday 18 January.
-- eRegister is the source of truth that publishes 78958 to WIS2, and SURFACE does not publish
-  under this identifier (#619, #2221, ADR-0032).
+- From the change on, eRegister is the source of truth that publishes 78958 to WIS2. SURFACE does
+  not publish under this identifier (#619, #2221, ADR-0032).
 
 How the three records work together (Barrels project lead, 22 Dec 2026):
 
@@ -26,16 +25,10 @@ How the three records work together (Barrels project lead, 22 Dec 2026):
   exactly as today. eRegister is the only addition and sends nothing (#4228).
 - eRegister is compared with the Excel sheet for every UTC day, when the sheet for that day is
   complete, because that one can be saved as a file. The paper register settles any difference.
-- When eRegister starts to send, the EDIS email of the SYNOP goes on. It stops only when the GMS
-  lead says "Stop the email from hour X", after the reports have been seen from outside our own systems and WMO has agreed
-  (runbook, section 5). Until then each hour goes by email and on WIS2, as it does today.
-- The CMO report is the fourth way an hour travels today, beside the paper register, the Excel sheet
-  and the EDIS email. The run changes nothing there: eRegister sends nothing, so there is no double.
-- The CMO report stops at the hour at which eRegister starts to send, agreed with CMO in advance: two
-  senders with the same name on WIS2 would hide each other.
-- What stops, stops in this order: the CMO report, the EDIS email, the Excel sheet, the paper
-  register. The EDIS
-  message may be made from the Excel sheet, so the sheet never stops before the email.
+- The change from the present routes to eRegister has its own plan, agreed with CMO and WMO before
+  anything changes, on 18 January at the earliest. Until the GMS lead gives the word, every present
+  route goes on, the CMO report included. What this page and the runbook say about the cutover is the
+  earlier draft until that plan replaces it.
 
 This page is the plan; the day-by-day checks, pass and fail criteria, the sending switch,
 rollback and communications are in `eregister-78958-parallel-run-runbook.md`. Code facts are in `docs/api/eregister-reference.md` (invariants in `apps/api/fastapi/src/eregister/AGENTS.md`);
@@ -72,27 +65,22 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 ### 1.2 Sending (WIS2 and email): before cutover, not before the run
 
 With sending off, approving an hour attempts no send, so these can wait until sending goes
-on (18 January at the earliest). They must all be done before that.
+on (18 January at the earliest). They must all be done before that. Do not start on them before the
+plan for the change is agreed (runbook, section 5): a test file could go out as a real report.
 
-- [ ] These five settings are set or confirmed for production (`docs/env.md`). No other `WIS2BOX_`
-      setting needs a value:
+- [ ] These five settings are set for production (`docs/env.md`), and a test file reaches
+      wis2box. No other `WIS2BOX_` setting needs a value:
       - variables `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET` and
-        `WIS2BOX_TOPIC_HIERARCHY` (the last two have a default in the code: confirm them);
+        `WIS2BOX_TOPIC_HIERARCHY`;
       - secrets `WIS2BOX_S3_ACCESS_KEY_ID` and `WIS2BOX_S3_SECRET_ACCESS_KEY`.
 
       The station settings keep their defaults (`WIS2BOX_WIGOS_ID` is `0-20000-0-78958`).
       The wis2box that receives production files must be up: the weather stack move is
       tracked in #4083 (open).
-- [ ] It is settled with CMO which wis2box publishes as `gd-metservice` from the first hour that
-      eRegister sends, and who stops the CMO report at that hour (runbook, section 5, step 1).
-- [ ] The address is that wis2box, not a local one, confirmed by the wis2box operator, and the storage is reached with a file that is not published (runbook,
-      section 5, step 2). Never test with a file under the live topic.
-- [ ] A report can be seen from outside our own systems (runbook, section 5, "See a report from
-      outside").
 - [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset. It is not for observations: it is the
       switch for handing CAP warnings to wis2box, which uses the same storage settings.
-- [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409), never with the
-      EDIS address in it, and `EREGISTER_SEND_REQUIRE_ACCEPTED` stays `true`.
+- [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
+      `EREGISTER_SEND_REQUIRE_ACCEPTED` stays `true`.
 - [ ] The worker is running `send_wis2_publications` (every 30 s), and the
       freshness feed `wis2box_publications` (15 minute window) reports in the staff
       freshness report.
@@ -150,8 +138,8 @@ Rules the plan relies on:
 ## 3. The parallel run (4 to 17 January 2027)
 
 Every hour of 78958 (00 to 23 UTC) is recorded in the paper register and the Excel sheet, as
-today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 January, which is 20:00 on
-Sunday 3 January in Grenada.
+today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 January, which is
+20:00 on Sunday 3 January in Grenada.
 
 1. Observer enters the hour in wxRegister (gaa-admin, `/wxproducts/hourly`, on the
    sidebar) with the coded groups as on the paper register
@@ -163,7 +151,7 @@ Sunday 3 January in Grenada.
 3. Sending is off for the run, on at cutover (#4228): before the first hour, a holder of
    `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
    with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
-   email (no duplicate reports to WMO while the EDIS email still goes). At cutover
+   email (no duplicate reports to WMO while the present routes still send). At cutover
    the same call with `{"enabled": true}` turns sending on. The default is on; with it
    off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
    `eregister_send_refused`): 78958 is record only until it is turned on. With it
@@ -174,8 +162,8 @@ Sunday 3 January in Grenada.
    nothing sent). A GMS lead reads `GET /org/missing-hours` (every hour accepted), because
    only that role holds its key. Who does which check: runbook, sections 1 and 3.
 5. Comparison of each hour with the Excel sheet, one UTC day at a time when the sheet for that
-   day is complete, and all 14 days before 18 January; the paper register settles any difference. Follow
-   `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
+   day is complete, and all 14 days before 18 January; the paper register settles any difference.
+   Follow `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
    #4227): it compares the Excel sheet with `GET /eregister/export` and lists every
    difference as a line with hour, element, both values and the reason.
 6. The automatic checks run without the observer: the AWC cross-check against the
@@ -216,7 +204,8 @@ Go (eRegister takes over) needs all of:
 6. The success metric of the flag holds: every 78958 hour recorded in eRegister for 7 days.
 
 No-go: extend the run another week (decide again the following Monday) or stop
-(section 6). The paper register, the Excel sheet, the EDIS email and the CMO report go on in both cases.
+(section 6). The paper register, the Excel sheet, the EDIS email and the CMO report go on in
+both cases.
 
 ### 4.3 The missing-hour alert
 
@@ -246,8 +235,8 @@ flag with no subject. The worker picks it up within 30 seconds. Switch off with
 
 ## 6. Rollback
 
-The paper register, the Excel sheet, the EDIS email and the CMO report never stop during the run, so rollback
-is a decision, not a repair.
+The paper register, the Excel sheet, the EDIS email and the CMO report never stop during the run, so
+rollback is a decision, not a repair.
 
 1. **During the run:** they stay the record and the sender; stop entering in eRegister (or
    continue record-only). Nothing to undo elsewhere.
@@ -256,17 +245,16 @@ is a decision, not a repair.
    Approvals then queue nothing, waiting files and emails are cancelled and hand sends are
    refused; no role needs to change. A WIS2 file already sent cannot be unsent, and a
    correction made while sending is off is recorded only: tell the GMS lead, who has it sent
-   by EDIS email.
+   by the present routes.
 3. **Silence the alert:** disable the flag `eregister-observation-alerts`.
 4. **Wrong data kept in the register:** reject a draft (`.../reject`, reason 3+
    characters); rejected rows are never public or sent. Correct an approved hour
    (`.../correct`): reject is refused for it. Do not delete. Imported or
    archive data is `historical` and is unaffected.
-5. **After the cutover** (after 18 January): while the EDIS email still goes, sending is turned off
-   and the CMO report starts again. Once it has stopped, it starts again with the first hour that was not approved yet when
-   sending was read as off, and it reports every hour that was not sent or not seen from outside
-   (runbook, section 7). The gap hours are entered later from the
-   paper register through `POST /eregister/observations` (or the CL1 import,
+5. **After the cutover** (after 18 January): the same steps, plus the old route reports
+   every hour that was not sent (runbook, section 7, step 2), and the GMS lead names
+   the date the old method resumes and the gap hours are entered later from the
+   paper record through `POST /eregister/observations` (or the CL1 import,
    `docs/operations/eregister-csv-import.md`, which saves drafts only on a local
    machine and needs the owner's go for anything else).
 6. Record the reason in the issue (#3041) and fix before trying again.
@@ -281,10 +269,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Start of the run (4 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
 | Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster                           |
 | Go to cutover (18 January)        | Owner, on the GMS lead's recommendation                              |
-| Which wis2box eRegister uses, and when the CMO report stops | Owner with the GMS lead, agreed with CMO |
-| When the EDIS email stops         | GMS lead, after WMO's answer and with the owner's agreement          |
-| When the Excel sheet stops        | GMS lead, after the EDIS email has stopped                           |
-| What happens to the paper register | Owner with the GMS lead                                             |
+| When a present record or route stops | Owner with the GMS lead, in the plan for the change               |
 | Rollback                          | The GMS lead may call it at any time; the owner is told the same day |
 
 ## 8. Open items
@@ -294,7 +279,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Hands-on session (guide written: `eregister-observer-quick-guide.md`)                                  | #4226 |
 | Hour-by-hour comparison against the Excel sheet (built; runbook `eregister-parallel-run-comparison.md`) | #4227 |
 | What is transmitted during the run                                                                     | #4228 |
-| How the hour gets to the CMO server, which wis2box eRegister uses, the right station and barometer heights, WMO's answer on stopping the email, and the bulletin header (runbook, section 5, step 1) | #3041 |
+| The plan for the change from the present routes to eRegister, to be agreed with CMO and WMO              | #3041 |
 | Production send monitoring configuration                                                               | #645  |
 | Weather stack and wis2box on the home server                                                           | #4083 |
 | Owner's fine-tuning and missing-feature list (each its own issue linked to #3041)                      | #3041 |

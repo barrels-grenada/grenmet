@@ -12,8 +12,8 @@ as a file. **The paper register settles a difference**: it says which of the two
 
 The platform runtime does this once for every UTC day, when the sheet for that day is complete and a
 GMS lead has handed it over, and the reviewer explains the differences. It may be some days later if
-the sheet is filled in from paper, but all 14 days are compared before the decision on 18 January. The files are handed over privately, never through an issue
-or a pull request.
+the sheet is filled in from paper, but all 14 days are compared before the decision on 18 January.
+The files are handed over privately, never through an issue or a pull request.
 The script reads two files, writes to no database and lists every difference as one
 line: hour, element, both values and the reason.
 

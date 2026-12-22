@@ -78,11 +78,12 @@ describe("parseWeather", () => {
     expect(parseWeather("Dust haze")).toEqual([{ id: "saharan-dust" }]);
   });
 
-  // Known production gap: `LEGACY_WEATHER_TYPES[value]` (weather-types.ts:164)
-  // reads inherited keys, so "constructor" parses to a function id.
-  it.fails("does not treat Object.prototype names as legacy labels", () => {
+  // Only the table's own labels are legacy labels; names every object
+  // inherits are ordinary unknown input.
+  it("does not treat Object.prototype names as legacy labels", () => {
     expect(parseWeather("constructor")).toEqual([]);
     expect(parseWeather("toString")).toEqual([]);
+    expect(parseWeather("__proto__")).toEqual([]);
   });
 });
 
@@ -113,9 +114,11 @@ describe("isValidWeather", () => {
     expect(isValidWeather("haze,")).toBe(false);
   });
 
-  // Known production gap: same inherited-key lookup at weather-types.ts:192.
-  it.fails("rejects Object.prototype names", () => {
+  // Inherited object names are not stored labels.
+  it("rejects Object.prototype names", () => {
     expect(isValidWeather("constructor")).toBe(false);
+    expect(isValidWeather("toString")).toBe(false);
+    expect(isValidWeather("__proto__")).toBe(false);
   });
 });
 

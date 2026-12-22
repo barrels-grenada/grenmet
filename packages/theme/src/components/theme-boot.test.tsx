@@ -104,10 +104,9 @@ describe("ThemeBootScript", () => {
     expect(boot().getAttribute("data-font")).toBe("a b");
   });
 
-  // Known production gap: `decodeURIComponent` in `readCookie` throws on a
-  // malformed value (theme-boot.tsx:59), the outer catch swallows it and no
-  // attribute is applied, so the page flashes the wrong theme.
-  it.fails("treats a cookie that cannot be decoded as unusable and still sets the theme", () => {
+  // A malformed cookie value reads as no cookie: the default applies and the
+  // theme attribute and dark class are still set.
+  it("treats a cookie that cannot be decoded as unusable and still sets the theme", () => {
     stubDeviceScheme("dark");
     setCookie("theme_mode", "%E0%A4%A");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);

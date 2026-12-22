@@ -146,13 +146,12 @@ jobs:
           # Never export PGDATA_VOLUME itself: Compose prefers the shell, even empty.
           CORE_PGDATA_VOLUME: ${{ vars.CORE_PGDATA_VOLUME }}
           # Point-in-time recovery (docs/operations/pitr.md). Unset is off, and then
-          # nothing below is used. PITR_POSTGRES_IMAGE is a repository variable, so that
-          # recovery-image-scan.yml scans the image that runs.
+          # nothing below is used. The image is not a setting: deploys take its digest
+          # from scripts/production/recovery-image.txt.
           PITR_ENABLED: ${{ vars.PITR_ENABLED }}
-          PITR_POSTGRES_IMAGE: ${{ vars.PITR_POSTGRES_IMAGE }}
           PITR_WALG_GENERATION: ${{ vars.PITR_WALG_GENERATION }}
           PITR_WALG_S3_PREFIX: ${{ vars.PITR_WALG_S3_PREFIX }}
-          PITR_WALG_PGP_PUBLIC_KEY: ${{ vars.PITR_WALG_PGP_PUBLIC_KEY }}
+          PITR_WALG_PGP_PUBLIC_KEY: ${{ secrets.PITR_WALG_PGP_PUBLIC_KEY }}
           PITR_R2_ENDPOINT: ${{ secrets.PITR_R2_ENDPOINT }}
           PITR_R2_ACCESS_KEY_ID: ${{ secrets.PITR_R2_ACCESS_KEY_ID }}
           PITR_R2_SECRET_ACCESS_KEY: ${{ secrets.PITR_R2_SECRET_ACCESS_KEY }}

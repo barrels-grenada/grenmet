@@ -4,8 +4,8 @@ name: Recovery image scan
 # docs/operations/pitr.md) is published by the owner, not by a release, so the daily image
 # scan does not know it. The same policy, in two places:
 # - a pull request that changes the image builds and scans it. Nothing is pushed.
-# - every day, the published image that deploys use (repository variable
-#   PITR_POSTGRES_IMAGE; skipped while it is unset). A red run alerts the owner's phone.
+# - every day, the approved image that deploys use: scripts/production/recovery-image.txt on
+#   main. No line there means none is approved yet. A red run alerts the owner's phone.
 # The fix is a new image: raise DEBIAN_PATCH_DATE or the WAL-G version, then publish it.
 on:
   pull_request:
@@ -58,8 +58,8 @@ jobs:
           name: postgres-walg
 
   published:
-    name: Scan the published image
-    if: ${{ github.event_name != 'pull_request' && vars.PITR_POSTGRES_IMAGE != '' }}
+    name: Scan the approved image
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -69,16 +69,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the approved image
+        id: approved
+        run: |
+          file=scripts/production/recovery-image.txt
+          image=$([ ! -f "$file" ] || grep -vE '^(#|$)' "$file" || true)
+          if [ -z "$image" ]; then
+            echo "No recovery image is approved yet, so there is nothing to scan." >> "$GITHUB_STEP_SUMMARY"
+          elif ! [[ "$image" =~ ^ghcr\.io/barrels-grenada/postgres-walg@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::$file does not hold one approved image"
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Log in to GitHub Container Registry
+        if: ${{ steps.approved.outputs.image != '' }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Enforce the image vulnerability policy
+        if: ${{ steps.approved.outputs.image != '' }}
         uses: ./.github/actions/scan-image
         with:
-          image: ${{ vars.PITR_POSTGRES_IMAGE }}
+          image: ${{ steps.approved.outputs.image }}
           scope: infra/postgres/pitr/Dockerfile#runner
           name: postgres-walg
           source: remote

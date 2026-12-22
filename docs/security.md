@@ -209,8 +209,8 @@ the `factory-landed` issue, at most once a day per check, when
 ("Shared CI failure: <check>").
 `.github/workflows/recovery-image-scan.yml` applies the same policy to the
 [point-in-time recovery](operations/pitr.md) database image, which the owner publishes outside a
-release: on a pull request that changes it, and daily for the published digest in the repository
-variable `PITR_POSTGRES_IMAGE`. It opens no fix pull request; a red run comments on the
+release: on a pull request that changes it, and daily for the approved digest in
+`scripts/production/recovery-image.txt` on `main`. It opens no fix pull request; a red run comments on the
 `factory-landed` issue.
 `pipeline-staging.yml` also scans each promoted digest before it deploys, so a
 digest that has become vulnerable since its build cannot reach staging.

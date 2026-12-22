@@ -98,6 +98,7 @@ export default async function DeskAlertPage({
         <div className="space-y-6">
           <SavedAlert alert={alert} />
           <AlertDelivery
+            alert={alert}
             alertId={alert.id}
             canRetry={
               gate.permissions.deliveryRetry &&

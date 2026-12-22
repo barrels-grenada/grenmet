@@ -344,12 +344,14 @@ Exercise.
 2. **New warning**: headline, Status, hazard, Product and Colour, at least one
    parish, **Expires**, description. **Save draft**. On production a new warning
    starts as **Actual**. Check Status before you save.
-3. On the alert page: **Validate**, tick the review box, **Request review**,
-   validate again, **Approve**, validate again, **Publish**, then **Publish now**
-   (steps 3 to 8 of the acceptance sheet). You may approve your own warning while
-   the self-approval policy is on; a colleague reviews it afterwards.
-4. Emergency only: **Emergency publish** needs `cap.alert.publish_emergency`
-   (`cap-duty-supervisor`), a written reason and skips approval.
+3. On the alert page the check runs by itself. Press **Approve and publish**,
+   read the summary, tick **I have checked this warning**, then press **Approve
+   and publish now** (steps 3 to 8 of the acceptance sheet). You may approve your
+   own warning while the self-approval policy is on; a colleague reviews it
+   afterwards. When it is off, the page offers **Request review** instead.
+4. Emergency only: open **Emergency**, press **Emergency publish**, write the
+   reason and confirm. It needs `cap.alert.publish_emergency`
+   (`cap-duty-supervisor`) and skips approval.
 
 **Cancel.** On the published alert page, under **Change or withdraw**, type a
 **Cancellation reason**, **Cancel alert**, **Confirm cancellation**

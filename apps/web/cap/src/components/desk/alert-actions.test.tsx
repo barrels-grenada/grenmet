@@ -1,14 +1,16 @@
-import type { CapAlertPublic } from "@barrelsgd/api-client";
+import type { CapAlertPublic, CapInfoPublic } from "@barrelsgd/api-client";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeskPermissions } from "@/lib/desk/permissions";
-import { deskAlert } from "@/test/desk-alert.fixture";
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -18,6 +20,7 @@ const api = vi.hoisted(() => ({
   capCancelAlert: vi.fn(),
   capEmergencyPublishAlert: vi.fn(),
   capExpireAlert: vi.fn(),
+  capGetAlert: vi.fn(),
   capIssueAlertUpdate: vi.fn(),
   capPublishAlert: vi.fn(),
   capRecordAlertReview: vi.fn(),
@@ -29,14 +32,23 @@ vi.mock("@barrelsgd/api-client", () => api);
 import { AlertActions } from "./alert-actions";
 
 const IMPORTED_NOTICE = /This alert was imported/u;
-const PATTERN_1 = /I have reviewed/u;
-const PATTERN_2 = /Not published: the CAP XML does not follow/u;
-const PATTERN_3 = /Note \(needed/u;
-const PATTERN_4 = /not a valid date/u;
-const PATTERN_5 = /severity Critical is not a CAP value/u;
-const PATTERN_6 = /checked this imported alert/u;
+const SCHEMA_REFUSED = /Not published: the CAP XML does not follow/u;
+const NOT_A_DATE = /not a valid date/u;
+const NOT_A_CAP_VALUE = /severity Critical is not a CAP value/u;
+const IMPORT_TICK = /checked this imported alert/u;
 const SELF_APPROVED_REVIEWED = /Self-approved, then reviewed/u;
 const PATTERN_7 = /A public CAP Cancel message was issued/u;
+const CHECKED = "I have checked this warning";
+const PRACTICE = "Practice: nobody is notified";
+const LIVE = "This goes to the public now";
+const NOT_SHOWN = "Not shown to the public";
+const FIX_FIRST = "Fix the problems above first";
+const APPROVAL_FIRST = /Needs approval first/u;
+const COLLEAGUE_MUST = /a colleague must approve it/u;
+const COLLEAGUE_LATER = /colleague reviews it afterwards/u;
+const REASON = /Why it cannot wait/u;
+const NOTE = /^Note/u;
+const AUTHOR = "author-id";
 
 const ALL: DeskPermissions = {
   approve: true,
@@ -68,13 +80,17 @@ function ok<T>(value: T) {
   return { unwrap: () => Promise.resolve(value) };
 }
 
-function refused(status: number, detail: unknown) {
+function refused(status: number, detail: unknown, code?: string) {
   const error = Object.assign(new Error("failed"), {
-    data: { detail },
+    data: { code, detail },
     name: "ResponseError",
     status,
   });
   return { unwrap: () => Promise.reject(error) };
+}
+
+function noAnswer() {
+  return { unwrap: () => Promise.reject(new TypeError("fetch failed")) };
 }
 
 function snapshot(schemaMismatch: string | null = null) {
@@ -82,6 +98,11 @@ function snapshot(schemaMismatch: string | null = null) {
     alert: deskAlert({ lifecycle_state: "PUBLISHED" }),
     snapshot: { schema_mismatch: schemaMismatch },
   };
+}
+
+/** The author's own warning, under a policy that lets them approve it. */
+function own(overrides: Partial<CapAlertPublic> = {}) {
+  return deskAlert({ self_approval_allowed: true, ...overrides });
 }
 
 function show(
@@ -94,75 +115,516 @@ function show(
   );
 }
 
-async function validateAndTick() {
-  fireEvent.click(screen.getByRole("button", { name: "Validate" }));
-  await screen.findByText("Validation passed.");
-  fireEvent.click(screen.getByRole("checkbox", { name: PATTERN_1 }));
+/** Waits for the automatic check, then opens the button's dialog. */
+async function open(name: string) {
+  const button = await screen.findByRole("button", { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  return within(await screen.findByRole("alertdialog"));
+}
+
+/** One button, one tick, one button. */
+async function take(name: string, confirmName: string) {
+  const dialog = await open(name);
+  fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+  fireEvent.click(dialog.getByRole("button", { name: confirmName }));
 }
 
 async function confirm(name: string) {
   fireEvent.click(await screen.findByRole("button", { name }));
 }
 
+/** The three calls of "Approve and publish", all accepted. */
+function acceptAll() {
+  api.capSubmitAlert.mockReturnValue(ok(own({ lifecycle_state: "SUBMITTED" })));
+  api.capApproveAlert.mockReturnValue(
+    ok(own({ lifecycle_state: "APPROVED", self_approved: true }))
+  );
+  api.capPublishAlert.mockReturnValue(ok(snapshot()));
+}
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   api.capValidateAlert.mockReturnValue(
     ok({ errors: [], is_valid: true, warnings: ["Check affected areas."] })
   );
+  api.capGetAlert.mockReturnValue(ok(deskAlert()));
 });
 
-describe("a draft", () => {
-  it("needs a passed validation and the review tick before review is requested", async () => {
-    api.capSubmitAlert.mockReturnValue(ok(deskAlert()));
+describe("the check", () => {
+  it("runs by itself when a saved warning opens, with no Validate button", async () => {
     show(deskAlert());
-    const request = screen.getByRole("button", { name: "Request review" });
-    expect(request).toBeDisabled();
-
-    await validateAndTick();
+    expect(await screen.findByText("Validation passed.")).toBeVisible();
     expect(screen.getByText("Warning: Check affected areas.")).toBeVisible();
-    fireEvent.click(request);
-
-    await screen.findByText("Review requested.");
-    expect(api.capSubmitAlert).toHaveBeenCalledWith({
-      body: { note: null },
+    expect(api.capValidateAlert).toHaveBeenCalledWith({
       path: { alert_id: deskAlert().id },
     });
-    expect(router.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Validate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 
-  it("lists validation errors and keeps every action disabled", async () => {
-    api.capValidateAlert.mockReturnValue(
-      ok({ errors: ["Expires is in the past"], is_valid: false, warnings: [] })
+  it("runs again after the state changes", async () => {
+    const { rerender } = show(deskAlert());
+    await screen.findByText("Validation passed.");
+    rerender(
+      <AlertActions
+        alert={deskAlert({
+          lifecycle_state: "SUBMITTED",
+          updated_at: "2026-11-01T11:05:00Z",
+        })}
+        permissions={ALL}
+        userId="someone-else"
+      />
     );
+    await waitFor(() => expect(api.capValidateAlert).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Validation passed.")).toBeVisible();
+  });
+
+  it("lists the problems, keeps the steps off with a reason, and can check again", async () => {
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: ["Expires is missing"], is_valid: false, warnings: [] })
+    );
+    show(own(), ALL, AUTHOR);
+    expect(await screen.findByText("Error: Expires is missing")).toBeVisible();
+    const main = screen.getByRole("button", { name: "Approve and publish" });
+    expect(main).toBeDisabled();
+    expect(main).toHaveAccessibleDescription(FIX_FIRST);
+    expect(screen.getByText(FIX_FIRST)).toBeVisible();
+
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [], is_valid: true, warnings: [] })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await screen.findByText("Validation passed.");
+    expect(main).toBeEnabled();
+  });
+
+  it("announces a check that could not run and offers it again", async () => {
+    api.capValidateAlert.mockReturnValue(noAnswer());
     show(deskAlert());
-    fireEvent.click(screen.getByRole("button", { name: "Validate" }));
-    await screen.findByText("Validation failed.");
-    expect(screen.getByText("Error: Expires is in the past")).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: PATTERN_1 })).toBeDisabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The check could not run."
+    );
+    expect(screen.getByRole("button", { name: "Check again" })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: "Request review" })
     ).toBeDisabled();
   });
 
-  it("links to Edit draft only with the edit permission", () => {
-    show(deskAlert());
+  it("offers Check again once the result is old", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      show(deskAlert());
+      await screen.findByText("Validation passed.");
+      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 1000);
+      expect(
+        await screen.findByRole("button", { name: "Check again" })
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not run for a warning that is already out", () => {
+    show(deskAlert({ lifecycle_state: "PUBLISHED" }));
+    expect(api.capValidateAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe("the author publishes their own warning", () => {
+  it("shows one main button and makes the three calls in order", async () => {
+    acceptAll();
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+
+    expect(await screen.findByText("Published.")).toBeVisible();
+    const path = { alert_id: deskAlert().id };
+    expect(api.capSubmitAlert).toHaveBeenCalledExactlyOnceWith({
+      body: { note: null },
+      path,
+    });
+    expect(api.capApproveAlert).toHaveBeenCalledExactlyOnceWith({
+      body: { note: null },
+      path,
+    });
+    expect(api.capPublishAlert).toHaveBeenCalledExactlyOnceWith({
+      body: { confirm_imported: false, note: null },
+      path,
+    });
+    const order = [
+      api.capSubmitAlert,
+      api.capApproveAlert,
+      api.capPublishAlert,
+    ].map((call) => call.mock.invocationCallOrder[0] ?? 0);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(api.capEmergencyPublishAlert).not.toHaveBeenCalled();
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("needs the tick, and says so", async () => {
+    show(own(), ALL, AUTHOR);
+    const dialog = await open("Approve and publish");
+    const go = dialog.getByRole("button", { name: "Approve and publish now" });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription("Tick the box first");
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    expect(go).toBeEnabled();
+    expect(api.capSubmitAlert).not.toHaveBeenCalled();
+  });
+
+  it("forgets the tick when the dialog is closed", async () => {
+    show(own(), ALL, AUTHOR);
+    const first = await open("Approve and publish");
+    fireEvent.click(first.getByRole("checkbox", { name: CHECKED }));
+    fireEvent.click(first.getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const second = await open("Approve and publish");
+    expect(second.getByRole("checkbox", { name: CHECKED })).not.toBeChecked();
+  });
+
+  it("keeps Request review as the second button", async () => {
+    api.capSubmitAlert.mockReturnValue(ok(own()));
+    show(own(), ALL, AUTHOR);
+    await take("Request review", "Send for review");
+    expect(await screen.findByText("Review requested.")).toBeVisible();
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+  });
+
+  it("puts a note on the first record only", async () => {
+    acceptAll();
+    show(own(), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Radar at 10:00" },
+    });
+    await take("Approve and publish", "Approve and publish now");
+    await screen.findByText("Published.");
+    expect(api.capSubmitAlert.mock.calls[0]?.[0].body.note).toBe(
+      "Radar at 10:00"
+    );
+    expect(api.capApproveAlert.mock.calls[0]?.[0].body.note).toBeNull();
+    expect(api.capPublishAlert.mock.calls[0]?.[0].body.note).toBeNull();
+  });
+
+  it("goes on from Awaiting approval with the two calls that are left", async () => {
+    acceptAll();
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    await screen.findByText("Published.");
+    expect(api.capSubmitAlert).not.toHaveBeenCalled();
+    expect(api.capApproveAlert).toHaveBeenCalledOnce();
+    expect(api.capPublishAlert).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a step that fails", () => {
+  it("stops at a refused approval, and says which step and what state", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(
+      refused(403, "no", "CAP_SELF_APPROVAL_NOT_ALLOWED")
+    );
+    api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "SUBMITTED" })));
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Stopped at step 2 of 3: approve.");
+    expect(alert).toHaveTextContent(
+      "The warning is awaiting approval. It has not been published."
+    );
+    expect(alert).toHaveTextContent(
+      "Ask a colleague who can approve warnings to approve it."
+    );
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+    expect(screen.queryByText("Published.")).toBeNull();
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the first step without approving or publishing", async () => {
+    acceptAll();
+    api.capSubmitAlert.mockReturnValue(refused(409, "Wrong state"));
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Stopped at step 1 of 3: request review.");
+    expect(alert).toHaveTextContent("The warning is still a draft.");
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+  });
+
+  it("says it is published when only the answer to the last step was lost", async () => {
+    acceptAll();
+    api.capPublishAlert.mockReturnValue(noAnswer());
+    api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "PUBLISHED" })));
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The warning is published. Do not publish it again."
+    );
+  });
+
+  it("does not guess the state when it cannot be read", async () => {
+    acceptAll();
+    api.capPublishAlert.mockReturnValue(noAnswer());
+    api.capGetAlert.mockReturnValue(noAnswer());
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Its state could not be read. Reload the page before you try again."
+    );
+  });
+
+  it("never publishes text that changed after the page was opened", async () => {
+    acceptAll();
+    api.capSubmitAlert.mockReturnValue(
+      ok(
+        own({
+          info: [deskInfo({ headline: "Changed by a colleague" })],
+          lifecycle_state: "SUBMITTED",
+        })
+      )
+    );
+    api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "SUBMITTED" })));
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This warning was changed after you opened it."
+    );
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+  });
+
+  it("is not stopped by empty fields or row ids the page read left out", async () => {
+    acceptAll();
+    api.capSubmitAlert.mockReturnValue(
+      ok(
+        own({
+          info: [
+            deskInfo({
+              id: "another-row",
+              onset: null,
+            } as Partial<CapInfoPublic>),
+          ],
+          lifecycle_state: "SUBMITTED",
+          restriction: null,
+        })
+      )
+    );
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    expect(await screen.findByText("Published.")).toBeVisible();
+  });
+});
+
+describe("someone who may not do every step", () => {
+  it("sees Request review only without the approve right", async () => {
+    show(own(), { ...ALL, approve: false }, AUTHOR);
+    await screen.findByText("Validation passed.");
+    expect(
+      screen.getByRole("button", { name: "Request review" })
+    ).toBeVisible();
+    for (const name of ["Approve and publish", "Approve", "Publish"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("sees Request review only when the policy forbids self-approval", async () => {
+    show(own({ self_approval_allowed: false }), ALL, AUTHOR);
+    await screen.findByText("Validation passed.");
+    expect(
+      screen.getByRole("button", { name: "Request review" })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Approve and publish" })
+    ).toBeNull();
+    expect(screen.getByText(COLLEAGUE_MUST)).toBeVisible();
+  });
+
+  it("treats an unknown policy as not allowed", () => {
+    show(deskAlert(), ALL, AUTHOR);
+    expect(
+      screen.queryByRole("button", { name: "Approve and publish" })
+    ).toBeNull();
+  });
+
+  it("counts an editor as an author", () => {
+    show(
+      deskAlert({ author_user_ids: [AUTHOR, "editor-id"] }),
+      ALL,
+      "editor-id"
+    );
+    expect(
+      screen.queryByRole("button", { name: "Approve and publish" })
+    ).toBeNull();
+  });
+
+  it("lets a colleague approve and publish while self-approval is off", async () => {
+    show(deskAlert({ lifecycle_state: "SUBMITTED" }));
+    const dialog = await open("Approve and publish");
+    expect(dialog.queryByText(COLLEAGUE_LATER)).toBeNull();
+  });
+
+  it("says why Publish is off while the warning waits for approval", () => {
+    show(
+      deskAlert({ lifecycle_state: "SUBMITTED" }),
+      { ...ALL, approve: false },
+      AUTHOR
+    );
+    const publish = screen.getByRole("button", { name: "Publish" });
+    expect(publish).toBeDisabled();
+    expect(publish).toHaveAccessibleDescription(APPROVAL_FIRST);
+  });
+
+  it("gives an approver without the publish right one Approve step", async () => {
+    api.capApproveAlert.mockReturnValue(ok(deskAlert()));
+    show(deskAlert({ lifecycle_state: "SUBMITTED" }), {
+      ...ALL,
+      publish: false,
+    });
+    await take("Approve", "Approve now");
+    expect(await screen.findByText("Approved.")).toBeVisible();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+  });
+
+  it("does not offer to publish a cancellation without the cancel right", () => {
+    show(deskAlert({ lifecycle_state: "APPROVED", msg_type: "Cancel" }), {
+      ...ALL,
+      cancel: false,
+    });
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  });
+
+  it("links to Edit draft, also for an approved alert, which reverts on save", () => {
+    show(deskAlert({ lifecycle_state: "APPROVED" }));
     expect(screen.getByRole("link", { name: "Edit draft" })).toHaveAttribute(
       "href",
       `/desk/alerts/${deskAlert().id}/edit`
     );
+    cleanup();
+    show(deskAlert(), { ...ALL, edit: false });
+    expect(screen.queryByRole("link", { name: "Edit draft" })).toBeNull();
   });
 });
 
-describe("approval and publishing", () => {
-  it("approves a submitted alert", async () => {
-    api.capApproveAlert.mockReturnValue(ok(deskAlert()));
-    show(deskAlert({ lifecycle_state: "SUBMITTED" }));
-    await validateAndTick();
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await screen.findByText("Approved.");
-    expect(api.capApproveAlert).toHaveBeenCalled();
+describe("the dialog", () => {
+  it.each([
+    ["Actual", "Public", LIVE, "Everyone"],
+    [
+      "Actual",
+      "Restricted",
+      "Not published to the public (Restricted)",
+      "Weather service staff",
+    ],
+    [
+      "Actual",
+      "Private",
+      "Not published to the public (Private)",
+      "Weather service staff",
+    ],
+    ["Exercise", "Public", PRACTICE, "Nobody is told"],
+    ["Exercise", "Restricted", PRACTICE, "no public page shows it"],
+    ["Test", "Public", PRACTICE, "Nobody is told"],
+    ["Draft", "Public", NOT_SHOWN, "no public page shows it"],
+    ["System", "Public", NOT_SHOWN, "no public page shows it"],
+  ] as const)(
+    "says where %s and %s goes, and nothing else",
+    async (status, scope, words, who) => {
+      show(own({ scope, status }), ALL, AUTHOR);
+      const dialog = await open("Approve and publish");
+      expect(dialog.getByText(words)).toBeVisible();
+      for (const other of [LIVE, PRACTICE, NOT_SHOWN]) {
+        if (other !== words) expect(dialog.queryByText(other)).toBeNull();
+      }
+      expect(
+        dialog.getByText("Who will get it").nextElementSibling
+      ).toHaveTextContent(who);
+    }
+  );
+
+  it("sums up status, level and colour, areas, expiry and who gets it", async () => {
+    show(own(), ALL, AUTHOR);
+    const dialog = await open("Approve and publish");
+    const value = (term: string) =>
+      dialog.getByText(term, { selector: "dt" }).nextElementSibling;
+    expect(value("Status")).toHaveTextContent("Actual");
+    expect(value("Level")).toHaveTextContent("Orange · Be prepared");
+    expect(value("Areas")).toHaveTextContent("Saint Andrew");
+    expect(value("Expires")).toHaveTextContent("2 Nov 2026, 08:00 AST");
+    expect(value("Who will get it")).toHaveTextContent("public website");
+    expect(dialog.getByText(COLLEAGUE_LATER)).toBeVisible();
+    expect(dialog.getByText("Check affected areas.")).toBeVisible();
   });
 
+  it("sums up every part of a warning with more than one", async () => {
+    show(
+      own({
+        info: [
+          deskInfo(),
+          deskInfo({
+            headline: "High Surf Advisory",
+            id: "i2",
+            severity: "Moderate",
+          }),
+        ],
+      }),
+      ALL,
+      AUTHOR
+    );
+    const dialog = await open("Approve and publish");
+    expect(dialog.getByText("Heavy Rainfall Warning")).toBeVisible();
+    expect(dialog.getByText("High Surf Advisory")).toBeVisible();
+    expect(dialog.getByText("Yellow · Be aware")).toBeVisible();
+  });
+
+  it("has a name and a description, takes the focus and gives it back", async () => {
+    const user = userEvent.setup();
+    show(own({ status: "Exercise" }), ALL, AUTHOR);
+    const opener = screen.getByRole("button", { name: "Approve and publish" });
+    await waitFor(() => expect(opener).toBeEnabled());
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Approve and publish this warning?",
+    });
+    expect(dialog).toHaveAccessibleDescription(PRACTICE);
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("checkbox", { name: CHECKED })
+      ).toHaveFocus()
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(api.capSubmitAlert).not.toHaveBeenCalled();
+  });
+
+  it("works with the keyboard alone and leaves the focus on the result", async () => {
+    acceptAll();
+    const user = userEvent.setup();
+    show(own(), ALL, AUTHOR);
+    const opener = screen.getByRole("button", { name: "Approve and publish" });
+    await waitFor(() => expect(opener).toBeEnabled());
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const tick = await screen.findByRole("checkbox", { name: CHECKED });
+    await waitFor(() => expect(tick).toHaveFocus());
+    await user.keyboard(" ");
+    const go = screen.getByRole("button", { name: "Approve and publish now" });
+    for (let i = 0; i < 3 && document.activeElement !== go; i += 1) {
+      await user.tab();
+    }
+    expect(go).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const result = await screen.findByText("Published.");
+    await waitFor(() =>
+      expect(document.activeElement).toContainElement(result)
+    );
+    expect(document.activeElement).toHaveAttribute("role", "status");
+  });
+});
+
+describe("approval and publishing by a colleague", () => {
   it("offers colleague review only with cap.alert.review, not approve alone", () => {
     const submitted = deskAlert({ lifecycle_state: "SUBMITTED" });
     show(submitted, { ...ALL, review: false });
@@ -175,17 +637,35 @@ describe("approval and publishing", () => {
   });
 
   it("hides colleague review buttons from the author", () => {
-    show(deskAlert({ lifecycle_state: "SUBMITTED" }), ALL, "author-id");
+    show(deskAlert({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
     expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
   });
 
-  it("publishes an approved alert only after the confirmation", async () => {
+  it("asks for a note before Request changes, and says so", async () => {
+    api.capRecordAlertReview.mockReturnValue(ok(deskAlert()));
+    show(deskAlert({ lifecycle_state: "SUBMITTED" }));
+    const changes = screen.getByRole("button", { name: "Request changes" });
+    expect(changes).toBeDisabled();
+    expect(changes).toHaveAccessibleDescription("Write a note first");
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Wrong parish" },
+    });
+    fireEvent.click(changes);
+    await waitFor(() =>
+      expect(api.capRecordAlertReview).toHaveBeenCalledWith({
+        body: { note: "Wrong parish", outcome: "changes_requested" },
+        path: { alert_id: deskAlert().id },
+      })
+    );
+  });
+
+  it("publishes an approved alert only after the dialog", async () => {
     api.capPublishAlert.mockReturnValue(ok(snapshot()));
     show(deskAlert({ lifecycle_state: "APPROVED" }));
-    await validateAndTick();
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = await open("Publish");
     expect(api.capPublishAlert).not.toHaveBeenCalled();
-    await confirm("Publish now");
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    fireEvent.click(dialog.getByRole("button", { name: "Publish now" }));
     await screen.findByText("Published.");
     expect(api.capPublishAlert).toHaveBeenCalledWith({
       body: { confirm_imported: false, note: null },
@@ -201,11 +681,8 @@ describe("approval and publishing", () => {
       )
     );
     show(deskAlert({ lifecycle_state: "APPROVED" }));
-    await validateAndTick();
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-    await confirm("Publish now");
-    const notice = await screen.findByRole("alert");
-    expect(notice).toHaveTextContent(PATTERN_2);
+    await take("Publish", "Publish now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SCHEMA_REFUSED);
     expect(screen.getByText("line 4: sent is not a date")).toBeVisible();
     expect(screen.getByText("line 12: area missing")).toBeVisible();
   });
@@ -213,9 +690,7 @@ describe("approval and publishing", () => {
   it("shows the session notice with a sign-in link on 401", async () => {
     api.capPublishAlert.mockReturnValue(refused(401, "expired"));
     show(deskAlert({ lifecycle_state: "APPROVED" }));
-    await validateAndTick();
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-    await confirm("Publish now");
+    await take("Publish", "Publish now");
     expect(
       await screen.findByRole("link", { name: "Sign in again" })
     ).toHaveAttribute("href", "/desk/signin");
@@ -223,24 +698,45 @@ describe("approval and publishing", () => {
 });
 
 describe("emergency publish", () => {
-  it("needs a reason, confirms, and says when it went out with a format problem", async () => {
+  it("sits in its own closed section, away from the normal buttons", () => {
+    show(own(), ALL, AUTHOR);
+    const section = screen.getByText("Emergency").closest("details");
+    expect(section).not.toHaveAttribute("open");
+    expect(section).toContainElement(
+      screen.getByText("Emergency publish").closest("button")
+    );
+    expect(section).not.toContainElement(
+      screen.getByRole("button", { name: "Approve and publish" })
+    );
+  });
+
+  it("is two clicks away even when the check does not answer", async () => {
+    api.capValidateAlert.mockReturnValue(noAnswer());
     api.capEmergencyPublishAlert.mockReturnValue(
       ok(snapshot("line 2: element 'sent': not a valid date"))
     );
     show(deskAlert());
-    await validateAndTick();
-    const emergency = screen.getByRole("button", { name: "Emergency publish" });
-    expect(emergency).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(PATTERN_3), {
+    fireEvent.click(screen.getByText("Emergency"));
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(LIVE)).toBeVisible();
+    expect(dialog.queryByRole("checkbox")).toBeNull();
+    const reason = dialog.getByLabelText(REASON);
+    await waitFor(() => expect(reason).toHaveFocus());
+    const go = dialog.getByRole("button", {
+      name: "Confirm emergency publish",
+    });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription("Write the reason first");
+    fireEvent.change(reason, {
       target: { value: "Storm already over the island" },
     });
-    fireEvent.click(emergency);
-    await confirm("Confirm emergency publish");
+    fireEvent.click(go);
 
     expect(
       await screen.findByText("Published with a CAP format problem")
     ).toBeVisible();
-    expect(screen.getByText(PATTERN_4)).toBeVisible();
+    expect(screen.getByText(NOT_A_DATE)).toBeVisible();
     expect(api.capEmergencyPublishAlert).toHaveBeenCalledWith({
       body: {
         confirm_imported: false,
@@ -250,11 +746,24 @@ describe("emergency publish", () => {
     });
   });
 
+  it("keeps the written reason when the call fails", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(noAnswer());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(await screen.findByLabelText(REASON), {
+      target: { value: "Storm surge now" },
+    });
+    await confirm("Confirm emergency publish");
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(await screen.findByLabelText(REASON)).toHaveValue("Storm surge now");
+  });
+
   it("is not offered without the duty-supervisor permission", () => {
     show(deskAlert(), { ...ALL, emergencyPublish: false });
-    expect(
-      screen.queryByRole("button", { name: "Emergency publish" })
-    ).toBeNull();
+    expect(screen.queryByText("Emergency")).toBeNull();
+    expect(screen.queryByText("Emergency publish")).toBeNull();
   });
 });
 
@@ -272,14 +781,14 @@ describe("an imported partner alert", () => {
     expect(
       screen.getByText("Imported from another sender (feed)")
     ).toBeVisible();
-    expect(screen.getByText(PATTERN_5)).toBeVisible();
-    await validateAndTick();
-    const publish = screen.getByRole("button", { name: "Publish" });
-    expect(publish).toBeDisabled();
+    expect(screen.getByText(NOT_A_CAP_VALUE)).toBeVisible();
+    const dialog = await open("Publish");
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    const go = dialog.getByRole("button", { name: "Publish now" });
+    expect(go).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: PATTERN_6 }));
-    fireEvent.click(publish);
-    await confirm("Publish now");
+    fireEvent.click(dialog.getByRole("checkbox", { name: IMPORT_TICK }));
+    fireEvent.click(go);
     await waitFor(() =>
       expect(api.capPublishAlert).toHaveBeenCalledWith({
         body: { confirm_imported: true, note: null },
@@ -293,10 +802,10 @@ describe("an imported partner alert", () => {
       refused(409, "This alert was imported. ... confirm_imported set to true.")
     );
     show(imported);
-    await validateAndTick();
-    fireEvent.click(screen.getByRole("checkbox", { name: PATTERN_6 }));
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-    await confirm("Publish now");
+    const dialog = await open("Publish");
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: IMPORT_TICK }));
+    fireEvent.click(dialog.getByRole("button", { name: "Publish now" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(IMPORTED_NOTICE);
   });
 
@@ -425,18 +934,16 @@ describe("buttons follow the API's allowed_actions", () => {
         lifecycle_state: "APPROVED",
       })
     );
-    await validateAndTick();
+    await screen.findByText("Validation passed.");
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
   });
 
-  it("offers Request review only when the API lists submit", () => {
+  it("offers the draft steps only when the API lists submit", () => {
     show(deskAlert({ allowed_actions: ["emergency_publish"] }));
     expect(screen.queryByRole("button", { name: "Request review" })).toBeNull();
-  });
-
-  it("keeps Edit draft for a submitted or approved alert, which reverts on save", () => {
-    show(deskAlert({ lifecycle_state: "APPROVED" }));
-    expect(screen.getByRole("link", { name: "Edit draft" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Approve and publish" })
+    ).toBeNull();
   });
 });
 

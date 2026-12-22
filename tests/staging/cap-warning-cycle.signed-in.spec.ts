@@ -23,7 +23,7 @@ const BOARD_HEADING = /^warning board$/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 const HEADLINE_PREFIX = "E2E exercise";
 const HOURS = 3_600_000;
-/** Sign-in, three desk steps, two page loads and the cancel: well over the 60 s default. */
+/** Sign-in, the desk steps, two page loads and the cancel: well over the 60 s default. */
 const JOURNEY_TIMEOUT_MS = 240_000;
 const CLEANUP_TIMEOUT_MS = 90_000;
 const GRENADA = [
@@ -249,22 +249,12 @@ test.describe("CAP desk, warning cycle", {
         page.getByRole("heading", { level: 1, name: headline })
       ).toBeVisible();
 
-      // Request review, approve (self-approval, so a review stays pending),
-      // then publish.
-      await reviewedStep(
-        page,
-        "Draft. Validate it",
-        "Request review",
-        "Review requested."
-      );
-      await reviewedStep(page, "Awaiting approval.", "Approve", "Approved.");
-      await reviewedStep(
-        page,
-        "Approved. Publishing issues",
-        "Publish",
-        "Published.",
-        "Publish now"
-      );
+      // One button for request review, approve and publish. The approval is the
+      // author's own, so a colleague's review stays pending.
+      await approveAndPublish(page);
+      await expect(
+        page.getByText("Self-approved — review pending").first()
+      ).toBeVisible();
 
       // Exercise is withheld from the public alerts (Actual only).
       await page.goto(host(stagingDomain, "cap", "/"));
@@ -291,28 +281,21 @@ test.describe("CAP desk, warning cycle", {
 });
 
 /**
- * Wait for the alert's current state, validate, tick the review box, press the
- * step's button, then wait for its message. The state wait matters: the page
- * refreshes after each step, and a validation answered before the refresh is
- * for the old state, so the box stays disabled (the race #4577 fixed in
- * apps/web/cap/e2e/cap-publish.signed-in.spec.ts).
+ * Publish as the author does: the check runs by itself, then one button, one
+ * tick and one button take the draft through review, approval and publishing.
+ * The button stays off until the check has passed. This journey and the desk
+ * page it reads reach staging together, in one pull request: it does not know
+ * the older page with its Validate button.
  */
-async function reviewedStep(
-  page: Page,
-  state: string,
-  button: string,
-  message: string,
-  confirm?: string
-): Promise<void> {
-  await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
+async function approveAndPublish(page: Page): Promise<void> {
   await expect(page.getByText("Validation passed.")).toBeVisible();
   await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
-  await page.getByRole("button", { name: button, exact: true }).click();
-  if (confirm) {
-    await page.getByRole("button", { name: confirm }).click();
-  }
-  await expect(page.getByText(message, { exact: true })).toBeVisible();
+    .getByRole("button", { name: "Approve and publish", exact: true })
+    .click();
+  const dialog = page.getByRole("alertdialog");
+  // Hard stop: the dialog itself must say this is a drill.
+  await expect(dialog.getByText("Practice: nobody is notified")).toBeVisible();
+  await dialog.getByLabel("I have checked this warning").check();
+  await dialog.getByRole("button", { name: "Approve and publish now" }).click();
+  await expect(page.getByText("Published.", { exact: true })).toBeVisible();
 }

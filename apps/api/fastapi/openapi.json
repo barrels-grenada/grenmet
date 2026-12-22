@@ -124240,6 +124240,11 @@
             "type": "array",
             "title": "Author User Ids"
           },
+          "self_approval_allowed": {
+            "type": "boolean",
+            "title": "Self Approval Allowed",
+            "default": false
+          },
           "self_approved": {
             "type": "boolean",
             "title": "Self Approved",

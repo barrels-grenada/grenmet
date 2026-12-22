@@ -30,6 +30,7 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
+    CapInfoPublic,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -261,6 +262,10 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
+def _has_started(info: CapInfoPublic, instant: datetime) -> bool:
+    return info.effective is None or _as_naive(info.effective) <= instant
+
+
 def select_public_warnings(
     alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
@@ -285,10 +290,12 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
+        # Publishing an Update ends the earlier warning at once, so the Update shows
+        # at once too: a later start must not leave a time without any warning.
         candidates = [
             info
             for info in alert.info
-            if (info.effective is None or _as_naive(info.effective) <= instant)
+            if (alert.msg_type == CapMessageType.UPDATE or _has_started(info, instant))
             and (info.expires is None or _as_naive(info.expires) > instant)
         ]
         if not candidates:
@@ -296,6 +303,7 @@ def select_public_warnings(
         info = min(
             candidates,
             key=lambda item: (
+                not _has_started(item, instant),
                 not item.language.lower().startswith("en"),
                 item.sequence,
                 str(item.id),
@@ -351,7 +359,11 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
         select(CapInfo.id)
         .where(
             CapInfo.alert_id == CapAlert.id,
-            sa.or_(CapInfo.effective.is_(None), CapInfo.effective <= now),
+            sa.or_(
+                CapAlert.msg_type == CapMessageType.UPDATE,
+                CapInfo.effective.is_(None),
+                CapInfo.effective <= now,
+            ),
             sa.or_(CapInfo.expires.is_(None), CapInfo.expires > now),
         )
         .exists()

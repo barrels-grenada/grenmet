@@ -153,6 +153,24 @@ def test_active_language_selection_does_not_use_expired_first_info():
     )
 
 
+def test_an_update_shows_the_block_that_has_started_before_a_later_one():
+    later = info(
+        sequence=0,
+        headline="From this evening",
+        effective=NOW + timedelta(hours=6),
+        expires=NOW + timedelta(hours=9),
+    )
+    now = info(sequence=1, headline="Now", effective=NOW - timedelta(hours=1))
+
+    def shown(*blocks):
+        update = alert(msg_type="Update", info=list(blocks))
+        result = service.select_public_warnings([update], NOW)
+        return [a.headline for group in result.groups for a in group.alerts]
+
+    assert shown(later, now) == ["Now"]
+    assert shown(later) == ["From this evening"]
+
+
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
 def test_status_is_preserved(status):
     result = service.select_public_warnings([alert(status=status)], NOW)
@@ -453,6 +471,18 @@ NOW_NAIVE = datetime.now(UTC).replace(tzinfo=None)
         (
             [(NOW_NAIVE + timedelta(hours=1), NOW_NAIVE + timedelta(hours=2))],
             CapMessageType.ALERT,
+            False,
+        ),
+        # an Update that starts later: shown, because it ended the earlier warning.
+        (
+            [(NOW_NAIVE + timedelta(hours=1), NOW_NAIVE + timedelta(hours=2))],
+            CapMessageType.UPDATE,
+            True,
+        ),
+        # an expired Update: not shown.
+        (
+            [(NOW_NAIVE - timedelta(days=2), NOW_NAIVE - timedelta(days=1))],
+            CapMessageType.UPDATE,
             False,
         ),
     ],

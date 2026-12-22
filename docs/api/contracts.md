@@ -2995,7 +2995,9 @@ owns eligibility, selection of the information block, hazard grouping and
 severity ordering. It selects Public-scope, PUBLISHED Alert/Update records
 whose sent time is not in the future. Information blocks must be effective
 and not expired at the selection clock; an onset in the future does not hide
-an already-effective warning. An active English block is preferred, then
+an already-effective warning. An Update is selected from the moment it is
+published, also when it takes effect later, because publishing it ended the
+warning it replaces. An active English block is preferred, then
 sequence/ID order, with one displayed warning per alert. Existing display
 hazard groups are retained, with unmatched events under Other warnings.
 These event-name groups are presentation categories, not CAP event codes.

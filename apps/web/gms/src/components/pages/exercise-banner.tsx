@@ -1,19 +1,46 @@
 import type { AlertsResult } from "@/lib/cap-alerts";
-import { exerciseStatuses } from "@/lib/cap-alerts";
+import { alertsLevel, exerciseStatuses, onlyGroups } from "@/lib/cap-alerts";
 
 /**
- * Shown whenever any active CAP message carries a status other than `Actual`.
+ * Shown when a message on the page carries a status other than `Actual`. `only`
+ * names the hazard groups that the page lists, so a drill elsewhere never puts
+ * this banner over a real warning. With both on one page, it says which is which.
  *
  * During a drill — CARIBE WAVE, a national hurricane simulation — the warning
  * surfaces must say so unmistakably. A test message that reads as a live
  * warning is the single worst failure a warning site can have, so this is
  * deliberately loud and sits above the alerts themselves.
  */
-export function ExerciseBanner({ result }: { result: AlertsResult }) {
-  const statuses = exerciseStatuses(result);
+export function ExerciseBanner({
+  only,
+  result,
+}: {
+  only?: readonly string[];
+  result: AlertsResult;
+}) {
+  const shown = onlyGroups(result, only);
+  const statuses = exerciseStatuses(shown);
 
   if (statuses.length === 0) {
     return null;
+  }
+
+  const marked = <span className="font-bold">{statuses.join(" / ")}</span>;
+  if (alertsLevel(shown) !== "none") {
+    return (
+      <div
+        className="rounded-gm-card border-gm-border bg-gm-surface mb-6 border-2 p-4 lg:p-5"
+        role="status"
+      >
+        <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold">
+          A real warning is in effect. An exercise is also running.
+        </p>
+        <p className="text-body-base text-gm-text-primary leading-body-base mt-1">
+          Only the messages marked {marked} below are a test. Follow the advice
+          of every other warning.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -25,10 +52,9 @@ export function ExerciseBanner({ result }: { result: AlertsResult }) {
         Exercise — this is a drill
       </p>
       <p className="text-body-base text-gm-text-primary leading-body-base mt-1">
-        One or more messages below are marked{" "}
-        <span className="font-bold">{statuses.join(" / ")}</span> and are part
-        of a test, not a live warning. Take no protective action on the basis of
-        these messages.
+        One or more messages below are marked {marked} and are part of a test,
+        not a live warning. Take no protective action on the basis of these
+        messages.
       </p>
     </div>
   );

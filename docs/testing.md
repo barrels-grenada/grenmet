@@ -215,9 +215,10 @@ Where each floor is enforced:
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
   vitest run (#3267), except gaa-admin, which also runs in the sharded
-  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Dev PRs and dev
-  pushes run only the apps whose files changed (shared packages and root files
-  select all, as in image selection); promotion PRs and pushes run all of them. A
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Only a pull
+  request into dev is narrowed to the apps whose files changed (shared packages
+  and root files select all, as in image selection); every other run, dev pushes
+  and promotion PRs included, runs all of them (`narrowCoverage`). A
   skipped matrix leaves the gate green only when selection succeeded.
 - **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
   in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.

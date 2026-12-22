@@ -418,8 +418,9 @@ jobs:
   # The only job that runs those apps' tests (`tests` excludes them), so each app
   # has one vitest run, with coverage; gaa-admin alone also runs sharded in
   # `gaa-admin-tests`, for faster feedback. One matrix entry per app; fails when a
-  # measured line or branch rate falls below its committed floor. Dev PRs and pushes
-  # run only the affected apps; promotion PRs and pushes run all of them.
+  # measured line or branch rate falls below its committed floor. Only a pull request
+  # into dev is narrowed to the affected apps; every other run (dev pushes and
+  # promotion PRs included) runs all of them (narrowCoverage in select-images.mjs).
   web-coverage:
     name: Coverage floors (${{ matrix.app }})
     needs: [image-selection]

@@ -28,6 +28,17 @@ function when(iso: string) {
   });
 }
 
+/** Two updates can carry the same text and second; the list needs them apart. */
+function keyed(updates: OpsLogHandoverItem["updates"]) {
+  const seen = new Map<string, number>();
+  return updates.map((update) => {
+    const base = `${update.created_at} ${update.text}`;
+    const nth = seen.get(base) ?? 0;
+    seen.set(base, nth + 1);
+    return { ...update, key: `${base} ${nth}` };
+  });
+}
+
 function Items({
   base,
   empty,
@@ -93,11 +104,8 @@ function Items({
                   aria-label="Updates"
                   className="border-l pl-3 text-sm break-words"
                 >
-                  {item.updates.map((u) => (
-                    <li
-                      className="whitespace-pre-wrap"
-                      key={`${u.created_at} ${u.text}`}
-                    >
+                  {keyed(item.updates).map((u) => (
+                    <li className="whitespace-pre-wrap" key={u.key}>
                       {when(u.created_at)}, {u.author_name ?? "Unknown"}:{" "}
                       {u.text}
                     </li>

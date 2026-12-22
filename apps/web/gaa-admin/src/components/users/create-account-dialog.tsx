@@ -86,7 +86,7 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
         {user ? (
           <>
             <AccountActivation open={open} user={user} />
-            <CmsAccessControl open={open} user={user} />
+            <CmsAccessControl key={user.id} open={open} user={user} />
             <p className="text-muted-foreground text-sm">
               You can return to this account through Users → Manage roles &
               access. Complete department and employment details there when

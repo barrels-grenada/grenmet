@@ -65,14 +65,16 @@ describe("POST .../log/<logId>/handovers", () => {
   it("keeps the typed note and gives the API's reason when refused", async () => {
     handOver.mockResolvedValue({
       kind: "conflict",
-      message: "This shift already has a handover.",
+      message:
+        "This shift already has a handover. Open it, or withdraw it first.",
     });
     const note = "Fenêtre cassée à la porte 2.\r\n".repeat(60);
     const response = await POST(form({ ...fields, note }), { params });
     expect(draftOf(response)).toEqual({
       about: "olg_1",
       by: "user-a",
-      reason: "This shift already has a handover.",
+      reason:
+        "This shift already has a handover. Open it, or withdraw it first.",
       fields: { ...fields, note },
     });
     const cookie = response.headers.get("set-cookie") ?? "";

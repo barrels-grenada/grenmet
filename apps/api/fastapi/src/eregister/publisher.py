@@ -14,13 +14,10 @@ during a transfer.
 
 import asyncio
 import logging
-import os
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import or_, select, text
@@ -28,8 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
-from src.storage.config import StorageConfig
-from src.storage.service import StorageService
+from src.storage import wis2box_incoming
 from src.utils.datetime import utc_now
 from src.utils.retry_state import backoff_seconds, is_exhausted
 
@@ -77,49 +73,16 @@ def retry_delay_seconds(attempts: int) -> int:
     )
 
 
-def directory_sink(config: Wis2boxConfig) -> Sink:
-    def put(key: str, content: str) -> None:
-        root = Path(config.WIS2BOX_INCOMING_DIR or "")
-        target = (root / key).resolve()
-        if root.resolve() not in target.parents:
-            raise ValueError("Object key escapes the incoming directory")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # Write then rename so wis2box never reads a half-written file.
-        handle, temporary = tempfile.mkstemp(dir=target.parent, suffix=".part")
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8", newline="") as stream:
-                stream.write(content)
-            Path(temporary).replace(target)
-        except BaseException:
-            Path(temporary).unlink(missing_ok=True)
-            raise
-
-    return put
-
-
-def s3_sink(config: Wis2boxConfig) -> Sink:
-    service = StorageService(
-        StorageConfig(
-            STORAGE_ENDPOINT_URL=config.WIS2BOX_S3_ENDPOINT_URL,
-            STORAGE_BUCKET=config.WIS2BOX_S3_BUCKET,
-            STORAGE_ACCESS_KEY_ID=config.WIS2BOX_S3_ACCESS_KEY_ID,
-            STORAGE_SECRET_ACCESS_KEY=config.WIS2BOX_S3_SECRET_ACCESS_KEY,
-        )
-    )
-
-    def put(key: str, content: str) -> None:
-        service.put_object(key, content.encode("utf-8"), content_type="text/csv")
-
-    return put
-
-
 def default_sink(config: Wis2boxConfig) -> Sink | None:
-    kind = config.sink
-    if kind == "dir":
-        return directory_sink(config)
-    if kind == "s3":
-        return s3_sink(config)
-    return None
+    """The shared wis2box storage for CSV text; None when none is configured."""
+    store = wis2box_incoming.default_sink(config)
+    if store is None:
+        return None
+
+    def put(key: str, content: str) -> None:
+        store(key, content.encode("utf-8"), "text/csv")
+
+    return put
 
 
 def _failed_try(row: ERegisterSend, reason: str, max_attempts: int) -> None:

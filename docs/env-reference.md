@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-390 variables.
+391 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -45,6 +45,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_API_V1_STR` | web: account, admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"/api/v1"` |
 | `AUTH_APP_URL` | web: account, admin, auth, bookings, cap, cms, events, gaa-admin, gms, gmsdash, hr, ops | no | no | `"http://localhost:3000"` |
 | `AUTH_FRONTEND_URL` | api: auth | no | no | `"http://localhost:3000"` |
+| `AUTH_PREVIOUS_SECRET_KEYS` | api: auth | yes | no | hidden (secret) |
 | `AUTH_PRIVILEGED_MFA_MODE` | api: auth | no | no | unset |
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
 | `AUTH_STEP_UP_MAX_AGE_MINUTES` | api: auth | no | no | `10` |
@@ -394,12 +395,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WIS2BOX_ANEMOMETER_HEIGHT_M` | api: eregister | no | no | `10.0` |
 | `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `12.2` |
 | `WIS2BOX_CAP_TOPIC_HIERARCHY` | api: cap | no | no | unset |
-| `WIS2BOX_INCOMING_DIR` | api: eregister, storage/wis2box_incoming | no | no | unset |
+| `WIS2BOX_INCOMING_DIR` | api: storage/wis2box_incoming | no | no | unset |
 | `WIS2BOX_MAX_ATTEMPTS` | api: eregister | no | no | `5` |
-| `WIS2BOX_S3_ACCESS_KEY_ID` | api: eregister, storage/wis2box_incoming | no | no | unset |
-| `WIS2BOX_S3_BUCKET` | api: eregister, storage/wis2box_incoming | no | no | `"wis2box-incoming"` |
-| `WIS2BOX_S3_ENDPOINT_URL` | api: eregister, storage/wis2box_incoming | no | no | unset |
-| `WIS2BOX_S3_SECRET_ACCESS_KEY` | api: eregister, storage/wis2box_incoming | yes | no | hidden (secret) |
+| `WIS2BOX_S3_ACCESS_KEY_ID` | api: storage/wis2box_incoming | no | no | unset |
+| `WIS2BOX_S3_BUCKET` | api: storage/wis2box_incoming | no | no | `"wis2box-incoming"` |
+| `WIS2BOX_S3_ENDPOINT_URL` | api: storage/wis2box_incoming | no | no | unset |
+| `WIS2BOX_S3_SECRET_ACCESS_KEY` | api: storage/wis2box_incoming | yes | no | hidden (secret) |
 | `WIS2BOX_STATION_HEIGHT_M` | api: eregister | no | no | `12.0` |
 | `WIS2BOX_STATION_LATITUDE` | api: eregister | no | no | `12.0042` |
 | `WIS2BOX_STATION_LONGITUDE` | api: eregister | no | no | `-61.7862` |

@@ -845,6 +845,7 @@ export { notificationsGetNotificationSettings } from "./clients/notificationsGet
 export { notificationsGetNotificationSnoozes } from "./clients/notificationsGetNotificationSnoozes.js";
 export { notificationsGetNotifications } from "./clients/notificationsGetNotifications.js";
 export { notificationsGetUnreadCount } from "./clients/notificationsGetUnreadCount.js";
+export { notificationsListNotificationNoticeOptions } from "./clients/notificationsListNotificationNoticeOptions.js";
 export { notificationsMarkAllNotificationsRead } from "./clients/notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./clients/notificationsMarkNotificationRead.js";
 export { notificationsSendNotificationNotice } from "./clients/notificationsSendNotificationNotice.js";
@@ -5651,6 +5652,12 @@ export {
   notificationsGetUnreadCountQueryOptions,
   useNotificationsGetUnreadCount,
 } from "./hooks/useNotificationsGetUnreadCount.js";
+export type { NotificationsListNotificationNoticeOptionsQueryKey } from "./hooks/useNotificationsListNotificationNoticeOptions.js";
+export {
+  notificationsListNotificationNoticeOptionsQueryKey,
+  notificationsListNotificationNoticeOptionsQueryOptions,
+  useNotificationsListNotificationNoticeOptions,
+} from "./hooks/useNotificationsListNotificationNoticeOptions.js";
 export {
   notificationsMarkAllNotificationsReadMutationKey,
   notificationsMarkAllNotificationsReadMutationOptions,
@@ -8341,7 +8348,10 @@ export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestP
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
 export type { NoticeCreate } from "./models/NoticeCreate.js";
+export type { NoticeDepartmentOption } from "./models/NoticeDepartmentOption.js";
+export type { NoticeRoleOption } from "./models/NoticeRoleOption.js";
 export type { NoticeSentPublic } from "./models/NoticeSentPublic.js";
+export type { NoticeTargetsPublic } from "./models/NoticeTargetsPublic.js";
 export type { NotificationParams } from "./models/NotificationParams.js";
 export type { NotificationPreferencePublic } from "./models/NotificationPreferencePublic.js";
 export type { NotificationPreferenceUpdate } from "./models/NotificationPreferenceUpdate.js";
@@ -20441,7 +20451,10 @@ export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
 export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
+export { noticeDepartmentOptionSchema } from "./zod/noticeDepartmentOptionSchema.js";
+export { noticeRoleOptionSchema } from "./zod/noticeRoleOptionSchema.js";
 export { noticeSentPublicSchema } from "./zod/noticeSentPublicSchema.js";
+export { noticeTargetsPublicSchema } from "./zod/noticeTargetsPublicSchema.js";
 export { notificationParamsSchema } from "./zod/notificationParamsSchema.js";
 export { notificationPreferencePublicSchema } from "./zod/notificationPreferencePublicSchema.js";
 export { notificationPreferenceUpdateListSchema } from "./zod/notificationPreferenceUpdateListSchema.js";
@@ -20527,6 +20540,18 @@ export {
   notificationsGetUnreadCountStatus403Schema,
   notificationsGetUnreadCountStatus422Schema,
 } from "./zod/notificationsGetUnreadCountSchema.js";
+export {
+  notificationsListNotificationNoticeOptionsErrorSchema,
+  notificationsListNotificationNoticeOptionsQueryOrganisationIdSchema,
+  notificationsListNotificationNoticeOptionsQuerySchema,
+  notificationsListNotificationNoticeOptionsResponseSchema,
+  notificationsListNotificationNoticeOptionsStatus200Schema,
+  notificationsListNotificationNoticeOptionsStatus400Schema,
+  notificationsListNotificationNoticeOptionsStatus401Schema,
+  notificationsListNotificationNoticeOptionsStatus403Schema,
+  notificationsListNotificationNoticeOptionsStatus422Schema,
+  notificationsListNotificationNoticeOptionsStatus429Schema,
+} from "./zod/notificationsListNotificationNoticeOptionsSchema.js";
 export {
   notificationsMarkAllNotificationsReadErrorSchema,
   notificationsMarkAllNotificationsReadResponseSchema,

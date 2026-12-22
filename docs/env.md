@@ -55,7 +55,7 @@ and thirteen public settings are read when the app runs, not when the image is b
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
-  their `metadataBase` links; the report-only CSP Sentry endpoint in `next.config.ts`
+  their `metadataBase` links; the report-only CSP policy in `next.config.ts`
   and source-map upload also use build arguments in `build-web-images.yml`.
 - **Check after a deploy.** `/runtime-env.js` on each app shows that environment's
   site, API, environment, Sentry and Turnstile values.
@@ -221,6 +221,7 @@ the API image and the local source mount contain the same migration assets.
 | `API_V1_STR` | API version prefix (default: `/api/v1`) |
 | `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. The browser-only apps (Printix, Shop Keeper, Salesbus, Janitor) are listed per environment in `infra/docker/production.env` and `infra/docker/staging.env`: each file names its own hosts and never the other environment's (`tests/test_browser_app_cors.py`). Origins are exact; a `*.pages.dev` preview address is never listed. Staging has no Barrels site origin yet; add one when it exists |
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
+| `AUTH_PREVIOUS_SECRET_KEYS` | Secret, API. JSON array of retired `SECRET_KEY` values that still verify the JWTs they signed (access tokens, subscription links); only `SECRET_KEY` signs (#2919). Default empty: only `SECRET_KEY` verifies. Each value needs 32 or more characters outside local. Not yet passed through by the deploy; see [secret rotation, section 1](operations/secret-rotation.md) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
 | `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
@@ -1040,7 +1041,7 @@ never a value).
 
 | Secret | Interval | Last rotated | Owner of the step | How to rotate |
 |---|---|---|---|---|
-| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after |
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after. `AUTH_PREVIOUS_SECRET_KEYS` keeps JWTs working only, once the deploy passes it through ([runbook](operations/secret-rotation.md), section 1) |
 | `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
 | `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
 | `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
@@ -1122,8 +1123,9 @@ but they are not all deployment prerequisites:
   `EMAIL_RENDER_SECRET`, `EMAIL_RENDER_URL`.
 - CAP XML signing: `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY`,
   `CAP_SIGNING_KEY_REF`.
-- CAP MQTT and WIS2 publishing: not queued (`NOT_CONFIGURED_CHANNELS` in
-  `src/cap`); MQTT is not planned and WIS2 waits for the local wis2box. The CAP
+- CAP MQTT publishing: not queued (`NOT_CONFIGURED_CHANNELS` in `src/cap`); MQTT
+  is not planned. CAP WIS2 publishing is queued only when `WIS2BOX_CAP_TOPIC_HIERARCHY`
+  and a wis2box storage target are both set, and is off by default. The CAP
   PDF, static map, social image and webhook publishers run in the worker and need
   no extra credentials beyond storage. Organisation webhooks (`src/webhooks_out`)
   use `ORG_SECRET_ENCRYPTION_KEYS`.
@@ -1202,7 +1204,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 | `WIS2BOX_INCOMING_DIR` | Local directory that is (or mounts) the wis2box incoming data; takes precedence over S3 |
 | `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY` | wis2box MinIO endpoint and credentials; the bucket defaults to `WIS2BOX_S3_BUCKET=wis2box-incoming` |
 | `WIS2BOX_TOPIC_HIERARCHY` | Object key prefix; must equal the wis2box dataset topic (default `origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop`) |
-| `WIS2BOX_CAP_TOPIC_HIERARCHY` | Object key prefix for published CAP warnings; must equal the wis2box CAP dataset topic exactly. Each `/`-separated segment may hold only letters, digits and `_ . : -` (it starts with a letter or digit); anything else, and an empty, `.` or `..` segment, stops the hand-off. Unset by default: the CAP hand-off stays off until this and the wis2box storage settings above (`WIS2BOX_INCOMING_DIR` or the `WIS2BOX_S3_*` set) are set. Each message is written as `<prefix>/<msgtype>_<sent>_<slug>.xml` |
+| `WIS2BOX_CAP_TOPIC_HIERARCHY` | Object key prefix for published CAP warnings; must equal the wis2box CAP dataset topic exactly. Each `/`-separated segment may hold only letters, digits and `_ . : -` (it starts with a letter or digit); anything else, and an empty, `.` or `..` segment, stops the hand-off. Unset by default: the CAP hand-off stays off until this and the wis2box storage settings above (`WIS2BOX_INCOMING_DIR` or the `WIS2BOX_S3_*` set) are set. Each message is written as `<prefix>/<msgtype>_<sent>_<slug>.xml`. The deploy compose file (`infra/docker/docker-compose.deploy.yml`) does not pass this setting yet; the slice that switches the hand-off on adds it. This prefix may be the only switch left: station observations use the same wis2box storage settings (`WIS2BOX_INCOMING_DIR` or the `WIS2BOX_S3_*` set), so where those are already set for observations, setting this prefix alone turns the CAP hand-off on. Do not set this prefix until the order of hand-off is settled (known limit in the ADR-0056 amendment) |
 | `WIS2BOX_WIGOS_ID` | Station WIGOS identifier (default `0-20000-0-78958`); only this station can be published |
 | `WIS2BOX_STATION_LATITUDE`, `WIS2BOX_STATION_LONGITUDE`, `WIS2BOX_STATION_HEIGHT_M`, `WIS2BOX_BAROMETER_HEIGHT_M`, `WIS2BOX_THERMOMETER_HEIGHT_M`, `WIS2BOX_ANEMOMETER_HEIGHT_M` | Station metadata for the CSV (MBIA defaults: 12.0042, -61.7862, 12.0 m, 12.2 m, 1.7 m, 10.0 m) |
 | `WIS2BOX_MAX_ATTEMPTS` | Transfer attempts before the send is marked failed (default 5, backoff 1 min doubling to 1 h) |
@@ -1311,6 +1313,9 @@ Where a setting lives:
 | `CORE_PRIVATE_IP` | variable | RFC1918 address of the core host; Postgres publishes port 5432 on it only (`docker-compose.deploy.yml`) | Required | staging, production |
 | `CORE_PGDATA_VOLUME` | variable | Docker volume of the database data. Unset keeps `PGDATA_VOLUME` from the committed file. A volume named `...pgdata18` holds PostgreSQL 18, any other name 17; it must match the image major. Set it only together with an 18 image ([PostgreSQL 18 upgrade](operations/postgres-18-upgrade.md)); never export `PGDATA_VOLUME` itself | Optional | set at each environment's upgrade |
 | `POSTGIS_RESTORE_VERIFIED` | variable | `true` records that a PostGIS image was restored into an isolated database first; a `postgis/` image is refused without it | Required with a PostGIS image | staging, production |
+| `PITR_ENABLED` | variable | Point-in-time recovery of the core database ([runbook](operations/pitr.md#the-switch)). `true` loads the recovery overlay and requires the six `PITR_*` values below and an approved image in `scripts/production/recovery-image.txt`; `false` or unset ignores them; anything else fails the deploy | Optional, default off | none yet |
+| `PITR_WALG_GENERATION`, `PITR_WALG_S3_PREFIX` | variables | Archive generation (`g1`, `g2`, ...) and `s3://<bucket>/<environment>/pitr` ([meaning of each](operations/pitr.md#config-in-the-repository)) | Required when `PITR_ENABLED` is `true` | none yet |
+| `PITR_R2_ENDPOINT`, `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY`, `PITR_WALG_PGP_PUBLIC_KEY` | secrets | Cloudflare R2 endpoint, the host's token for that environment's recovery bucket, and the armored **public** key | Required when `PITR_ENABLED` is `true` | none yet |
 | `ROLLING_DEPLOY` | variable | `1` or `true` replaces routed services without a gap; `0`, `false` or unset keeps the previous behaviour; anything else fails the deploy | Optional, default off | tried on staging first |
 | `AUTO_ROLLBACK_ENABLED` | repository variable | `true` lets `pipeline-prod.yml` redeploy the previous release when a release fails external acceptance, once and only without a contract migration ([release runbook](operations/release-runbook.md#automatic-rollback)). Anything else leaves a failed release for a person | Optional, default off; set to `true` since 2 Dec 2026 | production |
 | `PROMOTE_STAGING_ENABLED` | repository variable | `true` lets `promote-staging.yml` open and merge the `dev` to `staging` PR at the hourly weekday cuts, 08:17 to 17:17 Grenada ([staging promotion automation](operations/staging-promotion-automation.md)). Anything else skips the cut | Optional, default off; set to `true` since 2 Dec 2026 | staging |

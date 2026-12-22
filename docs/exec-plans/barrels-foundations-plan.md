@@ -138,6 +138,9 @@ section decides.
 
 ## Next work list (from the 2026-10-18 codebase audit)
 
+> **Note, 22 December 2026:** the CAP "different person" rule below has been
+> replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person is asked to review it afterwards (not enforced): [ADR-0023, amendment of 20 December 2026](../adr/0023-cap-approval-before-publish.md#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+
 Owner decisions on 2026-10-18 (late): remove every invented figure from GMS
 pages including the home hero (reverses the 30 Sep decision); CAP requires
 approval by a different person, with an audited emergency publish only for a

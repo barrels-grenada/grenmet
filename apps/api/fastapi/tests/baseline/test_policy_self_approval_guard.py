@@ -438,3 +438,30 @@ async def test_workflow_route_refuses_a_non_superuser(
 
     assert response.status_code == 403
     assert await db_async.get(ApprovalPolicy, KEY) is None
+
+
+@pytest.mark.parametrize("route", ["policies", "workflows"])
+async def test_a_portal_session_is_asked_too(
+    async_client: AsyncClient, db_async: AsyncSession, route: str
+) -> None:
+    """Neither route exempts a GMS portal session (#2274)."""
+    superuser = await make_user(db_async, superuser=True)
+    body: dict[str, object] = dict(WEAK_SELF)
+    url = URL
+    if route == "policies":
+        await _policy(db_async)
+    else:
+        template_id = await _template(db_async)
+        body = await _workflow_body(db_async, template_id, allow_self_approval=True)
+        url = f"/api/v1/hr/setup/workflows/{template_id}"
+
+    plain = await headers_for(
+        db_async, superuser, mfa=True, step_up=False, app_name="gaa-admin"
+    )
+    refused = await async_client.put(url, headers=plain, json=body)
+    assert _step_up_required(refused), refused.text
+
+    fresh = await headers_for(db_async, superuser, mfa=True, app_name="gaa-admin")
+    allowed = await async_client.put(url, headers=fresh, json=body)
+    assert allowed.status_code == 200, allowed.text
+    assert (await _flags(db_async))[0] is True

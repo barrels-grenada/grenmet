@@ -22,9 +22,12 @@ production publication or deployment require separate explicit authorization
 Before anyone asks the owner for a release, run the readiness check
 (`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
 staging has something new, the blog post and release notes are there, CI and the
-`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+`Staging Smoke` run (smoke and journeys) are green on that exact commit, no
+journey skipped outside the written list
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
 
 ## Daily release approval and the Sunday snapshot
 
@@ -182,6 +185,24 @@ reading a repository path from the other side (an API test reading a web file,
 or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
+
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
 
 ## 1. Pre-flight on dev
 

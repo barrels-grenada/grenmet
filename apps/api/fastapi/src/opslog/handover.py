@@ -11,6 +11,7 @@ handed over in between.
 import uuid
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 import sqlalchemy as sa
 from sqlalchemy import func, select
@@ -120,18 +121,35 @@ async def set_follow_up(
     return view
 
 
-async def _copy(
-    session: AsyncSession, entries: Sequence[OpsLogEntry]
-) -> list[StoredItem]:
-    comments = (
-        await session.scalars(
-            select(OpsLogComment)
-            .where(OpsLogComment.entry_id.in_([e.id for e in entries]))
-            .order_by(OpsLogComment.created_at, OpsLogComment.id)
+async def _latest_updates(
+    session: AsyncSession, entry_ids: list[str]
+) -> tuple[dict[str, list[StoredUpdate]], dict[str, int]]:
+    """Each entry's latest comments, oldest first, and how many it has. The cap
+    is applied by the database, so older comments are never loaded."""
+    ranked = (
+        select(
+            OpsLogComment.id,
+            func.row_number()
+            .over(
+                partition_by=OpsLogComment.entry_id,
+                order_by=(OpsLogComment.created_at.desc(), OpsLogComment.id.desc()),
+            )
+            .label("rank"),
+            func.count().over(partition_by=OpsLogComment.entry_id).label("total"),
         )
-    ).all()
+        .where(OpsLogComment.entry_id.in_(entry_ids))
+        .subquery()
+    )
+    rows = await session.execute(
+        select(OpsLogComment, ranked.c.total)
+        .join(ranked, ranked.c.id == OpsLogComment.id)
+        .where(ranked.c.rank <= MAX_UPDATES)
+        .order_by(OpsLogComment.created_at, OpsLogComment.id)
+    )
     updates: dict[str, list[StoredUpdate]] = {}
-    for comment in comments:
+    totals: dict[str, int] = {}
+    for comment, total in rows.tuples():
+        totals[comment.entry_id] = total
         updates.setdefault(comment.entry_id, []).append(
             StoredUpdate(
                 text=comment.text,
@@ -139,6 +157,13 @@ async def _copy(
                 created_at=comment.created_at,
             )
         )
+    return updates, totals
+
+
+async def _copy(
+    session: AsyncSession, entries: Sequence[OpsLogEntry]
+) -> list[StoredItem]:
+    updates, totals = await _latest_updates(session, [e.id for e in entries])
     category_ids = {e.category_id for e in entries if e.category_id}
     categories = dict(
         (
@@ -163,8 +188,8 @@ async def _copy(
             marked_at=e.follow_up_at,
             closed_at=e.follow_up_closed_at,
             closed_by_id=e.follow_up_closed_by,
-            updates=updates.get(e.id, [])[-MAX_UPDATES:],
-            updates_omitted=max(len(updates.get(e.id, [])) - MAX_UPDATES, 0),
+            updates=updates.get(e.id, []),
+            updates_omitted=totals.get(e.id, 0) - len(updates.get(e.id, [])),
         )
         for e in entries
         if e.follow_up_at is not None
@@ -193,6 +218,100 @@ def _standing(organisation_id: str, log_id: str) -> tuple[sa.ColumnElement[bool]
         OpsLogHandover.log_id == log_id,
         OpsLogHandover.withdrawn_at.is_(None),
     )
+
+
+class Picked(NamedTuple):
+    """The entries a handover lists, and how many there were to list."""
+
+    open: list[OpsLogEntry]
+    closed: list[OpsLogEntry]
+    counts: Counts
+
+
+async def _pick(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    log_id: str,
+    start: datetime,
+    end: datetime,
+) -> Picked:
+    """The longest outstanding open items and the latest closings, with totals.
+
+    One statement, so an item closed meanwhile cannot be listed twice, and the
+    database applies the caps, so entries over them are never loaded.
+    """
+    is_closed = OpsLogEntry.follow_up_closed_at.is_not(None)
+    ranked = (
+        select(
+            OpsLogEntry.id,
+            is_closed.label("closed"),
+            func.row_number()
+            .over(
+                partition_by=is_closed,
+                order_by=(
+                    # Open items oldest first, closed ones latest first.
+                    sa.case((sa.not_(is_closed), OpsLogEntry.occurred_at)),
+                    OpsLogEntry.follow_up_closed_at.desc(),
+                    sa.case((sa.not_(is_closed), OpsLogEntry.id)),
+                    OpsLogEntry.id.desc(),
+                ),
+            )
+            .label("rank"),
+            func.count().over(partition_by=is_closed).label("total"),
+            func.count()
+            .filter(OpsLogEntry.private)
+            .over(partition_by=is_closed)
+            .label("private_total"),
+        )
+        .where(
+            OpsLogEntry.organisation_id == organisation_id,
+            OpsLogEntry.log_id == log_id,
+            OpsLogEntry.follow_up_at.is_not(None),
+            sa.or_(
+                OpsLogEntry.follow_up_closed_at.is_(None),
+                sa.and_(
+                    OpsLogEntry.follow_up_closed_at > start,
+                    OpsLogEntry.follow_up_closed_at <= end,
+                ),
+            ),
+        )
+        .subquery()
+    )
+    rows = (
+        await session.execute(
+            select(OpsLogEntry, ranked.c.total, ranked.c.private_total)
+            .join(ranked, ranked.c.id == OpsLogEntry.id)
+            .where(
+                ranked.c.rank
+                <= sa.case((ranked.c.closed, MAX_CLOSED_ITEMS), else_=MAX_OPEN_ITEMS)
+            )
+            .order_by(ranked.c.closed, ranked.c.rank)
+        )
+    ).tuples()
+    listed: dict[bool, list[OpsLogEntry]] = {False: [], True: []}
+    totals = {False: (0, 0), True: (0, 0)}
+    for entry, total, private_total in rows:
+        closed = entry.follow_up_closed_at is not None
+        listed[closed].append(entry)
+        totals[closed] = (total, private_total)
+    # Closings are shown in the order they happened.
+    listed[True].reverse()
+    (open_total, open_private), (closed_total, closed_private) = (
+        totals[False],
+        totals[True],
+    )
+    counts = Counts(
+        open=open_total,
+        closed=closed_total,
+        open_omitted=open_total - len(listed[False]),
+        closed_omitted=closed_total - len(listed[True]),
+        private_open=open_private,
+        private_closed=closed_private,
+        private_open_omitted=open_private - sum(e.private for e in listed[False]),
+        private_closed_omitted=closed_private - sum(e.private for e in listed[True]),
+    )
+    return Picked(listed[False], listed[True], counts)
 
 
 async def create_handover(
@@ -225,46 +344,14 @@ async def create_handover(
             *standing, OpsLogHandover.period_from < start
         )
     )
-    # One statement, so an item closed meanwhile cannot be copied twice.
-    rows = (
-        await session.scalars(
-            select(OpsLogEntry).where(
-                OpsLogEntry.organisation_id == organisation_id,
-                OpsLogEntry.log_id == log.id,
-                OpsLogEntry.follow_up_at.is_not(None),
-                sa.or_(
-                    OpsLogEntry.follow_up_closed_at.is_(None),
-                    sa.and_(
-                        OpsLogEntry.follow_up_closed_at > start,
-                        OpsLogEntry.follow_up_closed_at <= end,
-                    ),
-                ),
-            )
-        )
-    ).all()
-    still_open = sorted(
-        (e for e in rows if e.follow_up_closed_at is None),
-        key=lambda e: (e.occurred_at, e.id),
+    picked = await _pick(
+        session,
+        organisation_id=organisation_id,
+        log_id=log.id,
+        start=start,
+        end=end,
     )
-    closed = sorted(
-        (e for e in rows if e.follow_up_closed_at is not None),
-        key=lambda e: (e.follow_up_closed_at or end, e.id),
-    )
-    # The longest outstanding open items, and the latest closings.
-    listed_open, left_open = still_open[:MAX_OPEN_ITEMS], still_open[MAX_OPEN_ITEMS:]
-    cut = max(len(closed) - MAX_CLOSED_ITEMS, 0)
-    left_closed, listed_closed = closed[:cut], closed[cut:]
-    items = await _copy(session, [*listed_open, *listed_closed])
-    counts = Counts(
-        open=len(still_open),
-        closed=len(closed),
-        open_omitted=len(left_open),
-        closed_omitted=len(left_closed),
-        private_open=sum(e.private for e in still_open),
-        private_closed=sum(e.private for e in closed),
-        private_open_omitted=sum(e.private for e in left_open),
-        private_closed_omitted=sum(e.private for e in left_closed),
-    )
+    items = await _copy(session, [*picked.open, *picked.closed])
     handover = OpsLogHandover(
         log_id=log.id,
         organisation_id=organisation_id,
@@ -274,7 +361,7 @@ async def create_handover(
         previous_period_to=previous_end,
         note=(payload.note or "").strip() or None,
         items=[item.model_dump(mode="json") for item in items],
-        counts=counts.model_dump(),
+        counts=picked.counts.model_dump(),
         created_by=author.id,
         created_at=now,
     )

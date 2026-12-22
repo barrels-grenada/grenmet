@@ -3,7 +3,6 @@
 import asyncio
 from datetime import timedelta
 
-import jwt
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
@@ -13,7 +12,7 @@ from src.auth import app_service, mfa_rollout, service, totp
 from src.auth.account_security import new_recovery_codes, verify_factor
 from src.auth.config import AuthConfig, auth_settings
 from src.auth.privileged_mfa import require_privileged_mfa
-from src.auth.utils import ALGORITHM, create_access_token
+from src.auth.utils import create_access_token, decode_access_token
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.factories import assign_role, make_role_with_permission, make_user
@@ -144,11 +143,7 @@ async def test_enrolment_does_not_upgrade_password_session_and_recovery_is_once(
     assert recovered.status_code == 200
     data = recovered.json()
     assert data["session"]["mfa_verified_at"] is not None
-    claims = jwt.decode(
-        data["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(data["access_token"])
     assert claims["sid"] == data["session"]["id"]
     assert (
         await async_client.get(
@@ -629,11 +624,7 @@ async def test_google_factor_completion_mints_actual_scoped_evidence(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["session"]["mfa_verified_at"] is not None
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert claims["sid"] == body["session"]["id"]
     assert claims.get("app") == app_key
     staff = await async_client.get(

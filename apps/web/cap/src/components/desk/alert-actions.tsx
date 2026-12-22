@@ -318,8 +318,9 @@ function WithdrawSection({
             ) : null}
           </div>
           <p className="text-body-sm text-muted-foreground">
-            Cancel issues a public CAP Cancel message retracting this alert.
-            Mark expired lets it lapse without any new public message.
+            Cancel issues a public CAP Cancel message retracting this alert, and
+            your reason goes out with it. Mark expired lets it lapse without any
+            new public message.
           </p>
         </>
       ) : null}

@@ -151,7 +151,7 @@ export function SavedAlert({ alert }: { alert: CapAlertPublic }) {
         ) : null}
         {alert.note ? (
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground font-medium">Staff note</dt>
+            <dt className="text-muted-foreground font-medium">Public note</dt>
             <dd className="whitespace-pre-wrap">{alert.note}</dd>
           </div>
         ) : null}

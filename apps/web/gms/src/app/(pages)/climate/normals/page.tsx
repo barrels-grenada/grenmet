@@ -16,7 +16,7 @@ export default function NormalsPage() {
         description="What a typical month looks like in Grenada."
         title="Climate normals"
       />
-      <PlaceholderNotice product="The normals on this page" />
+      <PlaceholderNotice product="The normals" />
       <PageSection heading="What a normal is">
         <Prose
           paragraphs={[

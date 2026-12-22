@@ -7,6 +7,7 @@ import {
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { AlertsResult, HazardGroup, PublicAlert } from "@/lib/cap-alerts";
 import { severityLevel } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
@@ -151,6 +152,22 @@ function OtherWarnings({
 }
 
 /**
+ * For a list of the group "Marine / Small Craft" only. A gale warning stands under
+ * Wind, storm surge and rip currents under Coastal Hazard, so an empty list never says
+ * that no marine warning is in effect.
+ */
+export const NO_SMALL_CRAFT_WARNING = (
+  <>
+    No small craft warning is in effect. Gale, storm and coastal warnings are
+    listed with{" "}
+    <Link className="text-gm-blue-ink underline" href="/alerts">
+      all alerts and warnings in effect
+    </Link>
+    .
+  </>
+);
+
+/**
  * Renders live CAP groups. When the feed is unavailable the wording matches
  * the masthead ribbon deliberately: an unreachable feed must never be presented as
  * "no alerts in effect".
@@ -161,7 +178,7 @@ export function AlertGroups({
   only,
   result,
 }: {
-  emptyLabel?: string;
+  emptyLabel?: ReactNode;
   /** OCHA event icons; null (flag off or unread) draws none and no credit. */
   icons?: EventIconCatalogue | null;
   only?: readonly string[];

@@ -16,7 +16,7 @@ export default function ConstructionPage() {
         description="Wind and rain windows for site planning."
         title="Construction weather"
       />
-      <PlaceholderNotice product="Site planning guidance on this page" />
+      <PlaceholderNotice product="Site planning guidance" />
       <PageSection heading="Decisions weather drives on site">
         <Prose
           paragraphs={[

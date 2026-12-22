@@ -3,17 +3,27 @@
 import io
 import uuid
 import zipfile
+from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.dependencies import get_current_user
 from src.hr.documents import service as documents_service
 from src.hr.documents import sniff
-from src.hr.documents.models import DocumentCategory
+from src.hr.documents.models import (
+    DocumentCategory,
+    DocumentSensitivity,
+    EmployeeDocument,
+)
 from src.hr.documents.schemas import DocumentUpload, EmployeeDocumentCreate
 from src.hr.exceptions import EmployeeDocumentNotFoundError, HRValidationError
+from src.main import app
+from src.storage.config import StorageConfig
+from src.storage.service import StorageService
 from tests.factories import (
     assign_role,
     make_department,
@@ -24,6 +34,10 @@ from tests.factories import (
 
 PNG = bytes.fromhex("89504E470D0A1A0A") + b"rest" + sniff._PNG_END
 JPEG = b"\xff\xd8\xff\xe0 jfif"
+PDF = b"%PDF-1.7 body"
+WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 "
+TIFF = b"II*\x00data"
+OLE2 = bytes.fromhex("D0CF11E0A1B11AE1") + b"x"
 
 
 def _zip(*names: str) -> bytes:
@@ -34,18 +48,42 @@ def _zip(*names: str) -> bytes:
     return buffer.getvalue()
 
 
+#: File name, content type and real-looking bytes of each Office format.
+OFFICE_FILES = [
+    pytest.param("contract.doc", "application/msword", OLE2, id="doc"),
+    pytest.param(
+        "contract.docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        _zip("word/document.xml"),
+        id="docx",
+    ),
+    pytest.param("hours.xls", "application/vnd.ms-excel", OLE2, id="xls"),
+    pytest.param(
+        "hours.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        _zip("xl/workbook.xml"),
+        id="xlsx",
+    ),
+]
+
+#: File name, content type and bytes of each accepted format.
+ACCEPTED_FILES = [
+    pytest.param("scan.pdf", "application/pdf", PDF, ".pdf", id="pdf"),
+    pytest.param("scan.png", "image/png", PNG, ".png", id="png"),
+    pytest.param("scan.jpeg", "image/jpeg", JPEG, ".jpg", id="jpeg"),
+    pytest.param("scan.webp", "image/webp", WEBP, ".webp", id="webp"),
+    pytest.param("scan.tif", "image/tiff", TIFF, ".tiff", id="tiff"),
+]
+
+
 @pytest.mark.parametrize(
     ("content_type", "data"),
     [
-        ("application/pdf", b"%PDF-1.7 body"),
+        ("application/pdf", PDF),
         ("image/png", PNG),
         ("image/jpeg", JPEG),
-        ("image/webp", b"RIFF\x00\x00\x00\x00WEBPVP8 "),
-        ("image/tiff", b"II*\x00data"),
-        ("application/msword", bytes.fromhex("D0CF11E0A1B11AE1") + b"x"),
-        ("application/vnd.ms-excel", bytes.fromhex("D0CF11E0A1B11AE1") + b"x"),
-        (sniff.DOCX, _zip("word/document.xml")),
-        (sniff.XLSX, _zip("xl/workbook.xml")),
+        ("image/webp", WEBP),
+        ("image/tiff", TIFF),
     ],
 )
 def test_sniff_accepts_real_files(content_type: str, data: bytes) -> None:
@@ -57,13 +95,12 @@ def test_sniff_accepts_real_files(content_type: str, data: bytes) -> None:
     [
         ("application/pdf", b"MZ\x90\x00 an executable"),
         ("application/pdf", b"<script>alert(1)</script>"),
+        ("application/pdf", OLE2),
+        ("application/pdf", _zip("word/document.xml")),
         ("image/png", JPEG),
         ("image/jpeg", PNG),
         ("image/webp", b"RIFF\x00\x00\x00\x00WAVEfmt "),
-        (sniff.DOCX, _zip("xl/workbook.xml")),
-        (sniff.XLSX, _zip("word/document.xml")),
-        (sniff.DOCX, b"PK\x03\x04 not really a zip"),
-        ("application/msword", b"%PDF-1.4"),
+        ("image/tiff", _zip("xl/workbook.xml")),
         ("text/html", b"<html>"),
     ],
 )
@@ -74,48 +111,6 @@ def test_sniff_refuses_mismatched_bytes(content_type: str, data: bytes) -> None:
 def test_sniff_refuses_pdf_marker_deep_in_the_file_and_png_with_trailer() -> None:
     assert not sniff.matches_content_type("application/pdf", b"x" * 100 + b"%PDF-1.4")
     assert not sniff.matches_content_type("image/png", PNG + b"<svg onload=x>")
-
-
-def test_sniff_refuses_corrupt_and_oversized_zips(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    good = _zip("word/document.xml")
-    assert sniff.matches_content_type(sniff.DOCX, good)
-    # Corrupt the central directory header (break its signature).
-    at = good.rfind(b"PK\x01\x02")
-    broken = good[:at] + b"PX" + good[at + 2 :]
-    assert not sniff.matches_content_type(sniff.DOCX, broken)
-    assert not sniff.matches_content_type(sniff.DOCX, good[:-30])
-
-    def unsupported(*_args: object, **_kwargs: object) -> None:
-        raise NotImplementedError("unsupported zip feature")
-
-    monkeypatch.setattr(sniff.zipfile, "ZipFile", unsupported)
-    assert not sniff.matches_content_type(sniff.DOCX, good)
-
-
-def test_sniff_refuses_zip_with_too_many_entries() -> None:
-    many = _zip("word/document.xml", *(f"p/{i}.xml" for i in range(2100)))
-    assert not sniff.matches_content_type(sniff.DOCX, many)
-
-
-def test_sniff_refuses_a_forged_low_entry_count() -> None:
-    many = bytearray(_zip("word/document.xml", *(f"p/{i}.xml" for i in range(2100))))
-    at = bytes(many).rfind(b"PK\x05\x06")
-    many[at + 8 : at + 12] = (3).to_bytes(2, "little") * 2  # claims 3 entries
-    assert not sniff.matches_content_type(sniff.DOCX, bytes(many))
-
-
-def test_sniff_refuses_a_directory_over_budget_and_zip64() -> None:
-    long_names = _zip(
-        "word/document.xml", *(f"{i:04d}" + "a" * 2000 for i in range(1100))
-    )
-    assert not sniff.matches_content_type(sniff.DOCX, long_names)
-
-    good = _zip("word/document.xml")
-    at = good.rfind(b"PK\x05\x06")
-    zip64 = good[:at] + b"PK\x06\x07" + bytes(16) + good[at:]
-    assert not sniff.matches_content_type(sniff.DOCX, zip64)
 
 
 def test_pdf_marker_must_be_first() -> None:
@@ -285,19 +280,211 @@ def test_attachment_header_keeps_extension_for_non_ascii_names() -> None:
     assert "filename*=UTF-8''" in header
 
 
-def _with_declared(data: bytes, entries: int, directory_size: int) -> bytes:
-    forged = bytearray(data)
-    at = bytes(forged).rfind(b"PK\x05\x06")
-    forged[at + 8 : at + 12] = entries.to_bytes(2, "little") * 2
-    forged[at + 12 : at + 16] = directory_size.to_bytes(4, "little")
-    return bytes(forged)
+async def _stored_count(session: AsyncSession) -> int:
+    return await session.scalar(select(func.count()).select_from(EmployeeDocument)) or 0
 
 
-def test_zip_directory_budget_is_per_declared_entry() -> None:
-    """A forged count of 3 with a 2 MB directory is refused by the pre-check
-    itself, before zipfile parses ~46k entries (#4242)."""
-    good = _zip("word/document.xml")
-    per_entry = 46 + 1024
-    assert sniff._zip_within_budget(_with_declared(good, 3, 3 * per_entry))
-    assert not sniff._zip_within_budget(_with_declared(good, 3, 3 * per_entry + 1))
-    assert not sniff._zip_within_budget(_with_declared(good, 3, 2_000_000))
+def _record_storage(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    stored: list[str] = []
+
+    async def store(**kwargs: object) -> None:
+        stored.append(str(kwargs["key"]))
+
+    monkeypatch.setattr(documents_service, "_store_object", store)
+    return stored
+
+
+@pytest.mark.parametrize(("filename", "content_type", "data"), OFFICE_FILES)
+async def test_upload_refuses_office_types(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    content_type: str,
+    data: bytes,
+) -> None:
+    stored = _record_storage(monkeypatch)
+    user = await _uploader(db_async)
+    with pytest.raises(HRValidationError):
+        await _create(
+            db_async,
+            user,
+            DocumentUpload(filename=filename, content_type=content_type, data=data),
+        )
+    assert stored == []
+    assert await _stored_count(db_async) == 0
+
+
+@pytest.mark.parametrize(("filename", "content_type", "data"), OFFICE_FILES)
+async def test_upload_refuses_an_office_file_presented_as_pdf(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    content_type: str,
+    data: bytes,
+) -> None:
+    """The bytes decide: neither the name nor the declared type makes it a PDF."""
+    assert content_type != "application/pdf"
+    stored = _record_storage(monkeypatch)
+    user = await _uploader(db_async)
+    for name in ("contract.pdf", filename, "no-extension"):
+        with pytest.raises(HRValidationError):
+            await _create(
+                db_async,
+                user,
+                DocumentUpload(
+                    filename=name, content_type="application/pdf", data=data
+                ),
+            )
+    assert stored == []
+    assert await _stored_count(db_async) == 0
+
+
+@pytest.mark.parametrize(
+    "upload",
+    [
+        pytest.param(
+            DocumentUpload(
+                filename="contract.doc", content_type="application/msword", data=OLE2
+            ),
+            id="office type",
+        ),
+        pytest.param(
+            DocumentUpload(
+                filename="contract.docx",
+                content_type="application/octet-stream",
+                data=_zip("word/document.xml"),
+            ),
+            id="type unknown to the browser",
+        ),
+        pytest.param(
+            DocumentUpload(
+                filename="contract.pdf", content_type="application/pdf", data=OLE2
+            ),
+            id="renamed to pdf",
+        ),
+        pytest.param(
+            DocumentUpload(
+                filename="contract.docx", content_type="application/pdf", data=PDF
+            ),
+            id="wrong extension",
+        ),
+    ],
+)
+async def test_refusal_names_the_accepted_formats(
+    db_async: AsyncSession, upload: DocumentUpload
+) -> None:
+    user = await _uploader(db_async)
+    with pytest.raises(HRValidationError) as refusal:
+        await _create(db_async, user, upload)
+    message = str(refusal.value)
+    for name in ("PDF", "PNG", "JPEG", "WebP", "TIFF"):
+        assert name in message
+    assert "Save a Word or Excel document as PDF first" in message
+    # Plain words: no MIME type reaches the person.
+    assert "application/" not in message
+
+
+@pytest.mark.parametrize(
+    ("filename", "content_type", "data", "extension"), ACCEPTED_FILES
+)
+async def test_upload_still_accepts_pdf_and_images(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    content_type: str,
+    data: bytes,
+    extension: str,
+) -> None:
+    stored = _record_storage(monkeypatch)
+    user = await _uploader(db_async)
+    document = await _create(
+        db_async,
+        user,
+        DocumentUpload(filename=filename, content_type=content_type, data=data),
+    )
+    assert document.content_type == content_type
+    assert document.object_key.endswith(extension)
+    assert stored == [document.object_key]
+
+
+def test_every_accepted_type_has_a_content_check_and_extensions() -> None:
+    accepted = {param.values[1] for param in ACCEPTED_FILES}
+    assert set(documents_service.ALLOWED_CONTENT_TYPES) == accepted
+    assert set(sniff.EXTENSIONS) == accepted
+    # Downloads keep every type a stored document may have.
+    office = {param.values[1] for param in OFFICE_FILES}
+    assert set(documents_service.STORED_CONTENT_TYPES) == accepted | office
+
+
+async def test_office_upload_answers_400_with_the_accepted_formats(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stored = _record_storage(monkeypatch)
+    user = await _uploader(db_async)
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    response = await async_client.post(
+        "/api/v1/hr/documents",
+        data={"user_id": str(user.id), "category": "CONTRACT", "title": "Contract"},
+        files={"file": ("contract.doc", OLE2, "application/msword")},
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == (
+        "This type of file is not accepted. Upload a PDF or an image "
+        "(PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first."
+    )
+    assert stored == []
+
+
+@pytest.mark.parametrize(("filename", "content_type", "data"), OFFICE_FILES)
+async def test_existing_office_document_still_downloads_as_attachment_with_its_extension(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    content_type: str,
+    data: bytes,
+) -> None:
+    user = await _uploader(db_async)
+    extension = filename.rpartition(".")[2]
+    document = EmployeeDocument(
+        organisation_id="gaa",
+        user_id=user.id,
+        category=DocumentCategory.CONTRACT,
+        title="Contract",
+        sensitivity=DocumentSensitivity.STANDARD,
+        object_key=f"hr/documents/{user.id}/{uuid.uuid4()}.{extension}",
+        original_filename=filename,
+        content_type=content_type,
+        size_bytes=len(data),
+    )
+    db_async.add(document)
+    await db_async.commit()
+
+    # The real signer (local, no network), so the test reads the signed URL.
+    monkeypatch.setattr(
+        documents_service,
+        "storage_service",
+        StorageService(
+            StorageConfig(
+                STORAGE_ENDPOINT_URL="https://storage.example.test",
+                STORAGE_BUCKET="test-bucket",
+                STORAGE_ACCESS_KEY_ID="storage-test-id-01",
+                STORAGE_SECRET_ACCESS_KEY="storage-test-key-01",
+            )
+        ),
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    response = await async_client.get(
+        f"/api/v1/hr/documents/{document.id}/download", follow_redirects=False
+    )
+
+    assert response.status_code == 307, response.text
+    assert response.headers["x-content-type-options"] == "nosniff"
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    disposition = query["response-content-disposition"][0]
+    assert disposition.startswith("attachment;")
+    assert f'filename="{filename}"' in disposition
+    assert disposition.endswith(f"filename*=UTF-8''{filename}")
+    assert query["response-content-type"] == [content_type]

@@ -826,6 +826,8 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+A later release (#2919) adds a key id, issuer and per-app audience to access tokens.
+Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These

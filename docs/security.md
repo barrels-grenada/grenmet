@@ -210,13 +210,6 @@ the `factory-landed` issue, at most once a day per check, when
 `pipeline-staging.yml` also scans each promoted digest before it deploys, so a
 digest that has become vulnerable since its build cannot reach staging.
 
-`.github/workflows/recovery-image-scan.yml` applies the same policy to the
-[point-in-time recovery](operations/pitr.md) database image, which the owner publishes outside
-a release, so the two scans above do not cover it. It scans the image on a pull request that
-changes it, and the approved digest in `scripts/production/recovery-image.txt` on the pull
-request that approves it and then daily on `main`. It opens no fix pull request; a red daily
-run comments on the `factory-landed` issue.
-
 How the fix job limits the App:
 
 - The App is granted Contents, Pull requests and Issues write and nothing else
@@ -249,6 +242,13 @@ How the fix job limits the App:
   `.github/security/vulnerability-exceptions.json` on `main`. An exception added
   on `dev` applies to this scan only after promotion, so the daily run can stay
   red until then.
+
+`.github/workflows/recovery-image-scan.yml` applies the same policy to the
+[point-in-time recovery](operations/pitr.md) database image, which the owner publishes outside
+a release, so the two scans above do not cover it. It scans the image on a pull request that
+changes it, and the approved digest in `scripts/production/recovery-image.txt` on the pull
+request that approves it and then daily on `main`. It opens no fix pull request; a red daily
+run comments on the `factory-landed` issue.
 
 ### Exceptions
 

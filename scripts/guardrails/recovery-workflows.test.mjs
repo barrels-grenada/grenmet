@@ -49,13 +49,15 @@ const job = (name) =>
     .find((block) => block.startsWith(`${name}:`));
 
 const PULL_REQUEST_PATHS =
-  /^ {2}pull_request:\n {4}branches: \[dev\]\n {4}paths:\n((?: {6}- .*\n)+)/mu;
+  /^ {2}pull_request:\n {4}branches: \[dev\]\n {4}types: \[(.*)\].*\n {4}paths:\n((?: {6}- .*\n)+)/mu;
 const DAILY = /^ {2}schedule:\n {4}- cron: "\d+ \d+ \* \* \*"\n/mu;
 const CONDITION = /^ {4}if: (.*)$/mu;
 const condition = (name) => CONDITION.exec(job(name))?.[1];
 
 test("the recovery image is scanned when it changes, when it is approved and every day", () => {
-  const [, paths] = PULL_REQUEST_PATHS.exec(scan);
+  const [, types, paths] = PULL_REQUEST_PATHS.exec(scan);
+  // The default three, and a pull request whose base is changed to dev.
+  assert.equal(types, "opened, synchronize, reopened, edited");
   assert.ok(paths.includes("- infra/postgres/pitr/**\n"));
   assert.ok(paths.includes("- scripts/production/recovery-image.txt\n"));
   assert.match(scan, DAILY);
@@ -94,15 +96,14 @@ test("the recovery image scan never publishes an image", () => {
   assert.equal(scan.includes("packages: write"), false);
 });
 
+// Without the caller's GIT_* values: in a git hook they point at the real repository.
+const CLEAN_ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
+);
+const IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"];
 const git = (cwd, ...words) =>
   assert.equal(
-    spawnSync(
-      "git",
-      ["-c", "user.name=t", "-c", "user.email=t@t.invalid", ...words],
-      {
-        cwd,
-      }
-    ).status,
+    spawnSync("git", [...IDENTITY, ...words], { cwd, env: CLEAN_ENV }).status,
     0,
     words.join(" ")
   );
@@ -153,6 +154,7 @@ test("a pull request scans the image it approves, not the one already in use", (
     [`${APPROVED}\n`, `${APPROVED}\n`, "not asked"],
     [`${APPROVED}\n`, "# none yet\n", "image=\n"],
     ["# none yet\n", "postgres:18\n", "refused"],
+    ["# none yet\n", `# note\r${APPROVED}\n`, "refused"],
   ])
     assert.equal(approved(text, base), expected, text);
 });
@@ -166,6 +168,11 @@ test("the daily scan takes the approved digest, and only that", () => {
     [`${image}\n${image}\n`, "refused"],
     ["ghcr.io/barrels-grenada/postgres-walg:latest\n", "refused"],
     [`${image.replace("barrels-grenada", "someone")}\n`, "refused"],
+    // Line breaks of another kind, which some readers would split at.
+    ...["\r", "\f", "\v", "\u0085", "\u2028"].map((lineBreak) => [
+      `# note${lineBreak}${image}\n`,
+      "refused",
+    ]),
   ])
     assert.equal(approved(text), expected, String(text));
 });

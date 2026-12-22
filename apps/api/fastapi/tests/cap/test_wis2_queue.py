@@ -762,6 +762,16 @@ async def test_a_late_update_is_dropped_once_its_cancel_was_handed_over(
         original.identifier,
     ]
     cancel_job = await _job(db_async, await _row(db_async, cancel.id))
+    # While the Cancel is being handed over, the Update waits: it is tried again later.
+    cancel_job.status = CapJobStatus.RUNNING
+    await db_async.commit()
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.FAILED
+    assert update_job.result is not None
+    assert update_job.result["error"] == "LaterMessageRunning"
+    assert seen == ["alert"]
+    cancel_job.status = CapJobStatus.QUEUED
+    await db_async.commit()
     await _run(db_async, cancel_job)
     assert cancel_job.status == CapJobStatus.SUCCEEDED
     assert seen == ["alert", "cancel"]

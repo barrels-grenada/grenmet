@@ -146,6 +146,14 @@ def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
         errors.append("addresses are required when scope is Private")
     if alert.msg_type != CapMessageType.ALERT and not alert.references:
         errors.append("references are required for Update, Cancel, Ack, and Error")
+    # Nothing checks or withdraws what an Alert refers to. An imported one keeps what
+    # its sender wrote.
+    if (
+        alert.msg_type == CapMessageType.ALERT
+        and alert.references
+        and alert.import_source is None
+    ):
+        errors.append("an Alert takes no references: use an Update or a Cancel")
     if (
         alert.msg_type in (CapMessageType.ALERT, CapMessageType.UPDATE)
         and not alert.info

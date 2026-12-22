@@ -132,7 +132,7 @@ Publishing creates durable `CapJobEvent` rows, and the ARQ worker (`process_cap_
 - `publish.email`
 - `publish.push`
 
-MQTT is not queued. Owner decision (2026-10-30): MQTT is not planned, and WIS2 publishing starts once the local wis2box is live. The WIS2 hand-off (`publish.wis2box`) is built and off by default: it is queued only when `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target are both set. Until then the integrations view reports both as `not_configured`. The order of hand-off is settled (ADR-0056): an Update or Cancel names every earlier unexpired message of the warning, and the job drops a message once a later one that names it has been handed over. What is left to switch it on is the CAP prefix and the shared storage target, once the local wis2box is live; the prefix may be the only switch left. A job row never says "skipped" for a channel that is not configured.
+MQTT is not queued. Owner decision (2026-10-30): MQTT is not planned, and WIS2 publishing starts once the local wis2box is live. The WIS2 hand-off (`publish.wis2box`) is built and off by default: it is queued only when `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target are both set. Until then the integrations view reports both as `not_configured`. An Update or Cancel names every earlier unexpired message of the warning, and the job drops a message once a later one that names it has been handed over. Two overlapping runs can still write in the wrong order: that is closed before the hand-off is switched on (ADR-0056). What is left besides is the CAP prefix and the shared storage target, once the local wis2box is live; the prefix may be the only switch left. A job row never says "skipped" for a channel that is not configured.
 
 ## Operational Rules
 

@@ -9,13 +9,21 @@ from typing import Any
 
 import pytest
 from lxml import etree
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import public_queries
 from src.cap import service as cap_service
-from src.cap.exceptions import CapStateError
-from src.cap.models import CapAlert, CapInfo, CapReference, CapStatus
+from src.cap.exceptions import CapStateError, CapValidationFailedError
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapInfo,
+    CapLifecycleState,
+    CapReference,
+    CapStatus,
+)
+from src.cap.publish import pictures
 from src.cap.router import _rss_xml
 from src.cap.schemas import CapAlertAction, CapAlertPublic, CapPublishAction
 from tests.factories import make_user
@@ -285,12 +293,15 @@ async def test_a_failure_reading_the_chain_never_blocks_a_cancel(
     user = await make_user(db_async, superuser=True)
     _alert, _first, second = await _chain(db_async, user)
 
-    async def broken(**_: Any) -> list[CapAlert]:
-        raise RuntimeError("chain unreadable")
+    async def broken(*, session: AsyncSession, **_: Any) -> list[CapAlert]:
+        # A database error ends the savepoint, not the Cancel around it.
+        await session.execute(text("select 1 / 0"))
+        return []
 
     monkeypatch.setattr(cap_service, "_walk_earlier", broken)
     cancel = await _cancel(db_async, user, second)
     assert [r.identifier for r in cancel.references] == [second.identifier]
+    assert await _said_in_the_audit(db_async, second, "cancel")
     # The same through a Cancel message published from a draft.
     other = await _chain(db_async, user)
     draft = await cap_service.create_alert(
@@ -309,6 +320,151 @@ async def test_a_failure_reading_the_chain_never_blocks_a_cancel(
         payload=CapPublishAction(),
     )
     assert [r.identifier for r in published.references] == [other[-1].identifier]
+    assert await _said_in_the_audit(db_async, published, "publish")
+
+
+async def _said_in_the_audit(
+    db: AsyncSession, message: CapAlertPublic, action: str
+) -> bool:
+    """Whether the audit entry says that the earlier messages were not named."""
+    entry = await db.scalar(
+        select(CapAuditEvent).where(
+            CapAuditEvent.alert_id == message.id, CapAuditEvent.action == action
+        )
+    )
+    assert entry is not None
+    return bool(entry.payload.get("earlier_messages_not_named"))
+
+
+async def _name(
+    db: AsyncSession, message: CapAlertPublic, other: CapAlertPublic
+) -> None:
+    """Store a reference nobody checked, as an old or a changed row can hold one."""
+    row = await db.get(CapAlert, other.id)
+    assert row is not None
+    db.add(
+        CapReference(
+            alert_id=message.id,
+            sequence=9,
+            sender=other.sender,
+            identifier=other.identifier,
+            sent=row.sent,
+        )
+    )
+    await db.commit()
+
+
+async def test_a_warning_that_was_never_replaced_is_never_named(
+    db_async: AsyncSession,
+) -> None:
+    """An Alert, and an Update, that carry a reference to a separate warning in force."""
+    user = await make_user(db_async, superuser=True)
+    other, _ = await publish_new(db_async, user)
+    alert, _ = await publish_new(db_async, user)
+    await _name(db_async, alert, other)
+    update_, _ = await publish_update_of(db_async, user, alert.id)
+    assert [r.identifier for r in update_.references] == [alert.identifier]
+    await _still_in_force(db_async, other)
+    await _name(db_async, update_, other)
+    newer, _ = await publish_update_of(db_async, user, update_.id)
+    cancel = await _cancel(db_async, user, newer)
+    assert [r.identifier for r in newer.references] == [
+        update_.identifier,
+        alert.identifier,
+    ]
+    assert [r.identifier for r in cancel.references] == [
+        newer.identifier,
+        update_.identifier,
+        alert.identifier,
+    ]
+
+
+async def test_a_cancel_after_such_an_alert_leaves_the_other_warning_alone(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    other, _ = await publish_new(db_async, user)
+    alert, _ = await publish_new(db_async, user)
+    await _name(db_async, alert, other)
+    cancel = await _cancel(db_async, user, alert)
+    assert [r.identifier for r in cancel.references] == [alert.identifier]
+    await _still_in_force(db_async, other)
+
+
+async def _still_in_force(db: AsyncSession, message: CapAlertPublic) -> None:
+    """In force in our records, on its picture and in the public list."""
+    row = await db.get(CapAlert, message.id)
+    assert row is not None
+    await db.refresh(row)
+    assert row.lifecycle_state == CapLifecycleState.PUBLISHED
+    now = datetime.now(UTC).replace(tzinfo=None)
+    standing, _key = await pictures.state_of(session=db, alert=row, now=now)
+    assert standing == "current"
+    active = await public_queries.public_latest_active(session=db)
+    shown = {item.identifier: item for item in active.data}
+    assert shown[message.identifier].replaced_by_identifier is None
+
+
+async def test_a_new_alert_with_references_is_refused(db_async: AsyncSession) -> None:
+    user = await make_user(db_async, superuser=True)
+    other, _ = await publish_new(db_async, user)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(references=[await reference_of(db_async, other)]),
+    )
+    with pytest.raises(CapValidationFailedError):
+        await _publish_approved(
+            session=db_async,
+            current_user=user,
+            alert_id=draft.id,
+            payload=CapPublishAction(),
+        )
+
+
+async def test_an_update_that_replaced_two_warnings_passes_both_on(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    one, _ = await publish_new(db_async, user)
+    two, _ = await publish_new(db_async, user)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update",
+            references=[
+                await reference_of(db_async, one),
+                await reference_of(db_async, two),
+            ],
+        ),
+    )
+    both, _snapshot = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    cancel = await _cancel(db_async, user, both)
+    named = [r.identifier for r in cancel.references]
+    assert named == [both.identifier, two.identifier, one.identifier]
+
+
+async def test_the_walk_stops_at_its_limit_and_says_so(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(cap_service, "MAX_CHAIN_STEPS", 2)
+    user = await make_user(db_async, superuser=True)
+    alert, first, second = await _chain(db_async, user)
+    third, _ = await publish_update_of(db_async, user, second.id)
+    with caplog.at_level("WARNING"):
+        cancel = await _cancel(db_async, user, third)
+    named = [r.identifier for r in cancel.references]
+    assert named == [third.identifier, second.identifier, first.identifier]
+    assert alert.identifier not in named
+    assert "cap reference chain cut" in caplog.text
 
 
 async def test_a_loop_in_the_stored_references_ends_the_walk(

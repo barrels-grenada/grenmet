@@ -308,7 +308,8 @@ describe("ClimateIndicesSection", () => {
   });
 
   it("says so when unavailable", () => {
-    ui({ status: "unavailable" }, 1999);
+    const pastYear = 1999;
+    ui({ status: "unavailable" }, pastYear);
     expect(screen.getByLabelText("Year")).toHaveValue("1999");
     expect(screen.getByRole("status")).toHaveTextContent(
       "not available right now"

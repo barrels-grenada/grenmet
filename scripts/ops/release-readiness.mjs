@@ -9,11 +9,14 @@
 //   3. CI is green on that commit,
 //   4. the `Staging Smoke` run for that exact commit passed its smoke, journeys
 //      and verify jobs (ADR-0081: the journeys run the staging commit's own tests),
-//   5. no `incident` issue is open,
+//   5. no journey in that run skipped, unless it is on the written list
+//      accepted-journey-skips.json and its review date has not passed (#4343),
+//   6. no `incident` issue is open,
 // and prints a one-screen report. Exit 0 only when every check passes. The
 // release request message must quote the report and the Staging Smoke run link.
 // Read-only: it only calls `gh api` and `gh run`.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { latestReleaseTag } from "../ci/next-release-tag.mjs";
@@ -21,6 +24,19 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
+const JOURNEYS_JOB = "Staging journeys";
+const ACCEPTED_SKIPS = new URL(
+  "./accepted-journey-skips.json",
+  import.meta.url
+);
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+// A log line: optional "job<TAB>step<TAB>" (gh run view) and timestamp.
+const LOG_PREFIX =
+  /^(?:[^\t]*\t[^\t]*\t)?\uFEFF?(?:\d{4}-\d{2}-\d{2}T[\d:.]+Z )?/u;
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "gu");
+const SKIPPED_LINE = /^skipped \[[\w-]+\] (.+?)(?: \(retry #\d+\))?$/u;
+const MISSING_HEADER = /^Journeys skipped for a missing secret: (\d+)$/u;
+const MISSING_TITLE = /^ {4}- (.+?)(?: \[[^\]]*accepted skip[^\]]*\])?$/u;
 const SMOKE_JOBS = [
   "Smoke test staging",
   "Staging journeys",
@@ -90,17 +106,21 @@ export function checkCi(checkRuns) {
   return result("CI green on the commit", ok, detail);
 }
 
-// `runs` are Staging Smoke runs newest first; `jobsOf(run)` lists a run's jobs.
-// The run title carries the staging commit tested (staging-smoke.yml run-name).
-export function checkSmoke(sha, runs, jobsOf) {
-  const name = "Staging Smoke (smoke + journeys) on this exact commit";
-  // Only automatic runs count: a manual dispatch title can carry any typed sha.
-  const forSha = (runs ?? []).filter(
+// `runs` are Staging Smoke runs newest first. The run title carries the staging
+// commit tested (staging-smoke.yml run-name). Only automatic runs count: a
+// manual dispatch title can carry any typed sha.
+function newestSmokeRun(sha, runs) {
+  return (runs ?? []).find(
     (run) =>
       run.event === "workflow_run" &&
       String(run.displayTitle ?? "").includes(sha)
   );
-  const newest = forSha[0];
+}
+
+// `jobsOf(run)` lists a run's jobs.
+export function checkSmoke(sha, runs, jobsOf) {
+  const name = "Staging Smoke (smoke + journeys) on this exact commit";
+  const newest = newestSmokeRun(sha, runs);
   if (!newest) return result(name, false, "no Staging Smoke run for this sha");
   const jobs = jobsOf(newest);
   const bad = SMOKE_JOBS.filter(
@@ -113,6 +133,120 @@ export function checkSmoke(sha, runs, jobsOf) {
       bad.join(", ") || "none listed"
     }`;
   return result(name, ok, detail, newest.url);
+}
+
+/**
+ * The skipped journeys in a journeys job log: every per-test `skipped` line of
+ * safe-list-reporter.ts plus the missing-account block of skip-report.ts, so a
+ * skip counts whatever its reason says. `complete` is false when the log does
+ * not show a finished, passing report or the block does not add up.
+ */
+export function parseJourneysLog(log) {
+  const skipped = new Set();
+  const missing = new Set();
+  let passed = false;
+  let announced = 0;
+  let inBlock = false;
+  for (const raw of String(log ?? "").split("\n")) {
+    const line = raw.replace(ANSI, "").replace(LOG_PREFIX, "").trimEnd();
+    const skip = SKIPPED_LINE.exec(line);
+    const header = MISSING_HEADER.exec(line);
+    if (header) {
+      announced += Number(header[1]);
+      inBlock = true;
+    } else if (inBlock && line.startsWith("  ")) {
+      const title = MISSING_TITLE.exec(line);
+      if (title) missing.add(title[1]);
+    } else {
+      inBlock = false;
+      if (skip) skipped.add(skip[1]);
+      if (line === "run passed") passed = true;
+    }
+  }
+  const journeys = new Set([...skipped, ...missing]);
+  return {
+    complete: passed && missing.size === announced,
+    skips: [...journeys].map((journey) => ({
+      journey,
+      missingAccount: missing.has(journey),
+    })),
+  };
+}
+
+function validAccepted(list) {
+  return (
+    Array.isArray(list) &&
+    list.every(
+      (item) =>
+        typeof item?.journey === "string" &&
+        Number.isInteger(item.issue) &&
+        DATE.test(item.reviewBy ?? "")
+    )
+  );
+}
+
+function judgeSkip(skip, accepted, today) {
+  const cause = skip.missingAccount ? "missing account" : "skipped";
+  const entry = accepted.find((item) => item.journey === skip.journey);
+  let verdict = "NOT ACCEPTED";
+  let ok = false;
+  if (entry) {
+    ok = today <= entry.reviewBy;
+    verdict = ok
+      ? `accepted, #${entry.issue}, review by ${entry.reviewBy}`
+      : `NOT ACCEPTED: review date ${entry.reviewBy} passed, #${entry.issue}`;
+  }
+  return { ok, line: `- ${skip.journey} (${cause}; ${verdict})` };
+}
+
+const JOURNEYS_CHECK = "No required journey skipped";
+
+/** `accepted` is the parsed accepted-journey-skips.json; `today` is YYYY-MM-DD. */
+export function checkJourneySkips(log, accepted, today, link = "") {
+  const fail = (detail) => result(JOURNEYS_CHECK, false, detail, link);
+  if (!validAccepted(accepted))
+    return fail(
+      "accepted-journey-skips.json is invalid: each entry needs journey, issue and reviewBy"
+    );
+  const { complete, skips } = parseJourneysLog(log);
+  if (!complete)
+    return fail(
+      "could not read a complete, passing journeys report in the Staging journeys log"
+    );
+  if (skips.length === 0)
+    return result(JOURNEYS_CHECK, true, "no journey skipped", link);
+  const judged = skips.map((skip) => judgeSkip(skip, accepted, today));
+  const blocked = judged.filter((item) => !item.ok).length;
+  const head =
+    blocked === 0
+      ? `${skips.length} skipped, all on the accepted list:`
+      : `${skips.length} skipped, ${blocked} not accepted:`;
+  return result(
+    JOURNEYS_CHECK,
+    blocked === 0,
+    [head, ...judged.map((item) => item.line)].join("\n      "),
+    link
+  );
+}
+
+// Any failure to read the run, its log or the list is NOT READY, never a pass.
+function journeySkips({ sha, runs, jobsOf, gh, accepted, today }) {
+  try {
+    const smoke = newestSmokeRun(sha, runs);
+    const job =
+      smoke && jobsOf(smoke).find((item) => item.name === JOURNEYS_JOB);
+    if (!job)
+      return result(JOURNEYS_CHECK, false, "no Staging journeys job to read");
+    const log = gh(["run", "view", "--job", String(job.id), "--log"]);
+    const list = accepted ?? JSON.parse(readFileSync(ACCEPTED_SKIPS, "utf8"));
+    return checkJourneySkips(log, list, today, smoke.url);
+  } catch (error) {
+    return result(
+      JOURNEYS_CHECK,
+      false,
+      `could not read the skipped journeys: ${error?.message}`
+    );
+  }
 }
 
 export function checkIncidents(open) {
@@ -145,7 +279,14 @@ export function renderReport({ version, sha, tag, checks }) {
   return lines.join("\n");
 }
 
-export function run({ version, sha, gh, repo = GRENMET_REPO }) {
+export function run({
+  version,
+  sha,
+  gh,
+  repo = GRENMET_REPO,
+  accepted,
+  today = new Date().toISOString().slice(0, 10),
+}) {
   if (!VERSION.test(version)) throw new Error("version must look like v1.27.0");
   if (!SHA.test(sha)) throw new Error("sha must be a full 40-character commit");
   const api = (path) => JSON.parse(gh(["api", path]));
@@ -209,6 +350,7 @@ export function run({ version, sha, gh, repo = GRENMET_REPO }) {
     checkFiles(version, present),
     checkCi(checkRuns),
     checkSmoke(sha, smokeRuns, jobsOf),
+    journeySkips({ sha, runs: smokeRuns, jobsOf, gh, accepted, today }),
     checkIncidents(incidents),
   ];
   return { checks, report: renderReport({ version, sha, tag, checks }) };

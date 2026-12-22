@@ -398,6 +398,15 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
 | API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
 
+**Skips and the release.** `scripts/ops/release-readiness.mjs` reads the
+`Staging journeys` log of the commit and says NOT READY when any journey skipped,
+whatever the reason, unless it is listed in
+`scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
+date that has not passed. It names every skipped journey, and the job summary
+labels each missing-account skip as accepted or not. Adding or extending an entry
+is owner-merge. Listed today (#4343, review by 2027-01-31): the three admin
+console journeys and the Printix rehearsal.
+
 ## Current gaps and follow-up
 
 Work that remains:

@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import type {
   FullResult,
   Reporter,
@@ -106,10 +106,47 @@ export function gateViolations(
   );
 }
 
+/** One entry of scripts/ops/accepted-journey-skips.json. */
+export interface AcceptedSkip {
+  issue: number;
+  journey: string;
+  reviewBy: string;
+}
+
+/**
+ * The written list release readiness enforces. Unreadable reads as empty: this
+ * report only labels the skips, so it must never fail the journeys run.
+ */
+function readAccepted(file: string | undefined): AcceptedSkip[] {
+  if (!file) {
+    return [];
+  }
+  try {
+    const list: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return Array.isArray(list) ? (list as AcceptedSkip[]) : [];
+  } catch {
+    process.stdout.write(
+      "::warning::The accepted journey skips list could not be read.\n"
+    );
+    return [];
+  }
+}
+
+function acceptedLabel(
+  title: string,
+  accepted: readonly AcceptedSkip[]
+): string {
+  const entry = accepted.find((item) => item?.journey === title);
+  return entry
+    ? `[accepted skip: #${entry.issue}, review by ${entry.reviewBy}]`
+    : "[NOT an accepted skip: release readiness will say NOT READY]";
+}
+
 /** The report text: skips grouped by secret, then the verdict. Empty when none skipped. */
 export function formatSkipReport(
   skips: readonly SkippedJourney[],
-  flags: GateFlags
+  flags: GateFlags,
+  accepted?: readonly AcceptedSkip[]
 ): string {
   if (skips.length === 0) {
     return "";
@@ -126,7 +163,8 @@ export function formatSkipReport(
       `  ${kind === "account" ? "STAGING_E2E_EMAIL / STAGING_E2E_PASSWORD" : "STAGING_ADMIN_EMAIL / STAGING_ADMIN_PASSWORD"} (${group.length}, ${required ? "REQUIRED in this run: the run fails" : "not required in this run"}):`
     );
     for (const skip of group) {
-      lines.push(`    - ${skip.title}`);
+      const label = accepted ? ` ${acceptedLabel(skip.title, accepted)}` : "";
+      lines.push(`    - ${skip.title}${label}`);
     }
   }
   const violations = gateViolations(skips, flags);
@@ -147,13 +185,20 @@ export function skipReason(test: TestCase): string {
 export default class SkipReport implements Reporter {
   private readonly flags: GateFlags;
   private readonly summaryFile: string | undefined;
+  private readonly acceptedFile: string | undefined;
   private readonly skips: { reason: string; title: string }[] = [];
   private passed = 0;
   private skipped = 0;
   private total = 0;
 
-  constructor(options: Partial<GateFlags> & { summaryFile?: string } = {}) {
+  constructor(
+    options: Partial<GateFlags> & {
+      acceptedFile?: string;
+      summaryFile?: string;
+    } = {}
+  ) {
     const flags = options;
+    this.acceptedFile = options.acceptedFile;
     this.summaryFile = options.summaryFile || undefined;
     this.flags = {
       requireAccount: flags.requireAccount ?? false,
@@ -178,7 +223,11 @@ export default class SkipReport implements Reporter {
   onEnd(): Promise<{ status: FullResult["status"] } | undefined> {
     const { flags } = this;
     const skips = secretSkips(this.skips);
-    const text = formatSkipReport(skips, flags);
+    const text = formatSkipReport(
+      skips,
+      flags,
+      readAccepted(this.acceptedFile)
+    );
     if (text) {
       process.stdout.write(`\n${text}\n\n`);
     }

@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   checkCi,
   checkFiles,
   checkIncidents,
+  checkJourneySkips,
   checkNew,
   checkSmoke,
   latestPerName,
   notesPath,
+  parseJourneysLog,
   postPath,
   renderReport,
   run,
@@ -28,6 +31,43 @@ const GOOD_JOBS = [
   { name: "Staging journeys", conclusion: "success" },
   { name: "Record staging-verified images", conclusion: "success" },
 ];
+GOOD_JOBS[1].id = 42;
+
+const TODAY = "2026-12-22";
+const ADMIN =
+  "signed-in > admin-audit.signed-in.spec.ts > Admin console, audit > an admin opens the audit log";
+const CAP =
+  "signed-in > cap-warning-cycle.signed-in.spec.ts > CAP desk, warning cycle > an Exercise warning";
+const entry = (journey, extra = {}) => ({
+  journey,
+  issue: 4343,
+  reviewBy: "2027-01-31",
+  ...extra,
+});
+
+/** A journeys job log as `gh run view --log` prints it. */
+function journeysLog(skipped, { missing = [], end = "run passed" } = {}) {
+  const block = missing.length
+    ? [
+        `Journeys skipped for a missing secret: ${missing.length}`,
+        `  STAGING_ADMIN_EMAIL / STAGING_ADMIN_PASSWORD (${missing.length}, not required in this run):`,
+        ...missing.map((title) => `    - ${title}`),
+      ]
+    : [];
+  return [
+    "ok [desktop] desktop > public.spec.ts > public weather site > renders",
+    ...skipped.map((title) => `skipped [signed-in] ${title}`),
+    "",
+    end,
+    "",
+    ...block,
+  ]
+    .map(
+      (line) =>
+        `Staging journeys\tRun the journeys\t2026-12-21T22:18:14.6220893Z ${line}`
+    )
+    .join("\n");
+}
 
 test("paths follow the blog and release-note naming", () => {
   assert.equal(postPath("v1.9.0"), "apps/web/commit/content/posts/v1-9-0.mdx");
@@ -121,13 +161,14 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     if (text.startsWith("run list"))
       return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
     if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
+    if (text.startsWith("run view")) return journeysLog([]);
     if (text.startsWith("issue list")) return "[]";
     throw new Error(`unexpected ${text}`);
   };
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
   assert.deepEqual(
     checks.map((check) => check.ok),
-    [true, false, true, true, true]
+    [true, false, true, true, true, true]
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), RE_VERSION);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), RE_SHA);
@@ -208,4 +249,117 @@ test("a version that is not newer than the latest release is refused", () => {
   const gh = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
   assert.throws(() => run({ version: "v1.0.0", sha: SHA, gh }), RE_NOT_NEWER);
   assert.throws(() => run({ version: "v0.9.0", sha: SHA, gh }), RE_NOT_NEWER);
+});
+
+test("the journeys log yields every skip and marks the missing-account ones", () => {
+  const parsed = parseJourneysLog(
+    journeysLog([ADMIN, CAP], { missing: [ADMIN] })
+  );
+  assert.equal(parsed.complete, true);
+  assert.deepEqual(parsed.skips, [
+    { journey: ADMIN, missingAccount: true },
+    { journey: CAP, missingAccount: false },
+  ]);
+  // The label skip-report.ts adds is not part of the journey's name.
+  for (const label of [
+    "[accepted skip: #4343, review by 2027-01-31]",
+    "[NOT an accepted skip: release readiness will say NOT READY]",
+  ])
+    assert.deepEqual(
+      parseJourneysLog(journeysLog([ADMIN], { missing: [`${ADMIN} ${label}`] }))
+        .skips,
+      [{ journey: ADMIN, missingAccount: true }]
+    );
+  // The plain log of the jobs API (no job and step columns) reads the same.
+  const plain = parseJourneysLog(
+    `2026-12-21T22:18:14.1Z skipped [signed-in] ${CAP}\n2026-12-21T22:18:15.1Z run passed`
+  );
+  assert.deepEqual(plain.skips, [{ journey: CAP, missingAccount: false }]);
+});
+
+test("a required journey that skipped for a missing account fails and is named", () => {
+  const check = checkJourneySkips(
+    journeysLog([ADMIN], { missing: [ADMIN] }),
+    [],
+    TODAY
+  );
+  assert.equal(check.ok, false);
+  assert.ok(check.detail.includes(ADMIN));
+  assert.ok(check.detail.includes("missing account"));
+  assert.ok(check.detail.includes("NOT ACCEPTED"));
+});
+
+test("an accepted skip passes and is still named with its issue and date", () => {
+  const check = checkJourneySkips(
+    journeysLog([ADMIN], { missing: [ADMIN] }),
+    [entry(ADMIN)],
+    TODAY
+  );
+  assert.equal(check.ok, true);
+  assert.ok(check.detail.includes(ADMIN));
+  assert.ok(check.detail.includes("#4343, review by 2027-01-31"));
+  // One entry accepts one journey only.
+  assert.equal(
+    checkJourneySkips(journeysLog([ADMIN, CAP]), [entry(ADMIN)], TODAY).ok,
+    false
+  );
+});
+
+test("an accepted skip past its review date no longer passes", () => {
+  const log = journeysLog([ADMIN]);
+  assert.equal(checkJourneySkips(log, [entry(ADMIN)], "2027-01-31").ok, true);
+  const late = checkJourneySkips(log, [entry(ADMIN)], "2027-02-01");
+  assert.equal(late.ok, false);
+  assert.ok(late.detail.includes("review date 2027-01-31 passed"));
+});
+
+test("the journey check fails closed", () => {
+  for (const log of [
+    "",
+    journeysLog([], { end: "run failed" }),
+    // The report names more skips than it lists: the format changed.
+    `${journeysLog([])}\nJourneys skipped for a missing secret: 2`,
+  ])
+    assert.equal(checkJourneySkips(log, [], TODAY).ok, false);
+  for (const bad of [
+    null,
+    {},
+    [entry(ADMIN, { issue: undefined })],
+    [entry(ADMIN, { reviewBy: "soon" })],
+  ])
+    assert.equal(checkJourneySkips(journeysLog([]), bad, TODAY).ok, false);
+  assert.equal(checkJourneySkips(journeysLog([]), [], TODAY).ok, true);
+});
+
+test("an unreadable journeys log is NOT READY, not a crash", () => {
+  const base = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+  const gh = (args) => {
+    const text = args.join(" ");
+    if (text.startsWith("run list"))
+      return `[{"databaseId":1,"displayTitle":"Staging Smoke ${SHA}","event":"workflow_run","conclusion":"success","url":"u"}]`;
+    if (text.includes("/jobs")) return JSON.stringify({ jobs: GOOD_JOBS });
+    if (text.startsWith("run view")) throw new Error("HTTP 410 log expired");
+    return base(args);
+  };
+  const { checks, report } = run({ version: "v1.0.1", sha: SHA, gh });
+  assert.equal(checks[4].ok, false);
+  assert.ok(checks[4].detail.includes("could not read"));
+  assert.match(report, RE_NOT_READY);
+});
+
+test("the written list holds only today's known skips, each with an issue and date", () => {
+  const list = JSON.parse(
+    readFileSync(
+      new URL("./accepted-journey-skips.json", import.meta.url),
+      "utf8"
+    )
+  );
+  assert.deepEqual(list.map((item) => item.journey.split(" > ")[1]).sort(), [
+    "admin-audit.signed-in.spec.ts",
+    "admin-people.signed-in.spec.ts",
+    "admin-sign-in.signed-in.spec.ts",
+    "printix-rehearsal.spec.ts",
+  ]);
+  const titles = list.map((item) => item.journey);
+  assert.equal(checkJourneySkips(journeysLog(titles), list, TODAY).ok, true);
 });

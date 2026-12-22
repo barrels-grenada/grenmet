@@ -199,6 +199,8 @@ const REQUIRE_FLAGS = {
   requireAdminAccount: process.env.STAGING_REQUIRE_ADMIN_ACCOUNT === "1",
   // The GitHub job summary; the skip report writes there (#3535).
   summaryFile: process.env.GITHUB_STEP_SUMMARY,
+  // The skips release readiness accepts, so the report can label each one.
+  acceptedFile: join(process.cwd(), "scripts/ops/accepted-journey-skips.json"),
 };
 
 export default defineConfig<StagingOptions>({

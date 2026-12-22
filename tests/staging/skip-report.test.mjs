@@ -89,3 +89,26 @@ test("a run where every journey skipped is flagged in the summary", () => {
     !formatSummary({ passed: 3, skipped: 1, total: 4 }, "").includes("WARNING")
   );
 });
+
+test("the report says which skips are accepted and which block the release", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  const accepted = [
+    {
+      journey: "admin-people > lists people",
+      issue: 4343,
+      reviewBy: "2027-01-31",
+    },
+  ];
+  const text = formatSkipReport(found, flags, accepted);
+  assert.ok(
+    text.includes(
+      "- admin-people > lists people [accepted skip: #4343, review by 2027-01-31]"
+    )
+  );
+  assert.ok(
+    text.includes(
+      "- signed-in > opens the account [NOT an accepted skip: release readiness will say NOT READY]"
+    )
+  );
+});

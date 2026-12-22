@@ -1,0 +1,26 @@
+[
+  {
+    "journey": "signed-in > admin-audit.signed-in.spec.ts > Admin console, audit > an admin opens the audit log",
+    "issue": 4343,
+    "reviewBy": "2027-01-31",
+    "why": "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set; the owner adds the admin test account."
+  },
+  {
+    "journey": "signed-in > admin-people.signed-in.spec.ts > Admin console, people > an admin opens the people list",
+    "issue": 4343,
+    "reviewBy": "2027-01-31",
+    "why": "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set; the owner adds the admin test account."
+  },
+  {
+    "journey": "signed-in > admin-sign-in.signed-in.spec.ts > Admin console, sign-in > an admin signs in through the auth hand-off and reaches the overview",
+    "issue": 4343,
+    "reviewBy": "2027-01-31",
+    "why": "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set; the owner adds the admin test account."
+  },
+  {
+    "journey": "signed-in > printix-rehearsal.spec.ts > Printix printed-ticket flow on staging",
+    "issue": 4343,
+    "reviewBy": "2027-01-31",
+    "why": "A manual hardware rehearsal, never part of the release gate."
+  }
+]

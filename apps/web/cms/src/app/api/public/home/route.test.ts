@@ -276,6 +276,7 @@ describe("report write-ups and Weather now live posts", () => {
                 credit: "Photo: GMS",
                 image: {
                   alt: "An invented boat",
+                  mimeType: "image/png",
                   url: "https://cms.example/boat.png",
                 },
               },

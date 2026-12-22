@@ -50,6 +50,10 @@ A pinned desk post about one issue still shows its own picture on that card.
 Outside the dates, or with nothing chosen, the site shows its standard photo.
 You need the homepage permission to change these.
 
+**Show from** and **Show until** decide only when a picture appears on the
+homepage. The file is public as soon as you upload it to the media library, so
+do not upload a picture that must stay private until a date.
+
 ## Social media sharing
 
 Open **Social media sharing** on the post.

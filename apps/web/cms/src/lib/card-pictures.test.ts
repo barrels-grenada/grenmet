@@ -10,8 +10,24 @@ import {
 } from "./card-pictures";
 
 const NOW = new Date("2026-11-01T17:00:00Z");
-const media = { alt: "An invented cloud", url: "https://cms.example/a.png" };
+const media = {
+  alt: "An invented cloud",
+  mimeType: "image/png",
+  url: "https://cms.example/a.png",
+};
 const entry = { image: media, credit: "Photo: GMS" };
+
+/** What Payload hands a field's validator, as far as these checks read it. */
+const options = (siblingData: object, extra: object = {}) =>
+  ({
+    req: { t: (key: string) => key, payload: { config: {} } },
+    siblingData,
+    ...extra,
+  }) as never;
+
+/** The admin sends dates as ISO strings, whatever the field type says. */
+const showUntil = (value: string | null, given: never) =>
+  checkShowUntil(value as unknown as Date, given);
 
 const request = (doc: unknown) =>
   ({
@@ -28,11 +44,17 @@ describe("card pictures global", () => {
   });
 
   it("refuses a picture without a credit", () => {
-    const siblingData = { image: 1 };
-    expect(checkPictureCredit("  ", { siblingData })).not.toBe(true);
-    expect(checkPictureCredit(undefined, { siblingData })).not.toBe(true);
-    expect(checkPictureCredit("Photo: GMS", { siblingData })).toBe(true);
-    expect(checkPictureCredit("", { siblingData: {} })).toBe(true);
+    const shown = options({ image: 1 }, { maxLength: 120 });
+    expect(checkPictureCredit("  ", shown)).not.toBe(true);
+    expect(checkPictureCredit(undefined, shown)).not.toBe(true);
+    expect(checkPictureCredit("Photo: GMS", shown)).toBe(true);
+    expect(checkPictureCredit("", options({}, { maxLength: 120 }))).toBe(true);
+  });
+
+  it("keeps the length limit on the credit", () => {
+    const shown = options({ image: 1 }, { maxLength: 120 });
+    expect(checkPictureCredit("x".repeat(5000), shown)).not.toBe(true);
+    expect(checkPictureCredit("x".repeat(120), shown)).toBe(true);
   });
 
   it("refuses a picture without a text description, or not an image", async () => {
@@ -48,16 +70,37 @@ describe("card pictures global", () => {
     expect(await checkPicture(1, request(null))).not.toBe(true);
   });
 
-  it("refuses a take-down time before the show-from time", () => {
-    const siblingData = { showFrom: "2026-11-02T00:00:00Z" };
-    expect(checkShowUntil("2026-11-01T00:00:00Z", { siblingData })).not.toBe(
-      true
-    );
-    expect(checkShowUntil("2026-11-03T00:00:00Z", { siblingData })).toBe(true);
-    expect(checkShowUntil(null, { siblingData })).toBe(true);
-    expect(checkShowUntil("2026-11-01T00:00:00Z", { siblingData: {} })).toBe(
-      true
-    );
+  it("refuses a take-down time before the show-from time", async () => {
+    const after = options({ showFrom: "2026-11-02T00:00:00Z" });
+    expect(await showUntil("2026-11-01T00:00:00Z", after)).not.toBe(true);
+    expect(await showUntil("2026-11-03T00:00:00Z", after)).toBe(true);
+    expect(await showUntil(null, after)).toBe(true);
+    expect(await showUntil("2026-11-01T00:00:00Z", options({}))).toBe(true);
+  });
+
+  it("refuses something that is not a date", async () => {
+    expect(await showUntil("not a date", options({}))).not.toBe(true);
+  });
+});
+
+describe("card pictures access", () => {
+  const { read, readVersions, update } = CardPictures.access ?? {};
+  const as = (user: object | null) => ({ req: { user } }) as never;
+  const holder = { id: 1, permissionKeys: ["cms.homepage.manage"] };
+  const writer = { id: 2, permissionKeys: ["cms.article.manage"] };
+
+  it("lets only the homepage permission change them", () => {
+    expect(update?.(as(holder))).toBe(true);
+    expect(update?.(as({ id: 3, isSuperuser: true }))).toBe(true);
+    expect(update?.(as(writer))).toBe(false);
+    expect(update?.(as(null))).toBe(false);
+  });
+
+  it("lets signed-in staff read the schedule, never the public", () => {
+    for (const rule of [read, readVersions]) {
+      expect(rule?.(as(writer))).toBe(true);
+      expect(rule?.(as(null))).toBe(false);
+    }
   });
 });
 
@@ -90,6 +133,13 @@ describe("toCardPictures", () => {
         src: "https://cms.example/a.png",
       },
     });
+  });
+
+  it("skips a picture whose file was replaced with something else", () => {
+    for (const mimeType of ["application/pdf", "video/mp4", undefined]) {
+      const replaced = { ...entry, image: { ...media, mimeType } };
+      expect(toCardPictures({ briefing: replaced }, NOW)).toEqual({});
+    }
   });
 
   it("is empty before anyone adds a picture, and skips an unpopulated one", () => {

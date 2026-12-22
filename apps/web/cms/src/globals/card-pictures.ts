@@ -79,6 +79,7 @@ export const CardPictures: GlobalConfig = {
   },
   access: {
     // The public site gets only what is showing now, through /api/public/home.
+    // This keeps the schedule private, not the files: media is public.
     read: ({ req }) => Boolean(req.user),
     update: ({ req }) => hasPermission(req.user, HOMEPAGE_KEY),
     readVersions: ({ req }) => Boolean(req.user),

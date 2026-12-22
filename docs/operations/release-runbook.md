@@ -183,6 +183,19 @@ or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
 
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium have one shared copy each, saved only
+by a push to `dev` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). A pull
+request restores them and never saves them. Every push to `dev` re-creates a
+missing copy, so deleting one is safe. GitHub lets a run read only its own ref,
+the default branch (`main`) and, for a pull request, its base branch: merge-queue
+runs and pull requests into `staging` or `main` cannot read `dev`'s copies and
+download fresh. `scripts/ci/install-chromium.sh` gives each browser install
+phase two attempts of three minutes.
+
 ## 1. Pre-flight on dev
 
 - Dev CI is green on the head to promote. CI is the gate: do not re-run the full

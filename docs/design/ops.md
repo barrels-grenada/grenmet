@@ -64,6 +64,11 @@ at the foot of the sidebar. Colours stay the GMS palette.
    picker, all one plain GET form. An entry shows its updates and a form to add
    one. Same tokens as the incident screens; no wall variant.
 
+6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
+   log. A form (shift start and end, note) and past handovers; one handover shows
+   open items, items closed in the shift, an acknowledge button for someone else
+   and a PDF download. Used on phones too: one column, 44 px controls.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

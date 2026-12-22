@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -148,6 +148,11 @@ tax, NIS or bank field exists in any request, response or export.
   the first and last name of that user, or null when no user is linked. They are
   additive display fields for the same readers; no other personal detail is sent.
   The rule state is snapshotted onto deduction lines when a period computes.
+- Tax bands: every band except the last needs a width above zero, and the last
+  band has none. The rule is checked when a table is created and again when it
+  is confirmed (`OWNER_CONFIRMED` or `CONFIRMED`), so a table stored before the
+  rule cannot be confirmed with a missing width. A breach is a 400 whose message
+  says which band: its number, or the last band.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
@@ -2311,8 +2316,9 @@ Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
 Exercise/Test/System or Restricted/Private message cannot reach webhook or other
 publish handlers through the job outbox. Public
-JSON alert routes retain CAP status so the GMS site can label drills. XML remains
-retrievable by identifier for a public Exercise message; RSS and GeoJSON omit it.
+JSON alert routes retain CAP status so the GMS site can label drills. The XML by
+identifier is served for Actual messages only (a public Exercise, Test or System
+message answers 404), and RSS and GeoJSON omit them too.
 RSS cancellation retention is 24 hours, so consumers needing guaranteed complete
 message history must use a durable CAP delivery integration rather than treat RSS
 as an event log.
@@ -2854,7 +2860,7 @@ ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
 indices for the year and each month: TXx and TNn (highest section 3 Tx, lowest Tn;
 spot air temperatures are not used), Rx1day (highest 24 h rainfall), R10mm (days of
 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day with no total
-or a calendar gap ends a run), R20mm (days of 20 mm or more), PRCPTOT (rain total on
+or a calendar gap ends a run; the annual value counts the runs ending in the year, so one may start the year before, and a month looks only inside itself), R20mm (days of 20 mm or more), PRCPTOT (rain total on
 wet days, 1 mm or more), SDII (PRCPTOT over the number of wet days; `null` with none),
 Rx5day (highest total over 5-day windows ENDING in the period, ETCCDI RR_kj: a window
 ending on days 1 to 4 counts for that month and may start in the previous month or
@@ -2872,8 +2878,15 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true unless every contributing
-reading is `accepted` or `historical`; `climate` is `null` with no readings. No
-1991-2020 baseline or percentile indices yet (#992).
+reading is `accepted` or `historical`; `climate` is `null` with no readings for the
+year. `years` (added for the yearly chart) lists every year with readings, oldest
+first, as `{year, annual, provisional, to_date}` under the same rules, whichever
+`year` was asked for; `to_date` (also on `climate`) is true until the year is over.
+`years` is `null` when it cannot be calculated within the wait (2.5 s; a failure is
+remembered for 15 s), and the answer is then cached `public, max-age=15`. The API
+skips a reading it can't parse. The API caches the yearly values for up to 15 minutes, so `years` can lag
+a newly accepted or corrected reading by that long (plus the page's own cache).
+Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
@@ -3241,7 +3254,8 @@ back WIS2 or email. `GET /observations` takes `state=` (comma separated, for
 example `draft,qc_pending`), `reviewed=true|false` (the review queue is
 `state=accepted&reviewed=false`), `limit` and `offset`, and returns `total`.
 SYNOP rows carry `coded` (the FM 12 row), `issues` (validation findings,
-warnings included) and `actor_name` (who recorded it).
+warnings included) and `actor_name` (who recorded it: first and last
+name, or null when the account has none to show; never an email address).
 
 `POST /observations` validates a SYNOP: errors (including a keyed day or hour that
 differs from `observed_at` in UTC) are `422` with `detail.message` and

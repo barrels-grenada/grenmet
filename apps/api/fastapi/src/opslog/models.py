@@ -13,9 +13,11 @@ import secrets
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -163,6 +165,12 @@ class OpsLogEntry(Base):
     #: The outbox message that posted it, so a repeated delivery adds nothing.
     outbox_message_id: Mapped[uuid.UUID | None]
     edited_at: Mapped[datetime | None]
+    #: Set when someone marks the entry as an open item for the next shift.
+    follow_up_at: Mapped[datetime | None]
+    follow_up_by: Mapped[uuid.UUID | None]
+    #: Set when the open item is closed; NULL while it is still open.
+    follow_up_closed_at: Mapped[datetime | None]
+    follow_up_closed_by: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -189,6 +197,62 @@ class OpsLogComment(Base):
     author_id: Mapped[uuid.UUID]
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+def new_handover_id() -> str:
+    return f"olh_{secrets.token_hex(8)}"
+
+
+class OpsLogHandover(Base):
+    """A shift handover of one log: a copy of the open and closed items as they
+    stood when it was made. Afterwards it is only acknowledged or withdrawn,
+    once. People are stored as ids, so their names leave with their accounts."""
+
+    __tablename__ = "handover"
+    __table_args__ = (
+        sa.CheckConstraint("period_to > period_from", name="period"),
+        sa.CheckConstraint(
+            "note IS NULL OR char_length(note) BETWEEN 1 AND 2000", name="note"
+        ),
+        sa.CheckConstraint(
+            "(acknowledged_at IS NULL) = (acknowledged_by IS NULL)",
+            name="acknowledgement",
+        ),
+        sa.CheckConstraint(
+            "acknowledged_at IS NULL OR withdrawn_at IS NULL", name="withdrawal"
+        ),
+        sa.Index("handover_log_created_idx", "log_id", "created_at"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_handover_id
+    )
+    log_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.log.id", ondelete="CASCADE")
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    log_name: Mapped[str] = mapped_column(String(80))
+    period_from: Mapped[datetime]
+    period_to: Mapped[datetime]
+    #: Where the shift before this one ended, as known when this was made.
+    previous_period_to: Mapped[datetime | None]
+    note: Mapped[str | None] = mapped_column(Text)
+    #: ``handover.StoredItem`` rows, private ones included; readers without
+    #: ``opslog.entries.private`` are given the others only.
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: ``handover.Counts``: how many items there were, so a list needs no items.
+    counts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_by: Mapped[uuid.UUID]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    acknowledged_by: Mapped[uuid.UUID | None]
+    acknowledged_at: Mapped[datetime | None]
+    #: Whether the person who acknowledged could see private items.
+    acknowledger_saw_private: Mapped[bool | None]
+    withdrawn_by: Mapped[uuid.UUID | None]
+    withdrawn_at: Mapped[datetime | None]
 
 
 def new_attachment_id() -> str:

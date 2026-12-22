@@ -27,6 +27,7 @@ from src.cap.models import (
 )
 from src.cap.publish import email_channel, last_known_good, publishers, push_channel
 from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
+from src.cap.tasks import PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -127,6 +128,10 @@ async def _no_longer_in_force(
         CapMessageType.UPDATE,
     ):
         return None
+    if job.kind in PICTURE_KINDS and (
+        await publishers.standing(session=session, alert=alert) != "current"
+    ):
+        return None  # it says CANCELLED or REPLACED, never the old warning
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
         CapLifecycleState.EXPIRED,
@@ -385,7 +390,10 @@ async def process_due_jobs(
             result = await session.execute(
                 select(CapJobEvent)
                 .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                .order_by(CapJobEvent.created_at)
+                # A map waits for every other due job, of this warning or another.
+                .order_by(
+                    CapJobEvent.kind == "publish.static_map", CapJobEvent.created_at
+                )
                 .limit(1)
                 .with_for_update(skip_locked=True)
                 .execution_options(populate_existing=True)

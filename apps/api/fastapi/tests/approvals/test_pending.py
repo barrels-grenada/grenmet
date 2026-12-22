@@ -26,7 +26,7 @@ from tests.aviationmet.test_warning_routes import (
 from tests.aviationmet.test_warning_routes import (
     _body as warning_body,
 )
-from tests.factories import assign_role, make_role_with_permission
+from tests.factories import assign_role, drop_name, make_role_with_permission
 from tests.organisations.support import headers_for
 
 pytestmark = pytest.mark.asyncio
@@ -117,6 +117,17 @@ async def test_mixed_kinds_for_a_caller_who_may_approve_all(
         assert item["link_path"]
     stamps = [str(i["submitted_at"]) for i in items]
     assert stamps == sorted(stamps, reverse=True)
+
+
+async def test_an_author_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _submitted_alert(db_async, world.forecaster)
+    await drop_name(db_async, world.forecaster)
+    await _give_cap_approval(db_async, world.owner, world.org_id)
+    [item] = await _pending(async_client, world, world.owner)
+    assert item["author_name"] == "Unknown"
 
 
 async def test_own_drafts_are_left_out(

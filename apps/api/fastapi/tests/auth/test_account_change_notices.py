@@ -20,6 +20,7 @@ from src.auth.schemas import UserUpdate
 from src.exceptions import AppException
 from src.notifications.models import OutboundEmail
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 CHANGE = account_notices.Change
 SUBJECTS = account_notices.SUBJECTS
@@ -137,9 +138,8 @@ async def test_turning_two_step_on_and_off_sends_notices(
     user = await make_user(db_async)
     secret = await service.begin_totp_setup(session=db_async, user=user)
 
-    assert (
-        await service.activate_totp(session=db_async, user=user, code="000000") is False
-    )
+    wrong = wrong_authenticator_code(secret)
+    assert await service.activate_totp(session=db_async, user=user, code=wrong) is False
     assert await _mail_to(db_async, user.email) == []
 
     code = pyotp.TOTP(secret).now()
@@ -186,7 +186,7 @@ async def test_recovery_code_replacement_sends_a_notice(
 
     with pytest.raises(AppException):
         await account_security.new_recovery_codes(
-            db_async, user, "password123", "000000"
+            db_async, user, "password123", wrong_authenticator_code(secret)
         )
     assert await _mail_to(db_async, user.email) == []
 

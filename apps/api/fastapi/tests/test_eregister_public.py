@@ -131,6 +131,24 @@ def test_decode_relative_humidity_in_group_2_gives_dew_point_and_humidity():
     assert public.decode(row(air_temp="", dew_point="9080")).relative_humidity == 80
 
 
+@pytest.mark.parametrize("odd", ["\u00b2\u00b2\u00b2\u00b2", "9\u00b280", "014\u00b2"])
+@pytest.mark.parametrize(
+    ("key", "fields"),
+    [
+        ("dew_point", ("dew_point_c", "relative_humidity")),
+        ("msl_pressure", ("msl_pressure_hpa",)),
+        ("s3_rainfall_24h", ("rain_24h_mm",)),
+        ("s3_max_temp", ("max_temperature_c",)),
+        ("wind_gust", ("wind_gust_kt",)),
+    ],
+)
+def test_a_value_that_cannot_be_parsed_is_left_out(key, fields, odd):
+    """The other values of the reading still show."""
+    result = public.decode(row(**{key: odd}))
+    assert [getattr(result, field) for field in fields] == [None] * len(fields)
+    assert (result.temperature_c, result.wind_speed_kt) == (31.0, 14)
+
+
 def test_decode_nested_workbook_and_accepted_state():
     nested = row()
     nested["body"] = {"workbook": {"air_temp": "28.5"}}

@@ -7,6 +7,7 @@ import {
   clearSessionCookieOnResponse,
   readSessionCookie,
 } from "./auth-api-fetch";
+import { isSameOrigin } from "./auth-redirect";
 import { exchangeSessionForAccessToken, logoutSession } from "./session";
 
 /** Set by completeAppSignIn({ notice: true }); read once by the status route. */
@@ -68,8 +69,7 @@ export async function signOutResponse(
   config: AuthConfig,
   request: NextRequest
 ): Promise<NextResponse> {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!isSameOrigin(request.headers)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const sessionToken = await readSessionCookie(config);

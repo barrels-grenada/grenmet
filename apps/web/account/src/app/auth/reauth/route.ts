@@ -1,6 +1,7 @@
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
+  getRequestOrigin,
   logoutAllSessions,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
@@ -46,6 +47,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     (await readForm(request))?.get(REAUTH_RETURN_FIELD)
   );
   const config = getAuthConfig();
+  // Not `request.url`: in a container that is the server's bind address.
+  const origin = getRequestOrigin(request.headers);
   const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
     try {
@@ -57,13 +60,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       // (#2365): keep this session and say so on the page that asked.
       if (!(isAuthApiError(error) && error.status === 401)) {
         reportError(error, "account-reauth");
-        const back = new URL(returnTo, request.url);
+        const back = new URL(returnTo, origin);
         back.searchParams.set("notice", SIGN_OUT_FAILED_NOTICE);
         return NextResponse.redirect(back, 303);
       }
     }
   }
-  const target = new URL("/auth/start", request.url);
+  const target = new URL("/auth/start", origin);
   target.searchParams.set("returnTo", returnTo);
   const response = NextResponse.redirect(target, 303);
   clearSessionCookieOnResponse(config, response);

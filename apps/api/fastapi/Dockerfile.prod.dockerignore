@@ -37,22 +37,26 @@ notebooks/*
 geonetcast/*
 !geonetcast/pyproject.toml
 
-# Never include local secrets or database artifacts through broad source includes.
-**/.env
-**/.env.*
-**/*.dump
-**/*.sqlite*
-**/backups/
-
 !scripts/gms-ingest/
 scripts/gms-ingest/*
 !scripts/gms-ingest/pyproject.toml
 !scripts/gms-ingest/src/
 !scripts/gms-ingest/src/**
-# The negation above re-includes everything under it: keep local env files out again.
-scripts/gms-ingest/src/**/.env
-scripts/gms-ingest/src/**/.env.*
-scripts/gms-ingest/src/**/*.env
+
+# Never include local secrets, keys or database artifacts through broad source
+# includes. The last matching rule wins, so every re-include (!) stays above
+# this block (tests/test_deploy_compose_env.py).
+**/.env
+**/.env.*
+**/*.dump
+**/*.sqlite*
+**/backups/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
 
 # Keep local caches, secrets and runtime artifacts out of every build.
 **/node_modules/

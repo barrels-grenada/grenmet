@@ -37,8 +37,8 @@ import {
   failedReason,
   useObservationSends,
 } from "./eregister-send";
-import type { SendingResult } from "./eregister-sending-switch";
-import { SendingSwitchCard } from "./eregister-sending-switch";
+import type { SendingResult, SendingState } from "./eregister-sending-switch";
+import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
 import { observationTime } from "./eregister-time";
 import {
   PendingSettingsNote,
@@ -191,7 +191,7 @@ export function ERegister() {
   // The station's fixed pressure amounts (78958: owner confirmed, seeded).
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
-  const [sendsOff, setSendsOff] = useState(false);
+  const [sending, setSendingState] = useState<SendingState>("loading");
   // New amounts change what the checks say: an open confirmation is stale.
   const settingsSeen = useRef(stationSettings);
   useEffect(() => {
@@ -243,12 +243,14 @@ export function ERegister() {
       throwOnError: false,
     })
       .then((result) => {
-        if (active && result.data) {
-          setStationSettings(toSettings(result.data));
-          setSendsOff(result.data.sends_enabled === false);
-        }
+        if (!active) return;
+        // A failed read is "unknown": the page must never say "on" for it.
+        setSendingState(toSendingState(result.data?.sends_enabled));
+        if (result.data) setStationSettings(toSettings(result.data));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setSendingState("unknown");
+      });
     return () => {
       active = false;
     };
@@ -274,17 +276,37 @@ export function ERegister() {
     return result.response?.status === 403 ? "forbidden" : "error";
   }
 
-  async function setSending(enabled: boolean): Promise<SendingResult> {
-    const result = await eregisterPutStationSending({
-      body: { enabled },
-      path: { station_id: STATION.number },
-      throwOnError: false,
-    });
-    if (result.data) {
-      setSendsOff(result.data.sends_enabled === false);
-      return "saved";
+  async function readSendingAgain() {
+    setSendingState("loading");
+    try {
+      const result = await eregisterGetStationSettings({
+        path: { station_id: STATION.number },
+        throwOnError: false,
+      });
+      setSendingState(toSendingState(result.data?.sends_enabled));
+    } catch {
+      setSendingState("unknown");
     }
-    return result.response?.status === 403 ? "forbidden" : "error";
+  }
+
+  async function setSending(enabled: boolean): Promise<SendingResult> {
+    try {
+      const result = await eregisterPutStationSending({
+        body: { enabled },
+        path: { station_id: STATION.number },
+        throwOnError: false,
+      });
+      if (result.data) {
+        setSendingState(toSendingState(result.data.sends_enabled));
+        return "saved";
+      }
+      if (result.response?.status === 403) return "forbidden";
+    } catch {
+      // Offline or cut off: handled like any other failure below.
+    }
+    // The switch can have changed although the answer failed or never came.
+    await readSendingAgain();
+    return "error";
   }
 
   async function requestValidation(): Promise<{
@@ -816,7 +838,7 @@ export function ERegister() {
         </p>
       ) : null}
 
-      {sendsOff ? (
+      {sending === "off" ? (
         <p
           className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           data-testid="sends-off-banner"
@@ -828,10 +850,22 @@ export function ERegister() {
         </p>
       ) : null}
 
+      {sending === "unknown" && liveState !== "forbidden" ? (
+        <p
+          className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          data-testid="sends-unknown-banner"
+          role="alert"
+        >
+          The sending switch for station {STATION.number} could not be read, so
+          it is not known whether approved observations are sent. Reload the
+          page to check.
+        </p>
+      ) : null}
+
       {can("eregister.stations.sending") ? (
         <SendingSwitchCard
           onSet={setSending}
-          sendsOff={sendsOff}
+          sending={sending}
           station={STATION.number}
         />
       ) : null}

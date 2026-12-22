@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Query, status
 
+from src.auth import shown_names
 from src.auth.models import User
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.dependencies import PublicHolidayDep, RosterPeriodDep
@@ -1181,7 +1182,7 @@ def _override_public(
         violations=[RuleViolationPublic.model_validate(v) for v in override.violations],
         reason=override.reason,
         overridden_by_user_id=override.overridden_by_user_id,
-        overridden_by_name=f"{user.first_name} {user.last_name}".strip(),
+        overridden_by_name=shown_names.name_of(user) or "",
         created_at=override.created_at,
     )
 

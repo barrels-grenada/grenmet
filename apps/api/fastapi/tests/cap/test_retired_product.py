@@ -59,28 +59,36 @@ def _products(alert: CapAlertPublic) -> list[str]:
     ]
 
 
-async def _old_advisory(db: AsyncSession, user: User) -> CapAlertPublic:
-    """A draft stored with Advisory before it was retired."""
-    await _create_alert_for_test(db, user)  # seeds the approval policy
-    created = await cap_service.create_alert(
-        session=db, current_user=user, payload=CapAlertCreate(**_payload([]))
-    )
+async def _store_advisory(
+    db: AsyncSession, user: User, alert_id: uuid.UUID
+) -> CapAlertPublic:
     info = (
-        await db.execute(select(CapInfo).where(CapInfo.alert_id == created.id))
+        await db.execute(select(CapInfo).where(CapInfo.alert_id == alert_id))
     ).scalar_one()
     info.parameters = ADVISORY
     await db.commit()
-    return await cap_service.get_alert(
-        session=db, current_user=user, alert_id=created.id
+    return await cap_service.get_alert(session=db, current_user=user, alert_id=alert_id)
+
+
+async def _new_draft(db: AsyncSession, user: User) -> CapAlertPublic:
+    await _create_alert_for_test(db, user)  # seeds the approval policy
+    return await cap_service.create_alert(
+        session=db, current_user=user, payload=CapAlertCreate(**_payload([]))
     )
+
+
+async def _old_advisory(db: AsyncSession, user: User) -> CapAlertPublic:
+    """A draft stored with Advisory before it was retired."""
+    created = await _new_draft(db, user)
+    return await _store_advisory(db, user, created.id)
 
 
 async def _published_old_advisory(db: AsyncSession, user: User) -> CapAlertPublic:
-    draft = await _old_advisory(db, user)
+    draft = await _new_draft(db, user)
     published, _ = await _publish_approved(
         session=db, current_user=user, alert_id=draft.id, payload=CapPublishAction()
     )
-    return published
+    return await _store_advisory(db, user, published.id)
 
 
 def test_the_catalogue_offers_three_products() -> None:

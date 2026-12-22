@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   countReviewPending: vi.fn(),
   getIntegrations: vi.fn(),
   listAlerts: vi.fn(),
+  listInForce: vi.fn(),
 }));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
@@ -30,6 +31,7 @@ beforeEach(() => {
   api.listAlerts.mockImplementation(async (_token: string, state: string) => ({
     data: state === "PUBLISHED" ? [LIVE] : [],
   }));
+  api.listInForce.mockResolvedValue({ count: 1, data: [LIVE] });
   api.countReviewPending.mockResolvedValue(3);
   api.getIntegrations.mockResolvedValue({
     job_events: [],
@@ -53,6 +55,23 @@ describe("/desk (board)", () => {
     render(await DeskBoard());
     expect(
       screen.getByRole("heading", { name: "No access to CAP warnings" })
+    ).toBeInTheDocument();
+  });
+
+  it("shows a warning in force that the newest published messages left out", async () => {
+    api.listAlerts.mockResolvedValue({ data: [] });
+    render(await DeskBoard());
+    expect(screen.getByText("Strong wind for St David")).toBeInTheDocument();
+  });
+
+  it("never says none is in force when not all of them were loaded", async () => {
+    api.listInForce.mockResolvedValue({ count: 3, data: [] });
+    render(await DeskBoard());
+    expect(
+      screen.queryByText("No published alerts are in force.")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Showing 0 of 3 published alerts in force.")
     ).toBeInTheDocument();
   });
 

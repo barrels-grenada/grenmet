@@ -553,6 +553,9 @@ async def list_integrations(
                 "status": item.status.value,
                 "attempts": item.attempts,
                 "created_at": item.created_at.isoformat(),
+                # For a failed job this is when it last failed.
+                "updated_at": item.updated_at.isoformat(),
+                "alert_id": str(item.alert_id) if item.alert_id else None,
             }
             for item in jobs
         ],

@@ -3071,8 +3071,9 @@ It returns `expected_metar`, the METAR the observation implies, and when the
 workbook carries a typed `metar_text` it warns (field `metar_text`, codes
 `metar_*`) on every element that disagrees; these never change `valid`. A typed
 wind or temperature that is not possible (`out_of_range`), or a group that looks
-like one and cannot be read (`invalid_format`), is an error, also in a NIL
-report; any other group is left alone. The
+like one and cannot be read (`invalid_format`; its `message` names the group and
+shows the right form), is an error, also in a NIL report; any other group is left
+alone. The
 METAR dew point is the decoded one (so a `2 9UUU` humidity group works), and
 cloud is not compared when N is above 0 but no layer group is keyed. Group 908
 is a warning (`unused_supplementary`) until it is confirmed against Vol. I.1. The

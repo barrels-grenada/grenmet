@@ -1,13 +1,10 @@
 """CAP wis2box hand-off: drop one published message's stored XML into the incoming storage.
 
-``publish_wis2box`` writes ONE object per message at ``<prefix>/<status>_<sent>_<slug>.xml``
+``publish_wis2box`` writes ONE object per message at ``<prefix>/<msgtype>_<sent>_<slug>.xml``
 with the stored bytes unchanged (a signed message must stay intact). It is meant to
 run from a worker job after the publish commit; it never touches the database.
-Failures raise ``PublishError`` so the dispatcher's retry applies.
-
-The sink code is a small copy of ``src/eregister/publisher.py`` because one product
-module may not import another (ADR-0077); ``tests/cap/test_wis2_channel.py`` keeps the
-shared settings in step.
+Failures raise ``PublishError`` so the dispatcher's retry applies. The storage target
+and its writers are in ``src.storage.wis2box_incoming``.
 """
 
 from __future__ import annotations
@@ -15,20 +12,20 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import os
 import re
-import tempfile
-from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from src import provider_health
 from src.cap.config import Wis2boxCapConfig, wis2box_cap_config
-from src.cap.models import CapScope, CapStatus
+from src.cap.models import CapMessageType, CapScope, CapStatus
 from src.cap.publish.publishers import PublishError
-from src.storage.config import StorageConfig
-from src.storage.service import StorageService
+from src.storage.wis2box_incoming import (
+    Sink,
+    Wis2boxIncomingConfig,
+    default_sink,
+    wis2box_incoming_config,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +33,7 @@ KIND = "publish.wis2box"
 CONTENT_TYPE = "application/xml"
 _SLUG_MAX = 60
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-
-# (object key, XML bytes) -> stored
-Sink = Callable[[str, bytes], None]
+_SENDABLE = (CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL)
 
 
 class UnsafeKeyError(ValueError):
@@ -67,66 +62,22 @@ def _slug(identifier: str) -> str:
     if not identifier or _CONTROL.search(identifier):
         raise UnsafeKeyError("unsafe CAP identifier")
     text = re.sub(r"[^a-z0-9]+", "-", identifier.lower()).strip("-")[:_SLUG_MAX]
+    text = text.strip("-")
     digest = hashlib.sha256(identifier.encode("utf-8")).hexdigest()[:16]
-    return f"{text.strip('-')}-{digest}" if text.strip("-") else digest
+    return f"{text}-{digest}" if text else digest
 
 
 def build_key(
-    *, prefix: str, status: CapStatus | str, sent: datetime, identifier: str
+    *,
+    prefix: str,
+    msg_type: CapMessageType,
+    sent: datetime,
+    identifier: str,
 ) -> str:
     """The object key; raises ``UnsafeKeyError`` rather than cleaning a hostile input."""
     prefix = _check_prefix(prefix)
     when = sent.replace(tzinfo=UTC) if sent.tzinfo is None else sent.astimezone(UTC)
-    state = status.value if isinstance(status, CapStatus) else str(status)
-    state = re.sub(r"[^a-z]", "", state.lower())
-    if not state:
-        raise UnsafeKeyError("unsafe CAP status")
-    return f"{prefix}/{state}_{when:%Y%m%dT%H%M%S}_{_slug(identifier)}.xml"
-
-
-def directory_sink(config: Wis2boxCapConfig) -> Sink:
-    def put(key: str, content: bytes) -> None:
-        root = Path(config.WIS2BOX_INCOMING_DIR or "")
-        target = (root / key).resolve()
-        if root.resolve() not in target.parents:
-            raise ValueError("Object key escapes the incoming directory")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # Write then rename so wis2box never reads a half-written file.
-        handle, temporary = tempfile.mkstemp(dir=target.parent, suffix=".part")
-        try:
-            with os.fdopen(handle, "wb") as stream:
-                stream.write(content)
-            Path(temporary).replace(target)
-        except BaseException:
-            Path(temporary).unlink(missing_ok=True)
-            raise
-
-    return put
-
-
-def s3_sink(config: Wis2boxCapConfig) -> Sink:
-    service = StorageService(
-        StorageConfig(
-            STORAGE_ENDPOINT_URL=config.WIS2BOX_S3_ENDPOINT_URL,
-            STORAGE_BUCKET=config.WIS2BOX_S3_BUCKET,
-            STORAGE_ACCESS_KEY_ID=config.WIS2BOX_S3_ACCESS_KEY_ID,
-            STORAGE_SECRET_ACCESS_KEY=config.WIS2BOX_S3_SECRET_ACCESS_KEY,
-        )
-    )
-
-    def put(key: str, content: bytes) -> None:
-        service.put_object(key, content, content_type=CONTENT_TYPE)
-
-    return put
-
-
-def default_sink(config: Wis2boxCapConfig) -> Sink | None:
-    kind = config.sink
-    if kind == "dir":
-        return directory_sink(config)
-    if kind == "s3":
-        return s3_sink(config)
-    return None
+    return f"{prefix}/{msg_type.value.lower()}_{when:%Y%m%dT%H%M%S}_{_slug(identifier)}.xml"
 
 
 def _skipped(reason: str) -> dict[str, Any]:
@@ -137,27 +88,38 @@ async def publish_wis2box(
     *,
     xml: str,
     identifier: str,
+    msg_type: CapMessageType,
     status: CapStatus,
     scope: CapScope,
     sent: datetime,
     config: Wis2boxCapConfig | None = None,
+    storage: Wis2boxIncomingConfig | None = None,
     sink: Sink | None = None,
 ) -> dict[str, Any]:
     """Write the stored XML (``CapSnapshot.xml``) of one message to wis2box.
 
     Returns ``{"skipped": True, "reason": ...}`` when wis2box is not configured or the
-    message is not Actual and Public; otherwise ``{"key": ..., "bytes": n}``.
+    message is not an Actual, Public Alert, Update or Cancel; otherwise
+    ``{"key": ..., "bytes": n, "kind": ...}``.
     """
     if status != CapStatus.ACTUAL or scope != CapScope.PUBLIC:
         return _skipped("only Actual, Public messages go to wis2box")
-    config = config or wis2box_cap_config
-    sink = sink or default_sink(config)
-    prefix = config.WIS2BOX_CAP_TOPIC_HIERARCHY
-    if sink is None or not prefix:
+    if msg_type not in _SENDABLE:
+        return _skipped("only Alert, Update and Cancel go to wis2box")
+    prefix = (config or wis2box_cap_config).WIS2BOX_CAP_TOPIC_HIERARCHY
+    if not prefix:
+        return _skipped("not configured")
+    # Built only now, so an unset prefix never makes a storage client.
+    sink = sink or default_sink(storage or wis2box_incoming_config)
+    if sink is None:
         return _skipped("not configured")
     try:
-        key = build_key(prefix=prefix, status=status, sent=sent, identifier=identifier)
+        key = build_key(
+            prefix=prefix, msg_type=msg_type, sent=sent, identifier=identifier
+        )
     except UnsafeKeyError as exc:
+        # Cannot succeed on retry. The dispatcher has no notion of a permanent
+        # failure, so it retries and records the same error each time.
         raise PublishError(
             {"error": "UnsafeKeyError", "identifier": identifier}
         ) from exc
@@ -165,9 +127,12 @@ async def publish_wis2box(
     body = xml.encode("utf-8")
     try:
         # Blocking file or S3 write: off the event loop, as eRegister's _deliver does.
-        await asyncio.to_thread(sink, key, body)
+        await asyncio.to_thread(sink, key, body, CONTENT_TYPE)
     except Exception as exc:
-        logger.warning("CAP wis2box hand-off failed", extra={"key": key})
+        logger.warning(
+            "CAP wis2box hand-off failed",
+            extra={"key": key, "identifier": identifier},
+        )
         provider_health.record_failure("wis2box", "cap", exc)
         raise PublishError(
             {"error": type(exc).__name__, "key": key, "identifier": identifier}

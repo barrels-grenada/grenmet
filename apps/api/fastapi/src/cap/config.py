@@ -30,36 +30,14 @@ cap_config = CapConfig()
 
 
 class Wis2boxCapConfig(BaseSettings):
-    """Where the CAP hand-off to wis2box writes (names shared with eRegister's ``WIS2BOX_*``).
-
-    The storage names and the dir/s3/none rule match ``eregister.config.Wis2boxConfig``
-    so one wis2box storage setting serves both products (a test keeps them in step).
-    """
+    """The CAP part of the wis2box hand-off; the storage settings are in ``src.storage``."""
 
     model_config = SettingsConfigDict(
         env_file=".env.local", env_ignore_empty=True, extra="ignore"
     )
-    WIS2BOX_INCOMING_DIR: str | None = None
-    WIS2BOX_S3_ENDPOINT_URL: str | None = None
-    WIS2BOX_S3_BUCKET: str = "wis2box-incoming"
-    WIS2BOX_S3_ACCESS_KEY_ID: str | None = None
-    WIS2BOX_S3_SECRET_ACCESS_KEY: str | None = None
     # Must equal the wis2box CAP dataset topic exactly (object key prefix).
     # Unset: the hand-off is off.
     WIS2BOX_CAP_TOPIC_HIERARCHY: str | None = None
-
-    @property
-    def sink(self) -> str | None:
-        """Return "dir", "s3" or None when no wis2box storage is configured."""
-        if self.WIS2BOX_INCOMING_DIR:
-            return "dir"
-        if (
-            self.WIS2BOX_S3_ENDPOINT_URL
-            and self.WIS2BOX_S3_ACCESS_KEY_ID
-            and self.WIS2BOX_S3_SECRET_ACCESS_KEY
-        ):
-            return "s3"
-        return None
 
 
 wis2box_cap_config = Wis2boxCapConfig()

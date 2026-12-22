@@ -394,6 +394,9 @@ async def correct_register_observation(
         current_user=user, permission_key="eregister.observations.correct"
     )
     response.headers["Cache-Control"] = "no-store"
+    # Before the register changes: a file already on its way to WIS2 finishes first,
+    # and the publisher leaves the hour alone until the replaced file is held (#2597).
+    await sends.lock_hour_of(app_session, session, observation_id)
     saved = await entries.correct(
         register=session, observation_id=observation_id, data=body, user=user
     )

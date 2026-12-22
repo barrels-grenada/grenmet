@@ -1,6 +1,9 @@
 "use client";
 
-import type { SynopValidationIssue } from "@barrelsgd/api-client";
+import type {
+  RegisterObservationRead,
+  SynopValidationIssue,
+} from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
@@ -13,7 +16,7 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -92,6 +95,11 @@ interface Props {
   ) => void;
   onValidationStateChange: (state: Status) => void;
   onValueChange: (key: string, value: string) => void;
+  replacement?: {
+    cancel: () => void;
+    confirm: () => void;
+    holder: RegisterObservationRead;
+  };
   saveStatus: SaveStatus;
   send: SendController;
   station: Station;
@@ -185,18 +193,37 @@ function SendStatus({ send }: { send: SendController }) {
   );
 }
 
-/** The confirmation for approving with notes: focus starts on the safe choice. */
-function ApprovalConfirm({
-  approval,
+function replacementText(holder: RegisterObservationRead) {
+  const hour = new Date(holder.observed_at)
+    .toISOString()
+    .slice(0, 16)
+    .replace("T", " ");
+  const observer = holder.actor_name ?? "another observer";
+  let state = "a draft";
+  if (holder.state === "qc_pending") state = "waiting for a check";
+  if (holder.state === "accepted") state = "approved";
+  return `The entry for ${hour} UTC by ${observer} is ${state}. Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved.`;
+}
+
+function SaveConfirm({
+  action,
   busy,
+  cancel,
+  children,
+  confirm,
+  label,
 }: {
-  approval: ApprovalController;
+  action: string;
   busy: boolean;
+  cancel: () => void;
+  children: ReactNode;
+  confirm: () => void;
+  label: string;
 }) {
   const goBack = useRef<HTMLButtonElement>(null);
   // Focus the safe choice once, and always call the latest cancel.
-  const latestCancel = useRef(approval.cancel);
-  latestCancel.current = approval.cancel;
+  const latestCancel = useRef(cancel);
+  latestCancel.current = cancel;
   useEffect(() => {
     goBack.current?.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -205,28 +232,19 @@ function ApprovalConfirm({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  const notes = approval.warningCount === 1 ? "note" : "notes";
   return (
     <div
-      aria-describedby="eregister-approval-text"
-      aria-label="Confirm approval"
+      aria-describedby="eregister-confirm-text"
+      aria-label={label}
       className="border-border border-l-warning bg-card space-y-2 rounded-md border border-l-4 px-3 py-2 text-sm"
       role="alertdialog"
     >
-      <p id="eregister-approval-text">
-        This observation has {approval.warningCount} {notes} (listed above).
-        Approving saves it and queues it for WIS2 and email.
-      </p>
-      <div className="flex gap-2">
-        <Button disabled={busy} onClick={approval.confirm} type="button">
-          Approve anyway
+      <p id="eregister-confirm-text">{children}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={confirm} type="button">
+          {action}
         </Button>
-        <Button
-          onClick={approval.cancel}
-          ref={goBack}
-          type="button"
-          variant="outline"
-        >
+        <Button onClick={cancel} ref={goBack} type="button" variant="outline">
           Go back
         </Button>
       </div>
@@ -239,6 +257,7 @@ export function ERegisterWorkbook({
   values,
   observedAt,
   approval,
+  replacement,
   canEmail = true,
   canPublish = true,
   emailBlocked = null,
@@ -257,6 +276,8 @@ export function ERegisterWorkbook({
   onSaveStationSettings,
   stationSettings = null,
 }: Props) {
+  const saving = saveStatus === "saving";
+  const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
     (issue) => (issue.severity ?? "error") === "error"
   );
@@ -412,7 +433,7 @@ export function ERegisterWorkbook({
       <form className="flex flex-col gap-6" onSubmit={onSubmit}>
         <fieldset
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
-          disabled={approval?.busy}
+          disabled={approval?.busy || saving}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-stretch gap-4">
@@ -522,7 +543,7 @@ export function ERegisterWorkbook({
               </Button>
               {canPublish ? (
                 <Button
-                  disabled={send.pending !== null}
+                  disabled={send.pending !== null || awaitingReplacement}
                   onClick={() => send.request("wis2")}
                   type="button"
                   variant="ghost"
@@ -536,7 +557,11 @@ export function ERegisterWorkbook({
                   aria-describedby={
                     emailBlocked ? "eregister-email-reason" : undefined
                   }
-                  disabled={send.pending !== null || emailBlocked !== null}
+                  disabled={
+                    send.pending !== null ||
+                    awaitingReplacement ||
+                    emailBlocked !== null
+                  }
                   onClick={() => send.request("email")}
                   type="button"
                   variant="ghost"
@@ -546,17 +571,18 @@ export function ERegisterWorkbook({
                 </Button>
               ) : null}
               <Button
-                disabled={saveStatus === "saving" || approval?.busy}
+                disabled={saving || approval?.busy || awaitingReplacement}
                 type="submit"
                 variant={approval ? "outline" : "default"}
               >
                 <Save />
-                {saveStatus === "saving" ? "Saving…" : "Save draft"}
+                {saving ? "Saving…" : "Save draft"}
               </Button>
               {approval ? (
                 <Button
                   disabled={
-                    saveStatus === "saving" ||
+                    saving ||
+                    awaitingReplacement ||
                     validationStatus === "checking" ||
                     send.pending !== null ||
                     approval.busy ||
@@ -571,11 +597,30 @@ export function ERegisterWorkbook({
               ) : null}
             </div>
           </div>
+          {replacement && !approval?.busy && (
+            <SaveConfirm
+              action="Replace it with my values"
+              busy={saving}
+              cancel={replacement.cancel}
+              confirm={replacement.confirm}
+              key={replacement.holder.id}
+              label="Confirm replacement"
+            >
+              {replacementText(replacement.holder)}
+            </SaveConfirm>
+          )}
           {approval?.status === "confirming" && (
-            <ApprovalConfirm
-              approval={approval}
-              busy={saveStatus === "saving"}
-            />
+            <SaveConfirm
+              action="Approve anyway"
+              busy={saving}
+              cancel={approval.cancel}
+              confirm={approval.confirm}
+              label="Confirm approval"
+            >
+              This observation has {approval.warningCount}{" "}
+              {approval.warningCount === 1 ? "note" : "notes"} (listed above).
+              Approving saves it and queues it for WIS2 and email.
+            </SaveConfirm>
           )}
           {approval?.status === "approved" && (
             <p className="text-xs" role="status">
@@ -645,7 +690,7 @@ export function ERegisterWorkbook({
               <Input
                 aria-label="METAR or SPECI as sent"
                 className="font-mono text-xs"
-                disabled={approval?.busy}
+                disabled={approval?.busy || saving}
                 maxLength={400}
                 onChange={(event) =>
                   onValueChange("metar_text", event.target.value)

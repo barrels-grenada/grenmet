@@ -14,4 +14,9 @@ export const qcDecisionRequestSchema = z.object({
    * Required to reject or reopen; optional note when accepting.
    */
   reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Updated At
+   * `updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409.
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

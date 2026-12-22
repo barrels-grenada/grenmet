@@ -3232,8 +3232,12 @@ workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.m
 
 `POST /api/v1/eregister/observations/{id}/accept`, `.../reject` and `.../reopen`
 (body `{"reason": "..."}`, `200` with the `RegisterObservationRead`) move a SYNOP
-between `draft`/`qc_pending`, `accepted` and `rejected`. Any register staff
-member (`eregister.observe`, `eregister.qc` or `eregister.send`) may use them;
+between `draft`/`qc_pending`, `accepted` and `rejected`. Each request may include
+the `updated_at` shown when the entry was opened. If the stored time falls in a
+different second, the API returns `409` and leaves the entry unchanged.
+
+Any register staff member (`eregister.observe`, `eregister.qc` or
+`eregister.send`) may use them;
 the observer accepts their own observation alone, there is no required second
 person. Accepting validates the workbook (`422`) and then queues the WIS2 file
 and the email at once (best effort: a refused hand-off, for example an hour the

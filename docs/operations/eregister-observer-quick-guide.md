@@ -95,8 +95,10 @@ This guide names no person and no contact: your GMS lead gives you those.
   carries a correction label.
 - **During the run a correction here does not reach WMO.** If the same mistake is in the paper
   register, the Excel sheet or the report you sent, correct it there too, the way you do today.
-- If the hour was recorded by someone else, the same rule applies: your save is a
-  correction, the original stays listed.
+- If someone else recorded the hour, or it was approved before you opened the page again, the
+  form asks first. Check the name, the hour in UTC and the state it shows. **Go back** changes
+  nothing. **Replace it with my values** saves a correction; the earlier entry stays listed,
+  struck out.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
   works only on a draft or an entry awaiting QC, not on an approved one; to undo an
   approved entry, Reopen it first or correct it. Rejected entries are never sent or

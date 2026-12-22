@@ -1096,10 +1096,7 @@ async def updated_at_of(client: httpx.AsyncClient, observation: str) -> str:
     ]
 
 
-async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
-    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
-) -> None:
-    client, _ = send_client
+async def _edit_after_opening(client: httpx.AsyncClient) -> tuple[str, str]:
     observation = await save(client)
     # Saved a minute ago, so the re-save below moves the second the API reports.
     await register_exec(
@@ -1112,6 +1109,52 @@ async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
     edited = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
     again = await client.post(OBS_URL, json=record(body=edited))
     assert again.status_code == 200, again.text
+    assert again.json()["id"] == observation
+    return observation, seen
+
+
+@pytest.mark.parametrize(
+    ("action", "before", "after"),
+    [
+        ("accept", "draft", "accepted"),
+        ("reject", "draft", "rejected"),
+        ("reopen", "accepted", "qc_pending"),
+    ],
+)
+async def test_decision_checks_the_version_before_changing_the_observation(
+    send_client: tuple[httpx.AsyncClient, User],
+    action: str,
+    before: str,
+    after: str,
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    if action == "reopen":
+        await set_state(observation, "accepted")
+    url = qc_url(observation, action)
+    current = await updated_at_of(client, observation)
+    assert current != seen
+    reason = "Checked against the register"
+    stale = await client.post(url, json={"reason": reason, "updated_at": seen})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"] == (
+        "The observation was saved or decided since you opened it; open it again"
+    )
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["state"] == before
+    assert held["body"]["air_temp"] == "0290"
+    assert held["updated_at"] == current
+
+    fresh = await client.post(url, json={"reason": reason, "updated_at": current})
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["state"] == after
+
+
+async def test_review_of_a_reading_changed_after_it_was_opened_is_a_conflict(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
     await as_staff(db_async, "eregister.send")
     stale = await client.post(
         qc_url(observation, "review"),

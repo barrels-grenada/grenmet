@@ -536,7 +536,7 @@ QC_RESPONSES = {
     404: {"model": ApiError, "description": "Observation not found"},
     409: {
         "model": ApiError,
-        "description": "The observation is not in a state that allows this",
+        "description": "The observation has changed or its state prevents this action",
     },
     422: {
         "model": DecisionRefusedBody,
@@ -561,6 +561,7 @@ async def _decide(
         user=user,
         action=action,
         reason=body.reason if body else None,
+        seen_updated_at=body.updated_at if body else None,
     )
     if action == "accept":
         await ingest.record_accepted(register, observation_id)

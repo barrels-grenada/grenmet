@@ -137,7 +137,7 @@ function decide(
     });
   }
   const options = {
-    body: { reason: text },
+    body: { reason: text, updated_at: seenUpdatedAt },
     path,
     throwOnError: false as const,
   };

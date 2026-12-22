@@ -547,3 +547,42 @@ async def test_options_reads_are_limited_per_account(
 
     assert codes == [200] * 30 + [429]
     assert elsewhere.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/api/v1/notifications/notices/options", None),
+        (
+            "POST",
+            "/api/v1/notifications/notices",
+            {"title": "Hello", "message": "Body", "department_id": "notice_any"},
+        ),
+    ],
+    ids=["options", "send"],
+)
+async def test_a_member_of_several_organisations_must_name_one(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    method: str,
+    path: str,
+    body: dict[str, str] | None,
+) -> None:
+    sender = await _sender(db_async)
+    db_async.add(Organisation(id="notice_second", code="NOTICE2", name="Second"))
+    await db_async.commit()
+    role, _ = await make_role_with_permission(db_async, "notifications.notice.send")
+    await assign_role(
+        db_async,
+        user=sender,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="notice_second",
+    )
+
+    response = await async_client.request(
+        method, path, headers=await _headers(async_client, sender), json=body
+    )
+
+    assert response.status_code == 400, response.text
+    assert "Select an organisation" in response.text

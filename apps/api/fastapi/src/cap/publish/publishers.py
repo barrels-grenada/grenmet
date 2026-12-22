@@ -26,13 +26,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import attachments, webhook_secrets
-from src.cap.images import render_area_map, render_social_image
+from src.cap.images import (
+    AreaShapes,
+    InfoBlock,
+    render_area_map,
+    render_social_image,
+)
 from src.cap.models import (
     CapAlert,
     CapArea,
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
+    CapMessageType,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
@@ -367,21 +373,30 @@ async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[Ca
     return list(result.scalars().all())
 
 
-def area_rings(area: CapArea) -> list[list[list[float]]]:
-    """The CAP outlines of an area: its polygons and multipolygons."""
-    rings = list(area.polygons)
-    rings += [ring for multipolygon in area.multipolygons for ring in multipolygon]
-    return rings
+def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
+    """Each info block with its own areas, as the published XML carries them.
 
-
-def area_surfaces(area: CapArea) -> list[list[list[list[float]]]]:
-    """The GeoJSON polygons of an area, each an outer ring and then its holes."""
-    geometry: dict[str, Any] = area.geometry or {}
-    if geometry.get("type") == "Polygon":
-        return [geometry.get("coordinates", [])]
-    if geometry.get("type") == "MultiPolygon":
-        return list(geometry.get("coordinates", []))
-    return []
+    An area's GeoJSON ``geometry`` is left out: it is not written to the CAP XML.
+    """
+    return [
+        InfoBlock(
+            severity=info.severity.value,
+            event=info.event,
+            expires=info.expires,
+            areas=tuple(
+                AreaShapes(
+                    area_desc=area.area_desc,
+                    polygons=area.polygons,
+                    multipolygons=area.multipolygons,
+                    circles=area.circles,
+                    geocodes=area.geocodes,
+                )
+                for area in areas
+                if area.info_id == info.id
+            ),
+        )
+        for info in infos
+    ]
 
 
 async def publish_pdf(
@@ -474,29 +489,23 @@ async def publish_static_map(
     """Draw the alert's areas over the Grenada map (Pillow, no tile service)."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
-    areas = await _alert_areas(session=session, alert_id=alert.id)
-    polygons = [ring for area in areas for ring in area_rings(area)]
-    info = (
-        await session.execute(
-            select(CapInfo.severity)
-            .where(CapInfo.alert_id == alert.id)
-            .order_by(CapInfo.sequence)
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    area_desc = areas[0].area_desc if areas else ""
+    info_result = await session.execute(
+        select(CapInfo).where(CapInfo.alert_id == alert.id).order_by(CapInfo.sequence)
+    )
+    blocks = map_blocks(
+        list(info_result.scalars().all()),
+        await _alert_areas(session=session, alert_id=alert.id),
+    )
 
     png = await run_in_threadpool(
         render_area_map,
-        polygons=polygons,
         identifier=alert.identifier,
-        area_desc=area_desc,
-        severity=info.value if info else "Unknown",
-        circles=[circle for area in areas for circle in area.circles],
-        surfaces=[surface for area in areas for surface in area_surfaces(area)],
+        sent=alert.sent,
+        cancelled=alert.msg_type == CapMessageType.CANCEL,
+        blocks=blocks,
     )
     if png is None:
-        return {"skipped": True, "reason": "no polygon geometry", "kind": job.kind}
+        return {"skipped": True, "reason": "no area", "kind": job.kind}
     key = f"cap/{alert.identifier}-map.png"
     try:
         await run_in_threadpool(

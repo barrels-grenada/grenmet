@@ -8,12 +8,13 @@ from src.cap.models import CapJobEvent, CapScope, CapStatus
 # NOT_CONFIGURED_CHANNELS instead.
 PUBLISH_JOB_KINDS = (
     "publish.webhooks",
-    "publish.static_map",
     "publish.pdf",
     "publish.social_image",
     "publish.last_known_good",
     "publish.email",
     "publish.push",
+    # Last, so that drawing never holds back a warning that is being sent.
+    "publish.static_map",
 )
 
 NOT_CONFIGURED_CHANNELS: tuple[dict[str, str], ...] = (

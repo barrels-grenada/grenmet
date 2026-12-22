@@ -3,64 +3,66 @@
 import io
 import json
 import logging
-import time
-from collections.abc import Sequence
+import math
+from datetime import UTC, datetime
 
 import pytest
-from PIL import Image, ImageChops
-from shapely.geometry import Point, shape
+from PIL import Image, ImageDraw
+from shapely.geometry import LineString, Point, box, shape
 
 from src.cap import images
-from src.cap.images import render_area_map, render_social_image
-from src.cap.models import CapArea
-from src.cap.publish.publishers import area_rings, area_surfaces
+from src.cap.images import AreaShapes, InfoBlock, render_area_map, render_social_image
+from src.cap.models import CapArea, CapInfo, CapSeverity
+from src.cap.publish.publishers import map_blocks
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _IDENTIFIER = "EXERCISE-GRD-2026-001"
-_AREA_DESC = "EXERCISE: invented area"
+_SENT = datetime(2026, 12, 21, 19, 0, tzinfo=UTC)
+# Naive means UTC, as some stored values are.
+_ENDS = datetime(2026, 12, 22, 1, 0, tzinfo=UTC).replace(tzinfo=None)
+_TEXT_ONLY = "See the full warning for the area."
+_SEVERITIES = ["Extreme", "Severe", "Moderate", "Minor"]
 _PARISHES = {
-    feature["properties"]["id"]: feature["geometry"]
+    feature["properties"]["id"]: feature
     for feature in json.loads(images.BASEMAP.read_text(encoding="utf-8"))["features"]
 }
 
-
-def _parish_rings(parish_id: str) -> list[list[list[float]]]:
-    geometry = _PARISHES[parish_id]
-    coordinates = geometry["coordinates"]
-    parts = [coordinates] if geometry["type"] == "Polygon" else coordinates
-    return [part[0] for part in parts]
+type Ring = list[list[float]]
 
 
-def _box(west: float, south: float, east: float, north: float) -> list[list[float]]:
+def _box(west: float, south: float, east: float, north: float) -> Ring:
     return [[west, south], [east, south], [east, north], [west, north], [west, south]]
 
 
-_AREAS = {
-    "sea": [_box(-61.68, 12.28, -61.50, 12.42)],
-    "parish": _parish_rings("george"),
-    "islands": [ring for parish in _PARISHES for ring in _parish_rings(parish)],
-}
+_SEA_BOX = _box(-61.66, 12.28, -61.50, 12.42)
 
 
-def _draw(
-    polygons: list[list[list[float]]],
+def _codes(*parish_ids: str) -> list[dict[str, str]]:
+    return [
+        {
+            "value_name": images.PARISH_GEOCODE,
+            "value": _PARISHES[parish_id]["properties"]["isoCode"],
+        }
+        for parish_id in parish_ids
+    ]
+
+
+def _area(desc: str = "EXERCISE: invented area", **shapes: object) -> AreaShapes:
+    return AreaShapes(area_desc=desc, **shapes)
+
+
+def _block(
+    *areas: AreaShapes,
     severity: str = "Severe",
-    circles: Sequence[dict[str, float]] = (),
-    surfaces: Sequence[list[list[list[float]]]] = (),
-) -> bytes | None:
+    event: str = "Flash Flood Warning",
+    expires: datetime | None = _ENDS,
+) -> InfoBlock:
+    return InfoBlock(severity=severity, event=event, expires=expires, areas=areas)
+
+
+def _draw(*blocks: InfoBlock, cancelled: bool = False) -> bytes | None:
     return render_area_map(
-        polygons=polygons,
-        identifier=_IDENTIFIER,
-        area_desc=_AREA_DESC,
-        severity=severity,
-        circles=circles,
-        surfaces=surfaces,
-    )
-
-
-def _outline(polygons: list[list[list[float]]]) -> bytes | None:
-    return images._render_outline(
-        polygons=polygons, identifier=_IDENTIFIER, area_desc=_AREA_DESC
+        identifier=_IDENTIFIER, sent=_SENT, cancelled=cancelled, blocks=blocks
     )
 
 
@@ -77,6 +79,72 @@ def _is_map(png: bytes | None) -> bool:
     return _open(png).getpixel((5, 500)) == images._SEA
 
 
+def _drawn_text(
+    monkeypatch: pytest.MonkeyPatch, *blocks: InfoBlock, cancelled: bool = False
+) -> dict[str, tuple[float, float, float, float]]:
+    """The box of every piece of text on the picture, by the text."""
+    boxes: list[tuple[str, tuple[float, float, float, float]]] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: object
+    ) -> None:
+        real(self, xy, text, **kwargs)
+        bounds = self.textbbox(
+            xy,
+            text,
+            font=kwargs.get("font"),
+            anchor=kwargs.get("anchor"),
+            stroke_width=kwargs.get("stroke_width", 0),
+        )
+        boxes.append((text, bounds))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ImageDraw.ImageDraw, "text", record)
+        _draw(*blocks, cancelled=cancelled)
+    return dict(boxes)
+
+
+def _drawn_without_names(
+    monkeypatch: pytest.MonkeyPatch, *blocks: InfoBlock, cancelled: bool = False
+) -> tuple[Image.Image, images.Project]:
+    """The map without town and parish names, and its lon/lat to pixel function."""
+    seen: list[images.Project] = []
+    real = images._place_labels
+
+    def record(project: images.Project, *args: object, **kwargs: object) -> object:
+        seen.append(project)
+        return real(project, *args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(images, "_place_labels", record)
+        patched.setattr(images, "_draw_labels", lambda *_: None)
+        img = _open(_draw(*blocks, cancelled=cancelled))
+    return img, seen[0]
+
+
+def _shade(base: images.Color, severity: str) -> images.Color:
+    color = images._SEVERITY_BG[severity]
+    alpha = images._FILL_ALPHA
+    red, green, blue = (
+        round((c * alpha + b * (255 - alpha)) / 255)
+        for c, b in zip(color, base, strict=True)
+    )
+    return red, green, blue
+
+
+def _assert_pixel(
+    img: Image.Image, project: images.Project, lon: float, lat: float, want: object
+) -> None:
+    got = img.getpixel(tuple(round(v) for v in project(lon, lat)))
+    assert all(abs(a - b) <= 2 for a, b in zip(got, want, strict=True)), (
+        lon,
+        lat,
+        got,
+        want,
+    )
+
+
 def test_render_social_image_returns_png() -> None:
     png = render_social_image(
         identifier="GRD-2026-001",
@@ -88,52 +156,348 @@ def test_render_social_image_returns_png() -> None:
     assert len(png) > 500
 
 
-@pytest.mark.parametrize("name", list(_AREAS))
-def test_area_map_is_drawn_over_the_islands_within_limits(name: str) -> None:
-    started = time.perf_counter()
-    png = _draw(_AREAS[name])
-    elapsed = time.perf_counter() - started
+# --- the shaded area is where, and as large as, the warning ---
+
+
+def test_parish_codes_alone_are_shaded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The desk's default choice saves parish codes and no shape."""
+    img, project = _drawn_without_names(
+        monkeypatch, _block(_area(geocodes=_codes("george")))
+    )
+    geometry = shape(_PARISHES["george"]["geometry"])
+    inside = geometry.representative_point()
+    _assert_pixel(img, project, inside.x, inside.y, _shade(images._LAND, "Severe"))
+    for neighbour in ("john", "andrew", "david"):
+        point = shape(_PARISHES[neighbour]["geometry"]).representative_point()
+        _assert_pixel(img, project, point.x, point.y, images._LAND)
+    # Just inside and just outside its eastern border.
+    lat = 12.05
+    across = geometry.intersection(LineString([(-61.9, lat), (-61.5, lat)]))
+    east = across.bounds[2]
+    _assert_pixel(img, project, east - 0.007, lat, _shade(images._LAND, "Severe"))
+    _assert_pixel(img, project, east + 0.009, lat, images._LAND)
+
+
+@pytest.mark.parametrize("field", ["polygons", "multipolygons"])
+def test_polygon_is_shaded_up_to_its_edges(
+    monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    value = [_SEA_BOX] if field == "polygons" else [[_SEA_BOX]]
+    img, project = _drawn_without_names(monkeypatch, _block(_area(**{field: value})))
+    shaded = _shade(images._SEA, "Severe")
+    for lon, lat, d_lon, d_lat in (
+        (-61.66, 12.36, -1, 0),
+        (-61.50, 12.36, 1, 0),
+        (-61.55, 12.42, 0, 1),
+        (-61.55, 12.28, 0, -1),
+    ):
+        step = 0.008
+        _assert_pixel(img, project, lon - d_lon * step, lat - d_lat * step, shaded)
+        _assert_pixel(img, project, lon + d_lon * step, lat + d_lat * step, images._SEA)
+
+
+def test_circle_is_shaded_up_to_its_radius(monkeypatch: pytest.MonkeyPatch) -> None:
+    lon, lat, radius = -61.56, 12.37, 7.0
+    img, project = _drawn_without_names(
+        monkeypatch,
+        _block(_area(circles=[{"lat": lat, "lon": lon, "radius": radius}])),
+    )
+    shaded = _shade(images._SEA, "Severe")
+    degrees = radius / images._KM_PER_DEGREE
+    across = degrees / math.cos(math.radians(lat))
+    for d_lon, d_lat in ((across, 0), (-across, 0), (0, degrees), (0, -degrees)):
+        _assert_pixel(img, project, lon + d_lon * 0.85, lat + d_lat * 0.85, shaded)
+        _assert_pixel(img, project, lon + d_lon * 1.15, lat + d_lat * 1.15, images._SEA)
+
+
+def test_inner_ring_is_shaded_as_the_xml_publishes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CAP has no holes: every ring is written as a polygon that is covered."""
+    hole = _box(-61.62, 12.32, -61.54, 12.38)
+    img, project = _drawn_without_names(
+        monkeypatch, _block(_area(multipolygons=[[_SEA_BOX, hole]]))
+    )
+    _assert_pixel(img, project, -61.58, 12.35, _shade(images._SEA, "Severe"))
+
+
+def _stored(**fields: object) -> list[InfoBlock]:
+    info = CapInfo(
+        event="Flash Flood Warning", severity=CapSeverity.SEVERE, expires=_ENDS
+    )
+    return map_blocks([info], [CapArea(info_id=info.id, area_desc="EX", **fields)])
+
+
+def test_geometry_the_xml_does_not_carry_is_not_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    geometry = {"type": "Polygon", "coordinates": [_box(-61.8, 12.3, -61.7, 12.4)]}
+    assert not _is_map(_draw(*_stored(geometry=geometry)))
+    img, project = _drawn_without_names(
+        monkeypatch, *_stored(polygons=[_SEA_BOX], geometry=geometry)
+    )
+    _assert_pixel(img, project, -61.75, 12.35, images._SEA)
+
+
+@pytest.mark.parametrize(
+    "areas",
+    [
+        [_area("EXERCISE: low-lying roads")],
+        [_area(polygons=[_SEA_BOX]), _area("EXERCISE: and the north")],
+        [_area(geocodes=[{"value_name": images.PARISH_GEOCODE, "value": "GD-99"}])],
+        [_area(geocodes=[{"value_name": "OTHER", "value": "GD-03"}])],
+        [
+            _area(
+                polygons=[_SEA_BOX],
+                geocodes=[{"value_name": images.PARISH_GEOCODE, "value": "GD-99"}],
+            )
+        ],
+        [_area(polygons=[_SEA_BOX, [[-61.75, 12.05], [-61.70, 12.10]]])],
+        [_area(polygons=[_box(0.0, 0.0, 1.0, 1.0)])],  # nowhere near Grenada
+    ],
+)
+def test_area_that_cannot_be_shown_gives_the_text_picture(
+    monkeypatch: pytest.MonkeyPatch, areas: list[AreaShapes]
+) -> None:
+    assert not _is_map(_draw(_block(*areas)))
+    drawn = _drawn_text(monkeypatch, _block(*areas))
+    assert {"SEVERE ALERT", "Flash Flood Warning", _TEXT_ONLY} <= set(drawn)
+    assert images.MAP_CREDIT not in drawn
+
+
+def test_warning_with_no_area_has_no_picture() -> None:
+    assert _draw(_block()) is None
+    assert _draw() is None
+
+
+# --- severity, status, hazard and times ---
+
+
+@pytest.mark.parametrize("severity", _SEVERITIES)
+def test_area_is_shaded_in_its_severity_colour(
+    monkeypatch: pytest.MonkeyPatch, severity: str
+) -> None:
+    block = _block(_area(polygons=[_SEA_BOX]), severity=severity)
+    img, project = _drawn_without_names(monkeypatch, block)
+    _assert_pixel(img, project, -61.58, 12.35, _shade(images._SEA, severity))
+
+
+def test_highest_severity_is_titled_and_drawn_on_top(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    blocks = (
+        _block(
+            _area(polygons=[_box(-61.66, 12.28, -61.54, 12.42)]),
+            severity="Moderate",
+            event="High Surf Advisory",
+        ),
+        _block(_area(polygons=[_box(-61.58, 12.28, -61.46, 12.42)])),
+        _block(_area(geocodes=_codes("george")), severity="Extreme", event="Flood"),
+    )
+    img, project = _drawn_without_names(monkeypatch, *blocks)
+    _assert_pixel(img, project, -61.62, 12.35, _shade(images._SEA, "Moderate"))
+    _assert_pixel(img, project, -61.56, 12.35, _shade(images._SEA, "Severe"))
+    _assert_pixel(img, project, -61.50, 12.35, _shade(images._SEA, "Severe"))
+    drawn = set(_drawn_text(monkeypatch, *blocks))
+    assert {
+        "EXTREME ALERT",
+        "Extreme: Flood",
+        "Severe: Flash Flood Warning",
+        "Moderate: High Surf Advisory",
+    } <= drawn
+
+
+def test_cancellation_is_titled_and_has_no_severity_colour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    block = _block(_area(polygons=[_SEA_BOX]))
+    drawn = set(_drawn_text(monkeypatch, block, cancelled=True))
+    assert "CANCELLED" in drawn
+    assert "SEVERE ALERT" not in drawn
+    assert "Issued 21 Dec 2026, 3:00 pm (Grenada time)" in drawn
+    img = _open(_draw(block, cancelled=True))
+    colours = {colour for _, colour in img.getcolors(1_000_000) or []}
+    assert images._SEVERITY_BG["Severe"] not in colours
+    assert _shade(images._SEA, "Severe") not in colours
+
+
+def test_hazard_and_grenada_times_are_on_the_picture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = _area(polygons=[_SEA_BOX])
+    drawn = set(_drawn_text(monkeypatch, _block(area)))
+    assert "Flash Flood Warning" in drawn
+    assert (
+        "Issued 21 Dec 2026, 3:00 pm. Expires 21 Dec 2026, 9:00 pm (Grenada time)"
+        in drawn
+    )
+    open_ended = set(_drawn_text(monkeypatch, _block(area, expires=None)))
+    assert "Issued 21 Dec 2026, 3:00 pm. Expiry not stated (Grenada time)" in open_ended
+
+
+def test_area_outside_the_map_is_mentioned(monkeypatch: pytest.MonkeyPatch) -> None:
+    near = _area(polygons=[_SEA_BOX])
+    far = _area(polygons=[_box(-58.0, 12.0, -57.0, 13.0)])
+    assert _is_map(_draw(_block(near, far)))
+    assert images.OUTSIDE_NOTE in _drawn_text(monkeypatch, _block(near, far))
+    assert images.OUTSIDE_NOTE not in _drawn_text(monkeypatch, _block(near))
+
+
+@pytest.mark.parametrize("radius", [0.0, 0.05, 0.5])
+def test_very_small_circle_is_marked_above_the_town_dot(radius: float) -> None:
+    lon, lat = images.TOWNS[0][1], images.TOWNS[0][2]
+    png = _draw(_block(_area(circles=[{"lat": lat, "lon": lon, "radius": radius}])))
+    img = _open(png)
+    colour = images._SEVERITY_BG["Severe"]
+    count = sum(
+        n for n, c in img.crop((0, 140, 1000, 830)).getcolors(1_000_000) if c == colour
+    )
+    assert count > 300  # a disc of 12 pixels radius
+
+
+# --- bad input and limits ---
+
+
+@pytest.mark.parametrize(
+    "shapes",
+    [
+        {"polygons": [None]},
+        {"polygons": [[[1]]]},
+        {"polygons": [[["a", "b"], ["c", "d"], ["e", "f"]]]},
+        {"polygons": [[[math.nan, 12.0], [-61.7, 12.0], [-61.7, 12.1]]]},
+        {"polygons": [[[1e308, 12.0], [-1e308, 12.0], [-61.7, 12.1]]]},
+        {"polygons": 5},
+        {"multipolygons": [5]},
+        {"circles": [{}]},
+        {"circles": [{"lat": None, "lon": -61.7, "radius": 1}]},
+        {"circles": [{"lat": 12.0, "lon": -61.7, "radius": -1}]},
+        {"geocodes": [None]},
+        {"geocodes": [{"value": "GD-03"}]},
+    ],
+)
+def test_malformed_shape_ends_at_the_text_picture(shapes: dict[str, object]) -> None:
+    assert not _is_map(_draw(_block(_area(**shapes))))
+
+
+@pytest.mark.parametrize(
+    "shapes",
+    [
+        {"polygons": [_SEA_BOX] * (images.MAX_SHAPES + 1)},
+        {"polygons": [_SEA_BOX * (images.MAX_POINTS // 5 + 1)]},
+        {"circles": [{"lat": 12.0, "lon": -61.7, "radius": images.MAX_RADIUS_KM + 1}]},
+    ],
+)
+def test_over_a_limit_gives_the_text_picture(shapes: dict[str, object]) -> None:
+    assert not _is_map(_draw(_block(_area(**shapes))))
+
+
+def test_caps_are_fixed() -> None:
+    """Changing a cap changes how long drawing can take."""
+    assert (images.MAX_SHAPES, images.MAX_POINTS, images.MAX_RADIUS_KM) == (
+        200,
+        20_000,
+        1000.0,
+    )
+
+
+@pytest.mark.parametrize(
+    "areas",
+    [
+        [_area(polygons=[_SEA_BOX] * images.MAX_SHAPES)],
+        [_area(polygons=[_SEA_BOX * (images.MAX_POINTS // 5)])],
+        [_area(geocodes=_codes(*_PARISHES))],
+    ],
+)
+def test_area_at_a_cap_is_still_mapped(areas: list[AreaShapes]) -> None:
+    png = _draw(_block(*areas))
     assert _is_map(png)
     assert png is not None
     assert len(png) < 300_000
-    assert elapsed < 5
 
 
-@pytest.mark.parametrize("severity", ["Extreme", "Severe", "Moderate", "Minor"])
-def test_area_map_uses_the_severity_colour(severity: str) -> None:
-    img = _open(_draw(_AREAS["sea"], severity=severity))
-    colours = {colour for _, colour in img.getcolors(1_000_000) or []}
-    assert images._SEVERITY_BG[severity] in colours
+def test_rings_are_simplified_before_they_are_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    edge = [[-61.66 + 0.16 * i / 4000, 12.28] for i in range(4000)]
+    ring = [*edge, [-61.50, 12.42], [-61.66, 12.42]]
+    drawn: list[int] = []
+    real = images._simplified
+
+    def record(points: images.Points) -> images.Points:
+        simpler = real(points)
+        drawn.append(len(simpler))
+        return simpler
+
+    monkeypatch.setattr(images, "_simplified", record)
+    assert _is_map(_draw(_block(_area(polygons=[ring]))))
+    assert drawn == [5]
 
 
-def test_circle_area_is_drawn_on_the_map() -> None:
-    assert _is_map(_draw([], circles=[{"lat": 12.05, "lon": -61.75, "radius": 8.0}]))
+def _expected_pixel(lon: float, lat: float) -> tuple[int, int]:
+    """Where a place belongs, worked out here and not by the drawing code.
+
+    The map shows all the islands with a 0.02 degree margin, north up, between a
+    140 pixel header and a 170 pixel footer.
+    """
+    rings = [
+        ring
+        for feature in _PARISHES.values()
+        for part in (
+            [feature["geometry"]["coordinates"]]
+            if feature["geometry"]["type"] == "Polygon"
+            else feature["geometry"]["coordinates"]
+        )
+        for ring in part
+    ]
+    lons = [p[0] for ring in rings for p in ring]
+    lats = [p[1] for ring in rings for p in ring]
+    west, east = min(lons) - 0.02, max(lons) + 0.02
+    south, north = min(lats) - 0.02, max(lats) + 0.02
+    squeeze = math.cos(math.radians((south + north) / 2))
+    scale = min(1000 / ((east - west) * squeeze), 690 / (north - south))
+    return (
+        round(500 + (lon - (west + east) / 2) * squeeze * scale),
+        round(140 + 345 - (lat - (south + north) / 2) * scale),
+    )
+
+
+def test_area_lands_where_it_is_on_earth() -> None:
+    """Swapped longitude and latitude, or a flipped map, would fail this."""
+    # A square in the sea to the north-east of Grenada island.
+    img = _open(_draw(_block(_area(polygons=[_box(-61.55, 12.24, -61.45, 12.34)]))))
+    fill = _shade(images._SEA, "Severe")
+    inside = img.getpixel(_expected_pixel(-61.50, 12.29))
+    assert all(abs(a - b) <= 2 for a, b in zip(inside, fill, strict=True))
+    for lon, lat in ((-61.40, 12.29), (-61.60, 12.29), (-61.50, 12.38)):
+        assert img.getpixel(_expected_pixel(lon, lat)) == images._SEA
+    # Its mirror images, north to south and east to west, stay empty sea.
+    for lon, lat in ((-61.50, 12.05), (-61.78, 12.29)):
+        assert img.getpixel(_expected_pixel(lon, lat)) == images._SEA
 
 
 @pytest.mark.parametrize(
-    "polygons",
+    "circle",
     [
-        [[[-61.75, 12.05], [-61.70, 12.10]]],  # two points enclose nothing
-        [[[-61.75, 12.05], [-61.74, 12.06], [-61.73, 12.07], [-61.75, 12.05]]],  # line
-        [_box(0.0, 0.0, 1.0, 1.0)],  # nowhere near Grenada
+        {"latitude": 12.37, "longitude": -61.56, "radius_km": 7.0},
+        {"lat": 12.37, "lon": -61.56, "radius_km": 7.0},
     ],
 )
-def test_no_usable_shape_falls_back_to_the_outline_image(
-    polygons: list[list[list[float]]],
+def test_circle_under_the_other_field_names_is_drawn(
+    circle: dict[str, float],
 ) -> None:
-    png = _draw(polygons)
-    assert png == _outline(polygons)
-    assert not _is_map(png)
+    usual = {"lat": 12.37, "lon": -61.56, "radius": 7.0}
+    png = _draw(_block(_area(circles=[circle])))
+    assert _is_map(png)
+    assert png == _draw(_block(_area(circles=[usual])))
 
 
-@pytest.mark.parametrize(
-    "circles", [[], [{"lat": 12.05, "lon": -61.75, "radius": 0.0}]]
-)
-def test_no_geometry_returns_none(circles: list[dict[str, float]]) -> None:
-    assert _draw([], circles=circles) is None
+@pytest.mark.parametrize("radius", [1e9, 1e308, math.inf])
+def test_huge_radius_gives_the_text_picture(radius: float) -> None:
+    circle = {"latitude": 12.0, "longitude": -61.7, "radius_km": radius}
+    assert not _is_map(_draw(_block(_area(circles=[circle]))))
 
 
-def test_drawing_failure_logs_and_keeps_the_outline_image(
+def test_drawing_failure_logs_and_gives_the_text_picture(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     def broken() -> None:
@@ -141,9 +505,12 @@ def test_drawing_failure_logs_and_keeps_the_outline_image(
 
     monkeypatch.setattr(images, "_basemap", broken)
     with caplog.at_level(logging.ERROR, logger="src.cap.images"):
-        png = _draw(_AREAS["parish"])
-    assert png == _outline(_AREAS["parish"])
+        png = _draw(_block(_area(polygons=[_SEA_BOX])))
+    assert not _is_map(png)
     assert [r.levelname for r in caplog.records] == ["ERROR"]
+
+
+# --- names ---
 
 
 @pytest.mark.parametrize(
@@ -160,43 +527,77 @@ def test_drawing_failure_logs_and_keeps_the_outline_image(
 def test_town_dots_sit_in_their_parish(town: str, parish: str) -> None:
     lon, lat = next((t[1], t[2]) for t in images.TOWNS if t[0] == town)
     # Within about 700 m: the outlines are simplified and the towns are on the coast.
-    assert shape(_PARISHES[parish]).distance(Point(lon, lat)) < 0.0065
+    assert shape(_PARISHES[parish]["geometry"]).distance(Point(lon, lat)) < 0.0065
 
 
-def test_area_outlines_are_read_from_every_geometry_field() -> None:
-    ring = _box(-61.7, 12.0, -61.6, 12.1)
-    hole = _box(-61.67, 12.03, -61.63, 12.07)
-    area = CapArea(
-        area_desc="EXERCISE",
-        polygons=[ring],
-        multipolygons=[[ring, ring]],
-        geometry={"type": "MultiPolygon", "coordinates": [[ring, hole]]},
-    )
-    assert area_rings(area) == [ring, ring, ring]
-    assert area_surfaces(area) == [[ring, hole]]
-    area.geometry = {"type": "Polygon", "coordinates": [ring, hole]}
-    assert area_surfaces(area) == [[ring, hole]]
+_SMALL_AREAS = {
+    "george": _area(geocodes=_codes("george")),
+    "mark": _area(geocodes=_codes("mark")),
+    "town": _area(polygons=[_box(-61.76, 12.04, -61.73, 12.07)]),
+    "south": _area(polygons=[_box(-61.81, 11.96, -61.60, 12.09)]),
+}
+_LABELLED = {
+    *(town[0] for town in images.TOWNS),
+    *images._PARISH_NAMES.values(),
+    "Carriacou",
+    "Petite Martinique",
+}
 
 
-def test_hole_in_a_geojson_area_is_left_unshaded() -> None:
-    outer = _box(-61.70, 12.26, -61.46, 12.42)  # open sea
-    hole = _box(-61.62, 12.30, -61.54, 12.38)
-    solid = _open(_draw([], surfaces=[[outer]]))
-    holed = _open(_draw([], surfaces=[[outer, hole]]))
-    changed = ImageChops.difference(solid, holed).getbbox()
-    assert changed is not None
-    left, top, right, bottom = changed
-    centre = ((left + right) // 2, (top + bottom) // 2)
-    assert solid.getpixel(centre) != images._SEA
-    assert holed.getpixel(centre) == images._SEA
+@pytest.mark.parametrize(
+    "area",
+    [
+        *_SMALL_AREAS.values(),
+        _area(polygons=[_SEA_BOX]),
+        _area(geocodes=_codes(*_PARISHES)),
+        _area("EXERCISE: a long invented area " * 4, polygons=[_SEA_BOX]),
+    ],
+)
+def test_no_two_pieces_of_text_overlap(
+    monkeypatch: pytest.MonkeyPatch, area: AreaShapes
+) -> None:
+    drawn = _drawn_text(monkeypatch, _block(area))
+    assert set(drawn) >= _LABELLED
+    items = list(drawn.items())
+    for index, (text, bounds) in enumerate(items):
+        assert box(0, 0, 1000, 1000).contains(box(*bounds)), text
+        for other, other_bounds in items[index + 1 :]:
+            assert not box(*bounds).intersects(box(*other_bounds)), (text, other)
 
 
-def test_fallback_outline_includes_circles(monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken() -> None:
-        raise OSError("base map unreadable")
+@pytest.mark.parametrize("area", list(_SMALL_AREAS.values()))
+def test_no_name_crosses_the_edge_of_a_small_warning_area(
+    monkeypatch: pytest.MonkeyPatch, area: AreaShapes
+) -> None:
+    masks: list[Image.Image] = []
+    real = images._place_labels
 
-    monkeypatch.setattr(images, "_basemap", broken)
-    circle = {"lat": 12.05, "lon": -61.75, "radius": 8.0}
-    png = _draw([], circles=[circle])
-    assert png == _outline(images._circle_rings([circle]))
-    assert not _is_map(png)
+    def record(project: object, edges: Image.Image, **kwargs: object) -> object:
+        masks.append(edges)
+        return real(project, edges, **kwargs)
+
+    monkeypatch.setattr(images, "_place_labels", record)
+    drawn = _drawn_text(monkeypatch, _block(area))
+    crossing = [
+        name
+        for name in _LABELLED
+        if masks[0].crop(tuple(round(v) for v in drawn[name])).getbbox()
+    ]
+    assert crossing == []
+
+
+def test_headline_area_times_and_town_names_are_phone_sized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drawn = _drawn_text(monkeypatch, _block(_area(geocodes=_codes("george"))))
+    times = "Issued 21 Dec 2026, 3:00 pm. Expires 21 Dec 2026, 9:00 pm (Grenada time)"
+    # Shown 350 px wide the picture is scaled to 0.35: capitals need about 7 px.
+    least = {
+        "SEVERE ALERT": 36,
+        "Flash Flood Warning": 24,
+        "EXERCISE: invented area": 24,
+        times: 20,
+        **{town[0]: 24 for town in images.TOWNS},
+    }
+    for text, height in least.items():
+        assert drawn[text][3] - drawn[text][1] >= height, text

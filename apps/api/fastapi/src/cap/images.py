@@ -10,11 +10,18 @@ import json
 import logging
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
+
+from src.cap.geo import circle_values
 
 logger = logging.getLogger(__name__)
 
@@ -67,22 +74,33 @@ def render_social_image(
     return _to_png(img)
 
 
-Ring = list[list[float]]
+Points = list[tuple[float, float]]
 Bounds = tuple[float, float, float, float]  # min_lon, min_lat, max_lon, max_lat
 Color = tuple[int, int, int]
-Points = list[tuple[float, float]]
+Project = Callable[[float, float], tuple[float, float]]
+Font = ImageFont.ImageFont | ImageFont.FreeTypeFont
 
-MAP_CREDIT = "Boundaries: geoBoundaries, © OpenStreetMap contributors (ODbL)"
+MAP_CREDIT = (
+    "Map adapted from geoBoundaries, © OpenStreetMap contributors, "
+    "creativecommons.org/licenses/by-sa/2.0"
+)
 BASEMAP = Path(__file__).parent / "basemap" / "grenada_parishes.geojson"
+PARISH_GEOCODE = "ISO3166-2:GD"  # as catalogue.GEOCODE_NAME
+OUTSIDE_NOTE = "Also covers an area outside this map"
+# Limits that keep drawing time bounded; above them the picture is text only.
+MAX_SHAPES = 200
+MAX_POINTS = 20_000
+MAX_RADIUS_KM = 1000.0
 
-# Approximate town centres (lon, lat) and the side of the dot the name sits on.
+# Town centres (lon, lat), sources in ``basemap/NOTICE.md``, in the order their
+# names are placed, each with the side of the dot tried first.
 TOWNS: tuple[tuple[str, float, float, str], ...] = (
     ("St. George's", -61.749, 12.056, "left"),
-    ("Gouyave", -61.730, 12.163, "left"),
-    ("Victoria", -61.706, 12.190, "left"),
-    ("Sauteurs", -61.639, 12.227, "above"),
-    ("Grenville", -61.625, 12.122, "right"),
     ("Hillsborough", -61.457, 12.482, "left"),
+    ("Grenville", -61.6264, 12.1192, "right"),
+    ("Sauteurs", -61.6392, 12.2183, "above"),
+    ("Gouyave", -61.7300, 12.1664, "left"),
+    ("Victoria", -61.7000, 12.1833, "left"),
 )
 
 _PARISH_NAMES = {
@@ -93,12 +111,11 @@ _PARISH_NAMES = {
     "mark": "ST. MARK",
     "patrick": "ST. PATRICK",
 }
-
-# Parish names that would sit on a town name at the middle of the parish.
-_PARISH_LABELS = {"george": (-61.724, 12.033), "mark": (-61.692, 12.177)}
+# Lowest first: areas are drawn in this order, so the most severe is on top.
+_SEVERITY_ORDER = ("Unknown", "Minor", "Moderate", "Severe", "Extreme")
+_GRENADA_TIME = ZoneInfo("America/Grenada")
 
 _WIDTH = _HEIGHT = 1000
-_TOP, _BOTTOM = 90, 90  # header and footer bands
 _SCALE = 2  # the map is drawn larger and scaled down to smooth its edges
 _MARGIN_DEG = 0.02
 # A shape further than this from the islands does not stretch the map.
@@ -114,90 +131,234 @@ _COAST: Color = (70, 80, 90)
 _INK: Color = (30, 35, 40)
 _MUTED: Color = (105, 100, 90)
 _WHITE: Color = (255, 255, 255)
+_CANCELLED: Color = (125, 125, 125)
 _FILL_ALPHA = 115
+_EDGE_PX = 5  # half the drawn width of the warning outline and its casing
+_SMALL_PX = 18  # a shape narrower than this gets a marker of its own
+_MARKER_PX = 12
+
+
+@dataclass(frozen=True)
+class AreaShapes:
+    """One CAP area as stored. Only what the published XML carries is drawn."""
+
+    area_desc: str
+    polygons: Any = ()
+    multipolygons: Any = ()
+    circles: Any = ()
+    geocodes: Any = ()
+
+
+@dataclass(frozen=True)
+class InfoBlock:
+    severity: str
+    event: str
+    expires: datetime | None
+    areas: tuple[AreaShapes, ...]
+
+
+@dataclass(frozen=True)
+class _Summary:
+    """The words on the picture, shared by the map and the text-only picture."""
+
+    identifier: str
+    title: str
+    color: Color
+    hazards: tuple[tuple[Color | None, str], ...]
+    area_text: str
+    times: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Shape:
+    severity: str
+    points: Points
+
+
+class _NotDrawable(Exception):
+    """The map would not show the whole warning."""
+
+
+@dataclass(frozen=True)
+class _Label:
+    text: str
+    xy: tuple[float, float]
+    anchor: str
+    size: int
+    fill: Color
+    box: tuple[float, float, float, float]
+    leader: tuple[float, float] | None = None  # the dot a distant name belongs to
 
 
 def render_area_map(
     *,
-    polygons: list[Ring],
     identifier: str,
-    area_desc: str,
-    severity: str = "Unknown",
-    circles: Sequence[dict[str, float]] = (),
-    surfaces: Sequence[list[Ring]] = (),
+    sent: datetime | None,
+    cancelled: bool,
+    blocks: Sequence[InfoBlock],
 ) -> bytes | None:
-    """The warning area drawn over a map of Grenada, Carriacou and Petite Martinique.
+    """The warning areas over a map of Grenada, Carriacou and Petite Martinique.
 
-    ``surfaces`` are GeoJSON polygons: an outer ring, then any holes, which are
-    left unshaded. Falls back to the outline alone when there is no shape to place on the map or
-    drawing the map fails, so a fault here never stops the image. Returns None
-    when there is no geometry at all.
+    A map is drawn only when it can show every area of every info block: polygons,
+    circles and parish codes. Otherwise, and on any fault, the picture carries the
+    words and no shading. Returns None when the warning has no area at all.
     """
-    outlines = [*polygons, *(ring for surface in surfaces for ring in surface)]
+    if not any(block.areas for block in blocks):
+        return None
+    summary = _summary(identifier, sent, cancelled, blocks)
     try:
-        round_rings = _circle_rings(circles)
-        outlines += round_rings
-        shapes: list[list[Points]] = []
-        for rings in [*([ring] for ring in [*polygons, *round_rings]), *surfaces]:
-            usable = [_points(ring) for ring in rings]
-            if usable and _encloses(usable[0]):
-                shapes.append([usable[0], *filter(_encloses, usable[1:])])
-        if shapes:
-            png = _render_on_map(
-                shapes=shapes,
-                identifier=identifier,
-                area_desc=area_desc,
-                severity=severity,
-            )
-            if png is not None:
-                return png
+        png = _render_on_map(_shapes(blocks), summary, cancelled=cancelled)
+        if png is not None:
+            return png
+        logger.warning("Warning map not drawn: every area is off the map")
+    except _NotDrawable as exc:
+        logger.warning("Warning map not drawn: %s", str(exc))
     except Exception as exc:
         logger.exception(
-            "Warning map drawing failed; using the outline image",
+            "Warning map drawing failed; using the text picture",
             extra={"error_type": type(exc).__name__},
         )
-    return _render_outline(
-        polygons=outlines, identifier=identifier, area_desc=area_desc
+    return _render_text(summary)
+
+
+def _clean(text: object, limit: int = 300) -> str:
+    return " ".join(str(text or "")[:limit].split())
+
+
+def _rank(severity: str) -> int:
+    return _SEVERITY_ORDER.index(severity) if severity in _SEVERITY_ORDER else 0
+
+
+def _when(moment: datetime) -> str:
+    local = (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).astimezone(
+        _GRENADA_TIME
+    )
+    half = "am" if local.hour < 12 else "pm"
+    hour = local.hour % 12 or 12
+    return f"{local.day} {local:%b %Y}, {hour}:{local:%M} {half}"
+
+
+def _summary(
+    identifier: str,
+    sent: datetime | None,
+    cancelled: bool,
+    blocks: Sequence[InfoBlock],
+) -> _Summary:
+    ordered = sorted(blocks, key=lambda block: -_rank(block.severity))
+    highest = ordered[0].severity
+    events: dict[str, list[str]] = {}
+    for block in ordered:
+        names = events.setdefault(_SEVERITY_ORDER[_rank(block.severity)], [])
+        if (event := _clean(block.event, 80)) and event not in names:
+            names.append(event)
+    hazards: tuple[tuple[Color | None, str], ...]
+    if cancelled or len(events) == 1:
+        joined = dict.fromkeys(name for names in events.values() for name in names)
+        hazards = ((None, ", ".join(joined)),)
+    else:  # each colour is named, with its own severity word
+        hazards = tuple(
+            (_SEVERITY_BG[severity], f"{severity}: {', '.join(names)}")
+            for severity, names in events.items()
+        )
+    times = [f"Issued {_when(sent)}"] if sent else []
+    if not cancelled:
+        expiries = [block.expires for block in blocks if block.expires]
+        if len(expiries) < len(blocks):
+            times.append("Expiry not stated")
+        else:
+            times.append(f"Expires {_when(max(expiries))}")
+    areas = dict.fromkeys(
+        _clean(area.area_desc) for block in ordered for area in block.areas
+    )
+    if cancelled:
+        title, color = "CANCELLED", _CANCELLED
+    else:
+        title = "ALERT" if _rank(highest) == 0 else f"{highest.upper()} ALERT"
+        color = _SEVERITY_BG[_SEVERITY_ORDER[_rank(highest)]]
+    return _Summary(
+        identifier=_clean(identifier, 80),
+        title=title,
+        color=color,
+        hazards=hazards,
+        area_text=_clean("; ".join(a for a in areas if a), 600),
+        times=tuple(times),
     )
 
 
-def _points(ring: Ring) -> Points:
+def _ring(ring: Any) -> Points:
+    """A published ring as points; anything that would not show fails the map."""
+    points: Points = []
+    for point in ring:
+        lon, lat = float(point[0]), float(point[1])
+        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            raise _NotDrawable("a polygon point is not a place")
+        points.append((lon, lat))
+    if len(set(points)) < 3 or Polygon(points).convex_hull.area <= _MIN_AREA_DEG2:
+        raise _NotDrawable("a polygon encloses no area")
+    return points
+
+
+def _circle(circle: Any) -> Points:
+    # As the XML publishes it: either field name, and no radius means a point.
+    stored_lat, stored_lon, stored_radius = circle_values(circle)
+    if stored_lat is None or stored_lon is None:
+        raise _NotDrawable("a circle has no centre")
+    lat, lon = float(stored_lat), float(stored_lon)
+    radius = float(stored_radius or 0)
+    if not (-180 <= lon <= 180 and -89 <= lat <= 89 and 0 <= radius <= MAX_RADIUS_KM):
+        raise _NotDrawable("a circle is out of range")
+    d_lat = radius / _KM_PER_DEGREE
+    d_lon = d_lat / math.cos(math.radians(lat))
     return [
-        (p[0], p[1])
-        for p in ring
-        if len(p) >= 2 and math.isfinite(p[0]) and math.isfinite(p[1])
+        (
+            lon + d_lon * math.cos(math.tau * step / 90),
+            lat + d_lat * math.sin(math.tau * step / 90),
+        )
+        for step in range(90)
     ]
 
 
-def _encloses(points: Points) -> bool:
-    return len(set(points)) >= 3 and Polygon(points).convex_hull.area > _MIN_AREA_DEG2
-
-
-def _circle_rings(circles: Sequence[dict[str, float]]) -> list[Ring]:
-    """Each circle with a centre and a radius as a ring of 90 points."""
-    rings: list[Ring] = []
-    for circle in circles:
-        lon, lat = circle.get("lon", math.nan), circle.get("lat", math.nan)
-        radius = circle.get("radius", 0.0)
-        if not all(map(math.isfinite, (lon, lat, radius))) or radius <= 0:
-            continue
-        d_lat = radius / _KM_PER_DEGREE
-        d_lon = d_lat / max(math.cos(math.radians(lat)), 0.01)
-        rings.append(
-            [
-                [
-                    lon + d_lon * math.cos(math.tau * step / 90),
-                    lat + d_lat * math.sin(math.tau * step / 90),
-                ]
-                for step in range(90)
+def _shapes(blocks: Sequence[InfoBlock]) -> list[_Shape]:
+    """Every area of the warning as rings, least severe first."""
+    parishes = {iso: rings for _, iso, rings in _basemap()}
+    shapes: list[_Shape] = []
+    codes: set[tuple[str, str]] = set()
+    count = points = 0
+    for block in sorted(blocks, key=lambda block: _rank(block.severity)):
+        for area in block.areas:
+            rings = list(area.polygons or ())
+            for multipolygon in area.multipolygons or ():
+                rings.extend(multipolygon)
+            circles = list(area.circles or ())
+            area_codes = [
+                code["value"]
+                for code in area.geocodes or ()
+                if code["value_name"] == PARISH_GEOCODE
             ]
-        )
-    return rings
+            if not (rings or circles or area_codes):
+                raise _NotDrawable("an area has no shape or parish code")
+            count += len(rings) + len(circles)
+            points += sum(len(ring) for ring in rings)
+            if count > MAX_SHAPES or points > MAX_POINTS:
+                raise _NotDrawable("too many shapes or points")
+            shapes += [_Shape(block.severity, _ring(ring)) for ring in rings]
+            shapes += [_Shape(block.severity, _circle(c)) for c in circles]
+            for code in area_codes:
+                if code not in parishes:
+                    raise _NotDrawable("a parish code is not on the map")
+                if (block.severity, code) not in codes:
+                    codes.add((block.severity, code))
+                    shapes += [
+                        _Shape(block.severity, list(ring)) for ring in parishes[code]
+                    ]
+    return shapes
 
 
 @lru_cache(maxsize=1)
-def _basemap() -> tuple[tuple[str, tuple[tuple[tuple[float, float], ...], ...]], ...]:
-    """(parish id, outer rings) for each feature of the bundled boundaries."""
+def _basemap() -> tuple[
+    tuple[str, str, tuple[tuple[tuple[float, float], ...], ...]], ...
+]:
+    """(parish id, ISO code, outer rings) for each feature of the boundaries."""
     data = json.loads(BASEMAP.read_text(encoding="utf-8"))
     parishes = []
     for feature in data["features"]:
@@ -208,19 +369,23 @@ def _basemap() -> tuple[tuple[str, tuple[tuple[tuple[float, float], ...], ...]],
             else geometry["coordinates"]
         )
         rings = tuple(tuple((p[0], p[1]) for p in part[0]) for part in parts)
-        parishes.append((feature["properties"]["id"], rings))
+        properties = feature["properties"]
+        parishes.append((properties["id"], properties["isoCode"], rings))
     return tuple(parishes)
 
 
-def _bounds(points: list[tuple[float, float]]) -> Bounds:
+def _bounds(points: Sequence[tuple[float, float]]) -> Bounds:
     lons, lats = [p[0] for p in points], [p[1] for p in points]
     return min(lons), min(lats), max(lons), max(lats)
 
 
-def _view(outers: list[Points]) -> Bounds | None:
-    """All three islands, widened to take in shapes nearby; None if all are far off."""
+def _view(shapes: list[_Shape]) -> tuple[Bounds, bool] | None:
+    """All three islands, widened to take in shapes nearby.
+
+    Also says whether any part of the warning is left outside. None when all of it is.
+    """
     west, south, east, north = _bounds(
-        [p for _, rings in _basemap() for ring in rings for p in ring]
+        [p for _, _, rings in _basemap() for ring in rings for p in ring]
     )
     limit = (
         west - _REACH_DEG,
@@ -228,9 +393,16 @@ def _view(outers: list[Points]) -> Bounds | None:
         east + _REACH_DEG,
         north + _REACH_DEG,
     )
-    seen = False
-    for outer in outers:
-        s_west, s_south, s_east, s_north = _bounds(outer)
+    seen = outside = False
+    for shape in shapes:
+        s_west, s_south, s_east, s_north = _bounds(shape.points)
+        if (
+            s_west < limit[0]
+            or s_south < limit[1]
+            or s_east > limit[2]
+            or s_north > limit[3]
+        ):
+            outside = True
         if (
             s_east < limit[0]
             or s_west > limit[2]
@@ -245,79 +417,113 @@ def _view(outers: list[Points]) -> Bounds | None:
         north = max(north, min(s_north, limit[3]))
     if not seen:
         return None
-    return (
+    view = (
         west - _MARGIN_DEG,
         south - _MARGIN_DEG,
         east + _MARGIN_DEG,
         north + _MARGIN_DEG,
     )
+    return view, outside
 
 
 def _render_on_map(
-    *,
-    shapes: list[list[Points]],
-    identifier: str,
-    area_desc: str,
-    severity: str,
+    shapes: list[_Shape], summary: _Summary, *, cancelled: bool
 ) -> bytes | None:
-    view = _view([shape[0] for shape in shapes])
-    if view is None:
+    found = _view(shapes)
+    if found is None:
         return None
-    west, south, east, north = view
+    (west, south, east, north), outside = found
+    top = 100 + 40 * len(summary.hazards)
+    bottom = 210 if outside else 170
     lon_scale = math.cos(math.radians((south + north) / 2))
-    map_height = _HEIGHT - _TOP - _BOTTOM
+    map_height = _HEIGHT - top - bottom
     scale = min(_WIDTH / ((east - west) * lon_scale), map_height / (north - south))
 
     def project(lon: float, lat: float) -> tuple[float, float]:
         return (
             _WIDTH / 2 + (lon - (west + east) / 2) * lon_scale * scale,
-            _TOP + map_height / 2 - (lat - (south + north) / 2) * scale,
+            top + map_height / 2 - (lat - (south + north) / 2) * scale,
         )
 
-    def big(ring: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
-        return [(x * _SCALE, y * _SCALE) for x, y in (project(*p) for p in ring)]
+    def enlarged(ring: Points) -> Points:
+        return [(x * _SCALE, y * _SCALE) for x, y in ring]
 
-    color = _SEVERITY_BG.get(severity, _SEVERITY_BG["Unknown"])
+    def big(ring: Sequence[tuple[float, float]]) -> Points:
+        return enlarged([project(*p) for p in ring])
+
+    def color_of(severity: str) -> Color:
+        if cancelled:
+            return _CANCELLED
+        return _SEVERITY_BG[_SEVERITY_ORDER[_rank(severity)]]
+
     size = (_WIDTH * _SCALE, _HEIGHT * _SCALE)
     img = Image.new("RGB", size, _SEA)
     draw = ImageDraw.Draw(img)
-    land = [big(ring) for _, rings in _basemap() for ring in rings]
+    land = [big(ring) for _, _, rings in _basemap() for ring in rings]
     for ring in land:
         draw.polygon(ring, fill=_LAND)
 
-    # One mask for every shape, so overlapping areas are not shaded twice.
+    # One colour layer and one mask: where areas overlap, the later (more severe)
+    # colour replaces the earlier one and the shading is not doubled.
+    layer = Image.new("RGB", size)
     mask = Image.new("L", size, 0)
-    for outer, *holes in shapes:
-        # Holes are cut from their own polygon only, not from another one over them.
-        own = Image.new("L", size, 0)
-        own_draw = ImageDraw.Draw(own)
-        own_draw.polygon(big(outer), fill=_FILL_ALPHA)
-        for hole in holes:
-            own_draw.polygon(big(hole), fill=0)
-        mask = ImageChops.lighter(mask, own)
-    img = Image.composite(Image.new("RGB", size, color), img, mask)
+    layer_draw, mask_draw = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
+    screen = [
+        (shape, _simplified([project(*p) for p in shape.points])) for shape in shapes
+    ]
+    for shape, points in screen:
+        ring = enlarged(points)
+        layer_draw.polygon(ring, fill=color_of(shape.severity))
+        mask_draw.polygon(ring, fill=_FILL_ALPHA)
+    img = Image.composite(layer, img, mask)
     draw = ImageDraw.Draw(img)
 
     for ring in land:
         draw.line([*ring, ring[0]], fill=_BORDER, width=2 * _SCALE, joint="curve")
     _draw_coast(img, land)
-    for points in (ring for shape in shapes for ring in shape):
-        ring = big(points)
+    for shape, points in screen:
+        ring = enlarged(points)
         closed = [*ring, ring[0], ring[1]]
         draw.line(closed, fill=_WHITE, width=8 * _SCALE, joint="curve")
-        draw.line(closed, fill=color, width=4 * _SCALE, joint="curve")
+        draw.line(closed, fill=color_of(shape.severity), width=4 * _SCALE)
 
     img = img.resize((_WIDTH, _HEIGHT), Image.Resampling.LANCZOS)
     draw = ImageDraw.Draw(img)
-    _draw_labels(draw, project)
-    _draw_bands(
-        draw,
-        identifier=identifier,
-        area_desc=area_desc,
-        severity=severity,
-        color=color,
+    edges = Image.new("L", img.size, 0)
+    edges_draw = ImageDraw.Draw(edges)
+    markers: list[tuple[float, float, Color]] = []
+    for shape, ring in screen:
+        edges_draw.line([*ring, ring[0]], fill=255, width=2 * _EDGE_PX)
+        left, upper, right, lower = _bounds(ring)
+        if max(right - left, lower - upper) < _SMALL_PX:
+            markers.append(
+                ((left + right) / 2, (upper + lower) / 2, color_of(shape.severity))
+            )
+    dots = [project(lon, lat) for _, lon, lat, _ in TOWNS]
+    labels = _place_labels(
+        project,
+        edges,
+        markers=[(x, y) for x, y, _ in markers],
+        top=top,
+        bottom=bottom,
     )
+    _draw_labels(draw, labels, dots)
+    # Above the names and dots, so that a very small area cannot be hidden.
+    for x, y, color in markers:
+        for radius, fill in ((_MARKER_PX + 3, _INK), (_MARKER_PX + 2, _WHITE)):
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        draw.ellipse(
+            (x - _MARKER_PX, y - _MARKER_PX, x + _MARKER_PX, y + _MARKER_PX),
+            fill=color,
+        )
+    _draw_bands(draw, summary, top=top, bottom=bottom, outside=outside)
     return _to_png(img)
+
+
+def _simplified(ring: Points) -> Points:
+    """A ring in pixels without the detail under a pixel, which bounds the drawing."""
+    simpler = list(LineString([*ring, ring[0]]).simplify(1.0).coords)
+    return simpler if len(set(simpler)) >= 3 else ring
 
 
 def _draw_coast(img: Image.Image, land: list[list[tuple[float, float]]]) -> None:
@@ -332,122 +538,286 @@ def _draw_coast(img: Image.Image, land: list[list[tuple[float, float]]]) -> None
     img.paste(_COAST, mask=edge)
 
 
-def _draw_labels(
-    draw: ImageDraw.ImageDraw, project: Callable[[float, float], tuple[float, float]]
-) -> None:
-    def label(
-        xy: tuple[float, float], text: str, size: int, fill: Color, anchor: str
-    ) -> None:
-        draw.text(
+_STROKE = 3
+# Where a name sits round its dot: direction and text anchor.
+_SIDES = {
+    "left": (-1, 0, "rm"),
+    "right": (1, 0, "lm"),
+    "above": (0, -1, "md"),
+    "below": (0, 1, "ma"),
+    "above left": (-0.7, -0.7, "rd"),
+    "above right": (0.7, -0.7, "ld"),
+    "below left": (-0.7, 0.7, "ra"),
+    "below right": (0.7, 0.7, "la"),
+}
+_GAPS = (10, 26, 46, 70)
+
+
+def _place_labels(
+    project: Project,
+    edges: Image.Image,
+    *,
+    markers: list[tuple[float, float]],
+    top: int,
+    bottom: int,
+) -> list[_Label]:
+    """Island, town and parish names, none over another or over a town dot.
+
+    Among the free places for a name, one that does not cross the edge of the
+    warning area wins, then, for towns and islands, one in the sea. A name with
+    no free place is left out.
+    """
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    dots = [project(lon, lat) for _, lon, lat, _ in TOWNS]
+    taken = [box(x - 7, y - 7, x + 7, y + 7) for x, y in dots]
+    reach = _MARKER_PX + 3
+    taken += [box(x - reach, y - reach, x + reach, y + reach) for x, y in markers]
+    frame = box(2, top + 2, _WIDTH - 2, _HEIGHT - bottom - 2)
+    placed: list[_Label] = []
+    land = unary_union(
+        [
+            Polygon([project(*p) for p in ring]).buffer(0)
+            for _, _, rings in _basemap()
+            for ring in rings
+        ]
+    )
+
+    def crosses_edge(label: _Label) -> bool:
+        left, upper, right, lower = label.box
+        region = (int(left), int(upper), math.ceil(right), math.ceil(lower))
+        return edges.crop(region).getbbox() is not None
+
+    def candidate(
+        text: str,
+        xy: tuple[float, float],
+        anchor: str,
+        size: int,
+        fill: Color,
+        leader: tuple[float, float] | None = None,
+    ) -> _Label:
+        bounds = measure.textbbox(
             xy,
             text,
-            fill=fill,
             font=ImageFont.load_default(size),
             anchor=anchor,
-            stroke_width=3,
+            stroke_width=_STROKE,
+        )
+        return _Label(text, xy, anchor, size, fill, bounds, leader)
+
+    def free(label: _Label) -> bool:
+        area = box(*label.box)
+        return frame.contains(area) and not any(area.intersects(t) for t in taken)
+
+    def place(options: Sequence[tuple[tuple[float, ...], _Label]]) -> None:
+        for _, label in sorted(options, key=lambda option: option[0]):
+            if free(label):
+                taken.append(box(*label.box))
+                placed.append(label)
+                return
+
+    def beside(
+        text: str,
+        dot: tuple[float, float],
+        first: str,
+        size: int,
+        gaps: tuple[int, ...],
+    ) -> None:
+        options = []
+        for rank, side in enumerate([first, *(k for k in _SIDES if k != first)]):
+            dx, dy, anchor = _SIDES[side]
+            for gap in gaps:
+                xy = (dot[0] + dx * gap, dot[1] + dy * gap)
+                label = candidate(
+                    text, xy, anchor, size, _INK, dot if gap > 26 else None
+                )
+                area = box(*label.box)
+                on_land = round(land.intersection(area).area / area.area, 1)
+                options.append(((crosses_edge(label), on_land, gap, rank), label))
+        place(options)
+
+    parishes = {parish_id: rings for parish_id, _, rings in _basemap()}
+    islands = sorted(
+        (Polygon(ring) for ring in parishes["carriacou-pm"]), key=lambda p: -p.area
+    )
+    west, south, east, _ = islands[0].bounds
+    beside("Carriacou", project((west + east) / 2, south), "below", 32, _GAPS)
+    little = max(islands, key=lambda p: p.centroid.x).centroid
+    beside("Petite Martinique", project(little.x, little.y), "below", 26, _GAPS)
+
+    for (name, _, _, side), dot in zip(TOWNS, dots, strict=True):
+        beside(name, dot, side, 30 if name == "St. George's" else 28, _GAPS)
+
+    for parish_id, rings in parishes.items():
+        if not (parish_name := _PARISH_NAMES.get(parish_id)):
+            continue
+        outline = Polygon([project(*p) for p in max(rings, key=len)]).buffer(0)
+        middle = outline.representative_point()
+        options = []
+        for dx in range(-60, 61, 6):
+            for dy in range(-60, 61, 6):
+                xy = (middle.x + dx, middle.y + dy)
+                label = candidate(parish_name, xy, "mm", 16, _MUTED)
+                area = box(*label.box)
+                if not outline.contains(area.centroid):
+                    continue
+                outside = round(1 - outline.intersection(area).area / area.area, 1)
+                key = (crosses_edge(label), 0, outside, dx * dx + dy * dy)
+                options.append((key, label))
+        if not any(not key[0] and free(label) for key, label in options):
+            # No room clear of the outline: name it from the sea, with a line.
+            dot = (middle.x, middle.y)
+            for dx in range(-160, 161, 8):
+                for dy in range(-104, 105, 8):
+                    xy = (middle.x + dx, middle.y + dy)
+                    label = candidate(parish_name, xy, "mm", 16, _MUTED, dot)
+                    if not land.intersects(box(*label.box)):
+                        key = (crosses_edge(label), 1, 0, dx * dx + dy * dy)
+                        options.append((key, label))
+        place(options)
+    return placed
+
+
+def _draw_labels(
+    draw: ImageDraw.ImageDraw,
+    labels: list[_Label],
+    dots: list[tuple[float, float]],
+) -> None:
+    for label in labels:
+        if label.leader:
+            draw.line((label.leader, label.xy), fill=_INK, width=2)
+    for x, y in dots:
+        draw.ellipse((x - 6, y - 6, x + 6, y + 6), fill=_INK, outline=_WHITE, width=2)
+    for label in labels:
+        draw.text(
+            label.xy,
+            label.text,
+            fill=label.fill,
+            font=ImageFont.load_default(label.size),
+            anchor=label.anchor,
+            stroke_width=_STROKE,
             stroke_fill=_WHITE,
         )
 
-    for parish_id, rings in _basemap():
-        if name := _PARISH_NAMES.get(parish_id):
-            point = Polygon(max(rings, key=len)).representative_point()
-            lon, lat = _PARISH_LABELS.get(parish_id, (point.x, point.y))
-            label(project(lon, lat), name, 14, _MUTED, "mm")
-        else:  # Carriacou and Petite Martinique share one boundary feature.
-            islands = sorted((Polygon(r) for r in rings), key=lambda p: -p.area)
-            west, south, east, _ = islands[0].bounds
-            x, y = project((west + east) / 2, south)
-            label((x, y + 8), "Carriacou", 20, _INK, "mt")
-            little = max(islands, key=lambda p: p.centroid.x).centroid
-            x, y = project(little.x, little.y)
-            label((x, y - 24), "Petite Martinique", 18, _INK, "ms")
 
-    offsets = {
-        "left": (-9, 0, "rm"),
-        "right": (9, 0, "lm"),
-        "above": (0, -9, "ms"),
-    }
-    for name, lon, lat, side in TOWNS:
-        x, y = project(lon, lat)
-        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=_INK, outline=_WHITE, width=2)
-        dx, dy, anchor = offsets[side]
-        label((x + dx, y + dy), name, 18, _INK, anchor)
+def _fit(text: str, font: Font, width: int) -> str:
+    """``text``, cut short with an ellipsis if it is wider than ``width``."""
+    if font.getlength(text) <= width:
+        return text
+    while text and font.getlength(f"{text}...") > width:
+        text = text[:-1]
+    return f"{text.rstrip()}..."
+
+
+def _lines(text: str, font: Font, width: int, count: int) -> list[str]:
+    """``text`` over at most ``count`` lines, the last one cut short if need be."""
+    words = text.split()
+    lines: list[str] = []
+    while words and len(lines) < count - 1:
+        line = words.pop(0)
+        while words and font.getlength(f"{line} {words[0]}") <= width:
+            line = f"{line} {words.pop(0)}"
+        lines.append(_fit(line, font, width))
+    if words:
+        lines.append(_fit(" ".join(words), font, width))
+    return lines
+
+
+def _write(
+    draw: ImageDraw.ImageDraw,
+    xy: tuple[float, float],
+    text: str,
+    size: int,
+    *,
+    width: int = _WIDTH - 40,
+    anchor: str = "lm",
+) -> None:
+    """One line of text, made smaller and then cut short to stay within ``width``."""
+    font = ImageFont.load_default(size)
+    while size > 22 and font.getlength(text) > width:
+        size -= 2
+        font = ImageFont.load_default(size)
+    draw.text(xy, _fit(text, font, width), fill=_INK, font=font, anchor=anchor)
+
+
+def _draw_title(draw: ImageDraw.ImageDraw, summary: _Summary) -> None:
+    """The colour bar, title and identifier at the top of either picture."""
+    draw.rectangle((0, 0, _WIDTH, 10), fill=summary.color)
+    draw.rectangle((20, 30, 72, 82), fill=summary.color)
+    title_font = ImageFont.load_default(52)
+    draw.text((90, 56), summary.title, fill=_INK, font=title_font, anchor="lm")
+    room = int(_WIDTH - 20 - (90 + title_font.getlength(summary.title) + 30))
+    id_font = ImageFont.load_default(20)
+    draw.text(
+        (_WIDTH - 20, 56),
+        _fit(summary.identifier, id_font, room),
+        fill=_INK,
+        font=id_font,
+        anchor="rm",
+    )
 
 
 def _draw_bands(
     draw: ImageDraw.ImageDraw,
+    summary: _Summary,
     *,
-    identifier: str,
-    area_desc: str,
-    severity: str,
-    color: Color,
+    top: int,
+    bottom: int,
+    outside: bool,
 ) -> None:
-    """Severity and identifier above the map; area and map credit below it."""
-    draw.rectangle((0, 0, _WIDTH, _TOP - 1), fill=_WHITE)
-    draw.rectangle((0, _HEIGHT - _BOTTOM, _WIDTH, _HEIGHT), fill=_WHITE)
-    draw.rectangle((0, 0, _WIDTH, 8), fill=color)
-    draw.rectangle((20, 30, 56, 66), fill=color)
-    title = (
-        f"{severity.upper()} ALERT"
-        if severity in _SEVERITY_BG and severity != "Unknown"
-        else "ALERT"
-    )
-    draw.text((70, 48), title, fill=_INK, font=ImageFont.load_default(30), anchor="lm")
+    """Severity and hazard above the map; area, times and credit below it.
+
+    All but the identifier and credit can be read with the picture 350 px wide.
+    """
+    draw.rectangle((0, 0, _WIDTH, top - 1), fill=_WHITE)
+    draw.rectangle((0, _HEIGHT - bottom, _WIDTH, _HEIGHT), fill=_WHITE)
+    _draw_title(draw, summary)
+    for row, (color, text) in enumerate(summary.hazards):
+        y = 114 + row * 40
+        left = 20
+        if color:
+            draw.rectangle((20, y - 14, 48, y + 14), fill=color)
+            left = 60
+        _write(draw, (left, y), text, 34, width=_WIDTH - 20 - left)
+    y = _HEIGHT - bottom + 28
+    for line in _lines(summary.area_text, ImageFont.load_default(34), _WIDTH - 40, 2):
+        _write(draw, (20, y), line, 34)
+        y += 40
+    y = _HEIGHT - bottom + 112
+    if outside:
+        _write(draw, (20, y), OUTSIDE_NOTE, 30)
+        y += 40
+    _write(draw, (20, y), ". ".join(summary.times) + " (Grenada time)", 28)
     draw.text(
-        (_WIDTH - 20, 48),
-        identifier[:48],
-        fill=_INK,
-        font=ImageFont.load_default(18),
-        anchor="rm",
-    )
-    area_font = ImageFont.load_default(22)
-    text = " ".join(area_desc.split())
-    if area_font.getlength(text) > _WIDTH - 40:
-        while text and area_font.getlength(f"{text}...") > _WIDTH - 40:
-            text = text[:-1]
-        text = f"{text}..."
-    draw.text(
-        (20, _HEIGHT - _BOTTOM + 30), text, fill=_INK, font=area_font, anchor="lm"
-    )
-    draw.text(
-        (_WIDTH - 20, _HEIGHT - 20),
+        (_WIDTH - 20, _HEIGHT - 16),
         MAP_CREDIT,
         fill=_INK,
-        font=ImageFont.load_default(15),
+        font=ImageFont.load_default(17),
         anchor="rm",
     )
 
 
-def _render_outline(
-    *, polygons: list[Ring], identifier: str, area_desc: str
-) -> bytes | None:
-    """The area outlines on a plain canvas: the fallback when no map can be drawn."""
-    points = [pt for ring in polygons for pt in ring if len(pt) >= 2]
-    if not points:
-        return None
-
-    width, height, pad = 1000, 1000, 60
-    # bbox via shapely (minx, miny, maxx, maxy) over all geometry points
-    min_lon, min_lat, max_lon, max_lat = MultiPoint(
-        [(p[0], p[1]) for p in points]
-    ).bounds
-    span_lon = (max_lon - min_lon) or 1e-6
-    span_lat = (max_lat - min_lat) or 1e-6
-
-    def project(pt: list[float]) -> tuple[float, float]:
-        x = pad + (pt[0] - min_lon) / span_lon * (width - 2 * pad)
-        # Flip latitude so north is up.
-        y = pad + (max_lat - pt[1]) / span_lat * (height - 2 * pad)
-        return (x, y)
-
-    img = Image.new("RGB", (width, height), (245, 245, 245))
+def _render_text(summary: _Summary) -> bytes:
+    """The warning in words alone: no map and no shading."""
+    img = Image.new("RGB", (_WIDTH, _HEIGHT), _WHITE)
     draw = ImageDraw.Draw(img)
-    for ring in polygons:
-        projected = [project(pt) for pt in ring if len(pt) >= 2]
-        if len(projected) >= 2:
-            draw.line([*projected, projected[0]], fill=(180, 30, 30), width=3)
-    draw.text((20, 20), identifier, fill=(40, 40, 40), font=_font())
-    draw.text((20, height - 30), area_desc[:120], fill=(40, 40, 40), font=_font())
+    _draw_title(draw, summary)
+    y = 160
+    for color, text in summary.hazards:
+        left = 20
+        if color:
+            draw.rectangle((20, y - 16, 52, y + 16), fill=color)
+            left = 66
+        _write(draw, (left, y), text, 42, width=_WIDTH - 20 - left)
+        y += 56
+    y += 30
+    for line in _lines(summary.area_text, ImageFont.load_default(42), _WIDTH - 40, 8):
+        _write(draw, (20, y), line, 42)
+        y += 54
+    y += 30
+    for line in summary.times:
+        _write(draw, (20, y), f"{line} (Grenada time)", 34)
+        y += 46
+    _write(draw, (20, _HEIGHT - 60), "See the full warning for the area.", 34)
     return _to_png(img)
 
 

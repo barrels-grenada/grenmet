@@ -149,11 +149,22 @@ async def publish_wis2box(
     ``{"key": ..., "bytes": n, "kind": ...}``. The document must itself state the same
     identifier, status, scope and msgType, else ``PublishError`` (``XmlMismatch``) and
     nothing is written.
+
+    Order: (1) status, scope and message type guards (skip); (2) no prefix: skip
+    "not configured"; (3) no sink: skip "not configured"; (4) document check; (5) build
+    the key; (6) write. A switched-off hand-off therefore never raises.
     """
     if status != CapStatus.ACTUAL or scope != CapScope.PUBLIC:
         return _skipped("only Actual, Public messages go to wis2box")
     if msg_type not in _SENDABLE:
         return _skipped("only Alert, Update and Cancel go to wis2box")
+    prefix = (config or wis2box_cap_config).WIS2BOX_CAP_TOPIC_HIERARCHY
+    if not prefix:
+        return _skipped("not configured")
+    # Built only now, so an unset prefix never makes a storage client.
+    sink = sink or default_sink(storage or wis2box_incoming_config)
+    if sink is None:
+        return _skipped("not configured")
     mismatch = _document_mismatch(
         xml, identifier=identifier, msg_type=msg_type, status=status, scope=scope
     )
@@ -162,13 +173,6 @@ async def publish_wis2box(
         raise PublishError(
             {"error": "XmlMismatch", "identifier": identifier, "field": mismatch}
         )
-    prefix = (config or wis2box_cap_config).WIS2BOX_CAP_TOPIC_HIERARCHY
-    if not prefix:
-        return _skipped("not configured")
-    # Built only now, so an unset prefix never makes a storage client.
-    sink = sink or default_sink(storage or wis2box_incoming_config)
-    if sink is None:
-        return _skipped("not configured")
     try:
         key = build_key(
             prefix=prefix, msg_type=msg_type, sent=sent, identifier=identifier

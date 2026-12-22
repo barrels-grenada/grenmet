@@ -349,3 +349,17 @@ async def test_unparsable_or_dtd_document_is_not_written(
     assert raised.value.details["field"] == "document"
     assert "this is not xml" not in str(raised.value.details)
     assert _files(tmp_path) == []
+
+
+async def test_switched_off_hand_off_skips_even_for_a_mismatching_document(
+    tmp_path: Path,
+) -> None:
+    document = _xml(status=CapStatus.TEST)
+    no_prefix = await _send(tmp_path, prefix=None, xml=document)
+    no_sink = await _send(
+        tmp_path, xml=document, storage=Wis2boxIncomingConfig(_env_file=None)
+    )
+    for result in (no_prefix, no_sink):
+        assert result["skipped"] is True
+        assert result["reason"] == "not configured"
+    assert _files(tmp_path) == []

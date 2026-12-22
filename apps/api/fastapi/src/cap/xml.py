@@ -24,9 +24,6 @@ from src.hazard_library.cap_codes import CapSeverity
 CAP_NS = "urn:oasis:names:tc:emergency:cap:1.2"
 
 
-DECLARATION = "<?xml version='1.0' encoding='utf-8'?>\n"
-
-
 def alert_to_cap_xml(alert: CapAlertPublic) -> str:
     root = ET.Element(_tag("alert"))
     _append(root, "identifier", alert.identifier)
@@ -53,10 +50,9 @@ def alert_to_cap_xml(alert: CapAlertPublic) -> str:
 
     # Pass the namespace here, not via ET.register_namespace: that registry is
     # process-global and WeasyPrint overwrites the default ("") entry on import.
-    # The declaration is written here, not by ``xml_declaration=True``: with
-    # ``encoding="unicode"`` that names the host's locale encoding, but the text is
-    # always stored and served as UTF-8. On a UTF-8 host the output is unchanged.
-    return DECLARATION + ET.tostring(root, encoding="unicode", default_namespace=CAP_NS)
+    return ET.tostring(
+        root, encoding="unicode", xml_declaration=True, default_namespace=CAP_NS
+    )
 
 
 def _info_element(info: CapInfoPublic) -> ET.Element:

@@ -141,7 +141,7 @@ not by the one-message MQTT format. No MQTT client and no new dependency are nee
   `src/storage/wis2box_incoming.py`. A failure never holds up a publish or a cancel.
 - It is queued only while `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target
   are both set, and only for Actual, Public Alert, Update and Cancel messages. The
-  job takes status, scope and message type from the database row, skips an alert whose sender is not the configured CAP sender, and refuses a
+  job takes status, scope and message type from the database row, fails (permanently, reported as a failed hand-off) an alert whose sender differs from the configured CAP sender, so changing the sender stops the hand-off of updates and cancellations of warnings already out until they are handled by hand, and refuses a
   document that does not itself state the same identifier, status, scope, message type
   and sent time.
 - An unsafe key or a mismatching document is a permanent failure: it is not retried.

@@ -274,8 +274,8 @@ async def publish_wis2box_job(
 
     Status, scope, message type, identifier and sent come from the database row and
     the snapshot is the one the job names (the latest of the alert when it names none);
-    nothing comes from the job payload. An imported alert, one whose sender is not the
-    configured CAP sender, and an unpublished one are skipped.
+    nothing comes from the job payload. An imported alert, and an unpublished one are
+    skipped. A sender that is not the configured CAP sender is a permanent failure.
     """
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
@@ -283,11 +283,19 @@ async def publish_wis2box_job(
         return _skipped("imported alerts are not handed to wis2box")
     # A Cancel or Update of another sender's alert has no import marker of its own,
     # and a staff draft can carry any sender: only this service's own warnings go.
+    # A mismatch is reported as a failed hand-off, never skipped quietly: a Cancel
+    # that did not leave must be seen.
     settings = await session.scalar(
         select(CapSettings).order_by(CapSettings.created_at).limit(1)
     )
     if alert.sender != (settings.sender if settings else CapSettings().sender):
-        return _skipped("only the service's own warnings are handed to wis2box")
+        raise PublishError(
+            {
+                "error": "SenderMismatch",
+                "identifier": alert.identifier,
+                "permanent": True,
+            }
+        )
     if alert.lifecycle_state in _UNPUBLISHED:
         return _skipped("alert is not published")
     snapshot = (

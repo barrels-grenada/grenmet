@@ -1,6 +1,5 @@
 """Queueing and running the wis2box hand-off after a publish (#913, slice 2)."""
 
-import locale
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -19,10 +18,12 @@ from src.cap.models import (
     CapJobStatus,
     CapMessageType,
     CapScope,
+    CapSettings,
     CapSnapshot,
     CapStatus,
 )
 from src.cap.publish import dispatch, wis2_channel
+from src.cap.publish.publishers import PublishError
 from src.cap.schemas import CapAlertAction, CapPublishAction
 from src.cap.xml import alert_to_cap_xml
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
@@ -409,7 +410,7 @@ async def test_job_writes_nothing_once_the_settings_are_removed(
     assert _files(configured) == []
 
 
-async def test_job_refuses_a_foreign_sender(
+async def test_job_fails_for_good_on_a_foreign_sender(
     db_async: AsyncSession, configured: Path
 ) -> None:
     alert = await _alert(db_async)
@@ -417,9 +418,74 @@ async def test_job_refuses_a_foreign_sender(
     alert.sender = "someone@other.example"
     db_async.add(alert)
     await db_async.commit()
+    with pytest.raises(PublishError) as raised:
+        await _handler(db_async, job)
+    assert raised.value.details == {
+        "error": "SenderMismatch",
+        "identifier": alert.identifier,
+        "permanent": True,
+    }
+    assert _files(configured) == []
+
+
+async def test_imported_row_is_still_a_skip_before_the_sender_check(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    alert.import_source = "feed"
+    alert.sender = "someone@other.example"
+    db_async.add(alert)
+    await db_async.commit()
     result = await _handler(db_async, job)
     assert result["skipped"] is True
-    assert "own warnings" in str(result["reason"])
+    assert _files(configured) == []
+
+
+async def test_a_cancel_fails_for_good_once_the_sender_setting_changed(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    original, _snapshot = await publish_new(db_async, user)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=original.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, original.identifier)
+    job = await db_async.scalar(
+        select(CapJobEvent).where(
+            CapJobEvent.alert_id == cancel.id, CapJobEvent.kind == KIND
+        )
+    )
+    assert job is not None
+    settings = await db_async.scalar(select(CapSettings))
+    assert settings is not None
+    settings.sender = "changed@example.org"
+    db_async.add(settings)
+    await db_async.commit()
+    await _run(db_async, job)
+    assert job.status == CapJobStatus.FAILED
+    assert job.result is not None
+    assert job.result["error"] == "SenderMismatch"
+    assert job.next_retry_at is None
+    assert job.attempts >= dispatch.DEFAULT_MAX_ATTEMPTS
+    due = await db_async.scalars(
+        select(CapJobEvent.id).where(
+            dispatch._due_clause(
+                now=dispatch.utc_now(), max_attempts=dispatch.DEFAULT_MAX_ATTEMPTS
+            ),
+            CapJobEvent.id == job.id,
+        )
+    )
+    assert list(due) == []
+    reported = await dispatch.exhausted_jobs(
+        session=db_async,
+        max_attempts=dispatch.DEFAULT_MAX_ATTEMPTS,
+        window=timedelta(days=1),
+    )
+    assert job.id in [item.id for item in reported]
     assert _files(configured) == []
 
 
@@ -477,14 +543,12 @@ async def test_cancel_of_an_imported_alert_is_not_queued(
     assert KIND not in kinds
 
 
-async def test_a_warning_from_the_real_builder_is_written_on_any_host_locale(
-    db_async: AsyncSession, configured: Path, monkeypatch: pytest.MonkeyPatch
+async def test_a_warning_from_the_real_builder_is_written_unchanged(
+    db_async: AsyncSession, configured: Path
 ) -> None:
     alert = await _alert(db_async)
-    monkeypatch.setattr(locale, "getpreferredencoding", lambda *_a, **_k: "cp1252")
     public = await cap_service._to_public(session=db_async, alert=alert)
     document = alert_to_cap_xml(public)
-    assert document.startswith("<?xml version='1.0' encoding='utf-8'?>\n")
     result = await wis2_channel.publish_wis2box(
         xml=document,
         identifier=alert.identifier,

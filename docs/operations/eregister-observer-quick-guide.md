@@ -16,11 +16,12 @@ One page for the observer on duty. **What you do today goes on unchanged:** the 
 the Excel sheet and the email through EDIS. For the run you also record every hour of station
 78958 here, in the new eRegister in GMS Admin. That is the only addition.
 
-**Do not stop after the last hour.** Keep all of it going, every hour. Your GMS lead tells you
-when the Excel sheet may stop, and which is the first hour that the new eRegister sends itself.
-From that hour on, no SYNOP goes through EDIS any more; METAR, SPECI and TAF still do. Keep the
-paper register until your GMS lead says to stop: it stays the record and the fallback. This
-guide names no person and no contact: your GMS lead gives you those.
+**Do not stop after the last hour.** Keep all of it going, every hour, also when the new eRegister
+starts to send. **The SYNOP email through EDIS goes on until your GMS lead tells you to stop it**:
+never stop it by the clock. From the hour that your GMS lead names, do not send it any more, unless
+they ask you to. Only after that may the Excel sheet stop, and the paper register last of all, each
+when your GMS lead says so. METAR, SPECI and TAF stay on EDIS. This guide names no person and no
+contact: your GMS lead gives you those.
 
 ## Before your first hour
 
@@ -73,6 +74,9 @@ guide names no person and no contact: your GMS lead gives you those.
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
   carries a correction label.
+- Once your GMS lead says that sending is on, and as long as the EDIS email still goes, a correction
+  has to go by both ways: correct the hour here and have the same values sent by EDIS email, marked
+  as a correction. For an hour from before sending was on, ask your GMS lead first.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, the original stays listed.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
@@ -88,11 +92,16 @@ guide names no person and no contact: your GMS lead gives you those.
 - **"Draft could not be saved" or "could not be approved":** try once more. If it
   fails again, tell your GMS lead. The hour is safe in the paper register, which is always
   the record.
-- **The page or the whole app is down:** keep observing, with the paper register, the Excel
-  sheet and the EDIS email as always. Do not wait for the app. Note each missed hour with its UTC time and the reason.
-- **When it is back:** key the missed hours in order from the paper register, with
-  the right observation hour, then Save and approve each. Tell your GMS lead which
+- **The page or the whole app is down, and the EDIS email still goes:** keep observing, with the
+  paper register, the Excel sheet and the EDIS email as always. Do not wait for the app. Note each
+  missed hour with its UTC time and the reason.
+- **When it is back, as long as sending is off:** key the missed hours in order from the paper
+  register, with the right observation hour, then Save and approve each. Tell your GMS lead which
   hours were entered late so the daily check can explain them.
+- **The page or the whole app is down after your GMS lead has stopped the EDIS email:** write the
+  hour in the paper register and **call your GMS lead at once**. They decide how the hour goes out.
+  Do not send an email on your own, and do not enter or approve a missed hour, also when the app is
+  back, until they say so: WMO could get it twice.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
   earlier hour, and never press a send button for one. Approving it would send a second
   report.
@@ -104,5 +113,6 @@ guide names no person and no contact: your GMS lead gives you those.
 
 - Every hour of the UTC day has an approved entry (nothing left as a draft). The UTC day
   ends with the 19:00 hour in Grenada.
-- The Excel sheet is filled in up to the 19:00 hour too: the daily comparison sets it against
-  eRegister, and the paper register settles any difference.
+- The Excel sheet is complete up to the 19:00 hour too, that evening or as soon as you fill it in
+  from paper: a day is compared with eRegister when its sheet is complete. The paper register
+  settles any difference.

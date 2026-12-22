@@ -10,6 +10,7 @@ import {
   GraduationCap,
   House,
   Landmark,
+  Megaphone,
   ReceiptText,
   Settings,
   Timer,
@@ -139,6 +140,13 @@ export function hrNavigation({
           url: `${base}/forms`,
           icon: <ClipboardList />,
           tab: true,
+        },
+        {
+          id: "notices",
+          title: "Send a notice",
+          url: `${base}/notices`,
+          icon: <Megaphone />,
+          requires: "notifications.notice.send",
         },
         {
           id: "training",

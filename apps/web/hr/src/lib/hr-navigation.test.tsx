@@ -23,3 +23,11 @@ describe("hrNavigation leave approvals", () => {
     expect(ids(null)).not.toContain("leave-approvals");
   });
 });
+
+describe("hrNavigation notices", () => {
+  it("shows the link only to a person who holds the send key", () => {
+    expect(ids(new Set(["notifications.notice.send"]))).toContain("notices");
+    expect(ids(new Set(["notifications.manage"]))).not.toContain("notices");
+    expect(ids(null)).not.toContain("notices");
+  });
+});

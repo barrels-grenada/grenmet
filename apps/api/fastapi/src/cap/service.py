@@ -933,7 +933,11 @@ async def _require_current_product(*, session: AsyncSession, alert: CapAlert) ->
             for item in info.parameters or []
         ):
             raise CapValidationFailedError(
-                ["Open Edit draft, choose Outlook, Watch or Warning, and save."]
+                [
+                    "This draft still has the retired product Advisory. Open Edit "
+                    "draft, choose Outlook, Watch or Warning, and save, or ask a "
+                    "colleague who can edit."
+                ]
             )
 
 

@@ -107,6 +107,21 @@ describe("Cancel messages on the board", () => {
   });
 });
 
+describe("an older API that ignores exclude_cancel", () => {
+  it("never lets a full page of Cancel messages read as none in force", () => {
+    const data = [cancelOf("a", "id-a"), cancelOf("b", "id-b")];
+    const sections = boardSections([[[]], [[]], [[]], [data], [[], []]], NOW, {
+      count: 2,
+      data,
+      size: 2,
+    });
+    expect(sections[3]?.alerts).toEqual([]);
+    expect(sections[3]?.empty).toBe(
+      "Not every published alert could be loaded."
+    );
+  });
+});
+
 describe("unpublished warnings past their end time", () => {
   const past = deskAlert({
     id: "id-past",

@@ -48,6 +48,7 @@ function AlertCard({
   mark?: CardMark;
 }) {
   if (mark?.loneCancel) return <LoneCancelCard alert={alert} />;
+  if (mark?.awaitingReview) return <PendingCancelCard alert={alert} />;
   const info = alert.info?.[0];
   const severity = cardSeverity(alert);
   return (
@@ -106,6 +107,24 @@ function LoneCancelCard({ alert }: { alert: CapAlertPublic }) {
         Cancel message without its warning
       </Link>
       <p className="text-body-sm">No ended warning on this board matches it.</p>
+      <p className="text-caption text-muted-foreground break-all">
+        Sent {grenadaTime(alert.sent)} · {alert.identifier}
+      </p>
+      <AlertBadges alert={alert} />
+    </li>
+  );
+}
+
+/** A Cancel message gets its own card while it waits for a review. */
+function PendingCancelCard({ alert }: { alert: CapAlertPublic }) {
+  return (
+    <li className="bg-card space-y-2 rounded-lg border p-3 shadow-xs">
+      <Link
+        className="text-info block font-medium hover:underline"
+        href={`/desk/alerts/${alert.id}` as Route}
+      >
+        Cancel message awaiting review
+      </Link>
       <p className="text-caption text-muted-foreground break-all">
         Sent {grenadaTime(alert.sent)} · {alert.identifier}
       </p>

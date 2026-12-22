@@ -110,6 +110,7 @@ function unpublished(alerts: readonly CapAlertPublic[], now: number) {
 /**
  * The Ended stage. A Cancel message is shown on the warning it cancels; one
  * that matches no ended warning is listed here by itself, so it is not lost.
+ * One that waits for its review also has its own card, outside the cap.
  */
 function ended(
   lists: readonly (readonly CapAlertPublic[])[],
@@ -131,6 +132,10 @@ function ended(
       };
     }
   }
+  for (const message of cancels.filter((item) => item.review_pending)) {
+    if (matched.has(message.id)) marks[message.id] = { awaitingReview: true };
+    if (!alerts.includes(message)) alerts.push(message);
+  }
   return { alerts, marks };
 }
 
@@ -138,19 +143,23 @@ function ended(
 export interface InForce {
   readonly count: number;
   readonly data: readonly CapAlertPublic[];
+  /** The page size that was answered with. */
+  readonly size: number;
 }
 
 /** The In effect stage. It says so when not every warning in force was loaded. */
 function inEffect(loaded: InForce, empty: string) {
   const alerts = loaded.data.filter((alert) => alert.msg_type !== "Cancel");
-  const complete = loaded.count <= loaded.data.length;
+  const cut = loaded.count > loaded.data.length;
+  // A full page may hide more, also from an API that ignores exclude_cancel.
+  const full = loaded.data.length >= loaded.size;
   return {
     alerts,
-    empty: complete ? empty : "Not every published alert could be loaded.",
+    empty: cut || full ? "Not every published alert could be loaded." : empty,
     marks: {},
-    note: complete
-      ? undefined
-      : `Showing ${alerts.length} of ${loaded.count} published alerts in force.`,
+    note: cut
+      ? `Showing ${alerts.length} of ${loaded.count} published alerts in force.`
+      : undefined,
   };
 }
 
@@ -179,7 +188,10 @@ export function boardSections(
     if (stage.reads.length > 1) {
       shown = ended(reads, cancels);
     } else if (stage.reads[0] === "PUBLISHED") {
-      shown = inEffect(inForce ?? { count: 0, data: first }, stage.empty);
+      shown = inEffect(
+        inForce ?? { count: 0, data: first, size: Number.POSITIVE_INFINITY },
+        stage.empty
+      );
     } else {
       shown = unpublished(first, now);
     }

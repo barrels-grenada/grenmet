@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
+import { boardSections } from "@/lib/desk/board";
 import type { BoardSection } from "@/lib/desk/board-filter";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { AlertBoardFilter } from "./alert-board-filter";
@@ -54,6 +55,33 @@ const SHOW_ALL = /Show every stage/u;
 const SEARCH = /Search headline or identifier/u;
 
 describe("AlertBoardFilter", () => {
+  it("shows a Cancel message that waits for review under Review pending", () => {
+    const warning = deskAlert({
+      id: "cccccccc-2222-4333-8444-555555555555",
+      identifier: "gms-surf-003",
+      lifecycle_state: "CANCELLED",
+    });
+    const cancel = deskAlert({
+      id: "dddddddd-2222-4333-8444-555555555555",
+      identifier: "gms-surf-004",
+      info: [],
+      lifecycle_state: "PUBLISHED",
+      msg_type: "Cancel",
+      references: [{ identifier: "gms-surf-003" }] as never,
+      review_pending: true,
+      self_approved: true,
+    });
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[cancel]], [[], [warning]]],
+      Date.parse("2026-12-22T12:00:00Z")
+    );
+    render(<AlertBoardFilter reviewPendingTotal={1} sections={sections} />);
+    fireEvent.click(screen.getByRole("button", { name: "Review pending (1)" }));
+    expect(
+      screen.getByRole("link", { name: "Cancel message awaiting review" })
+    ).toHaveAttribute("href", `/desk/alerts/${cancel.id}`);
+  });
+
   it("shows every stage, empty ones too, under All", () => {
     render(<AlertBoardFilter sections={board()} />);
     expect(

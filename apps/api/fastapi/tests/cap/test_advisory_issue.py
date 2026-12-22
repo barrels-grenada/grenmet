@@ -29,7 +29,10 @@ from .test_cap_state_machine import (
     _publish_approved,
 )
 
-SENTENCE = "Open Edit draft, choose Outlook, Watch or Warning, and save."
+SENTENCE = (
+    "This draft still has the retired product Advisory. Open Edit draft, choose "
+    "Outlook, Watch or Warning, and save, or ask a colleague who can edit."
+)
 
 
 async def _make_advisory(db: AsyncSession, alert: CapAlertPublic) -> None:

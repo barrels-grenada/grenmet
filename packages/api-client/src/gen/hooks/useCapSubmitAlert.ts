@@ -14,6 +14,7 @@ import { capSubmitAlert } from "../clients/capSubmitAlert.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CapAlertAction } from "../models/CapAlertAction.js";
 import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CapSubmitAlertOptions = {
   body: CapAlertAction;
@@ -38,7 +39,9 @@ export function capSubmitAlertMutationOptions<TContext = unknown>(
   const mutationKey = capSubmitAlertMutationKey();
   return mutationOptions<
     CapAlertPublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapSubmitAlertOptions,
     TContext
   >({
@@ -63,7 +66,9 @@ export function useCapSubmitAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
       CapAlertPublic,
-      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
+      ResponseErrorConfig<
+        ApiError | ApiError | ApiError | ValidationErrorResponse
+      >,
       CapSubmitAlertOptions,
       TContext
     > & { client?: QueryClient };
@@ -90,14 +95,18 @@ export function useCapSubmitAlert<TContext>(
     config
   ) as UseMutationOptions<
     CapAlertPublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapSubmitAlertOptions,
     TContext
   >;
 
   return useMutation<
     CapAlertPublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapSubmitAlertOptions,
     TContext
   >(
@@ -109,7 +118,9 @@ export function useCapSubmitAlert<TContext>(
     queryClient
   ) as UseMutationResult<
     CapAlertPublic,
-    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     CapSubmitAlertOptions,
     TContext
   >;

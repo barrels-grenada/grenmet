@@ -2,6 +2,8 @@ import type { CapAlertPublic, CapLifecycleState } from "@barrelsgd/api-client";
 
 /** What a card says about its warning beyond the stage it sits in. */
 export interface CardMark {
+  /** A Cancel message no colleague has reviewed yet. */
+  awaitingReview?: boolean;
   /** The Cancel message that withdrew it, and when it went out. */
   cancelled?: { at: string; messageId: string };
   /** Not published, and its end time has passed. */

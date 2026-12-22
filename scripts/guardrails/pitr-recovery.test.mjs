@@ -59,7 +59,13 @@ case "$*" in
     if grep -q "^backup-push " "$STUB_LOG"; then printf '%s' "\${STUB_BACKUPS_AFTER:-}"; exit 0; fi
     printf '%s' "\${STUB_BACKUPS:-}"; exit "\${STUB_BACKUPS_EXIT:-0}" ;;
   # Keeps what the health check would read while the backup runs.
-  "backup-push $PGDATA --verify") cp base-result during-push; exit "\${STUB_BASE_EXIT:-0}" ;;
+  "backup-push $PGDATA --verify")
+    cp base-result during-push
+    # A wait for the archive has no end by default, and no signal but KILL ends it.
+    [ "\${WALG_STOP_BACKUP_TIMEOUT:-}" = 5m ] || exit 65
+    [ -z "\${STUB_BASE_STUCK:-}" ] || { trap "" TERM; sleep 8; }
+    printf '%s\n' "\${STUB_BASE_SAYS-INFO: 2026/12/22 Wrote backup with name $STUB_NEW}"
+    exit "\${STUB_BASE_EXIT:-0}" ;;
   "st cat basebackups_005/$STUB_NEW/files_metadata.json") printf '%s' "\${STUB_FILES:-}"; exit 0 ;;
   "delete before "*) exit "\${STUB_DELETE_EXIT:-0}" ;;
 esac
@@ -69,6 +75,7 @@ exit 64
 [ "\${STUB_PSQL_EXIT:-0}" = 0 ] || exit "$STUB_PSQL_EXIT"
 case "$*" in
   *archive_mode*) echo "$STUB_ARCHIVE_MODE" ;;
+  *data_checksums*) echo "\${STUB_CHECKSUMS:-on}" ;;
   *pg_stat_archiver*) echo "$STUB_ARCHIVER" ;;
   *pg_ls_waldir*) echo "$STUB_PG_WAL_MB" ;;
   *data_directory*) echo "$PGDATA" ;;
@@ -148,6 +155,7 @@ function sandbox(t) {
     scripts,
     record: join(root, "record"),
     baseResult: join(root, "base-result"),
+    baseList: join(root, "base-results"),
     run,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
   };
@@ -395,11 +403,14 @@ for (const [label, overrides] of Object.entries(REFUSED)) {
 const hoursAgo = (hours) =>
   new Date(Date.now() - hours * HOUR_MS).toISOString();
 
+/** The name of the base backup that was made `hours` ago. */
+const baseName = (hours) => `base_${String(hours).padStart(24, "0")}`;
+
 /** `wal-g backup-list --json`: one line, oldest backup first. */
 const backups = (...ages) =>
   JSON.stringify(
     ages.map((hours) => ({
-      backup_name: `base_${hours}`,
+      backup_name: baseName(hours),
       time: hoursAgo(hours),
       wal_file_name: SEGMENT,
     }))
@@ -411,13 +422,23 @@ const ownResult = (listing) => {
   return last ? `done ${last.time} ${last.backup_name}\n` : null;
 };
 
+/** This server's own list: every base backup in the listing, made and checked. */
+const ownList = (listing, states = ["made", "good"]) =>
+  (listing ? JSON.parse(listing) : [])
+    .flatMap(({ backup_name: name, time }) =>
+      states.map((state) => `${time} ${name} ${state}\n`)
+    )
+    .join("");
+
 function health(
   t,
   overrides = {},
   record = null,
-  result = ownResult(overrides.STUB_BACKUPS ?? backups(900, 24))
+  result = ownResult(overrides.STUB_BACKUPS ?? backups(900, 24)),
+  list = ownList(overrides.STUB_BACKUPS ?? backups(900, 24))
 ) {
   const box = sandbox(t);
+  if (list !== null) writeFileSync(box.baseList, list);
   if (record !== null) writeFileSync(box.record, record);
   if (result !== null) writeFileSync(box.baseResult, result);
   return box.run(join(box.scripts, "pitr-health.sh"), [], {
@@ -495,15 +516,26 @@ const BASE_RESULTS = {
     `failed ${hoursAgo(1)} push\n`,
     "the last base backup failed",
   ],
-  "another server or person made the newest base backup": [
-    `done ${hoursAgo(24)} base_900\n`,
+  "the newest base backup is not the last one made here": [
+    `done ${hoursAgo(24)} ${baseName(900)}\n`,
     "not the last one this server made",
   ],
   "the bucket shows an old base backup as new": [
-    `done ${hoursAgo(194)} base_24\n`,
+    `done ${hoursAgo(194)} ${baseName(24)}\n`,
     "this server made its last base backup 194h ago",
   ],
-  "the result has no readable time": ["done soon base_24\n", "h ago (limit"],
+  "the result has no readable time": [
+    `done soon ${baseName(24)}\n`,
+    "h ago (limit",
+  ],
+  "a finished base backup is dated ahead": [
+    `done ${hoursAgo(-1)} ${baseName(24)}\n`,
+    "dated in the future",
+  ],
+  "a running base backup is dated ahead": [
+    `started ${hoursAgo(-1)} now\n`,
+    "dated in the future",
+  ],
   "no base backup was ever recorded": [null, "no record of a base backup"],
   "the result is empty": ["", "no record of a base backup"],
   "the result is something else": ["hunter2\n", "no record of a base backup"],
@@ -521,10 +553,47 @@ for (const [label, [result, expected]] of Object.entries(BASE_RESULTS)) {
   });
 }
 
+// Names that somebody else could put into the bucket.
+const FOREIGN = [
+  baseName(12),
+  "--help",
+  "2099-01-01T00:00:00Z",
+  "hunter2 b c",
+  "a{b",
+];
+const withForeign = (listing, name, hours) =>
+  JSON.stringify([
+    ...JSON.parse(listing),
+    { backup_name: name, time: hoursAgo(hours), wal_file_name: SEGMENT },
+  ]);
+
+test("health: reports a base backup that this server did not make", (t) => {
+  const listing = backups(900, 24);
+  // The last one starts with the name of one of this server's own.
+  for (const name of [...FOREIGN, `${baseName(24)} x`]) {
+    for (const hours of [2000, 12]) {
+      const { status, stdout } = health(
+        t,
+        { STUB_BACKUPS: withForeign(listing, name, hours) },
+        null,
+        ownResult(listing),
+        ownList(listing)
+      );
+      assert.notEqual(status, 0, name);
+      const said = stdout.split("\n").filter((l) => UNHEALTHY.test(l));
+      assert.deepEqual(said, [
+        "PITR UNHEALTHY: the bucket lists 1 base backups that this server did not make",
+      ]);
+    }
+  }
+  const lost = health(t, {}, null, undefined, null);
+  assert.ok(lost.stdout.includes("lists 2 base backups that"), lost.stdout);
+});
+
 // pitr-base-backup.sh: what it asks WAL-G to do, and the result it leaves for the health check.
 
 const DAY = 24;
-const NEW = "base_new";
+const NEW = `base_${"F".repeat(24)}`;
 /** The same listing after one more backup: the old ones keep their times. */
 const withNew = (listing) =>
   JSON.stringify([
@@ -533,12 +602,27 @@ const withNew = (listing) =>
   ]);
 const GOOD_FILES = '{"Files":{"/base/1/2":{"IsSkipped":false}}}';
 
+const PUSH_LIMIT = "timeout -k 30 1080 wal-g backup-push";
+
 function baseBackup(
   t,
-  { args = ["--confirm"], ages = [48, 24], ...overrides } = {}
+  {
+    args = ["--confirm"],
+    ages = [48, 24],
+    listing = backups(...ages),
+    list = ownList(listing),
+    limit,
+    ...overrides
+  } = {}
 ) {
   const box = sandbox(t);
-  const listing = backups(...ages);
+  if (list !== null) writeFileSync(box.baseList, list);
+  if (limit) {
+    const path = join(box.scripts, "pitr-base-backup.sh");
+    const text = readFileSync(path, "utf8");
+    assert.ok(text.includes(PUSH_LIMIT));
+    writeFileSync(path, text.replace(PUSH_LIMIT, limit));
+  }
   const { status, stdout, stderr } = box.run(
     join(box.scripts, "pitr-base-backup.sh"),
     args,
@@ -563,11 +647,15 @@ function baseBackup(
     deletes: calls.filter((call) => call.startsWith("delete ")),
     during: left("during-push"),
     result: left("base-result"),
+    added: (left("base-results") ?? "").slice((list ?? "").length),
   };
 }
 
 const RESULT_STARTED = /^started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ now\n$/u;
-const RESULT_DONE = /^done \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ base_new\n$/u;
+const RESULT_DONE = /^done \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ base_F{24}\n$/u;
+const LIST_MADE = /^20\S+Z base_F{24} made\n$/u;
+const LIST_MADE_OR_NOTHING = /^(?:20\S+Z base_F{24} made\n)?$/u;
+const LIST_GOOD = /^20\S+Z base_F{24} made\n20\S+Z base_F{24} good\n$/u;
 
 test("base backup: takes one, and records its start and its name", (t) => {
   const run = baseBackup(t);
@@ -576,8 +664,9 @@ test("base backup: takes one, and records its start and its name", (t) => {
   // Without this a backup that is cut off would leave the result of the one before.
   assert.match(run.during, RESULT_STARTED);
   assert.match(run.result, RESULT_DONE);
+  assert.match(run.added, LIST_GOOD);
   assert.deepEqual(run.deletes, []);
-  const first = baseBackup(t, { ages: [] });
+  const first = baseBackup(t, { ages: [], list: null });
   assert.equal(first.status, 0, first.said);
   assert.match(first.result, RESULT_DONE);
 });
@@ -596,13 +685,74 @@ test("base backup: keeps the newest one from before the window, and all later on
     assert.equal(run.status, 0, run.said);
     assert.deepEqual(
       run.deletes,
-      keep ? [`delete before base_${keep} --use-sentinel-time --confirm`] : []
+      keep
+        ? [`delete before ${baseName(keep)} --use-sentinel-time --confirm`]
+        : []
     );
   }
   const shorter = baseBackup(t, { ages: old, KEEP_DAYS: "40" });
   assert.deepEqual(shorter.deletes, [
-    `delete before base_${43 * DAY} --use-sentinel-time --confirm`,
+    `delete before ${baseName(43 * DAY)} --use-sentinel-time --confirm`,
   ]);
+});
+
+test("base backup: only a good one of this server can be the one it keeps", (t) => {
+  const ages = [50 * DAY, 43 * DAY, 36 * DAY, 7 * DAY];
+  const listing = backups(...ages);
+  const lines = ownList(listing).split("\n");
+  const without = (...unchecked) =>
+    lines
+      .filter(
+        (line) =>
+          !(
+            line.endsWith("good") &&
+            unchecked.some((age) => line.includes(baseName(age)))
+          )
+      )
+      .join("\n");
+  for (const [list, keep] of [
+    // The newest old one is damaged, or was never checked: the one before it stays.
+    [without(36 * DAY), 43 * DAY],
+    [without(36 * DAY, 43 * DAY), 50 * DAY],
+    [without(...ages), null],
+    // A good one that is no longer in the bucket.
+    [`${without()}${hoursAgo(35.5 * DAY)} ${baseName(1)} good\n`, 36 * DAY],
+  ]) {
+    const run = baseBackup(t, { listing, list });
+    assert.equal(run.status, 0, run.said);
+    assert.deepEqual(
+      run.deletes,
+      keep
+        ? [`delete before ${baseName(keep)} --use-sentinel-time --confirm`]
+        : []
+    );
+  }
+});
+
+test("base backup: removes nothing next to one that this server did not make", (t) => {
+  const own = backups(50 * DAY, 40 * DAY);
+  for (const name of [...FOREIGN, `${baseName(40 * DAY)} x`]) {
+    const listing = withForeign(own, name, 36 * DAY);
+    for (const args of [["--confirm"], []]) {
+      const run = baseBackup(t, { args, listing, list: ownList(own) });
+      assert.notEqual(run.status, 0, run.said);
+      assert.ok(run.said.includes("FAILED, step: unknown"), run.said);
+      assert.deepEqual(run.deletes, []);
+      // The new one is good all the same.
+      if (args.length > 0) assert.match(run.added, LIST_GOOD);
+    }
+  }
+});
+
+test("base backup: a push that ignores the stop signal is killed", (t) => {
+  const started = Date.now();
+  const run = baseBackup(t, {
+    limit: "timeout -k 1 1 wal-g backup-push",
+    STUB_BASE_STUCK: "1",
+  });
+  assert.ok(Date.now() - started < 7000, "it waited for the push to end");
+  assert.ok(run.result.endsWith(" push\n"), run.result);
+  assert.deepEqual(run.deletes, []);
 });
 
 test("base backup: without --confirm it changes nothing", (t) => {
@@ -612,25 +762,34 @@ test("base backup: without --confirm it changes nothing", (t) => {
     assert.ok(run.said.includes("DRY RUN"), run.said);
     assert.equal(run.pushes, 0);
     assert.equal(run.result, null);
+    assert.equal(run.added, "");
     assert.deepEqual(
       run.deletes,
       ages.length === 3
-        ? [`delete before base_${40 * DAY} --use-sentinel-time`]
+        ? [`delete before ${baseName(40 * DAY)} --use-sentinel-time`]
         : []
     );
   }
-  for (const args of [["--yes"], ["--confirm", "now"], ["--confirm="]]) {
-    const run = baseBackup(t, { args });
+  for (const wrong of [
+    { args: ["--yes"] },
+    { args: ["--confirm", "now"] },
+    { args: ["--confirm="] },
+    { KEEP_DAYS: "-1" },
+    { KEEP_DAYS: "5 weeks" },
+  ]) {
+    const run = baseBackup(t, wrong);
     assert.equal(run.status, 2, run.said);
     assert.equal(run.pushes, 0);
   }
 });
 
 const BASE_FAILURES = {
-  "archiving is off": ["archiving", { STUB_ARCHIVE_MODE: "off" }],
-  "the database does not answer": ["archiving", { STUB_PSQL_EXIT: "2" }],
+  "archiving is off": ["settings", { STUB_ARCHIVE_MODE: "off" }],
+  "pages have no checksums": ["settings", { STUB_CHECKSUMS: "off" }],
+  "the database does not answer": ["settings", { STUB_PSQL_EXIT: "2" }],
   "the bucket does not answer": ["bucket", { STUB_BACKUPS_EXIT: "1" }],
   "the push fails": ["push", { STUB_BASE_EXIT: "1" }],
+  "WAL-G does not name the new one": ["listing", { STUB_BASE_SAYS: "INFO" }],
   "the bucket shows no new one": [
     "listing",
     { STUB_BACKUPS_AFTER: backups(48, 24) },
@@ -643,13 +802,19 @@ const BASE_FAILURES = {
         '{"Files":{"/base/1/2":{"CorruptBlocks":{"CorruptBlocksCount":1}}}}',
     },
   ],
+  "a page has a damaged header": [
+    "pages",
+    {
+      STUB_BASE_SAYS: `WARNING: Invalid page header encountered: blockNo 1, path /x\nINFO: Wrote backup with name ${NEW}`,
+    },
+  ],
   "the file list cannot be read": ["pages", { STUB_FILES: "" }],
   "old ones cannot be removed": ["retention", { STUB_DELETE_EXIT: "1" }],
 };
 
 for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
   test(`base backup: leaves a failure for the health check when ${label}`, (t) => {
-    const same = overrides.STUB_BACKUPS_AFTER?.includes("base_48");
+    const same = overrides.STUB_BACKUPS_AFTER?.includes(baseName(48));
     const run = baseBackup(t, {
       ages: same ? [48, 24] : [50 * DAY, 40 * DAY],
       ...overrides,
@@ -660,6 +825,9 @@ for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
     assert.ok(run.result.startsWith("failed 20"), run.result);
     assert.ok(run.result.endsWith(` ${step}\n`), run.result);
     assert.equal(run.deletes.length, step === "retention" ? 1 : 0);
+    // Known as this server's own from the moment it exists, and good only when checked.
+    if (step === "pages") assert.match(run.added, LIST_MADE);
+    if (step === "listing") assert.match(run.added, LIST_MADE_OR_NOTHING);
     const dry = baseBackup(t, { args: [], ...overrides });
     assert.equal(dry.result, null, "a dry run left a result");
   });
@@ -667,15 +835,19 @@ for (const [label, [step, overrides]] of Object.entries(BASE_FAILURES)) {
 
 const COMMENT_LINE = /^\s*#.*$/gmu;
 const CORE_LOCK = /^flock -w (\d+) 9 /mu;
-const WALG_LIMIT = /timeout (\d+) wal-g /gu;
+const LIMITED = /timeout -k (\d+) (\d+) (?:wal-g|psql) /gu;
+const ASKED = /(?:wal-g|psql) /gu;
 
 test("base backup: ends before a waiting deploy gives up on the lock", () => {
   const script = readFileSync(
     repoFile("infra/postgres/pitr/pitr-base-backup.sh"),
     "utf8"
   ).replace(COMMENT_LINE, "");
-  const limits = [...script.matchAll(WALG_LIMIT)].map((m) => Number(m[1]));
-  assert.equal(limits.length, script.split("wal-g ").length - 1);
+  // Each limit, and what a command that ignores it gets on top.
+  const limits = [...script.matchAll(LIMITED)].map(
+    ([, grace, limit]) => Number(grace) + Number(limit)
+  );
+  assert.equal(limits.length, [...script.matchAll(ASKED)].length);
   const core = readFileSync(repoFile("scripts/production/core.sh"), "utf8");
   const [, wait] = CORE_LOCK.exec(core);
   assert.ok(limits.reduce((sum, limit) => sum + limit, 0) < Number(wait));

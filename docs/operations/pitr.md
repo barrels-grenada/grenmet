@@ -108,8 +108,8 @@ half once the image is built. It starts the real overlay with a throwaway S3 sto
 backup, writes one row before and one after a chosen time, takes a newer base backup,
 then restores to that time with a read-only key. It fails unless only the first row is
 there. The base backups come from the [weekly script](#weekly-base-backup); the drill also
-makes one fail, damages a data page and takes one by hand, and expects the health check to
-report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
+makes one fail, runs one while nothing is archived, damages data pages and takes one by hand,
+and expects the health check to report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
 refused write only when the stored copy is that same segment, and switches recovery off and
 on again to see the gap reported. After any
 change to the image, the overlay or these scripts, build the image again and run it.
@@ -270,15 +270,21 @@ Without `--confirm` it is a dry run: it asks the database and the bucket, says w
 back up and remove, and changes nothing. With `--confirm` it:
 
 1. takes a base backup, which counts as finished only once the WAL it needs is archived too
-   (PostgreSQL waits for that), and has WAL-G check every page (`--verify`);
-2. stops if the bucket does not list exactly one new base backup, or if a page is damaged;
-3. removes what no restore to the last 35 days needs. It keeps the newest base backup from
+   (PostgreSQL waits for that), and has WAL-G compare every page with its checksum (`--verify`),
+   so PostgreSQL's `data_checksums` must be on;
+2. stops if the bucket does not list the new base backup, if a page is damaged, or if the
+   bucket lists one that this server did not make;
+3. removes what no restore to the last 35 days needs. It keeps the newest good base backup from
    before those 35 days, because a restore to the first of them starts there. Extra backups on
-   one day push nothing out;
+   one day push nothing out, and a damaged or unchecked one never counts;
 4. leaves its result in `/var/lib/postgresql/pitr-base-backup`, beside the data. The
    [health check](#verify-health-check) reports every result but a finished one, so a failure
-   shows in the daily alert the same morning, and as a warning in the next deploy. A week with
-   no run at all shows after 8 days.
+   shows in the daily alert the same morning, and as a warning in the next deploy. A run that
+   never started shows after 8 days.
+
+It also keeps a list of the base backups it made in `/var/lib/postgresql/pitr-base-backups`:
+`made` once one exists, `good` once its pages are checked. Before a restore, compare: start only
+from one that is marked `good` there, if the server still has the list.
 
 **How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
 gives no number: choose the interval by the storage the WAL takes, and by how long you accept
@@ -299,14 +305,20 @@ time; the script does both.
 ### Install the timer
 
 Nothing installs it by itself, and no deploy starts it. On the server, as a user with `sudo`,
-with `<tag>` the release that runs there:
+with `<commit>` the full 40-character commit of the release that runs there (a tag can move):
 
 ```bash
 cd "$(mktemp -d)"
 ```
 
 ```bash
-for f in service timer; do curl -fsSLO "https://raw.githubusercontent.com/barrels-grenada/grenmet/<tag>/infra/postgres/systemd/grenmet-base-backup@.$f"; done
+for f in service timer; do curl -fsSLO "https://raw.githubusercontent.com/barrels-grenada/grenmet/<commit>/infra/postgres/systemd/grenmet-base-backup@.$f"; done
+```
+
+Read both files before you install them:
+
+```bash
+cat grenmet-base-backup@.service grenmet-base-backup@.timer
 ```
 
 ```bash
@@ -340,13 +352,33 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 
 | Step | What to do |
 | --- | --- |
-| `archiving` | The database runs without the recovery overlay or did not answer: see [the switch](#the-switch) |
+| `settings` | `archive_mode is not on`: the database runs without the recovery overlay, or did not answer; see [the switch](#the-switch). `data_checksums is not on`: switch it on with [`pg_checksums`](https://www.postgresql.org/docs/18/app-pgchecksums.html) while the database is stopped, in a quiet window |
 | `bucket`, `push`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
-| `pages` | A data page is damaged, or the file list could not be read. Nothing older was removed. Keep the older backups, look for `invalid page` in the database's log, and restore before the damage if it is real |
+| `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one |
+| `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. If one of us made it by hand, [add it to the list](#one-made-by-hand). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
-| No step | The lock was not free for 30 minutes, or the container was not running |
+| No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
 
 Then start the service again. The next good run clears the alert.
+
+### One made by hand
+
+Take base backups only with the script. One that somebody here made in another way counts as
+unknown until its name is on the server's list. As `made` it is never the one that is kept:
+
+```bash
+docker exec -u postgres grenmet-staging-db-1 sh -c 'echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) <name> made" >>/var/lib/postgresql/pitr-base-backups'
+```
+
+### Leftovers
+
+A base backup that was cut off leaves files that the weekly removal skips. When the bucket is
+larger than expected, look at what WAL-G would remove from before the oldest base backup, then
+run it again with `--confirm`. The local drill does not cover this command:
+
+```bash
+docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g delete garbage BACKUPS'
+```
 
 ## Verify (health check)
 
@@ -357,7 +389,8 @@ Then start the service again. The next good run clears the alert.
 - `pg_wal` or the disk is too full;
 - there is no base backup from the last 8 days;
 - the last [base backup](#weekly-base-backup) failed or was cut off, or the newest one in the
-  bucket is not the last one this server made (take base backups only with the script);
+  bucket is not the last one this server made;
+- the bucket lists a base backup that this server did not make;
 - WAL is missing between the oldest base backup and now (`wal-g wal-verify integrity`);
 - a refused push was counted as [already archived](#already-archived) and nobody has looked at it yet.
 

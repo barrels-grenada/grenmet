@@ -5,7 +5,8 @@
 #   sh /opt/grenmet/pitr/pitr-base-backup.sh             dry run: changes nothing
 #   sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm   takes the backup
 # It leaves its result in $PITR_BASE_BACKUP. pitr-health.sh reports every result but a
-# finished one, so a failure shows in the same alert as every other problem.
+# finished one, so a failure shows in the same alert as every other problem. It also lists
+# the base backups that it made in $PITR_BASE_BACKUPS, and trusts no other.
 # KEEP_DAYS: a restore can go back at least this far (default 35). It must stay longer than
 # the bucket lock (28 days), which refuses to delete anything younger.
 set -eu
@@ -20,15 +21,29 @@ case "$*" in
     exit 2
     ;;
 esac
+case "$keep_days" in
+  *[!0-9]*)
+    echo "KEEP_DAYS must be a whole number of days" >&2
+    exit 2
+    ;;
+esac
+[ "$keep_days" -gt 28 ] || echo "KEEP_DAYS=$keep_days is within the bucket lock of 28 days" >&2
 
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 record() { # record <started|failed|done> <step or backup name>
   [ "$confirm" = yes ] || return 0
-  printf '%s %s %s\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" >"$PITR_BASE_BACKUP.new"
+  printf '%s %s %s\n' "$1" "$(now)" "$2" >"$PITR_BASE_BACKUP.new"
   mv "$PITR_BASE_BACKUP.new" "$PITR_BASE_BACKUP"
 }
+refuse() {
+  echo "$1" >&2
+  exit 1
+}
 step=start
+log=
 ended() {
   status=$?
+  [ -z "$log" ] || rm -f "$log"
   [ "$status" = 0 ] && return
   echo "Base backup FAILED, step: $step" >&2
   record failed "$step"
@@ -38,74 +53,96 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 record started now
 
-step=archiving
-[ "$(psql -Atc 'show archive_mode')" = on ] || {
-  echo "archive_mode is not on, so a base backup could not be restored to a later time" >&2
-  exit 1
-}
+# Every question to the database and the bucket has a time limit, and is killed when it
+# does not listen to it. Together they stay under the 30 minutes that a deploy waits for
+# the lock.
+step=settings
+for setting in archive_mode data_checksums; do
+  # Without the first a base backup cannot be restored to a later time, and without the
+  # second WAL-G skips its check of the pages.
+  [ "$(timeout -k 5 10 psql -Atc "show $setting")" = on ] || refuse "$setting is not on"
+done
 
-# Every question to the bucket has a time limit, and together they stay under the 30
-# minutes that a deploy waits for the lock.
 step=bucket
-before=$(timeout 60 wal-g backup-list --json 2>/dev/null)
-before=$(printf '%s\n' "$before" | pitr_backups)
+listing=$(timeout -k 10 40 wal-g backup-list --json 2>/dev/null)
 
-# The newest backup from before the window stays, because a restore to the window's first
+# Only this server's own base backups may decide what is removed. Anybody who can write to
+# the bucket can put another one there, and one made by hand was not checked.
+only_ours() {
+  unknown=$(printf '%s\n' "$listing" | pitr_unknown)
+  [ "$unknown" = 0 ] || refuse "the bucket lists $unknown base backups that this server did not make: nothing is removed"
+}
+# The newest good one from before the window stays, because a restore to the window's first
 # days starts from it. WAL-G's own "retain" counts backups instead: a few extra ones on one
 # day would push out the older ones that the window still needs.
 window=$(date -u -d "$keep_days days ago" +%Y-%m-%dT%H:%M:%SZ)
-oldest_needed() { awk -v window="$window" '$1 <= window {name = $2} END {print name}'; }
+oldest_needed() {
+  {
+    sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
+    printf '%s\n' "$listing" | pitr_backups | sed 's/^/bucket /'
+  } | awk -v window="$window" '
+    $1 == "own" && $4 == "good" && $2 <= window {at[$3] = $2}
+    $1 == "bucket" {there[$3] = 1}
+    END {
+      for (name in at) if ((name in there) && at[name] > best) {best = at[name]; keep = name}
+      print keep
+    }'
+}
 
 if [ "$confirm" = no ]; then
-  size=$(psql -Atc 'select pg_size_pretty(sum(pg_database_size(oid))) from pg_database')
-  echo "DRY RUN, nothing changes. --confirm would back up $size, next to $(printf '%s\n' "$before" | grep -c . || true) base backups."
-  keep=$(printf '%s\n' "$before" | oldest_needed)
+  size=$(timeout -k 5 10 psql -Atc 'select pg_size_pretty(sum(pg_database_size(oid))) from pg_database')
+  echo "DRY RUN, nothing changes. --confirm would back up $size, next to $(printf '%s\n' "$listing" | pitr_backups | grep -c . || true) base backups."
+  step=unknown
+  only_ours
+  keep=$(oldest_needed)
   if [ -n "$keep" ]; then
     echo "It would keep $keep and everything newer, and remove:"
     step=retention
-    timeout 180 wal-g delete before "$keep" --use-sentinel-time
+    timeout -k 10 180 wal-g delete before "$keep" --use-sentinel-time
   else
-    echo "It would remove nothing: no base backup is older than $keep_days days."
+    echo "It would remove nothing: no good base backup of this server is older than $keep_days days."
   fi
   exit 0
 fi
 
 # It ends only once the WAL that the backup needs is archived too: PostgreSQL waits for
-# that itself (pg_backup_stop). WAL-G's --wait-for-archive asks the bucket instead, once a
-# minute, and walg-archive.sh already answers for the bucket.
-# --verify: WAL-G checks every page, but only notes a damaged one (looked up below).
+# that itself (pg_backup_stop). When archiving is stuck that wait has no end and WAL-G does
+# not stop for a signal, so it gets a limit of its own. --verify: WAL-G checks every page,
+# but only notes a damaged one (looked up below).
 step=push
-timeout 1200 wal-g backup-push "$PGDATA" --verify
+WALG_STOP_BACKUP_TIMEOUT="${WALG_STOP_BACKUP_TIMEOUT:-5m}"
+export WALG_STOP_BACKUP_TIMEOUT
+log=$(mktemp)
+pushed=0
+timeout -k 30 1080 wal-g backup-push "$PGDATA" --verify >"$log" 2>&1 || pushed=$?
+cat "$log"
+[ "$pushed" = 0 ] || exit "$pushed"
 
+# The name comes from WAL-G's own words, not from the bucket.
 step=listing
-after=$(timeout 60 wal-g backup-list --json 2>/dev/null)
-after=$(printf '%s\n' "$after" | pitr_backups)
-new=$(printf '%s\n' "$after" | before="$before" awk '
-  BEGIN { n = split(ENVIRON["before"], old, "\n"); for (i = 1; i <= n; i++) seen[old[i]] }
-  NF && !($0 in seen) { print $2 }')
-[ "$(printf '%s\n' "$new" | grep -c .)" = 1 ] || {
-  echo "the bucket does not list exactly one new base backup" >&2
-  exit 1
-}
+new=$(sed -n 's/.*Wrote backup with name \(base_[0-9A-F]\{24\}\).*/\1/p' "$log" | tail -n 1)
+[ -n "$new" ] || refuse "WAL-G did not say which base backup it made"
+echo "$(now) $new made" >>"$PITR_BASE_BACKUPS"
+listing=$(timeout -k 10 40 wal-g backup-list --json 2>/dev/null)
+printf '%s\n' "$listing" | pitr_backups | grep -q " $new\$" || refuse "the bucket does not list $new"
 
 step=pages
-files=$(timeout 60 wal-g st cat "basebackups_005/$new/files_metadata.json" 2>/dev/null)
+! grep -q 'Invalid page header' "$log" || refuse "$new holds a page with a damaged header: nothing older is removed"
+files=$(timeout -k 10 40 wal-g st cat "basebackups_005/$new/files_metadata.json" 2>/dev/null)
 case "$files" in
-  *'"CorruptBlocks":{'*)
-    echo "$new holds damaged pages: nothing older is removed" >&2
-    exit 1
-    ;;
+  *'"CorruptBlocks":{'*) refuse "$new holds damaged pages: nothing older is removed" ;;
   *'"Files":{'*) ;;
-  *)
-    echo "cannot read the file list of $new" >&2
-    exit 1
-    ;;
+  *) refuse "cannot read the file list of $new" ;;
 esac
+echo "$(now) $new good" >>"$PITR_BASE_BACKUPS"
+
+step=unknown
+only_ours
 
 step=retention
-keep=$(printf '%s\n' "$after" | oldest_needed)
+keep=$(oldest_needed)
 if [ -n "$keep" ]; then
-  timeout 180 wal-g delete before "$keep" --use-sentinel-time --confirm
+  timeout -k 10 180 wal-g delete before "$keep" --use-sentinel-time --confirm
 fi
 record done "$new"
 echo "Base backup $new finished"

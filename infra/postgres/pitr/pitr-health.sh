@@ -38,7 +38,12 @@ free=$((100 - used))
 
 # With a wrong key or no network WAL-G retries for minutes without a word, so both
 # questions to the bucket have a time limit.
-latest=$(timeout 40 wal-g backup-list --json 2>/dev/null | pitr_backups | tail -n 1)
+listing=$(timeout 40 wal-g backup-list --json 2>/dev/null) || listing=
+latest=$(printf '%s\n' "$listing" | pitr_backups | tail -n 1)
+# Whoever can write to the bucket can put a base backup there, and a restore could start
+# from it.
+unknown=$(printf '%s\n' "$listing" | pitr_unknown)
+[ "$unknown" = 0 ] || fail "the bucket lists $unknown base backups that this server did not make"
 newest=${latest#* }
 latest=${latest%% *}
 if [ -z "$latest" ]; then
@@ -47,14 +52,16 @@ else
   base_age=$(( ( $(date +%s) - $(date -d "$latest" +%s) ) / 3600 ))
   [ "$base_age" -le "$max_base" ] || fail "newest base backup is ${base_age}h old (limit ${max_base}h)"
   # What pitr-base-backup.sh left here says more than the bucket does: a failure shows
-  # at once, and a backup in the bucket counts only when this server made it.
+  # at once, and the newest one in the bucket must be the last one made here.
   state= at= made=
   [ ! -f "$PITR_BASE_BACKUP" ] || read -r state at made <"$PITR_BASE_BACKUP" || true
   since=$(date -d "${at:-1970-01-01}" +%s 2>/dev/null) || since=0
   since=$(( ( $(date +%s) - since ) / 60 ))
+  [ "$since" -ge 0 ] || fail "the last base backup is dated in the future"
   case "$state" in
     done)
-      [ "$made" = "$newest" ] || fail "the newest base backup in the bucket is not the last one this server made"
+      [ "$unknown" != 0 ] || [ "$made" = "$newest" ] ||
+        fail "the newest base backup in the bucket is not the last one this server made"
       [ "$base_age" -gt "$max_base" ] || [ "$since" -le $((max_base * 60)) ] ||
         fail "this server made its last base backup $((since / 60))h ago (limit ${max_base}h)"
       ;;

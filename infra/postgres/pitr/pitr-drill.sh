@@ -188,20 +188,43 @@ ok "the health check reports that record until it is deleted"
 ! base_backup -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" -e WALG_S3_MAX_RETRIES=0 "$db" || die "a base backup passed with the read-only key"
 grep -q "FAILED, step: push" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the base backup failed at another step"; }
 unhealthy "the last base backup failed"
-# Nobody but this server's own script may make the newest one.
+# WAL-G waits for the archive and ignores a stop signal meanwhile: it must still end.
+archive=/opt/grenmet/pitr/walg-archive.sh
+docker exec -u root "$db" mv "$archive" "$archive.off"
+started=$SECONDS
+! base_backup -e WALG_STOP_BACKUP_TIMEOUT=5s "$db" || die "a base backup passed while nothing is archived"
+docker exec -u root "$db" mv "$archive.off" "$archive"
+grep -q "FAILED, step: push" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the base backup without an archive failed at another step"; }
+stuck=$((SECONDS - started))
+((stuck < 60)) || die "a base backup without an archive ended only after ${stuck}s"
+# A new segment wakes the archiver, which otherwise tries again after a minute.
+sql "select pg_create_restore_point('archive-back')" >/dev/null
+sql "select pg_switch_wal()" >/dev/null
+caught_up() { [[ "$(sql "select last_archived_time > last_failed_time from pg_stat_archiver")" == t && "$(sql "select count(*) from pg_ls_archive_statusdir() where name like '%.ready'")" == 0 ]]; }
+wait_for 90 "the archive to catch up" caught_up
+# A base backup from outside the script: reported, and nothing is removed because of it.
 walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push.log" 2>&1 || { tail -5 "$work/push.log" >&2; die "backup-push by hand"; }
+foreign=$(base_names | tail -1)
 docker exec -u postgres "$db" sh -c 'echo "done $(date -u +%Y-%m-%dT%H:%M:%SZ) base_0" >"$1"' sh "$result"
-unhealthy "is not the last one this server made"
-# A damaged page: WAL-G only notes it, the script must not.
-sql "create table damaged as select generate_series(1, 5000) n; checkpoint" >/dev/null
-docker exec -u postgres "$db" sh -c 'printf "damage" | dd of="$PGDATA/$1" bs=1 seek=12000 conv=notrunc 2>/dev/null' sh "$(sql "select pg_relation_filepath('damaged')")"
-! base_backup "$db" || die "a base backup with a damaged page passed"
-grep -q "FAILED, step: pages" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the damaged page was not what failed"; }
-unhealthy "the last base backup failed"
-sql "drop table damaged; checkpoint" >/dev/null
+unhealthy "lists 1 base backups that this server did not make"
+had=$(base_names)
+! base_backup -e KEEP_DAYS=0 "$db" || die "old base backups were removed next to a foreign one"
+grep -q "FAILED, step: unknown" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the foreign base backup was not what failed"; }
+[[ "$(base_names | head -n -1)" == "$had" ]] || die "a base backup was removed next to a foreign one: $(base_names)"
+# The runbook's line for one that somebody here made by hand.
+docker exec -u postgres "$db" sh -c 'echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1 made" >>/var/lib/postgresql/pitr-base-backups' sh "$foreign"
+# A damaged page: WAL-G only notes it, the script must not. In its rows, then in its header.
+for place in 12000 8204; do
+  sql "create table damaged as select generate_series(1, 5000) n; checkpoint" >/dev/null
+  docker exec -u postgres "$db" sh -c 'printf "damage" | dd of="$PGDATA/$1" bs=1 seek="$2" conv=notrunc 2>/dev/null' sh "$(sql "select pg_relation_filepath('damaged')")" "$place"
+  ! base_backup "$db" || die "a base backup with a page damaged at $place passed"
+  grep -q "FAILED, step: pages" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the page damaged at $place was not what failed"; }
+  unhealthy "the last base backup failed"
+  sql "drop table damaged; checkpoint" >/dev/null
+done
 take_base_backup
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after a good base backup"
-ok "a refused, a foreign and a damaged base backup are reported; the next good one clears it"
+ok "a refused, a stuck (${stuck}s), a foreign and a damaged base backup are reported; the next good one clears it"
 # The runbook's lock test, with the read-only key for the two writes the lock must refuse.
 lock_test() { docker exec -e WALG_S3_MAX_RETRIES=0 "$@"; }
 listed() { lock_test "$db" sh -c "$in_env"'wal-g st ls' 2>/dev/null | grep lock-test; }

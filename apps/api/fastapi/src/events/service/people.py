@@ -11,7 +11,7 @@ from src.auth.models import User
 from src.utils.datetime import utc_now
 
 from .. import member_names, schemas
-from ..exceptions import EventsConflict, EventsNotFound
+from ..exceptions import EventsConflict, EventsInvalid, EventsNotFound
 from ..models import (
     Block,
     Connection,
@@ -25,8 +25,6 @@ from ..transitions import ConnectionStatus, GroupMemberStatus
 
 async def _unique_handle(db: AsyncSession, seed: str) -> str:
     base = member_names.handle_base(seed)
-    if member_names.is_neutral_handle(base):  # belongs to whoever has that user id
-        base = "member"
     candidate = base
     for _ in range(6):
         if (
@@ -37,7 +35,7 @@ async def _unique_handle(db: AsyncSession, seed: str) -> str:
         ):
             return candidate
         candidate = f"{base}-{secrets.token_hex(2)}"
-    return f"member-{uuid.uuid4().hex[:8]}"
+    return member_names.random_handle()
 
 
 async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
@@ -47,9 +45,7 @@ async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
     seed, name = member_names.new_names(user)
     profile = MemberProfile(
         user_id=user.id,
-        handle=await _unique_handle(db, seed)
-        if seed
-        else member_names.neutral_handle(user.id),
+        handle=await _unique_handle(db, seed) if seed else member_names.random_handle(),
         display_name=name,
         interests=[],
         intents=[],
@@ -64,10 +60,11 @@ async def _profile_by_handle(db: AsyncSession, handle: str) -> MemberProfile:
     profile = await db.scalar(
         select(MemberProfile).where(MemberProfile.handle == handle)
     )
-    if profile is None:
-        neutral = member_names.has_neutral_handle(handle)
-        if neutral is not None:
-            profile = await db.scalar(select(MemberProfile).where(neutral).limit(1))
+    owner = member_names.neutral_handle_owner(handle) if profile is None else None
+    if owner is not None:
+        shown = (await member_names.shown_members(db, [owner])).get(owner)
+        if shown is not None and shown.handle == handle:
+            profile = await db.get(MemberProfile, owner)
     if profile is None:
         raise EventsNotFound("Member not found")
     return profile
@@ -154,25 +151,49 @@ async def update_profile(
 ) -> MemberProfile:
     profile = await get_or_create_profile(db, user)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    before = (await _chips(db, [user.id]))[user.id]
     # A form sends back what it was shown; that is not a change.
-    chip = (await _chips(db, [user.id]))[user.id]
-    for field, value in (("handle", chip.handle), ("display_name", chip.display_name)):
-        if changes.get(field) == value:
+    for field in ("handle", "display_name"):
+        if changes.get(field) in {getattr(before, field), getattr(profile, field)}:
             del changes[field]
-    if "handle" in changes and changes["handle"] != profile.handle:
-        taken = await db.scalar(
-            select(MemberProfile.user_id).where(
-                MemberProfile.handle == changes["handle"]
-            )
+    if "display_name" in changes:
+        changes["display_name"] = changes["display_name"].strip()
+    after = member_names.shown_member(
+        user.id,
+        changes.get("handle", profile.handle),
+        changes.get("display_name", profile.display_name),
+        first=user.first_name,
+        last=user.last_name,
+        email=user.email,
+    ).chip
+    if after.display_name != changes.get("display_name", after.display_name):
+        raise EventsInvalid(
+            "Choose a name that starts with a capital letter and isn't part of your "
+            "email address"
         )
-        if taken is not None or member_names.is_neutral_handle(changes["handle"]):
-            raise EventsConflict("That handle is taken")
+    if "handle" in changes:
+        await _require_free_handle(db, changes["handle"], shown=after.handle)
+    elif after.handle != before.handle:
+        # A new name must not bring back a saved address that others don't see.
+        changes["handle"] = before.handle
     for key, value in changes.items():
         setattr(profile, key, value)
     profile.updated_at = utc_now()
     db.add(profile)
     await db.commit()
     return profile
+
+
+async def _require_free_handle(db: AsyncSession, handle: str, *, shown: str) -> None:
+    if member_names.is_reserved_handle(handle):
+        raise EventsInvalid("That handle is reserved. Choose another")
+    taken = await db.scalar(
+        select(MemberProfile.user_id).where(MemberProfile.handle == handle)
+    )
+    if taken is not None:
+        raise EventsConflict("That handle is taken")
+    if shown != handle:
+        raise EventsInvalid("Choose a handle that isn't part of your email address")
 
 
 async def my_profile(db: AsyncSession, profile: MemberProfile) -> schemas.MyProfile:

@@ -1,5 +1,6 @@
 """The name and page address other people see for a member (``member_names.py``)."""
 
+import re
 import uuid
 from typing import Any
 
@@ -23,7 +24,7 @@ from tests.events.support import (
 
 GROUP = f"{BASE}/groups/anse-runners"
 ID = uuid.UUID("0123456789ab4def8123456789abcdef")
-NEUTRAL = "member-0123456789ab"
+NEUTRAL = member_names.neutral_handle(ID)
 
 
 def _person(first: str, last: str, email: str) -> User:
@@ -58,27 +59,28 @@ def _nameless() -> User:
 @pytest.mark.parametrize(
     ("handle", "saved", "first", "last", "shown"),
     [
-        # A name copied from the account is shown when the account has one to show.
+        # A name copied from the account that the shared rule shows.
         ("asha", "Asha Example", "Asha", "Example", ("asha", "Asha Example")),
         ("asha-3f9a", "Asha Example", "Asha", "Example", ("asha-3f9a", "Asha Example")),
-        # The start of the email address, with or without a last name added later.
+        # A name the rule leaves out, with or without a last name.
         ("asha-e", "asha.e", "asha.e", "", (NEUTRAL, None)),
         ("asha-e-3f9a", "asha.e", "asha.e", "", (NEUTRAL, None)),
-        ("asha-e", "asha.e", "asha.e", "Example", (NEUTRAL, "Example")),
+        ("asha-e", "asha.e Example", "asha.e", "Example", (NEUTRAL, None)),
         ("asha-e", "ASHA.E", "", "", (NEUTRAL, None)),
-        # The account got a name after the profile was made.
-        ("asha-e", "asha.e", "Asha", "Example", (NEUTRAL, "Asha Example")),
-        (NEUTRAL, "Member", "Asha", "Example", (NEUTRAL, "Asha Example")),
-        # The email address changed; the account still holds the start of the old one.
+        # The account changed after the profile was made: its name, its last name only,
+        # its email address, or both.
+        ("asha-e", "asha.e", "Asha", "Example", (NEUTRAL, None)),
+        ("asha-e", "asha.e Example", "Asha", "Example", (NEUTRAL, None)),
+        ("asha-e", "asha.e Example", "asha.e", "Sample", (NEUTRAL, None)),
         ("old-name", "old.name", "old.name", "", (NEUTRAL, None)),
-        # Chosen by the member, so shown as saved.
-        (
-            "spice-runner",
-            "spice runner",
-            "asha.e",
-            "",
-            ("spice-runner", "spice runner"),
-        ),
+        ("old-name", "old.name", "Asha", "Example", (NEUTRAL, None)),
+        ("old-name", "old.name Example", "Asha", "Example", (NEUTRAL, None)),
+        # A first name left out that begins the last name is still left out.
+        ("al", "Al Example", "al", "alvarez", (NEUTRAL, "Al Example")),
+        # Chosen by the member, so shown as chosen, never as the account's full name.
+        ("asha", "Asha", "Asha", "Example", ("asha", "Asha")),
+        ("asha", "Member", "Asha", "Example", ("asha", None)),
+        ("runner", "Spice Runner", "asha.e", "", ("runner", "Spice Runner")),
     ],
 )
 def test_what_is_shown(
@@ -91,12 +93,50 @@ def test_what_is_shown(
     assert member.chip.display_name == (shown[1] or "Member")
 
 
-def test_a_neutral_address_is_a_valid_page_address():
-    handle = member_names.neutral_handle(ID)
-    assert handle == NEUTRAL
-    assert member_names.is_neutral_handle(handle)
-    assert not member_names.is_neutral_handle("member-3f9a")
-    assert ConnectionCreate(handle=handle).handle == handle
+def test_a_first_name_is_shown_when_it_also_starts_the_email_address():
+    member = member_names.shown_member(
+        ID, "asha", "Asha", first="Asha", last="Example", email="asha@example.test"
+    )
+    assert (member.handle, member.name) == ("asha", "Asha")
+
+
+def test_long_names_are_compared_as_they_were_shortened():
+    long = "asha.with.a.very.long.sign.in.name"
+    member = member_names.shown_member(
+        ID,
+        member_names.handle_base(long),
+        long,
+        first="Asha",
+        last="Example",
+        email=f"{long}@example.test",
+    )
+    assert (member.handle, member.name) == (NEUTRAL, None)
+
+
+def test_a_neutral_address_leads_back_to_its_member_and_hides_the_id():
+    assert ConnectionCreate(handle=NEUTRAL).handle == NEUTRAL
+    assert member_names.neutral_handle(ID) == NEUTRAL
+    assert member_names.neutral_handle_owner(NEUTRAL) == ID
+    near = uuid.UUID(int=ID.int + 1)
+    assert member_names.neutral_handle(near)[:8] != NEUTRAL[:8]
+    for text in ("asha", "member-3f9a", "m-asha", NEUTRAL[:-1]):
+        assert member_names.neutral_handle_owner(text) is None
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "seed", "name"),
+    [
+        ("Asha", "Example", "Asha", "Asha Example"),
+        ("asha.e", "Example", "Example", "Example"),
+        ("", "Example", "Example", "Example"),
+        ("asha.e", "", None, "Member"),
+        ("al", "alvarez", None, "Member"),
+        ("Asha", "E" * 100, "Asha", "Asha " + "E" * 75),
+    ],
+)
+def test_what_a_new_profile_saves(first: str, last: str, seed: str | None, name: str):
+    user = _person(first, last, "asha.e@example.test")
+    assert member_names.new_names(user) == (seed, name)
 
 
 # --- New profiles --------------------------------------------------------------------
@@ -108,9 +148,10 @@ async def test_a_new_member_with_no_name_gets_a_neutral_address(events_db):
     await persist(events_db, asha)
     async with client_as(asha) as client:
         mine = (await client.get(f"{BASE}/me/profile")).json()
-    neutral = member_names.neutral_handle(asha.id)
-    assert (mine["handle"], mine["display_name"]) == (neutral, "Member")
-    assert await _saved(events_db, asha) == (neutral, "Member")
+    assert re.fullmatch(r"member-[0-9a-f]{8}", mine["handle"])
+    assert mine["handle"].removeprefix("member-") not in str(asha.id)
+    assert mine["display_name"] == "Member"
+    assert await _saved(events_db, asha) == (mine["handle"], "Member")
 
 
 @pytest.mark.asyncio
@@ -120,16 +161,6 @@ async def test_a_new_member_with_a_name_keeps_a_readable_address(events_db):
     async with client_as(asha) as client:
         mine = (await client.get(f"{BASE}/me/profile")).json()
     assert (mine["handle"], mine["display_name"]) == ("asha", "Asha Example")
-
-
-@pytest.mark.asyncio
-async def test_a_first_name_cannot_take_someone_elses_neutral_address(events_db):
-    asha = _nameless()
-    await profiles(events_db, asha)
-    taken = member_names.neutral_handle(asha.id)
-    other = _person(taken.replace("-", " ").title(), "Example", "other@example.test")
-    await profiles(events_db, other)
-    assert (await _saved(events_db, other))[0] == "member"
 
 
 # --- Older profiles ------------------------------------------------------------------
@@ -190,7 +221,7 @@ async def test_an_older_profile_is_neutral_everywhere_and_its_address_still_work
 
 
 @pytest.mark.asyncio
-async def test_a_name_added_to_the_account_is_shown(events_db):
+async def test_a_name_added_to_the_account_is_not_published(events_db):
     asha = _nameless()
     await _older_member(
         events_db, asha, handle="asha-example", display_name="asha.example"
@@ -204,7 +235,7 @@ async def test_a_name_added_to_the_account_is_shown(events_db):
         await db.commit()
     async with client_as(None) as client:
         person = (await client.get(f"{BASE}/people/asha-example")).json()
-    assert person["display_name"] == "Asha Example"
+    assert person["display_name"] == "Member"
     assert person["handle"] == member_names.neutral_handle(asha.id)
 
 
@@ -247,6 +278,60 @@ async def test_saving_a_form_keeps_the_stored_name_and_address(events_db):
 
 
 @pytest.mark.asyncio
+async def test_a_chosen_name_is_shown_or_refused_never_swapped(events_db):
+    asha = _person("Asha", "Example", "a.example@example.test")
+    await profiles(events_db, asha)
+    url = f"{BASE}/me/profile"
+    async with client_as(asha) as client:
+        for name in ("Asha", "Member", "Spice Runner"):
+            changed = await client.patch(url, json={"display_name": f" {name} "})
+            assert changed.status_code == 200, changed.text
+            assert changed.json()["display_name"] == name
+            seen = (await client.get(f"{BASE}/people/asha")).json()
+            assert seen["display_name"] == name
+        for refused in (
+            {"display_name": "spice runner"},
+            {"display_name": "A.Example"},
+            {"display_name": "asha@example.test"},
+            {"handle": "a-example"},
+            {"handle": "member-3f9a21bc"},
+            {"handle": member_names.neutral_handle(asha.id)},
+        ):
+            answer = await client.patch(url, json={**refused, "bio": "Not saved."})
+            assert answer.status_code == 422, answer.text
+        mine = (await client.get(url)).json()
+    assert (mine["handle"], mine["display_name"]) == ("asha", "Spice Runner")
+    assert mine["bio"] != "Not saved."
+
+
+@pytest.mark.asyncio
+async def test_a_new_name_does_not_bring_back_the_saved_address(events_db):
+    asha = _person("Asha", "Example", "new.address@example.test")
+    await _older_member(events_db, asha, handle="old-name", display_name="old.name")
+    neutral = member_names.neutral_handle(asha.id)
+    async with client_as(asha) as client:
+        changed = await client.patch(
+            f"{BASE}/me/profile", json={"display_name": "Asha E."}
+        )
+        assert changed.status_code == 200, changed.text
+        assert (changed.json()["handle"], changed.json()["display_name"]) == (
+            neutral,
+            "Asha E.",
+        )
+        assert (await client.get(f"{BASE}/people/{neutral}")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_neutral_address_opens_only_the_profile_that_shows_it(events_db):
+    await profiles(events_db, ALEX)
+    async with client_as(None) as client:
+        unused = member_names.neutral_handle(ALEX.id)
+        assert (await client.get(f"{BASE}/people/{unused}")).status_code == 404
+        nobody = member_names.neutral_handle(uuid.uuid4())
+        assert (await client.get(f"{BASE}/people/{nobody}")).status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_a_neutral_address_belongs_to_one_member(events_db):
     asha = _nameless()
     await _older_member(
@@ -258,7 +343,7 @@ async def test_a_neutral_address_belongs_to_one_member(events_db):
             f"{BASE}/me/profile",
             json={"handle": member_names.neutral_handle(asha.id)},
         )
-    assert taken.status_code == 409
+    assert taken.status_code == 422
     async with events_db() as db:
         saved = await db.scalar(
             select(MemberProfile.handle).where(MemberProfile.user_id == ALEX.id)

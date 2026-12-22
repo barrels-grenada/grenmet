@@ -1,26 +1,31 @@
 """The name and page address other people see for a member.
 
-A profile saves both when it is created, from the account. The account's name follows
-the shared rule (``src/auth/shown_names.py``), so a sign-up with no name gets
-``NO_NAME`` and a neutral address made from the user id. Profiles created before the
-rule can hold the start of an email address. Nothing stored is changed: what was copied
-from the account is checked again each time it is read, and the address saved first
+A profile saves both when it is created, from the account's name under the shared rule
+(``src/auth/shown_names.py``). An account with no name to show gives ``NO_NAME`` and a
+random address. Older profiles were saved before the rule, so both are checked each
+time they are read: a name the rule leaves out is not shown, and an address made from
+one is replaced by a neutral one. Nothing stored is changed, and the saved address
 keeps working (``people._profile_by_handle`` accepts both).
 
-A name copied from the account also follows the account, so a member who adds a name
-there is shown by it. A name or address that was not copied is shown as saved.
+What a member chooses is shown as chosen; ``people.update_profile`` refuses a name or
+address that would not be. A name added to the account later is not published here.
 """
 
+import base64
 import re
+import secrets
 from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
+from src.auth.config import auth_settings
 from src.auth.models import User
+from src.utils import signed_token
 
 from . import schemas
 from .models import MemberProfile
@@ -31,8 +36,8 @@ NAME_LENGTH = 80
 
 _SEPARATORS = re.compile(r"[^a-z0-9]+")
 _TAKEN_SUFFIX = re.compile(r"-[0-9a-f]{4}$")
-_ID_DIGITS = 12
-_NEUTRAL_HANDLE = re.compile(rf"member-([0-9a-f]{{{_ID_DIGITS}}})")
+_NEUTRAL_HANDLE = re.compile(r"m-([a-z2-7]{26})")
+_KEY_BYTES, _BLOCK_BYTES = 32, 16
 
 
 def handle_base(text: str) -> str:
@@ -41,25 +46,45 @@ def handle_base(text: str) -> str:
     return base if len(base) > 1 else f"{base}-member"
 
 
+def random_handle() -> str:
+    """The page address saved for a new profile with no name."""
+    return f"member-{secrets.token_hex(4)}"
+
+
+def _cipher() -> Cipher[modes.CBC]:
+    """Turns a user id into another 16 bytes and back. It is always exactly one block,
+    so the fixed starting block repeats nothing."""
+    key = signed_token.derive_key(
+        auth_settings.SECRET_KEY.get_secret_value(),
+        info=b"events-member-address-v1",
+        length=_KEY_BYTES + _BLOCK_BYTES,
+    )
+    return Cipher(algorithms.AES(key[:_KEY_BYTES]), modes.CBC(key[_KEY_BYTES:]))
+
+
 def neutral_handle(user_id: UUID) -> str:
-    """A page address that says nothing about the member. It is found again from the
-    start of the user id, so it is not saved for older profiles."""
-    return f"member-{user_id.hex[:_ID_DIGITS]}"
+    """The page address shown for an older profile whose saved one is not. It is
+    worked out each time, never saved, and does not give the user id away. A new
+    ``SECRET_KEY`` changes it; the saved address still works then."""
+    encryptor = _cipher().encryptor()
+    block = encryptor.update(user_id.bytes) + encryptor.finalize()
+    return "m-" + base64.b32encode(block).decode().rstrip("=").lower()
 
 
-def is_neutral_handle(handle: str) -> bool:
-    return _NEUTRAL_HANDLE.fullmatch(handle) is not None
-
-
-def has_neutral_handle(handle: str) -> ColumnElement[bool] | None:
-    """The condition that finds the profile a neutral address belongs to."""
+def neutral_handle_owner(handle: str) -> UUID | None:
+    """The user id a neutral address was made from. Any text of that shape gives an
+    id, so the caller checks that the address is the one shown for that member."""
     match = _NEUTRAL_HANDLE.fullmatch(handle)
     if match is None:
         return None
-    start, rest = match.group(1), 32 - _ID_DIGITS
-    return MemberProfile.user_id.between(
-        UUID(start + "0" * rest), UUID(start + "f" * rest)
-    )
+    decryptor = _cipher().decryptor()
+    block = base64.b32decode(match.group(1).upper() + "======")
+    return UUID(bytes=decryptor.update(block) + decryptor.finalize())
+
+
+def is_reserved_handle(handle: str) -> bool:
+    """Whether only this module gives out addresses of this form."""
+    return handle.startswith("member-") or _NEUTRAL_HANDLE.fullmatch(handle) is not None
 
 
 @dataclass(frozen=True)
@@ -82,17 +107,19 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).lower()
 
 
-def _first_shown(first: str, name: str | None) -> bool:
-    return bool(first and name and name.startswith(first))
+def _first_name(first: str | None, last: str | None, email: str) -> str:
+    """The account's first name, or "" when the shared rule leaves it out."""
+    first = (first or "").strip()
+    whole = f"{first} {(last or '').strip()}".strip()
+    return first if shown_names.shown_name(first, last, email) == whole else ""
 
 
 def new_names(user: User) -> tuple[str | None, str]:
-    """For a new profile: the name its page address is made from (None for a neutral
+    """For a new profile: the name its page address is made from (None for a random
     address) and the name to save."""
-    name = shown_names.name_of(user)
-    first = (user.first_name or "").strip()
-    seed = first if _first_shown(first, name) else name
-    return seed, (name or NO_NAME)[:NAME_LENGTH]
+    name = shown_names.stored_name(shown_names.name_of(user) or "")
+    first = _first_name(user.first_name, user.last_name, user.email)
+    return first or name, (name or NO_NAME)[:NAME_LENGTH]
 
 
 def shown_member(
@@ -105,18 +132,22 @@ def shown_member(
     email: str,
 ) -> ShownMember:
     """What to show for one profile, given its account's name and email address."""
-    name = shown_names.shown_name(first, last, email)
-    first, start_of_email = (first or "").strip(), email.split("@", 1)[0]
-    copied = {
-        _plain(text[:NAME_LENGTH])
-        for text in (NO_NAME, first, f"{first} {last or ''}".strip(), start_of_email)
-    }
-    own_name = _first_shown(first, name) and _made_from(handle, first)
-    if not own_name and any(
-        _made_from(handle, text) for text in (first, start_of_email) if text
+    own_first = _first_name(first, last, email)
+    start_of_email = email.split("@", 1)[0]
+    name = shown_names.stored_name(saved)
+    not_names = [start_of_email, first or ""]
+    if name is None:
+        not_names += [saved, saved.split(" ", 1)[0]]
+    elif name != own_first and _plain(name) in {
+        _plain(NO_NAME),
+        _plain(start_of_email),
+    }:
+        name = None
+    if not (own_first and _made_from(handle, own_first)) and any(
+        _made_from(handle, text) for text in not_names if text.strip()
     ):
         handle = neutral_handle(user_id)
-    return ShownMember(handle, name if _plain(saved) in copied else saved)
+    return ShownMember(handle, name)
 
 
 async def shown_members(
@@ -139,15 +170,13 @@ async def shown_members(
         .where(MemberProfile.user_id.in_(set(user_ids)))
     )
     return {
-        row.user_id: ShownMember(row.handle, shown_names.stored_name(row.display_name))
-        if row.email is None
-        else shown_member(
+        row.user_id: shown_member(
             row.user_id,
             row.handle,
             row.display_name,
             first=row.first_name,
             last=row.last_name,
-            email=row.email,
+            email=row.email or "",
         )
         for row in rows
     }

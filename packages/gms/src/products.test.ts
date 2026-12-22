@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import bulletinCases from "./bulletin-number-cases.json";
 import type { ProductKind } from "./products";
 import {
   BULLETIN_CATEGORIES,
@@ -12,9 +13,25 @@ import {
   parameterKey,
   productFields,
   productTitle,
+  proposeBulletinNumber,
 } from "./products";
 
 const KINDS = Object.keys(PRODUCT_KINDS) as ProductKind[];
+
+describe("bulletin numbers", () => {
+  it.each(bulletinCases)("$name", ({ kind, issuedAt, published, expected }) => {
+    if (!isProductKind(kind)) throw new Error("Unknown bulletin kind");
+    const products = published.map((values, index) => ({
+      id: String(index),
+      kind,
+      publishedRevision: 1,
+      values,
+    }));
+    expect(proposeBulletinNumber(kind, issuedAt, products)).toBe(
+      String(expected)
+    );
+  });
+});
 
 describe("product kinds", () => {
   it("accepts listed kinds and rejects everything else", () => {

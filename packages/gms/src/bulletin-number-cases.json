@@ -1,0 +1,213 @@
+[
+  {
+    "name": "First issue",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [],
+    "expected": 1
+  },
+  {
+    "name": "Newest earlier issue wins even with a later issue on file",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T09:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "3",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T13:00",
+        "validTo": "2026-11-09T17:00",
+        "bulletinNumber": "5",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T16:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 5
+  },
+  {
+    "name": "Same issue time counts",
+    "kind": "wind",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T12:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "02",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 3
+  },
+  {
+    "name": "Expiry at the issue minute continues the event",
+    "kind": "marine",
+    "issuedAt": "2026-11-09T05:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-08T05:00",
+        "validTo": "2026-11-09T05:00",
+        "bulletinNumber": "7",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 8
+  },
+  {
+    "name": "Expiry before issue ends the event",
+    "kind": "marine",
+    "issuedAt": "2026-11-09T05:01",
+    "published": [
+      {
+        "issuedAt": "2026-11-08T05:00",
+        "validTo": "2026-11-09T05:00",
+        "bulletinNumber": "7",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "All clear ends the event even if an earlier alert still covers the time",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T10:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "3",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": " All clear "
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "Unreadable issue and end times are skipped",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T09:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "3",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "bad",
+        "validTo": "2026-11-09T16:00",
+        "bulletinNumber": "6",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-31T15:00",
+        "bulletinNumber": "7",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 4
+  },
+  {
+    "name": "Unreadable new issue time",
+    "kind": "flood",
+    "issuedAt": "bad",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "4",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "A letter in the last number resets the count",
+    "kind": "flood",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T10:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "3",
+        "notice": "Advisory"
+      },
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "3A",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "A fraction resets the count",
+    "kind": "heat",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "2.5",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "Zero resets the count",
+    "kind": "heat",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "0",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "A negative number resets the count",
+    "kind": "heat",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "-2",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  },
+  {
+    "name": "An empty number resets the count",
+    "kind": "heat",
+    "issuedAt": "2026-11-09T12:00",
+    "published": [
+      {
+        "issuedAt": "2026-11-09T11:00",
+        "validTo": "2026-11-09T15:00",
+        "bulletinNumber": "",
+        "notice": "Advisory"
+      }
+    ],
+    "expected": 1
+  }
+]

@@ -125,9 +125,30 @@ it("previews through FastAPI and preserves normalized values and errors", async 
       expectedRevision: 0,
       changeSummary: "",
     })
-  ).toEqual({ ok: true, preview });
+  ).toEqual({ ok: true, preview: { ...preview, warnings: [] } });
   expect(fetcher.mock.calls[1]?.[0]).toBe("/_backend/weather/products/preview");
   expect(fetcher.mock.calls[1]?.[1]?.headers["X-CSRF-Token"]).toBe("proof");
+});
+it("sends the alert id and keeps number warnings", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "Updated",
+  };
+  const preview = {
+    kind: request.kind,
+    values: request.values,
+    errors: [],
+    warnings: ["This one should be number 5."],
+    checked_at: "2026-11-09T16:00:00Z",
+  };
+  fetcher
+    .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
+    .mockResolvedValueOnce(Response.json(preview));
+  expect(await previewProductAction(request)).toEqual({ ok: true, preview });
+  expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(request);
 });
 it("does not provide a valid preview during an outage", async () => {
   fetcher.mockRejectedValue(new Error("offline"));

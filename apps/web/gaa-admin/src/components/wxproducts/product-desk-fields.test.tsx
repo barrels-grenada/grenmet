@@ -38,6 +38,7 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
+vi.mock("./warning-raised-note", () => ({ WarningRaisedNote: () => null }));
 
 const WORDING = /^Weather wording$/u;
 const WAVES_FROM_M = /^Waves from \(m\)/u;
@@ -49,6 +50,8 @@ const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
 const ISSUE_DATE = /Issue date and time/u;
 const OPEN_FLOOD = /^Open Flood/u;
+const NEW_FLOOD = /^New Flood/u;
+const CONFIRM = /I have checked/u;
 
 function render(ui: ReactElement) {
   return baseRender(
@@ -69,6 +72,10 @@ function render(ui: ReactElement) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  actions.previewProductPdfAction.mockResolvedValue({
+    ok: false,
+    aborted: true,
+  });
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-09T16:00:00Z"));
 });
@@ -244,15 +251,55 @@ it("keeps a typed number when the time changes and offers one again once it is c
   expect(number).toHaveValue("3");
 });
 
-function savesDrafts() {
+it("keeps a typed number that matches an offer the desk skipped", async () => {
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "1" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
+  expect(number).toHaveValue("1");
+});
+
+it("shows the number warning before confirmation until the alert changes", async () => {
+  const warning =
+    "Number 5 is already used by the bulletin issued 9 Nov 2026 12:00.";
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], warnings: [warning] },
+  }));
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  const region = await screen.findByRole("region", {
+    name: "Publication preview",
+  });
+  const message = within(region).getByText(warning);
+  const confirm = within(region).getByRole("checkbox", { name: CONFIRM });
+  expect(message).toBeVisible();
+  expect(message.compareDocumentPosition(confirm)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  );
+  const publish = screen.getByRole("button", { name: "Publish to GMS" });
+  expect(publish).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(publish).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Bulletin number"), {
+    target: { value: "6" },
+  });
+  expect(screen.queryByText(warning)).toBeNull();
+  expect(publish).toBeDisabled();
+});
+
+function saveProducts() {
   actions.saveProductAction.mockImplementation(
-    async ({ id, kind, values }) => ({
+    async ({ action, id, kind, values }) => ({
       ok: true,
       product: {
         id,
         kind,
         revision: 1,
-        publishedRevision: null,
+        publishedRevision: action === "publish" ? 1 : null,
         updatedAt: "2026-11-09T12:00:00-04:00",
         values,
       },
@@ -262,7 +309,7 @@ function savesDrafts() {
 
 it("follows the time in a saved draft and shows the new number as unsaved", async () => {
   const user = userEvent.setup();
-  savesDrafts();
+  saveProducts();
   await open(
     ["marine"],
     [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
@@ -282,7 +329,7 @@ it("follows the time in a saved draft and shows the new number as unsaved", asyn
 
 it("does not fill a cleared number again when the draft is saved", async () => {
   const user = userEvent.setup();
-  savesDrafts();
+  saveProducts();
   await open(["marine"], [bulletin("marine", "2", "01:00")]);
   await user.clear(screen.getByLabelText("Bulletin number"));
   await user.click(screen.getByRole("button", { name: "Save draft" }));
@@ -307,6 +354,38 @@ it("keeps the number while older pages of the archive are read", async () => {
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
 });
+
+it.each(["error", "rejection"])(
+  "forgets the newest page after publication and a reload %s",
+  async (failure) => {
+    saveProducts();
+    actions.previewProductAction.mockImplementation(async ({ values }) => ({
+      ok: true,
+      preview: { values, errors: [], warnings: [] },
+    }));
+    await open(["flood"], [bulletin("flood", "4", "11:00")]);
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5");
+    const error = "Could not load products.";
+    if (failure === "error") {
+      actions.loadProductsAction.mockResolvedValueOnce({ ok: false, error });
+    } else {
+      actions.loadProductsAction.mockRejectedValueOnce(new Error(error));
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and preview" })
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+    await screen.findByText(error);
+    expect(actions.previewProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: actions.saveProductAction.mock.calls[0]?.[0].id,
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: NEW_FLOOD }));
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+  }
+);
 
 it("offers no number while the last issues are unknown", async () => {
   actions.loadProductsAction.mockResolvedValue({

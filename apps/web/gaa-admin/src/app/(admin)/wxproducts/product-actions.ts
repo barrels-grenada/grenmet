@@ -217,7 +217,11 @@ export async function previewProductAction(raw: unknown) {
     );
     return {
       ok: true as const,
-      preview: { ...preview, values: toUiValues(preview.values) },
+      preview: {
+        ...preview,
+        values: toUiValues(preview.values),
+        warnings: preview.warnings ?? [],
+      },
     };
   } catch (error) {
     reportError(error, "wxproducts");

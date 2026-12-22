@@ -24921,6 +24921,7 @@ export {
   wxproductsPreviewProductStatus401Schema,
   wxproductsPreviewProductStatus403Schema,
   wxproductsPreviewProductStatus422Schema,
+  wxproductsPreviewProductStatus503Schema,
 } from "./zod/wxproductsPreviewProductSchema.js";
 export {
   wxproductsProductRevisionPdfErrorSchema,

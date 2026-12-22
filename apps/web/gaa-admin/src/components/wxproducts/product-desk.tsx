@@ -296,6 +296,7 @@ function ProductEditor({
   const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
   const [preview, setPreview] = useState<ProductValues | null>(null);
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([]);
   const [pdfRequest, setPdfRequest] = useState<PdfPreviewRequest | null>(null);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [reviewed, setReviewed] = useState(false);
@@ -341,6 +342,7 @@ function ProductEditor({
         )
       : "";
   const lastOffer = useRef({ number: "", issuedAt: "" });
+  const lastWritten = useRef("");
   useEffect(() => {
     const last = lastOffer.current;
     if (!proposedNumber) return;
@@ -348,9 +350,10 @@ function ProductEditor({
     if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
     lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    // Only an empty or previously offered number is replaced, never a typed one.
-    if (current && current !== last.number) return;
+    // A skipped offer never makes a typed number replaceable.
+    if (current && current !== lastWritten.current) return;
     if (current === proposedNumber) return;
+    lastWritten.current = proposedNumber;
     // Only an untouched new form takes the number as its starting point. In any
     // other the rest of the form stays and the number is an unsaved change.
     if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
@@ -578,6 +581,7 @@ function ProductEditor({
     startTransition(async () => {
       try {
         const result = await previewProductAction({
+          id,
           kind,
           values,
           guidance,
@@ -597,6 +601,7 @@ function ProductEditor({
         replaceValues(result.preview.values);
         setMessage("");
         setPreview(result.preview.values);
+        setPreviewWarnings(result.preview.warnings);
         const reviewedGuidance = result.preview.guidance ?? guidance;
         setGuidance(reviewedGuidance);
         setPreviewGuidance(JSON.stringify(reviewedGuidance));
@@ -798,7 +803,6 @@ function ProductEditor({
                       focusRequest={summaryFocus}
                       onFollow={followProblem}
                       problems={problems}
-                      warnings={[]}
                     />
                     <fieldset
                       className="space-y-4"
@@ -1174,6 +1178,12 @@ function ProductEditor({
                         Review before publication
                       </p>
                       <ProductContentView content={{ kind, values: preview }} />
+                      <ProductErrorSummary
+                        focusRequest={0}
+                        onFollow={followProblem}
+                        problems={[]}
+                        warnings={previewWarnings}
+                      />
                       <label className="flex items-start gap-3 text-sm">
                         <input
                           checked={reviewed}
@@ -1321,8 +1331,7 @@ export function ProductDesk({
   const [kind, setKind] = useState(initialKind ?? kinds[0]);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
-  // The newest page, kept while older pages are browsed or a reload fails: the
-  // next alert number and "Start from last issued" must not change with those.
+  // Keep the newest page while browsing older ones. A failed refresh invalidates it.
   const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
@@ -1346,6 +1355,7 @@ export function ProductDesk({
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else {
+          if (archivePage === 0) setNewest(null);
           setProducts([]);
           setLoadError(result.error);
         }
@@ -1353,6 +1363,7 @@ export function ProductDesk({
       })
       .catch(() => {
         if (active) {
+          if (archivePage === 0) setNewest(null);
           setLoadError("Could not load products.");
           setLoading(false);
         }

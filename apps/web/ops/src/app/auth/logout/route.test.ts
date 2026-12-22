@@ -8,7 +8,10 @@ vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   readSessionCookie: () => Promise.resolve("token"),
 }));
 
+import { getSignedOutUrl } from "@/lib/auth-config";
 import { POST } from "./route";
+
+const SESSION_CLEARED = /ops_session=;/u;
 
 function post(headers: Record<string, string>) {
   return new Request("https://ops.barrels.gd/auth/logout", {
@@ -42,6 +45,20 @@ describe("POST /auth/logout", () => {
         value: "",
       });
     }
+  });
+
+  it.each([
+    ["a malformed value", "ops_draft_at=%E0%A4%A"],
+    ["a path outside the handover page", "ops_draft_at=%2Fauth%3Bx"],
+    ["no draft cookie", ""],
+  ])("still signs out with %s", async (_, cookie) => {
+    const response = await POST(
+      post({ cookie, origin: "https://ops.barrels.gd" })
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(getSignedOutUrl());
+    expect(response.headers.get("set-cookie")).toMatch(SESSION_CLEARED);
+    expect(response.cookies.get("ops_draft0")).toBeUndefined();
   });
 
   it("signs out a same-origin post", async () => {

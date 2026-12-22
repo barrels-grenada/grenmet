@@ -48,6 +48,14 @@ export function draftCookies(draft: Draft): [string, string][] {
   ]);
 }
 
+function isFields(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.values(value).every((field) => typeof field === "string")
+  );
+}
+
 /** The kept draft, only for the person who typed it and what it was about. */
 export function draftFor(
   read: (name: string) => string | undefined,
@@ -60,7 +68,8 @@ export function draftFor(
     const value = JSON.parse(new TextDecoder().decode(bytes)) as Draft;
     return value.by === by &&
       value.about === about &&
-      typeof value.reason === "string"
+      typeof value.reason === "string" &&
+      isFields(value.fields)
       ? value
       : null;
   } catch {

@@ -56,6 +56,10 @@ describe("POST .../log/<logId>/handovers", () => {
       note: "Quiet",
     });
     expect(draftOf(response)).toBeNull();
+    expect(response.cookies.get("ops_draft_at")).toMatchObject({
+      maxAge: 0,
+      value: "",
+    });
   });
 
   it("keeps the typed note and gives the API's reason when refused", async () => {

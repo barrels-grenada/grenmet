@@ -138,13 +138,12 @@ function keepDraft(
       path: draft.path,
     });
   }
-  if (draft.reason !== null) {
-    response.cookies.set(DRAFT_PATH_COOKIE, draft.path, {
-      ...options,
-      maxAge: DRAFT_MAX_AGE,
-      path: "/",
-    });
-  }
+  const marker = draft.reason === null ? "" : draft.path;
+  response.cookies.set(DRAFT_PATH_COOKIE, marker, {
+    ...options,
+    maxAge: marker ? DRAFT_MAX_AGE : 0,
+    path: "/",
+  });
 }
 
 function tooLarge(

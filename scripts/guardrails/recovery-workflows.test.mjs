@@ -166,6 +166,7 @@ test("the daily scan takes the approved digest, and only that", () => {
     ["# none yet\n", "image=\n"],
     [`# approved\n\n${image}\n`, `image=${image}\n`],
     [`${image}\n${image}\n`, "refused"],
+    [`# note\u0000b\n${image}\n`, "refused"],
     ["ghcr.io/barrels-grenada/postgres-walg:latest\n", "refused"],
     [`${image.replace("barrels-grenada", "someone")}\n`, "refused"],
     // Line breaks of another kind, which some readers would split at.

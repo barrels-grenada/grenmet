@@ -80,7 +80,7 @@ jobs:
         run: |
           file=scripts/production/recovery-image.txt
           # Plain text only, so that this reads the same lines as the deploy.
-          if LC_ALL=C grep -q '[^ -~]' "$file"; then
+          if [ "$(LC_ALL=C tr -d '\n -~' < "$file" | wc -c)" -ne 0 ]; then
             echo "::error::$file has a character that is not plain text"
             exit 1
           fi

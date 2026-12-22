@@ -91,6 +91,24 @@ describe("address headers from a Cloudflare Worker", () => {
     expect(sent.get("x-forwarded-for")).toBeNull();
   });
 
+  it.each([
+    ["is missing", undefined],
+    ["holds more than one value", `${VISITOR}, ${EDGE}`],
+  ])("names no visitor when cf-connecting-ip %s", async (_case, connecting) => {
+    asWorker();
+    const sent = await sentHeaders(
+      {
+        ...(connecting ? { "cf-connecting-ip": connecting } : {}),
+        "x-forwarded-for": CLAIMED,
+      },
+      SECRET
+    );
+
+    expect(sent.get("x-visitor-ip")).toBeNull();
+    expect(sent.get("x-visitor-secret")).toBeNull();
+    expect(sent.get("x-real-ip")).toBeNull();
+  });
+
   it("without the shared secret, still calls the API with the visitor's own address", async () => {
     asWorker();
     const sent = await sentHeaders({ "cf-connecting-ip": VISITOR });

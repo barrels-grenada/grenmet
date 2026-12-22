@@ -107,6 +107,7 @@ it("routes archive downloads to FastAPI without stripping their path", () => {
 
 describe("address headers on the rewrites to FastAPI", () => {
   const paths = [
+    "/_backend/browser-session",
     "/_backend/weather/products",
     "/_backend/wxwatch/assets/asset-1",
   ];

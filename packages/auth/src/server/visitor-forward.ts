@@ -8,8 +8,8 @@ export { visitorAddressFromForwardedFor } from "@barrelsgd/api-client/visitor";
 
 /**
  * The visitor address to forward to the API: `cf-connecting-ip` on Cloudflare
- * Workers (set by the platform), otherwise the right-most `x-forwarded-for`
- * entry the trusted proxies appended.
+ * Workers (set by the platform; null without it), otherwise the right-most
+ * `x-forwarded-for` entry the trusted proxies appended.
  */
 export function visitorAddressFromHeaders(
   incoming: { get: (name: string) => string | null },

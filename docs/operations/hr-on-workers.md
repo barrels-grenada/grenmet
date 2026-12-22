@@ -56,11 +56,14 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
    pnpm exec wrangler r2 bucket create hr-web-opennext-cache
    pnpm exec wrangler r2 bucket create hr-web-staging-opennext-cache
    ```
-2. Set the secret per Worker (paste when asked; the value is the API's
-   `HR_SSO_CLIENT_SECRET`, never a copy of another secret):
+2. Set both secrets per Worker, before attaching a domain (paste when asked; each value is
+   the API's for that environment, `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`, never a
+   copy of another secret):
    ```bash
    pnpm exec wrangler secret put HR_SSO_CLIENT_SECRET --env staging
    pnpm exec wrangler secret put HR_SSO_CLIENT_SECRET   # production
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET --env staging
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET     # production
    ```
    Workers dashboard: https://dash.cloudflare.com/?to=/:account/workers/services/view/hr-web
 3. Deploy staging with `deploy-hr-workers.yml` (run it from `staging`), or by hand from
@@ -104,11 +107,26 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      apps need the header sent from the Worker (a Worker secret and a header in
      `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
      change and a new release, so it moves the date.
-   - In the same pass, check the address headers (the release must carry `addressHeaders` in
-     `packages/auth`, #4265): sign in once on `hr.staging` with a header-editing extension
-     adding `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation
-     address), then open the sessions list in the account center. It must show your own
-     address. If it shows `203.0.113.7`, stop and report on #4265.
+   - In the same pass, check which address the API records (the release must carry
+     `addressHeaders` in `packages/auth`, #4265). Both staging Workers need their SSO secret and
+     `TRUSTED_WEB_SECRET` first (`pnpm exec wrangler secret list --env staging` prints names only).
+     A phone is enough:
+     1. Stay on one connection (do not move between Wi-Fi and mobile data). Open
+        `https://barrels.gd/cdn-cgi/trace` and note the `ip=` line: that is your address.
+     2. Open `https://hr.staging.barrels.gd` and sign in, then the same on
+        `https://ops.staging.barrels.gd`.
+     3. Open `https://account.staging.barrels.gd/security/sessions` ("Your devices"). The grey
+        line under each device reads `app · address · last active`. Read the newest rows that
+        start `hr ·` and `ops ·`. Do not read the `auth` or `account` rows: those are not
+        made by these two Workers.
+     4. Both must show your `ip=` address. **Any other address, or none, stops the go-live:**
+        report it on #4265. Cloudflare documents that a same-zone Worker call takes its address
+        from `x-real-ip`, but does not say whether that still holds with
+        `global_fetch_strictly_public`, which these Workers use. If it does not, you will see an
+        address that is not yours, such as `2a06:98c0:3600::103` or another Cloudflare address.
+     5. Also, from a computer: sign in once more with a header-editing extension adding
+        `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation address).
+        The new row must still show your own address.
    - Production API hand-off is not 503: with `HR_SSO_CLIENT_SECRET` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in

@@ -32,6 +32,9 @@ const PATTERN_3 = /^Status/u;
 const PATTERN_4 = /Saving a change sends it back to Draft/u;
 const PATTERN_5 = /replaces urn:original when published/u;
 const PATTERN_6 = /no longer in a state that allows this/u;
+const CANNOT_BE_PUBLISHED =
+  /cannot be published: a new warning cannot refer to an earlier one, and it refers to urn:original.*Duplicate as draft/u;
+const KEPT_AS_WRITTEN = /refers to urn:original\. The reference is kept/u;
 
 function clickSave() {
   const [button] = screen.getAllByRole("button", { name: "Save draft" });
@@ -244,6 +247,35 @@ describe("editing a saved draft", () => {
     );
     expect(screen.getByText(PATTERN_5)).toBeVisible();
   });
+
+  it.each([
+    [null, CANNOT_BE_PUBLISHED],
+    ["feed", KEPT_AS_WRITTEN],
+  ])(
+    "says what a reference means for an Alert (imported: %s)",
+    (source, text) => {
+      render(
+        <AlertEditor
+          alert={deskAlert({
+            import_source: source,
+            msg_type: "Alert",
+            references: [
+              {
+                id: "r1",
+                identifier: "urn:original",
+                sender: "meteorology@gaa.gd",
+                sent: "2026-10-31T10:00:00Z",
+              },
+            ] as never,
+          })}
+          catalogs={CATALOGS}
+          mode="edit"
+        />
+      );
+      expect(screen.getByText(text)).toBeVisible();
+      expect(screen.queryByText(PATTERN_5)).toBeNull();
+    }
+  );
 
   it("lists each field the API refused with 422", async () => {
     api.capUpdateAlert.mockReturnValue(

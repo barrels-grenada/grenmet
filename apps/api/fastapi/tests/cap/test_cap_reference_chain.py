@@ -25,7 +25,12 @@ from src.cap.models import (
 )
 from src.cap.publish import pictures
 from src.cap.router import _rss_xml
-from src.cap.schemas import CapAlertAction, CapAlertPublic, CapPublishAction
+from src.cap.schemas import (
+    CapAlertAction,
+    CapAlertPublic,
+    CapEmergencyPublish,
+    CapPublishAction,
+)
 from tests.factories import make_user
 
 from .test_cap_lineage import (
@@ -405,21 +410,37 @@ async def _still_in_force(db: AsyncSession, message: CapAlertPublic) -> None:
     assert shown[message.identifier].replaced_by_identifier is None
 
 
-async def test_a_new_alert_with_references_is_refused(db_async: AsyncSession) -> None:
+@pytest.mark.parametrize("step", ["submit", "publish", "emergency"])
+async def test_a_new_alert_with_references_is_refused(
+    db_async: AsyncSession, step: str
+) -> None:
+    """On submit too, and on publish for a draft that was approved before the rule."""
     user = await make_user(db_async, superuser=True)
     other, _ = await publish_new(db_async, user)
     draft = await cap_service.create_alert(
-        session=db_async,
-        current_user=user,
-        payload=payload(references=[await reference_of(db_async, other)]),
+        session=db_async, current_user=user, payload=payload()
     )
-    with pytest.raises(CapValidationFailedError):
-        await _publish_approved(
-            session=db_async,
-            current_user=user,
-            alert_id=draft.id,
-            payload=CapPublishAction(),
-        )
+    steps = {"session": db_async, "current_user": user, "alert_id": draft.id}
+    if step == "publish":
+        await cap_service.submit_alert(**steps, payload=CapAlertAction())
+        await cap_service.approve_alert(**steps, payload=CapAlertAction())
+    await _name(db_async, draft, other)
+    row = await db_async.get(CapAlert, draft.id)
+    assert row is not None
+    before = row.lifecycle_state
+    call, action = {
+        "submit": (cap_service.submit_alert, CapAlertAction()),
+        "publish": (cap_service.publish_alert, CapPublishAction()),
+        "emergency": (
+            cap_service.emergency_publish_alert,
+            CapEmergencyPublish(reason="Duty decision"),
+        ),
+    }[step]
+    with pytest.raises(CapValidationFailedError, match="an Alert takes no references"):
+        await call(**steps, payload=action)
+    await db_async.rollback()
+    await db_async.refresh(row)
+    assert row.lifecycle_state == before
 
 
 async def test_an_update_that_replaced_two_warnings_passes_both_on(

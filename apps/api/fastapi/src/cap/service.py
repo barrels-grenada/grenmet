@@ -125,6 +125,7 @@ from src.cap.schemas import (
     CapReviewRecord,
     CapSnapshotPublic,
     CapValidationResult,
+    cap_name_problem,
 )
 from src.cap.sign import (
     CapSigningError,
@@ -145,6 +146,8 @@ from src.cap.transitions import (
 from src.cap.validation import (
     MAX_IMPORT_BYTES,
     ensure_public_host,
+    identity_errors,
+    name_problems,
     validate_cap_alert,
     validate_feed_url,
     validate_import_url,
@@ -514,6 +517,20 @@ def _refuse_retired_product(infos: Sequence[CapInfoCreate] | None) -> None:
         raise CapValidationFailedError([RETIRED_PRODUCT_MESSAGE])
 
 
+def _refuse_bad_names(
+    msg_type: CapMessageType, payload: CapAlertCreate | CapAlertUpdate
+) -> None:
+    """New identifiers and senders follow the CAP character rules (422 otherwise)."""
+    problems = name_problems(
+        msg_type=msg_type,
+        identifier=payload.identifier,
+        sender=payload.sender,
+        references=payload.references or [],
+    )
+    if problems:
+        raise CapValidationFailedError(problems)
+
+
 async def create_alert(
     *,
     session: AsyncSession,
@@ -528,6 +545,7 @@ async def create_alert(
     # Another service's warning is stored as it was sent.
     if import_source is None:
         _refuse_retired_product(payload.info)
+        _refuse_bad_names(payload.msg_type, payload)
     settings = await get_or_create_settings(session=session)
     now = utc_now()
     alert = CapAlert(
@@ -579,6 +597,7 @@ async def update_alert(
         )
     if alert.import_source is None:
         _refuse_retired_product(payload.info)
+        _refuse_bad_names(payload.msg_type or alert.msg_type, payload)
 
     previous_state = alert.lifecycle_state.value
     update_data = payload.model_dump(exclude_unset=True)
@@ -993,6 +1012,9 @@ async def submit_alert(
     alert.allow_self_approval = policy.allow_self_approval
     if can_transition(alert.lifecycle_state, "submit"):
         await _require_current_product(session=session, alert=alert)
+        public = await _to_public(session=session, alert=alert)
+        if errors := identity_errors(public):
+            raise CapValidationFailedError(errors)
     return await _transition(
         session=session,
         current_user=current_user,
@@ -1658,7 +1680,8 @@ async def _walk_earlier(
                 continue
             seen.add(message.id)
             waiting.append(message)
-            if is_open:
+            # An identifier from before the CAP character rule would spoil the list.
+            if is_open and not cap_name_problem(message.identifier, "identifier"):
                 found.append(message)
     return sorted(found, key=lambda message: message.published_at or now, reverse=True)
 

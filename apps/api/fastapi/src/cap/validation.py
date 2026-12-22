@@ -2,6 +2,7 @@ import ipaddress
 import logging
 import re
 import socket
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse, urlsplit
@@ -23,7 +24,9 @@ from src.cap.schemas import (
     CapAlertPublic,
     CapAreaPublic,
     CapNameValue,
+    CapReferenceBase,
     CapValidationResult,
+    cap_name_problem,
 )
 from src.utils import safe_url
 from src.utils.datetime import utc_now
@@ -130,6 +133,54 @@ async def ensure_public_host(host: str) -> str:
     return addresses[0]
 
 
+def name_problems(
+    *,
+    msg_type: CapMessageType,
+    identifier: str | None,
+    sender: str | None,
+    references: Sequence[CapReferenceBase],
+) -> list[str]:
+    """The identifiers and senders given here that break the CAP character rules.
+
+    A Cancel repeats the sender and names the message as they were stored, so only its
+    own identifier is looked at: a warning can always be withdrawn.
+    """
+    named = [("identifier", identifier)]
+    if msg_type != CapMessageType.CANCEL:
+        named.append(("sender", sender))
+        for index, reference in enumerate(references, start=1):
+            named.append((f"references[{index}].sender", reference.sender))
+            named.append((f"references[{index}].identifier", reference.identifier))
+    return [
+        problem
+        for field, value in named
+        if value and (problem := cap_name_problem(value, field))
+    ]
+
+
+def identity_errors(alert: CapAlertPublic) -> list[str]:
+    """What is wrong with the names a message carries: its own and those it refers to.
+
+    Checked on submit and on publish. An imported message keeps what its sender wrote,
+    and a Cancel is never held back.
+    """
+    if alert.import_source is not None or alert.msg_type == CapMessageType.CANCEL:
+        return []
+    errors: list[str] = []
+    # Nothing checks or withdraws what an Alert refers to.
+    if alert.msg_type == CapMessageType.ALERT and alert.references:
+        errors.append("an Alert takes no references: use an Update or a Cancel")
+    errors.extend(
+        name_problems(
+            msg_type=alert.msg_type,
+            identifier=alert.identifier,
+            sender=alert.sender,
+            references=alert.references,
+        )
+    )
+    return errors
+
+
 def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
     errors: list[str] = []
     warnings: list[str] = []
@@ -146,14 +197,7 @@ def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
         errors.append("addresses are required when scope is Private")
     if alert.msg_type != CapMessageType.ALERT and not alert.references:
         errors.append("references are required for Update, Cancel, Ack, and Error")
-    # Nothing checks or withdraws what an Alert refers to. An imported one keeps what
-    # its sender wrote.
-    if (
-        alert.msg_type == CapMessageType.ALERT
-        and alert.references
-        and alert.import_source is None
-    ):
-        errors.append("an Alert takes no references: use an Update or a Cancel")
+    errors.extend(identity_errors(alert))
     if (
         alert.msg_type in (CapMessageType.ALERT, CapMessageType.UPDATE)
         and not alert.info

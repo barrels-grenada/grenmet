@@ -10,8 +10,9 @@ restorable; it skips incomplete sets and accepts an older migration revision
 (issue #1416).
 
 Reads backups only. It never connects to a live database, keeps the restored data
-in a tmpfs-backed container, prints table names and row counts but never row
-contents, and always removes the container and the downloaded dumps.
+in a tmpfs-backed container with no network and fixed memory, CPU and process limits,
+prints table names and row counts but never row contents, and always removes the
+container and the downloaded dumps.
 
 With --api-check it also starts the release's API image against the restored
 databases on an internal Docker network (no route to any other service), requires
@@ -74,6 +75,13 @@ DEFAULT_API_TIMEOUT = 300
 API_PORT = 8000
 API_PYTHON = "/app/.venv/bin/python"
 DEFAULT_MAIN_DATABASE = "app_prod"
+# The scheduled drill runs on the production host, so its database gets a share of that
+# host and no more. The in-memory disk counts towards the memory. The numbers are worked
+# out in docs/operations/restore-drill.md, "Database limits".
+DEFAULT_TMPFS_SIZE = "768m"
+DEFAULT_MEMORY = "1g"
+DATABASE_CPUS = "1"
+DATABASE_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
 # repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
 # step with the options of postgres_image in .github/workflows/restore-drill.yml.
@@ -557,7 +565,10 @@ def render_summary(
     # Nothing restored (encrypted backups, no key): never headline that as a pass.
     headline = (
         "ENCRYPTED, NOT RESTORED"
-        if verdict == "PASSED" and backup and backup.get("encrypted_only") and not results
+        if verdict == "PASSED"
+        and backup
+        and backup.get("encrypted_only")
+        and not results
         else verdict
     )
     lines = [
@@ -796,10 +807,12 @@ class Source:
 
 
 class ThrowawayPostgres:
-    def __init__(self, image, tmpfs_size):
+    def __init__(self, image, tmpfs_size, memory):
         self.name = f"restore-drill-{secrets.token_hex(4)}"
         self.image = image
         self.tmpfs_size = tmpfs_size
+        self.memory = memory
+        self.network = ["--network", "none"]  # every command goes through docker exec
         self.password = secrets.token_urlsafe(24)
 
     def data_mounts(self):
@@ -876,6 +889,17 @@ class ThrowawayPostgres:
                 # any CalledProcessError message.
                 "-e",
                 "POSTGRES_PASSWORD",
+                *self.network,
+                "--memory",
+                self.memory,
+                "--memory-swap",  # the same value: no swap on top
+                self.memory,
+                "--cpus",
+                DATABASE_CPUS,
+                "--pids-limit",
+                DATABASE_PIDS,
+                "--security-opt",
+                "no-new-privileges",
                 *self.data_mounts(),
                 self.image,
             ],
@@ -884,8 +908,19 @@ class ThrowawayPostgres:
         )
         self.assert_memory_only()
         for _ in range(90):
+            # Over TCP: while the image sets itself up, a temporary server answers on the
+            # socket only and is stopped again before the real one starts.
             ready = subprocess.run(
-                ["docker", "exec", self.name, "pg_isready", "-U", "postgres"],
+                [
+                    "docker",
+                    "exec",
+                    self.name,
+                    "pg_isready",
+                    "-h",
+                    "127.0.0.1",
+                    "-U",
+                    "postgres",
+                ],
                 capture_output=True,
                 check=False,
             )
@@ -953,9 +988,12 @@ class ThrowawayPostgres:
                 check=False,
             )
         if result.returncode:
-            # pg_restore errors can quote data; report only that it failed.
+            # pg_restore errors can quote data; report only that it failed, and whether
+            # the restored data outgrew its limit.
+            full = b"No space left on device" in result.stderr
             raise RuntimeError(
                 f"pg_restore failed for {database} (exit {result.returncode})"
+                + (": the data is over --tmpfs-size" if full else "")
             )
 
     def inspect(self, database):
@@ -1052,26 +1090,22 @@ class ApiUnderTest:
                 )
         return plain, secret
 
-    def start(self):
+    def create_network(self):
+        """Call before the database starts: a container without a network cannot join one."""
         run(
             ["docker", "network", "create", "--internal", self.network],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         self.network_created = True
-        run(
-            [
-                "docker",
-                "network",
-                "connect",
-                "--alias",
-                "drill-db",
-                self.network,
-                self.postgres.name,
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        self.postgres.network = [
+            "--network",
+            self.network,
+            "--network-alias",
+            "drill-db",
+        ]
+
+    def start(self):
         plain, secret = self._environment()
         command = [
             "docker",
@@ -1292,7 +1326,7 @@ def drill(args):
     source = Source(environment, args.source_dir)
     work = Path(tempfile.mkdtemp(prefix="restore-drill-"))
     work.chmod(0o700)
-    postgres = ThrowawayPostgres(args.image, args.tmpfs_size)
+    postgres = ThrowawayPostgres(args.image, args.tmpfs_size, args.memory)
     api = (
         ApiUnderTest(args.api_image, postgres, [], args.main_database)
         if args.api_check
@@ -1417,6 +1451,8 @@ def drill(args):
 
         started = time.monotonic()
         if dumps:
+            if api:
+                api.create_network()
             postgres.start()
         timings["start database"] = time.monotonic() - started
 
@@ -1527,7 +1563,8 @@ def main(argv=None):
     parser.add_argument(
         "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
     )
-    parser.add_argument("--tmpfs-size", default="4g")
+    parser.add_argument("--tmpfs-size", default=DEFAULT_TMPFS_SIZE)
+    parser.add_argument("--memory", default=DEFAULT_MEMORY)
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
     parser.add_argument("--max-age-hours", type=int, default=DEFAULT_MAX_AGE_HOURS)
     parser.add_argument(

@@ -7,8 +7,8 @@
 
 The hourly observations of station 78958 (MBIA, manual, 24 hours a day) have two records
 today: the **paper register**, and the **Excel sheet** (the eRegister in Excel, a workbook per
-month, also called the CL1 sheet). The hourly SYNOP goes to WMO by the **present routes**: by email
-through EDIS (the **EDIS email**; confirmed by the owner on 22 Dec 2026) and by the present WIS2 route.
+month, also called the CL1 sheet). The **present routes** of the hourly SYNOP to WMO are the email
+through EDIS (the **EDIS email**) and the present WIS2 route.
 The new **eRegister** in GMS Admin becomes the third record. The owner has decided (14, 15 and 16 Dec
 2026):
 
@@ -22,17 +22,19 @@ The new **eRegister** in GMS Admin becomes the third record. The owner has decid
 How the three records work together (Barrels project lead, 22 Dec 2026):
 
 - During the run the paper register, the Excel sheet and the present routes carry on exactly as today.
-  eRegister is the only addition and sends nothing to WMO (#4228). The public weather pages show its
+  eRegister is the only addition and must send nothing to WMO (#4228). The public weather pages show its
   approved hours.
 - A correction in eRegister does not reach WMO during the run: whoever sent a wrong report sends the
-  corrected one, the way they do today (runbook, top of the page).
+  corrected one, the way they do today, and if they are off duty the GMS lead has it sent (runbook,
+  top of the page).
 - eRegister is compared with the Excel sheet for every UTC day, when the sheet for that day is
   complete, because that one can be saved as a file. The paper register settles any difference.
 - The change from the present routes to eRegister gets a plan of its own, agreed with everybody it
   concerns before anything changes, on 18 January at the earliest. What this page and the runbook say
   about the cutover is not that plan but an earlier draft, and nobody follows it.
 - The owner and the GMS lead decide together when a present record or route stops. The GMS lead gives
-  the word in writing, and it is logged. Until then every one of them goes on.
+  the word in writing, it is confirmed by a call, and it is logged. Until then every one of them
+  goes on.
 
 This page is the plan; the day-by-day checks, pass and fail criteria, the sending switch,
 rollback and communications are in `eregister-78958-parallel-run-runbook.md`. Code facts are in `docs/api/eregister-reference.md` (invariants in `apps/api/fastapi/src/eregister/AGENTS.md`);
@@ -43,18 +45,18 @@ person and no contact: roles only, because this repository is public.
 
 Production releases need the owner's one approval per window (two a day), so the last release that can
 carry a fix is the one approved on Friday 1 January. Rehearse on staging first
-(item 1.1). Tick each box with evidence from the day it was checked.
+(item 1.1). Tick each box on the day it was checked; the evidence is kept privately.
 
 ### 1.1 Rehearsal and build
 
 - [ ] Dress rehearsal on staging by Wednesday 30 December, with sending off: a full UTC day
       of test hours is entered and approved, and daily checks 1 to 3 and the export of
-      check 5 of the runbook are done on it. Staging has no wis2box storage and no
-      recipients, on purpose, so this proves recording and the refusals only. Never rehearse
-      on production.
+      check 5 of the runbook are done on it. This proves recording and the refusals only,
+      never a real send. Never rehearse on production.
 - [ ] The comparison of check 5 is proven with one real past day of the Excel sheet, on a
       local register: made-up staging hours have no Excel sheet to compare with. By the platform
-      runtime, before 30 December; the GMS lead hands over the sheet privately.
+      runtime, before 30 December; the GMS lead hands over the sheet privately, and every copy of
+      it is deleted after the test.
 - [ ] Production runs a build that includes everything in section 5 (the routes below
       are the ones on `dev` today; check `docs/api/routes.md`).
 - [ ] The register database exists in production with its own Alembic head applied
@@ -80,8 +82,7 @@ could go out as a real report.
       - secrets `WIS2BOX_S3_ACCESS_KEY_ID` and `WIS2BOX_S3_SECRET_ACCESS_KEY`.
 
       The station settings keep their defaults (`WIS2BOX_WIGOS_ID` is `0-20000-0-78958`).
-      The wis2box that receives production files must be up: the weather stack move is
-      tracked in #4083 (open).
+      The wis2box that receives production files must be up (#4083).
 - [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` stays unset. It is not for observations: it is the
       switch for handing CAP warnings to wis2box, which uses the same storage settings.
 - [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
@@ -90,8 +91,7 @@ could go out as a real report.
       freshness feed `wis2box_publications` (15 minute window) reports in the staff
       freshness report.
 - [ ] Daily send monitoring is configured: `docs/operations/launch-monitoring-inputs.md`
-      covers `eregister-sends` and `wis2-sends`; the production setup is still open
-      (#645). Without it a stuck send is not reported.
+      covers `eregister-sends` and `wis2-sends` (#645). It is in place before sending goes on.
 - [ ] The `grenmet_monitor` read of `eregister_send.refused_by_policy` works (#3030);
       the daily audit says so on stderr if it does not.
 
@@ -110,8 +110,8 @@ could go out as a real report.
 - [ ] The missing-hours page (`/wxproducts/hourly/missing`) answers for 78958 for a past
       day, for the person who will read it each day: it needs
       `eregister.missing_hours.read`, which only `gms-lead` holds.
-- [ ] The QC limits for the elements are decided and set, or the owner accepts that the
-      automatic value checks stay off (nothing is seeded):
+- [ ] The QC limits for the elements are decided and set, or the owner accepts a run without
+      them:
       `PUT /api/v1/eregister/org/qc-limits/{element}`.
 - [x] What is transmitted during the run: nothing, hours are recorded only (#4228).
 
@@ -158,8 +158,7 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on 4 
    with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
    email (no duplicate reports to WMO while the present routes still send). The same call
    with `{"enabled": true}` turns sending on: nobody makes it before the plan for the change
-   says so. The default is on; with it
-   off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
+   says so. With it off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
    `eregister_send_refused`): 78958 is record only until it is turned on. With it
    on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
    every role, observers included.
@@ -194,7 +193,8 @@ All true, else log the reason:
 - Every difference against the Excel sheet has an explanation. This one may be logged later, when
   the sheet for the day is complete.
 
-The GMS lead also asks the EDIS sender once a day whether every report went out (runbook, check 7).
+The GMS lead also asks the EDIS sender once a day whether every email report went out (runbook,
+check 7).
 That does not count for the go decision.
 
 ### 4.2 Go decision, Monday 18 January 2027
@@ -279,7 +279,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Start of the run (4 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
 | Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster                           |
 | Go (18 January): the run was good. Sending waits for the plan for the change | Owner, on the GMS lead's recommendation                              |
-| When a present record or route stops | Owner and GMS lead decide together; the GMS lead gives the word in writing |
+| When a present record or route stops | Owner and GMS lead decide together; the GMS lead gives the word in writing and confirms it by a call |
 | Rollback                          | The GMS lead may call it at any time; the owner is told the same day |
 
 ## 8. Open items

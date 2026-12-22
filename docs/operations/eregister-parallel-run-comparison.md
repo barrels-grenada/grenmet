@@ -25,9 +25,8 @@ line: hour, element, both values and the reason.
    estimate, not timed yet). The CSV is better than a copy of the whole workbook, because it holds only
    the hourly sheet. If it is the workbook, the platform runtime saves the CSV and deletes its copy of
    the workbook at once. Keep the CSV outside the repository (for example
-   `/home/<you>/private/78958/`); never keep station sheets or exports inside the repo, and never commit
-   a real sheet. The copies of the sheets and exports are deleted once the run is decided; GMS keeps
-   the originals.
+   `/home/<you>/private/78958/`), in a folder that only you can open; never keep station sheets or
+   exports inside the repo, and never commit a real sheet. See "The copies" below.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
@@ -49,6 +48,17 @@ listed too. Run a day only after it has ended, or the hours still to come are li
 The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
 day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
 4 January UTC starts at 20:00 on 3 January in Grenada.
+
+## The copies
+
+- **Remarks.** The hourly sheet has a free text column for remarks, which could hold a name. The
+  comparison does not use it. The platform runtime clears that text in the CSV as soon as it has it, and
+  keeps the column. The GMS lead need not do this: saving a CSV again in Excel can change its values.
+- **Deletion.** After the final go or stop (not an extension), the platform runtime, the reviewer and
+  the GMS lead each delete their own CSV copies, exports and differences files, also from the message
+  they were sent in. The sheet of the test before the run is deleted after the test.
+- **What stays.** Nobody deletes the workbook or anything in eRegister. The explanations stay in the
+  private log.
 
 ## Reading the result
 
@@ -100,5 +110,5 @@ station pressure, so those are not compared.
 
 Log each difference with its explanation (plan, section 4.1): a data-entry difference
 is training; one that points to an eRegister fault blocks the go decision (section 4.2). If the
-paper register shows that the report which went out was wrong, whoever sent it sends the corrected one,
-the way they do today (runbook, top of the page).
+paper register shows that the report which went out was wrong, tell the GMS lead at once: a corrected
+report is sent the way it is done today (runbook, top of the page).

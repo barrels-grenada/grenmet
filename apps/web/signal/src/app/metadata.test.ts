@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 // Only the metadata objects are read; the page and layout modules are not rendered.
@@ -39,6 +40,21 @@ describe("Signal titles and share metadata", () => {
     expect(JSON.stringify(metadata)).not.toMatch(OLD_TAGLINE);
     expect(metadata.openGraph).toMatchObject({ siteName: "Grenada Signal" });
     expect(metadata.twitter).toEqual({ card: "summary" });
+  });
+
+  it("asks search engines not to index any page", async () => {
+    const { metadata } = await import("./layout");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("says at the top of every page that this is an old preview", async () => {
+    const { default: RootLayout } = await import("./layout");
+    const html = renderToStaticMarkup(RootLayout({ children: "page body" }));
+    const notice = html.indexOf(
+      "This is a preview from October 2026, not current news."
+    );
+    expect(notice).toBeGreaterThan(-1);
+    expect(notice).toBeLessThan(html.indexOf("page body"));
   });
 
   it("uses the corrected tagline in the front page title", async () => {

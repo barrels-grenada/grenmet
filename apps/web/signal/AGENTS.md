@@ -9,7 +9,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 ## Delivery order
 
 - **Frontend first:** finish and review the reader design before implementing the dedicated Signal CMS; the owner explicitly deferred CMS work.
-- **Demo material:** the original fixtures remain at their URLs and in the archive. The homepage uses sixteen source-attributed editorial previews awaiting human review; keep notices. The site is indexed (owner decision, 16 Nov 2026); only `subscribe/status` is `noindex`.
+- **Demo material:** the original fixtures remain at their URLs and in the archive. The homepage uses sixteen source-attributed editorial previews awaiting human review; keep notices. Every page is `noindex, nofollow`, the sitemap is empty and a preview notice (`src/lib/preview.ts`) sits above the header until there is current, reviewed news (this replaces the 16 Nov 2026 indexing decision).
 
 ## Reader
 
@@ -42,7 +42,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 ## Analytics, privacy and crawlers
 
 - `PostHogProvider app="signal"` in `src/app/layout.tsx`: PostHog runs only after the visitor's stored privacy choice (one shared prompt, `@barrelsgd/ui`); policy at `/privacy`. Never send search queries or form values to analytics.
-- `src/app/llms.txt` (built by `src/lib/llms-txt.ts`), `robots.ts` and `sitemap.ts` serve crawlers. `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163).
+- `src/app/llms.txt` (built by `src/lib/llms-txt.ts`), `robots.ts` (crawlable, so `noindex` is seen) and `sitemap.ts` (empty while the site is a preview) serve crawlers. `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163).
 
 ## Verification
 

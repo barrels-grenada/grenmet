@@ -184,7 +184,21 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
 
 
 @pytest.mark.parametrize(
-    "group", ["09015KTS", "09015 KT", "15KT", "140P99KT", "09012MPS", "8/1", "9" * 390]
+    "group",
+    [
+        "09015KTS",
+        "09015 KT",
+        "15KT",
+        "0905KT",
+        "9015KT",
+        "2510G20KT",
+        "0510 KT",
+        "140P99KT",
+        "09012MPS",
+        "8/1",
+        "1/2",
+        "9" * 390,
+    ],
 )
 def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
     workbook = rules_tests.SynopWorkbook.model_validate(

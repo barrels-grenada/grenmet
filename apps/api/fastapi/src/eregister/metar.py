@@ -69,7 +69,11 @@ _VERTICAL = re.compile(r"^VV(\d{3}|///)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
 _QNH = re.compile(r"^Q(\d{4})$")
 # A wind or temperature in any form it is typed in, right or not: only for its number.
-_ANY_WIND = re.compile(r"^(?:VRB|\d{3})?P?(\d{2,99})(?:GP?(\d{2,99}))?(KTS?|MPS)$")
+# Without a direction only two or three digits are a speed: 0905KT is 09005KT with a digit
+# left out, not 905 kt.
+_ANY_WIND = re.compile(
+    r"^(?:(?:VRB|\d{3})P?(\d{2,99})|P?(\d{2,3}))(?:GP?(\d{2,99}))?(KTS?|MPS)$"
+)
 _ANY_TEMPERATURE = re.compile(r"^([M-]?\d{1,99})/([M-]?\d{1,99}|//)?$")
 _SPACE_BEFORE_UNIT = re.compile(r"(?<=\d) (?=(?:KTS?|MPS)\b)")
 
@@ -426,9 +430,9 @@ def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
         standard = _WIND.match(token) or _TEMPERATURE.match(token)
         named = "" if standard else f" ({token})"
         if wind := _ANY_WIND.match(token):
-            speed, gust, unit = wind.groups()
+            directed, alone, gust, unit = wind.groups()
             indicator = "1" if unit == "MPS" else ""
-            for label, typed in (("wind", speed), ("gust", gust)):
+            for label, typed in (("wind", directed or alone), ("gust", gust)):
                 if typed is not None:
                     problems.append(
                         value_limits.wind_problem(

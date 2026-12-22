@@ -7,6 +7,7 @@ off so the register does not duplicate reports the existing route still sends.
 from collections.abc import AsyncGenerator
 from datetime import UTC
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -20,7 +21,7 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
-from src.eregister import publisher, sends, stations
+from src.eregister import publisher, recorded_only, sends, stations
 from src.eregister.models import ERegisterSend
 from src.eregister.register import DOMAIN
 from src.main import app
@@ -84,9 +85,13 @@ async def test_approving_with_sending_off_records_without_queuing(
 
 @pytest.mark.usefixtures("incoming", "recipients")
 async def test_switching_back_on_queues_the_next_approval(
-    send_client: tuple[httpx.AsyncClient, User],
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, _ = send_client
+    # These tests save an old hour; here it stands for the next one after the switch.
+    monkeypatch.setattr(
+        recorded_only, "switched_on_at", AsyncMock(return_value=send_tests.OBSERVED)
+    )
     await client.put(URL, json={"enabled": False})
     on = await client.put(URL, json={"enabled": True})
     assert on.json()["sends_enabled"] is True
@@ -144,7 +149,7 @@ async def test_a_hand_email_send_is_refused_with_the_switch_off(
     ).all()
     assert len(rows) == 1
     await client.put(URL, json={"enabled": True})
-    # The hour was recorded while sending was off, so a person has to state this.
+    # The hour is from before the switch-on, so a person has to state this.
     again = await client.post(
         f"/api/v1/eregister/observations/{observation}/email",
         json={"old_system_did_not_send": True},

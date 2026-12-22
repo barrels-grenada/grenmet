@@ -318,10 +318,10 @@ async def queue_email(
         raise AppException(NO_RECIPIENTS_MESSAGE, 409)
     await recorded_only.require_statement(
         session,
-        register,
         observation_id=observation_id,
         station_id=item.station_id,
         observed_at=item.observed_at,
+        approved_at=item.row["qc_at"],
         target=TARGET_EMAIL,
         actor_id=user.id,
         old_system_did_not_send=old_system_did_not_send,
@@ -806,10 +806,10 @@ async def queue_wis2(
     # Under the hour lock, so a file of this hour being queued elsewhere is seen.
     await recorded_only.require_statement(
         session,
-        register,
         observation_id=observation_id,
         station_id=item.station_id,
         observed_at=item.observed_at,
+        approved_at=item.row["qc_at"],
         target=TARGET_WIS2,
         actor_id=user.id,
         old_system_did_not_send=old_system_did_not_send,

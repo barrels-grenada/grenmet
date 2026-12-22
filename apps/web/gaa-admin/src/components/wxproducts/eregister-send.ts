@@ -16,7 +16,7 @@ export interface SendController {
   error: string | null;
   history: ObservationSend[];
   /**
-   * The hour was recorded while sending was off: it goes only after the person
+   * The hour is from before sending was switched on: it goes only after the person
    * states that the old system did not send it.
    */
   needsStatement: boolean;
@@ -92,12 +92,12 @@ export function failedReason(sends: ObservationSend[]): string | null {
   return null;
 }
 
-function wasRecordedWhileOff(error: unknown): boolean {
+function isBeforeSendingOn(error: unknown): boolean {
   return Boolean(
     error &&
       typeof error === "object" &&
-      "recorded_while_off" in error &&
-      error.recorded_while_off === true
+      "before_sending_on" in error &&
+      error.before_sending_on === true
   );
 }
 
@@ -207,7 +207,7 @@ export function useObservationSends(
           throwOnError: false,
         });
         if (result.error || !result.data) {
-          if (wasRecordedWhileOff(result.error)) {
+          if (isBeforeSendingOn(result.error)) {
             setStatement({ hour, stated: false });
             return;
           }

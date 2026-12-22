@@ -1,16 +1,19 @@
-"""Hours recorded while sending was off stay unsent when it is on again (#3041)."""
+"""Hours from before sending was switched on stay unsent (#3041)."""
 
+import logging
+import time
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.database import async_session_factory
-from src.eregister import deliveries, recorded_only, recover
+from src.eregister import recorded_only, recover
+from src.eregister.models import ERegisterSend
 from tests import test_eregister_send as send_tests
 
 send_client = send_tests.send_client
@@ -106,8 +109,8 @@ async def test_a_hand_send_needs_the_statement_and_records_who_made_it(
     for body in (None, {"resend": True}, {"old_system_did_not_send": False}):
         refused = await client.post(url(observation, target), json=body)
         assert refused.status_code == 409, refused.text
-        assert refused.json()["recorded_while_off"] is True
-        assert "the old system reported it" in refused.json()["detail"]
+        assert refused.json()["before_sending_on"] is True
+        assert "the old system may have reported it" in refused.json()["detail"]
     assert await queued(client, observation) == set()
     assert await statements() == []
 
@@ -152,20 +155,52 @@ async def test_an_hour_of_the_off_time_approved_afterwards_is_not_sent(
     assert await queued(client, observation) == set()
 
 
-@pytest.mark.parametrize(
-    ("off", "on"),
-    [
-        (HOUR - timedelta(hours=3), HOUR),
-        (HOUR + timedelta(minutes=1), HOUR + timedelta(hours=1)),
-    ],
-)
-async def test_an_hour_outside_the_off_time_is_sent_on_approval(
-    send_client: Client, off: datetime, on: datetime
+async def test_the_first_hour_after_the_switch_on_is_sent_on_approval(
+    send_client: Client,
 ) -> None:
-    """The first hour after the switch, and one observed just before it went off."""
     client, _ = send_client
-    await switch_entry(enabled=False, at=off)
-    await switch_entry(enabled=True, at=on)
+    await switch_entry(enabled=False, at=HOUR - timedelta(hours=3))
+    await switch_entry(enabled=True, at=HOUR)
+    observation = await send_tests.save(client)
+    await accept(client, observation)
+    assert await queued(client, observation) == {"wis2", "email"}
+
+
+async def test_an_hour_from_before_the_switch_off_is_not_sent_either(
+    send_client: Client,
+) -> None:
+    """Its own send failed or was cancelled, and the old system then reported it."""
+    client, _ = send_client
+    await switch_entry(enabled=False, at=HOUR + timedelta(minutes=1))
+    await switch_entry(enabled=True, at=HOUR + timedelta(hours=1))
+    observation = await send_tests.save(client)
+    await accept(client, observation)
+    assert await queued(client, observation) == set()
+    refused = await client.post(url(observation, "publish"))
+    assert refused.json()["before_sending_on"] is True
+
+
+async def test_an_hour_after_a_switch_on_that_failed_is_not_sent(
+    send_client: Client,
+) -> None:
+    """The entry is written first: the second "off" shows that it never was on."""
+    client, _ = send_client
+    await switch_entry(enabled=False, at=HOUR - timedelta(hours=3))
+    await switch_entry(enabled=True, at=HOUR - timedelta(hours=1))
+    await switch_entry(enabled=False, at=HOUR + timedelta(hours=1), old=False)
+    await switch_entry(enabled=True, at=HOUR + timedelta(hours=2))
+    observation = await send_tests.save(client)
+    await accept(client, observation)
+    assert await queued(client, observation) == set()
+
+
+async def test_a_second_on_while_it_is_on_does_not_hold_the_hours_between(
+    send_client: Client,
+) -> None:
+    client, _ = send_client
+    await switch_entry(enabled=False, at=HOUR - timedelta(hours=3))
+    await switch_entry(enabled=True, at=HOUR - timedelta(hours=1))
+    await switch_entry(enabled=True, at=HOUR + timedelta(hours=1), old=True)
     observation = await send_tests.save(client)
     await accept(client, observation)
     assert await queued(client, observation) == {"wis2", "email"}
@@ -178,7 +213,7 @@ async def test_a_correction_of_such_an_hour_is_not_sent(send_client: Client) -> 
     await accept(client, correction)
     assert await queued(client, correction) == set()
     refused = await client.post(url(correction, "publish"))
-    assert refused.json()["recorded_while_off"] is True
+    assert refused.json()["before_sending_on"] is True
 
 
 async def test_a_correction_follows_an_hour_that_was_sent_by_hand(
@@ -194,6 +229,39 @@ async def test_a_correction_follows_an_hour_that_was_sent_by_hand(
     assert await queued(client, correction) == {"wis2", "email"}
 
 
+@pytest.fixture
+def grenada_clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Run on a machine set to Grenada time: approval times are still stored in UTC."""
+    monkeypatch.setenv("TZ", "America/Grenada")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.usefixtures("grenada_clock")
+@pytest.mark.parametrize("target", ["publish", "email"])
+async def test_a_correction_approved_while_off_needs_the_statement(
+    send_client: Client, target: str
+) -> None:
+    """eRegister sent the original, but the old system reported this correction."""
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    for sent in ("publish", "email"):
+        response = await client.post(url(observation, sent))
+        assert response.status_code == 202, response.text
+    async with async_session_factory() as session:
+        await session.execute(update(ERegisterSend).values(status="sent"))
+        await session.commit()
+    await switch(client, enabled=False)
+    correction = await correct(client, observation)
+    await accept(client, correction)
+    await switch(client, enabled=True)
+    refused = await client.post(url(correction, target))
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["before_sending_on"] is True
+
+
 async def test_recover_refuses_such_an_hour(
     send_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -204,7 +272,7 @@ async def test_recover_refuses_such_an_hour(
         RECOVER, json={"station_id": "78958", "hour": HOUR.isoformat()}
     )
     assert refused.status_code == 409, refused.text
-    assert "the old system reported it" in refused.json()["detail"]
+    assert "the old system may have reported it" in refused.json()["detail"]
     assert await queued(client, observation) == set()
 
 
@@ -218,26 +286,14 @@ async def test_a_statement_for_any_other_hour_changes_nothing(
     assert await statements() == []
 
 
-async def test_an_off_entry_that_never_took_effect_blocks_nothing(
-    send_client: Client,
+async def test_an_off_entry_that_never_took_effect_blocks_nothing_but_is_logged(
+    send_client: Client, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The entry is written before the switch, which then failed: sending stayed on."""
     client, _ = send_client
-    await switch_entry(enabled=False, at=HOUR - timedelta(hours=1))
+    await switch_entry(enabled=False, at=HOUR + timedelta(hours=1))
     observation = await send_tests.save(client)
-    await accept(client, observation)
+    with caplog.at_level(logging.WARNING, logger=recorded_only.logger.name):
+        await accept(client, observation)
     assert await queued(client, observation) == {"wis2", "email"}
-
-
-async def test_an_on_entry_that_never_took_effect_does_not_end_the_period(
-    db_async: AsyncSession,
-) -> None:
-    await switch_entry(enabled=False, at=HOUR)
-    await switch_entry(enabled=True, at=HOUR + timedelta(hours=1))
-    await switch_entry(enabled=True, at=HOUR + timedelta(hours=2))
-    # A repeat while it is on is no change of the period.
-    await switch_entry(enabled=True, at=HOUR + timedelta(hours=9), old=True)
-    periods = await deliveries.off_periods(
-        db_async, station_id="78958", until=datetime.now(UTC)
-    )
-    assert periods == [(HOUR, HOUR + timedelta(hours=2))]
+    assert "the last audit entry switched it off" in caplog.text

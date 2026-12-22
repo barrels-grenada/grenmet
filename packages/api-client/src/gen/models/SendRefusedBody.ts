@@ -9,8 +9,8 @@
 export type SendRefusedBody = {
   detail: string;
   /**
-   * @description True when the hour was recorded while sending was off: it is sent only with `old_system_did_not_send: true`.
+   * @description True when the hour is from before sending was last switched on: it is sent only with `old_system_did_not_send: true`.
    * @default false
    */
-  recorded_while_off?: boolean;
+  before_sending_on?: boolean;
 };

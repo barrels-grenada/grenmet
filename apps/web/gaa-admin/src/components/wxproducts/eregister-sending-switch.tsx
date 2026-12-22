@@ -117,7 +117,7 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
           </AlertDialogTitle>
           <AlertDialogDescription>
             {turningOn
-              ? `From now on, approving an observation for station ${station} queues its WIS2 file and email again. Hours observed or approved while sending was off are not sent afterwards, and neither are their corrections.`
+              ? `From now on, approving an observation for station ${station} queues its WIS2 file and email again. Earlier hours that were not sent from here stay unsent, and so do their corrections.`
               : `This starts a record only run for station ${station}. Approved observations are saved and checked as usual, but there is no WIS2 file and no email. Files and emails still waiting are cancelled, and a hand send is refused. Hours left unsent show as "sending off" in the deliveries, not as late or failed.`}
           </AlertDialogDescription>
           <AlertDialogFooter>

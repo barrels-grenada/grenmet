@@ -143,7 +143,7 @@ const CONFIRM_TEXT: Record<SendTarget, string> = {
 /** Must match STATEMENT in apps/api/fastapi/src/eregister/recorded_only.py. */
 const STATEMENT = "The old system did not send this hour";
 
-/** An hour recorded while sending was off goes only after this is ticked. */
+/** An hour from before sending was switched on goes only after this is ticked. */
 function StatementCheck({
   observedAt,
   send,
@@ -155,9 +155,9 @@ function StatementCheck({
 }) {
   return (
     <div className="flex w-full flex-col gap-2">
-      <p>
-        This hour was recorded while sending was switched off, so the old system
-        reported it. Sending it again would be a second report.
+      <p role="alert">
+        This hour is from before sending was switched on, so the old system may
+        have reported it. Sending it again would be a second report.
       </p>
       <p className="font-medium" data-testid="statement-hour">
         Station {station}: {inBothTimes(observedAt)}

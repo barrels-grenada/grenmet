@@ -70,7 +70,7 @@ export function eregisterEmailRegisterObservationMutationOptions<
 
 /**
  * `POST /api/v1/eregister/observations/{observation_id}/email`
- * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat). An hour recorded while sending was off also needs `old_system_did_not_send: true`.
+ * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat). An hour from before sending was last switched on also needs `old_system_did_not_send: true`, unless it was emailed from here before.
  * @summary Email a register observation
  */
 export function useEregisterEmailRegisterObservation<TContext>(

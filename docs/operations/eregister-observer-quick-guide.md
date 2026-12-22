@@ -90,8 +90,8 @@ gives you those.
   the right observation hour, then Save and approve each. Tell your GMS lead which
   hours were entered late so the daily check can explain them.
 - **Once your GMS lead says that sending is on:** ask them before you enter or change any
-  earlier hour, and never press a send button for one. Approving it would send a second
-  report.
+  earlier hour, and never press a send button for one. The old system already reported
+  it, and WMO must not get it twice.
 - **Something looks wrong in the numbers** (a derived value, a warning that makes
   no sense): do not change the entry to make it go away. Note the hour and the
   warning and tell your GMS lead.

@@ -238,12 +238,12 @@ daily checks 1 to 3 go on.
      until then. The GMS lead has the old route go on, with the agreed hour and those after it,
      tells the same people, and starts again at step 1 with a new hour.
 5. **Do not send any hour before the agreed one.** The old route already reported it, and
-   WMO would get a duplicate. eRegister keeps an hour that was observed or approved while sending
-   was off unsent: approving it, correcting it and Recover do not send it. Only a hand send can,
-   after the person ticks "The old system did not send this hour". That name and time are
-   recorded. Nobody ticks it before the GMS lead has settled with the platform runtime that
-   neither route sent the hour. A correction of an earlier hour is recorded only: the GMS lead has
-   the old route send it.
+   WMO would get a duplicate. eRegister keeps every hour from before the switch went on unsent:
+   approving it, correcting it and Recover do not send it. Only a hand send can, after the person
+   ticks "The old system did not send this hour". That name and time are recorded. Nobody ticks it
+   before the GMS lead has settled with the platform runtime that neither route sent the hour. A
+   correction of an earlier hour is recorded only: the GMS lead has the old route send it. The one
+   exception is an hour that eRegister has sent by hand: approving its correction sends that too.
 6. **Watch the first three hours.** For each: accepted, then
    `GET /observations/{id}/sends` shows WIS2 `sent` within 30 minutes and email `sent`, and
    `wmo-deliveries` counts the hour on time (this is where on time is first measurable).
@@ -409,7 +409,7 @@ Checked against `dev` on 22 December 2026.
 | 3 | Plan wording on hand sends | Closed: the plan says they are refused |
 | 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
 | 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 14 days |
-| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Closed in the code (#3041): an hour observed or approved while sending was off stays unsent, and only a hand send with the person's statement goes out. Confirm at the staging rehearsal |
+| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Closed in the code (#3041): every hour from before the last switch-on that eRegister did not send itself stays unsent, and only a hand send with the person's statement goes out. Confirm at the staging rehearsal |
 | 7 | The hourly register says "sending is on" when it could not read the switch | Closed in the code (#3041): the page and the card say that the switch is not known, also after a change that could not be confirmed, and it can then be turned off but not on. Check 1 and the flip still read the setting itself |
 
 ## 10. Items outside the code

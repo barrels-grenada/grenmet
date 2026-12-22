@@ -440,7 +440,7 @@ SEND_RESPONSES = {
     409: {
         "model": SendRefusedBody,
         "description": "Not configured, not sendable, already sent (use resend), or "
-        "recorded while sending was off (`recorded_while_off`)",
+        "from before sending was switched on (`before_sending_on`)",
     },
     422: {
         "model": DecisionRefusedBody,
@@ -459,7 +459,8 @@ SEND_RESPONSES = {
         "EREGISTER_OBS_RECIPIENTS through the email outbox. Requires "
         "`eregister.observations.email`. 409 when no recipients are configured or the "
         "observation was already emailed (send `resend: true` to repeat). An hour "
-        "recorded while sending was off also needs `old_system_did_not_send: true`."
+        "from before sending was last switched on also needs "
+        "`old_system_did_not_send: true`, unless it was emailed from here before."
     ),
     responses=SEND_RESPONSES,
 )
@@ -497,9 +498,9 @@ async def email_register_observation(
         "schedule gives it to the automatic source, when another observation "
         "holds the hour, or when this one is already queued (WIS2 is never "
         "repeated; `resend` is ignored). An observation older than 31 days is refused "
-        "with 422. An hour recorded while sending was off (observed or accepted in "
-        "that time) is refused with 409 unless the person states "
-        "`old_system_did_not_send: true`; the statement is audited."
+        "with 422. An hour from before the station's sending was last switched on is "
+        "refused with 409 unless it was published from here before, or the person "
+        "states `old_system_did_not_send: true`; the statement is audited."
     ),
     responses=SEND_RESPONSES,
 )
@@ -1399,8 +1400,9 @@ async def put_station_settings(
     description=(
         "`enabled: false` makes approving an observation record it without "
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
-        "`true` is the default and queues them as before, except for hours observed or "
-        "accepted while it was off: those stay unsent, and so do their corrections. "
+        "`true` is the default and queues them as before, except for hours from before "
+        "it was last switched on that were never sent from here: those stay unsent, "
+        "and so do their corrections. "
         "While off, a hand WIS2 "
         "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
         "and an audit entry. Audited (entity "

@@ -703,7 +703,7 @@ class SendObservationRequest(BaseModel):
         default=False,
         description=(
             "The person states that the old system did not send this hour. Needed to "
-            "send an hour that was recorded while the station's sending was off; who "
+            "send an hour from before the station's sending was last switched on; who "
             "stated it is audited. Ignored for any other hour."
         ),
     )
@@ -712,11 +712,11 @@ class SendObservationRequest(BaseModel):
 class SendRefusedBody(ApiError):
     """Why a hand send was refused."""
 
-    recorded_while_off: bool = Field(
+    before_sending_on: bool = Field(
         default=False,
         description=(
-            "True when the hour was recorded while sending was off: it is sent only "
-            "with `old_system_did_not_send: true`."
+            "True when the hour is from before sending was last switched on: it is "
+            "sent only with `old_system_did_not_send: true`."
         ),
     )
 

@@ -273,12 +273,12 @@ describe("send actions", () => {
     });
   });
 
-  describe("an hour recorded while sending was off", () => {
+  describe("an hour from before sending was switched on", () => {
     const refused = {
       data: undefined,
       error: {
-        detail: "Not sent: this hour was recorded while sending was off.",
-        recorded_while_off: true,
+        detail: "Not sent: this hour is from before sending was switched on.",
+        before_sending_on: true,
       },
     };
     const approved = () => OBSERVATION;
@@ -302,7 +302,9 @@ describe("send actions", () => {
       expect(screen.getByTestId("statement-hour").textContent).toBe(
         "Station 78958: Monday 4 January 2027, 00:00 UTC (Sunday 3 January 2027, 20:00 in Grenada)"
       );
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain(
+        "the old system may have reported it"
+      );
       expect((confirmButton() as HTMLButtonElement).disabled).toBe(true);
       expect(mocks.publish.mock.calls[0]?.[0]).toMatchObject({
         body: { old_system_did_not_send: false },

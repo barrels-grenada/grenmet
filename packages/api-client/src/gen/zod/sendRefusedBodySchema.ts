@@ -15,8 +15,8 @@ export const sendRefusedBodySchema = z.object({
    */
   detail: z.string(),
   /**
-   * Recorded While Off
-   * True when the hour was recorded while sending was off: it is sent only with `old_system_did_not_send: true`.
+   * Before Sending On
+   * True when the hour is from before sending was last switched on: it is sent only with `old_system_did_not_send: true`.
    */
-  recorded_while_off: z.boolean().optional().default(false),
+  before_sending_on: z.boolean().optional().default(false),
 });

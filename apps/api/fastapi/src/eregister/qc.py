@@ -469,7 +469,7 @@ async def _set_state(
             "state": target,
             "notes": clean_reason,
             "by": str(user.id),
-            "at": utc_now(),
+            "at": datetime.now(UTC),
             "id": str(observation_id),
             "clear": action == "reopen",
         },
@@ -535,7 +535,7 @@ async def review(
             "outcome": outcome,
             "note": clean,
             "by": str(user.id),
-            "at": utc_now(),
+            "at": datetime.now(UTC),
             "id": str(observation_id),
         },
     )
@@ -644,7 +644,7 @@ async def review_day(
                 "outcome": outcome,
                 "note": clean,
                 "by": str(user.id),
-                "at": utc_now(),
+                "at": datetime.now(UTC),
             },
         )
     await register.commit()

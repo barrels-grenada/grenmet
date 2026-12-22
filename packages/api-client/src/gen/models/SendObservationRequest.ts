@@ -10,7 +10,7 @@ export type SendObservationRequest = {
    */
   resend?: boolean;
   /**
-   * @description The person states that the old system did not send this hour. Needed to send an hour that was recorded while the station's sending was off; who stated it is audited. Ignored for any other hour.
+   * @description The person states that the old system did not send this hour. Needed to send an hour from before the station's sending was last switched on; who stated it is audited. Ignored for any other hour.
    * @default false
    */
   old_system_did_not_send?: boolean;

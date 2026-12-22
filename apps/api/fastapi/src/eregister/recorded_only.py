@@ -1,107 +1,130 @@
-"""Hours recorded while a station's sending was switched off (#3041).
+"""Hours from before a station's sending was last switched on (#3041).
 
 While the switch is off another system reports the station, so WMO already has these
 hours and a file from here would be a second report. They stay unsent after the switch
 is back on: approval, corrections and Recover are refused. A person may still send one
 by hand, by stating that the old system did not send it; who said so is audited.
 
-An hour counts when its observation time, or the approval of the observation or of one
-it corrects, falls in an off period. Both are read from the audit log, which is written
-before the switch changes, so nothing is typed in at the switch-over and an hour keyed
-late from paper counts too.
+Every hour before the switch-on counts, also one recorded before the switch went off:
+its send may have failed or been cancelled, and the other system then took it over. Only
+an hour that eRegister sent itself is its own to send again. The time comes from the
+audit log, so nothing is typed in at the switch-over.
 """
 
-from collections.abc import Iterable
+import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
 
-from . import deliveries, gate
-from .exceptions import RecordedWhileOffError
+from . import gate, stations
+from .exceptions import BeforeSendingOnError
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
+
+logger = logging.getLogger(__name__)
 
 #: What the person confirms. The page shows the same words.
 STATEMENT = "The old system did not send this hour"
 
 
-def _in_any(moment: datetime, periods: Iterable[deliveries.OffPeriod]) -> bool:
-    return any(off <= moment and (on is None or moment < on) for off, on in periods)
+async def switched_on_at(session: AsyncSession, station_id: str) -> datetime | None:
+    """When sending last went from off to on; None for a station that never was off.
 
-
-async def _approved_at(
-    session: AsyncSession, observation_ids: list[UUID]
-) -> list[datetime]:
-    rows = await session.scalars(
-        select(AuditEntry.created_at).where(
-            AuditEntry.entity_type == "eregister_observation",
-            AuditEntry.entity_id.in_([str(item) for item in observation_ids]),
-            AuditEntry.action == "accept",
-        )
-    )
-    return [moment.replace(tzinfo=UTC) for moment in rows]
-
-
-async def _sent_from_here(
-    session: AsyncSession, *, station_id: str, observed_at: datetime, target: str
-) -> bool:
-    """eRegister itself sent this hour, so its corrections belong here too."""
-    found = await session.scalar(
-        select(func.count())
-        .select_from(ERegisterSend)
+    An entry is written before the switch changes, so one may stand for a change that
+    failed. ``old`` is what the switch really was: the newest entry from off to on is the
+    real one, because the caller has seen that the switch is on now.
+    """
+    entries = await session.scalars(
+        select(AuditEntry)
         .where(
-            ERegisterSend.station_id == station_id,
-            ERegisterSend.target == target,
-            ERegisterSend.observed_at
-            == observed_at.astimezone(UTC).replace(tzinfo=None),
-            ERegisterSend.status.in_((STATUS_QUEUED, STATUS_SENT)),
+            AuditEntry.entity_type == stations.AUDIT_ENTITY,
+            AuditEntry.entity_id == station_id,
         )
+        .order_by(AuditEntry.created_at.desc(), AuditEntry.id.desc())
     )
-    return bool(found)
+    changes = [
+        (entry.created_at, change)
+        for entry in entries
+        for change in entry.changes
+        if change.get("field") == "sends_enabled"
+    ]
+    if changes and changes[0][1].get("new") is False:
+        # A switch-off that failed, or a change made outside the API.
+        logger.warning(
+            "eRegister sending is on, but the last audit entry switched it off",
+            extra={"station_id": station_id},
+        )
+    for when, change in changes:
+        if change.get("old") is False and change.get("new") is True:
+            return when.replace(tzinfo=UTC)
+    return None
 
 
-async def applies(
+async def _is_ours(
     session: AsyncSession,
-    register: AsyncSession,
     *,
     observation_id: UUID,
     station_id: str,
     observed_at: datetime,
+    approved_at: datetime | None,
+    target: str,
+    switched_on: datetime,
+) -> bool:
+    """Whether eRegister sent this observation, or this approval follows such a send.
+
+    A correction approved while sending was off is not: the other system reported it.
+    """
+    sent = set(
+        await session.scalars(
+            select(ERegisterSend.observation_id).where(
+                ERegisterSend.station_id == station_id,
+                ERegisterSend.target == target,
+                ERegisterSend.observed_at
+                == observed_at.astimezone(UTC).replace(tzinfo=None),
+                ERegisterSend.status.in_((STATUS_QUEUED, STATUS_SENT)),
+            )
+        )
+    )
+    if observation_id in sent:
+        return True
+    return bool(sent) and approved_at is not None and approved_at >= switched_on
+
+
+async def applies(
+    session: AsyncSession,
+    *,
+    observation_id: UUID,
+    station_id: str,
+    observed_at: datetime,
+    approved_at: datetime | None,
     target: str,
 ) -> bool:
-    """Whether the hour was recorded while sending was off and never sent from here."""
-    # The switch is on now, so a period without an end is an "off" that never took
-    # effect (its audit entry is written first).
-    periods = [
-        period
-        for period in await deliveries.off_periods(
-            session, station_id=station_id, until=datetime.now(UTC)
-        )
-        if period[1] is not None
-    ]
-    if not periods:
+    """Whether another system may have reported this hour."""
+    switched_on = await switched_on_at(session, station_id)
+    if switched_on is None or gate.valid_hour(observed_at) >= switched_on:
         return False
-    if not _in_any(gate.valid_hour(observed_at), periods):
-        chain = [observation_id, *await gate.ancestors(register, observation_id)]
-        approvals = await _approved_at(session, chain)
-        if not any(_in_any(moment, periods) for moment in approvals):
-            return False
-    return not await _sent_from_here(
-        session, station_id=station_id, observed_at=observed_at, target=target
+    return not await _is_ours(
+        session,
+        observation_id=observation_id,
+        station_id=station_id,
+        observed_at=observed_at,
+        approved_at=approved_at,
+        target=target,
+        switched_on=switched_on,
     )
 
 
 async def require_statement(
     session: AsyncSession,
-    register: AsyncSession,
     *,
     observation_id: UUID,
     station_id: str,
     observed_at: datetime,
+    approved_at: datetime | None,
     target: str,
     actor_id: UUID,
     old_system_did_not_send: bool,
@@ -113,15 +136,15 @@ async def require_statement(
     """
     if not await applies(
         session,
-        register,
         observation_id=observation_id,
         station_id=station_id,
         observed_at=observed_at,
+        approved_at=approved_at,
         target=target,
     ):
         return
     if not old_system_did_not_send:
-        raise RecordedWhileOffError()
+        raise BeforeSendingOnError()
     audit_service.set_actor(session, actor_id)
     audit_service.stage_entry(
         session,

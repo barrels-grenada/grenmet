@@ -5,7 +5,7 @@ const handOver = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ getSession }));
 vi.mock("@/lib/handover", () => ({ handOver }));
 
-import { draftFrom } from "@/lib/draft";
+import { draftFor } from "@/lib/draft";
 import { POST } from "./route";
 
 const params = Promise.resolve({ org: "gaa", logId: "olg_1" });
@@ -20,12 +20,15 @@ function form(body: Record<string, string>, origin = ORIGIN) {
   });
 }
 
-const draftOf = (response: Awaited<ReturnType<typeof POST>>) =>
-  draftFrom((name) => response.cookies.get(name)?.value);
+const draftOf = (response: Awaited<ReturnType<typeof POST>>, by = "user-a") =>
+  draftFor((name) => response.cookies.get(name)?.value, {
+    about: "olg_1",
+    by,
+  });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getSession.mockResolvedValue({ accessToken: "tok" });
+  getSession.mockResolvedValue({ accessToken: "tok", userId: "user-a" });
   handOver.mockResolvedValue({ kind: "ok", message: "Handover made." });
 });
 
@@ -64,12 +67,38 @@ describe("POST .../log/<logId>/handovers", () => {
     const response = await POST(form({ ...fields, note }), { params });
     expect(draftOf(response)).toEqual({
       about: "olg_1",
+      by: "user-a",
       reason: "This shift already has a handover.",
       fields: { ...fields, note },
     });
     const cookie = response.headers.get("set-cookie") ?? "";
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Path=/gaa/log/handovers");
+  });
+
+  it("shows a kept note only to the person who typed it", async () => {
+    handOver.mockResolvedValue({ kind: "conflict", message: "Taken." });
+    const response = await POST(form({ ...fields, note: "Mine" }), { params });
+    expect(draftOf(response, "user-b")).toBeNull();
+    // The same person, back within five minutes, still has their text.
+    expect(draftOf(response)?.fields.note).toBe("Mine");
+    expect(response.cookies.get("ops_draft0")?.maxAge).toBe(300);
+    expect(response.cookies.get("ops_draft_at")?.value).toBe(
+      "/gaa/log/handovers"
+    );
+  });
+
+  it("keeps only the start, the end and the note", async () => {
+    handOver.mockResolvedValue({ kind: "conflict", message: "Taken." });
+    const response = await POST(
+      form({ ...fields, note: "Mine", password: "not-a-field" }),
+      { params }
+    );
+    expect(Object.keys(draftOf(response)?.fields ?? {}).sort()).toEqual([
+      "from",
+      "note",
+      "to",
+    ]);
   });
 
   it("counts a line break once, as the API does", async () => {

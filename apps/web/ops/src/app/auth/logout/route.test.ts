@@ -28,6 +28,22 @@ describe("POST /auth/logout", () => {
     expect((await POST(post({}))).status).toBe(403);
   });
 
+  it("clears a refused form's kept text for the next person", async () => {
+    const response = await POST(
+      post({
+        cookie: "ops_draft_at=%2Fgaa%2Flog%2Fhandovers",
+        origin: "https://ops.barrels.gd",
+      })
+    );
+    for (const name of ["ops_draft0", "ops_draft1", "ops_draft2"]) {
+      expect(response.cookies.get(name)).toMatchObject({
+        maxAge: 0,
+        path: "/gaa/log/handovers",
+        value: "",
+      });
+    }
+  });
+
   it("signs out a same-origin post", async () => {
     const response = await POST(post({ origin: "https://ops.barrels.gd" }));
     expect(response.status).toBe(303);

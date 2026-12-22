@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import type { Draft } from "@/lib/draft";
-import { draftFrom } from "@/lib/draft";
+import { draftFor } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
@@ -251,9 +251,13 @@ export default async function HandoverListPage({
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
-  const kept = draftFrom((name) => jar.get(name)?.value);
   const draft =
-    result.kind === "ok" && kept && kept.about === result.logId ? kept : null;
+    result.kind === "ok" && result.logId
+      ? draftFor((name) => jar.get(name)?.value, {
+          about: result.logId,
+          by: session.userId,
+        })
+      : null;
   const notice = draft
     ? { good: false, text: `Not handed over. ${draft.reason}` }
     : noticeFromFlash(flash, {

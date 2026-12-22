@@ -37,7 +37,7 @@ from src.cap.schemas import (
     CapDeliveryStatus,
     CapDeliveryViewPublic,
 )
-from src.cap.tasks import NOT_CONFIGURED_CHANNELS
+from src.cap.tasks import WIS2_KIND, wis2box_enabled
 from src.utils.datetime import utc_now
 
 # (channel key, label, job kind). The public feed has no job: the alert row is
@@ -48,6 +48,7 @@ JOB_CHANNELS: tuple[tuple[str, str, str], ...] = (
     ("webhooks", "Webhooks", "publish.webhooks"),
     ("social", "Social image", "publish.social_image"),
 )
+WIS2_CHANNEL = ("wis2box", "WIS2 (wis2box)", WIS2_KIND)
 _LIVE_STATES = frozenset(
     {
         CapLifecycleState.PUBLISHED,
@@ -132,15 +133,15 @@ async def get_delivery(
         _from_job(key=key, label=label, job=latest.get(kind))
         for key, label, kind in JOB_CHANNELS
     )
-    channels.extend(
-        CapDeliveryChannelPublic(
-            key=item["kind"].removeprefix("publish."),
-            label=item["name"],
-            status="not_configured",
+    if wis2box_enabled():
+        key, label, kind = WIS2_CHANNEL
+        channels.append(_from_job(key=key, label=label, job=latest.get(kind)))
+    else:
+        channels.append(
+            CapDeliveryChannelPublic(
+                key=WIS2_CHANNEL[0], label=WIS2_CHANNEL[1], status="not_configured"
+            )
         )
-        for item in NOT_CONFIGURED_CHANNELS
-        if item["kind"] == "publish.wis2box"
-    )
     return CapDeliveryViewPublic(alert_id=alert_id, channels=channels)
 
 
@@ -176,7 +177,8 @@ async def retry_channel(
 ) -> CapDeliveryChannelPublic:
     """Make the newest FAILED job of one channel due now. 409 for any other state."""
     require_permission(current_user=current_user, permission_key="cap.delivery.retry")
-    spec = next((c for c in JOB_CHANNELS if c[0] == channel), None)
+    retryable = (*JOB_CHANNELS, WIS2_CHANNEL) if wis2box_enabled() else JOB_CHANNELS
+    spec = next((c for c in retryable if c[0] == channel), None)
     if spec is None:
         raise CapDeliveryChannelNotFoundError()
     key, label, kind = spec

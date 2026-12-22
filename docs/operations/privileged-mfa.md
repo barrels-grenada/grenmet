@@ -1,7 +1,7 @@
 # Privileged MFA rollout and recovery
 
 **Owner:** Barrels Grenada platform engineering  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-22  
 
 **Status:** Implementation ready for staged acceptance; enforcement is switched on per environment with the `AUTH_PRIVILEGED_MFA_MODE` deployment variable
 
@@ -11,7 +11,7 @@ Privileged means an active superuser or an account with effective `user.manage` 
 
 ## Deployment readiness gates
 
-1. Deploy the additive migration and code with `AUTH_PRIVILEGED_MFA_MODE=disabled` set explicitly. The API's own default is `enforce` outside `ENVIRONMENT=local`, but the deploy renderer (`scripts/production/render-env.py`, `infra/docker/docker-compose.deploy.yml`) falls back to `disabled`, so nothing is enforced in staging or production until the owner sets the GitHub environment variable `AUTH_PRIVILEGED_MFA_MODE=enforce` and the secret `AUTH_TOTP_ENCRYPTION_KEYS`, runs `python -m src.auth.mfa_rollout` (dry run, `--apply`, `--check-readiness` exit 0) and every privileged person has enrolled and saved recovery codes. Existing administrators remain able to sign in. No ephemeral encryption key or JWT-secret fallback exists.
+1. Deploy the additive migration and code with `AUTH_PRIVILEGED_MFA_MODE=disabled` set explicitly. The API's own default is `enforce` outside `ENVIRONMENT=local`, but the deploy renderer (`scripts/production/render-env.py`, `infra/docker/docker-compose.deploy.yml`) falls back to `disabled`, so a deployment enforces nothing until the owner sets the GitHub environment variable `AUTH_PRIVILEGED_MFA_MODE=enforce` and the secret `AUTH_TOTP_ENCRYPTION_KEYS` for its environment, runs `python -m src.auth.mfa_rollout` (dry run, `--apply`, `--check-readiness` exit 0) and every privileged person has enrolled and saved recovery codes. Existing administrators remain able to sign in. No ephemeral encryption key or JWT-secret fallback exists.
 2. Generate a dedicated Fernet key using `Fernet.generate_key()` in a secure operator environment. Store it in the deployment secret manager as `AUTH_TOTP_ENCRYPTION_KEYS`, a JSON array of strings. Provision the same keys for every API worker and retain protected backup copies separately from database backups. Do not print keys into build logs, commit them, or write local environment files in this repository. Missing keys disable new authenticator setup and are explained in account security; enforce mode refuses to start without valid keys.
 3. From the FastAPI directory, with the deployment configuration supplied securely, run `uv run --no-sync --package fast-back python -m src.auth.mfa_rollout` for a dry run. Validate counts, then run the same command with `--apply` under reviewed operator change control. It validates every secret before changing any, encrypts legacy plaintext, and rewraps existing ciphertext under the first key. Never run it against a different database or while changing the key list across workers. Recovery codes are hashed, not decrypted or printed.
 4. Have every privileged person enrol at the shared account `/security` page, generate recovery codes, save them securely offline, and sign in again using an authenticator. Use at least two independently operated privileged accounts for recovery acceptance; no universal password or permanent MFA-exempt account is introduced.

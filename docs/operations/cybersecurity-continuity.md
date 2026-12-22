@@ -2,7 +2,7 @@
 
 **Status:** Draft  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-22  
 
 | Field | Detail |
 |---|---|
@@ -199,8 +199,8 @@ On 2026-12-11 every target above had passed. Recorded in the repository since: t
 quarterly [access review](../infrastructure.md#access-review), the monthly
 [restore drill](restore-drill.md) (a backup restore, not a full continuity drill) and the
 engineering [incident runbook](incident-runbook.md). Authenticator enforcement is
-still off in every environment ([privileged MFA](privileged-mfa.md)). New target dates
-are the owner's and GMS's decision.
+switched on per environment with `AUTH_PRIVILEGED_MFA_MODE`; the rollout gates are in
+[privileged MFA](privileged-mfa.md). New target dates are the owner's and GMS's decision.
 
 ---
 

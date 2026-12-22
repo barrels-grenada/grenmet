@@ -49,6 +49,10 @@ scripts/gms-ingest/*
 !scripts/gms-ingest/pyproject.toml
 !scripts/gms-ingest/src/
 !scripts/gms-ingest/src/**
+# The negation above re-includes everything under it: keep local env files out again.
+scripts/gms-ingest/src/**/.env
+scripts/gms-ingest/src/**/.env.*
+scripts/gms-ingest/src/**/*.env
 
 # Keep local caches, secrets and runtime artifacts out of every build.
 **/node_modules/

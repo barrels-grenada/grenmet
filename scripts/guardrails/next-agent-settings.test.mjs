@@ -6,99 +6,110 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CONFIG_NAME = /^next\.config\.(?:ts|mts|js|mjs|cjs)$/u;
-const SKIPPED_DIRS = new Set([
-  ".next",
-  ".turbo",
-  "dist",
-  "node_modules",
-  "out",
-]);
+const CONFIG_NAME = /(?:^|\/)next\.config\.(?:ts|mts|js|mjs|cjs)$/u;
 const VENDORED = /^(?:surface|wis2box)\//u;
 const GENERATED = /\/gen\//u;
-const MANAGED_MARKER = /nextjs-agent-|NEXT-AGENTS-MD-/u;
+const MANAGED_MARKER = /(?:BEGIN|END):next|NEXT-AGENTS-MD-/iu;
 const DOCS_POINTER = "node_modules/next/dist/docs/";
 const MIN_APPS = 10;
-const AGENT_RULES_OFF = /\bagentRules:\s*false\b/u;
-const AGENT_UPGRADE_OFF = /\bagentUpgrade:\s*false\b/u;
-const AGENT_FEEDBACK_ON = /\bagentFeedback:\s*true\b/u;
+const KEY_VALUE = (key) => new RegExp(`\\b${key}\\s*:\\s*([^,}\\n]*)`, "gu");
 
 const stripComments = (source) =>
   source
     .replace(/\/\*[\s\S]*?\*\//gu, "")
     .replace(/(^|[^:"'`])\/\/.*$/gmu, "$1");
 
-function listDirs(dir) {
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !SKIPPED_DIRS.has(entry.name))
-    .map((entry) => join(dir, entry.name));
+function values(source, key) {
+  return [...source.matchAll(KEY_VALUE(key))].map((m) => m[1].trim());
 }
 
-// Every app under apps/<group>/<app> that has a Next config.
-function nextApps() {
-  const apps = [];
-  for (const group of listDirs(join(repoRoot, "apps"))) {
-    for (const dir of listDirs(group)) {
-      const config = readdirSync(dir).find((name) => CONFIG_NAME.test(name));
-      if (config) apps.push({ config: join(dir, config), dir });
-    }
+// Problems with one Next config source; empty when the settings are right.
+export function configProblems(rawSource) {
+  const source = stripComments(rawSource);
+  const problems = [];
+  for (const [key, where] of [
+    ["agentRules", "at the top level of the config"],
+    ["agentUpgrade", "inside `experimental`"],
+  ]) {
+    const found = values(source, key);
+    if (found.length !== 1 || found[0] !== "false")
+      problems.push(
+        `set \`${key}: false\` exactly once ${where} so Next.js never writes to AGENTS.md or asks agents to upgrade`
+      );
   }
-  return apps;
+  if (values(source, "agentFeedback").some((value) => value !== "false"))
+    problems.push(
+      "remove `agentFeedback` or set it to `false`, because enabling it makes Next.js write to AGENTS.md"
+    );
+  return problems;
 }
 
-const rel = (path) => path.slice(repoRoot.length + 1);
+const isRepoFile = (file) =>
+  file &&
+  existsSync(join(repoRoot, file)) &&
+  !VENDORED.test(file) &&
+  !GENERATED.test(file);
 
-const apps = nextApps();
-
-test("the list of Next apps is not suspiciously short", () => {
-  assert.ok(
-    apps.length >= MIN_APPS,
-    `found only ${apps.length} Next apps under apps/*/*: fix the discovery path in scripts/guardrails/next-agent-settings.test.mjs so this test cannot pass on nothing`
-  );
-});
-
-test("every app config turns off the Next.js agent file writes", () => {
-  for (const { config } of apps) {
-    const source = stripComments(readFileSync(config, "utf8"));
-    assert.match(
-      source,
-      AGENT_RULES_OFF,
-      `${rel(config)}: add \`agentRules: false\` at the top level of the config so Next.js never writes to AGENTS.md`
-    );
-    assert.match(
-      source,
-      AGENT_UPGRADE_OFF,
-      `${rel(config)}: add \`agentUpgrade: false\` inside \`experimental\` so Next.js never asks agents to upgrade`
-    );
-    assert.doesNotMatch(
-      source,
-      AGENT_FEEDBACK_ON,
-      `${rel(config)}: remove \`agentFeedback: true\`, it makes Next.js write to AGENTS.md`
-    );
-  }
-});
-
-test("no AGENTS.md holds a block managed by Next.js", () => {
-  const tracked = execFileSync("git", ["ls-files", "*AGENTS.md"], {
+const tracked = (pattern) =>
+  execFileSync("git", ["ls-files", pattern], {
     cwd: repoRoot,
     encoding: "utf8",
   })
     .split("\n")
-    .filter(
-      (file) =>
-        file &&
-        existsSync(join(repoRoot, file)) &&
-        !VENDORED.test(file) &&
-        !GENERATED.test(file)
+    .filter(isRepoFile);
+
+const configs = tracked("*next.config.*").filter((file) =>
+  CONFIG_NAME.test(file)
+);
+const apps = configs.map((config) => dirname(config));
+
+test("the list of Next apps is not suspiciously short", () => {
+  assert.ok(
+    configs.length >= MIN_APPS,
+    `found only ${configs.length} tracked Next configs: fix the discovery in scripts/guardrails/next-agent-settings.test.mjs so this test cannot pass on nothing`
+  );
+});
+
+test("configProblems can fail for each rule", () => {
+  const good = "{ agentRules: false, experimental: { agentUpgrade: false } }";
+  assert.deepEqual(configProblems(good), []);
+  assert.deepEqual(
+    configProblems(`${good.slice(0, -1)}, agentFeedback: false }`),
+    []
+  );
+  const bad = [
+    "{ agentRules: true, experimental: { agentUpgrade: false } }",
+    '{ agentRules: false, experimental: { agentUpgrade: "security" } }',
+    "{ agentRules: false, agentRules: false, experimental: { agentUpgrade: false } }",
+    "{ agentRules: false, experimental: { agentUpgrade: false, agentUpgrade: false } }",
+    "{ // agentRules: false\n experimental: { agentUpgrade: false } }",
+    "{ agentRules: false, experimental: { /* agentUpgrade: false */ } }",
+    "{ agentRules: false, experimental: { agentUpgrade: false, agentFeedback: true } }",
+    "{ agentRules: false, experimental: { agentUpgrade: false, agentFeedback: someFlag } }",
+  ];
+  for (const source of bad)
+    assert.ok(configProblems(source).length > 0, source);
+});
+
+test("every Next config turns off the Next.js agent file writes", () => {
+  for (const config of configs) {
+    const problems = configProblems(
+      readFileSync(join(repoRoot, config), "utf8")
     );
-  assert.ok(tracked.length > 0, "git listed no AGENTS.md files");
-  for (const file of tracked) {
+    assert.deepEqual(problems, [], `${config}: ${problems.join("; ")}`);
+  }
+});
+
+test("no AGENTS.md holds a block managed by Next.js", () => {
+  const files = tracked("*AGENTS.md");
+  assert.ok(files.length > 0, "git listed no AGENTS.md files");
+  for (const file of files) {
     assert.doesNotMatch(
       readFileSync(join(repoRoot, file), "utf8"),
       MANAGED_MARKER,
@@ -108,15 +119,15 @@ test("no AGENTS.md holds a block managed by Next.js", () => {
 });
 
 test("every Next app's AGENTS.md points at the docs shipped with Next.js", () => {
-  for (const { dir } of apps) {
-    const file = join(dir, "AGENTS.md");
+  for (const dir of apps) {
+    const file = join(repoRoot, dir, "AGENTS.md");
     assert.ok(
       existsSync(file),
-      `${rel(dir)}: add an AGENTS.md that points at \`${DOCS_POINTER}\``
+      `${dir}: add an AGENTS.md that points at \`${DOCS_POINTER}\``
     );
     assert.ok(
       readFileSync(file, "utf8").includes(DOCS_POINTER),
-      `${rel(file)}: add the "Next.js docs" paragraph that points at \`${DOCS_POINTER}\``
+      `${dir}/AGENTS.md: add the "Next.js docs" paragraph that points at \`${DOCS_POINTER}\``
     );
   }
 });

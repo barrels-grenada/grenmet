@@ -139,7 +139,7 @@ const MINUTE_MS = 60_000;
 const BACKOFF_FIRST_MS = 5 * MINUTE_MS;
 const BACKOFF_MAX_MS = 60 * MINUTE_MS;
 // Failed advisory reviews of one head, base and label set before the worker
-// stops trying until something changes. A hand run with --pr N --retry is one
+// stops trying until something changes. A hand run with --pr N --advisory --retry is one
 // forced attempt: it neither reads nor changes the stored count.
 const MAX_FAILED_REVIEWS = 3;
 const DIFF_TOO_LARGE_REASON = "The diff is too large for the advisory review.";
@@ -277,7 +277,7 @@ function recordFailedReview(settled, pr, options, now, failure) {
   });
   if (final)
     console.error(
-      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr ${pr.number} --retry is one forced attempt and leaves this count unchanged.`
+      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr ${pr.number} --advisory --retry is one forced attempt and leaves this count unchanged.`
     );
   persistSettledState(pr, options);
 }
@@ -1097,6 +1097,8 @@ function performReview(
   try {
     state.reviewStarted = true;
     const { result, completed } = executeReview(api, pr, kind, info, advisory);
+    // The comment is posted: remember it whatever fails next.
+    state.reviewPosted = true;
     if (!currentReviewScope(api, pr, info, strictStatusChecks, advisory))
       throw new Error(
         "The PR head or review scope changed during review; requeue it."
@@ -1119,6 +1121,7 @@ function performReview(
     // A too-large diff never reached the model: it is not a review attempt.
     if (error && typeof error === "object" && !error.diffTooLarge)
       error.reviewAttempted = true;
+    if (error?.reviewPosted) state.reviewPosted = true;
     throw error;
   }
 }
@@ -1192,7 +1195,11 @@ export function processPull(number, options, api, requiredCi) {
     return { outcome: "waiting", reason: "Another worker owns this PR." };
   // Set once a review begins, so every later failure (post-review checks, the
   // merge call, releasing the claim) stops the queue, not only a failed review.
-  const state = { branchSyncAttempted: false, reviewStarted: false };
+  const state = {
+    branchSyncAttempted: false,
+    reviewStarted: false,
+    reviewPosted: false,
+  };
   let outcome;
   let failure;
   try {
@@ -1221,6 +1228,7 @@ export function processPull(number, options, api, requiredCi) {
 function markReviewAttempted(error, state) {
   const failure = error instanceof Error ? error : new Error(String(error));
   if (state.reviewStarted) failure.reviewAttempted = true;
+  if (state.reviewPosted) failure.reviewPosted = true;
   if (state.branchSyncAttempted) failure.branchSyncAttempted = true;
   return failure;
 }

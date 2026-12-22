@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -1883,25 +1885,26 @@ test("after three failed advisory reviews the head stays skipped until head, bas
   const relabelled = advisoryRun(
     relabelledSettled,
     at,
-    {},
+    { reviewResult: failingReview },
     { labels: [{ name: "risk:low" }] }
   );
+  assert.ok(relabelled.error);
   assert.ok(relabelled.calls.includes("claim"));
-  assert.deepEqual(relabelledSettled.get(588), {
-    ...beforeRelabel,
-    labels: "risk:low",
-    attempts: 0,
-    failures: 0,
-    retryAt: null,
-  });
+  assert.equal(relabelledSettled.get(588).labels, "risk:low");
+  assert.equal(relabelledSettled.get(588).failures, 1);
+  assert.equal(relabelledSettled.get(588).attempts, 1);
+  assert.notEqual(relabelledSettled.get(588).retryAt, null);
 
   const newHead = advisoryRun(
     settled,
     at,
-    {},
+    { reviewResult: failingReview },
     { pull: { head: { ...PR.head, sha: "e".repeat(40) } } }
   );
-  assert.equal(newHead.outcome?.outcome, "reviewed");
+  assert.ok(newHead.error);
+  assert.equal(settled.get(588).head, "e".repeat(40));
+  assert.equal(settled.get(588).failures, 1);
+  settled.set(588, { ...beforeRelabel });
 
   const failedAgain = new Map();
   for (let n = 0; n < 3; n++)
@@ -1917,6 +1920,47 @@ test("after three failed advisory reviews the head stays skipped until head, bas
   const otherBase = new Map(settled);
   otherBase.get(588).base = "f".repeat(40);
   assert.ok(advisoryRun(otherBase, at).calls.includes("claim"));
+});
+
+test("a hand run with --pr leaves the settled file untouched, even when the review fails", () => {
+  const root = mkdtempSync(join(tmpdir(), "review-hand-retry-"));
+  const realLog = console.log;
+  const realError = console.error;
+  try {
+    assert.equal(spawnSync("git", ["init", "-q"], { cwd: root }).status, 0);
+    const path = settledPath(root, true);
+    const finalRecord = new Map([
+      [
+        588,
+        {
+          head: HEAD,
+          base: BASE,
+          labels: "",
+          merge: false,
+          attempts: 3,
+          failures: 3,
+          retryAt: null,
+        },
+      ],
+    ]);
+    writeSettled(path, finalRecord);
+    const before = readFileSync(path, "utf8");
+    const { api, calls } = fake();
+    const base = api.review;
+    api.review = (number, kind, info) => {
+      base(number, kind, info);
+      return failingReview(kind, info);
+    };
+    console.log = () => undefined;
+    console.error = () => undefined;
+    assert.equal(run(["--pr", "588", "--advisory", "--retry"], root, api), 1);
+    assert.ok(calls.includes("review:code"));
+    assert.equal(readFileSync(path, "utf8"), before);
+  } finally {
+    console.log = realLog;
+    console.error = realError;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a failing settled-state write does not replace the review failure or lift the one-attempt limit", () => {
@@ -1986,6 +2030,45 @@ test("a failing settled-state write after a completed review does not become an 
   assert.equal(errors, 0);
   assert.deepEqual(reviewed, ["1:code"]);
   assert.equal(logged[0], "PR 1: could not write the settled state: disk full");
+});
+
+test("a failure after the comment is posted still counts as a posted review, so the limit can be reached", () => {
+  const settled = new Map();
+  const { api, reviewed } = queueApi();
+  const realError = console.error;
+  console.error = () => undefined;
+  try {
+    let at = T0;
+    for (let n = 1; n <= 3; n++) {
+      const errors = processQueue(
+        [1],
+        { advisory: true, settled, now: at },
+        api,
+        [],
+        () => undefined,
+        {
+          persistAdvisoryReviewCache: () => {
+            throw new Error("cache write failed");
+          },
+        }
+      );
+      assert.equal(errors, 1);
+      assert.equal(settled.get(1).failures, n);
+      at += 2 * HOUR;
+    }
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(settled.get(1).retryAt, null);
+  assert.deepEqual(reviewed, ["1:code", "1:code", "1:code"]);
+  processQueue(
+    [1],
+    { advisory: true, settled, now: T0 + 100 * HOUR },
+    api,
+    [],
+    () => undefined
+  );
+  assert.equal(reviewed.length, 3);
 });
 
 test("an incomplete advisory review (exit 0, receipt not completed) backs off too", () => {
@@ -2115,7 +2198,7 @@ test("three failed attempts with a posted review are final and say so once", () 
   });
   assert.equal(settled.get(588).retryAt, null);
   assert.deepEqual(lines, [
-    "PR 588: 3 advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr 588 --retry is one forced attempt and leaves this count unchanged.",
+    "PR 588: 3 advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr 588 --advisory --retry is one forced attempt and leaves this count unchanged.",
   ]);
 });
 

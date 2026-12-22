@@ -45,7 +45,7 @@ The worker now takes no lock when nothing could change the outcome:
   base SHA, label set and merge mode in `agent-review-settled-<mode>.json`
   beside the review receipts. While all four match, later runs skip the PR
   with no claim. A new push, a moved base or a label change re-opens it.
-  `--pr <n> --retry` forces one attempt by hand and leaves the stored state
+  `--pr <n> --advisory --retry` forces one attempt by hand and leaves the stored state
   alone.
 - **Back-off.** A PR that comes back `waiting` without a review (for example a
   stale base waiting on a branch sync) is retried after 5 minutes, then 10, 20,
@@ -57,7 +57,7 @@ The worker now takes no lock when nothing could change the outcome:
   receipt only after the comment is posted) counts toward the limit: the third
   such failure on the same head, base and labels is final, with no more
   attempts by the queue until the head, base or labels change, and the worker
-  prints one line saying it has stopped trying. `--pr <n> --retry` is one
+  prints one line saying it has stopped trying. `--pr <n> --advisory --retry` is one
   forced attempt by hand: the stored count for the queue is unchanged. An attempt
   that produced no review (the reviewer could not run, for example during an
   outage) is retried with the same back-off and never becomes final, so reviews
@@ -69,7 +69,7 @@ The worker now takes no lock when nothing could change the outcome:
   failures. The worker logs `skipped` with the reason "The diff is too large for
   the advisory review.", counts no error, posts no comment and goes on to the
   next PR. The head is settled, so later runs take no claim until the head,
-  base or labels change; `--pr <n> --retry` forces one attempt by hand.
+  base or labels change; `--pr <n> --advisory --retry` forces one attempt by hand.
 - **Holds.** A PR is skipped, with no claim, while it carries the label
   `hold`, `on-hold`, `do-not-merge`, `needs-info` or `waiting-on-client`, or
   while its description says `do not merge before YYYY-MM-DD` (also
@@ -97,7 +97,7 @@ included. Repeat for every Pages project (the list is in
 node scripts/agents/review-worker.mjs --once --dry-run
 node scripts/agents/review-worker.mjs --once --advisory
 node scripts/agents/review-worker.mjs --pr 588 --include-draft --dry-run
-node scripts/agents/review-worker.mjs --pr 588 --retry
+node scripts/agents/review-worker.mjs --pr 588 --advisory --retry
 ```
 
 Advisory mode is observation-only. The scheduled unit invokes
@@ -111,7 +111,7 @@ Git metadata records completed code and security comments by PR, head SHA, and
 review role. Base advances do not invalidate an exact-head advisory comment.
 Incomplete reviews and errors are not cached; the cache is written after each
 required review comment is complete, so a later failure in the same run does
-not repeat it. `--pr <n> --retry` bypasses the cache and the settled file for
+not repeat it. `--pr <n> --advisory --retry` bypasses the cache and the settled file for
 that one run.
 
 The legacy `--merge` mode remains available for manual use and retains its

@@ -1,4 +1,4 @@
-import { completeAppSignIn } from "@barrelsgd/auth/server";
+import { completeAppSignIn, getRequestOrigin } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
@@ -16,5 +16,5 @@ export async function GET(request: NextRequest) {
     clientSecret: env.ACCOUNT_SSO_CLIENT_SECRET,
     failurePath: "/signin",
   });
-  return markSignInCompleted(response, request.nextUrl.origin);
+  return markSignInCompleted(response, getRequestOrigin(request.headers));
 }

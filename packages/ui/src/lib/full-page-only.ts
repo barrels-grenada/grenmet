@@ -23,17 +23,16 @@ export function isClientFetch(request: {
 
 /**
  * The answer for a client fetch of an address that ends in a redirect to
- * another origin (the Barrels sign-in host): a plain, non-RSC 200. Next's router
- * then loads the address as a full page, so the cross-origin hop is a
+ * another origin (the Barrels sign-in host): a 204. It is not RSC, so Next's router
+ * loads the address as a full page, so the cross-origin hop is a
  * navigation and `connect-src` never sees it. `connect-src` is not widened.
+ * It has no body on purpose: a prefetch never reads the body of an answer it
+ * rejects, which leaves the request open and the page never goes network idle.
  * Same fix as bookings (#2611) and gaa-admin (GRENMET-PRODUCTION-1S, #2348).
  */
 export function fullPageOnlyResponse(): Response {
-  return new Response("Load this address as a full page.", {
-    status: 200,
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/plain; charset=utf-8",
-    },
+  return new Response(null, {
+    status: 204,
+    headers: { "Cache-Control": "no-store" },
   });
 }

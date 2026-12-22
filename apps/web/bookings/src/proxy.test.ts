@@ -258,9 +258,9 @@ describe("proxy: sign-in is never a client fetch (#2348)", () => {
       ],
     ] as const) {
       const response = await proxy(request(path, undefined, headers));
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
-      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.body).toBeNull();
       expect(response.headers.get("x-middleware-next")).toBeNull();
     }
   });
@@ -447,7 +447,7 @@ describe("proxy content security policy (nonce, #2348)", () => {
 
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
-    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(response.status).toBe(204);
     expect(response.headers.get("content-security-policy")).toContain(
       "'nonce-"
     );

@@ -8,6 +8,7 @@ decoded fields in ``PublicObservation`` leave this module.
 import calendar
 import json
 import math
+import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -15,7 +16,7 @@ from typing import Any, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import derive
+from . import derive, value_limits
 from .code_tables import FOUR_DIGIT_GROUP, RAIN_PERIOD_HOURS, THREE_DIGIT_GROUP
 from .rules import HUMIDITY_SIGN, MAX_PERCENT
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
@@ -86,22 +87,49 @@ _WEATHER_RANGES: tuple[tuple[range, str], ...] = (
 )
 
 
+# The longest group these decoders read is five digits; a longer run is no reading.
+MAX_GROUP_DIGITS = 5
+
+_PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")
+
+
+def stored_workbook(body: Any) -> dict[str, Any]:
+    """The workbook of a stored body; empty when the body is not an object.
+
+    gaa-admin saves the workbook flat; earlier clients nested it.
+    """
+    if not isinstance(body, dict):
+        return {}
+    nested = body.get("workbook")
+    return nested if isinstance(nested, dict) else body
+
+
 def _value(workbook: dict[str, Any], key: str) -> str:
+    """A stored field as keyed; a value of any other type than text is left out."""
     value = workbook.get(key)
-    return str(value).strip() if value is not None else ""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _other_type(workbook: dict[str, Any], key: str) -> bool:
+    """The field holds something that is not text, so what it says is not known."""
+    value = workbook.get(key)
+    return value is not None and not isinstance(value, str)
 
 
 def _number(text_value: str) -> float | None:
-    try:
-        result = float(text_value)
-    except ValueError:
+    if not _PLAIN_NUMBER.fullmatch(text_value):
         return None
+    result = float(text_value)
     return result if math.isfinite(result) else None
 
 
 def _digits(text_value: str) -> bool:
     """ASCII 0-9 only: ``isdigit`` also passes signs like "²" that ``int`` refuses."""
-    return text_value.isascii() and text_value.isdecimal()
+    return (
+        text_value.isascii()
+        and text_value.isdecimal()
+        and len(text_value) <= MAX_GROUP_DIGITS
+    )
 
 
 def _code(text_value: str) -> int | None:
@@ -124,7 +152,9 @@ def temperature(text_value: str) -> float | None:
         value: float | None = sign * int(text_value[-3:]) / 10
     else:
         value = _number(text_value)
-    return value if value is not None and -10 <= value <= 50 else None
+    if value is None or not value_limits.possible_temperature(value):
+        return None
+    return value
 
 
 def humidity(temp: float | None, dew: float | None) -> int | None:
@@ -159,17 +189,18 @@ def dew_point_and_humidity(
         return None, None
     if air is None or percent == 0:
         return None, percent
-    return derive.dew_point_from_humidity(air, percent), percent
+    dew = derive.dew_point_from_humidity(air, percent)
+    return dew if value_limits.possible_temperature(dew) else None, percent
 
 
 def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
     """(calm, direction in degrees, speed in knots)."""
     raw_dir, raw_speed = _value(workbook, "wind_dir"), _value(workbook, "wind_speed")
     direction = _code(raw_dir)
-    speed = _code(raw_speed)
-    if speed is not None and _value(workbook, "wind_indicator") in {"0", "1"}:
-        speed = round(speed * 1.943844)  # metres per second to knots
-    if direction == 0 and (speed in (None, 0)):
+    speed = _knots(workbook, "wind_speed")
+    # A speed that was keyed but left out is not a calm.
+    no_speed_keyed = not raw_speed and not _other_type(workbook, "wind_speed")
+    if direction == 0 and (speed == 0 or no_speed_keyed):
         return True, None, 0
     if direction is not None:
         # dd (tens of degrees) as two digits; three digits are whole degrees.
@@ -180,17 +211,23 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
     return False, direction, speed
 
 
-def _knots(raw: str, wind_indicator: str) -> int | None:
-    """A wind group value in knots; the register keys it in m/s or knots (iw)."""
-    value = _code(raw)
-    if value is None:
+def _knots(workbook: dict[str, Any], key: str) -> int | None:
+    """A wind group value in knots; the register keys it in m/s or knots (iw).
+
+    None for a value stronger than any wind can be, or in a unit that is not text.
+    """
+    value = _code(_value(workbook, key))
+    if not value:
+        return value
+    if _other_type(workbook, "wind_indicator"):
         return None
-    return round(value * 1.943844) if wind_indicator in {"0", "1"} else value
+    knots = value_limits.wind_knots(value, _value(workbook, "wind_indicator"))
+    return knots if knots <= value_limits.WIND_MAX_KT else None
 
 
 def gust(workbook: dict[str, Any]) -> tuple[int | None, int | None]:
     """(knots, mph) for the gust cell; none when it is empty or not a number."""
-    kt = _knots(_value(workbook, "wind_gust"), _value(workbook, "wind_indicator"))
+    kt = _knots(workbook, "wind_gust")
     return kt, None if kt is None else round(kt * 1.150779)
 
 
@@ -233,11 +270,21 @@ def tendency(code: str) -> PressureTrend | None:
     return "rising" if value < 4 else "steady" if value == 4 else "falling"
 
 
+def _millimetres(text_value: str) -> float | None:
+    """A total saved as plain millimetres; none outside the possible range."""
+    value = _number(text_value)
+    if value is None or not 0 <= value <= value_limits.RAIN_MAX_MM:
+        return None
+    return value
+
+
 def rain(text_value: str) -> tuple[float | None, bool]:
     """WMO code table 3590 (RRR): 990 trace, 991-999 tenths of a millimetre."""
     value = _code(text_value)
     if value is None:
-        return _number(text_value), False
+        return _millimetres(text_value), False
+    if value > 999:
+        return None, False
     if value == 990:
         return 0.0, True
     if value > 990:
@@ -246,10 +293,16 @@ def rain(text_value: str) -> tuple[float | None, bool]:
 
 
 def rain_24h_mm(text_value: str) -> float | None:
-    """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace."""
+    """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace.
+
+    Three digits are an older entry keyed as RRR, as in the month summary SQL; anything
+    else is plain millimetres, of which that SQL reads the usual forms (``12`` and ``12.4``).
+    """
     if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         return 0.0 if text_value == "9999" else int(text_value) / 10
-    return _number(text_value)
+    if _digits(text_value) and len(text_value) == THREE_DIGIT_GROUP:
+        return rain(text_value)[0]
+    return _millimetres(text_value)
 
 
 def weather(code: str) -> str | None:
@@ -270,19 +323,21 @@ def public_status(state: str) -> Literal["provisional", "accepted", "historical"
 
 
 def decode(row: dict[str, Any]) -> PublicObservation:
-    body: dict[str, Any] = row["body"] or {}
-    # gaa-admin saves the workbook flat; earlier clients nested it.
-    nested = body.get("workbook")
-    workbook: dict[str, Any] = nested if isinstance(nested, dict) else body
+    workbook = stored_workbook(row["body"])
     temp = temperature(_value(workbook, "air_temp"))
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
     calm, direction, speed_kt = wind(workbook)
     change = _code(_value(workbook, "pressure_change"))
+    if change is not None and change > value_limits.PRESSURE_CHANGE_MAX_TENTHS:
+        change = None
     amount, trace = rain(_value(workbook, "precip_amount"))
     rain_24h = rain_24h_mm(_value(workbook, "s3_rainfall_24h"))
     oktas = _code(_value(workbook, "total_cloud"))
     gust_kt, gust_mph = gust(workbook)
     base_min, base_max = cloud_base(_value(workbook, "cloud_base"), oktas)
+    if _other_type(workbook, "total_cloud"):
+        # The sky may have been clear, which has no base.
+        base_min = base_max = None
     return PublicObservation(
         station_id=row["station_id"],
         station_name=row["station_name"],
@@ -407,8 +462,7 @@ async def _day_extremes(
     high: float | None = None
     low: float | None = None
     for (body,) in result.all():
-        nested = (body or {}).get("workbook")
-        workbook: dict[str, Any] = nested if isinstance(nested, dict) else body or {}
+        workbook = stored_workbook(body)
         if high is None:
             high = temperature(_value(workbook, "s3_max_temp"))
         if low is None:
@@ -446,10 +500,14 @@ _MONTH_SQL = text(
     ),
     raw AS (
       SELECT station_name, observed_at, state,
-             btrim(wb ->> 's3_rainfall_24h') AS rr,
-             btrim(wb ->> 's3_max_temp') AS tx,
-             btrim(wb ->> 's3_min_temp') AS tn,
-             btrim(wb ->> 'air_temp') AS ta
+             CASE WHEN jsonb_typeof(wb -> 's3_rainfall_24h') = 'string'
+                  THEN btrim(wb ->> 's3_rainfall_24h') END AS rr,
+             CASE WHEN jsonb_typeof(wb -> 's3_max_temp') = 'string'
+                  THEN btrim(wb ->> 's3_max_temp') END AS tx,
+             CASE WHEN jsonb_typeof(wb -> 's3_min_temp') = 'string'
+                  THEN btrim(wb ->> 's3_min_temp') END AS tn,
+             CASE WHEN jsonb_typeof(wb -> 'air_temp') = 'string'
+                  THEN btrim(wb ->> 'air_temp') END AS ta
       FROM usable
     ),
     parsed AS (
@@ -460,7 +518,7 @@ _MONTH_SQL = text(
                CASE WHEN CAST(rr AS int) = 990 THEN 0
                     WHEN CAST(rr AS int) > 990 THEN (CAST(rr AS int) - 990) / 10.0
                     ELSE CAST(rr AS int) END
-             WHEN rr ~ '^[0-9]{1,2}([.][0-9]+)?$' THEN CAST(rr AS numeric)
+             WHEN rr ~ '^[0-9]{1,2}([.][0-9]{1,6})?$' THEN CAST(rr AS numeric)
         END AS rain,
         CASE WHEN tx ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tx) = 4 AND left(tx, 1) = '1' THEN -1 ELSE 1 END
@@ -468,8 +526,7 @@ _MONTH_SQL = text(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]+$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
-             THEN CAST(ta AS numeric) END AS tair
+        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' THEN CAST(ta AS numeric) END AS tair
       FROM raw
     ),
     daily AS (
@@ -480,9 +537,14 @@ _MONTH_SQL = text(
     ),
     extremes AS (
       SELECT observed_at,
-             greatest(tmax, tair) AS hi,
-             least(tmin, tair) AS lo
+             greatest(CASE WHEN tmax BETWEEN low AND high THEN tmax END,
+                      CASE WHEN tair BETWEEN low AND high THEN tair END) AS hi,
+             least(CASE WHEN tmin BETWEEN low AND high THEN tmin END,
+                   CASE WHEN tair BETWEEN low AND high THEN tair END) AS lo
       FROM parsed
+      CROSS JOIN (
+        SELECT CAST(:coldest AS numeric) AS low, CAST(:hottest AS numeric) AS high
+      ) AS possible
     )
 
     SELECT
@@ -635,7 +697,13 @@ async def month_summary(
     window = {"station": MBIA_STATION, "start": start, "stop": cutoff}
     result = await session.execute(
         _MONTH_SQL,
-        {**window, "rain_day": RAIN_DAY_MM, "heavy_rain": HEAVY_RAIN_MM},
+        {
+            **window,
+            "rain_day": RAIN_DAY_MM,
+            "heavy_rain": HEAVY_RAIN_MM,
+            "coldest": value_limits.TEMPERATURE_MIN_C,
+            "hottest": value_limits.TEMPERATURE_MAX_C,
+        },
     )
     row = result.mappings().one()
     if not row["observation_count"]:

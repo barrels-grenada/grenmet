@@ -49,13 +49,15 @@ export holds another station (export `station_id=78958` only).
 An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
 height that no cloud can have. An element that is empty in both records is not listed. What the
 sheet holds is compared even where it is incomplete: weather beside any weather indicator, and
-the type or height of a cloud layer without an amount. A sheet without a weather indicator is
-not a difference by itself. An eRegister row that is not accepted does not count.
+the type or height of a cloud layer without an amount. Weather typed as 0 counts as nothing
+recorded, unless the indicator says that weather is in the report. A sheet without a weather
+indicator is not a difference by itself. An eRegister row that is not accepted does not count.
 
 Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
 of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
 accept it there. So it is not a difference when only the sheet shows it, eRegister's indicator
-is one of those, and the sheet's own indicator is one of those, 0 or empty.
+is one of those, the sheet's own indicator is one of those, 0 or empty, and no other weather
+code of that hour is significant.
 Weather of significance that only one record shows is always a difference: correct the record
 that is wrong.
 

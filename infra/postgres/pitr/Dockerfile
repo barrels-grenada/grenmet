@@ -1,9 +1,10 @@
 # PostgreSQL 18 plus WAL-G, for point-in-time recovery (#2195, docs/operations/pitr.md).
 # No workflow builds or publishes this image; the owner reviews and publishes it.
-# linux/amd64 only, like the core hosts. Nothing is copied from the build context.
+# linux/amd64 only, like the core hosts.
 
 # The same reviewed base as CORE_POSTGRES_IMAGE (PostgreSQL 18.7 on Debian 13), from
-# our mirror. Move both together.
+# our mirror. Move both together, and the base digest label below with them: a deploy
+# compares that label with CORE_POSTGRES_IMAGE (scripts/production/core.sh).
 FROM ghcr.io/barrels-grenada/base/postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
 
 # Debian fixes newer than the base, as in apps/api/fastapi/Dockerfile.prod: bump the date
@@ -26,8 +27,15 @@ RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
 ADD --checksum=sha256:481204eec9ca4418be345eea39da8dc6ff9cbcb16c7c259294b50477dc62f377 --chmod=0755 \
   https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-24.04-amd64 /usr/local/bin/wal-g
 
-# Links the published package to this repository.
-LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet
+# In the image, not mounted from the server: PostgreSQL drops a segment once the archive
+# script exits 0, and `sh` exits 0 on a script that is empty or cut short, which a full
+# disk or a copy in progress leaves behind. So what the drill tested is what runs, and a
+# change to a script needs a new image.
+COPY --chmod=0755 pitr-env.sh walg-archive.sh pitr-health.sh /opt/grenmet/pitr/
+
+# The first links the published package to this repository.
+LABEL org.opencontainers.image.source=https://github.com/barrels-grenada/grenmet \
+  org.opencontainers.image.base.digest=sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
 
 # Stop the build, not the database, if the binary cannot run on this base. Text indexes
 # depend on the C library's sort order, so a base with another version must not slip in.

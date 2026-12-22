@@ -8,6 +8,8 @@ sign-in. Preview by default; ``--apply`` makes the change.
     uv run --frozen --package fast-back python scripts/grant_superuser.py EMAIL
     uv run --frozen --package fast-back python scripts/grant_superuser.py EMAIL --apply
 
+Inside a deployed API container, which has no ``uv``, start at ``python``.
+
 Refused while ANY active superuser exists. On a system that was seeded with the
 placeholder FIRST_SUPERUSER account, that placeholder must be deactivated first
 (docs/operations/privileged-mfa.md); otherwise this script stays refused by design.

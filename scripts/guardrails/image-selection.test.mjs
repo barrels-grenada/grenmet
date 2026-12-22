@@ -263,6 +263,7 @@ test("coverage runs only the floor-tracked apps and follows the image scope", ()
     selectCoverage([], "full").map((image) => image.app),
     [
       "auth",
+      "gmsadmin",
       "admin",
       "gms",
       "signal",
@@ -274,8 +275,10 @@ test("coverage runs only the floor-tracked apps and follows the image scope", ()
     ]
   );
   assert.deepEqual(
-    selectCoverage(["apps/web/gaa-admin/src/app/page.tsx"], "affected"),
-    []
+    selectCoverage(["apps/web/gaa-admin/src/app/page.tsx"], "affected").map(
+      (image) => image.app
+    ),
+    ["gmsadmin"]
   );
   assert.deepEqual(
     selectCoverage(["apps/web/signal/src/app/page.tsx"], "affected").map(

@@ -183,6 +183,24 @@ or the reverse), add that path to `apiReadsPath` or `webReadsPath`; the
 guardrail test fails when an API test mentions a top-level folder the map would
 skip.
 
+## Shared dependency caches
+
+The pnpm store and Playwright's Chromium are shared copies, saved only by a push
+to `dev` or `main` (`.github/actions/setup-node`,
+`.github/workflows/ci-shared-caches.yml`;
+`scripts/guardrails/shared-caches.test.mjs` fails on any other writer). Pull
+requests, merge-queue runs and other events only restore them. Every push to
+either branch re-creates a missing copy, so deleting one is safe.
+
+GitHub lets a run read its own ref, the default branch (`main`) and, for a pull
+request, its base branch. So a pull request into `dev` reads `dev`'s or `main`'s
+copy, while merge-queue runs, staging and releases read `main`'s only; it
+appears after the first push to `main` that carries these workflows, and after a
+lockfile change on `dev` it is the older store until the next release.
+`scripts/ci/install-chromium.sh` gives each browser install phase two bounded
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
+
 ## 1. Pre-flight on dev
 
 - Dev CI is green on the head to promote. CI is the gate: do not re-run the full

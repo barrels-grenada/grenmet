@@ -4505,6 +4505,12 @@ export {
   notificationsGetUnreadCountQueryOptions,
   useNotificationsGetUnreadCount,
 } from "./useNotificationsGetUnreadCount.js";
+export type { NotificationsListNotificationNoticeOptionsQueryKey } from "./useNotificationsListNotificationNoticeOptions.js";
+export {
+  notificationsListNotificationNoticeOptionsQueryKey,
+  notificationsListNotificationNoticeOptionsQueryOptions,
+  useNotificationsListNotificationNoticeOptions,
+} from "./useNotificationsListNotificationNoticeOptions.js";
 export {
   notificationsMarkAllNotificationsReadMutationKey,
   notificationsMarkAllNotificationsReadMutationOptions,
@@ -4531,6 +4537,11 @@ export {
   useNotificationsUpdateNotificationSetting,
 } from "./useNotificationsUpdateNotificationSetting.js";
 export {
+  opslogAcknowledgeHandoverMutationKey,
+  opslogAcknowledgeHandoverMutationOptions,
+  useOpslogAcknowledgeHandover,
+} from "./useOpslogAcknowledgeHandover.js";
+export {
   opslogCreateAttachmentMutationKey,
   opslogCreateAttachmentMutationOptions,
   useOpslogCreateAttachment,
@@ -4551,6 +4562,11 @@ export {
   useOpslogCreateEntry,
 } from "./useOpslogCreateEntry.js";
 export {
+  opslogCreateHandoverMutationKey,
+  opslogCreateHandoverMutationOptions,
+  useOpslogCreateHandover,
+} from "./useOpslogCreateHandover.js";
+export {
   opslogCreateLogMutationKey,
   opslogCreateLogMutationOptions,
   useOpslogCreateLog,
@@ -4561,6 +4577,18 @@ export {
   opslogGetEntryQueryOptions,
   useOpslogGetEntry,
 } from "./useOpslogGetEntry.js";
+export type { OpslogGetHandoverQueryKey } from "./useOpslogGetHandover.js";
+export {
+  opslogGetHandoverQueryKey,
+  opslogGetHandoverQueryOptions,
+  useOpslogGetHandover,
+} from "./useOpslogGetHandover.js";
+export type { OpslogGetHandoverPdfQueryKey } from "./useOpslogGetHandoverPdf.js";
+export {
+  opslogGetHandoverPdfQueryKey,
+  opslogGetHandoverPdfQueryOptions,
+  useOpslogGetHandoverPdf,
+} from "./useOpslogGetHandoverPdf.js";
 export type { OpslogGetSummarySubscriptionQueryKey } from "./useOpslogGetSummarySubscription.js";
 export {
   opslogGetSummarySubscriptionQueryKey,
@@ -4579,6 +4607,12 @@ export {
   opslogListEntriesQueryOptions,
   useOpslogListEntries,
 } from "./useOpslogListEntries.js";
+export type { OpslogListHandoversQueryKey } from "./useOpslogListHandovers.js";
+export {
+  opslogListHandoversQueryKey,
+  opslogListHandoversQueryOptions,
+  useOpslogListHandovers,
+} from "./useOpslogListHandovers.js";
 export type { OpslogListLogsQueryKey } from "./useOpslogListLogs.js";
 export {
   opslogListLogsQueryKey,
@@ -4586,10 +4620,20 @@ export {
   useOpslogListLogs,
 } from "./useOpslogListLogs.js";
 export {
+  opslogSetEntryFollowUpMutationKey,
+  opslogSetEntryFollowUpMutationOptions,
+  useOpslogSetEntryFollowUp,
+} from "./useOpslogSetEntryFollowUp.js";
+export {
   opslogSetSummarySubscriptionMutationKey,
   opslogSetSummarySubscriptionMutationOptions,
   useOpslogSetSummarySubscription,
 } from "./useOpslogSetSummarySubscription.js";
+export {
+  opslogTakeBackHandoverMutationKey,
+  opslogTakeBackHandoverMutationOptions,
+  useOpslogTakeBackHandover,
+} from "./useOpslogTakeBackHandover.js";
 export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,

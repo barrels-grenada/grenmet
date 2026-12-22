@@ -320,6 +320,23 @@ async def test_an_observation_awc_lacks_is_missing_on_their_side(
     assert (await _outcomes(register_session))["TGPY"][0] == "missing_awc"
 
 
+async def test_a_stored_metar_that_is_not_text_does_not_count(
+    staff_client: httpx.AsyncClient, register_session: AsyncSession
+) -> None:
+    await _observe(staff_client)
+    await register_session.execute(
+        text(
+            "UPDATE register_observations"
+            " SET body = jsonb_set(body, '{metar_text}', '5')"
+        )
+    )
+    await register_session.commit()
+    client, _ = _client(_ok(_payload(_report())))
+    async with client:
+        await crosscheck.run(register=register_session, client=client, now=NOW)
+    assert (await _outcomes(register_session))["TGPY"][0] == "missing_gms"
+
+
 async def test_a_rejected_observation_does_not_count(
     staff_client: httpx.AsyncClient, register_session: AsyncSession
 ) -> None:

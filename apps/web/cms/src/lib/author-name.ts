@@ -1,10 +1,3 @@
-/**
- * Request context that lets a server-side read include the saved names. Only for reads
- * whose result goes through `readableAuthorName`. A visitor's request cannot set it:
- * Payload starts each web request with an empty context.
- */
-export const READ_AUTHOR_NAMES = "readAuthorNames";
-
 const SPACES = /\s+/u;
 const AT_SIGNS = /[@\uFE6B\uFF20]/u;
 

@@ -1,6 +1,6 @@
 ---
 title: Self-approval with a follow-up review, Exercise by default on staging, forecast verification and a single staging gate
-summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, a daily backup for the weather site media (once switched on), one access gate for staging, request size limits on every Workers app and stricter station register checks.
+summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, a daily backup for the weather site media (once switched on), one access gate for staging, request size limits in each app's Workers build and stricter station register checks.
 date: 2026-12-22
 release: 1.28.1
 apps: [account, admin, api, gms]
@@ -9,7 +9,7 @@ highlights:
   - "An author may approve their own warning when the policy allows, and a different person then marks it reviewed."
   - "GMS Admin has a forecast verification page that never shows a missing score as zero."
   - "One access gate protects every staging address; the shared staging password is gone."
-  - "Every web app on Cloudflare Workers refuses an oversized request before the app runs it."
+  - "Each web app's Cloudflare Workers build refuses an oversized request before the app runs it; staging runs these builds today."
   - "The station register sends only accepted readings to WIS2 and refuses impossible observation dates."
 ---
 
@@ -29,7 +29,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="gms">Added review notes to expired and cancelled warnings on the desk. #4594</Entry>
 <Entry app="api" status="coming-soon">Added HR notification links to the matching pages of the HR app; they stay off until switched on at go-live. #4503 #4598</Entry>
 <Entry app="api">Added a PostgreSQL 18 image for point-in-time recovery and a local recovery drill; nothing is published or switched on. #4587</Entry>
-<Entry app="api">Added a scheduled health check for SURFACE and wis2box on the weather server; installing it is a separate owner step. #4607</Entry>
+<Entry app="api">Added a scheduled health check for SURFACE (the climate data management system) and wis2box (the WIS2 data node) on the weather server; installing it is a separate owner step. #4607</Entry>
 <Entry app="api">Added a Staging Smoke journey that checks the HR and Operations request size limits after each staging deploy. #4637</Entry>
 <Entry app="api">Added a schema health test over the main test database and five modules' databases, with a list of accepted exceptions. #4609</Entry>
 </New>
@@ -59,7 +59,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Recorded the HR and Operations go-live steps. #4580</Entry>
 <Entry app="api">Added a second daily release window at 13:30 Grenada. #4541</Entry>
 <Entry app="api">Refused strong-copyleft licences in dependency review and updated the Ruff pre-commit hook. #4571 #4559</Entry>
-<Entry app="api">Made every web app on Cloudflare Workers refuse a request body above that app's limit before the app runs it. #4633 #4634</Entry>
+<Entry app="api">Made each web app's Cloudflare Workers build refuse a request body above that app's limit before the app runs it. This covers the staging Workers today; production hosts still on Docker keep their in-app limits until they move. #4633 #4634</Entry>
 <Entry app="gms">Enforced the content security policy on the public weather site, as on the warning hub and events sites. #4606</Entry>
 <Entry app="gms">Added the Cloudflare Turnstile check to the weather site's alert sign-up form, shown once the site key is set. #4628</Entry>
 <Entry app="gms">Sent only accepted readings from the station register to WIS2, and held a corrected reading until its correction is settled. #4625</Entry>
@@ -88,7 +88,7 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Corrected the owner step for the production backup alert. #4581</Entry>
 <Entry app="api">Fixed the staging journeys so the access token follows redirects and the health report ignores its own blocked analytics. #4573 #4579 #4588 #4591</Entry>
 <Entry app="gms">Stopped GMS Admin uploads being cut short at 10 MB, so documents up to the API's 25 MB limit pass. #4616</Entry>
-<Entry app="account">Returned "sign in again" on the account site to the account site instead of an address that does not load. #4635</Entry>
+<Entry app="account">Returned "sign in again" and a completed sign-in on the account site to the account site instead of an address that does not load, and used the public address in downloaded events calendar files. #4635</Entry>
 <Entry app="gms">Asked for a fresh authenticator code on the Workflows panel in GMS Admin where the API already required one. #4618</Entry>
 <Entry app="api">Stopped the station register journey racing the worker's own WIS2 transfer. #4639</Entry>
 </Fixed>

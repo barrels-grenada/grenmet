@@ -63,7 +63,8 @@ export function AddStaffForm({
     setMessage(text);
   }
 
-  // The body is built once, so the retry after a code adds the person first asked for.
+  // The retry after a code sends this same body; a change to the form drops the
+  // prompt, so that is always what the form shows.
   async function send(body: Parameters<typeof addStaff>[0], afterCode = false) {
     stepUp.cancel();
     setBusy(true);
@@ -87,6 +88,7 @@ export function AddStaffForm({
     <div className="grid gap-3">
       <form
         className="grid gap-3"
+        onChange={() => stepUp.cancel()}
         onSubmit={(event) => {
           event.preventDefault();
           if (!grade) return;

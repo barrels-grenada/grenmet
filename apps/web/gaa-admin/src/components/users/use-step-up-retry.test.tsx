@@ -56,6 +56,7 @@ afterAll(() => server.close());
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  refresh.mockClear();
   vi.mocked(toast.info).mockClear();
 });
 
@@ -87,38 +88,50 @@ describe("useStepUpRetry prompt", () => {
     expect(retry).not.toHaveBeenCalled();
   });
 
-  it("never runs a change cancelled while its code is still being checked", async () => {
-    const retry = vi.fn();
-    const checking = vi.fn();
-    let answer: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
-    server.use(
-      http.post(
-        "http://localhost/api/v1/auth/sessions/me/step-up",
-        async () => {
-          checking();
-          await held;
-          return HttpResponse.json({
-            step_up_verified_at: "2026-12-21T10:00:00Z",
-          });
-        }
-      )
-    );
-    render(<Host retry={retry} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.change(screen.getByLabelText("Authenticator code"), {
-      target: { value: "123456" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
-    await waitFor(() => expect(checking).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
-    answer();
-    // The form refreshes the page after a good code, so by then the answer is in.
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    expect(retry).not.toHaveBeenCalled();
-  });
+  it.each([
+    [
+      "cancelled",
+      () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: "Cancel this change" })
+        ),
+    ],
+    ["closed with its screen", () => cleanup()],
+  ])(
+    "never runs a change %s while its code is still being checked",
+    async (_how, end) => {
+      const retry = vi.fn();
+      const checking = vi.fn();
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.post(
+          "http://localhost/api/v1/auth/sessions/me/step-up",
+          async () => {
+            checking();
+            await held;
+            return HttpResponse.json({
+              step_up_verified_at: "2026-12-21T10:00:00Z",
+            });
+          }
+        )
+      );
+      render(<Host retry={retry} />);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(checking).toHaveBeenCalledOnce());
+      end();
+      answer();
+      // The form refreshes the page after a good code, so by then the answer is in.
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+      expect(retry).not.toHaveBeenCalled();
+    }
+  );
 
   it("says what the screen asked it to when a cancel means more there", () => {
     render(<Host cancelled="The account exists." />);

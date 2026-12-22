@@ -102,6 +102,7 @@ function SignInSetupDetails({
   const reasonValid =
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
+  // A change to the form drops the prompt: the link asked for is the one shown.
   async function create(afterCode = false) {
     setError(null);
     stepUp.cancel();
@@ -187,7 +188,10 @@ function SignInSetupDetails({
       <label className="flex items-start gap-2 text-sm">
         <input
           checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
+          onChange={(event) => {
+            stepUp.cancel();
+            setConfirmed(event.target.checked);
+          }}
           type="checkbox"
         />
         I have confirmed this person's identity and will give them the link
@@ -208,7 +212,10 @@ function SignInSetupDetails({
           autoComplete="off"
           id={`${fieldId}-reason`}
           maxLength={REASON_MAX}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => {
+            stepUp.cancel();
+            setReason(event.target.value);
+          }}
           value={reason}
         />
       </div>

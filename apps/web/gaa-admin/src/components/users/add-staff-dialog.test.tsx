@@ -130,6 +130,25 @@ function serveRoleNeedingCode(refusals: number) {
   return sent;
 }
 
+/** Hold the code check open; returns when it started and how to answer it. */
+function holdCodeCheck() {
+  const started = vi.fn();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const answered = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, async () => {
+      started();
+      await held;
+      answered();
+      return HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" });
+    })
+  );
+  return { started, answered, answer: () => answer() };
+}
+
 /** Fill the whole form, tick the role and press Add staff; the prompt opens. */
 async function addPersonWithRole() {
   render(
@@ -222,4 +241,30 @@ it("says so, and stops, when Add staff is refused again after the code", async (
   expect(await screen.findByText(STEP_UP_AGAIN_MESSAGE)).toBeTruthy();
   expect(sent).toHaveLength(2);
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("adds nobody when the dialog is closed while the code is being checked", async () => {
+  const sent = serveRoleNeedingCode(1);
+  const check = holdCodeCheck();
+  fireEvent.change(await addPersonWithRole(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await waitFor(() => expect(check.started).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  check.answer();
+  await waitFor(() => expect(check.answered).toHaveBeenCalledOnce());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).toHaveLength(1);
+});
+
+it("drops the code prompt when the form changes, so only what is shown is sent", async () => {
+  const sent = serveRoleNeedingCode(1);
+  await addPersonWithRole();
+  fireEvent.click(screen.getByLabelText("reader"));
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({ role_ids: [] });
 });

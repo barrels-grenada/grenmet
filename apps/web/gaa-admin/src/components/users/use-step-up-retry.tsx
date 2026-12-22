@@ -2,7 +2,7 @@
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { ReactNode } from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayrollStepUpForm } from "../hr/payroll/payroll-step-up";
 import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
@@ -26,6 +26,8 @@ interface CancelOptions {
 export function useStepUpRetry(): {
   ask: (retry: () => void, options?: CancelOptions) => void;
   cancel: () => void;
+  /** What the Cancel button does, for a dialog that closes with the prompt open. */
+  dismiss: () => void;
   prompt: ReactNode;
   waiting: boolean;
 } {
@@ -43,11 +45,20 @@ export function useStepUpRetry(): {
     current.current = null;
     setPending(null);
   }, []);
+  // The change ends with the screen that asked for it.
+  useEffect(() => cancel, [cancel]);
+  function dismiss() {
+    if (!pending) return;
+    cancel();
+    toast.info(pending.cancelled ?? STEP_UP_CANCELLED_MESSAGE);
+    pending.onCancel?.();
+  }
   const prompt = pending ? (
     <section aria-label="Confirm it's you" className="grid gap-2">
       <p className="text-sm" role="status">
         This change needs a fresh two-step check. Enter the code from your
-        authenticator app and it will go ahead.
+        authenticator app and it will go ahead. Using your passkey leaves this
+        page, so anything typed here is lost.
       </p>
       <PayrollStepUpForm
         action="other_admin"
@@ -59,11 +70,7 @@ export function useStepUpRetry(): {
       />
       <Button
         className="justify-self-start"
-        onClick={() => {
-          cancel();
-          toast.info(pending.cancelled ?? STEP_UP_CANCELLED_MESSAGE);
-          pending.onCancel?.();
-        }}
+        onClick={dismiss}
         size="sm"
         type="button"
         variant="ghost"
@@ -72,5 +79,5 @@ export function useStepUpRetry(): {
       </Button>
     </section>
   ) : null;
-  return { ask, cancel, prompt, waiting: pending !== null };
+  return { ask, cancel, dismiss, prompt, waiting: pending !== null };
 }

@@ -31,11 +31,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { invalidateAfterUserOnboard } from "@/lib/hr-invalidation";
 import { rolesToAssign, suggestedRoleForPosition } from "./position-roles";
-import {
-  isStepUpRequired,
-  STEP_UP_AGAIN_MESSAGE,
-} from "./superuser-action-error";
+import { isStepUpRequired } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
+
+/** The account step went through and the role step did not. */
+const ROLES_NOT_GIVEN_MESSAGE =
+  "Account created, but its roles were not given. Open the existing account in Staff to finish; do not create it again.";
 
 interface CreateUserDialogProps {
   roles: RolePublic[];
@@ -211,13 +212,21 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     );
   }
 
+  /** Stays open while it saves; closing with the code prompt open cancels it. */
+  function changeOpen(next: boolean) {
+    if (next) setOpen(true);
+    else if (stepUp.waiting) stepUp.dismiss();
+    else if (!isPending) setOpen(false);
+  }
+
   async function onboardingFailed(
     error: unknown,
     createdUserId: string | null,
     afterStepUp = false
   ) {
     if (createdUserId && isStepUpRequired(error) && afterStepUp) {
-      toast.error(STEP_UP_AGAIN_MESSAGE);
+      toast.error(ROLES_NOT_GIVEN_MESSAGE);
+      await closeUnfinished();
       return;
     }
     if (createdUserId && isStepUpRequired(error)) {
@@ -230,8 +239,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
           );
         },
         {
-          cancelled:
-            "Account created, but its roles were not given. Open the existing account in Staff to finish; do not create it again.",
+          cancelled: ROLES_NOT_GIVEN_MESSAGE,
           onCancel: () => void closeUnfinished(),
         }
       );
@@ -248,7 +256,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
   }
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog onOpenChange={changeOpen} open={open}>
       <DialogTrigger render={<Button size="sm" type="button" />}>
         <UserPlus data-icon="inline-start" />
         New user
@@ -261,112 +269,116 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
             Share the temporary password with the person directly.
           </DialogDescription>
         </DialogHeader>
-        <FieldGroup>
-          <div className="grid grid-cols-2 gap-3">
-            <Field>
-              <FieldLabel htmlFor="cu-first">First name</FieldLabel>
-              <Input
-                id="cu-first"
-                onChange={(e) => set("first_name", e.target.value)}
-                value={form.first_name}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-last">Last name</FieldLabel>
-              <Input
-                id="cu-last"
-                onChange={(e) => set("last_name", e.target.value)}
-                value={form.last_name}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-username">Username</FieldLabel>
-              <Input
-                id="cu-username"
-                onChange={(e) => set("username", e.target.value)}
-                value={form.username}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-email">Email</FieldLabel>
-              <Input
-                id="cu-email"
-                onChange={(e) => set("email", e.target.value)}
-                type="email"
-                value={form.email}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-password">Temporary password</FieldLabel>
-              <Input
-                id="cu-password"
-                onChange={(e) => set("password", e.target.value)}
-                type="text"
-                value={form.password}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-empno">Employee number</FieldLabel>
-              <Input
-                id="cu-empno"
-                onChange={(e) => set("employee_number", e.target.value)}
-                value={form.employee_number}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-position">Position</FieldLabel>
-              <NativeSelect
-                id="cu-position"
-                onChange={(e) => setPosition(e.target.value)}
-                value={form.position}
-              >
-                <option value="">Choose a position</option>
-                {positions.map((position) => (
-                  <option key={position.id} value={position.title}>
-                    {position.title}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cu-role">System role</FieldLabel>
-              <NativeSelect
-                id="cu-role"
-                onChange={(e) => set("role", e.target.value)}
-                value={form.role}
-              >
-                {roles.map((r) => (
-                  <option key={r.id} value={r.name}>
-                    {r.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-            {departments.length > 1 ? (
+        <fieldset className="min-w-0" disabled={stepUp.waiting}>
+          <FieldGroup>
+            <div className="grid grid-cols-2 gap-3">
               <Field>
-                <FieldLabel htmlFor="cu-dept">Department</FieldLabel>
+                <FieldLabel htmlFor="cu-first">First name</FieldLabel>
+                <Input
+                  id="cu-first"
+                  onChange={(e) => set("first_name", e.target.value)}
+                  value={form.first_name}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-last">Last name</FieldLabel>
+                <Input
+                  id="cu-last"
+                  onChange={(e) => set("last_name", e.target.value)}
+                  value={form.last_name}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-username">Username</FieldLabel>
+                <Input
+                  id="cu-username"
+                  onChange={(e) => set("username", e.target.value)}
+                  value={form.username}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-email">Email</FieldLabel>
+                <Input
+                  id="cu-email"
+                  onChange={(e) => set("email", e.target.value)}
+                  type="email"
+                  value={form.email}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-password">
+                  Temporary password
+                </FieldLabel>
+                <Input
+                  id="cu-password"
+                  onChange={(e) => set("password", e.target.value)}
+                  type="text"
+                  value={form.password}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-empno">Employee number</FieldLabel>
+                <Input
+                  id="cu-empno"
+                  onChange={(e) => set("employee_number", e.target.value)}
+                  value={form.employee_number}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-position">Position</FieldLabel>
                 <NativeSelect
-                  id="cu-dept"
-                  onChange={(e) =>
-                    setForm((current) => ({
-                      ...current,
-                      department_id: e.target.value,
-                      position: "",
-                      role: "staff",
-                    }))
-                  }
-                  value={departmentId}
+                  id="cu-position"
+                  onChange={(e) => setPosition(e.target.value)}
+                  value={form.position}
                 >
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
+                  <option value="">Choose a position</option>
+                  {positions.map((position) => (
+                    <option key={position.id} value={position.title}>
+                      {position.title}
                     </option>
                   ))}
                 </NativeSelect>
               </Field>
-            ) : null}
-          </div>
-        </FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="cu-role">System role</FieldLabel>
+                <NativeSelect
+                  id="cu-role"
+                  onChange={(e) => set("role", e.target.value)}
+                  value={form.role}
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              {departments.length > 1 ? (
+                <Field>
+                  <FieldLabel htmlFor="cu-dept">Department</FieldLabel>
+                  <NativeSelect
+                    id="cu-dept"
+                    onChange={(e) =>
+                      setForm((current) => ({
+                        ...current,
+                        department_id: e.target.value,
+                        position: "",
+                        role: "staff",
+                      }))
+                    }
+                    value={departmentId}
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              ) : null}
+            </div>
+          </FieldGroup>
+        </fieldset>
         {catalogue.isError && (
           <p role="alert">
             Unable to load positions. Refresh before onboarding.
@@ -375,7 +387,8 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
         {stepUp.prompt}
         <DialogFooter>
           <Button
-            onClick={() => setOpen(false)}
+            disabled={isPending}
+            onClick={() => changeOpen(false)}
             type="button"
             variant="outline"
           >

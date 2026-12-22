@@ -445,10 +445,9 @@ it("closes creation after an account is saved but its role assignment fails", as
   expect(screen.getByRole("button", { name: "Create user" })).toBeDisabled();
 });
 
-it("says the account exists, and clears the form, when the code for its roles is cancelled", async () => {
-  const info = vi.spyOn(toast, "info");
-  let accountsCreated = 0;
-  let assignmentsAttempted = 0;
+/** Accept the account, then refuse its roles for want of a code; counts both. */
+function serveRolesNeedingCode() {
+  const calls = { accounts: 0, assignments: 0 };
   server.use(
     http.post(`${BASE}/api/v1/hr/employment/u-partial`, () =>
       HttpResponse.json(
@@ -463,35 +462,69 @@ it("says the account exists, and clears the form, when the code for its roles is
       )
     ),
     http.post(`${BASE}/api/v1/auth/users`, () => {
-      accountsCreated += 1;
+      calls.accounts += 1;
       return HttpResponse.json(
         { ...USERS.data[0], id: "u-partial" },
         { status: 201 }
       );
     }),
     http.post(`${BASE}/api/v1/auth/role-assignments`, () => {
-      assignmentsAttempted += 1;
+      calls.assignments += 1;
       return HttpResponse.json(
         { detail: "Step-up required", code: "step_up_required" },
         { status: 403 }
       );
-    })
+    }),
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+      HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
+    )
   );
-  await createTestPerson();
-  await screen.findByLabelText("Authenticator code");
-  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  return calls;
+}
+
+/** The dialog closed, and opens again empty with no prompt left over. */
+async function expectClosedAndCleared() {
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   );
-  expect(info).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining("Account created, but its roles were not given.")
-  );
-  expect(accountsCreated).toBe(1);
-  expect(assignmentsAttempted).toBe(1);
   fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
   expect(await screen.findByLabelText("Username")).toHaveValue("");
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
-  info.mockRestore();
+}
+
+it.each(["Cancel this change", "Cancel", "Close"])(
+  "says the account exists, and clears the form, when %s ends the code for its roles",
+  async (button) => {
+    const info = vi.spyOn(toast, "info");
+    const calls = serveRolesNeedingCode();
+    await createTestPerson();
+    await screen.findByLabelText("Authenticator code");
+    // The change is fixed while its code is asked for.
+    expect(screen.getByLabelText("System role")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await expectClosedAndCleared();
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Account created, but its roles were not given.")
+    );
+    expect(calls).toEqual({ accounts: 1, assignments: 1 });
+    info.mockRestore();
+  }
+);
+
+it("says not to create the account again when its roles are refused after the code", async () => {
+  const error = vi.spyOn(toast, "error");
+  const calls = serveRolesNeedingCode();
+  await createTestPerson();
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await expectClosedAndCleared();
+  expect(error).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining("do not create it again")
+  );
+  expect(calls).toEqual({ accounts: 1, assignments: 2 });
+  error.mockRestore();
 });
 
 it.each(["users", "roles", "role-assignments"])(

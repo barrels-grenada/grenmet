@@ -297,3 +297,13 @@ it("says so, and stops, when the link is refused again after the code", async ()
   expect(await screen.findByText(STEP_UP_AGAIN_MESSAGE)).toBeTruthy();
   expect(calls.count).toBe(2);
 });
+
+it("drops the code prompt when the reason changes, so only what is shown is sent", async () => {
+  const calls = serveLinkNeedingCode(1);
+  await createLink();
+  fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+    target: { value: "Address on file is wrong" },
+  });
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(calls.count).toBe(1);
+});

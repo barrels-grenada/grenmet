@@ -1417,3 +1417,56 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     expect(screen.getByRole("button", { name: "Assign" })).toBeDisabled();
   });
 });
+
+describe("ManageUserDialog — closing with a code prompt open", () => {
+  it("changes nothing when it closes while the code is being checked", async () => {
+    let patches = 0;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const started = vi.fn();
+    const answered = vi.fn();
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        patches += 1;
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, async () => {
+        started();
+        await held;
+        answered();
+        return HttpResponse.json({
+          step_up_verified_at: "2026-12-22T10:00:00Z",
+        });
+      })
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const tree = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <ManageUserDialog open={open} roles={ROLES} user={USER} />
+      </QueryClientProvider>
+    );
+    const view = render(tree(true));
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    view.rerender(tree(false));
+    answer();
+    await waitFor(() => expect(answered).toHaveBeenCalledOnce());
+    await settle();
+    expect(patches).toBe(1);
+
+    view.rerender(tree(true));
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  });
+});

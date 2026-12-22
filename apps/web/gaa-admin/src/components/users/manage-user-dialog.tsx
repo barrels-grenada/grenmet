@@ -174,9 +174,14 @@ function RoleResults({ results }: { results: RoleOutcome[] }) {
  * The dialog session is this user with the dialog open (null when closed).
  * When it changes, `reset` runs once during render, the React pattern for
  * state that follows a prop. The returned ref holds a new token per session,
- * so a batch that started earlier can tell it is stale.
+ * so a batch that started earlier can tell it is stale. `end` runs when a
+ * session is over.
  */
-function useDialogSession(sessionKey: string | null, reset: () => void) {
+function useDialogSession(
+  sessionKey: string | null,
+  reset: () => void,
+  end: () => void
+) {
   const [key, setKey] = useState(sessionKey);
   if (key !== sessionKey) {
     setKey(sessionKey);
@@ -185,7 +190,8 @@ function useDialogSession(sessionKey: string | null, reset: () => void) {
   const ref = useRef<{ key: string | null }>({ key: null });
   useEffect(() => {
     ref.current = { key: sessionKey };
-  }, [sessionKey]);
+    return end;
+  }, [sessionKey, end]);
   return ref;
 }
 
@@ -221,13 +227,20 @@ export function ManageUserDialog({
     onOpenChange?.(next);
   };
 
+  const stepUp = useStepUpRetry();
+
   // A batch belongs to the session it started in: this user, with the dialog
   // open. Closing the dialog or changing user clears the selection, and a batch
-  // that finishes after that must not change the screen.
-  const sessionRef = useDialogSession(open ? user.id : null, () => {
-    setSelectedRoleIds([]);
-    setRoleResults(null);
-  });
+  // that finishes after that must not change the screen. A change still waiting
+  // for its code ends too.
+  const sessionRef = useDialogSession(
+    open ? user.id : null,
+    () => {
+      setSelectedRoleIds([]);
+      setRoleResults(null);
+    },
+    stepUp.cancel
+  );
 
   const assignmentsQuery = useAuthGetRoleAssignments(
     { query: { user_id: user.id } },
@@ -247,7 +260,6 @@ export function ManageUserDialog({
   const assignMutation = useAuthCreateRoleAssignment();
   const revokeMutation = useAuthDeleteRoleAssignment();
   const updateUserMutation = useAuthUpdateUser();
-  const stepUp = useStepUpRetry();
   // A retry after the code runs the latest closure, not the one that was refused.
   const addRolesRef = useRef<(afterStepUp?: boolean) => Promise<void>>(
     async () => undefined

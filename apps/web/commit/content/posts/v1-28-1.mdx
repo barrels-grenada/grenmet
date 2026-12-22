@@ -1,6 +1,6 @@
 ---
 title: Self-approval with a follow-up review, Exercise by default on staging, forecast verification and a single staging gate
-summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, a daily backup for the weather site media (once switched on), one access gate for staging, request size limits in each app's Workers build and stricter station register checks.
+summary: Version 1.28.1 lets an author approve their own warning when policy allows and records a follow-up review, starts new staging warnings as Exercise, adds a forecast verification page, a read-only console auditor role, a daily backup for the weather site media (once switched on), one access gate for staging, request size limits in each app's Workers build, stricter station register checks, a map on the warning picture, card pictures for the weather homepage and a shift handover report for the Operations log.
 date: 2026-12-22
 release: 1.28.1
 apps: [account, admin, api, gms]
@@ -9,13 +9,14 @@ highlights:
   - "An author may approve their own warning when the policy allows, and a different person then marks it reviewed."
   - "GMS Admin has a forecast verification page that never shows a missing score as zero."
   - "One access gate protects every staging address; the shared staging password is gone."
-  - "Each web app's Cloudflare Workers build refuses an oversized request before the app runs it; staging runs these builds today."
+  - "The picture sent with a warning is now a map with the warning areas shaded; it turns grey when the warning is cancelled or replaced."
   - "The station register sends only accepted readings to WIS2 and refuses impossible observation dates."
 ---
 
-Version 1.28.1 carries the work merged after v1.28.0: about 364 commits in 124
-merges. It includes two database migrations; both are additive and neither
-removes data. The focus was the warning desk acceptance cycle on staging.
+Version 1.28.1 carries the work merged after v1.28.0: about 530 commits in 185
+merges. It includes database migrations for the API and the content system;
+none removes or rewrites data. The focus was the warning desk acceptance cycle
+on staging.
 
 <New>
 <Entry app="gms">Added a Forecast verification page to GMS Admin: temperature error, rain hit rate, false alarm ratio and a daily forecast against observed table over 7, 30 or 90 days, with a note that it covers one station. #4539</Entry>
@@ -32,6 +33,12 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Added a scheduled health check for SURFACE (the climate data management system) and wis2box (the node for WIS2, the WMO weather data exchange) on the weather server; installing it is a separate owner step. #4607</Entry>
 <Entry app="api">Added a Staging Smoke journey that checks the HR and Operations request size limits after each staging deploy. #4637</Entry>
 <Entry app="api">Added a schema health test over the main test database and five modules' databases, with a list of accepted exceptions. #4609</Entry>
+<Entry app="gms">Drew the static warning picture, used in email and on social posts, as a map of Grenada, Carriacou and Petite Martinique with the warning areas shaded; a cancelled or replaced warning turns grey. #4613</Entry>
+<Entry app="gms">Added card pictures to the weather homepage: staff choose the picture, credit and dates for each kind of card, and a card keeps its picture when a new issue goes out. #4623 #4660</Entry>
+<Entry app="api">Added a shift handover report to the Operations log: open items, items closed in the period and a note, acknowledged once by someone other than the maker, with a PDF download. #4630</Entry>
+<Entry app="api" status="coming-soon">Added a writer that hands a published warning's file to the wis2box incoming storage; nothing calls it yet. #4690</Entry>
+<Entry app="api">Added an operator guide for running a deploy, rollback, restore or secret change alone, and a runbook for changing each secret. #4650 #4653</Entry>
+<Entry app="gms">Added the first tests for the GMS Admin payroll screens and the passkey step-up. #4657</Entry>
 </New>
 
 <Improved>
@@ -73,6 +80,24 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="api">Gave the background worker container only the settings its code reads, with a test that checks each container's list. #4605</Entry>
 <Entry app="api">Made the restore drill refuse an unencrypted recent backup and stop before downloading an oversized set, and added tests for four gaps in the daily backup alert. #4600 #4604</Entry>
 <Entry app="api">Updated the editorial CMS to Payload 3.97.0, an upstream security release. #4640</Entry>
+<Entry app="api">Updated Next.js to 16.5.3, which includes its December security fixes. #4664</Entry>
+<Entry app="gms">Grouped the climate history page's indices into Rain and Temperature, with plain names and units, a "Days read" column and a chart per year. #4627</Entry>
+<Entry app="gms">Made the picture shared for a warning follow the whole warning: its most severe level, its areas, and CANCELLED or REPLACED once it is cancelled or replaced. #4674</Entry>
+<Entry app="gms">Showed who recorded each entry in the warning log, refused impossible times and blank review notes, and showed a person's name as first and last name, never an email address. #4624 #4666</Entry>
+<Entry app="gms">Left messages marked Draft or System out of the warnings feed for the weather site, and added tests for warning updates, cancellations and practice messages. #4668</Entry>
+<Entry app="gms">Signed editorial posts only with a first and last name, and signed a desk card "Grenada Meteorological Service" when there is no name to show. #4679</Entry>
+<Entry app="gms">Used one rule for when a content system post is public, in both the public feeds and the collections, and limited a signed-out request to reading what is public. #4698</Entry>
+<Entry app="gms">Refused an observation value of the wrong type on save, correction, approval and send, and left values outside a possible range out of the public reading and the month summary. #4693</Entry>
+<Entry app="gms">Listed hours missing from both records in the daily comparison for the station 78958 parallel run, and stopped it passing a day with no data or one that differs only in a weather indicator, a weather group or a cloud layer without an amount. #4667 #4682</Entry>
+<Entry app="gms">Corrected the parallel-run runbook, plan and observers' guide, and wrote out the cutover and rollback steps. #4671 #4697</Entry>
+<Entry app="gms">Refused oversized and cross-site requests on the weather site's alert, newsletter and data-request forms. #4659</Entry>
+<Entry app="gms">Refused a payroll tax table that has a band without a width, on save and on confirmation, and checked band widths and amounts in the GMS Admin payroll forms. #4663 #4676</Entry>
+<Entry app="api">Built the last redirects from the public address, refused a sign-out request with no Origin, and marked the events calendar download and the sign-in callback's "not configured" answer as private and not to be stored. #4654 #4678</Entry>
+<Entry app="api">Gave 21 database trigger and helper functions a fixed search path. #4677</Entry>
+<Entry app="api">Made a deploy that is still short of disk space after removing old unused images remove every image no container uses and check again, instead of stopping. #4648</Entry>
+<Entry app="api">Kept database dumps, backups and other excluded files out of the built images. #4646 #4649</Entry>
+<Entry app="api">Corrected runbooks against the code, and made the sign-in protection runbooks describe the setting and its rollout gates. #4658 #4670</Entry>
+<Entry app="api">Stopped the warning feed tests depending on the shared cache, and removed the chance failures of three API tests. #4680 #4681 #4686</Entry>
 </Improved>
 
 <Fixed>
@@ -92,4 +117,9 @@ removes data. The focus was the warning desk acceptance cycle on staging.
 <Entry app="account">Returned "sign in again" and a completed sign-in on the account site to the account site instead of an address that does not load, and used the public address in downloaded events calendar files. #4635</Entry>
 <Entry app="gms">Asked for a fresh authenticator code on the Workflows panel in GMS Admin where the API already required one. #4618</Entry>
 <Entry app="api">Stopped the station register journey racing the worker's own WIS2 transfer. #4639</Entry>
+<Entry app="gms">Explained what to do when the eRegister refuses an observation date. #4651</Entry>
+<Entry app="gms">Left a dew point, humidity or pressure value that cannot be read out of the public station reading, while still showing the rest. #4684</Entry>
+<Entry app="gms">Said when the hourly register's sending switch could not be read instead of showing it as on; a switch in that state can be turned off, never on. #4685</Entry>
+<Entry app="gms">Made stock pictures load on the weather site's Cloudflare Workers build, which staging runs. #4647</Entry>
+<Entry app="api">Stopped the ignore rule for logs hiding source folders. #4656</Entry>
 </Fixed>

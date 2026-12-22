@@ -28,13 +28,6 @@ from tests.factories import make_user
 NOW = datetime(2026, 9, 17, 12, tzinfo=UTC)
 
 
-@pytest.fixture(autouse=True)
-def no_shared_redis_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The warnings response is cached in Redis when REDIS_URL is set; keep
-    # each test on its own uncached path. Tests that need the cache opt in.
-    monkeypatch.setattr(cache, "_get_client", lambda: None)
-
-
 def info(**changes):
     values = {
         "id": uuid4(),
@@ -349,12 +342,13 @@ async def _seed_alert(
     identifier: str,
     infos: list[tuple[datetime | None, datetime | None]],
     msg_type: CapMessageType = CapMessageType.ALERT,
+    status: CapStatus = CapStatus.ACTUAL,
 ) -> None:
     """A published public alert with one information block per (effective, expires)."""
     alert = CapAlert(
         identifier=identifier,
         sender="cap@example.com",
-        status=CapStatus.ACTUAL,
+        status=status,
         msg_type=msg_type,
         scope=CapScope.PUBLIC,
         lifecycle_state=CapLifecycleState.PUBLISHED,
@@ -463,9 +457,21 @@ NOW_NAIVE = datetime.now(UTC).replace(tzinfo=None)
         ),
     ],
 )
+@pytest.mark.parametrize(
+    "status",
+    [
+        CapStatus.ACTUAL,
+        CapStatus.TEST,
+        CapStatus.EXERCISE,
+        CapStatus.DRAFT,
+        CapStatus.SYSTEM,
+    ],
+)
 async def test_sql_filter_matches_python_selection(
-    db_async: AsyncSession, infos, msg_type, shown: bool
+    db_async: AsyncSession, infos, msg_type, shown: bool, status: CapStatus
 ) -> None:
+    # Draft and System messages are never public, whatever their time window.
+    shown = shown and status not in (CapStatus.DRAFT, CapStatus.SYSTEM)
     creator = await make_user(db_async)
     identifier = f"edge-{uuid4()}"
     await _seed_alert(
@@ -474,6 +480,7 @@ async def test_sql_filter_matches_python_selection(
         identifier=identifier,
         infos=infos,
         msg_type=msg_type,
+        status=status,
     )
     result = await service.public_warnings(session=db_async)
     reference = await _unfiltered_public_warnings(db_async, datetime.now(UTC))

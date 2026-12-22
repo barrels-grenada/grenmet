@@ -22,7 +22,6 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap import cache as cap_cache
 from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
@@ -63,11 +62,6 @@ LISTS = (
     "/api/cap/rss.xml",
     "/api/cap/past",
 )
-
-
-@pytest.fixture(autouse=True)
-def no_shared_redis_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cap_cache, "_get_client", lambda: None)
 
 
 async def publish_chain(db: AsyncSession, user: Any, **changes: Any) -> list[Any]:
@@ -252,9 +246,13 @@ async def test_the_weather_site_feed_never_shows_draft_or_system_messages(
     """The feed shows only Actual, Test and Exercise messages."""
     user = await make_user(db_async, superuser=True)
     message, _ = await publish_new(db_async, user, status=status)
+    live, _ = await publish_new(db_async, user)
 
     response = await async_client.get("/api/cap/warnings")
 
+    assert response.status_code == 200
+    # Positive control: a live Actual Public warning must be in the same feed.
+    assert live.identifier in response.text
     assert message.identifier not in response.text
 
 

@@ -258,7 +258,7 @@ on the data volume, and the health check fails until that file is deleted.
 1. Read the file and the database log around those times. A network or R2 error just before means
    a lost answer.
 2. If there is no such error, treat the object as suspect: raise `PITR_WALG_GENERATION`, take a base
-   backup and replace the host token ([stuck archive](#stuck-archive-pg_wal-growing-health-check-failing), point 5).
+   backup and replace the host token ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5).
 3. Then delete the record (staging's container is `grenmet-staging-db-1`):
 
 ```bash
@@ -334,7 +334,7 @@ A real production recovery follows the same fetch, then stops the app containers
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
 runs readiness checks and reopens only after the smoke checks.
 
-## Stuck archive (pg_wal growing, health check failing)
+## Stuck archive (WAL growing, health check failing)
 
 1. `psql -c "select last_archived_wal, last_failed_wal, last_failed_time, failed_count from pg_stat_archiver"` names the segment that fails. Read the db log for the `wal-g` error.
 2. Credentials or network (expired or revoked host token, R2 outage): fix the cause. PostgreSQL retries by itself and the backlog uploads in order; check `pg_wal` shrinks.

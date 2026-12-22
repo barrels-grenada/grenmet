@@ -1,9 +1,9 @@
-"""Verification of new-form tokens and of retired keys (#2919).
+"""Tokens signed with ``SECRET_KEY`` name their key, issuer and audience (#2919).
 
-The new form names its key, an issuer bound to the environment and an audience.
-Today's form names none of the three, is still what the API issues, and keeps
-verifying. A rotation moves the old ``SECRET_KEY`` to ``AUTH_PREVIOUS_SECRET_KEYS``:
-tokens it signed keep verifying while new ones are signed with the new key.
+The issuer is bound to the environment. A rotation moves the old ``SECRET_KEY`` to
+``AUTH_PREVIOUS_SECRET_KEYS``: tokens it signed keep verifying while new ones are
+signed with the new key. Old-form tokens carry none of ``kid``, ``iss`` and ``aud``
+and are accepted only until ``OLD_FORM_ACCEPTED_UNTIL``.
 """
 
 import uuid
@@ -32,6 +32,14 @@ NEW_KEY = "test-new-signing-key-02-32-characters"
 def keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(auth_settings, "SECRET_KEY", SecretStr(OLD_KEY))
     monkeypatch.setattr(auth_settings, "AUTH_PREVIOUS_SECRET_KEYS", [])
+    _window(monkeypatch, open_=True)
+
+
+def _window(monkeypatch: pytest.MonkeyPatch, *, open_: bool) -> None:
+    offset = timedelta(days=1) if open_ else -timedelta(seconds=1)
+    monkeypatch.setattr(
+        signed_jwt, "OLD_FORM_ACCEPTED_UNTIL", datetime.now(UTC) + offset
+    )
 
 
 def _rotate(monkeypatch: pytest.MonkeyPatch, *, keep_old: bool = True) -> None:
@@ -48,8 +56,8 @@ def _claims(**claims: object) -> dict[str, object]:
     return {"sub": "abc", "exp": expires, "typ": "access", **claims}
 
 
-def _current(*, key: str = OLD_KEY, **claims: object) -> str:
-    """A token in today's form: no key id, issuer or audience."""
+def _old_form(*, key: str = OLD_KEY, **claims: object) -> str:
+    """A token in the old form: no key id, issuer or audience."""
     return jwt.encode(_claims(**claims), key, algorithm=ALGORITHM)
 
 
@@ -69,39 +77,60 @@ def _new_form(*, key: str = OLD_KEY, kid: str | None = None, **changes: object) 
     )
 
 
-def _signed_as_today(token: str) -> dict[str, Any]:
-    """The claims of ``token``, after checking it is byte for byte today's form."""
-    assert jwt.get_unverified_header(token) == {"alg": "HS256", "typ": "JWT"}
-    claims = jwt.decode(token, options={"verify_signature": False})
-    key = auth_settings.SECRET_KEY.get_secret_value()
-    assert token == jwt.encode(claims, key, algorithm="HS256")
-    return claims
-
-
-def test_access_tokens_are_signed_as_before() -> None:
+def test_issued_tokens_carry_key_id_issuer_and_audience() -> None:
     lifetime = timedelta(minutes=5)
-    plain = _signed_as_today(create_access_token("abc", lifetime))
-    assert list(plain) == ["exp", "sub", "typ"]
-    scoped = _signed_as_today(
-        create_access_token("abc", lifetime, app="events", session_id="s1")
+    subscription = subscriptions._make_token(
+        subscription_id=uuid.uuid4(), purpose="subscription-unsubscribe", ttl=None
     )
-    assert list(scoped) == ["exp", "sub", "typ", "sid", "app"]
+    for token, audience in (
+        (create_access_token("abc", lifetime), signed_jwt.access_audience(None)),
+        (
+            create_access_token("abc", lifetime, app="events"),
+            signed_jwt.access_audience("events"),
+        ),
+        (subscription, signed_jwt.SUBSCRIPTION_AUDIENCE),
+        (
+            generate_password_reset_token("someone@example.com"),
+            signed_jwt.PASSWORD_RESET_AUDIENCE,
+        ),
+    ):
+        assert jwt.get_unverified_header(token)["kid"] == signed_jwt.key_id(OLD_KEY)
+        claims: dict[str, Any] = jwt.decode(token, options={"verify_signature": False})
+        assert (claims["iss"], claims["aud"]) == (signed_jwt.issuer(), audience)
 
 
-def test_links_and_the_reset_preview_are_signed_as_before() -> None:
-    subscription = uuid.uuid4()
-    unsubscribe = subscriptions._make_token(
-        subscription_id=subscription, purpose="subscription-unsubscribe", ttl=None
+@pytest.mark.parametrize("claims", [{}, {"typ": None}, {"app": "events"}])
+def test_an_old_form_token_works_only_inside_the_window(
+    monkeypatch: pytest.MonkeyPatch, claims: dict[str, object]
+) -> None:
+    body = {k: v for k, v in _claims(**claims).items() if v is not None}
+    token = jwt.encode(body, OLD_KEY, algorithm=ALGORITHM)
+    assert decode_access_token(token)["sub"] == "abc"
+    _window(monkeypatch, open_=False)
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
+def test_an_old_link_that_never_expires_outlives_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unsubscribe links already in people's mail have no expiry and no new claims."""
+    subscription, purpose = uuid.uuid4(), "subscription-unsubscribe"
+    link = jwt.encode(
+        {"sub": str(subscription), "purpose": purpose}, OLD_KEY, algorithm=ALGORITHM
     )
-    assert list(_signed_as_today(unsubscribe)) == ["sub", "purpose", "typ"]
-    confirm = subscriptions._make_token(
-        subscription_id=subscription,
-        purpose="subscription-confirm",
-        ttl=timedelta(days=1),
-    )
-    assert list(_signed_as_today(confirm)) == ["sub", "purpose", "typ", "exp"]
-    reset = generate_password_reset_token("someone@example.com")
-    assert list(_signed_as_today(reset)) == ["exp", "nbf", "sub", "typ"]
+    _window(monkeypatch, open_=False)
+    assert subscriptions._read_token(link, purpose=purpose) == subscription
+
+
+def test_an_old_link_with_an_expiry_follows_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    purpose = "subscription-confirm"
+    link = _old_form(sub=str(uuid.uuid4()), purpose=purpose, typ="subscription")
+    assert subscriptions._read_token(link, purpose=purpose)
+    _window(monkeypatch, open_=False)
+    assert subscriptions._read_token(link, purpose=purpose) is None
 
 
 @pytest.mark.parametrize("app", [None, "events"])
@@ -144,7 +173,7 @@ def test_an_unknown_key_id_is_refused() -> None:
 
 
 def test_issuer_and_audience_without_a_key_id_are_refused() -> None:
-    token = _current(iss=signed_jwt.issuer(), aud=signed_jwt.access_audience(None))
+    token = _old_form(iss=signed_jwt.issuer(), aud=signed_jwt.access_audience(None))
     with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(token)
 
@@ -161,33 +190,34 @@ def test_new_form_tokens_are_bound_to_their_environment(
 
 
 @pytest.mark.parametrize("typ", ["subscription", "password-reset", "refresh"])
-def test_todays_form_of_another_type_is_not_an_access_token(typ: str) -> None:
+def test_an_old_form_of_another_type_is_not_an_access_token(typ: str) -> None:
     with pytest.raises(jwt.InvalidTokenError):
-        decode_access_token(_current(typ=typ))
+        decode_access_token(_old_form(typ=typ))
 
 
 @pytest.mark.parametrize("typ", ["access", "password-reset"])
-def test_todays_form_of_another_type_is_not_a_subscription_link(typ: str) -> None:
-    link = _current(sub=str(uuid.uuid4()), purpose="subscription-unsubscribe", typ=typ)
+def test_an_old_form_of_another_type_is_not_a_subscription_link(typ: str) -> None:
+    link = _old_form(sub=str(uuid.uuid4()), purpose="subscription-unsubscribe", typ=typ)
     assert subscriptions._read_token(link, purpose="subscription-unsubscribe") is None
 
 
 def test_after_rotation_the_old_key_verifies_and_the_new_key_signs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    before, new_form = _current(), _new_form()
+    before, new_form = _old_form(), _new_form()
     _rotate(monkeypatch)
     assert decode_access_token(before)["sub"] == "abc"
     assert decode_access_token(new_form)["sub"] == "abc"
     after = create_access_token("abc", timedelta(minutes=5))
-    jwt.decode(after, NEW_KEY, algorithms=[ALGORITHM])
+    assert jwt.get_unverified_header(after)["kid"] == signed_jwt.key_id(NEW_KEY)
+    jwt.decode(after, NEW_KEY, algorithms=[ALGORITHM], options={"verify_aud": False})
     assert decode_access_token(after)["sub"] == "abc"
 
 
 def test_a_key_that_is_no_longer_listed_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    before, new_form = _current(), _new_form()
+    before, new_form = _old_form(), _new_form()
     _rotate(monkeypatch, keep_old=False)
     for token in (before, new_form):
         with pytest.raises(jwt.InvalidTokenError):
@@ -199,7 +229,8 @@ def test_subscription_links_of_both_forms_survive_a_rotation(
 ) -> None:
     subscription = uuid.uuid4()
     purpose = "subscription-unsubscribe"
-    today = subscriptions._make_token(
+    old = _old_form(sub=str(subscription), purpose=purpose, typ="subscription")
+    issued = subscriptions._make_token(
         subscription_id=subscription, purpose=purpose, ttl=None
     )
     claims = {
@@ -212,7 +243,7 @@ def test_subscription_links_of_both_forms_survive_a_rotation(
     headers = {"kid": signed_jwt.key_id(OLD_KEY)}
     new_form = jwt.encode(claims, OLD_KEY, algorithm=ALGORITHM, headers=headers)
     _rotate(monkeypatch)
-    for link in (today, new_form):
+    for link in (old, issued, new_form):
         assert subscriptions._read_token(link, purpose=purpose) == subscription
     for changes in ({"aud": "barrels:access"}, {"iss": "someone-else"}):
         forged = jwt.encode(
@@ -223,7 +254,7 @@ def test_subscription_links_of_both_forms_survive_a_rotation(
 
 def test_signing_requires_a_type() -> None:
     with pytest.raises(ValueError, match="typ"):
-        signed_jwt.sign({"sub": "abc"})
+        signed_jwt.sign({"sub": "abc"}, audience="barrels:access")
 
 
 def test_a_short_previous_key_is_refused_outside_local() -> None:

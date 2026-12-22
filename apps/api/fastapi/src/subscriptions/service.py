@@ -62,7 +62,7 @@ def _make_token(
     }
     if ttl is not None:
         claims["exp"] = datetime.now(UTC) + ttl
-    return signed_jwt.sign(claims)
+    return signed_jwt.sign(claims, audience=signed_jwt.SUBSCRIPTION_AUDIENCE)
 
 
 def _verify_token(token: str, *, verify_exp: bool = True) -> dict[str, Any]:
@@ -71,7 +71,8 @@ def _verify_token(token: str, *, verify_exp: bool = True) -> dict[str, Any]:
         typ="subscription",
         audience=lambda _: signed_jwt.SUBSCRIPTION_AUDIENCE,
         # Links sent before #2185 have no ``typ``.
-        current_types=("subscription", None),
+        old_types=("subscription", None),
+        keep_unexpiring_old=True,
         verify_exp=verify_exp,
     )
 

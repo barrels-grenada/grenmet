@@ -132,12 +132,13 @@ It does **not** sign password-reset links: the only reset token signed with it
 (`generate_password_reset_token` in `auth/utils.py`) is redeemed by nothing, and real
 resets use a one-time challenge (`auth/modern.py` does not use `SECRET_KEY`).
 
-**Key id, issuer and audience (#2919).** The API accepts JWTs (access tokens and
-subscription links) in two forms: today's, and a new one carrying a key id (`kid`), an
-issuer bound to the environment and an audience, each checked when present
-(`src/auth/signed_jwt.py`). It still issues today's form; switching to the new form is a
-later release. Only `SECRET_KEY` signs. Verification also accepts the retired values listed
-in `AUTH_PREVIOUS_SECRET_KEYS` (a JSON array).
+**Key id, issuer and audience (#2919).** Every JWT signed with `SECRET_KEY` (access
+tokens, subscription links, the password-reset preview) carries a key id (`kid`), an issuer
+bound to the environment and an audience (`src/auth/signed_jwt.py`). Only `SECRET_KEY`
+signs. Verification also accepts the retired values listed in `AUTH_PREVIOUS_SECRET_KEYS`
+(a JSON array). Old-form tokens carry none of the three and are accepted until 31 January
+2027 (UTC); unsubscribe links, which never expire, stay accepted while their key is
+`SECRET_KEY` or listed.
 
 **Not wired into the deployment yet.** `render-env.py`, `deploy.yml` and the deploy compose
 file do not pass `AUTH_PREVIOUS_SECRET_KEYS` to the API, so setting it has no effect on

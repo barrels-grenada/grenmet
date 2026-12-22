@@ -18,6 +18,7 @@ import pytest
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import signed_jwt
 from src.auth.app_dependencies import user_for_app
 from src.auth.config import auth_settings
 from src.auth.signed_jwt import ALGORITHM
@@ -37,26 +38,29 @@ GOOGLE_ID_TOKEN_CHECK = ("auth/modern_service.py", "google_claims", "decode")
 
 
 def _claims(token: str) -> dict[str, object]:
-    return jwt.decode(
-        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
-    )
+    return jwt.decode(token, options={"verify_signature": False})
 
 
 def _sign(claims: dict[str, object]) -> str:
+    """A current token with exactly these claims (key id, issuer and audience set)."""
+    app = claims.get("app")
+    return signed_jwt.sign(
+        {"typ": ACCESS_TOKEN_TYPE, **claims},
+        audience=signed_jwt.access_audience(None if app is None else str(app)),
+    )
+
+
+def _untyped(claims: dict[str, object]) -> str:
+    """A token from before #2185 and #2919: no ``typ``, key id, issuer or audience."""
+    old = {k: v for k, v in claims.items() if k not in {"typ", "iss", "aud"}}
     return jwt.encode(
-        claims, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
+        old, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
     )
 
 
 def _reshaped(token: str, **changes: object) -> str:
     """The same live claims (user, session, expiry) with ``typ`` changed or removed."""
-    claims = _claims(token)
-    for key, value in changes.items():
-        if value is None:
-            claims.pop(key, None)
-        else:
-            claims[key] = value
-    return _sign(claims)
+    return _sign({**_claims(token), **changes})
 
 
 @pytest.mark.asyncio
@@ -81,11 +85,18 @@ async def test_a_token_of_another_type_is_refused(
 
 @pytest.mark.asyncio
 async def test_untyped_tokens_still_work_while_they_drain(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        signed_jwt,
+        "OLD_FORM_ACCEPTED_UNTIL",
+        datetime.now(UTC) + timedelta(days=1),
+    )
     user = await _account(db_async)
     tokens = await _sign_in(async_client, user.email)
-    assert await _me(async_client, _reshaped(tokens["access"], typ=None)) == 200
+    assert await _me(async_client, _untyped(_claims(tokens["access"]))) == 200
 
 
 def test_organisation_verifier_refuses_another_type() -> None:

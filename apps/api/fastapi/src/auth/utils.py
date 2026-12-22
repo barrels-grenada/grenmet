@@ -25,18 +25,18 @@ def decode_access_token(token: str) -> dict[str, Any]:
     """The verified claims of an access token. Raises ``jwt.InvalidTokenError``.
 
     The one way ``src`` verifies an access token (``tests/auth/test_token_types.py``):
-    it refuses another type and, for the new form, checks the key id, the issuer and
-    the audience of the token's own app (#2919)."""
-    current_types: tuple[str | None, ...] = (ACCESS_TOKEN_TYPE,)
+    it checks the key id, the issuer, the audience of the token's own app and the
+    type (#2919)."""
+    old_types: tuple[str | None, ...] = (ACCESS_TOKEN_TYPE,)
     if ACCEPT_UNTYPED_ACCESS_TOKENS:
-        current_types += (None,)
+        old_types += (None,)
     claims = signed_jwt.verify(
         token,
         typ=ACCESS_TOKEN_TYPE,
         audience=lambda found: signed_jwt.access_audience(found.get("app")),
-        current_types=current_types,
+        old_types=old_types,
     )
-    if "aud" in claims and "exp" not in claims:
+    if "exp" not in claims:
         raise jwt.InvalidTokenError("Access tokens expire")
     return claims
 
@@ -74,7 +74,7 @@ def create_access_token(
         to_encode["sid"] = session_id
     if app is not None:
         to_encode["app"] = app
-    return signed_jwt.sign(to_encode)
+    return signed_jwt.sign(to_encode, audience=signed_jwt.access_audience(app))
 
 
 def get_password_hash(password: str) -> str:
@@ -151,5 +151,6 @@ def generate_password_reset_token(email: str) -> str:
     now = datetime.now(UTC)
     expires = now + timedelta(hours=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
     return signed_jwt.sign(
-        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"}
+        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
+        audience=signed_jwt.PASSWORD_RESET_AUDIENCE,
     )

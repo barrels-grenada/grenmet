@@ -1,17 +1,19 @@
 """Sign and verify the JWTs signed with ``SECRET_KEY`` (#2919).
 
-Two forms are accepted. The new form carries a key id (``kid`` header), an issuer
-bound to the environment and an audience, and all of them are checked. Today's form
-carries none of the three, and is still what ``sign`` issues: signing switches in a
-later release, once every running verifier accepts the new form.
+Every token carries a key id (``kid`` header), an issuer bound to the environment and
+an audience. Only ``SECRET_KEY`` signs; verification also accepts the retired keys
+listed in ``AUTH_PREVIOUS_SECRET_KEYS`` (``docs/operations/secret-rotation.md``,
+section 1).
 
-Only ``SECRET_KEY`` signs; verification also accepts the retired keys listed in
-``AUTH_PREVIOUS_SECRET_KEYS`` (``docs/operations/secret-rotation.md``, section 1).
+Tokens in the old form carry none of the three. They are accepted until
+``OLD_FORM_ACCEPTED_UNTIL`` and refused afterwards, except where the caller says a
+token with no expiry must keep working (unsubscribe links already sent).
 """
 
 import hashlib
 import hmac
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import jwt
@@ -22,9 +24,15 @@ ALGORITHM = "HS256"
 SUBSCRIPTION_AUDIENCE = "barrels:subscription"
 PASSWORD_RESET_AUDIENCE = "barrels:password-reset"
 
+#: End of the transition window for old-form tokens. Access tokens live for minutes
+#: and confirmation links for days, so this must fall at least two weeks after the
+#: release that switches signing reaches production: move it if that is later than
+#: mid-January 2027.
+OLD_FORM_ACCEPTED_UNTIL = datetime(2027, 1, 31, 23, 59, 59, tzinfo=UTC)
+
 
 def issuer() -> str:
-    """The issuer of new-form tokens in this environment."""
+    """The issuer of tokens in this environment."""
     return f"barrels-api/{auth_settings.ENVIRONMENT}"
 
 
@@ -48,11 +56,17 @@ def _verification_keys() -> list[str]:
     return [_signing_key(), *(key.get_secret_value() for key in previous)]
 
 
-def sign(claims: dict[str, Any]) -> str:
+def sign(claims: dict[str, Any], *, audience: str) -> str:
     """Sign ``claims`` with the current key. ``typ`` is required (#2185)."""
     if not claims.get("typ"):
         raise ValueError("A signed token needs a typ claim")
-    return jwt.encode(claims, _signing_key(), algorithm=ALGORITHM)
+    key = _signing_key()
+    return jwt.encode(
+        {**claims, "iss": issuer(), "aud": audience},
+        key,
+        algorithm=ALGORITHM,
+        headers={"kid": key_id(key)},
+    )
 
 
 def _decode(token: str, *, verify_exp: bool) -> tuple[str | None, dict[str, Any]]:
@@ -83,18 +97,21 @@ def verify(
     *,
     typ: str,
     audience: Callable[[dict[str, Any]], str],
-    current_types: tuple[str | None, ...],
+    old_types: tuple[str | None, ...],
+    keep_unexpiring_old: bool = False,
     verify_exp: bool = True,
 ) -> dict[str, Any]:
     """The verified claims of a token. Raises ``jwt.InvalidTokenError``.
 
-    ``typ`` and ``audience`` are what a new-form token must carry (the audience is
-    named from its claims). ``current_types`` are the ``typ`` values accepted from a
-    token in today's form.
+    ``typ`` and ``audience`` are what the token must carry (the audience is named
+    from its claims). ``old_types`` are the ``typ`` values an old-form token may have.
     """
     kid, claims = _decode(token, verify_exp=verify_exp)
     if kid is None and "iss" not in claims and "aud" not in claims:
-        if claims.get("typ") not in current_types:
+        unexpiring = keep_unexpiring_old and "exp" not in claims
+        if not unexpiring and datetime.now(UTC) > OLD_FORM_ACCEPTED_UNTIL:
+            raise jwt.InvalidTokenError("Token predates key ids")
+        if claims.get("typ") not in old_types:
             raise jwt.InvalidTokenError("Wrong token type")
         return claims
     if kid is None:

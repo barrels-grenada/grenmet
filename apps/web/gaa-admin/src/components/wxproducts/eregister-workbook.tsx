@@ -56,6 +56,7 @@ import {
   columnKeys,
   FIELD_LABELS,
   REGISTER_SECTIONS,
+  signDigit,
 } from "./eregister-layout";
 import type { SendController, SendTarget } from "./eregister-send";
 import { describeSends } from "./eregister-send";
@@ -109,9 +110,7 @@ function placeholderFor(
   shown: Record<string, string>
 ): string | undefined {
   if (isUpper) return undefined;
-  if (column.signed?.role === "sign") {
-    return `${column.signed.prefix}${column.signed.example ?? "0"}`;
-  }
+  if (column.signed?.role === "sign") return column.signed.example ?? "0";
   if (RULE_FILLED.has(column.key)) return shown[column.key] || undefined;
   return undefined;
 }
@@ -332,11 +331,15 @@ export function ERegisterWorkbook({
         else if (column.signed) {
           maxLength = column.signed.role === "sign" ? 2 : 3;
         }
+        const sign = !upper && column.signed?.role === "sign";
         let width = "w-12";
         if (column.wide) width = "w-56 text-left";
         else if (column.size === "md") width = "w-16";
-        else if (!upper && column.signed?.role === "sign") width = "w-10";
-        return (
+        else if (sign) width = "w-8";
+        let value = cellValue(column, values, leads);
+        if (upper) value = values[upper.key] ?? "";
+        else if (sign) value = signDigit(column, values, leads);
+        const entry = (
           <Input
             aria-describedby={describedBy(severity)}
             aria-invalid={severity === "error" || undefined}
@@ -373,12 +376,21 @@ export function ERegisterWorkbook({
               onValidationStateChange("idle");
             }}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
-            value={
-              upper
-                ? (values[upper.key] ?? "")
-                : cellValue(column, values, leads)
-            }
+            value={value}
           />
+        );
+        if (!sign) return entry;
+        // The indicator digit is printed, like the grey indicators beside it.
+        return (
+          <div className="flex items-center">
+            <span
+              aria-hidden="true"
+              className="text-body-sm text-muted-foreground w-3 text-right font-mono"
+            >
+              {column.signed?.prefix}
+            </span>
+            {entry}
+          </div>
         );
       }}
       section={section}

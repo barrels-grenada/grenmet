@@ -3204,7 +3204,9 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 - _Reporting hours._ All 24 UTC hours are keyed by hand at station 78958, so no
   hour is "non-synoptic". Advice (warnings only): Tx and Tn every 6 hours (00, 06,
   12, 18 UTC), 24 hour rainfall at 12 UTC, the pressure tendency group `5appp`
-  every 3 hours, the rainfall group `6RRRtR` at every main hour. The daily
+  every 3 hours, the rainfall group `6RRRtR` at every main hour, and at every hour
+  visibility, total cloud, wind, air temperature, wet bulb and pressure
+  (`missing_value`; a slash means not observed and gets no note). The daily
   sunshine group `55SSS` is not reported (a keyed value is decoded and warned).
 - _Extra fields._ `s3_group_909`, precipitation timing and duration (909Rtdc:
   the Region IV group 9SpSpspsp with SpSp 09, reported with 6RRRtR; five digits

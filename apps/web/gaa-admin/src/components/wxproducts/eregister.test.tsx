@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -371,6 +372,87 @@ it("shows no sending warning while the switch is on", async () => {
   );
   expect(screen.queryByTestId("sends-off-banner")).toBeNull();
   expect(screen.queryByTestId("sends-unknown-banner")).toBeNull();
+});
+
+/** The entry boxes of the form, by name; the calculated ones are read only. */
+const entryBoxes = () =>
+  (screen.getAllByRole("textbox") as HTMLInputElement[]).filter(
+    (box) => !box.readOnly
+  );
+
+async function openNewObservation() {
+  mocks.list.mockResolvedValue({ data: { observations: [] } });
+  mocks.validate.mockResolvedValue({ data: { issues: [], valid: true } });
+  render(<ERegister />);
+  await screen.findByText("No saved observations yet");
+  await userEvent.click(
+    screen.getByRole("button", { name: "New observation" })
+  );
+}
+
+it("starts with no measurement: a box nobody filled is empty, not a reading", async () => {
+  await openNewObservation();
+  const filled = entryBoxes()
+    .filter((box) => box.value !== "")
+    .map((box) => box.getAttribute("aria-label"));
+  expect(filled).toEqual([
+    "Report Indicator (MiMiMjMj)",
+    "Date-Time GMT (YYGG)",
+    "Wind Indicator (iw)",
+    "Station Number (IIiii)",
+    "Observer (Initial)",
+  ]);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Validate observation" })
+  );
+  const sent = mocks.validate.mock.calls[0]?.[0].body.workbook;
+  expect(
+    Object.keys(sent)
+      .filter((key) => sent[key] !== "")
+      .sort()
+  ).toEqual([
+    "day",
+    "observer_initials",
+    "report_type",
+    "station_id",
+    "time_utc",
+    "wind_indicator",
+  ]);
+});
+
+it.each([
+  ["8", "012", "8012"],
+  ["58", "012", "8012"],
+  ["9", "004", "9004"],
+])(
+  "takes the 24-hour pressure change key by key: %s then %s",
+  async (sign, change, stored) => {
+    await openNewObservation();
+    const signBox = screen.getByLabelText("Ind. & Sign (5j1)");
+    await userEvent.type(signBox, sign);
+    await userEvent.type(
+      screen.getByLabelText("24-hour Barometric Change (P24P24P24)"),
+      change
+    );
+    expect((signBox as HTMLInputElement).value).toBe(stored.slice(0, 1));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Validate observation" })
+    );
+    expect(
+      mocks.validate.mock.calls[0]?.[0].body.workbook.s3_baro_change_24h
+    ).toBe(stored);
+  }
+);
+
+it("takes the sign of a temperature key by key, before or after its digits", async () => {
+  await openNewObservation();
+  const [air] = screen.getAllByLabelText("Ind. & Sign (1Sn)");
+  await userEvent.type(screen.getByLabelText("Air Temperature (TTT)"), "284");
+  await userEvent.type(air as HTMLInputElement, "10");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Validate observation" })
+  );
+  expect(mocks.validate.mock.calls[0]?.[0].body.workbook.air_temp).toBe("0284");
 });
 
 it("sends the observation time with the check and drops the checked METAR when a value changes", async () => {

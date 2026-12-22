@@ -23,12 +23,13 @@ export interface FieldColumn {
   /**
    * One stored value shown as two cells, like the paper's "Indicator and sign
    * 1Sn" beside the 3-digit temperature: `sign` holds the printed indicator
-   * plus the sign digit ("10"), `digits` holds the rest.
+   * plus the sign digit ("10"), `digits` holds the rest. The form prints the
+   * indicator and takes the sign digit alone.
    */
   signed?: {
     prefix: string;
     role: "digits" | "sign";
-    /** Typical keyed digit after the prefix, shown as the sign cell placeholder. */
+    /** The digits the sign can be, shown as the sign cell placeholder. */
     example?: string;
   };
   /** A slightly wider cell for longer entries (barometer 1013.2). */
@@ -243,8 +244,9 @@ export const SECTION_3: RegisterGroup = {
       "P24P24P24",
       [43, 44],
       {},
-      // The register keys j1 as 8 (rise or zero, group 58) or 9 (fall, 59).
-      "8"
+      // The register keys j1 as 8 (rise or zero, group 58) or 9 (fall, 59). There is
+      // no usual one, so the hint names both.
+      "8/9"
     ),
     fixed("7", 45),
     field("s3_rainfall_24h", "24-hour Rainfall", "R24R24R24R24", { no: 46 }),
@@ -346,6 +348,15 @@ export function splitSigned(
     : { digits: stored, lead: "" };
 }
 
+/** What the entry box of a sign cell holds: the sign digit without the indicator. */
+export function signDigit(
+  column: FieldColumn,
+  values: Record<string, string>,
+  leads: Record<string, string> = {}
+): string {
+  return splitSigned(values[column.key] ?? "", leads[column.key]).lead;
+}
+
 /** What a cell shows: the stored text, or the part of it the cell owns. */
 export function cellValue(
   column: FieldColumn,
@@ -384,8 +395,9 @@ export function cellUpdates(
     leads[column.key]
   );
   if (column.signed.role === "sign") {
-    // "10" = indicator 1 and sign 0; a lone indicator digit leaves the sign open.
-    const next = text.length >= 2 ? text.slice(1, 2) : "";
+    // The last digit is the sign, so "0", and "10" keyed with its indicator as on
+    // paper, both work, one character at a time too.
+    const next = text.slice(-1);
     return { lead: next, updates: [[column.key, `${next}${digits}`]] };
   }
   return { updates: [[column.key, `${lead}${text}`]] };

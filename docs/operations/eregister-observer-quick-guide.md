@@ -42,7 +42,10 @@ This guide names no person and no contact: your GMS lead gives you those.
 1. Key the coded groups into the boxes as they are on the paper register. Each
    column has the paper name, WMO code and column number. Grey cells are fixed
    digits or are worked out for you (for example visibility code, dew point and
-   humidity): do not key them.
+   humidity): do not key them. The form starts without any reading: a yellow note names each
+   value of the hour that is still empty. Leave it empty only if you could not observe it. In a
+   sign box the first digit is already printed: key only the sign (for the 24-hour pressure
+   change 8 for a rise or no change, 9 for a fall).
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that

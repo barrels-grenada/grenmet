@@ -151,6 +151,8 @@ export function ERegister() {
   const [structuredValues, setStructuredValues] = useState<
     Record<string, string>
   >({
+    // Only what names the report, and the wind unit of the station (knots). A
+    // measurement starts empty: a box nobody filled must never pass for a reading.
     ...REGISTER_DEFAULTS,
     report_type: "AAXX",
     day: String(new Date().getUTCDate()).padStart(2, "0"),
@@ -158,13 +160,6 @@ export function ERegister() {
     station_id: STATION.number,
     observer_initials: observerInitials(sessionUser.full_name),
     wind_indicator: "4",
-    wind_dir: "07",
-    wind_speed: "10",
-    visibility_km: "10",
-    total_cloud: "6",
-    air_temp: "0254",
-    wet_bulb: "0230",
-    barometer_reading: "1013.5",
   });
   const observationDate = observationTime(
     structuredValues.day,

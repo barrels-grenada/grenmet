@@ -7,6 +7,7 @@ import {
   REGISTER_FIELDS,
   REGISTER_KEYS,
   REGISTER_SECTIONS,
+  signDigit,
   TIME_MARKS,
 } from "./eregister-layout";
 
@@ -113,7 +114,19 @@ it("calculates dew point (both cells) and relative humidity, never keying them",
   expect(find("dew_point:digits").upper?.key).toBe("wet_bulb");
 });
 
-it("hints the 24 h pressure change j1 as 8 in the sign cell placeholder", () => {
-  expect(find("s3_baro_change_24h:sign").signed?.example).toBe("8");
+it("takes the sign digit alone, or after its indicator as on paper", () => {
+  const sign = find("s3_baro_change_24h:sign");
+  for (const text of ["8", "58"]) {
+    expect(cellUpdates(sign, text, { s3_baro_change_24h: "012" })).toEqual({
+      lead: "8",
+      updates: [["s3_baro_change_24h", "8012"]],
+    });
+  }
+  expect(signDigit(sign, { s3_baro_change_24h: "8012" })).toBe("8");
+  expect(signDigit(sign, { s3_baro_change_24h: "012" })).toBe("");
+});
+
+it("hints both digits of the 24 h pressure change j1 in the sign cell", () => {
+  expect(find("s3_baro_change_24h:sign").signed?.example).toBe("8/9");
   expect(find("air_temp:sign").signed?.example).toBe("0");
 });

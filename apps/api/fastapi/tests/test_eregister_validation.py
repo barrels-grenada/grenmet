@@ -706,6 +706,41 @@ def test_pressure_change_is_expected_every_three_hours() -> None:
     assert _hours_with("warning:pressure_tendency", **keyed) == []
 
 
+MISSING_VALUES = {
+    "visibility_km": {"visibility_km": "", "visibility": ""},
+    "total_cloud": {"total_cloud": ""},
+    "wind_dir": {"wind_dir": ""},
+    "wind_speed": {"wind_speed": ""},
+    "air_temp": {"air_temp": ""},
+    "wet_bulb": {"wet_bulb": "", "dew_point": "", "relative_humidity": ""},
+    "barometer_reading": {
+        "barometer_reading": "",
+        "station_pressure": "",
+        "msl_pressure": "",
+    },
+}
+
+
+@pytest.mark.parametrize("field", MISSING_VALUES)
+def test_a_value_of_every_hour_left_empty_gets_a_note(field: str) -> None:
+    empty = MISSING_VALUES[field]
+    found = {key for key, code in check(**empty)[0].items() if code == "missing_value"}
+    assert found == {f"warning:{field}"}
+    # A slash is an answer: not observed. So is the same value in another box.
+    for key in empty:
+        issues, _ = check(**{**empty, key: "/"})
+        assert issues.get(f"warning:{field}") != "missing_value"
+
+
+def test_a_report_without_any_value_gets_one_note() -> None:
+    blank = {
+        key: ""
+        for key in rules.SynopWorkbook.model_fields
+        if key not in rules.IDENTIFICATION
+    }
+    assert check(**blank)[0] == {"warning:report_type": "nil_report"}
+
+
 def test_rainfall_is_expected_at_every_main_hour() -> None:
     assert _hours_with("warning:precip_indicator") == ["00", "06", "12", "18"]
     group = {"precip_indicator": "1", "precip_amount": "005", "precip_period": "1"}

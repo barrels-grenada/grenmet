@@ -1494,8 +1494,11 @@ test("the throwaway database gets tmpfs at every path its image declares as a vo
       fail("the throwaway database was never started");
     }
     const wanted = Object.keys(JSON.parse(volumes));
-    if (JSON.stringify(tmpfsTargets(start)) !== JSON.stringify(wanted)) {
-      fail(`expected tmpfs at ${wanted}, got ${tmpfsTargets(start)}`);
+    const data = tmpfsTargets(start).filter((path) =>
+      path.startsWith("/var/lib")
+    );
+    if (JSON.stringify(data) !== JSON.stringify(wanted)) {
+      fail(`expected tmpfs at ${wanted}, got ${data}`);
     }
     if (start.some((x) => x.startsWith("PGDATA"))) {
       fail("a PGDATA override came back");
@@ -1518,8 +1521,8 @@ test("the throwaway database is bounded: no network, memory, CPU, processes", ()
   }
   const [memory] = valuesOf(start, "--memory");
   const [swap] = valuesOf(start, "--memory-swap");
-  // The production host has 3.8 GB and its services use about 1.3 GB of it.
-  if (!(memory && inMib(memory) <= 1536 && swap === memory)) {
+  // The production host has 3.8 GB, and its services use about 2.2 GB of it.
+  if (!(memory && inMib(memory) <= 1024 && swap === memory)) {
     fail(`memory ${memory}, with swap ${swap}`);
   }
   // Two CPUs, one of them always left to production.
@@ -1533,11 +1536,27 @@ test("the throwaway database is bounded: no network, memory, CPU, processes", ()
   if (valuesOf(start, "--security-opt")[0] !== "no-new-privileges") {
     fail("the database may gain privileges");
   }
+  // Nothing it writes stays on the host's disk, except a log of a fixed size.
+  if (
+    !start.includes("--read-only") ||
+    valuesOf(start, "--log-opt").join(" ") !== "max-size=10m max-file=1"
+  ) {
+    fail("the database may fill the host's disk");
+  }
   // The data lives in memory, so it has to fit under that limit with room for the server:
   // a full disk is a clear error, a killed process is not.
-  const [, size] = valuesOf(start, "--tmpfs")[0].split("size=");
+  const mounts = valuesOf(start, "--tmpfs");
+  if (mounts.some((mount) => !mount.includes("size="))) {
+    fail(`a mount without a size: ${mounts}`);
+  }
+  const size = mounts.at(-1).split("size=")[1];
   if (!(inMib(size) <= inMib(memory) - 256)) {
     fail(`data ${size} of memory ${memory}`);
+  }
+  // The write-ahead log takes its share of that data limit: a small one.
+  const command = start.slice(start.indexOf("postgres"));
+  if (command.join(" ") !== "postgres -c max_wal_size=128MB") {
+    fail(`server: ${command.join(" ")}`);
   }
 });
 
@@ -1562,7 +1581,7 @@ test("--memory and --tmpfs-size replace the database's limits", () => {
   if (
     valuesOf(start, "--memory")[0] !== "3g" ||
     valuesOf(start, "--memory-swap")[0] !== "3g" ||
-    !valuesOf(start, "--tmpfs")[0].endsWith("size=2g")
+    !valuesOf(start, "--tmpfs").at(-1).endsWith("size=2g")
   ) {
     fail(start.join(" "));
   }
@@ -1585,6 +1604,12 @@ test("with the API check the database is only on the drill's internal network", 
   }
   if (created > run.argv.indexOf(start)) {
     fail("the network was created after the database");
+  }
+  if (
+    valuesOf(run.argv[created], "--opt")[0] !==
+    "com.docker.network.bridge.gateway_mode_ipv4=isolated"
+  ) {
+    fail("the host has an address on the drill's network");
   }
   if (run.argv.some((a) => a[0] === "network" && a[1] === "connect")) {
     fail("a container was connected to a second network");

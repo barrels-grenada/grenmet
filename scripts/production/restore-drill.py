@@ -900,8 +900,23 @@ class ThrowawayPostgres:
                 DATABASE_PIDS,
                 "--security-opt",
                 "no-new-privileges",
+                # Nothing on the host's disk but a small log.
+                "--read-only",
+                "--tmpfs",
+                "/tmp:rw,size=16m",
+                "--tmpfs",
+                "/var/run/postgresql:rw,size=16m",
+                "--log-opt",
+                "max-size=10m",
+                "--log-opt",
+                "max-file=1",
                 *self.data_mounts(),
                 self.image,
+                "postgres",
+                "-c",
+                # The write-ahead log shares the data limit; the default would let it take
+                # 1 GB of it.
+                "max_wal_size=128MB",
             ],
             stdout=subprocess.DEVNULL,
             env={**os.environ, "POSTGRES_PASSWORD": self.password},
@@ -1093,7 +1108,16 @@ class ApiUnderTest:
     def create_network(self):
         """Call before the database starts: a container without a network cannot join one."""
         run(
-            ["docker", "network", "create", "--internal", self.network],
+            [
+                "docker",
+                "network",
+                "create",
+                "--internal",
+                # No address of the host on it either (Docker 28 and later).
+                "--opt",
+                "com.docker.network.bridge.gateway_mode_ipv4=isolated",
+                self.network,
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

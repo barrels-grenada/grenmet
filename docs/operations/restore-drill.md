@@ -27,7 +27,7 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
    as a volume (`/var/lib/postgresql/data` for 17, `/var/lib/postgresql` for 18) and
    fails if any mount of the container is backed by disk, because Docker would
    otherwise create an anonymous on-disk volume there. The container has no network and
-   fixed memory, CPU and process limits (see "Database limits"). It never connects to a
+   fixed memory, CPU, process and disk limits (see "Database limits"). It never connects to a
    live database.
 3. Compares each database's Alembic revision with the head in the code of the latest
    release (the oldest set only needs a recorded revision), and checks that every
@@ -214,29 +214,31 @@ really grew: compare it with the dump sizes in the latest **Database Backup** ru
 ## Database limits
 
 The throwaway database gets a fixed share of the machine, because the drill runs on the
-production host (3.8 GB of memory, 2 CPUs):
+production host (2 CPUs, 3.8 GB of memory, of which the services use about 2.2 GB):
 
 | Limit | Value | Why |
 | --- | --- | --- |
-| Network | none | Every command reaches it through `docker exec`. With the API check it is on the drill's own internal network instead, which has no route out |
+| Network | none | Every command reaches it through `docker exec`. With the API check it is on the drill's own internal network instead, with no route out and no address of the host (needs Docker 28 or later) |
 | Memory | 1 GB, no swap (`--memory`) | The restored data is kept in memory and counts towards this |
 | Data | 768 MB (`--tmpfs-size`) | Fills up before the memory does, so an oversized restore stops with a message instead of a killed process |
 | CPU | 1 | Leaves the other one to production |
-| Processes | 100 | A drill used 22 at most |
+| Processes | 100 | A drill used 23 at most |
+| Disk | none, but a log of at most 10 MB | The container is read-only; `/tmp` and the socket folder are 16 MB in memory each |
 
 How the memory was worked out, on 22 December 2026: made-up dumps with the tables and row
-counts of the drill of 16 December (412 tables, 14,128 rows), restored the same way
-with no memory limit and a 4 GB data limit.
+counts of the drill of 16 December (412 tables, 14,128 rows), restored the same way with no
+memory limit and a 4 GB data limit, then by the drill with the limits above.
 
-| Rows | Dumps | Restored data, with the write-ahead log | Peak memory |
-| --- | --- | --- | --- |
-| Today's | 3.6 MiB | 184 MiB | 330 MiB |
-| 10 times | 37 MiB | 692 MiB | 866 MiB |
-| 40 times | 154 MiB | 2,081 MiB | 2,274 MiB |
+| Rows | Dumps | Restored data, with the write-ahead log | Peak memory, no limit | The drill with its limits |
+| --- | --- | --- | --- | --- |
+| Today's | 3.7 MiB | 212 MiB | 356 MiB | Passed, peak 345 MiB |
+| 10 times | 37 MiB | 535 MiB | 710 MiB | Passed, peak 710 MiB |
+| 16 times | 60 MiB | 754 MiB | 931 MiB | Passed, peak 935 MiB |
+| 20 times | 76 MiB | 795 MiB | 975 MiB | Stopped with the message below |
 
-So the limits hold about ten times today's data. With them on, the drill passed on the first
-two sets (peak 355 and 871 MiB) and stopped on the third with the message below. They are
-reached long before the download limit.
+So the limits hold about 16 times today's data, and are reached long before the download
+limit. The write-ahead log is kept to about 128 MB (`max_wal_size`), because it shares the data
+limit.
 
 If the drill stops with "the data is over --tmpfs-size", first check that the databases
 really grew, then:

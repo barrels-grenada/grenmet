@@ -47,6 +47,7 @@ from src.eregister.models import ERegisterSend
 from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
+from src.storage import wis2box_incoming
 from tests.eregister_split_keys import keys_after_split
 from tests.factories import (
     assign_role,
@@ -706,10 +707,25 @@ async def test_job_recovers_after_a_failure(
     assert len(stored) == 1
 
 
-def test_directory_sink_refuses_keys_outside_the_directory(tmp_path: Path) -> None:
-    sink = publisher.directory_sink(Wis2boxConfig(WIS2BOX_INCOMING_DIR=str(tmp_path)))
+def test_the_csv_text_reaches_the_shared_storage_as_utf_8(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    text_kept = "a,b\r\n°C,1\n"
+    sink = publisher.default_sink(Wis2boxConfig(WIS2BOX_INCOMING_DIR=str(tmp_path)))
+    assert sink is not None
+    sink("t/x.csv", text_kept)
+    assert (tmp_path / "t/x.csv").read_bytes() == text_kept.encode()
     with pytest.raises(ValueError, match="escapes"):
         sink("../outside.csv", "x")
+
+    stored: list[tuple[str, bytes, str]] = []
+    monkeypatch.setattr(
+        wis2box_incoming, "default_sink", lambda _: lambda *a: stored.append(a)
+    )
+    bucket = publisher.default_sink(Wis2boxConfig())
+    assert bucket is not None
+    bucket("t/x.csv", text_kept)
+    assert stored == [("t/x.csv", text_kept.encode(), "text/csv")]
 
 
 @pytest.mark.usefixtures("recipients")

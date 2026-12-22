@@ -99,8 +99,13 @@ def _number(text_value: str) -> float | None:
     return result if math.isfinite(result) else None
 
 
+def _digits(text_value: str) -> bool:
+    """ASCII 0-9 only: ``isdigit`` also passes signs like "²" that ``int`` refuses."""
+    return text_value.isascii() and text_value.isdecimal()
+
+
 def _code(text_value: str) -> int | None:
-    return int(text_value) if text_value.isdigit() else None
+    return int(text_value) if _digits(text_value) else None
 
 
 def temperature(text_value: str) -> float | None:
@@ -109,7 +114,7 @@ def temperature(text_value: str) -> float | None:
     The register keys TTT or snTTT in tenths (sn 0 positive, 1 negative); earlier
     clients saved plain degrees. A decimal point marks the plain form.
     """
-    if text_value.isdigit() and len(text_value) in (
+    if _digits(text_value) and len(text_value) in (
         THREE_DIGIT_GROUP,
         FOUR_DIGIT_GROUP,
     ):
@@ -242,7 +247,7 @@ def rain(text_value: str) -> tuple[float | None, bool]:
 
 def rain_24h_mm(text_value: str) -> float | None:
     """Group 7R24R24R24R24: four digits in tenths of a millimetre, 9999 trace."""
-    if text_value.isdigit() and len(text_value) == FOUR_DIGIT_GROUP:
+    if _digits(text_value) and len(text_value) == FOUR_DIGIT_GROUP:
         return 0.0 if text_value == "9999" else int(text_value) / 10
     return _number(text_value)
 

@@ -3,7 +3,9 @@
 During the two-week run each hour is recorded twice: the old way (the monthly hourly
 sheet, "CL1", saved as CSV) and in eRegister (``GET /api/v1/eregister/export``, JSON).
 This module lines the two up per UTC hour and lists every difference as one line:
-hour, element, both values and a reason. Pure functions: no I/O and no database;
+hour, element, both values and a reason. An hour of the period that neither record
+holds is a difference too, so a missed observation never reads as a match (#3041).
+Pure functions: no I/O and no database;
 ``scripts/compare_parallel_run.py`` reads the files and writes the report.
 
 Only elements both records hold are compared (the sheet has no rainfall, gust,
@@ -12,12 +14,13 @@ ignored; the sheet's own calculated dew point and humidity may differ from the
 register's formula by the same tolerance the importer uses.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from . import cl1_import
+from .schemas import SynopValidationIssue
 
 #: Coded elements compared exactly.
 EXACT_ELEMENTS = (
@@ -59,10 +62,14 @@ ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
 
 ONLY_OLD = "recorded in the old system, not accepted in eRegister"
 ONLY_NEW = "accepted in eRegister, not recorded in the old system"
+NEITHER = "not recorded in the old system, not accepted in eRegister"
 DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 BLANK_OLD = "old record has no value"
 BLANK_NEW = "eRegister has no value"
+#: Stands for a sheet cell that holds something else than a value, so it never reads
+#: as blank.
+UNREADABLE = "(cannot be read)"
 
 
 @dataclass(frozen=True)
@@ -89,8 +96,11 @@ REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
 @dataclass(frozen=True)
 class Comparison:
     differences: list[Difference]
+    #: Hours both records hold.
     hours_compared: int
     hours_matching: int
+    #: Every hour of the period, recorded or not.
+    hours_expected: int
 
 
 def _clean(value: object) -> str:
@@ -132,6 +142,32 @@ def _hour(value: object) -> datetime | None:
     return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
 
 
+def _unreadable(
+    cells: Sequence[str], issues: Sequence[SynopValidationIssue]
+) -> dict[str, str]:
+    """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
+
+    The importer raises no issue for the 909 group, or for the form and height of a
+    layer without an amount, so those cells are read here. It does raise one for a
+    layer's empty height: that is an incomplete record, not an unreadable one. An
+    empty weather indicator counts when the sheet has weather, which it leaves uncoded.
+    """
+    fields = {issue.field for issue in issues}
+    columns = {"s3_group_909": cl1_import.GROUP_909}
+    for n, (_, form, height) in enumerate(cl1_import.LAYER_COLUMNS, start=1):
+        columns |= {f"s3_layer{n}_form": form, f"s3_layer{n}_height": height}
+    for name, column in columns.items():
+        cell = _clean(cells[column])
+        if not cell:
+            fields.discard(name)
+        elif _number(cell) is None:
+            fields.add(name)
+    weather = (cells[cl1_import.PRESENT_WEATHER], cells[cl1_import.PAST_WEATHER])
+    if not _clean(cells[cl1_import.WEATHER_INDICATOR]) and any(map(_number, weather)):
+        fields.add("station_wx_indicator")
+    return dict.fromkeys(fields, UNREADABLE)
+
+
 def old_hours(
     sheet: str,
     utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
@@ -142,7 +178,8 @@ def old_hours(
     A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
     appended to ``duplicates``.
 
-    A row of zeros (hour not observed) is neither: it is absent from the hours.
+    A row of zeros (hour not observed) is neither: it is absent from the hours. A cell
+    that cannot be read is kept as ``UNREADABLE``, so it is always a difference.
     """
     zone = timezone(timedelta(hours=-utc_offset_hours))
     hours: dict[datetime, dict[str, str]] = {}
@@ -159,7 +196,7 @@ def old_hours(
         elif report.workbook is not None and report.observed_at is not None:
             hours[report.observed_at] = {
                 k: _clean(v) for k, v in report.workbook.model_dump().items()
-            }
+            } | _unreadable(cells, report.issues)
         elif report.status in ("unreadable", "blocked"):
             unreadable.append(f"sheet row {number}")
     return hours, unreadable
@@ -211,6 +248,30 @@ def _element_difference(
     return Difference(hour, element, old, new, DIFFERENT)
 
 
+def _period(
+    recorded: Collection[datetime], start: datetime | None, end: datetime | None
+) -> list[datetime]:
+    """Every UTC hour from ``start`` up to ``end``, whether or not it is recorded.
+
+    78958 reports every hour. Without ``start`` or ``end`` that side stops at the first
+    or last recorded hour, so a gap between two records is still found.
+    """
+    if start is None:
+        start = min(recorded, default=None)
+    if end is None and recorded:
+        end = max(recorded) + timedelta(hours=1)
+    if start is None or end is None:
+        return []
+    hour = start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    if hour < start:
+        hour += timedelta(hours=1)
+    hours: list[datetime] = []
+    while hour < end:
+        hours.append(hour)
+        hour += timedelta(hours=1)
+    return hours
+
+
 def compare(
     old: Mapping[datetime, Mapping[str, str]],
     new: Mapping[datetime, Mapping[str, str]],
@@ -220,10 +281,11 @@ def compare(
     old_duplicates: Sequence[datetime] = (),
     new_duplicates: Sequence[datetime] = (),
 ) -> Comparison:
-    """Differences for every hour in either record, oldest first.
+    """Differences for every hour of the period, oldest first.
 
     ``start`` and ``end`` (UTC, end exclusive) limit both sides, so a sheet that holds
-    the whole month can be compared with one day's export.
+    the whole month can be compared with one day's export. An hour of the period in
+    neither record is listed as ``NEITHER``.
     """
 
     def inside(hour: datetime) -> bool:
@@ -241,17 +303,24 @@ def compare(
         for hour in sorted(set(found))
         if inside(hour)
     ]
-    hours = sorted(h for h in set(old) | set(new) if inside(h))
-    matching = 0
+    hours = _period(set(old) | set(new), start, end)
+    compared = matching = 0
     flagged = {d.hour for d in differences}
     for hour in hours:
         before = len(differences)
+        if hour not in old and hour not in new:
+            differences.append(Difference(hour, "-", "", "", NEITHER))
+            continue
         if hour not in new:
             differences.append(Difference(hour, "-", "recorded", "", ONLY_OLD))
         elif hour not in old:
             differences.append(Difference(hour, "-", "", "accepted", ONLY_NEW))
         else:
-            for element in ELEMENTS:
+            compared += 1
+            # Also a field that is not compared: what it hides may be one that is (an
+            # unreadable weather indicator leaves the weather blank).
+            unreadable = {k for k, v in old[hour].items() if v == UNREADABLE}
+            for element in (*ELEMENTS, *sorted(unreadable.difference(ELEMENTS))):
                 found = _element_difference(
                     hour,
                     element,
@@ -262,4 +331,4 @@ def compare(
                     differences.append(found)
         if len(differences) == before and hour not in flagged:
             matching += 1
-    return Comparison(differences, len(hours), matching)
+    return Comparison(differences, compared, matching, len(hours))

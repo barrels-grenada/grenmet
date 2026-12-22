@@ -64449,7 +64449,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run; the year counts the runs ending in it), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings for the year; `years` holds the whole-year values of every year with readings, or is null when they cannot be calculated. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -129381,6 +129381,34 @@
         "title": "ClimateIndices",
         "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
       },
+      "ClimateIndicesRecordYear": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "annual",
+          "provisional"
+        ],
+        "title": "ClimateIndicesRecordYear"
+      },
       "ClimateIndicesResponse": {
         "properties": {
           "climate": {
@@ -129392,6 +129420,21 @@
                 "type": "null"
               }
             ]
+          },
+          "years": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClimateIndicesRecordYear"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years",
+            "description": "Whole-year values for every year with readings, oldest first, with the same missing-data rule as `climate.annual`; null when they could not be calculated."
           }
         },
         "type": "object",
@@ -129420,6 +129463,12 @@
           "provisional": {
             "type": "boolean",
             "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
           }
         },
         "type": "object",

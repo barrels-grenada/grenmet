@@ -35,6 +35,6 @@ the same PR.
 | `gate.py`, `store.py`, `registry.py` | Observation store and publish gate; Station registry |
 | `cl1_import.py`, `daily_import.py`, `parallel_compare.py` | Hourly sheet import (CL1) |
 | `awc.py`, `crosscheck.py` | Aviation Weather Center cross-check |
-| `climate_indices.py`, `climate_public.py` | Climate indices |
+| `climate_indices.py`, `climate_public.py`, `climate_cache.py` | Climate indices |
 
 Tests are `tests/test_eregister_*.py`; each reference section names its own.

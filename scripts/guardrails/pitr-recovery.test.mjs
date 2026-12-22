@@ -1072,7 +1072,11 @@ const CHANGED = {
   ],
   "a file with an unusual name was added": [
     part("part_001.tar.zst x", [0, "13:22:06"]),
-    "an entry that no base backup has",
+    "a file with an unusual name, stored at 2026-12-21 13:22:06 UTC, is not in the backup's record",
+  ],
+  "the listing has a line of another form": [
+    { STUB_FOLDER: `${folder()}dir 0 x\n` },
+    "a line of the listing cannot be read",
   ],
   "a file was replaced by one of the same size": [
     part("part_001.tar.zst", [5_629_718, "13:22:08"]),
@@ -1175,6 +1179,18 @@ for (const [label, overrides, expected, last] of STOPS) {
     assert.equal(run.restored || run.unchecked, false);
   });
 }
+
+// The runbook repairs a folder only when every line says that a file is not in the record.
+test("fetch: says one thing about a file that was added later", (t) => {
+  for (const name of ["part_002.tar.zst", "part_002.tar.zst x"]) {
+    const run = fetchBase(t, part(name, [0, "15:00:00"]));
+    const lines = run.said
+      .split("\n")
+      .filter((line) => line.startsWith(`${NEW}: `));
+    assert.equal(lines.length, 1, run.said);
+    assert.ok(lines[0].endsWith(" is not in the backup's record"), run.said);
+  }
+});
 
 test("fetch: leaves no data directory when the folder changes during the download, or that fails", (t) => {
   for (const [last, overrides] of [

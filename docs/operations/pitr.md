@@ -362,7 +362,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
 | `push` | The same check first. If the journal says that the name was already taken, go on as in the last sentence of `unknown`. Otherwise look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
 | `pages` | Run it again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
-| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then run it again. If the next one fails here too, tell the owner |
+| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then run it again. If a line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran |
@@ -541,7 +541,7 @@ way.
    same time and only replays more WAL.
 4. If no older one passes either, look at one whose lines all say `is not in the backup's record`.
    With the token replaced, the owner lifts the bucket's lock rule, deletes only the files that
-   those lines name, puts the rule back and [tests it](#restore-to-a-timestamp-staging-test-procedure)
+   those lines name (one with an unusual name by the time in its line), puts the rule back and [tests it](#restore-to-a-timestamp-staging-test-procedure)
    (pass criterion 5). Then run the check again. No other line can be repaired: restore from the
    [nightly dumps](restore-drill.md).
 5. Afterwards raise `PITR_WALG_GENERATION` and take a new base backup.

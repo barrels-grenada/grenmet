@@ -91,7 +91,13 @@ check() {
 
     my (%size, %time);
     for (lines("folder")) {
-      if (!/$entry/) { push @wrong, "an entry that no base backup has"; next }
+      if (!/$entry/) {
+        # Its name is not repeated here. The time is enough to find it.
+        push @wrong, /^obj +\d+ +(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)/a
+          ? "a file with an unusual name, stored at $1 UTC, is not in the backup\x27s record"
+          : "a line of the listing cannot be read";
+        next;
+      }
       push @wrong, "$3 is there twice" if exists $size{$3};
       ($size{$3}, $time{$3}) = ($1, $2);
     }
@@ -111,7 +117,7 @@ check() {
 
     push @wrong, "$_ is not in the backup\x27s record" for grep { !$recorded{$_} } sort keys %size;
     push @wrong, "a recorded file is missing" for grep { !exists $size{$_} } keys %recorded;
-    push @wrong, "$_ is newer than the finish marker" for grep { $time{$_} gt $finished } sort keys %time;
+    push @wrong, "$_ is newer than the finish marker" for grep { $recorded{$_} && $time{$_} gt $finished } sort keys %time;
     my $total = 0;
     $total += $size{$_} // 0 for @data;
     # WAL-G reads its total before the uploads of these two small files have ended, so it may

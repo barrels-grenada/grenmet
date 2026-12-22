@@ -452,6 +452,8 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.staging != 'false') }}
     runs-on: ubuntu-latest
     # To be set from about ten measured runs (#4367); 30 minutes to start with.
+    # The step limits below add up to 29: set-up 15, the run 12, the result steps 2.
+    # The first run took 74 s to set up and 8 min 8 s to run.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -465,6 +467,7 @@ jobs:
       STAGING_REQUIRE_ACCOUNT: "1"
     steps:
       - name: Checkout code
+        timeout-minutes: 1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Every set-up step below may fail without failing the job: the result step names
@@ -472,6 +475,7 @@ jobs:
       - name: Set up Python
         id: set_up_python
         continue-on-error: true
+        timeout-minutes: 1
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -479,6 +483,7 @@ jobs:
       - name: Install uv
         id: install_uv
         continue-on-error: true
+        timeout-minutes: 1
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -487,6 +492,7 @@ jobs:
       - name: Install API dependencies
         id: install_api_dependencies
         continue-on-error: true
+        timeout-minutes: 2
         working-directory: apps/api/fastapi
         run: uv sync --frozen --package fast-back
 
@@ -494,7 +500,7 @@ jobs:
         id: set_up_node_and_pnpm
         continue-on-error: true
         # Bounded: the install inside has no limit of its own. No Turborepo task cache, as above.
-        timeout-minutes: 10
+        timeout-minutes: 3
         uses: ./.github/actions/setup-node
         with:
           turbo-cache: "false"
@@ -502,12 +508,14 @@ jobs:
       - name: Read the Playwright version
         id: playwright
         continue-on-error: true
+        timeout-minutes: 1
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       # Read only: .github/workflows/ci-shared-caches.yml saves it from dev and main.
       - name: Restore the Playwright browser
         id: restore_the_playwright_browser
         continue-on-error: true
+        timeout-minutes: 1
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -518,7 +526,9 @@ jobs:
       - name: Install Chromium
         id: install_chromium
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 5
+        env:
+          CHROMIUM_ATTEMPT_SECONDS: "30"
         run: bash scripts/ci/install-chromium.sh
 
       - name: Run the staging journeys on the local stack
@@ -528,7 +538,7 @@ jobs:
         # time limit was reached (no status was written).
         if: ${{ !cancelled() && steps.set_up_python.outcome == 'success' && steps.install_uv.outcome == 'success' && steps.install_api_dependencies.outcome == 'success' && steps.set_up_node_and_pnpm.outcome == 'success' && steps.playwright.outcome == 'success' && steps.restore_the_playwright_browser.outcome == 'success' && steps.install_chromium.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 22
+        timeout-minutes: 12
         # Report only: the script's status is kept in an output and the step ends
         # green; the next step turns it into the PASSED, FAILED or DID NOT RUN line.
         # The text log stays in the job log (no artifact). The skip report goes to its
@@ -547,6 +557,7 @@ jobs:
           exit 0
 
       - name: Say how the journeys went
+        timeout-minutes: 1
         # Runs after any earlier step failed too; with no log or no status it says
         # DID NOT RUN. Never fails the job.
         if: ${{ !cancelled() }}
@@ -563,6 +574,7 @@ jobs:
         run: node scripts/ci/staging-local-result.mjs "$CI_LOCAL_LOG_DIR/run.log" "$RUN_STATUS" "$CI_LOCAL_LOG_DIR/skip-summary.md" || true
 
       - name: Show the API log
+        timeout-minutes: 1
         if: ${{ !cancelled() && steps.run.outputs.status != '0' }}
         run: tail -n 200 "$CI_LOCAL_LOG_DIR/browser-api.log" || true
 

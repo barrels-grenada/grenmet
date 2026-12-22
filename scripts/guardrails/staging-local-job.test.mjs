@@ -28,7 +28,7 @@ const UPLOAD = /upload-artifact/u;
 const NO_ARTIFACT = /no artifact/u;
 const RESULT_STEP = /node scripts\/ci\/staging-local-result\.mjs /u;
 const RESULT_ALWAYS =
-  /Say how the journeys went\n\s+#.*\n\s+#.*\n\s+if: \$\{\{ !cancelled\(\) \}\}/u;
+  /Say how the journeys went\n\s+timeout-minutes: 1\n\s+#.*\n\s+#.*\n\s+if: \$\{\{ !cancelled\(\) \}\}/u;
 const STATUS_KEPT =
   /echo "status=\$\{PIPESTATUS\[0\]\}" >> "\$GITHUB_OUTPUT"\n\s+exit 0/u;
 const JOB_CONTINUE = /^ {4}continue-on-error: true$/mu;
@@ -36,6 +36,10 @@ const STEP_CONTINUE = /^ {8}continue-on-error: true$/mu;
 const RUN_LIMIT = /timeout-minutes: (\d+)/u;
 const JOB_LIMIT = /^ {4}timeout-minutes: (\d+)$/mu;
 const SETUP_OUTCOME = /(\w+)=\$\{\{ steps\.(\w+)\.outcome \}\}/gu;
+const SET_PLUS_E = /run: \|\n\s+set \+e\n/u;
+const SUMMARY_REDIRECT =
+  /GITHUB_STEP_SUMMARY="\$CI_LOCAL_LOG_DIR\/skip-summary\.md" \\\n\s+bash scripts\/testing\/staging-local\.sh/u;
+const MINUTES = /^ {8}timeout-minutes: (\d+)$/mu;
 const STEP_ID = /^ {8}id: (\w+)$/mu;
 const REQUIRE_ACCOUNT = /^ {6}STAGING_REQUIRE_ACCOUNT: "1"$/mu;
 const BINDING = /ten runs in a row/u;
@@ -167,6 +171,26 @@ test("the run step has a limit below the job's, and the result step names set-up
       `${id} is not reported`
     );
   }
+});
+
+test("the step limits add up to less than the job's limit", () => {
+  const steps = staging.split(STEP_SPLIT).slice(1);
+  let total = 0;
+  for (const step of steps) {
+    const minutes = Number(MINUTES.exec(step)?.[1]);
+    assert.ok(minutes > 0, `${step.split("\n")[0]} has no limit of its own`);
+    total += minutes;
+  }
+  const job = Number(JOB_LIMIT.exec(staging)[1]);
+  assert.ok(
+    total < job,
+    `the steps add up to ${total} minutes, the job has ${job}`
+  );
+});
+
+test("the run step ignores a failing script and keeps the skip report apart", () => {
+  assert.match(staging, SET_PLUS_E);
+  assert.match(staging, SUMMARY_REDIRECT);
 });
 
 test("a missing local account fails the signed-in journeys", () => {

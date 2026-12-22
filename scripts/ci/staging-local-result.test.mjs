@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { formatHead } from "../../tests/staging/safe-list-reporter.ts";
 import {
   annotation,
   failedSetup,
@@ -9,6 +11,7 @@ import {
   summary,
 } from "./staging-local-result.mjs";
 
+const TIME_LIMIT = /the time limit was reached/u;
 const UP = "== [455s] tests/staging against the local stack";
 const ALL_PASSED = /all journeys passed/u;
 const NOTICE = /^::notice /u;
@@ -48,11 +51,15 @@ test("a journey that passed only after a retry is still FAILED", () => {
 
 test("a stack that did not start is DID NOT RUN, never PASSED", () => {
   const log = "== [0s] disposable PostgreSQL\nThe API did not become ready.\n";
-  for (const status of [0, 1, undefined]) {
+  for (const status of [0, 1]) {
     const judged = judge(log, status);
     assert.equal(judged.result, "DID NOT RUN", String(status));
     assert.match(judged.headline, NOT_STARTED);
   }
+  // No status: the run step was cut off while the stack was still being built.
+  const cut = judge(log, undefined);
+  assert.equal(cut.result, "DID NOT RUN");
+  assert.match(cut.headline, TIME_LIMIT);
 });
 
 test("no log at all is DID NOT RUN", () => {
@@ -91,7 +98,6 @@ test("a long list of failures is cut", () => {
 });
 
 const SETUP_NAMED = /set-up step "install uv" failed/u;
-const TIME_LIMIT = /the time limit was reached/u;
 
 test("a run cut off by its time limit is never PASSED", () => {
   const cut = `${UP}\nok [local] local > a.spec.ts > one\nok [local] local > a.spec.ts > two\n`;
@@ -122,4 +128,35 @@ test("a failed set-up step is named and the result is DID NOT RUN", () => {
     judge(`${UP}\nok [local] a > b\n`, 0, ["node"]).result,
     "DID NOT RUN"
   );
+});
+
+const PHASE_CALL = /^phase "(tests\/staging against the local stack)"$/mu;
+
+test("the parser reads the phase line the script prints", () => {
+  const script = readFileSync("scripts/testing/staging-local.sh", "utf8");
+  const phase = PHASE_CALL.exec(script)?.[1];
+  assert.ok(
+    phase,
+    "staging-local.sh no longer has the phase before Playwright"
+  );
+  // phase() prints "== [<seconds>s] <text>"; the parser must still start from it.
+  assert.equal(readLog(`== [455s] ${phase}`).stackStarted, true);
+});
+
+test("the parser reads the line the staging reporter prints for each result", () => {
+  const attempt = { errors: [], project: "local", retry: 0, title: "a > b" };
+  for (const status of [
+    "passed",
+    "failed",
+    "timedOut",
+    "interrupted",
+    "skipped",
+  ]) {
+    const line = formatHead({ ...attempt, status });
+    const seen = readLog(`${UP}\n${line}\n`);
+    const counted = seen.passed + seen.skipped + seen.failed.length;
+    assert.equal(counted, 1, `${status}: "${line}"`);
+  }
+  const retried = formatHead({ ...attempt, status: "failed", retry: 2 });
+  assert.deepEqual(readLog(`${UP}\n${retried}\n`).failed, ["a > b"]);
 });

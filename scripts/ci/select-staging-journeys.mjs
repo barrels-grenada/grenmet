@@ -45,7 +45,8 @@ const JOURNEY_FILES =
 // The files the stack runs before and beside the journeys, read from
 // scripts/verification/e2e-api.sh so the list cannot fall behind it: the seed and
 // worker scripts it names (`scripts/seed_e2e_hr.py`, `scripts.e2e_worker`), under
-// apps/api/fastapi. Migrations run through prestart.sh, so they are listed here.
+// apps/api/fastapi, and the scripts prestart.sh runs (`python scripts/seed_auth_catalogue.py`).
+// Migrations run through prestart.sh, so their folder is listed here.
 const API_DIR = "apps/api/fastapi";
 const STACK_MIGRATIONS = [`${API_DIR}/alembic/`, `${API_DIR}/alembic.ini`];
 const SCRIPT_FILE = /\bscripts\/([\w.-]+\.(?:py|sh))\b/gu;
@@ -55,8 +56,18 @@ const E2E_API = join(
   "../verification/e2e-api.sh"
 );
 
-/** The paths under apps/api/fastapi that e2e-api.sh runs (the migrations excluded). */
-export function stackFiles(source = readFileSync(E2E_API, "utf8")) {
+const PRESTART = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../apps/api/fastapi/scripts/prestart.sh"
+);
+
+/**
+ * The paths under apps/api/fastapi that e2e-api.sh and the prestart script it runs
+ * name (the migrations excluded). `source` is the text read for both.
+ */
+export function stackFiles(
+  source = `${readFileSync(E2E_API, "utf8")}\n${readFileSync(PRESTART, "utf8")}`
+) {
   const files = new Set();
   for (const [, name] of source.matchAll(SCRIPT_FILE))
     files.add(`${API_DIR}/scripts/${name}`);

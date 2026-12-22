@@ -1,6 +1,13 @@
 // Removes the comments of a source file (comments are not shown to anyone), and
 // leaves string literals alone: the `/*` inside "**/*" opens no comment.
 // A line comment starts a line or follows a space, so a URL is not cut.
+//
+// Known limit: the scanner does not parse regular expressions or JSX text. A lone
+// backtick in either opens a "template" that runs to the next backtick, and a lone
+// quote one that runs to the end of its line, so comments inside that stretch are
+// kept as source. That can only make the check too lenient (a word that stands in
+// such a comment is found), never hide real code; the files tied here have no such
+// character today, and a new one shows as a tie that passes for the wrong reason.
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const SPACE = /\s/u;
 const QUOTES = new Set(['"', "'", "`"]);

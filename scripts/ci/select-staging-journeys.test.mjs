@@ -116,6 +116,10 @@ test("a migration, a seed or the worker the stack runs starts it", () => {
     "apps/api/fastapi/scripts/seed_e2e_passkeys.py",
     "apps/api/fastapi/scripts/e2e_worker.py",
     "apps/api/fastapi/scripts/e2e_wis2.py",
+    "apps/api/fastapi/scripts/backend_pre_start.py",
+    "apps/api/fastapi/scripts/initial_data.py",
+    "apps/api/fastapi/scripts/seed_auth_catalogue.py",
+    "apps/api/fastapi/scripts/seed_catalogues.py",
     "scripts/verification/e2e-api.sh",
   ])
     assert.equal(needsStagingJourneys([path]), true, path);
@@ -146,4 +150,18 @@ test("the stack files are read from e2e-api.sh, so a new seed is picked up", () 
   );
   // Every seed script the real file names exists, so the list names real paths.
   for (const file of stackFiles()) assert.ok(existsSync(file), file);
+});
+
+const PRESTART_SCRIPT = /python scripts\/([\w.-]+\.py)/gu;
+
+test("every script prestart.sh runs starts it", () => {
+  const prestart = readFileSync("apps/api/fastapi/scripts/prestart.sh", "utf8");
+  const names = [...prestart.matchAll(PRESTART_SCRIPT)].map((m) => m[1]);
+  assert.ok(names.length >= 4, names.join());
+  for (const name of names)
+    assert.equal(
+      needsStagingJourneys([`apps/api/fastapi/scripts/${name}`]),
+      true,
+      name
+    );
 });

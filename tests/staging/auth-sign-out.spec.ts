@@ -12,6 +12,7 @@ import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
   host,
+  LOCAL_DOMAIN,
   onApp,
   signInWithPassword,
   test,
@@ -90,8 +91,16 @@ test.describe("Auth, sign-in and sign-out", {
     // redirect (the local stack; it still stores the cookie the 303 clears). On
     // staging the Access route (access-headers.ts) follows the redirect in Node and
     // answers the page with the final page, a plain 200. Both mean the route
-    // answered; a refused or failed request throws and fails the journey. That the
-    // session ended is checked below, through the pages.
+    // answered; a refused or failed request throws and fails the journey. The
+    // opaque redirect is accepted on the local stack only: on staging a sign-out
+    // that redirects out of staging must still fail.
+    const accountUrl = host(stagingDomain, "account", "/");
+    const cookieKey = (cookie: {
+      domain: string;
+      name: string;
+      path: string;
+    }) => `${cookie.name}|${cookie.domain}|${cookie.path}`;
+    const before = await page.context().cookies(accountUrl);
     const answer = await page.evaluate(
       async (url) => {
         const response = await fetch(url, {
@@ -103,11 +112,20 @@ test.describe("Auth, sign-in and sign-out", {
       },
       host(stagingDomain, "account", "/auth/logout")
     );
+    const isLocal = stagingDomain === LOCAL_DOMAIN;
     expect(
-      answer.type === "opaqueredirect" ||
+      (isLocal && answer.type === "opaqueredirect") ||
         (answer.status >= 200 && answer.status < 300),
       "the sign-out route answered neither a redirect nor a page"
     ).toBe(true);
+    // What this one call took away from the browser: the account app's session
+    // cookie on the local stack (the 303 clears it). On staging the Access route
+    // answers the page with the final page, so nothing is taken away and the
+    // cookie stays. The name is not assumed: it is whatever this call cleared.
+    const after = new Set(
+      (await page.context().cookies(accountUrl)).map(cookieKey)
+    );
+    const cleared = before.filter((cookie) => !after.has(cookieKey(cookie)));
     await page.goto(
       host(stagingDomain, "auth", "/signed-out?app=account&device=1")
     );
@@ -119,7 +137,27 @@ test.describe("Auth, sign-in and sign-out", {
       page.getByRole("heading", { name: SIGNED_OUT_THIS_PHONE })
     ).toBeVisible();
 
-    // 4. The protected page no longer opens: it goes back to sign-in.
+    // 4. The protected page no longer opens: it goes back to sign-in. This shows
+    // that this browser is signed out of the app.
+    await page.goto(host(stagingDomain, "account", "/profile"));
+    await expect.poll(onAuth, { timeout: 30_000 }).toBe(true);
+    await expect(
+      page.getByRole("heading", { name: SIGN_IN_PREFIX })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
+    ).toHaveCount(0);
+
+    // 5. The server ended the session, not only the browser. The route clears the
+    // cookie even when its call to the API fails
+    // (apps/web/account/src/app/auth/logout/route.ts), so step 4 alone does not
+    // show that. The cookie the call cleared is put back now, after the auth
+    // session ended in step 3 (with it alive, a silent sign-in could open the page
+    // again); a session the server still held would open /profile. On staging the
+    // cookie was never cleared (nothing to put back), so step 4 already sent it.
+    if (cleared.length > 0) {
+      await page.context().addCookies(cleared);
+    }
     await page.goto(host(stagingDomain, "account", "/profile"));
     await expect.poll(onAuth, { timeout: 30_000 }).toBe(true);
     await expect(

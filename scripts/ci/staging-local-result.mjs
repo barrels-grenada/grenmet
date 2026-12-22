@@ -84,7 +84,11 @@ export function judge(log, status, setupFailed = []) {
   if (!seen.stackStarted)
     return {
       result: "DID NOT RUN",
-      headline: "the stack did not start, so no journey ran",
+      // No status means the step never finished: its time limit ended it.
+      headline:
+        status === undefined
+          ? "the time limit was reached before the stack was up, so no journey ran"
+          : "the stack did not start, so no journey ran",
       titles: [],
     };
   // The run step writes its status when the script ends. None means the step was

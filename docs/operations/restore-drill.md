@@ -32,9 +32,10 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 3. Compares each database's Alembic revision with the head in the code of the latest
    release (the oldest set only needs a recorded revision), and checks that every
    database restored with data and meets the row floors.
-4. Records time per phase and fails if the total exceeds 2 hours.
-5. Always removes the container and the downloaded dumps. The log and the result file
-   hold table names, row counts and timings only, never row contents.
+4. Records time per phase and fails if the total exceeds 2 hours. A drill that hangs is
+   stopped much earlier (see "Time limits and cleanup").
+5. Always removes the container and the downloaded dumps, and fails if it cannot. The log
+   and the result file hold table names, row counts and timings only, never row contents.
 
 ## Encrypted backups
 
@@ -61,17 +62,59 @@ To restore for real, or to run the full drill (owner, on a machine that holds th
 
 ```bash
 # Decrypt one object (never leave the plaintext on a shared disk)
-age -d -i ~/path/to/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
+age -d -i /path/on/the/medium/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
 # Then restore as before (isolated host only)
 RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump
 # Or run the whole drill: it decrypts with the key file and restores in the throwaway database
-python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
+python3 scripts/production/restore-drill.py production --heads heads.json --age-identity /path/on/the/medium/age-key.txt
 ```
 
-**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th, download
-the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
-`pg_restore --list` on the result (or the full drill command above). Delete the plaintext
-afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st or the 15th. It
+takes about 10 minutes, and no file is written.
+
+**The key file stays on its offline medium.** Use it only from there: never save it on the laptop
+or in a synced folder (OneDrive, iCloud and the like), and never open it or copy its text. Never
+send the key file, its text or the backup to anyone, an AI agent included.
+
+1. Open <https://cloud.digitalocean.com/spaces>, **Buckets**, `grenmet-backups`, **Files**, then the folders `production`, year, month and the highest day.
+2. Find the file `app_prod_<date>_<time>.dump.age` with the highest number, click **…** beside it, then **Download** (into the Windows Downloads folder).
+3. Only what is needed runs while the key is connected, so open these steps on your phone. Close every agent session and every other program of this account, in Windows and in Ubuntu (WSL). Timers, background services and background agents count: `systemctl --user stop '*.timer'` stops the timers, `systemctl --user list-units --type=service` names the services, and `ps -u "$USER" -o pid,etime,args` shows what is left. `systemd`, `dbus` and the shell itself may stay. A user account nothing else runs under is better still, or a computer you can wipe afterwards.
+4. In Ubuntu, fetch the published branch and run the script as it is there, not the one in the working copy:
+
+   ```bash
+   git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)
+   ```
+
+   If your Downloads folder is somewhere else, for example in OneDrive, use the same line with the path of the backup in quotes at its end:
+
+   ```bash
+   git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh) 'C:\Users\<name>\OneDrive\Downloads\<file>'
+   ```
+
+5. When it asks for the key file, connect the medium, drag the file from there into the window and press Enter. Nothing shows while you do. If the key file has a passphrase, type it when it asks.
+6. `PASSED: <n> tables, <n> rows`: put the line that it prints in the [practice record](run-it-alone.md#practice-record), in place of the row with the same name. If a number is much lower than the last time, raise it. The first time, run it once with each copy of the key.
+7. No `PASSED` line, whatever else you see, means it did not pass. `FAILED: ...`: do what that line says. The script takes the newest backup in Downloads, so delete that one before you try the backup of the day before; after a change of key, a backup from before the change needs the old key. If you ask for help, share only the `FAILED` line. If the other copy of the key, a new download and the backup of the day before all fail, the backups are unreadable: stop and raise it at once.
+8. At the end, also after `FAILED`: take the medium out and delete the download. Then run `wsl --shutdown` in PowerShell: the next start of Ubuntu brings the timers back.
+
+`PASSED` proves that this copy of the key opens this file, that nothing of the file is missing, that
+it is a dump of `app_prod`, and that every table and row in it can be read. It does not prove that
+the other copy of the key works, that the data is right, who made the file, or that a database can
+be built from it: the nightly backup job tries that before it encrypts the file. The date comes from
+the file's name.
+
+**If the text of the key was shown or pasted anywhere by mistake,** treat the key as exposed and act
+at once:
+
+1. Clear it everywhere it was. That limits who can still find it; it does not make the key safe again.
+   - **Ubuntu window:** run `history -c && history -w`, then close it.
+   - **PowerShell window:** run `Remove-Item (Get-PSReadLineOption).HistorySavePath`, then close it.
+   - **Clipboard:** **Windows+V**, then **Clear all**. Pinned items stay, so delete those one by one.
+   - **Chat or agent session:** delete the conversation, and the copy that an agent keeps on the computer (`~/.claude/projects`, `~/.codex/sessions`).
+   - **Document, e-mail or message:** delete it, also from the bin, and its older versions.
+2. Make a new key pair and replace the old line in `infra/backups/age-recipients.txt` at once, not after 30 days: [After a leak of the backup key](secret-rotation.md#after-a-leak-of-the-backup-key).
+3. The new line counts only once it is on `main`; the same list has the fast way there. Look at the file on `main` first. Only then run the nightly backup by hand and test the new file with the new key, by the steps above. A backup from before that opens only with the old key, so `FAILED` with the new one does not mean that the backups are lost. If the new key fails on the new file, correct the new line; never bring the old one back.
+4. The exposed key still opens every older backup. When the new one has passed, limit who can reach the older ones or delete them sooner than after 30 days. Keep the old key offline only as long as they are needed.
+
 Losing the private key loses every encrypted backup, so keep two offline copies.
 
 ### File, Sutron and weather archives (#3486)
@@ -88,7 +131,7 @@ afterwards, on the key holder's machine:
 
 ```bash
 python3 scripts/production/restore-files.py success.json ./restored-batch   # verifies size and SHA-256
-age -d -i ~/path/to/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
+age -d -i /path/on/the/medium/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
 ```
 
 The freshness check (`check-backup-age.py`) now fails a marker that lists any plaintext
@@ -107,7 +150,7 @@ Since #3678 the weather batch's Elasticsearch snapshot and MinIO object copies a
 archived and encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`). Decrypt, then untar:
 
 ```bash
-age -d -i ~/path/to/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
+age -d -i /path/on/the/medium/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
 ```
 
 An environment with no MinIO objects ships an empty `minio.tar.gz.age`, so the file is always present.
@@ -126,7 +169,7 @@ from the `grenmet-files-backup@cms-media` timer on the app droplet, with `/etc/g
 
 ```bash
 python3 scripts/production/restore-files.py success.json ./restored-media   # verifies size and SHA-256
-age -d -i ~/path/to/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
+age -d -i /path/on/the/medium/age-key.txt -o media.tar.gz restored-media/media.tar.gz.age
 mkdir media-check && tar -xzf media.tar.gz -C media-check   # inspect first
 # Stop the web-cms container first (a copy into a running CMS can corrupt uploads),
 # run this, then start web-cms again:
@@ -138,7 +181,8 @@ do the download and `tar -t` check above after setting the timer up and after an
 
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has
-expired (30 days), then remove the old line.
+expired (30 days), then remove the old line. After an exposure do not wait: see "If the text of the
+key was shown" above.
 
 ## Newest and oldest backup
 
@@ -251,6 +295,36 @@ really grew, then:
   the memory at least 256 MB above the data, and compare it with the
   [memory baseline](../infrastructure.md#memory-baseline-and-limits) of the host first.
 
+## Time limits and cleanup
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| Choosing and downloading the backup | 15 minutes | It takes seconds |
+| Restoring and checking, with the API check | 30 minutes | It takes a minute or two, and a drill holds up deploys and backups |
+| Output of one command | 4 MiB | The drill keeps it in memory; the longest real one is about 30 KB |
+
+At a limit the drill stops, cleans up and says which limit it was. The time limits are
+`DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
+
+It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
+terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,
+"Remove what a killed drill left", removes the containers and network that are left, and
+fails if one stays.
+
+A drill that you started by hand and that was killed outright (`kill -9`) cannot clean up:
+
+- The database container ends and removes itself after 35 minutes, and the restored data
+  goes with it.
+- The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
+- With the API check, its container and network stay. Find them with
+  `docker ps --all --filter label=gd.barrels.restore-drill=local` and
+  `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them soon: the
+  API's log can quote restored data.
+
+"**… was not removed**" means a container or network is still there after a minute of
+trying, and the line ends with the command that removes it. Run it on the host that ran the
+drill. If it was the database container, it still holds restored data and up to 1 GB of memory.
+
 ## How it relates to the manual restore
 
 `scripts/production/restore-core.sh` restores downloaded dumps by hand onto an isolated
@@ -266,13 +340,31 @@ pass proves restoration, migration match and row floors only, not recovery of th
 running application, and the recovery time stays unverified. **Do the first human-timed
 run without it**, so the proven path is measured on its own, then try it as a second run.
 
-Enable it with the `api_check` input (production backup set only), or locally with
-`--api-check --api-image <image>`. After the restore and the migration and row checks
-pass, the drill:
+Run it by hand with `--api-check --api-image <image>`, on a machine that may hold the data, with
+Docker 28 or later and 3 GB of memory free. Leave the workflow's `api_check` input off: its job runs on the
+production host, where the API and the database may take 2 GB together, more than is free
+there, and it has no private key for the encrypted dumps.
 
-1. Pulls the release's API image (`ghcr.io/<repo>:production-sha-<commit>`, the tag
-   `build-api-image.yml` publishes), refuses one whose revision or environment label
-   does not match, and starts it on an `--internal` Docker network shared only with the
+**Check the image yourself first.** Only the workflow pulls the release's image and refuses a wrong
+one. The script starts whatever `--api-image` names, next to the restored data, and does not look
+at its labels. So by hand, in a checkout that has the release's tag:
+
+```bash
+release=<tag of the release in production>
+image="ghcr.io/barrels-grenada/grenmet:production-sha-$(git rev-parse "$release^{commit}")"
+docker pull "$image"   # if it is refused: docker login ghcr.io, with a token of scope read:packages
+revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+git merge-base --is-ancestor "${revision:-none}" "$release" && echo "1. its commit is part of this release"
+[ "$(docker image inspect --format '{{index .Config.Labels "gd.barrels.build-once"}}' "$image")" = true ] && echo "2. it is a release build"
+docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+```
+
+Go on only if lines 1 and 2 are both there. Pass the last line, the image by its digest, as
+`--api-image`: a tag can point to another image later, a digest cannot.
+
+After the restore and the migration and row checks pass, the drill:
+
+1. Starts the API image on an `--internal` Docker network shared only with the
    throwaway PostgreSQL. The network has no route out, so nothing can reach production
    services or the internet. No volume is mounted and no port is published.
 2. Points it at the restored databases with the variable names the deploy stack uses
@@ -292,10 +384,22 @@ pass, the drill:
    the 2-hour total, and a pass or fail line per check in the summary and result file.
 6. Always removes the API container and the network, including after a failure. Only
    paths, status codes and timings are logged; the token and secrets are passed by
-   environment variable and never printed.
+   environment variable and never printed. Of an API that stopped, the log says the exit
+   code, whether it was over its memory limit, the known kinds of error (such as `ValueError`)
+   and the settings it named. The rest of its log is not shown, because a database error
+   can quote restored data. To read it, start the same image by hand with the settings
+   of the deploy file and an empty database. A fault that only the restored data causes
+   does not show there: restore the dumps by hand as well, on a machine that may hold them.
+
+The API container has limits of its own, on top of the [database's](#database-limits):
+1 GB of memory without swap, as in the deploy, half a CPU, 100 processes, a read-only disk with 64 MB of
+`/tmp` in memory, and a log of at most 10 MB. It ends itself after 35 minutes, as the
+database does. Measured on 22 December 2026 with a development image and empty databases, on a
+laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
+until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
-`packages: read` for the pull), the runner needs Docker and about 1 GB of extra disk
+`packages: read` for the pull), the machine needs Docker and about 1 GB of extra disk
 for the image, and the databases must be restored as `app_prod`, `events`, `eregister`
 and `wxwatch` (a database that is not restored is simply not configured). It connects
 as the throwaway `postgres` user, so the production runtime role and its grants are not

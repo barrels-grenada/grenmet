@@ -196,6 +196,23 @@ describe("editing a saved draft", () => {
     ).toBeVisible();
   });
 
+  it("says why no product is chosen on an imported Advisory draft", () => {
+    const alert = deskAlert({
+      import_source: "partner-feed",
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        "Imported with Advisory. It keeps that unless you choose another product."
+      )
+    ).toBeVisible();
+  });
+
   it("warns that saving an approved alert sends it back to Draft", () => {
     render(
       <AlertEditor

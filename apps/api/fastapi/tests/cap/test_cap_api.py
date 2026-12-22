@@ -153,6 +153,10 @@ async def test_cap_workflow_publish_public_outputs_and_jobs(
     kinds = {item["kind"] for item in integrations_response.json()["job_events"]}
     assert len(kinds) == 7
     assert not kinds & {"publish.mqtt", "publish.wis2box"}
+    # The board links a failed job to its alert and says when it failed.
+    for item in integrations_response.json()["job_events"]:
+        assert item["alert_id"]
+        assert item["updated_at"]
 
 
 def _alert_payload() -> dict[str, Any]:

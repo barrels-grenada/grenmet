@@ -15,13 +15,11 @@
 // Workflows that produce the required status contexts (except the
 // pull-request-only ones in scripts/ci/promotion-checks.mjs PR_ONLY_CHECKS) of infra/github/
 // rulesets.json (api-client, Biome Check, Build Web Apps, CI Success,
-// Dependency review, Peer Dependencies, Type Check). A test keeps this list in
-// step.
+// Peer Dependencies, Type Check). A test keeps this list in step.
 export const REQUIRED_WORKFLOWS = [
   "CI",
   "CI — Web Apps",
   "API Client Generation",
-  "Dependency review",
 ];
 export const BASE_CHANGED_ADVICE =
   "base changed after CI; push a commit, or close and reopen the PR";

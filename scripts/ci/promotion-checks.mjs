@@ -3,13 +3,14 @@
 // import each other through select-images.mjs).
 
 /**
- * Required status contexts that only a pull_request_target workflow reports
- * (Labeler's "Apply risk tier"). It runs on the PR head, re-runs itself when
- * the base changes, and never runs on a push to dev, so the dev-commit
- * promotion gate and the retarget guard both leave it out. Kept in this
- * owner-merge file on purpose: it decides what promotion may skip.
+ * Required status contexts that never report on a push to dev, so the
+ * dev-commit promotion gate and the retarget guard both leave them out.
+ * "Apply risk tier" runs on pull_request_target and re-runs itself when the
+ * base changes. "Dependency review" compares a change, so it runs on the pull
+ * request and in the merge queue. Kept in this owner-merge file on purpose: it
+ * decides what promotion may skip.
  */
-export const PR_ONLY_CHECKS = new Set(["Apply risk tier"]);
+export const PR_ONLY_CHECKS = new Set(["Apply risk tier", "Dependency review"]);
 
 const TREE = /^[0-9a-f]{40}$/u;
 const DEV_HISTORY_DEPTH = "2000";

@@ -33,7 +33,6 @@ const WORKFLOW_FILES = {
   "API Client Generation": "ci-api-client.yml",
   CI: "ci-api.yml",
   "CI — Web Apps": "ci-web.yml",
-  "Dependency review": "dependency-review.yml",
 };
 const SCRIPT = fileURLToPath(new URL("./land.mjs", import.meta.url));
 const HOOK = fileURLToPath(
@@ -906,12 +905,7 @@ const ciRun = (name, at, extra = {}) => ({
   run_started_at: at,
   ...extra,
 });
-const ALL_NAMES = [
-  "CI",
-  "CI — Web Apps",
-  "API Client Generation",
-  "Dependency review",
-];
+const ALL_NAMES = ["CI", "CI — Web Apps", "API Client Generation"];
 const allRuns = (at, extra) => ALL_NAMES.map((name) => ciRun(name, at, extra));
 const BASE_CHANGED = (at) => ({ created_at: at, event: "base_ref_changed" });
 const BLOCKED_RETARGETED =
@@ -999,7 +993,6 @@ test("retarget guard: the workflow list matches the required contexts", () => {
   const owner = {
     "API Client Generation": ["api-client"],
     CI: ["CI Success"],
-    "Dependency review": ["Dependency review"],
     "CI — Web Apps": [
       "Biome Check",
       "Build Web Apps",

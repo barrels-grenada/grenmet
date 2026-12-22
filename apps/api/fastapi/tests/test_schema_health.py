@@ -1,0 +1,277 @@
+"""The migrated schema stays healthy (#2196, part 1 of 3).
+
+Runs our own catalog queries (``tests/schema_health.py``; idea credited to
+Splinter, the Supabase advisor, PostgreSQL licence) over every database the
+suite migrates: the main database and one fresh database each for wxproducts,
+wxwatch, eregister, janitorial and transport (each is built by its own
+``alembic upgrade head``).
+
+Known exceptions live in ``tests/schema_health_allowlist.txt``, one per line:
+``check | database | identifier | reason``. A finding that is not listed fails,
+a line without a reason fails, and a line that matches nothing fails, so the
+list can only shrink as the schema is fixed.
+"""
+
+from collections.abc import Generator
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Connection, Engine, make_url
+
+from alembic import command
+from src.config import settings
+from tests.schema_health import CHECKS, run_check
+
+ROOT = Path(__file__).resolve().parents[1]
+ALLOWLIST = Path(__file__).with_name("schema_health_allowlist.txt")
+SEPARATE_DATABASES = ("wxproducts", "wxwatch", "eregister", "janitorial", "transport")
+
+Finding = tuple[str, str, str]
+
+
+def _migrate(engine: Engine, domain: str) -> None:
+    config = Config(str(ROOT / "src" / domain / "alembic.ini"))
+    config.attributes["expected_database"] = engine.url.database
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+
+
+@pytest.fixture(scope="module")
+def migrated_databases(
+    test_database: None,  # noqa: ARG001  (builds the main database)
+) -> Generator[dict[str, Engine]]:
+    """Engines for the main test database and one migrated database per domain."""
+    from src.database import engine as main_engine
+
+    base_url = make_url(str(settings.SQLALCHEMY_DATABASE_URI))
+    admin_url = base_url.set(database="postgres", drivername="postgresql")
+    admin_dsn = admin_url.render_as_string(hide_password=False)
+    engines: dict[str, Engine] = {"main": main_engine}
+    created: list[str] = []
+    try:
+        for domain in SEPARATE_DATABASES:
+            name = f"schema_health_{domain}_{uuid4().hex[:12]}"
+            with psycopg.connect(admin_dsn, autocommit=True) as admin:
+                admin.execute(
+                    psycopg.sql.SQL("CREATE DATABASE {}").format(
+                        psycopg.sql.Identifier(name)
+                    )
+                )
+            created.append(name)
+            engines[domain] = create_engine(base_url.set(database=name))
+            _migrate(engines[domain], domain)
+        yield engines
+    finally:
+        for domain, engine in engines.items():
+            if domain != "main":
+                engine.dispose()
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            for name in created:
+                admin.execute(
+                    psycopg.sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                        psycopg.sql.Identifier(name)
+                    )
+                )
+
+
+@pytest.fixture(scope="module")
+def findings(migrated_databases: dict[str, Engine]) -> set[Finding]:
+    found: set[Finding] = set()
+    for database, engine in migrated_databases.items():
+        with engine.connect() as connection:
+            for check in CHECKS:
+                found.update(
+                    (check, database, item) for item in run_check(connection, check)
+                )
+    return found
+
+
+def load_allowlist(path: Path = ALLOWLIST) -> tuple[dict[Finding, str], list[str]]:
+    """Parse the allowlist into ``{finding: reason}`` plus a list of bad lines."""
+    entries: dict[Finding, str] = {}
+    problems: list[str] = []
+    for number, raw in enumerate(path.read_text().splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split(" | ", 3)]
+        if len(parts) != 4 or not parts[3]:
+            problems.append(
+                f"line {number}: needs 'check | database | identifier | reason'"
+            )
+            continue
+        check, database, identifier, reason = parts
+        if check not in CHECKS:
+            problems.append(f"line {number}: unknown check {check!r}")
+            continue
+        if (check, database, identifier) in entries:
+            problems.append(f"line {number}: listed twice")
+        entries[(check, database, identifier)] = reason
+    return entries, problems
+
+
+def _format(items: set[Finding]) -> str:
+    return "\n".join(f"{c} | {d} | {i} | <reason>" for c, d, i in sorted(items))
+
+
+def test_allowlist_is_well_formed() -> None:
+    _, problems = load_allowlist()
+    assert problems == [], "\n".join(problems)
+
+
+def test_no_new_schema_problems(findings: set[Finding]) -> None:
+    allowed, _ = load_allowlist()
+    new = findings - set(allowed)
+    assert new == set(), (
+        "schema health: fix the migration, or (only with a real reason) add to "
+        f"tests/schema_health_allowlist.txt:\n{_format(new)}"
+    )
+
+
+def test_allowlist_has_no_stale_entries(findings: set[Finding]) -> None:
+    allowed, _ = load_allowlist()
+    stale = set(allowed) - findings
+    assert stale == set(), (
+        "these allowlist entries match nothing any more; delete the lines:\n"
+        + "\n".join(f"{c} | {d} | {i}" for c, d, i in sorted(stale))
+    )
+
+
+def test_allowlist_loader_rejects_missing_reasons(tmp_path: Path) -> None:
+    path = tmp_path / "list.txt"
+    path.write_text(
+        "# comment\n"
+        "no_primary_key | main | public.a | has a reason\n"
+        "no_primary_key | main | public.b | \n"
+        "no_primary_key | main | public.c\n"
+        "bogus | main | public.d | x\n"
+        "no_primary_key | main | public.a | again\n"
+    )
+    entries, problems = load_allowlist(path)
+    assert list(entries) == [("no_primary_key", "main", "public.a")]
+    assert len(problems) == 4
+
+
+# --- Self-tests: every check fires on a deliberately bad object -------------
+
+PROBE = "schema_health_probe"
+
+
+@pytest.fixture
+def probe(migrated_databases: dict[str, Engine]) -> Generator[Connection]:
+    """A connection inside a transaction that is always rolled back.
+
+    It uses a scratch domain database, not the app database, so the suite's
+    "SQL without db_async" guard (``tests/isolation.py``) has nothing to flag.
+    """
+    with migrated_databases["wxwatch"].connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text(f"CREATE SCHEMA {PROBE}"))
+            yield connection
+        finally:
+            transaction.rollback()
+
+
+def _probe_findings(connection: Connection, check: str) -> list[str]:
+    return [item for item in run_check(connection, check) if PROBE in item]
+
+
+def test_detects_unindexed_foreign_key(probe: Connection) -> None:
+    for statement in (
+        f"CREATE TABLE {PROBE}.parent (id int PRIMARY KEY)",
+        f"CREATE TABLE {PROBE}.pair (a int, b int, PRIMARY KEY (a, b))",
+        f"CREATE TABLE {PROBE}.bare (p int REFERENCES {PROBE}.parent)",
+        f"CREATE TABLE {PROBE}.covered (p int REFERENCES {PROBE}.parent)",
+        f"CREATE INDEX ON {PROBE}.covered (p)",
+        f"CREATE TABLE {PROBE}.leading (p int REFERENCES {PROBE}.parent, x int)",
+        f"CREATE INDEX ON {PROBE}.leading (p, x)",
+        f"CREATE TABLE {PROBE}.wrong_order (a int, b int, "
+        f"FOREIGN KEY (a, b) REFERENCES {PROBE}.pair)",
+        f"CREATE INDEX ON {PROBE}.wrong_order (b, a)",
+        f"CREATE TABLE {PROBE}.partial (p int REFERENCES {PROBE}.parent)",
+        f"CREATE INDEX ON {PROBE}.partial (p) WHERE p > 0",
+    ):
+        probe.execute(text(statement))
+    found = _probe_findings(probe, "unindexed_foreign_key")
+    assert sorted(found) == sorted(
+        [
+            f"{PROBE}.bare:bare_p_fkey",
+            f"{PROBE}.wrong_order:wrong_order_a_b_fkey",
+            f"{PROBE}.partial:partial_p_fkey",
+        ]
+    )
+
+
+def test_detects_table_without_primary_key(probe: Connection) -> None:
+    probe.execute(text(f"CREATE TABLE {PROBE}.keyless (a int)"))
+    probe.execute(text(f"CREATE TABLE {PROBE}.keyed (a int PRIMARY KEY)"))
+    assert _probe_findings(probe, "no_primary_key") == [f"{PROBE}.keyless"]
+
+
+def test_detects_duplicate_index(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE TABLE {PROBE}.t (a int, b text);
+            CREATE INDEX t_a_1 ON {PROBE}.t (a);
+            CREATE INDEX t_a_2 ON {PROBE}.t (a);
+            CREATE INDEX t_b_lower ON {PROBE}.t (lower(b));
+            CREATE INDEX t_b_upper ON {PROBE}.t (upper(b));
+            CREATE INDEX t_a_partial ON {PROBE}.t (a) WHERE a > 0;
+            CREATE INDEX t_b_ops ON {PROBE}.t (b);
+            CREATE INDEX t_b_pattern ON {PROBE}.t (b text_pattern_ops);
+            """
+        )
+    )
+    assert _probe_findings(probe, "duplicate_index") == [f"{PROBE}.t:t_a_1,t_a_2"]
+
+
+def test_detects_function_without_fixed_search_path(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE FUNCTION {PROBE}.loose() RETURNS int LANGUAGE sql
+                AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.pinned() RETURNS int LANGUAGE sql
+                SET search_path = pg_catalog AS 'SELECT 1';
+            """
+        )
+    )
+    assert _probe_findings(probe, "mutable_search_path") == [f"{PROBE}.loose()"]
+
+
+def test_detects_extension_in_public(probe: Connection) -> None:
+    # The query is parameterised by schema; "public" is what the real check uses.
+    name = probe.execute(
+        text(
+            "SELECT name FROM pg_available_extensions "
+            "WHERE name IN ('pg_trgm', 'citext', 'btree_gin', 'unaccent') "
+            "AND installed_version IS NULL ORDER BY name LIMIT 1"
+        )
+    ).scalar()
+    if name is None:
+        pytest.skip("no spare contrib extension on this server")
+    probe.execute(text(f"CREATE EXTENSION {name} SCHEMA {PROBE}"))
+    rows = probe.execute(
+        text(CHECKS["extension_in_public"]), {"schema": PROBE}
+    ).fetchall()
+    assert [row[0] for row in rows] == [name]
+
+
+def test_detects_security_definer_view(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE VIEW {PROBE}.definer AS SELECT 1 AS one;
+            CREATE VIEW {PROBE}.invoker WITH (security_invoker = true)
+                AS SELECT 1 AS one;
+            """
+        )
+    )
+    assert _probe_findings(probe, "security_definer_view") == [f"{PROBE}.definer"]

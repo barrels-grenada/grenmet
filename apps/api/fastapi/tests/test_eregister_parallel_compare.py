@@ -3,7 +3,8 @@
 import csv
 import io
 import json
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -93,8 +94,183 @@ def test_window_limits_both_sides_and_unobserved_rows_are_skipped() -> None:
     old, _ = parallel_compare.old_hours(sheet(row(), zeros))
     assert list(old) == [HOUR]
     later = datetime(2027, 1, 5, tzinfo=UTC)
-    assert parallel_compare.compare(old, {}, start=later).hours_compared == 0
-    assert parallel_compare.compare(old, {}, end=HOUR).hours_compared == 0
+    assert parallel_compare.compare(old, {}, start=later).differences == []
+    assert parallel_compare.compare(old, {}, end=HOUR).differences == []
+
+
+DAY_START = datetime(2027, 1, 4, tzinfo=UTC)
+DAY_END = datetime(2027, 1, 5, tzinfo=UTC)
+
+
+def _records(hours: Iterable[int]) -> dict[datetime, dict[str, str]]:
+    return {DAY_START + timedelta(hours=hour): matching_fields() for hour in hours}
+
+
+def test_an_hour_in_neither_record_is_a_difference() -> None:
+    """A missed observation is missed in both, so it must not read as a match."""
+    records = _records(hour for hour in range(24) if hour != 6)
+    result = parallel_compare.compare(records, records, start=DAY_START, end=DAY_END)
+    (diff,) = result.differences
+    assert diff.as_row() == [
+        "2027-01-04T06:00Z",
+        "-",
+        "",
+        "",
+        parallel_compare.NEITHER,
+    ]
+    assert (result.hours_compared, result.hours_expected) == (23, 24)
+    assert result.hours_matching == 23
+
+
+def test_a_day_in_neither_record_lists_every_hour() -> None:
+    result = parallel_compare.compare({}, {}, start=DAY_START, end=DAY_END)
+    assert [d.reason for d in result.differences] == [parallel_compare.NEITHER] * 24
+    assert (result.hours_compared, result.hours_expected) == (0, 24)
+
+
+def test_a_full_day_has_no_difference_and_the_end_is_not_included() -> None:
+    records = _records(range(24))
+    result = parallel_compare.compare(records, records, start=DAY_START, end=DAY_END)
+    assert result.differences == []
+    assert (result.hours_compared, result.hours_expected) == (24, 24)
+
+
+def test_without_a_period_a_gap_between_two_records_is_found() -> None:
+    records = _records([3, 5])
+    result = parallel_compare.compare(records, records)
+    assert [(d.hour.hour, d.reason) for d in result.differences] == [
+        (4, parallel_compare.NEITHER)
+    ]
+
+
+def test_a_period_in_another_zone_is_the_same_hours() -> None:
+    """00 to 24 UTC written with the Grenada offset."""
+    local = timezone(timedelta(hours=-4))
+    records = _records(range(24))
+    result = parallel_compare.compare(
+        records,
+        records,
+        start=DAY_START.astimezone(local),
+        end=DAY_END.astimezone(local),
+    )
+    assert result.differences == []
+    assert result.hours_expected == 24
+
+
+def _files(tmp_path: Path, old: str, rows: list[dict]) -> list[str]:
+    old_file = tmp_path / "old.csv"
+    old_file.write_text(old, encoding="utf-8")
+    export = tmp_path / "export.json"
+    export.write_text(json.dumps(rows), encoding="utf-8")
+    return ["--old", str(old_file), "--export", str(export)]
+
+
+def _period(start: str, end: str) -> list[str]:
+    return ["--start", start, "--end", end]
+
+
+#: The one hour of ``row()``.
+ONE_HOUR = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+
+
+def test_script_fails_a_period_with_an_hour_in_neither_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    period = _period("2027-01-04T16:00:00Z", "2027-01-04T18:00:00Z")
+    assert compare_parallel_run.main([*args, *period]) == 1
+    printed = capsys.readouterr().out
+    assert "Hours in both records: 1 of 2; identical: 1; differences: 1" in printed
+    assert "2027-01-04T17:00Z -: old='' eregister=''" in printed
+    assert parallel_compare.NEITHER in printed
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 0
+
+
+@pytest.mark.parametrize(
+    ("observed", "reason"),
+    [(False, parallel_compare.NEITHER), (True, parallel_compare.ONLY_OLD)],
+)
+def test_script_does_not_count_an_hour_that_one_record_lacks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], observed: bool, reason: str
+) -> None:
+    args = _files(tmp_path, sheet(row()) if observed else sheet(), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 1
+    printed = capsys.readouterr().out
+    assert "Hours in both records: 0 of 1; identical: 0; differences: 1" in printed
+    assert reason in printed
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        [],
+        ["--start", "2027-01-04T16:00:00Z"],
+        ["--end", "2027-01-04T17:00:00Z"],
+        _period("2027-01-04T16:30:00Z", "2027-01-04T18:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:01Z"),
+        # On the hour where it was written, half past in UTC.
+        _period("2027-01-04T21:00:00+05:30", "2027-01-04T17:00:00Z"),
+        _period("2027-01-05T00:00:00Z", "2027-01-04T00:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2027-01-04T16:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2028-01-05T17:00:00Z"),
+    ],
+)
+def test_script_refuses_a_period_that_cannot_be_checked(
+    tmp_path: Path, period: list[str]
+) -> None:
+    args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    with pytest.raises(SystemExit) as refused:
+        compare_parallel_run.main([*args, *period])
+    assert refused.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("changes", "element"),
+    [
+        ({"c8": "x"}, "visibility"),
+        # Not compared itself, but without it the sheet's weather is not coded.
+        ({"c9": "x"}, "station_wx_indicator"),
+        ({"c9": ""}, "station_wx_indicator"),
+        ({"c10": 120}, "present_wx"),
+        ({"c36": "x"}, "s3_group_909"),
+        ({"c36": 120}, "s3_group_909"),
+        # A layer without an amount is no layer for the importer.
+        ({"c22": "", "c23": "x"}, "s3_layer1_form"),
+        ({"c22": 0, "c24": "x"}, "s3_layer1_height"),
+    ],
+)
+def test_an_old_cell_that_cannot_be_read_is_never_a_match(
+    changes: dict[str, object], element: str
+) -> None:
+    """eRegister holds what the sheet seems to say, so the two would look equal."""
+    old, unreadable = parallel_compare.old_hours(sheet(row(**changes)))
+    assert unreadable == []
+    fields = {
+        k: "" if v == parallel_compare.UNREADABLE else v for k, v in old[HOUR].items()
+    }
+    result = parallel_compare.compare(
+        old, parallel_compare.new_hours([export_row(fields)])
+    )
+    (diff,) = result.differences
+    assert (diff.element, diff.old) == (element, parallel_compare.UNREADABLE)
+    assert (result.hours_compared, result.hours_matching) == (1, 0)
+
+
+def test_an_unreadable_cell_is_shown_beside_the_value_in_eregister() -> None:
+    old, _ = parallel_compare.old_hours(sheet(row(c8="x")))
+    new = parallel_compare.new_hours([export_row(matching_fields())])
+    (diff,) = parallel_compare.compare(old, new).differences
+    assert (diff.old, diff.eregister) == (parallel_compare.UNREADABLE, "67")
+
+
+@pytest.mark.parametrize("changes", [{"c24": ""}, {"c9": "", "c10": 0, "c11": 0}])
+def test_an_empty_cell_that_hides_nothing_is_a_match(
+    changes: dict[str, object],
+) -> None:
+    """A layer without a height, and no indicator when there is no weather."""
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    new = parallel_compare.new_hours([export_row(dict(old[HOUR]))])
+    assert parallel_compare.compare(old, new).differences == []
 
 
 def test_unreadable_old_row_is_reported() -> None:
@@ -112,6 +288,7 @@ def test_script_exit_status_and_report(
     report = tmp_path / "report.csv"
     export.write_text(json.dumps([export_row(matching_fields())]), encoding="utf-8")
     args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args += ONE_HOUR
     assert compare_parallel_run.main(args) == 0
     export.write_text(
         json.dumps([export_row(matching_fields() | {"msl_pressure": "0150"})]),
@@ -145,11 +322,13 @@ def test_an_export_of_another_station_is_refused() -> None:
 
 
 def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
-    old = tmp_path / "old.csv"
-    old.write_text(sheet(row()[:10]), encoding="utf-8")
-    export = tmp_path / "export.json"
-    export.write_text("[]", encoding="utf-8")
-    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2
+    args = _files(tmp_path, sheet(row()[:10]), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+
+
+def test_a_number_too_large_to_read_exits_with_2(tmp_path: Path) -> None:
+    args = _files(tmp_path, sheet(row(c12="inf")), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
 
 
 def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None:
@@ -167,6 +346,7 @@ def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None
     export.write_text(json.dumps([export_row(fields)]), encoding="utf-8")
     report = tmp_path / "r.csv"
     args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args += ONE_HOUR
     assert compare_parallel_run.main(args) == 1
     assert "'=cmd" in report.read_text(encoding="utf-8")
 
@@ -176,4 +356,5 @@ def test_export_item_that_is_not_an_object_exits_with_2(tmp_path: Path) -> None:
     old.write_text(sheet(row()), encoding="utf-8")
     export = tmp_path / "export.json"
     export.write_text("[1]", encoding="utf-8")
-    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2
+    args = ["--old", str(old), "--export", str(export), *ONE_HOUR]
+    assert compare_parallel_run.main(args) == 2

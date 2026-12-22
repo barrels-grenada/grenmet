@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapJobEvent, CapScope, CapStatus
+from src.cap.models import CapAlert, CapJobEvent, CapScope, CapStatus
 
 # Channels without a publisher are not queued. A queued row would finish like a
 # success or sit as "skipped". MQTT is not planned; WIS2 waits for the local
@@ -15,6 +15,25 @@ PUBLISH_JOB_KINDS = (
     "publish.email",
     "publish.push",
 )
+
+#: Kinds that draw a warning from its state at the time they run.
+PICTURE_KINDS = ("publish.social_image",)
+
+
+def enqueue_picture_redraws(*, session: AsyncSession, alert: CapAlert) -> None:
+    """Draw a cancelled or replaced warning's pictures again.
+
+    Nothing else is sent for it: the Cancel or Update message has its own jobs.
+    """
+    if alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC:
+        return
+    for kind in PICTURE_KINDS:
+        session.add(
+            CapJobEvent(
+                alert_id=alert.id, kind=kind, payload={"alert_id": str(alert.id)}
+            )
+        )
+
 
 NOT_CONFIGURED_CHANNELS: tuple[dict[str, str], ...] = (
     {

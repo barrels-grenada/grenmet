@@ -2,9 +2,7 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import type { NextConfig } from "next";
-
-/** `MAX_BODY_BYTES` (64 KB, src/lib/inputs.ts) plus 1 KB; a test keeps them in step. */
-export const PROXY_BODY_LIMIT_BYTES = 65 * 1024;
+import { PROXY_BODY_LIMIT_BYTES } from "./src/lib/proxy-body-limit";
 
 const nextConfig: NextConfig = {
   // Link hrefs are checked against the app's routes at build time.

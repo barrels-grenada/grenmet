@@ -4,7 +4,7 @@
   // attaches a domain. Docker is not yet set up for ops (no compose service).
   // Runbook: docs/operations/ops-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "body-limit-worker.mjs",
   "name": "ops-web",
   "compatibility_date": "2026-11-01",
   // nodejs_compat fills process.env from vars and secrets, which src/lib/env.ts reads

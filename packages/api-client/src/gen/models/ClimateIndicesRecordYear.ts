@@ -12,4 +12,9 @@ export type ClimateIndicesRecordYear = {
    */
   annual: ClimateIndices;
   provisional: boolean;
+  /**
+   * @description The year is not over, so `annual` is for the year to date.
+   * @default false
+   */
+  to_date?: boolean;
 };

@@ -641,21 +641,30 @@ class ClimateIndicesYear(BaseModel):
     annual: ClimateIndices
     months: list[ClimateIndices]
     provisional: bool
+    to_date: bool = Field(
+        default=False,
+        description="The year is not over, so `annual` is for the year to date.",
+    )
 
 
 class ClimateIndicesRecordYear(BaseModel):
     year: int
     annual: ClimateIndices
     provisional: bool
+    to_date: bool = Field(
+        default=False,
+        description="The year is not over, so `annual` is for the year to date.",
+    )
 
 
 class ClimateIndicesResponse(BaseModel):
     climate: ClimateIndicesYear | None = None
-    years: list[ClimateIndicesRecordYear] = Field(
-        default_factory=list,
+    years: list[ClimateIndicesRecordYear] | None = Field(
+        default=None,
         description=(
             "Whole-year values for every year with readings, oldest first, with "
-            "the same missing-data rule as `climate.annual`."
+            "the same missing-data rule as `climate.annual`; null when they "
+            "could not be calculated."
         ),
     )
 

@@ -14,10 +14,13 @@ import {
 import { yearSlots } from "@/components/pages/climate-yearly";
 
 const WET_DAY_NOTE = /A wet day has/u;
-const DAY_NOTE = /counted by UTC date, and rain read at 8 AM/u;
+const DAY_NOTE = /counted by UTC date\. The highest 24-hour rain total/u;
+const ONE_READING_NOTE = /One temperature reading is enough/u;
 const YEAR_NOTE = /Year 2026: not enough days reported: rainfall 212 of 365/u;
 const RULE_NOTE = /at most 3 missing days/u;
-const WINDOW_NOTE = /largest complete run/u;
+const WINDOW_NOTE = /five days with one missing are skipped/u;
+const YEARS_DOWN = /Yearly values are not available/u;
+const RAIN_TABLE = /Rain by month/u;
 const CHART_NOTE = /A chart appears once at least two years/u;
 
 const indices = (period: string, over: Partial<ClimateIndices> = {}) => ({
@@ -59,6 +62,7 @@ const year = (over: Partial<ClimateIndicesYear> = {}): ClimateIndicesYear => ({
 const record = (y: number, over: Partial<ClimateIndices> = {}) => ({
   year: y,
   provisional: false,
+  to_date: false,
   annual: indices(String(y), { expected_days: 365, ...over }),
 });
 
@@ -194,6 +198,14 @@ describe("incomplete periods", () => {
     expect(screen.getByText(WINDOW_NOTE)).toBeVisible();
     expect(screen.queryByText("Periods with too few days reported")).toBeNull();
   });
+
+  it("explains the days also when the picked year is empty", () => {
+    const emptyYear = 2020;
+    ui({ status: "no-data", years: [] }, emptyYear);
+    expect(screen.getByText(DAY_NOTE)).toBeVisible();
+    expect(screen.getByText(ONE_READING_NOTE)).toBeVisible();
+    expect(screen.getByText(RULE_NOTE)).toBeVisible();
+  });
 });
 
 describe("year helpers", () => {
@@ -291,6 +303,10 @@ describe("yearly values", () => {
       bar.getAttribute("width")
     );
     expect(widths).toEqual(["100.0%", "50.0%"]);
+    const scale = within(chart).getByTestId("chart-scale");
+    expect(scale).toHaveTextContent("Scale");
+    expect(scale).toHaveTextContent("0 mm");
+    expect(scale).toHaveTextContent("2000 mm");
     // Both unit systems are in the page; CSS shows one of them.
     expect(chart).toHaveTextContent("39.37 in1000 mm (from 355 of 365 days)");
     expect(chart).toHaveAttribute("aria-hidden", "true");
@@ -310,6 +326,47 @@ describe("yearly values", () => {
     ).toEqual(["Measure", "2025", "2026"]);
     expect(within(table).getByText("2000 mm")).toBeInTheDocument();
     expect(within(table).getByText("355 of 365")).toBeVisible();
+  });
+
+  it("draws temperatures as dots on a scale that does not start at zero", () => {
+    ui(
+      ok(year(), [
+        record(2025, { txx: 31, tx_days: 365 }),
+        record(2026, { txx: 33, tx_days: 365 }),
+      ])
+    );
+    const chart = screen.getByTestId("chart-txx");
+    expect(chart.querySelectorAll("rect")).toHaveLength(0);
+    expect(
+      [...chart.querySelectorAll("circle")].map((dot) => dot.getAttribute("cx"))
+    ).toEqual(["25.0%", "75.0%"]);
+    const scale = within(chart).getByTestId("chart-scale");
+    expect(shown(scale.textContent)).toContain("30");
+    expect(shown(scale.textContent)).toContain("34");
+  });
+
+  it("marks an unfinished year as year to date everywhere", () => {
+    ui(
+      ok(year({ to_date: true }), [
+        record(2025),
+        { ...record(2026), to_date: true },
+      ])
+    );
+    expect(screen.getByTestId("chart-prcptot")).toHaveTextContent(
+      ", year to date"
+    );
+    const table = screen.getByRole("table", {
+      name: "Rain for each year on record",
+    });
+    expect(within(table).getByText("2026 (year to date)")).toBeInTheDocument();
+    expect(screen.getAllByText("Year 2026 to date").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the picked year when the yearly values fail", () => {
+    ui({ status: "ok", data: year(), years: null });
+    expect(screen.getByRole("table", { name: RAIN_TABLE })).toBeVisible();
+    expect(screen.getByText(YEARS_DOWN)).toBeVisible();
+    expect(screen.queryByTestId("chart-prcptot")).toBeNull();
   });
 
   it("draws no chart from a single year", () => {

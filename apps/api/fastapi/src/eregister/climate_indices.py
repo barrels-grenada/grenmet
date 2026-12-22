@@ -22,7 +22,8 @@ here with the same formula, inside that month.
 - TXge30 / TXge35: days with daily maximum of at least 30 / 35 degC.
 - TMm: mean of the daily mean temperature (TX + TN) / 2, on days with both.
 - CDD / CWD: longest run of consecutive dry (under 1 mm) / wet (1 mm or more)
-  days. A day with no rainfall total, or a gap in the calendar, ends a run: the
+  days. The annual value counts a run in the year it ends (appendix E, question
+  5); a monthly value looks only inside the month. A day with no rainfall total, or a gap in the calendar, ends a run: the
   register cannot say it was dry or wet.
 
 An index with no usable input is ``None``, never zero.
@@ -195,30 +196,51 @@ def tmm(days: list[DailyValue]) -> float | None:
     return round(sum(means) / len(means), ROUND_DIGITS)
 
 
-def _longest_run(days: list[DailyValue], *, wet: bool) -> int | None:
+def _longest_run(
+    days: list[DailyValue], *, wet: bool, period: tuple[date, date] | None = None
+) -> int | None:
+    """Longest run that ENDS inside ``period`` (all of ``days`` without one).
+
+    Climpact counts a spell in the year it ends: days before the period belong
+    to the run, and a run going on past its end counts later. None when the only
+    spell days inside the period belong to such a later run.
+    """
     ordered = sorted(
         ((d.day, d.rain_mm) for d in days if d.rain_mm is not None),
         key=lambda item: item[0],
     )
     if not ordered:
         return None
+    start, end = period or (ordered[0][0], ordered[-1][0])
+    if not any(start <= day <= end for day, _ in ordered):
+        return None
+    hits = [
+        (day, rain >= WET_DAY_MM if wet else rain < WET_DAY_MM) for day, rain in ordered
+    ]
     best = run = 0
-    previous: date | None = None
-    for day, rain in ordered:
-        hit = rain >= WET_DAY_MM if wet else rain < WET_DAY_MM
-        consecutive = previous is not None and day == previous + timedelta(days=1)
-        run = run + 1 if hit and run and consecutive else (1 if hit else 0)
-        best = max(best, run)
-        previous = day
+    for index, (day, hit) in enumerate(hits):
+        if not hit:
+            run = 0
+            continue
+        previous = hits[index - 1] if index else None
+        run = run + 1 if previous == (day - timedelta(days=1), True) else 1
+        goes_on = index + 1 < len(hits) and hits[index + 1] == (
+            day + timedelta(days=1),
+            True,
+        )
+        if not goes_on and start <= day <= end:
+            best = max(best, run)
+    if best == 0 and any(hit and start <= day <= end for day, hit in hits):
+        return None
     return best
 
 
-def cdd(days: list[DailyValue]) -> int | None:
-    return _longest_run(days, wet=False)
+def cdd(days: list[DailyValue], period: tuple[date, date] | None = None) -> int | None:
+    return _longest_run(days, wet=False, period=period)
 
 
-def cwd(days: list[DailyValue]) -> int | None:
-    return _longest_run(days, wet=True)
+def cwd(days: list[DailyValue], period: tuple[date, date] | None = None) -> int | None:
+    return _longest_run(days, wet=True, period=period)
 
 
 def _has_both(day: DailyValue) -> bool:
@@ -232,6 +254,7 @@ def compute(
     *,
     max_missing: int,
     withheld: frozenset[Variable] = frozenset(),
+    carry_spells: bool = False,
 ) -> Indices:
     """All indices for [start, end] (a month or a year).
 
@@ -239,6 +262,8 @@ def compute(
     days); every other index and every count uses only days inside the period.
     A variable with more than ``max_missing`` missing days, or named in
     ``withheld`` (an incomplete month for the annual value), publishes nothing.
+    With ``carry_spells`` (the annual value) CDD and CWD count the spells ending
+    in the period, using the days of ``days`` around it.
     """
     inside = [d for d in days if start <= d.day <= end]
     expected = (end - start).days + 1
@@ -268,8 +293,8 @@ def compute(
         rx1day=wettest,
         rx1day_on=wettest_on,
         r10mm=r10mm(inside) if rain_ok else None,
-        cdd=cdd(inside) if rain_ok else None,
-        cwd=cwd(inside) if rain_ok else None,
+        cdd=cdd(days if carry_spells else inside, (start, end)) if rain_ok else None,
+        cwd=cwd(days if carry_spells else inside, (start, end)) if rain_ok else None,
         r20mm=r20mm(inside) if rain_ok else None,
         prcptot=prcptot(inside) if rain_ok else None,
         sdii=sdii(inside) if rain_ok else None,

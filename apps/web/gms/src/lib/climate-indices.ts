@@ -14,9 +14,9 @@ export type ClimateIndicesResult =
   | {
       status: "ok";
       data: ClimateIndicesYear;
-      years: ClimateIndicesRecordYear[];
+      years: ClimateIndicesRecordYear[] | null;
     }
-  | { status: "no-data"; years: ClimateIndicesRecordYear[] }
+  | { status: "no-data"; years: ClimateIndicesRecordYear[] | null }
   | { status: "unavailable" };
 
 /**
@@ -45,7 +45,9 @@ export const fetchClimateIndices = cache(async function fetchClimateIndices(
       return { status: "unavailable" };
     }
     const climate = parsed.data.climate;
-    const years = (parsed.data.years ?? []) as ClimateIndicesRecordYear[];
+    const years = (parsed.data.years ?? null) as
+      | ClimateIndicesRecordYear[]
+      | null;
     return climate
       ? { status: "ok", data: climate as ClimateIndicesYear, years }
       : { status: "no-data", years };

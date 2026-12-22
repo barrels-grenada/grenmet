@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
@@ -23,6 +25,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    climate_cache,
     climate_public,
     crosscheck,
     deliveries,
@@ -1500,7 +1503,8 @@ async def public_month_summary(
         "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
-        "and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, "
+        "and from 1 mm; a day without a total ends a run; the year counts the runs "
+        "ending in it), R20mm, PRCPTOT, SDII, "
         "Rx5day (5-day windows ending in the period, so a window may start in the "
         "previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. "
         "Figures are null when not reported, never zero. The ETCCDI missing-data "
@@ -1510,7 +1514,8 @@ async def public_month_summary(
         "coverage, so the current year reads incomplete, not low. "
         "Provisional until every contributing reading is accepted. `climate` is "
         "null with no readings for the year; `years` holds the whole-year values "
-        "of every year with readings. Returns 503 when the register is unavailable."
+        "of every year with readings, or is null when they cannot be calculated. "
+        "Returns 503 when the register is unavailable."
     ),
     responses={
         429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
@@ -1532,15 +1537,25 @@ async def public_climate_indices(
     )
     if session is None:
         return unavailable
+    if climate_cache.register_down():
+        return unavailable
+    years = None
     try:
-        now = datetime.now(UTC)
-        # First: a request waiting on the shared calculation holds no connection.
-        years = await climate_public.climate_years(session, now)
-        climate = await climate_public.climate_year(session, year, now)
+        # The whole answer is in time for the public site's 5 s limit.
+        async with asyncio.timeout(climate_cache.REQUEST_SECONDS):
+            now = datetime.now(UTC)
+            # First: a request waiting on the shared calculation holds no connection.
+            with suppress(climate_cache.YearsUnavailableError):
+                years = await climate_public.climate_years(now)
+            climate = await climate_public.climate_year(session, year, now)
     except SQLAlchemyError, OSError, TimeoutError:
+        if years is None:
+            climate_cache.remember_register_down()
         return unavailable
     response.headers["Cache-Control"] = (
         "public, max-age=900, stale-while-revalidate=3600"
+        if years is not None
+        else "public, max-age=15"
     )
     return ClimateIndicesResponse(climate=climate, years=years)
 

@@ -5,8 +5,10 @@ from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.eregister import climate_cache, climate_public
+from src.eregister import climate_cache, climate_public, database, public
 from src.eregister import climate_indices as ci
 from src.eregister.dependencies import get_public_session
 from src.main import app
@@ -30,7 +32,19 @@ def fresh_cache(monkeypatch):
     """No Redis and nothing cached: each test sees only its own readings."""
     monkeypatch.setattr(climate_cache, "_get_client", lambda: None)
     monkeypatch.setattr(climate_cache, "_local", None)
-    monkeypatch.setattr(climate_cache, "_lock", asyncio.Lock())
+    monkeypatch.setattr(climate_cache, "_task", None)
+    monkeypatch.setattr(climate_cache, "_failed_until", 0.0)
+    monkeypatch.setattr(climate_cache, "_register_down_until", 0.0)
+
+
+@pytest.fixture
+def own_session(monkeypatch, register_db):
+    """The shared calculation opens its own session: point it at the test database."""
+    monkeypatch.setattr(
+        database,
+        "create_session",
+        lambda: AsyncSession(register_db.bind, expire_on_commit=False),
+    )
 
 
 def period(days, start=None, end=None, *, max_missing=3, withheld=frozenset()):
@@ -224,6 +238,7 @@ def test_rain_total_groups():
     assert climate_public.rain_total_mm("") is None
 
 
+@pytest.mark.usefixtures("own_session")
 async def test_year_route(register_db):
     put = public_tests.put
     # Same UTC date: highest Tx, lowest Tn, highest rainfall win.
@@ -242,6 +257,13 @@ async def test_year_route(register_db):
         state="draft",
         s3_max_temp="325",
         s3_rainfall_24h="0030",
+    )
+    # 00 UTC is 8 PM the day before in Grenada: it counts on its UTC date.
+    await put(
+        register_db,
+        datetime(2026, 3, 6, 0, tzinfo=UTC),
+        state="accepted",
+        s3_max_temp="300",
     )
     await put(
         register_db,
@@ -303,7 +325,7 @@ async def test_year_route(register_db):
             assert body["annual"]["incomplete"] == ["rain", "tx", "tn", "tm"]
             assert body["annual"]["expected_days"] == 365
             assert body["annual"]["rain_days_reported"] == 2
-            assert (body["annual"]["tx_days"], body["annual"]["tn_days"]) == (1, 1)
+            assert (body["annual"]["tx_days"], body["annual"]["tn_days"]) == (2, 1)
             assert body["annual"]["tmm_days"] == 1
             assert body["months"][2]["expected_days"] == 31
             assert len(body["months"]) == 12
@@ -461,6 +483,7 @@ async def test_complete_year_publishes_with_window_from_previous_december(regist
     assert months[0].prcptot == 60.0
 
 
+@pytest.mark.usefixtures("own_session")
 async def test_years_keep_provisional_and_rx5day_per_year(register_db):
     for day, state in (
         (datetime(2024, 12, 31, 12, tzinfo=UTC), "draft"),
@@ -468,9 +491,7 @@ async def test_years_keep_provisional_and_rx5day_per_year(register_db):
         (datetime(2025, 1, 1, 12, tzinfo=UTC), "accepted"),
     ):
         await public_tests.put(register_db, day, state=state, s3_rainfall_24h="0100")
-    years = await climate_public.climate_years(
-        register_db, datetime(2026, 1, 1, tzinfo=UTC)
-    )
+    years = await climate_public.climate_years(datetime(2026, 1, 1, tzinfo=UTC))
     assert [(y.year, y.provisional) for y in years] == [
         (2023, False),
         (2024, True),
@@ -479,6 +500,7 @@ async def test_years_keep_provisional_and_rx5day_per_year(register_db):
     assert [y.annual.rain_days_reported for y in years] == [1, 1, 1]
 
 
+@pytest.mark.usefixtures("own_session")
 async def test_readings_before_1900_are_left_out(register_db):
     for day in (
         datetime(1, 1, 1, 12, tzinfo=UTC),
@@ -487,7 +509,7 @@ async def test_readings_before_1900_are_left_out(register_db):
     ):
         await public_tests.put(register_db, day, s3_rainfall_24h="0100")
     now = datetime(2026, 1, 1, tzinfo=UTC)
-    years = await climate_public.climate_years(register_db, now)
+    years = await climate_public.climate_years(now)
     assert [y.year for y in years] == [1900]
     first = await climate_public.climate_year(register_db, 1900, now)
     assert first is not None
@@ -572,3 +594,191 @@ async def test_redis_fault_still_answers(monkeypatch):
     assert await climate_cache.cached_years(build) == []
     assert await climate_cache.cached_years(build) == []
     assert len(calls) == 1
+
+
+async def test_a_failing_calculation_is_answered_at_once_and_recovers(monkeypatch):
+    redis = FakeRedis()
+    monkeypatch.setattr(climate_cache, "_get_client", lambda: redis)
+    calls: list[int] = []
+
+    async def failing():
+        calls.append(1)
+        await asyncio.sleep(0.01)
+        raise OSError("register down")
+
+    results = await asyncio.gather(
+        *(climate_cache.cached_years(failing) for _ in range(6)),
+        return_exceptions=True,
+    )
+    assert [type(r) for r in results] == [climate_cache.YearsUnavailableError] * 6
+    assert len(calls) == 1
+    assert climate_cache.LOCK_KEY not in redis.data
+    assert redis.expiry[climate_cache.FAILED_KEY] == climate_cache.FAILURE_TTL_SECONDS
+    calls_after, working = counted()
+    with pytest.raises(climate_cache.YearsUnavailableError):
+        await climate_cache.cached_years(working)
+    assert calls_after == []
+    # The memory expires: the next request calculates again.
+    redis.data.pop(climate_cache.FAILED_KEY)
+    monkeypatch.setattr(climate_cache, "_failed_until", 0.0)
+    assert await climate_cache.cached_years(working) == []
+    assert len(calls_after) == 1
+
+
+async def test_callers_stop_waiting_and_the_calculation_goes_on(monkeypatch):
+    monkeypatch.setattr(climate_cache, "WAIT_SECONDS", 0.05)
+    calls: list[int] = []
+    finished = asyncio.Event()
+
+    async def slow():
+        calls.append(1)
+        await finished.wait()
+        return []
+
+    async with asyncio.timeout(1):
+        results = await asyncio.gather(
+            *(climate_cache.cached_years(slow) for _ in range(6)),
+            return_exceptions=True,
+        )
+    assert [type(r) for r in results] == [climate_cache.YearsUnavailableError] * 6
+    finished.set()
+    assert await climate_cache.cached_years(slow) == []
+    assert len(calls) == 1
+
+
+async def test_a_lock_taken_by_another_process_is_not_released(monkeypatch):
+    redis = FakeRedis()
+    monkeypatch.setattr(climate_cache, "_get_client", lambda: redis)
+
+    async def build():
+        redis.data[climate_cache.LOCK_KEY] = "another process"
+        return []
+
+    await climate_cache.cached_years(build)
+    assert redis.data[climate_cache.LOCK_KEY] == "another process"
+
+
+@pytest.mark.usefixtures("own_session")
+async def test_the_year_is_served_when_the_yearly_values_fail(register_db, monkeypatch):
+    await public_tests.put(
+        register_db, datetime(2025, 3, 7, 12, tzinfo=UTC), s3_max_temp="300"
+    )
+
+    def broken(*_args):
+        raise ValueError("unreadable")
+
+    monkeypatch.setattr(climate_public, "_record_years", broken)
+
+    async def override():
+        yield register_db
+
+    app.dependency_overrides[get_public_session] = override
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            result = await client.get(URL, params={"year": 2025})
+            assert result.status_code == 200
+            assert result.json()["years"] is None
+            assert result.json()["climate"]["annual"]["tx_days"] == 1
+            assert result.headers["cache-control"] == "public, max-age=15"
+    finally:
+        app.dependency_overrides.pop(get_public_session, None)
+
+
+async def test_a_register_that_is_down_is_answered_at_once(monkeypatch):
+    calls: list[int] = []
+
+    async def down(*_args):
+        calls.append(1)
+        raise OperationalError("SELECT", {}, OSError("down"))
+
+    monkeypatch.setattr(climate_public, "climate_year", down)
+    monkeypatch.setattr(database, "create_session", lambda: None)
+
+    async def override():
+        yield object()
+
+    app.dependency_overrides[get_public_session] = override
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            for _ in range(3):
+                result = await client.get(URL, params={"year": 2025})
+                assert result.status_code == 503
+    finally:
+        app.dependency_overrides.pop(get_public_session, None)
+    assert len(calls) == 1
+
+
+# --- odd readings, spells and unfinished years --------------------------------
+
+
+def test_digits_the_decoders_cannot_read_are_skipped():
+    for odd in ("\u00b2\u00b2\u00b2", "1\u00b23", "12\u00b24"):
+        assert climate_public.rain_total_mm(odd) is None
+        assert public.temperature(odd) is None
+        assert public.rain(odd) == (None, False)
+        assert public.rain_24h_mm(odd) is None
+    days = climate_public.daily_values(
+        [
+            (
+                datetime(2026, 3, 1, 12, tzinfo=UTC),
+                {"s3_max_temp": "\u00b2\u00b2\u00b2"},
+            ),
+            (datetime(2026, 3, 2, 12, tzinfo=UTC), {"s3_max_temp": "300"}),
+        ]
+    )
+    assert [(d.day.day, d.tx) for d in days] == [(2, 30.0)]
+
+
+def test_a_spell_counts_in_the_year_it_ends():
+    def on(first: date, rains: list[float]) -> list[ci.DailyValue]:
+        return [
+            ci.DailyValue(first + timedelta(days=i), rain_mm=rain)
+            for i, rain in enumerate(rains)
+        ]
+
+    # Dry from 29 December to 3 January, wet around it.
+    days = on(date(2025, 12, 28), [5, 0, 0, 0, 0, 0, 0, 5, 0])
+    old = (date(2025, 1, 1), date(2025, 12, 31))
+    new = (date(2026, 1, 1), date(2026, 12, 31))
+    assert ci.cdd(days, new) == 6
+    assert ci.cdd(days, old) is None  # its only dry days end in the next year
+    assert ci.cwd(days, old) == 1
+    full = ci.compute(days, *new, max_missing=366, carry_spells=True)
+    assert full.cdd == 6
+    assert ci.compute(days, *new, max_missing=366).cdd == 3  # months look inside
+
+
+@pytest.mark.usefixtures("own_session")
+async def test_year_route_carries_a_spell_and_marks_the_year_to_date(register_db):
+    # Dry from 22 December 2024 to 15 January 2025; late December 2025 is now.
+    start = datetime(2024, 12, 1, 12, tzinfo=UTC)
+    for i in range(31 + 363):
+        at = start + timedelta(days=i)
+        dry = date(2024, 12, 22) <= at.date() <= date(2025, 1, 15)
+        await public_tests.put(
+            register_db, at, s3_rainfall_24h="0000" if dry else "0050"
+        )
+    now = datetime(2025, 12, 29, 12, tzinfo=UTC)
+    new = await climate_public.climate_year(register_db, 2025, now)
+    assert new is not None
+    # Published with two days of the year still to come, so it must say so.
+    assert new.to_date is True
+    assert new.annual.prcptot is not None
+    assert new.annual.cdd == 25
+    assert new.months[0].cdd == 15
+    years = await climate_public.climate_years(now)
+    assert [(y.year, y.to_date) for y in years] == [(2024, False), (2025, True)]
+    assert years[1].annual == new.annual
+    later = await climate_public.climate_year(
+        register_db, 2025, datetime(2026, 1, 1, 12, tzinfo=UTC)
+    )
+    assert later is not None
+    assert later.to_date is False
+
+
+def test_one_temperature_reading_makes_a_day():
+    assert climate_public.day_temperatures([30.0], []) == (30.0, None)

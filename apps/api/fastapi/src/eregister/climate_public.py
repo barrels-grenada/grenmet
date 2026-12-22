@@ -7,14 +7,15 @@ used: they would understate TXx and overstate TNn. Rejected and superseded
 readings are ignored; historical archive records count.
 """
 
-from datetime import UTC, date, datetime, time, timedelta
+from bisect import bisect_left, bisect_right
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from . import climate_cache, public
+from . import climate_cache, database, public
 from .climate_indices import (
     MAX_MISSING_MONTH,
     MAX_MISSING_YEAR,
@@ -23,7 +24,7 @@ from .climate_indices import (
     Indices,
     compute,
 )
-from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
+from .code_tables import THREE_DIGIT_GROUP
 from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
 
 _ROWS_SQL = text(
@@ -43,6 +44,11 @@ _ROWS_SQL = text(
       AND o.station_id = :station
       AND o.state NOT IN ('rejected', 'superseded')
       AND o.observed_at >= :start AND o.observed_at < :stop
+      AND COALESCE(
+        NULLIF(btrim(wb ->> 's3_max_temp'), ''),
+        NULLIF(btrim(wb ->> 's3_min_temp'), ''),
+        NULLIF(btrim(wb ->> 's3_rainfall_24h'), '')
+      ) IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM register_observations newer
         WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
@@ -70,9 +76,7 @@ MAX_DAILY_RAIN_MM = 1000.0
 
 def rain_total_mm(raw: str) -> float | None:
     """24 h total from the group: 4 digits in tenths, 3 digits RRR, or plain mm."""
-    if raw.isdigit() and len(raw) == FOUR_DIGIT_GROUP:
-        value = public.rain_24h_mm(raw)
-    elif raw.isdigit() and len(raw) == THREE_DIGIT_GROUP:
+    if raw.isascii() and raw.isdecimal() and len(raw) == THREE_DIGIT_GROUP:
         value = public.rain(raw)[0]
     else:
         value = public.rain_24h_mm(raw)
@@ -122,7 +126,7 @@ def _read(period: str, indices: Indices) -> ClimateIndices:
 
 
 def _year_indices(
-    year: int, days: list[DailyValue], provisional: bool
+    year: int, days: list[DailyValue], provisional: bool, to_date: bool = False
 ) -> ClimateIndicesYear:
     months = []
     for m in range(1, 13):
@@ -143,6 +147,7 @@ def _year_indices(
         date(year, 12, 31),
         max_missing=MAX_MISSING_YEAR,
         withheld=withheld,
+        carry_spells=True,
     )
     return ClimateIndicesYear(
         station_id=public.MBIA_STATION,
@@ -150,6 +155,7 @@ def _year_indices(
         annual=_read(f"{year:04d}", annual),
         months=months,
         provisional=provisional,
+        to_date=to_date,
     )
 
 
@@ -178,13 +184,36 @@ def _daily(records: list[Any]) -> list[DailyValue]:
     )
 
 
-def _days_of(records: list[Any]) -> set[date]:
-    return {climate_day(r["observed_at"]) for r in records}
-
-
 def _lookback(year: int) -> date:
     # Rx5day windows ending in the first days reach into the previous year.
     return date(year, 1, 1) - timedelta(days=RX_WINDOW_DAYS - 1)
+
+
+def _summary(
+    year: int, days: list[DailyValue], pending: set[date], today: date
+) -> ClimateIndicesYear:
+    """One year from ``days`` (sorted). A dry or wet spell counts in the year it
+    ends, so the year before and 1 January after are read too."""
+    first = bisect_left(days, date(year - 1, 1, 1), key=lambda d: d.day)
+    last = bisect_right(days, date(year + 1, 1, 1), key=lambda d: d.day)
+    return _year_indices(
+        year,
+        days[first:last],
+        any(_lookback(year) <= day <= date(year, 12, 31) for day in pending),
+        year >= today.year,
+    )
+
+
+def _pending_days(records: list[Any]) -> set[date]:
+    return {climate_day(r["observed_at"]) for r in records if r["pending"]}
+
+
+def _one_year(year: int, records: list[Any], today: date) -> ClimateIndicesYear | None:
+    """The asked year from its rows (CPU work, no I/O)."""
+    days = _daily(records)
+    if not any(d.day.year == year for d in days):
+        return None
+    return _summary(year, days, _pending_days(records), today)
 
 
 async def climate_year(
@@ -193,46 +222,47 @@ async def climate_year(
     now = now.astimezone(UTC)
     if not FIRST_YEAR <= year <= now.year:
         return None
-    start = datetime.combine(_lookback(year), time(), UTC)
     # A reading timed in the future is a typo (same guard as the month summary).
-    stop = min(datetime(year + 1, 1, 1, tzinfo=UTC), now + timedelta(minutes=15))
-    records = await _rows(session, start, stop)
-    if not any(day.year == year for day in _days_of(records)):
-        return None
-    return _year_indices(year, _daily(records), any(r["pending"] for r in records))
+    stop = min(datetime(year + 1, 1, 2, tzinfo=UTC), now + timedelta(minutes=15))
+    records = await _rows(session, datetime(year - 1, 1, 1, tzinfo=UTC), stop)
+    return await run_in_threadpool(_one_year, year, records, climate_day(now))
 
 
-def _record_years(records: list[Any]) -> list[ClimateIndicesRecordYear]:
+def _record_years(records: list[Any], today: date) -> list[ClimateIndicesRecordYear]:
     """Whole-year values of every year with readings (CPU work, no I/O)."""
     days = _daily(records)
-    pending = _days_of([r for r in records if r["pending"]])
+    pending = _pending_days(records)
     years: list[ClimateIndicesRecordYear] = []
-    for year in sorted({day.year for day in _days_of(records)}):
-        first, last = _lookback(year), date(year, 12, 31)
-        summary = _year_indices(
-            year,
-            [d for d in days if first <= d.day <= last],
-            any(first <= day <= last for day in pending),
-        )
+    for year in sorted({d.day.year for d in days}):
+        summary = _summary(year, days, pending, today)
         years.append(
             ClimateIndicesRecordYear(
-                year=year, annual=summary.annual, provisional=summary.provisional
+                year=year,
+                annual=summary.annual,
+                provisional=summary.provisional,
+                to_date=summary.to_date,
             )
         )
     return years
 
 
-async def climate_years(
-    session: AsyncSession, now: datetime
-) -> list[ClimateIndicesRecordYear]:
-    """``years`` of the response, cached for all requests (``climate_cache``)."""
+async def climate_years(now: datetime) -> list[ClimateIndicesRecordYear]:
+    """``years`` of the response, cached for all requests (``climate_cache``).
+
+    The shared calculation opens its own session, so it can outlive the request
+    that started it. Raises ``climate_cache.YearsUnavailableError``.
+    """
 
     async def build() -> list[ClimateIndicesRecordYear]:
-        records = await _rows(
-            session,
-            datetime(FIRST_YEAR, 1, 1, tzinfo=UTC),
-            now.astimezone(UTC) + timedelta(minutes=15),
-        )
-        return await run_in_threadpool(_record_years, records)
+        session = database.create_session()
+        if session is None:
+            raise climate_cache.YearsUnavailableError
+        async with session:
+            records = await _rows(
+                session,
+                datetime(FIRST_YEAR, 1, 1, tzinfo=UTC),
+                now.astimezone(UTC) + timedelta(minutes=15),
+            )
+        return await run_in_threadpool(_record_years, records, climate_day(now))
 
     return await climate_cache.cached_years(build)

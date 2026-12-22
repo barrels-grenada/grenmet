@@ -154,6 +154,37 @@ describe("home feed", () => {
     expect(home.settings.sectionCopy).toEqual({});
     expect(home.settings.exploreReading).toEqual({});
   });
+  it("keeps the good card pictures and drops an incomplete one", async () => {
+    const picture = {
+      src: "https://cms.example.test/api/media/file/a.png",
+      alt: "An invented cloud",
+      credit: "Photo: GMS",
+    };
+    const unavailable = { status: "unavailable" };
+    const respond = (cardPictures: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          Response.json({
+            deskUpdates: unavailable,
+            stories: unavailable,
+            questions: unavailable,
+            weatherNow: unavailable,
+            discover: unavailable,
+            settings: { discoverCards: [], hiddenSections: ["stories"] },
+            cardPictures,
+          })
+        )
+      );
+    respond({ briefing: picture, marine: { ...picture, credit: " " } });
+    expect((await fetchHomeContent()).cardPictures).toEqual({
+      briefing: picture,
+    });
+    respond("nonsense");
+    const home = await fetchHomeContent();
+    expect(home.cardPictures).toEqual({});
+    expect(home.settings.hiddenSections).toEqual(["stories"]);
+  });
   it("reports every section unavailable when the CMS is down", async () => {
     vi.stubGlobal(
       "fetch",

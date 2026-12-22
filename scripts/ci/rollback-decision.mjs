@@ -23,8 +23,11 @@
 // Every failure outside the acceptance phase (or in an unknown phase) is a
 // `stop`: the pipeline reports it in an incident issue but never rolls back.
 //
-// It does not look at the CMS database, whose migrations are Payload's own. The
-// person who approves the rollback reads those (release runbook, "CMS migrations").
+// The marker does not show every change that older code cannot work with (a new
+// CHECK rule, a trigger that refuses writes, a NOT NULL column added in plain SQL).
+// So a `rollback` names every added migration, and the person who approves it reads
+// them. It does not look at the CMS database, whose migrations are Payload's own:
+// that person reads those too (release runbook, "CMS migrations").
 //
 //   rollback-decision.mjs decide    FAILED_TAG, FAILED_PHASE, ALREADY_ROLLED_BACK
 //   rollback-decision.mjs digests   PREVIOUS_TAG: repo@digest of each release image
@@ -282,9 +285,14 @@ export function decide({
       previousTag,
       contracts,
     };
+  const added = addedMigrations(previousTag, failedTag, git);
+  const read =
+    added.length > 0
+      ? `. No marker shows a new rule or trigger that refuses what ${previousTag} writes, so before you approve, read (${added.join(", ")})`
+      : "";
   return {
     decision: "rollback",
-    reason: `${failedTag} failed external acceptance and adds no contract migration since ${previousTag}`,
+    reason: `${failedTag} failed external acceptance and adds no contract migration since ${previousTag}${read}`,
     previousTag,
     contracts,
   };

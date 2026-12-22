@@ -36,18 +36,24 @@ class _Result:
     def scalar(self) -> Any:
         return self._scalar
 
+    def scalar_one(self) -> Any:
+        return self._scalar
+
     def scalars(self) -> list[str]:
         return list(self._rows)
 
 
 class _FakeConnection:
-    """Answers the two queries the preflight makes, from an in-memory schema."""
+    """Answers the queries the preflight makes, from an in-memory schema."""
 
-    def __init__(self, tables: dict[str, list[str]]) -> None:
+    def __init__(self, tables: dict[str, list[str]], name: str = "") -> None:
         self.tables = tables
+        self.name = name
 
     def execute(self, statement: Any, params: dict[str, str] | None = None) -> _Result:
         sql = str(statement)
+        if "current_database" in sql:
+            return _Result(scalar=self.name)
         if "to_regclass" in sql:
             assert params is not None
             name = params["name"].removeprefix("public.")
@@ -249,7 +255,7 @@ class _FakeEngine:
 
 
 def _run_main(
-    databases: dict[str, dict[str, list[str]]],
+    databases: dict[str, dict[str, list[str]]], wxwatch_url: str = WXWATCH_URL
 ) -> tuple[int, list[str], list[_FakeEngine]]:
     """Run ``main()`` against fake databases keyed by database name."""
     urls: list[str] = []
@@ -259,11 +265,11 @@ def _run_main(
     def create_engine(url: Any, *, connect_args: dict[str, Any]) -> _FakeEngine:
         urls.append(url.render_as_string(hide_password=False))
         connect_args_seen.append(connect_args)
-        engine = _FakeEngine(_FakeConnection(databases[url.database]))
+        engine = _FakeEngine(_FakeConnection(databases[url.database], url.database))
         engines.append(engine)
         return engine
 
-    env = {"WXWATCH_DATABASE_URL": WXWATCH_URL, "EREGISTER_DATABASE_URL": ""}
+    env = {"WXWATCH_DATABASE_URL": wxwatch_url, "EREGISTER_DATABASE_URL": ""}
     with (
         patch.dict(os.environ, env, clear=True),
         patch.object(
@@ -293,6 +299,17 @@ def test_main_passes_when_every_database_is_known(known_wxwatch_head: str) -> No
         "postgresql+psycopg://app:pw@db.test:5432/wxwatch",
     ]
     assert all(engine.disposed for engine in engines)
+
+
+@pytest.mark.usefixtures("main_image")
+def test_main_refuses_a_database_with_another_name(known_wxwatch_head: str) -> None:
+    """Prestart may skip the migration, and with it the migration's own name check."""
+    databases = {
+        "app": {"alembic_version": ["ours"]},
+        "copy": {"wxwatch_alembic_version": [known_wxwatch_head]},
+    }
+    with pytest.raises(RuntimeError, match=r"WXWATCH_DATABASE_URL.*'copy'.*'wxwatch'"):
+        _run_main(databases, "postgresql://app:pw@db.test:5432/copy")
 
 
 @pytest.mark.usefixtures("main_image")

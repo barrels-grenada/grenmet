@@ -209,7 +209,10 @@ test("a new migration in another database stops the rollback and names the datab
 test("a new migration in another database rolls back when the previous release can skip it", () => {
   const prestart = "python -m src.operations.schema_release ahead-others";
   const { git, calls } = fakeGit({ changed: [DOMAIN], prestart });
-  assert.equal(decide({ ...base, git }).decision, "rollback");
+  const result = decide({ ...base, git });
+  assert.equal(result.decision, "rollback");
+  // The marker does not show every incompatible change, so a person reads them.
+  assert.ok(result.reason.includes(`before you approve, read (${DOMAIN})`));
   assert.ok(calls.some(([, path]) => path?.startsWith("v1.16.0:")));
   const unreadable = fakeGit({ changed: [DOMAIN], prestart: null }).git;
   assert.equal(decide({ ...base, git: unreadable }).decision, "stop");
@@ -238,6 +241,7 @@ test("a contract migration in another database is still reported as one", () => 
   });
   assert.equal(result.decision, "stop");
   assert.deepEqual(result.contracts, [DOMAIN]);
+  assert.ok(result.reason.includes("contract migration"));
 });
 
 test("a contract migration in range stops the rollback and names the file", () => {

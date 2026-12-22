@@ -98,6 +98,9 @@ migrate_history() {
         echo "⏭️  $history schema is ahead of this release: skipping its migrations"
     else
         alembic -c "src/$history/alembic.ini" upgrade head
+        # At once: when a later history fails, the previous release can still tell
+        # that this one is a newer, finished schema.
+        python -m src.operations.schema_release record-other "$history"
     fi
 }
 
@@ -106,8 +109,6 @@ migrate_history wxwatch WXWATCH_DATABASE_URL archive
 migrate_history eregister EREGISTER_DATABASE_URL observation-register
 migrate_history janitorial JANITORIAL_DATABASE_URL "janitorial schema"
 migrate_history transport TRANSPORT_DATABASE_URL "transport schema"
-
-python -m src.operations.schema_release record-others
 
 if [ -n "${JANITORIAL_DATABASE_URL:-}" ] && [ -n "${TRANSPORT_DATABASE_URL:-}" ]; then
     python scripts/seed_catalogues.py --apply

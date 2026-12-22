@@ -709,8 +709,9 @@ own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200
 It does the same for each of the other five databases (weather products, wxwatch,
 eRegister, janitorial and transport). Their record is one table in the main database,
 `public.schema_history_release`. A database counts as ahead only when it is exactly at
-the revision that the newer release recorded, and when no contract migration removed
-something that the older image needs.
+the revision that the newer release recorded, when the older image does not ship that
+revision, and when no contract migration removed something that the older image needs.
+So a database that was restored to an older state is migrated again by the next release.
 Two limits:
 
 - **Main database only, for the skip, in older images.** An image whose
@@ -724,6 +725,16 @@ Two limits:
   preflight: its prestart fails part-way, on an Alembic error for the first
   database that is ahead, instead of this message; the recovery is the same.
   Check the release's migration list before rolling back to such an image.
+
+  To see which kind the release you want to go back to is:
+
+  ```bash
+  git show vX.Y.Z:apps/api/fastapi/scripts/prestart.sh | grep ahead-others
+  ```
+
+  No output: it accepts a newer revision only in the main database. `v1.28.1` is such
+  a release, and the release after it adds `eregister_0014`. So the first release that
+  calls `ahead-others` does not go back to `v1.28.1` by itself.
 - **Not before the lineage release.** An image from before the lineage tables
   existed (PR #2063) has no such check: rolling back to it fails in prestart and
   its readiness answers 503. Roll back only to releases that include #2063.
@@ -770,9 +781,15 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    in older images" above), so its deploy would fail in the `migrations` phase.
    It also stops when it cannot tell which database an added migration file changes,
    because the file is in an unusual folder or has a letter outside English in its name.
-   It does not look at the CMS database: before you approve a rollback, read "CMS
-   migrations" below for every file the failed release added in
-   `apps/web/cms/src/migrations/`.
+   **Before you approve a rollback, read every migration that the failed release
+   added.** The incident issue names them. The `CONTRACT` marker does not show every
+   change that older code cannot work with. A new CHECK rule, a trigger that refuses
+   writes, or `ADD COLUMN ... NOT NULL` in plain SQL has no marker
+   (`wxproducts_0007` is an example). In the five databases this matters most,
+   because an older release used to refuse them and now starts on them.
+   The check does not look at the CMS database, so the issue does not name its
+   migrations: read "CMS migrations" below for every file the failed release added
+   in `apps/web/cms/src/migrations/`.
 5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
@@ -817,8 +834,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a new
-  migration in another database, a previous release without the stale-rollback
+  other than acceptance, no earlier accepted release, a migration file at an unknown
+  path, a contract migration, a new migration in another database that the previous
+  release does not accept, a previous release without the stale-rollback
   guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.

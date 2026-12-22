@@ -11,7 +11,8 @@ to the append-only floor, in one transaction. ``/utils/ready/`` in an older
 image applies the same rule (``is_ahead``) to stay in rotation.
 
 For the other databases, ``ahead-others`` lists compatible histories to skip.
-``record-others`` saves their records on main only at this image's own heads.
+``record-other NAME`` saves one history's record on main, right after its own
+upgrade and only at this image's own heads.
 """
 
 import logging
@@ -71,18 +72,24 @@ def is_ahead(
 
     A newer release finished migrating (the database's revisions equal its
     recorded heads), its record is complete (each recorded head is also a known
-    revision, written in the same transaction), it descends from this image (all
-    of this image's heads are known revisions), and this image is not older than
-    any contract's expand step (it knows every floor revision)."""
+    revision, written in the same transaction), it holds a revision that this image
+    does not ship, it descends from this image (all of this image's heads are known
+    revisions), and this image is not older than any contract's expand step (it
+    knows every floor revision)."""
     if not recorded_heads or recorded_heads != current or not recorded_known:
         return False
     if image_heads is None:
         image_heads = _migration_heads()
-    if current == image_heads:
+    if image_known is None:
+        image_known = _known_revisions()
+    # At this image's heads, or behind them: a database restored to an older revision
+    # that an older release then recorded. Known revisions stay in the record, so only
+    # this tells it from a newer release's, and it must migrate.
+    if current <= image_known:
         return False
     if known_heads != len(image_heads):
         return False
-    return set(floors) <= (_known_revisions() if image_known is None else image_known)
+    return set(floors) <= image_known
 
 
 def _lineage_present(connection: Connection) -> bool:
@@ -189,38 +196,39 @@ def history_ahead(
     )
 
 
-def record_others(connection: Connection) -> None:
-    """Record only histories at this image's heads. The caller commits them together."""
+def record_other(connection: Connection, name: str) -> None:
+    """Record one history, only at this image's heads; the caller commits."""
+    history = {h.name: h for h in histories.OTHERS}[name]
+    heads = history.heads()
+    if histories.revisions_of(history) != heads:
+        logger.warning("%s is not at this release's revisions: not recorded", name)
+        return
+    floors = contract_floor(history.directory)
+    connection.execute(
+        text(
+            "UPDATE public.schema_history_release SET is_head = false "
+            "WHERE history = :history AND is_head"
+        ),
+        {"history": name},
+    )
     upsert = text(
         "INSERT INTO public.schema_history_release AS existing "
         "(history, revision, is_head, is_floor) VALUES (:history, :revision, :head, :floor) "
         "ON CONFLICT (history, revision) DO UPDATE SET is_head = EXCLUDED.is_head, "
         "is_floor = existing.is_floor OR EXCLUDED.is_floor"
     )
-    for history, current in histories.other_revisions():
-        heads = history.heads()
-        if current != heads:
-            continue
-        floors = contract_floor(history.directory)
-        connection.execute(
-            text(
-                "UPDATE public.schema_history_release SET is_head = false "
-                "WHERE history = :history AND is_head"
-            ),
-            {"history": history.name},
-        )
-        connection.execute(
-            upsert,
-            [
-                {
-                    "history": history.name,
-                    "revision": revision,
-                    "head": revision in heads,
-                    "floor": revision in floors,
-                }
-                for revision in sorted(history.known())
-            ],
-        )
+    connection.execute(
+        upsert,
+        [
+            {
+                "history": name,
+                "revision": revision,
+                "head": revision in heads,
+                "floor": revision in floors,
+            }
+            for revision in sorted(history.known())
+        ],
+    )
 
 
 def main(argv: list[str]) -> int:
@@ -248,8 +256,8 @@ def main(argv: list[str]) -> int:
             sys.stdout.write(" ".join(names) + "\n")
             return 0
         with engine.begin() as connection:
-            if command == "record-others":
-                record_others(connection)
+            if command == "record-other":
+                record_other(connection, argv[2])
                 return 0
             record(connection)
         logger.info("Recorded the release's migration lineage")

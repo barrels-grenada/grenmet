@@ -30,6 +30,13 @@ class History:
     def directory(self) -> ScriptDirectory:
         return ScriptDirectory(str(_FASTAPI_ROOT / self.script_location))
 
+    def expected_database(self) -> str:
+        """The database name that this history's ``env.py`` demands before it migrates."""
+        default = self.name
+        if self.name != "eregister" and os.environ.get("ENVIRONMENT") == "staging":
+            default += "_staging"
+        return os.environ.get(f"{self.name.upper()}_DB_NAME", default)
+
     def heads(self) -> frozenset[str]:
         return frozenset(self.directory.get_heads())
 
@@ -102,9 +109,27 @@ def connect(raw_url: str) -> Iterator[Connection]:
         engine.dispose()
 
 
+def revisions_of(history: History) -> frozenset[str] | None:
+    """One other database's revisions; None when it is not configured.
+
+    A skipped migration also skips the name check in the history's ``env.py``, so
+    it is made here, before anything else is read.
+    """
+    raw = os.environ.get(history.url_env or "")
+    if not raw:
+        return None
+    with connect(raw) as connection:
+        name = connection.execute(text("SELECT current_database()")).scalar_one()
+        expected = history.expected_database()
+        if name != expected:
+            raise RuntimeError(
+                f"{history.url_env} leads to the database {name!r}, not to {expected!r}"
+            )
+        return current_revisions(connection, history.version_table)
+
+
 def other_revisions() -> Iterator[tuple[History, frozenset[str]]]:
     for history in OTHERS:
-        if raw := os.environ.get(history.url_env or ""):
-            with connect(raw) as connection:
-                current = current_revisions(connection, history.version_table)
+        current = revisions_of(history)
+        if current is not None:
             yield history, current

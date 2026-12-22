@@ -1184,7 +1184,7 @@ those files (the test pins the list), then re-run the script.
 ### hr.barrels.gd 403 (resolved)
 
 Until 30 Nov 2026 `hr.barrels.gd` and `hr.staging.barrels.gd` answered 403 from
-Traefik's origin gate: the HR app is scaffolded but not deployed, and `hr` is in
+Traefik's origin gate: the HR app was then a scaffold that was not deployed, and `hr` is in
 neither host list of `scripts/production/cloudflare_rulesets.py`, so the
 origin-header rule never adds `X-Barrels-Origin` for it. The edge rule above now
 answers both names with a 302 to the homepage before they reach the origin, so
@@ -1198,6 +1198,9 @@ the origin header is re-applied for each environment, and `hr` and
 Update 20 Dec 2026 (#2273): HR is served by a Worker, not Traefik, so it has no
 `web-hr` router and no class in `cloudflare_rulesets.py`; `hr` and `ops` are in
 `cloudflare-hosts.json` and on the allowlist instead.
+
+Update 22 Dec 2026: HR is deployed on Cloudflare Workers, with no public address
+yet.
 
 ### DNS, certificates and rollout
 

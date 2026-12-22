@@ -22,9 +22,12 @@ production publication or deployment require separate explicit authorization
 Before anyone asks the owner for a release, run the readiness check
 (`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
 staging has something new, the blog post and release notes are there, CI and the
-`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+`Staging Smoke` run (smoke and journeys) are green on that exact commit, no
+journey skipped outside the written list
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
 incident is open. The request quotes its report and the run link; a failing
-check means no request.
+check means no request. For a staging commit made before the skip check reached
+staging, the script on `main` decides, only until the check is released.
 
 ## Daily release approval and the Sunday snapshot
 

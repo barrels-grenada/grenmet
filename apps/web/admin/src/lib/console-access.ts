@@ -42,6 +42,7 @@ const SECTION_ACCESS: readonly (readonly [string, SectionAccess])[] = [
   ["/customers", "billing.manage"],
   ["/payments", "superuser"],
   ["/flags", "feature_flags.manage"],
+  ["/devices", "organisations.push_agents.read"],
   ["/superusers", "superuser"],
 ];
 

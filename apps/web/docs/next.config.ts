@@ -14,8 +14,8 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   // A static site on Cloudflare Pages (out/). Nothing here may run on a server:
   // no route handlers except the prerendered llms.txt, no server actions, no
-  // cookies. Response headers live in public/_headers, which scripts/pages-headers.mjs
-  // adds the Sentry report endpoint after the build).
+  // cookies. Response headers live in public/_headers; scripts/pages-headers.mjs adds
+  // Sentry's ingest origin to them after the build (no report address, #2348).
   output: "export",
   images: { unoptimized: true },
   // The FastAPI origin is inlined into the client bundle, so it is chosen here,

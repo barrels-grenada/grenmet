@@ -42,6 +42,8 @@ async function throughNext(headers: Record<string, string>, path = "/signin") {
   return { response, seen };
 }
 
+// This imports a private Next module. If it fails after a Next upgrade, check
+// again what Next strips before a proxy runs; do not delete the test.
 describe("isClientFetch behind Next's proxy adapter", () => {
   it("still knows a router fetch after Next strips its RSC markers", async () => {
     const { response, seen } = await throughNext(

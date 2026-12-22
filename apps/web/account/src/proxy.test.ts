@@ -54,6 +54,21 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/?tab=photo");
   });
 
+  it("still redirects a document load of sign-in (#2348)", () => {
+    const response = proxy(
+      request("/auth/start", undefined, { "sec-fetch-dest": "document" })
+    );
+    expect(response.status).not.toBe(204);
+  });
+
+  it("still sends a signed-out router fetch of a protected page to sign-in (#2348)", () => {
+    const response = proxy(
+      request("/", undefined, { "sec-fetch-dest": "empty" })
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/signin");
+  });
+
   it("answers a client fetch of sign-in with a plain page, never a cross-origin redirect (#2348)", () => {
     for (const path of ["/signin", "/auth/start?returnTo=%2F"]) {
       const response = proxy(request(path, undefined, { rsc: "1" }));

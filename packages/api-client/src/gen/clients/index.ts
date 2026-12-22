@@ -833,6 +833,7 @@ export { notificationsGetNotificationSettings } from "./notificationsGetNotifica
 export { notificationsGetNotificationSnoozes } from "./notificationsGetNotificationSnoozes.js";
 export { notificationsGetNotifications } from "./notificationsGetNotifications.js";
 export { notificationsGetUnreadCount } from "./notificationsGetUnreadCount.js";
+export { notificationsListNotificationNoticeOptions } from "./notificationsListNotificationNoticeOptions.js";
 export { notificationsMarkAllNotificationsRead } from "./notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./notificationsMarkNotificationRead.js";
 export { notificationsSendNotificationNotice } from "./notificationsSendNotificationNotice.js";

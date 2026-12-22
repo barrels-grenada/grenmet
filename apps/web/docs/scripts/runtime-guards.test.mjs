@@ -62,8 +62,7 @@ const REQUIRED_VERSION_MESSAGE = /Requires Node\.js 24\.2/u;
 const FOUND_OLD_VERSION_MESSAGE = /found 20\.19\.0/u;
 const IMPORT_META_MESSAGE = /import\.meta\.main/u;
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const DSN_CHECK =
-  /process\.env\.NEXT_PUBLIC_SENTRY_DSN && !REPORT_URI\.test\(headers\)/u;
+const REPORT_CHECK = /if \(REPORT_ADDRESS\.test\(headers\)\)/u;
 const NODE_GUARD =
   /assertNodeRuntime\(process\.versions\.node, typeof import\.meta\.main === "boolean"\)/u;
 
@@ -93,8 +92,8 @@ test("the build and serve scripts call the Node guard before doing any work", ()
   }
 });
 
-test("the build check fails when a Sentry DSN is set but out/_headers has no report-uri", () => {
-  assert.match(read("./verify-static-export.mjs"), DSN_CHECK);
+test("the build check fails when out/_headers names a report address", () => {
+  assert.match(read("./verify-static-export.mjs"), REPORT_CHECK);
 });
 
 test("source maps are deleted after the Sentry upload and the build fails if any ships", () => {

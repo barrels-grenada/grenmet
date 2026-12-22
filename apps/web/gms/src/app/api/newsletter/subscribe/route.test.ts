@@ -14,9 +14,15 @@ vi.mock("@/lib/visitor-client", () => ({
 
 import { POST } from "./route";
 
+const SITE_HEADERS = {
+  "content-type": "application/json",
+  origin: "http://localhost:3000",
+};
+
 function request(body: unknown) {
   return new Request("https://gms.example.test/api/newsletter/subscribe", {
     method: "POST",
+    headers: SITE_HEADERS,
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -107,5 +113,69 @@ describe("POST /api/newsletter/subscribe", () => {
     await expect(
       POST(request({ email: "reader@example.test", consent: true }))
     ).rejects.toThrow();
+  });
+});
+
+describe("/api/newsletter/subscribe body and origin guards", () => {
+  const url = "https://gms.example.test/api/newsletter/subscribe";
+
+  it("refuses a body over the cap with 413 and calls nothing upstream", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: SITE_HEADERS,
+        body: JSON.stringify({ filler: "x".repeat(20_000) }),
+      })
+    );
+    expect(response.status).toBe(413);
+    expect(subscriptionsSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a content type that is not JSON with 415", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { ...SITE_HEADERS, "content-type": "text/plain" },
+        body: JSON.stringify({
+          email: "reader@example.test",
+          consent: true,
+          turnstileToken: "t",
+        }),
+      })
+    );
+    expect(response.status).toBe(415);
+    expect(subscriptionsSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cross-origin write with 403", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { ...SITE_HEADERS, origin: "https://other.example.test" },
+        body: JSON.stringify({
+          email: "reader@example.test",
+          consent: true,
+          turnstileToken: "t",
+        }),
+      })
+    );
+    expect(response.status).toBe(403);
+    expect(subscriptionsSubscribe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a write with no Origin header with 403", async () => {
+    const response = await POST(
+      new Request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "reader@example.test",
+          consent: true,
+          turnstileToken: "t",
+        }),
+      })
+    );
+    expect(response.status).toBe(403);
+    expect(subscriptionsSubscribe).not.toHaveBeenCalled();
   });
 });

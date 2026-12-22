@@ -373,6 +373,12 @@ pinned to the PR head.
     only.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
+**A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
+or a reviewer finds a fault, the repair includes what would have stopped it: a
+test first, else a guardrail script or a refusal in the tool itself. A written
+rule is the last resort, for what no check can see. Hooks and settings stay with
+the owner: prepare the change and hand it over.
+
 Verify a reviewer's "blocking" claim against the code before acting. Records
 are the author's own attestations; the independent signals are CI and the
 owner.

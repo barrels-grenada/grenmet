@@ -212,7 +212,7 @@ export function AreaPicker({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {mode === "GEOCODE" ? (
             <ModeFade key="geocode-list">
               <div className="flex flex-col gap-1.5">

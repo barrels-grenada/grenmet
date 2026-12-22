@@ -4,6 +4,7 @@ import {
   NEWSLETTER_LIST_KEY,
   parseNewsletterSignup,
 } from "@/lib/newsletter-signup";
+import { readJsonBody, rejectCrossOrigin } from "@/lib/read-json-body";
 import { redactRequest } from "@/lib/redact-request";
 import { visitorClient } from "@/lib/visitor-client";
 
@@ -14,7 +15,15 @@ import { visitorClient } from "@/lib/visitor-client";
  * reveals whether an address already exists.
  */
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
+  const refused = rejectCrossOrigin(request);
+  if (refused) {
+    return refused;
+  }
+  const read = await readJsonBody(request);
+  if (!read.ok) {
+    return read.response;
+  }
+  const body = read.body;
   const parsed = parseNewsletterSignup(body);
   if (!parsed.success) {
     return NextResponse.json(

@@ -162,17 +162,6 @@ def _assert_pixel(
     )
 
 
-def test_render_social_image_returns_png() -> None:
-    png = render_social_image(
-        identifier="GRD-2026-001",
-        headline="Flash Flood Warning for St. George's and surrounding parishes",
-        severity="Severe",
-        area_desc="St. George's",
-    )
-    assert png[:8] == _PNG_MAGIC
-    assert len(png) > 500
-
-
 # --- the shaded area is where, and as large as, the warning ---
 
 
@@ -774,24 +763,301 @@ def test_times_are_those_of_the_most_severe_part(
     assert "27 Dec" not in words
 
 
+def _part(
+    severity: str = "Severe",
+    *areas: str,
+    headline: str = "EXERCISE: invented flood warning",
+    expires: datetime | None = None,
+    all_clear: bool = False,
+) -> picture.Part:
+    return picture.Part(
+        severity=severity,
+        headline=headline,
+        areas=areas or ("St. George",),
+        expires=expires,
+        all_clear=all_clear,
+    )
+
+
+def _card(
+    monkeypatch: pytest.MonkeyPatch,
+    *parts: picture.Part,
+    message_type: str = "Alert",
+    standing: picture.Standing = "current",
+    identifier: str = "EXERCISE-GRD-2026-001",
+) -> tuple[str, tuple[int, int, int]]:
+    """All the words on a social card, in order, and its background colour."""
+    words: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: object
+    ) -> None:
+        real(self, xy, text, **kwargs)
+        _, _, right, bottom = self.textbbox(xy, text, font=kwargs["font"])
+        assert right <= 1200 - 40, text
+        assert bottom <= 630, text
+        words.append(text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ImageDraw.ImageDraw, "text", record)
+        png = render_social_image(
+            identifier=identifier,
+            message_type=message_type,
+            parts=parts or (_part(),),
+            standing=standing,
+        )
+    assert png[:8] == _PNG_MAGIC
+    img = Image.open(io.BytesIO(png))
+    assert img.size == (1200, 630)
+    return " ".join(words), img.convert("RGB").getpixel((5, 5))
+
+
+@pytest.mark.parametrize(
+    ("message_type", "standing", "title"),
+    [
+        ("Cancel", "current", "CANCELLED"),
+        ("Alert", "cancelled", "CANCELLED"),
+        ("Alert", "replaced", "REPLACED. See the latest warning."),
+        ("Update", "replaced", "REPLACED. See the latest warning."),
+    ],
+)
+def test_card_of_a_withdrawn_warning_is_grey_and_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+    message_type: str,
+    standing: picture.Standing,
+    title: str,
+) -> None:
+    words, color = _card(
+        monkeypatch,
+        _part("Extreme", expires=datetime(2026, 12, 22, tzinfo=UTC)),
+        message_type=message_type,
+        standing=standing,
+    )
+    assert words.startswith(f"{title} ")
+    assert "ALERT" not in words
+    assert "Until" not in words
+    assert color == picture.GREY
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+def test_card_shows_no_area_under_a_higher_level_than_its_own(
+    monkeypatch: pytest.MonkeyPatch, swapped: bool
+) -> None:
+    parts = [
+        _part("Minor", "Carriacou", headline="Minor surf", expires=None),
+        _part(
+            "Extreme",
+            "St. George",
+            headline="Extreme flood",
+            expires=datetime(2026, 12, 22, 1, 0, tzinfo=UTC),
+        ),
+    ]
+    words, color = _card(monkeypatch, *(parts[::-1] if swapped else parts))
+    assert words.startswith(
+        "EXTREME ALERT Extreme flood Until 21 Dec 2026, 9:00 pm (Grenada time) "
+        "St. George Also: MINOR in Carriacou "
+    )
+    assert "Minor surf" not in words
+    assert color == picture.SEVERITY_COLORS["Extreme"]
+
+
+def test_card_cuts_lower_areas_and_never_the_most_severe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    low = [f"Invented district number {n}" for n in range(200)]
+    words, _ = _card(
+        monkeypatch, _part("Minor", *low), _part("Extreme", "The north coast")
+    )
+    assert "The north coast" in words
+    assert "Other areas are at a lower level. See the full warning." in words
+    assert "Invented district" not in words
+
+
+def test_card_of_an_update_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    words, color = _card(monkeypatch, message_type="Update")
+    assert words.startswith("UPDATED: SEVERE ALERT ")
+    assert color == picture.SEVERITY_COLORS["Severe"]
+
+
+def test_card_of_all_clear(monkeypatch: pytest.MonkeyPatch) -> None:
+    clear = _part("Extreme", "Carriacou", all_clear=True)
+    words, color = _card(monkeypatch, clear)
+    assert words.startswith("ALL CLEAR ")
+    assert color == picture.GREY
+    words, color = _card(monkeypatch, clear, _part("Minor", "St. George"))
+    assert words.startswith("MINOR ALERT ")
+    assert "Also: ALL CLEAR in Carriacou" in words
+    assert color == picture.SEVERITY_COLORS["Minor"]
+
+
+def test_card_names_every_area(monkeypatch: pytest.MonkeyPatch) -> None:
+    areas = ("St. George", "St. David", "Carriacou and Petite Martinique")
+    words, _ = _card(monkeypatch, _part("Severe", *areas))
+    assert "St. George; St. David; Carriacou and Petite Martinique" in words
+    assert "full warning" not in words
+
+
+@pytest.mark.parametrize(
+    "areas",
+    [
+        tuple(f"Invented district number {n}" for n in range(60)),
+        tuple(f"Area {n}" for n in range(500)),
+        ("An invented area with a very long description " * 40,),
+    ],
+)
+def test_card_says_where_to_find_areas_that_do_not_fit(
+    monkeypatch: pytest.MonkeyPatch, areas: tuple[str, ...]
+) -> None:
+    words, _ = _card(monkeypatch, _part("Severe", *areas))
+    assert "see the full warning" in words
+    assert "..." not in words
+
+
+def test_card_marks_a_cut_headline(monkeypatch: pytest.MonkeyPatch) -> None:
+    long = "EXERCISE: heavy rain expected " * 100
+    words, _ = _card(monkeypatch, _part(headline=long))
+    assert "(see the full warning)" in words.replace("  ", " ")
+
+
+def test_card_cuts_a_long_identifier(monkeypatch: pytest.MonkeyPatch) -> None:
+    words, _ = _card(monkeypatch, identifier="urn:oid:" + "2.49.0.1.308" * 40)
+    assert words.endswith("…")
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown", "lost"),
+    [
+        ("Waves ≥ 3 m", "Waves at least 3 m", False),
+        ("north\u202eeast\x00 side\n now", "northeast side now", False),
+        ("Z" + "\u0301" * 30, "\u0179\u0301\u0301", False),
+        ("Grand Étang – côte", "Grand Étang – côte", False),
+        ("Flood \U0001f30a here", "Flood here", True),
+    ],
+)
+def test_text_is_cleaned_before_it_is_drawn(raw: str, shown: str, lost: bool) -> None:
+    assert picture.clean(raw) == (shown, lost)
+
+
+def test_card_sends_the_reader_on_when_characters_are_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    words, _ = _card(monkeypatch, _part(headline="Invented \U0001f30a warning"))
+    assert "see the full warning" in words
+    assert "\U0001f30a" not in words
+
+
+@pytest.mark.parametrize("letter", ["É", "é", "ñ", "–", "—", "’", "…"])
+def test_picture_font_has_accented_letters_and_dashes(letter: str) -> None:
+    face = picture.font(40)
+    missing = bytes(face.getmask("\uffff"))
+    assert bytes(face.getmask(letter)) != missing
+
+
+# --- the map follows the same rules as the card ---
+
+
+@pytest.mark.parametrize("standing", ["current", "cancelled", "replaced"])
 @pytest.mark.parametrize("message_type", ["Alert", "Update", "Cancel"])
 @pytest.mark.parametrize(
     "severities", [("Minor", "Extreme"), ("Severe", "Moderate"), ("Unknown",)]
 )
-def test_card_and_map_never_differ_in_severity(
-    message_type: str, severities: tuple[str, ...]
+def test_card_and_map_choose_the_same_words_and_colour(
+    monkeypatch: pytest.MonkeyPatch,
+    standing: picture.Standing,
+    message_type: str,
+    severities: tuple[str, ...],
 ) -> None:
-    blocks = [_block(_area(polygons=[_SEA_BOX]), severity=s) for s in severities]
-    area_map = _open(_draw(*blocks, message_type=message_type))
-    card = Image.open(
-        io.BytesIO(
-            render_social_image(
-                identifier=_IDENTIFIER,
-                headline="EXERCISE",
-                severities=severities,
-                message_type=message_type,
-                area_names=["invented"],
-            )
-        )
+    said = picture.summarise(
+        [_part(s) for s in severities], message_type, standing=standing
     )
-    assert card.convert("RGB").getpixel((5, 5)) == area_map.getpixel((5, 5))
+    words, color = _card(
+        monkeypatch,
+        *(_part(s) for s in severities),
+        message_type=message_type,
+        standing=standing,
+    )
+    assert words.startswith(f"{said.title} ")
+    assert color == said.color
+    blocks = [_block(_area(polygons=[_SEA_BOX]), severity=s) for s in severities]
+    seen: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: object
+    ) -> None:
+        real(self, xy, text, **kwargs)
+        seen.append(text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ImageDraw.ImageDraw, "text", record)
+        png = render_area_map(
+            identifier=_IDENTIFIER,
+            sent=_SENT,
+            message_type=message_type,
+            blocks=blocks,
+            standing=standing,
+        )
+    assert said.title in seen
+    assert _open(png).getpixel((5, 5)) == said.color
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize("polygons", [True, False])
+def test_map_shows_no_area_under_a_higher_level_than_its_own(
+    monkeypatch: pytest.MonkeyPatch, swapped: bool, polygons: bool
+) -> None:
+    west = [_box(-61.66, 12.28, -61.58, 12.42)] if polygons else []
+    east = [_box(-61.56, 12.28, -61.48, 12.42)] if polygons else []
+    blocks = [
+        _block(_area("Carriacou", polygons=west), severity="Minor", event="Surf"),
+        _block(_area("St. George", polygons=east), severity="Extreme", event="Flood"),
+    ]
+    blocks = blocks[::-1] if swapped else blocks
+    drawn = set(_drawn_text(monkeypatch, *blocks))
+    assert {"EXTREME ALERT", "St. George", "Also: MINOR in Carriacou"} <= drawn
+    assert {"Extreme: Flood", "Minor: Surf"} <= drawn
+    if polygons:
+        img, project = _drawn_without_names(monkeypatch, *blocks)
+        _assert_pixel(img, project, -61.62, 12.35, _shade(images._SEA, "Minor"))
+        _assert_pixel(img, project, -61.52, 12.35, _shade(images._SEA, "Extreme"))
+
+
+def test_replaced_map_is_grey() -> None:
+    png = render_area_map(
+        identifier=_IDENTIFIER,
+        sent=_SENT,
+        message_type="Alert",
+        blocks=[_block(_area(polygons=[_SEA_BOX]))],
+        standing="replaced",
+    )
+    img = _open(png)
+    assert img.getpixel((5, 5)) == picture.GREY
+    colours = {colour for _, colour in img.getcolors(1_000_000) or []}
+    assert _shade(images._SEA, "Severe") not in colours
+
+
+def test_all_clear_part_is_grey_and_does_not_set_the_level(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear = InfoBlock(
+        severity="Extreme",
+        event="Flood",
+        expires=_ENDS,
+        areas=(_area("Carriacou", polygons=[_box(-61.66, 12.28, -61.58, 12.42)]),),
+        all_clear=True,
+    )
+    live = _block(
+        _area("St. George", polygons=[_box(-61.56, 12.28, -61.48, 12.42)]),
+        severity="Minor",
+    )
+    drawn = set(_drawn_text(monkeypatch, clear, live))
+    assert {"MINOR ALERT", "Also: ALL CLEAR in Carriacou"} <= drawn
+    assert "ALL CLEAR" in set(_drawn_text(monkeypatch, clear))
+    img, project = _drawn_without_names(monkeypatch, clear, live)
+    alpha = images._FILL_ALPHA
+    grey = tuple(
+        round((c * alpha + b * (255 - alpha)) / 255)
+        for c, b in zip(picture.GREY, images._SEA, strict=True)
+    )
+    _assert_pixel(img, project, -61.62, 12.35, grey)

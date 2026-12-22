@@ -7,6 +7,42 @@ import {
   AlertSignupResult,
 } from "@/components/pages/alert-email-signup";
 
+const siteKey = vi.hoisted(() => ({ value: "" }));
+const widgetResets = vi.hoisted(() => ({ seen: [] as number[] }));
+
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NEXT_PUBLIC_TURNSTILE_SITE_KEY() {
+      return siteKey.value;
+    },
+  },
+}));
+vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
+  Turnstile: ({
+    siteKey: key,
+    resetKey,
+    onToken,
+  }: {
+    siteKey: string;
+    resetKey: number;
+    onToken: (token: string | null) => void;
+  }) => {
+    if (!key) {
+      return null;
+    }
+    widgetResets.seen.push(resetKey);
+    return (
+      <button
+        data-testid="turnstile-widget"
+        onClick={() => onToken("tok-test-1")}
+        type="button"
+      >
+        Complete check
+      </button>
+    );
+  },
+}));
+
 let search = "";
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
@@ -15,6 +51,8 @@ vi.mock("next/navigation", () => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   search = "";
+  siteKey.value = "";
+  widgetResets.seen = [];
 });
 
 describe("AlertEmailSignup", () => {
@@ -69,6 +107,69 @@ describe("AlertEmailSignup", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Too many attempts."
     );
+  });
+});
+
+describe("AlertEmailSignup with Turnstile", () => {
+  it("shows no widget and sends no token when the site key is unset", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<AlertEmailSignup />);
+    expect(screen.queryByTestId("turnstile-widget")).toBeNull();
+    await user.type(screen.getByLabelText("Email address"), "a@example.test");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Email me alerts" }));
+    await screen.findByRole("status");
+    const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
+    expect(init.body).toBe('{"email":"a@example.test"}');
+  });
+
+  it("shows the widget and sends its token when the site key is set", async () => {
+    siteKey.value = "site-key-test-01";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<AlertEmailSignup />);
+    await user.click(screen.getByTestId("turnstile-widget"));
+    await user.type(screen.getByLabelText("Email address"), "a@example.test");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Email me alerts" }));
+    await screen.findByRole("status");
+    const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body)).toEqual({
+      email: "a@example.test",
+      turnstileToken: "tok-test-1",
+    });
+  });
+
+  it("shows a clear message on a 400 and resets the widget for a retry", async () => {
+    siteKey.value = "site-key-test-01";
+    const message =
+      "We could not verify the security check. Please complete it and try again.";
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error: message }), { status: 400 })
+        )
+    );
+    const user = userEvent.setup();
+    render(<AlertEmailSignup />);
+    await user.click(screen.getByTestId("turnstile-widget"));
+    await user.type(screen.getByLabelText("Email address"), "a@example.test");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Email me alerts" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(widgetResets.seen).toContain(1);
+    expect(
+      screen.getByRole("button", { name: "Email me alerts" })
+    ).toBeEnabled();
   });
 });
 

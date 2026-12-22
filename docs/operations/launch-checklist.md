@@ -110,7 +110,7 @@ decision and are not covered by this address.
 Source: [restore drill](restore-drill.md). State (updated 14 Nov 2026): the drill
 **has run against the real production backup and passed**, on 4 Nov 2026 (run
 41789991594) and on 9 Nov 2026 (run 42679143332, which closed
-[#926](https://github.com/barrels-grenada/grenmet/issues/926)). It now also runs monthly.
+[#926](https://github.com/barrels-grenada/grenmet/issues/926)). It now also runs twice a month (the 1st and the 15th).
 This section said on 30 Oct 2026 that it had never run and that its key was
 missing. That is no longer true.
 

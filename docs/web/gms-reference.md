@@ -42,7 +42,7 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
   content in one call (`fetchHomeContent`). The CMS holds no figures: a post's
   a post's main related link (`isMain`) is a card only for a warning or a GMS page: `components/featured-link.tsx` shows a warning (`linked-alert.tsx`, live via `fetchPublicAlert`) or a GMS page (`linked-page.tsx`, from `NAV_SECTIONS`); site addresses are built from the stored id/identifier/path (`lib/related-link-href.ts`), never the pasted host. An issued product is never a card; it stays a plain related link, and the older `linkedProduct` field is ignored. Live media are click-to-load (`components/home/click-to-load-media.tsx`,
   allowlist in `lib/media-embed.ts`; focus moves to the frame on play). The
-  site sends a Report-Only Content-Security-Policy; its `frame-src` allows
+  site enforces its Content-Security-Policy (`ENFORCED_APPS`, from 21 Dec 2026; Report-Only copy kept; reports go to the same-origin `/csp-report` route, `src/app/csp-report/route.ts`, which strips addresses to origin and path template before Sentry, ADR-0037); its `frame-src` allows
   `youtube-nocookie.com`, `facebook.com` and `w.soundcloud.com`.
 - Each home section fetches copy and data separately; either may be unavailable
   without hiding the other. An unavailable feed says so. It never falls back to
@@ -153,7 +153,7 @@ src/app/
   Desk row after the official cards, `SectorDeskCard`, shaped like a desk post:
   GMS byline and update time, a bold line and short text written by
   `weekSummary`, the picture area, one row of six sector icons coloured by level
-  and "See the whole week"; hidden with the `explore-today` switch; with the desk
+  and "See the whole week"; its picture, like an official card's when no desk post has one, is the CMS "Card pictures" one for that kind (`cardPictures`, #1149), else the standard photo in `lib/stock-pictures.ts`; hidden with the `explore-today` switch; with the desk
   hidden it stands alone under that heading without its byline; the full view is
   the `/plan-your-week` page, `SectorWeek`, with each item's "What to do") shows, per
   sector, the GMS alerts and CAP warnings that apply over the next seven days
@@ -289,6 +289,8 @@ src/app/
 `/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/data-requests` (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; hidden honeypot field `website`; consent is required.
 
 `/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. The confirm and unsubscribe links redirect to `/subscribe/status?result=`, which `ROUTE_MOVES` sends to `/alerts/get-alerts` (query kept) where `AlertSignupResult` shows the outcome. CAP stays the source; WhatsApp and SMS are not offered.
+
+Every form route reads its body through `src/lib/read-json-body.ts` (`application/json` only, 415 otherwise; 16 KB cap, 32 KB for the data request, 413 over it) and, for the anonymous writes, refuses a request whose `Origin` is not the site's own (403). A new write route there does the same.
 
 ## Key dependencies (unique to this app)
 

@@ -119,4 +119,20 @@ describe("document download route", () => {
     reply = () => Response.redirect("http://files.example.test/x", 307);
     expect((await call("gaa", DOC_ID)).status).toBe(503);
   });
+
+  it("gives the API call a deadline and answers 503 no-store when it times out", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    try {
+      const response = await call("gaa", DOC_ID);
+      expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ detail: "Download unavailable" });
+      const init = fetchSpy.mock.calls[0]?.[1];
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -3,20 +3,29 @@
 The warning framework asks GMS to record which channels a warning went out on,
 when and who did it, and to leave a review note once the warning closes. Both are
 append-only. Each action has its own permission key; a colleague's sign-off is
-never required. Writes are audited like every other CAP action.
+never required. Writes are audited like every other CAP action. Whoever may read an
+entry also reads the name of the person who recorded it.
 """
 
 import logging
 import uuid
-from datetime import UTC
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
+from src.auth import placeholders
+from src.auth import service as auth_service
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.cap.common import _record_audit
-from src.cap.exceptions import CapAlertNotFoundError, CapStateError
+from src.cap.exceptions import (
+    CapAlertNotFoundError,
+    CapDisseminationTimeError,
+    CapStateError,
+)
 from src.cap.models import (
     CapAlert,
     CapDisseminationEntry,
@@ -30,6 +39,8 @@ from src.cap.schemas import (
     CapPostEventReviewCreate,
     CapPostEventReviewPublic,
 )
+from src.utils.datetime import utc_now
+from src.utils.timezones import GRENADA, utc_to_local
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +54,68 @@ DISSEMINATED_STATES = frozenset(
 )
 # A review note belongs to a warning that has closed.
 CLOSED_STATES = frozenset({CapLifecycleState.EXPIRED, CapLifecycleState.CANCELLED})
+# Room for a phone or computer whose clock runs a little fast.
+CLOCK_SLACK = timedelta(minutes=5)
+FORMER_STAFF = "Former staff member"
+
+
+def _recorder_name(user: User) -> str | None:
+    """The name shown for a recorder: the wxproducts byline rule (#3423).
+
+    Never part of an email: an account made without a name keeps the start of its
+    email address as the first name, so it counts as having no name.
+    """
+    if placeholders.is_placeholder_email(user.email):
+        return FORMER_STAFF
+    if auth_service.name_is_placeholder(user):
+        return None
+    return user.full_name.strip() or None
+
+
+async def _recorder_names(
+    session: AsyncSession, user_ids: Iterable[uuid.UUID | None]
+) -> dict[uuid.UUID | None, str | None]:
+    ids = {user_id for user_id in user_ids if user_id is not None}
+    if not ids:
+        return {}
+    users = await session.scalars(
+        select(User)
+        .options(load_only(User.first_name, User.last_name, User.email))
+        .where(User.id.in_(ids))
+    )
+    return {user.id: _recorder_name(user) for user in users}
+
+
+def _entry_public(
+    entry: CapDisseminationEntry, name: str | None
+) -> CapDisseminationEntryPublic:
+    public = CapDisseminationEntryPublic.model_validate(entry, from_attributes=True)
+    return public.model_copy(update={"recorded_by_name": name})
+
+
+def _review_public(
+    review: CapPostEventReview, name: str | None
+) -> CapPostEventReviewPublic:
+    public = CapPostEventReviewPublic.model_validate(review, from_attributes=True)
+    return public.model_copy(update={"recorded_by_name": name})
+
+
+def _check_time(*, when: datetime, published_at: datetime | None) -> None:
+    """Refuse a time that cannot be right; an entry cannot be corrected later.
+
+    Both times are naive UTC. The desk's time field has no seconds, so the whole
+    minute of publication counts. Rows from before ``published_at`` was stored have
+    nothing to compare with.
+    """
+    if when > utc_now() + CLOCK_SLACK:
+        raise CapDisseminationTimeError("in the future")
+    if published_at is None:
+        return
+    if when < published_at.replace(second=0, microsecond=0):
+        local = utc_to_local(published_at, GRENADA).strftime("%d %b %Y, %H:%M")
+        raise CapDisseminationTimeError(
+            f"before this warning was published ({local} Grenada time)"
+        )
 
 
 async def _alert_or_404(
@@ -87,16 +160,17 @@ async def get_log(
         .scalars()
         .all()
     )
+    names = await _recorder_names(
+        session,
+        [
+            *(entry.recorded_by_user_id for entry in entries),
+            *(review.recorded_by_user_id for review in reviews),
+        ],
+    )
     return CapDisseminationLogPublic(
         alert_id=alert_id,
-        entries=[
-            CapDisseminationEntryPublic.model_validate(e, from_attributes=True)
-            for e in entries
-        ],
-        reviews=[
-            CapPostEventReviewPublic.model_validate(r, from_attributes=True)
-            for r in reviews
-        ],
+        entries=[_entry_public(e, names.get(e.recorded_by_user_id)) for e in entries],
+        reviews=[_review_public(r, names.get(r.recorded_by_user_id)) for r in reviews],
     )
 
 
@@ -113,10 +187,12 @@ async def record_dissemination(
     alert = await _alert_or_404(session=session, alert_id=alert_id, for_update=True)
     if alert.lifecycle_state not in DISSEMINATED_STATES:
         raise CapStateError("Only a published warning can have a dissemination log.")
+    when = payload.disseminated_at.astimezone(UTC).replace(tzinfo=None)
+    _check_time(when=when, published_at=alert.published_at)
     entry = CapDisseminationEntry(
         alert_id=alert.id,
         channel=payload.channel,
-        disseminated_at=payload.disseminated_at.astimezone(UTC).replace(tzinfo=None),
+        disseminated_at=when,
         recipient=payload.recipient,
         note=payload.note,
         recorded_by_user_id=current_user.id,
@@ -142,7 +218,7 @@ async def record_dissemination(
         "CAP dissemination recorded",
         extra={"actor_id": str(current_user.id), "subject_id": str(alert.id)},
     )
-    return CapDisseminationEntryPublic.model_validate(entry, from_attributes=True)
+    return _entry_public(entry, _recorder_name(current_user))
 
 
 async def record_post_event_review(
@@ -179,4 +255,4 @@ async def record_post_event_review(
         "CAP post-event review recorded",
         extra={"actor_id": str(current_user.id), "subject_id": str(alert.id)},
     )
-    return CapPostEventReviewPublic.model_validate(review, from_attributes=True)
+    return _review_public(review, _recorder_name(current_user))

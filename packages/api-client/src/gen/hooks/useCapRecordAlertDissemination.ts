@@ -16,6 +16,8 @@ import type { CapDisseminationCreate } from "../models/CapDisseminationCreate.js
 import type { CapDisseminationEntryPublic } from "../models/CapDisseminationEntryPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
+type CapRecordAlertDisseminationStatus422 = ApiError | ValidationErrorResponse;
+
 type CapRecordAlertDisseminationOptions = {
   body: CapDisseminationCreate;
   path: {
@@ -40,7 +42,11 @@ export function capRecordAlertDisseminationMutationOptions<TContext = unknown>(
   return mutationOptions<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | CapRecordAlertDisseminationStatus422
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -59,7 +65,7 @@ export function capRecordAlertDisseminationMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cap/alerts/{alert_id}/dissemination`
- * @description Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.
+ * @description Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. The time may be at most five minutes ahead and not before the minute the warning was published. Requires `cap.dissemination.record`. Audited.
  * @summary Record a channel a warning was disseminated on
  */
 export function useCapRecordAlertDissemination<TContext>(
@@ -67,7 +73,11 @@ export function useCapRecordAlertDissemination<TContext>(
     mutation?: UseMutationOptions<
       CapDisseminationEntryPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | CapRecordAlertDisseminationStatus422
       >,
       CapRecordAlertDisseminationOptions,
       TContext
@@ -96,7 +106,11 @@ export function useCapRecordAlertDissemination<TContext>(
   ) as UseMutationOptions<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | CapRecordAlertDisseminationStatus422
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -105,7 +119,11 @@ export function useCapRecordAlertDissemination<TContext>(
   return useMutation<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | CapRecordAlertDisseminationStatus422
     >,
     CapRecordAlertDisseminationOptions,
     TContext
@@ -119,7 +137,11 @@ export function useCapRecordAlertDissemination<TContext>(
   ) as UseMutationResult<
     CapDisseminationEntryPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | CapRecordAlertDisseminationStatus422
     >,
     CapRecordAlertDisseminationOptions,
     TContext

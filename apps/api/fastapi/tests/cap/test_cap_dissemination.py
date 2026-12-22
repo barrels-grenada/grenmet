@@ -1,19 +1,27 @@
 """Per-warning dissemination log and post-event review (#4104)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service as auth_service
+from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
 from src.cap import dissemination
 from src.cap import service as cap_service
 from src.cap.exceptions import CapStateError
-from src.cap.models import CapAlert, CapAuditEvent, CapLifecycleState
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapDisseminationEntry,
+    CapLifecycleState,
+    CapPostEventReview,
+)
 from src.cap.register import DOMAIN
 from src.cap.schemas import (
     CapAlertCreate,
@@ -35,6 +43,8 @@ def _no_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cap_service, "invalidate", _skip)
 
 
+# Published at 10:00:45 in Grenada, so every entry below is a time after that.
+PUBLISHED_AT = datetime(2026, 12, 20, 14, 0, 45, tzinfo=UTC).replace(tzinfo=None)
 WHEN = datetime(2026, 12, 20, 14, 30, tzinfo=UTC)
 
 
@@ -60,6 +70,10 @@ async def _published(db: AsyncSession) -> CapAlert:
     )
     alert = await db.get(CapAlert, draft.id)
     assert alert is not None
+    await db.refresh(alert)
+    assert alert.published_at is not None
+    alert.published_at = PUBLISHED_AT
+    await db.commit()
     await db.refresh(alert)
     return alert
 
@@ -211,3 +225,215 @@ async def test_routes_round_trip(
         json={"body": "Too early"},
     )
     assert early.status_code == 409
+
+
+async def _count(db: AsyncSession, model: Any, alert: CapAlert) -> int:
+    rows = await db.scalar(
+        select(func.count()).select_from(model).where(model.alert_id == alert.id)
+    )
+    return rows or 0
+
+
+async def test_a_time_more_than_five_minutes_ahead_is_refused(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An entry cannot be corrected, so a mistyped date is stopped. Five minutes is
+    room for a phone whose clock runs a little fast."""
+    alert = await _published(db_async)
+    user = await _user_with(db_async, "cap.dissemination.record")
+    now = datetime(2026, 12, 20, 15, 0, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(dissemination, "utc_now", lambda: now)
+    limit = now.replace(tzinfo=UTC) + timedelta(minutes=5)
+    for late in (limit + timedelta(seconds=1), limit + timedelta(days=365)):
+        with pytest.raises(AppException) as refused:
+            await dissemination.record_dissemination(
+                session=db_async,
+                current_user=user,
+                alert_id=alert.id,
+                payload=_entry(disseminated_at=late),
+            )
+        assert refused.value.status_code == 422
+        assert refused.value.message == (
+            "That time is in the future. Check the date and time."
+        )
+    assert await _count(db_async, CapDisseminationEntry, alert) == 0
+    await dissemination.record_dissemination(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=_entry(disseminated_at=limit),
+    )
+    assert await _count(db_async, CapDisseminationEntry, alert) == 1
+
+
+async def test_a_time_before_the_warning_was_published_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    """The desk's time field has no seconds, so the minute of publication counts."""
+    alert = await _published(db_async)
+    user = await _user_with(db_async, "cap.dissemination.record")
+    minute = PUBLISHED_AT.replace(second=0, tzinfo=UTC)
+    with pytest.raises(AppException) as refused:
+        await dissemination.record_dissemination(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=_entry(disseminated_at=minute - timedelta(seconds=1)),
+        )
+    assert refused.value.status_code == 422
+    assert refused.value.message == (
+        "That time is before this warning was published "
+        "(20 Dec 2026, 10:00 Grenada time). Check the date and time."
+    )
+    assert await _count(db_async, CapDisseminationEntry, alert) == 0
+    await dissemination.record_dissemination(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=_entry(disseminated_at=minute),
+    )
+    assert await _count(db_async, CapDisseminationEntry, alert) == 1
+
+
+async def test_a_warning_with_no_stored_publish_time_still_takes_entries(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    alert.published_at = None
+    await db_async.commit()
+    user = await _user_with(db_async, "cap.dissemination.record")
+    saved = await dissemination.record_dissemination(
+        session=db_async, current_user=user, alert_id=alert.id, payload=_entry()
+    )
+    assert saved.disseminated_at == WHEN.replace(tzinfo=None)
+
+
+async def test_a_blank_review_note_is_refused(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    alert = await _published(db_async)
+    alert.lifecycle_state = CapLifecycleState.EXPIRED
+    await db_async.commit()
+    for body in ("", "   ", "\n\t "):
+        refused = await async_client.post(
+            f"/api/v1/cap/alerts/{alert.id}/post-event-reviews",
+            headers=superuser_token_headers_async,
+            json={"body": body},
+        )
+        assert refused.status_code == 422, refused.text
+        assert [(e["loc"], e["msg"]) for e in refused.json()["errors"]] == [
+            (["body", "body"], "Write the note first.")
+        ]
+    assert await _count(db_async, CapPostEventReview, alert) == 0
+
+
+async def test_entries_saved_before_these_rules_stay_readable(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    reader = await _user_with(db_async, "cap.alert.read")
+    for when in (PUBLISHED_AT - timedelta(days=1), PUBLISHED_AT + timedelta(days=999)):
+        db_async.add(
+            CapDisseminationEntry(
+                alert_id=alert.id, channel="phone", disseminated_at=when
+            )
+        )
+    db_async.add(CapPostEventReview(alert_id=alert.id, body="   "))
+    await db_async.commit()
+    log = await dissemination.get_log(
+        session=db_async, current_user=reader, alert_id=alert.id
+    )
+    assert len(log.entries) == 2
+    assert [r.body for r in log.reviews] == ["   "]
+    # No recorder is stored on these rows, so there is no name to show.
+    assert {e.recorded_by_name for e in log.entries} == {None}
+    assert log.reviews[0].recorded_by_name is None
+
+
+async def test_the_log_and_notes_name_the_recorder_and_nothing_else_about_them(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    alert = await _published(db_async)
+    alert.lifecycle_state = CapLifecycleState.EXPIRED
+    await db_async.commit()
+    recorder = await _user_with(
+        db_async, "cap.dissemination.record", "cap.postevent.record"
+    )
+    recorder.first_name, recorder.last_name = "Asha", "Example"
+    await db_async.commit()
+    entry = await dissemination.record_dissemination(
+        session=db_async, current_user=recorder, alert_id=alert.id, payload=_entry()
+    )
+    review = await dissemination.record_post_event_review(
+        session=db_async,
+        current_user=recorder,
+        alert_id=alert.id,
+        payload=CapPostEventReviewCreate(body="Went well"),
+    )
+    assert entry.recorded_by_name == review.recorded_by_name == "Asha Example"
+    listed = await async_client.get(
+        f"/api/v1/cap/alerts/{alert.id}/dissemination",
+        headers=superuser_token_headers_async,
+    )
+    log = listed.json()
+    assert log["entries"][0]["recorded_by_name"] == "Asha Example"
+    assert log["reviews"][0]["recorded_by_name"] == "Asha Example"
+    assert recorder.email not in listed.text
+    assert recorder.username not in listed.text
+
+
+async def test_the_name_needs_the_same_key_as_the_entry(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    recorder = await _user_with(db_async, "cap.dissemination.record")
+    await dissemination.record_dissemination(
+        session=db_async, current_user=recorder, alert_id=alert.id, payload=_entry()
+    )
+    with pytest.raises(AppException) as refused:
+        await dissemination.get_log(
+            session=db_async, current_user=recorder, alert_id=alert.id
+        )
+    assert refused.value.status_code == 403
+
+
+async def test_an_account_without_a_name_never_shows_part_of_its_email(
+    db_async: AsyncSession,
+) -> None:
+    """A sign-up with no name stores the part of the email before the @ as the name."""
+    alert = await _published(db_async)
+    recorder = await _user_with(db_async, "cap.dissemination.record", "cap.alert.read")
+    recorder.first_name, recorder.last_name = recorder.email.split("@", 1)[0], ""
+    await db_async.commit()
+    assert auth_service.name_is_placeholder(recorder)
+    saved = await dissemination.record_dissemination(
+        session=db_async, current_user=recorder, alert_id=alert.id, payload=_entry()
+    )
+    assert saved.recorded_by_name is None
+    log = await dissemination.get_log(
+        session=db_async, current_user=recorder, alert_id=alert.id
+    )
+    assert log.entries[0].recorded_by_name is None
+
+
+async def test_a_deleted_account_reads_as_former_staff(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    recorder = await _user_with(db_async, "cap.dissemination.record")
+    await dissemination.record_dissemination(
+        session=db_async, current_user=recorder, alert_id=alert.id, payload=_entry()
+    )
+    stored = await db_async.get(User, recorder.id)
+    assert stored is not None
+    auth_service._anonymise_fields(stored, uuid.uuid4().hex, PUBLISHED_AT)
+    await db_async.commit()
+    reader = await _user_with(db_async, "cap.alert.read")
+    log = await dissemination.get_log(
+        session=db_async, current_user=reader, alert_id=alert.id
+    )
+    assert log.entries[0].recorded_by_name == "Former staff member"

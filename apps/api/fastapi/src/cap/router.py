@@ -72,7 +72,7 @@ from src.cap.schemas import (
 from src.config import settings
 from src.dependencies import CurrentUser, SessionDep
 from src.hazard_library.ibf_router import router as ibf_router
-from src.models import ApiError
+from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
@@ -87,6 +87,9 @@ public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
 # 2026-11-15, docs/operations/cloudflare-storm-cache.md). Browsers revalidate
 # every time. Errors raise before this header is sent, so they are never stored.
 PUBLIC_FEED_CACHE = "public, max-age=0, s-maxage=60, stale-if-error=86400"
+#: A refused log time answers ``{"detail": "<string>"}`` (ApiError), beside the
+#: request validation 422.
+DisseminationRefusedBody = ApiError | ValidationErrorResponse
 
 
 @router.get(
@@ -485,7 +488,8 @@ async def retry_alert_delivery(
     summary="Read a warning's dissemination log and review notes",
     description=(
         "The channels, times and people recorded for one warning, and the "
-        "post-event review notes. Requires `cap.alert.read`."
+        "post-event review notes, each with the name of the person who recorded it. "
+        "Requires `cap.alert.read`."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -505,12 +509,19 @@ async def get_alert_dissemination(
     description=(
         "Appends one line to the warning's dissemination log: channel, time and "
         "recipient. The recorder is the signed-in user. Needs a published, "
-        "expired or cancelled warning. Requires `cap.dissemination.record`. Audited."
+        "expired or cancelled warning. The time may be at most five minutes ahead "
+        "and not before the minute the warning was published. "
+        "Requires `cap.dissemination.record`. Audited."
     ),
     responses={
         **AUTHENTICATED,
         **NOT_FOUND,
         409: {"model": ApiError, "description": "Warning was never published"},
+        422: {
+            "model": DisseminationRefusedBody,
+            "description": "The time is in the future or before the warning was "
+            "published (`detail` says which), or the request is malformed",
+        },
     },
 )
 async def record_alert_dissemination(
@@ -534,7 +545,8 @@ async def record_alert_dissemination(
     status_code=status.HTTP_201_CREATED,
     summary="Add a post-event review note to a closed warning",
     description=(
-        "Adds a review note once the warning has expired or been cancelled. "
+        "Adds a review note once the warning has expired or been cancelled. A blank "
+        "note is refused. "
         "Nobody else has to sign it off. Requires `cap.postevent.record`. Audited."
     ),
     responses={

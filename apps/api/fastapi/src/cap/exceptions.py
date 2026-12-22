@@ -23,6 +23,13 @@ class CapStateError(AppException):
         super().__init__(message, 409)
 
 
+class CapDisseminationTimeError(AppException):
+    """A dissemination log time that cannot be right (422). The desk shows this text."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"That time is {reason}. Check the date and time.", 422)
+
+
 class SelfApprovalRefusedError(AppException):
     """The CAP approval policy does not let an author approve their own warning (403)."""
 

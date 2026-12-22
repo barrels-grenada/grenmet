@@ -51699,7 +51699,7 @@
           "cap"
         ],
         "summary": "Read a warning's dissemination log and review notes",
-        "description": "The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes, each with the name of the person who recorded it. Requires `cap.alert.read`.",
         "operationId": "capGetAlertDissemination",
         "security": [
           {
@@ -51776,7 +51776,7 @@
           "cap"
         ],
         "summary": "Record a channel a warning was disseminated on",
-        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.",
+        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. The time may be at most five minutes ahead and not before the minute the warning was published. Requires `cap.dissemination.record`. Audited.",
         "operationId": "capRecordAlertDissemination",
         "security": [
           {
@@ -51817,14 +51817,22 @@
             }
           },
           "422": {
+            "description": "The time is in the future or before the warning was published (`detail` says which), or the request is malformed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Caprecordalertdissemination"
                 }
               }
-            },
-            "description": "Unprocessable Content"
+            }
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -51875,7 +51883,7 @@
           "cap"
         ],
         "summary": "Add a post-event review note to a closed warning",
-        "description": "Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
+        "description": "Adds a review note once the warning has expired or been cancelled. A blank note is refused. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
         "operationId": "capRecordAlertPostEventReview",
         "security": [
           {
@@ -124590,6 +124598,18 @@
             ],
             "title": "Recorded By User Id"
           },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who recorded it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -125550,7 +125570,8 @@
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
-            "title": "Body"
+            "title": "Body",
+            "description": "A blank note is refused."
           }
         },
         "type": "object",
@@ -125581,6 +125602,18 @@
               }
             ],
             "title": "Recorded By User Id"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Name of the person who wrote it, never an email address or username. \"Former staff member\" for a deleted account; null when no name is known."
           },
           "created_at": {
             "type": "string",

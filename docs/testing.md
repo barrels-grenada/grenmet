@@ -215,13 +215,18 @@ Where each floor is enforced:
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
   TypeScript Tests job, which excludes these apps: `web-coverage` is their only
   vitest run (#3267), except gaa-admin, which also runs in the sharded
-  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. A pull
-  request into dev measures only the apps its diff affects, and all of them when
-  a path has no single web image or is read by the web tests (shared packages,
-  root files, API sources and contract). Any other run of the web tests (dev
-  pushes, promotion PRs) measures all of them; a run that reuses the merge
-  queue's verified checks, or selects no web tests, measures none
-  (`narrowCoverage`). A skipped matrix leaves the gate green only when selection succeeded.
+  `gaa-admin Tests` jobs. It is part of the `build` aggregate gate. Which apps a
+  run measures is decided in `scripts/ci/select-images.mjs` (`narrowCoverage`
+  and the entry point's reuse of earlier results). A pull request into dev
+  measures the apps whose image its diff selects, and every app when a path is
+  one the web tests read (API sources, the contract, the generated client,
+  `docs/ports.md`) or is code that no web image owns. Every other run of the web
+  tests measures every app: the merge queue, a dev push the queue did not test,
+  and a promotion PR that cannot reuse dev's results. A run that selects no web
+  tests (a documentation-only diff, for example) measures none, and neither does
+  a run that reuses earlier results: a dev push the merge queue already tested,
+  or a promotion PR whose tree passed on dev. A skipped matrix leaves the gate
+  green only when selection succeeded.
 - **gaa-admin's coverage run** is the slowest: 281 test files, 7 min 33 s of tests
   in a CI job of 8 min 32 s on 22 Dec 2026, against the job's 20-minute timeout.
   If it outgrows the job timeout, shard it with

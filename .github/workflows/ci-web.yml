@@ -418,11 +418,14 @@ jobs:
   # The only job that runs those apps' tests (`tests` excludes them), so each app
   # has one vitest run, with coverage; gaa-admin alone also runs sharded in
   # `gaa-admin-tests`, for faster feedback. One matrix entry per app; fails when a
-  # measured line or branch rate falls below its committed floor. A pull request
-  # into dev measures the apps its diff affects, and all of them when a path has no
-  # single web image or is read by the web tests. Any other run of the web tests (dev
-  # pushes, promotion PRs) measures all of them. A run that reuses the merge queue's
-  # verified checks, or selects no web tests, measures none (narrowCoverage).
+  # measured line or branch rate falls below its committed floor. Which apps a run
+  # measures (select-images.mjs): a pull request into dev measures the apps whose
+  # image its diff selects, and every app when a path is one the web tests read or
+  # is code that no web image owns. Every other run of the web tests measures every
+  # app: the merge queue, a dev push the queue did not test, a promotion PR that
+  # cannot reuse dev's results. A run that selects no web tests measures none, and
+  # neither does one that reuses earlier results: a dev push the merge queue already
+  # tested, a promotion PR whose tree passed on dev.
   web-coverage:
     name: Coverage floors (${{ matrix.app }})
     needs: [image-selection]

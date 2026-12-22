@@ -103,7 +103,7 @@ function route(
   // A failed hand-off (sign_in=expired) stays on the page, which shows "Sign-in
   // did not finish" instead of redirecting again (that would loop).
   // A client fetch (Next prefetch or soft navigation) of an address that ends
-  // at the auth host gets a plain 200, so Next loads it as a full page and
+  // at the auth host gets a 204, so Next loads it as a full page and
   // connect-src never sees the cross-origin redirect (#2611, #2348).
   if (
     isClientFetch(request) &&

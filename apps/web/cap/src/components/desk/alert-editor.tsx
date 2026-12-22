@@ -710,12 +710,12 @@ export function AlertEditor(props: AlertEditorProps) {
                 fields.event.trim() &&
                 fields.description.trim()
             )}
-            isActualStatus={fields.status === "Actual"}
             riskAssessed={
               fields.severity !== "Unknown" ||
               fields.urgency !== "Unknown" ||
               fields.certainty !== "Unknown"
             }
+            status={fields.status}
           />
         </div>
       </div>

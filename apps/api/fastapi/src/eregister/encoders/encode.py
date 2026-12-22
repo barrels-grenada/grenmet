@@ -332,12 +332,15 @@ def _special_phenomena(workbook: SynopWorkbook) -> list[str]:
 
 
 def _pressure_change_group(value: str) -> str | None:
-    """58P24P24P24 (rise or zero) or 59P24P24P24 (fall) from the keyed j1 + P24."""
+    """58P24P24P24 (rise or zero) or 59P24P24P24 (fall) from the keyed j1 + P24.
+
+    No change is always 58000, also when it was keyed as a fall of zero.
+    """
     if len(value) != FOUR_DIGIT_GROUP or not value.isdigit():
         return None
-    if value[0] in PRESSURE_24H_FALL_SIGNS:
+    if value[0] in PRESSURE_24H_FALL_SIGNS and value[1:] != "000":
         return f"59{value[1:]}"
-    if value[0] in PRESSURE_24H_RISE_SIGNS:
+    if value[0] in (*PRESSURE_24H_RISE_SIGNS, *PRESSURE_24H_FALL_SIGNS):
         return f"58{value[1:]}"
     return None
 

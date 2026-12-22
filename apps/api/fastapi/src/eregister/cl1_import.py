@@ -56,7 +56,7 @@ MIN_COLUMNS = 37
 # Main-hour advice about groups the sheet has no column for, and what each is.
 SHEET_GAPS = {
     "missing_station_pressure": "station pressure",
-    "missing_pressure_change": "pressure tendency",
+    "missing_pressure_change_24h": "24-hour pressure change",
     "missing_txtn": "maximum and minimum temperatures",
     "missing_rainfall": "rainfall",
     "rainfall_omitted_at_main_hour": "rainfall",

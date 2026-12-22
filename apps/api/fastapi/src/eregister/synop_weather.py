@@ -20,20 +20,18 @@ from .synop_checker import (
     PRECIPITATION_PAST_WEATHER,
     PRECIPITATION_PERIOD_HOURS,
     PRECIPITATION_WW,
-    PRESSURE_CHANGE_HOURS,
     RECENT_PRECIPITATION_WW,
     STEADY_TENDENCY,
     THREE_HOURLY_REPORTS,
     THUNDERSTORM_WW,
     _Checker,
     _to_int,
-    _utc,
     _visibility_metres,
 )
 
 
 def _check_pressure_and_weather(
-    c: _Checker, hour: int | None
+    c: _Checker,
 ) -> tuple[float | None, float | None]:
     # Station pressure may be well below sea level pressure at elevated sites.
     station = c.pressure("station_pressure", "Station pressure", 500, 1085.7)
@@ -63,19 +61,6 @@ def _check_pressure_and_weather(
         else:
             amount = int(change)
     _check_tendency(c, tendency, amount)
-    if (
-        hour in PRESSURE_CHANGE_HOURS
-        and not c.present("pressure_tendency")
-        and not c.present("pressure_change")
-    ):
-        c.add(
-            "pressure_tendency",
-            "missing_pressure_change",
-            f"The pressure tendency group 5appp is missing. The {_utc(hour)} report "
-            "is a 3-hourly report (00, 03, 06 ... 21 UTC), which always carries "
-            "the 3-hour pressure change.",
-            "warning",
-        )
     ww = c.integer("present_wx", "Present weather ww", 0, 99, width=2)
     w1 = c.integer("past_wx_1", "Past weather W1", 0, 9, width=1)
     w2 = c.integer("past_wx_2", "Past weather W2", 0, 9, width=1)

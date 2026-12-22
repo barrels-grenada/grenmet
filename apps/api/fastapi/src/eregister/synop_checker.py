@@ -87,12 +87,16 @@ VISIBILITY_5KM_MAX = 88
 VISIBILITY_OVER_70KM_CODE = 89
 # Reporting hours at station 78958 (owner decisions, 2026-10-23). All 24 hours are
 # observed and keyed by hand. Maximum and minimum temperature (1snTxTxTx,
-# 2snTnTnTn) are reported every 6 hours, 24 h rainfall at 12 UTC, the pressure
-# tendency group 5appp every 3 hours (main and intermediate hours) and the
-# rainfall group 6RRRtR at every main hour. Missing groups advise only.
+# 2snTnTnTn) are reported every 6 hours, 24 h rainfall at 12 UTC and the rainfall
+# group 6RRRtR at every main hour. Missing groups advise only.
 MAIN_HOURS = (0, 6, 12, 18)
 TXTN_REPORT_HOURS = MAIN_HOURS
-PRESSURE_CHANGE_HOURS = (0, 3, 6, 9, 12, 15, 18, 21)
+# The stations that report the 24 h pressure change (groups 58 and 59), and when. At
+# 78958 it is every 3 hours (owner decision, 2026-12-22, in place of the one of
+# 2026-10-23 for 5appp): the station does not report the 3-hour tendency group 5appp,
+# so that group is checked when keyed and never asked for. A rule for each station,
+# not for all of them: another station gets no note until it is named here.
+PRESSURE_CHANGE_24H_HOURS = {"78958": (0, 3, 6, 9, 12, 15, 18, 21)}
 RAINFALL_REPORT_HOURS = MAIN_HOURS
 RAINFALL_24H_REPORT_HOURS = (SYNOP_NOON_HOUR,)
 # The station does not report the daily sunshine group 55SSS (decoded if keyed).

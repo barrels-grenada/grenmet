@@ -54,6 +54,7 @@ from .synop_checker import (
     PRESSURE_24H_LEGACY_SIGNS,
     PRESSURE_24H_PLAUSIBLE_TENTHS,
     PRESSURE_24H_RISE_SIGN,
+    PRESSURE_CHANGE_24H_HOURS,
     RAIN_24H_TRACE,
     RAINFALL_24H_REPORT_HOURS,
     RAINFALL_REPORT_HOURS,
@@ -616,7 +617,7 @@ def _check_section3(
             "Maximum temperature cannot be below the minimum.",
         )
     _check_temperature_extremes(c, hour, air, tmax, tmin)
-    change_pa = _check_pressure_change_24h(c)
+    change_pa = _check_pressure_change_24h(c, hour)
     _check_sunshine_and_ground(c, air)
     return tmax, tmin, change_pa
 
@@ -695,10 +696,18 @@ def _check_temperature_extremes(
         )
 
 
-def _check_pressure_change_24h(c: _Checker) -> float | None:
+def _check_pressure_change_24h(c: _Checker, hour: int | None) -> float | None:
     """Groups 58P24P24P24 (rise or zero) and 59P24P24P24 (fall), as j1 + P24P24P24."""
     field = "s3_baro_change_24h"
     change = c.raw(field)
+    if change == "" and hour in PRESSURE_CHANGE_24H_HOURS.get(c.raw("station_id"), ()):
+        c.add(
+            field,
+            "missing_pressure_change_24h",
+            f"The 24-hour pressure change (group 58 or 59) is missing. The {_utc(hour)} "
+            "report carries it, like every third hour (00, 03, 06 ... 21 UTC).",
+            "warning",
+        )
     if not c.present(field):
         return None
     if not (change.isascii() and change.isdecimal()) or len(change) != FOUR_DIGIT_GROUP:
@@ -1073,7 +1082,7 @@ def validate_synop_expected(
     total = _check_clouds(c)
     _check_fog_visibility(c, visibility_code)
     _check_layers(c, total)
-    station, sea_level = _check_pressure_and_weather(c, hour)
+    station, sea_level = _check_pressure_and_weather(c)
     precipitation, rainfall_24h = _check_precipitation(c, hour)
     _check_weather_links(c, total, hour, precipitation)
     tmax, tmin, change_24h = _check_section3(c, hour, air)

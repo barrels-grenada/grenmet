@@ -95,7 +95,9 @@ function renderView(access: PayrollAccess, view: TablesData) {
 }
 
 const CREATED_BY = /Created by Synthetic Creator, not confirmed/u;
-const BANDS = /Bands: 10%, 28%/u;
+const BANDS = /Bands: 10% on the first EC\$24,000\.00, 28% on the rest\./u;
+const BAND_WITHOUT_WIDTH = /Bands: 10% \(no width set\), 28% on the rest\./u;
+const WIDTH_REFUSAL = "Tax band 1 must have a width greater than zero";
 const CREATED_AND_CONFIRMED =
   /Created by Synthetic Creator, confirmed by Synthetic Confirmer/u;
 const ANOTHER_STAFF = /Another staff member/u;
@@ -133,6 +135,39 @@ describe("TablesView states", () => {
     expect(screen.getByText("PROVISIONAL")).toBeTruthy();
     expect(screen.getByText(CREATED_BY)).toBeTruthy();
     expect(screen.getByText(BANDS)).toBeTruthy();
+  });
+
+  it("says when a band before the last has no width", () => {
+    const bands = (TAX.bands ?? []).map((band) => ({
+      ...band,
+      width_minor: null,
+    }));
+    renderView(
+      ALL,
+      data({
+        tables: {
+          state: "ready",
+          data: { ...EMPTY_TABLES, tax_tables: [{ ...TAX, bands }] },
+        },
+      })
+    );
+    expect(screen.getByText(BAND_WITHOUT_WIDTH)).toBeTruthy();
+  });
+
+  it("shows why the API refused a confirmation", async () => {
+    server.use(
+      http.put(`${API}/statutory-tables/tax/:tableId/state`, () =>
+        HttpResponse.json({ detail: WIDTH_REFUSAL }, { status: 400 })
+      )
+    );
+    const { container } = renderView(ALL, data());
+    fireEvent.click(screen.getByRole("button", { name: "Confirm or reopen" }));
+    fireEvent.change(
+      container.querySelector("input[id^=note-]") as HTMLInputElement,
+      { target: { value: "Synthetic note" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(WIDTH_REFUSAL)).toBeTruthy();
   });
 
   it("offers confirm only with the confirm permission", () => {

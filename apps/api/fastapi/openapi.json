@@ -64449,7 +64449,7 @@
           "eregister"
         ],
         "summary": "MBIA climate indices for one year",
-        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings. Returns 503 when the register is unavailable.",
+        "description": "Anonymous. Core ETCCDI / Climpact indices for station 78958 from non-rejected SYNOPs, for one UTC year, per month and for the year: TXx and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under and from 1 mm; a day without a total ends a run; the year counts the runs ending in it), R20mm, PRCPTOT, SDII, Rx5day (5-day windows ending in the period, so a window may start in the previous month or year), TXge30, TXge35 and TMm. Days are UTC dates. Figures are null when not reported, never zero. The ETCCDI missing-data rule applies to every index: a month with more than 3 missing days of the variable, or a year with more than 15 or any such month, is null and the variable is listed in `incomplete`; `*_days` and `expected_days` give coverage, so the current year reads incomplete, not low. Provisional until every contributing reading is accepted. `climate` is null with no readings for the year; `years` holds the whole-year values of every year with readings, or is null when they cannot be calculated. Returns 503 when the register is unavailable.",
         "operationId": "eregisterPublicClimateIndices",
         "parameters": [
           {
@@ -96147,6 +96147,826 @@
         }
       }
     },
+    "/api/v1/opslog/org/entries/{entry_id}/follow-up": {
+      "put": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Mark an entry as an open item, or close it",
+        "description": "An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing.",
+        "operationId": "opslogSetEntryFollowUp",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLogFollowUpUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogEntryPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/logs/{log_id}/handovers": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "List a log's shift handovers",
+        "description": "Newest first, withdrawn ones included; archived logs too. Counts leave out what you may not see.",
+        "operationId": "opslogListHandovers",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Log Id"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Hand over a shift",
+        "description": "Copies the log's open items, and the items closed inside the period you state (at most 31 days, not in the future), with your note. A log takes one handover for each shift start. Someone else acknowledges it.",
+        "operationId": "opslogCreateHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Log Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLogHandoverCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Read a shift handover",
+        "description": "The items as they stood when it was made. Private items need `opslog.entries.private`.",
+        "operationId": "opslogGetHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/acknowledge": {
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Acknowledge a shift handover",
+        "description": "Records you and the time, once. Not the person who made it, and not a withdrawn one. Nothing about the handover changes afterwards.",
+        "operationId": "opslogAcknowledgeHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/take-back": {
+      "post": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Withdraw my mistaken shift handover",
+        "description": "Only the person who made it, and only until someone acknowledges it. It stays on record, marked as withdrawn.",
+        "operationId": "opslogTakeBackHandover",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogHandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opslog/org/handovers/{handover_id}/pdf": {
+      "get": {
+        "tags": [
+          "opslog"
+        ],
+        "summary": "Download a shift handover as PDF",
+        "description": "The same content as the handover you can read.",
+        "operationId": "opslogGetHandoverPdf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/analytics/org/dashboard": {
       "get": {
         "tags": [
@@ -112541,6 +113361,18 @@
             },
             "type": "array",
             "title": "Permission Keys"
+          },
+          "shown_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown Name",
+            "description": "The name to show beside this person's work, or null when there is none to show. Never show the username or email address instead."
           }
         },
         "type": "object",
@@ -129369,6 +130201,34 @@
         "title": "ClimateIndices",
         "description": "Core ETCCDI / Climpact indices for one period; null when not reported."
       },
+      "ClimateIndicesRecordYear": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/ClimateIndices"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "annual",
+          "provisional"
+        ],
+        "title": "ClimateIndicesRecordYear"
+      },
       "ClimateIndicesResponse": {
         "properties": {
           "climate": {
@@ -129380,6 +130240,21 @@
                 "type": "null"
               }
             ]
+          },
+          "years": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClimateIndicesRecordYear"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years",
+            "description": "Whole-year values for every year with readings, oldest first, with the same missing-data rule as `climate.annual`; null when they could not be calculated."
           }
         },
         "type": "object",
@@ -129408,6 +130283,12 @@
           "provisional": {
             "type": "boolean",
             "title": "Provisional"
+          },
+          "to_date": {
+            "type": "boolean",
+            "title": "To Date",
+            "description": "The year is not over, so `annual` is for the year to date.",
+            "default": false
           }
         },
         "type": "object",
@@ -148076,6 +148957,30 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "follow_up_closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Closed At"
+          },
           "comments": {
             "items": {
               "$ref": "#/components/schemas/OpsLogCommentPublic"
@@ -148247,6 +149152,30 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "follow_up_closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Closed At"
           }
         },
         "type": "object",
@@ -148331,6 +149260,562 @@
         "type": "object",
         "title": "OpsLogEntryUpdate",
         "description": "Only the fields sent change. The earlier values stay in the history."
+      },
+      "OpsLogFollowUpUpdate": {
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open"
+        ],
+        "title": "OpsLogFollowUpUpdate",
+        "description": "``open: true`` carries the entry to every following handover until it is\nclosed with ``open: false``."
+      },
+      "OpsLogHandoverCreate": {
+        "properties": {
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_from",
+          "period_to"
+        ],
+        "title": "OpsLogHandoverCreate",
+        "description": "The shift being handed over, as the person handing over states it."
+      },
+      "OpsLogHandoverItem": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private"
+          },
+          "marked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Marked At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverUpdateLine"
+            },
+            "type": "array",
+            "title": "Updates"
+          },
+          "updates_omitted": {
+            "type": "integer",
+            "title": "Updates Omitted"
+          },
+          "edited_since": {
+            "type": "boolean",
+            "title": "Edited Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "occurred_at",
+          "text",
+          "author_name",
+          "automatic",
+          "category",
+          "location",
+          "private",
+          "marked_at",
+          "closed_at",
+          "closed_by_name",
+          "updates",
+          "updates_omitted",
+          "edited_since"
+        ],
+        "title": "OpsLogHandoverItem"
+      },
+      "OpsLogHandoverList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverSummary"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "skip": {
+            "type": "integer",
+            "title": "Skip"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_period_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Period From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "limit",
+          "skip",
+          "has_more",
+          "next_period_from"
+        ],
+        "title": "OpsLogHandoverList",
+        "description": "Newest first."
+      },
+      "OpsLogHandoverPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "log_id": {
+            "type": "string",
+            "title": "Log Id"
+          },
+          "log_name": {
+            "type": "string",
+            "title": "Log Name"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "created_by_me": {
+            "type": "boolean",
+            "title": "Created By Me"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "acknowledged_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By Name"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "closed_count": {
+            "type": "integer",
+            "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
+          },
+          "open_items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverItem"
+            },
+            "type": "array",
+            "title": "Open Items"
+          },
+          "closed_items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogHandoverItem"
+            },
+            "type": "array",
+            "title": "Closed Items"
+          },
+          "open_omitted": {
+            "type": "integer",
+            "title": "Open Omitted"
+          },
+          "closed_omitted": {
+            "type": "integer",
+            "title": "Closed Omitted"
+          },
+          "open_items_since": {
+            "type": "integer",
+            "title": "Open Items Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "log_id",
+          "log_name",
+          "period_from",
+          "period_to",
+          "note",
+          "created_by_name",
+          "created_by_me",
+          "created_at",
+          "acknowledged_by_name",
+          "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
+          "open_count",
+          "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private",
+          "open_items",
+          "closed_items",
+          "open_omitted",
+          "closed_omitted",
+          "open_items_since"
+        ],
+        "title": "OpsLogHandoverPublic"
+      },
+      "OpsLogHandoverSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "log_id": {
+            "type": "string",
+            "title": "Log Id"
+          },
+          "log_name": {
+            "type": "string",
+            "title": "Log Name"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period From"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period To"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "created_by_me": {
+            "type": "boolean",
+            "title": "Created By Me"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "acknowledged_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By Name"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "previous_period_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period To"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "closed_count": {
+            "type": "integer",
+            "title": "Closed Count"
+          },
+          "private_item_count": {
+            "type": "integer",
+            "title": "Private Item Count"
+          },
+          "acknowledger_missed_private": {
+            "type": "integer",
+            "title": "Acknowledger Missed Private"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "log_id",
+          "log_name",
+          "period_from",
+          "period_to",
+          "note",
+          "created_by_name",
+          "created_by_me",
+          "created_at",
+          "acknowledged_by_name",
+          "acknowledged_at",
+          "withdrawn_at",
+          "previous_period_to",
+          "open_count",
+          "closed_count",
+          "private_item_count",
+          "acknowledger_missed_private"
+        ],
+        "title": "OpsLogHandoverSummary"
+      },
+      "OpsLogHandoverUpdateLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "author_name",
+          "created_at"
+        ],
+        "title": "OpsLogHandoverUpdateLine",
+        "description": "A comment on an item's entry, as it stood when the handover was made."
       },
       "OpsLogList": {
         "properties": {

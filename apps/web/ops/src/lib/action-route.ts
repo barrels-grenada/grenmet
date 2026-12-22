@@ -4,6 +4,12 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
+import {
+  DRAFT_COOKIES_SECURE,
+  DRAFT_MAX_AGE,
+  DRAFT_PATH_COOKIE,
+  draftCookies,
+} from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
@@ -12,6 +18,7 @@ import { getSession } from "@/lib/session";
 
 export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
 
+const AFTER_PATH = /[?#]/u;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const STATUS: Record<ActionResult["kind"], number> = {
@@ -25,7 +32,7 @@ const STATUS: Record<ActionResult["kind"], number> = {
   failed: 502,
 };
 
-function messageOf(result: ActionResult): string {
+export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
   return "Your session ended. Sign in again.";
@@ -48,7 +55,9 @@ export async function handleAction<S extends z.ZodType>(
     input: z.output<S>
   ) => Promise<ActionResult>,
   /** Where a plain form post returns to (already encoded); the Now view by default. */
-  back?: string
+  back?: string,
+  /** Set to what the form is about to keep a refused plain post's fields. */
+  keep?: string
 ) {
   if (!isSameOrigin(request.headers)) {
     return NextResponse.json(
@@ -86,12 +95,60 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
-  return redirectBack(
+  const response = redirectBack(
     request,
     form,
     invalid ? "invalid" : result.kind,
     back ?? `/${encodeURIComponent(org)}`
   );
+  if (keep !== undefined) {
+    keepDraft(response, request, raw, {
+      about: keep,
+      by: session.userId,
+      // `back` is our own path; only the part before the query names the page.
+      path: (back ?? "/").split(AFTER_PATH, 1)[0] ?? "/",
+      reason: result.kind === "ok" ? null : messageOf(result),
+    });
+  }
+  return response;
+}
+
+/** Keeps what was typed when the post was refused; clears it once it went in. */
+function keepDraft(
+  response: NextResponse,
+  request: Request,
+  raw: unknown,
+  draft: { about: string; by: string; path: string; reason: string | null }
+) {
+  const options = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: DRAFT_COOKIES_SECURE || isSecure(request),
+  };
+  const fields = Object.fromEntries(
+    Object.entries((raw ?? {}) as Record<string, unknown>).filter(
+      (field): field is [string, string] => typeof field[1] === "string"
+    )
+  );
+  for (const [name, value] of draftCookies({
+    about: draft.about,
+    by: draft.by,
+    fields,
+    reason: draft.reason ?? "",
+  })) {
+    const kept = draft.reason === null ? "" : value;
+    response.cookies.set(name, kept, {
+      ...options,
+      maxAge: kept ? DRAFT_MAX_AGE : 0,
+      path: draft.path,
+    });
+  }
+  const marker = draft.reason === null ? "" : draft.path;
+  response.cookies.set(DRAFT_PATH_COOKIE, marker, {
+    ...options,
+    maxAge: marker ? DRAFT_MAX_AGE : 0,
+    path: "/",
+  });
 }
 
 function tooLarge(

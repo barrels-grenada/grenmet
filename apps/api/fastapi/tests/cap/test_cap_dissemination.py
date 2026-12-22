@@ -497,6 +497,25 @@ async def test_a_time_at_the_edge_of_the_calendar_is_refused_not_a_crash(
     assert reason in refused.value.message
 
 
+async def test_a_time_with_no_utc_form_is_refused_without_a_publish_time(
+    db_async: AsyncSession,
+) -> None:
+    alert = await _published(db_async)
+    alert.published_at = None
+    await db_async.commit()
+    user = await _user_with(db_async, "cap.dissemination.record")
+    first_year = datetime.fromisoformat("0001-01-01T00:00:00+04:00")
+    with pytest.raises(AppException) as refused:
+        await dissemination.record_dissemination(
+            session=db_async,
+            current_user=user,
+            alert_id=alert.id,
+            payload=_entry(disseminated_at=first_year),
+        )
+    assert refused.value.status_code == 422
+    assert "too far in the past" in refused.value.message
+
+
 async def test_a_deleted_account_reads_as_former_staff(
     db_async: AsyncSession,
 ) -> None:

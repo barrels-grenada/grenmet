@@ -816,8 +816,9 @@ async def test_refresh_needs_read_amounts_and_shows_no_money(
 
 
 @pytest.mark.usefixtures("totp_keys")
+@pytest.mark.parametrize("target_state", ["OWNER_CONFIRMED", "CONFIRMED"])
 async def test_confirming_a_tax_table_checks_its_stored_band_widths(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, target_state: str
 ) -> None:
     await departments(db_async)
     creator = await make_user(db_async, superuser=True)
@@ -855,7 +856,7 @@ async def test_confirming_a_tax_table_checks_its_stored_band_widths(
     )
     url = f"{API}/statutory-tables/tax/{table.id}/state"
     refused = await async_client.put(
-        url, headers=confirmer, json={"rule_state": "CONFIRMED", "note": "Checked"}
+        url, headers=confirmer, json={"rule_state": target_state, "note": "Checked"}
     )
     assert refused.status_code == 400, refused.text
     assert "band 1" in refused.json()["detail"]

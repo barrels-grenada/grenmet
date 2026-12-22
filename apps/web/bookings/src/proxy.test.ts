@@ -249,6 +249,8 @@ describe("proxy: sign-in is never a client fetch (#2348)", () => {
   it("answers a client fetch of sign-in with a plain page so Next loads it in full", async () => {
     for (const [path, headers] of [
       ["/signin?returnTo=%2Fstudio%2Fsignup", { rsc: "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/signin", { "sec-fetch-dest": "empty" }],
       ["/auth/start?returnTo=%2Fstudio%2Fsignup&_rsc=abc12", {}],
       [
         "/auth/start?returnTo=%2Fstudio",
@@ -256,9 +258,9 @@ describe("proxy: sign-in is never a client fetch (#2348)", () => {
       ],
     ] as const) {
       const response = await proxy(request(path, undefined, headers));
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
-      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.body).toBeNull();
       expect(response.headers.get("x-middleware-next")).toBeNull();
     }
   });
@@ -445,7 +447,7 @@ describe("proxy content security policy (nonce, #2348)", () => {
 
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
-    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(response.status).toBe(204);
     expect(response.headers.get("content-security-policy")).toContain(
       "'nonce-"
     );

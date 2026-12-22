@@ -103,7 +103,7 @@ async def send_notice(
     organisation_id: str | None,
     payload: NoticeCreate,
 ) -> NoticeSentPublic:
-    from src.auth import organisation_scope
+    from src.auth import organisation_scope, shown_names
 
     organisation_id = await organisation_scope.resolve_organisation(
         session, actor, organisation_id
@@ -141,7 +141,7 @@ async def send_notice(
         context={
             "title": payload.title,
             "message": payload.message,
-            "sender": actor.full_name,
+            "sender": shown_names.name_of(actor) or "a staff member",
         },
         entity_type=AUDIT_ENTITY,
         entity_id=notice_id,

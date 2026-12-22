@@ -20,7 +20,7 @@ from src.organisations.models import (
     new_grant_id,
 )
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/incidents/org"
@@ -375,3 +375,29 @@ async def test_other_organisations_superusers_and_entitlement(
             f"{API}/incidents", headers=unentitled.h(unentitled.owner)
         )
     ).status_code == 403
+
+
+async def test_an_author_without_a_name_never_shows_part_of_their_email(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    start = await drop_name(db_async, world.responder)
+    incident = await _report(async_client, world, world.responder)
+    url = f"{API}/incidents/{incident['id']}"
+    written = [
+        await async_client.post(
+            f"{url}/{part}", headers=world.h(world.responder), json={"text": "Done"}
+        )
+        for part in ("timeline", "notes")
+    ]
+    for made in written:
+        assert made.status_code == 201, made.text
+        assert made.json()["author_name"] is None
+    listed = await async_client.get(
+        f"{API}/incidents", headers=world.h(world.responder)
+    )
+    detail = await async_client.get(url, headers=world.h(world.responder))
+    assert listed.json()["data"][0]["reported_by_name"] is None
+    assert detail.json()["reported_by_name"] is None
+    for shown in (*written, listed, detail):
+        assert start not in shown.text

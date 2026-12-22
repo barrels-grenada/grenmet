@@ -530,16 +530,23 @@ The disk phase also requires 2 GB free in the runner's temp directory
 Each deploy pulls a full set of `sha-…` images and used to leave the old ones
 behind, which filled the staging disk on 2026-10-11 (`failed to extract layer …
 no space left on device`). `core.sh` now prunes unused images older than 72 hours
-(`IMAGE_PRUNE_AGE`) before it pulls, then stops with `Not enough free disk space
-to pull images` if less than 6 GB is free (`DEPLOY_MIN_FREE_GB`). That check runs
-before anything is pulled or restarted, so the running stack is untouched.
+(`IMAGE_PRUNE_AGE`) before it pulls. If less than 6 GB is then free
+(`DEPLOY_MIN_FREE_GB`), it removes every image no container uses, whatever its
+age: several deploys in one day leave every old image younger than the age limit
+(staging, 2026-12-22: 3 GB free, nothing old enough to prune). The running
+release keeps its images, a rollback pulls its own by digest again, and volumes
+are never touched. Only if space is still short does it stop with `Not enough
+free disk space to pull images`. That check runs before anything is pulled or
+restarted, so the running stack is untouched.
 
-If you still hit it, free space on the runner host and re-run the failed deploy:
+A re-run of a failed deploy uses that run's commit, so a deploy that failed
+before this fallback reached its branch still needs space freed by hand. Free
+space on the runner host and re-run the failed deploy:
 
 ```bash
 df -h /
 docker system df
-docker image prune -a -f --filter "until=72h"   # never prune volumes: they hold data
+docker image prune -a -f   # unused images only; never prune volumes: they hold data
 gh run rerun <run-id> --failed
 ```
 
@@ -1029,7 +1036,7 @@ the end of this section after a host change.
 | Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal` and `barrels-signal-staging`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
-| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
+| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging on Pages, behind Cloudflare Access |
 | GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |

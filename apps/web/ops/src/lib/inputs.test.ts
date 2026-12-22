@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { BodyTooLargeError, MAX_BODY_BYTES, readBody } from "./inputs";
 
 const LIMIT_PATTERN = /PROXY_BODY_LIMIT_BYTES = (\d+) \* 1024;/u;
+// The setting sits inside `experimental`, next to any other key that object holds.
+// Its value is the constant alone: only a comma or the closing brace may follow it.
+const LIMIT_SETTING =
+  /experimental:\s*\{[^}]*\bproxyClientMaxBodySize:\s*PROXY_BODY_LIMIT_BYTES\s*(?:,[^}]*)?\}/u;
+const LIMIT_KEY = /\bproxyClientMaxBodySize\b/gu;
 const JSON_TYPE = { "content-type": "application/json" };
 
 /** A request whose body streams in chunks and has no Content-Length. */
@@ -72,9 +77,9 @@ describe("framework body buffer", () => {
     const bytes = Number(limit?.[1]) * 1024;
     expect(bytes).toBeGreaterThan(MAX_BODY_BYTES);
     expect(bytes).toBeLessThanOrEqual(MAX_BODY_BYTES + 4096);
-    expect(source).toContain(
-      "experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES }"
-    );
+    // One mention only, so a commented-out copy cannot stand in for the setting.
+    expect(source.match(LIMIT_KEY)).toHaveLength(1);
+    expect(source).toMatch(LIMIT_SETTING);
     // The Worker entry bounds bodies with the same constant (#2351).
     const entry = readFileSync(
       join(process.cwd(), "body-limit-worker.mjs"),

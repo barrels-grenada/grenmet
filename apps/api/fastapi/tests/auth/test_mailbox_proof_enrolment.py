@@ -30,6 +30,7 @@ from src.auth.modern_models import AuthChallenge
 from src.auth.privileged_mfa import require_mfa_session
 from src.utils.datetime import utc_now
 from tests.factories import make_role_with_permission, make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -346,7 +347,8 @@ async def test_wrong_authenticator_code_does_not_upgrade_the_session(
     setup = await begin(async_client, headers)
     assert setup["email_code_required"] is False
 
-    wrong = await async_client.post(ACTIVATE, json={"code": "000000"}, headers=headers)
+    code = wrong_authenticator_code(setup["secret"])
+    wrong = await async_client.post(ACTIVATE, json={"code": code}, headers=headers)
     assert wrong.status_code == 400
     await db_async.refresh(user)
     assert user.totp_enabled is False
@@ -441,7 +443,7 @@ async def test_a_wrong_code_returns_no_recovery_codes(async_client, db_async):
     user = await make_user(db_async, superuser=False)
     headers, _ = await sign_in_with_email_code(async_client, user)
     setup = await begin(async_client, headers)
-    wrong = "000000" if totp(setup["secret"]) != "000000" else "111111"
+    wrong = wrong_authenticator_code(setup["secret"])
 
     response = await async_client.post(ACTIVATE, json={"code": wrong}, headers=headers)
     assert response.status_code == 400

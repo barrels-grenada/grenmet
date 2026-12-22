@@ -85,7 +85,8 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
                 ("min", "s3_min_temp", public.temperature),
                 ("rain", "s3_rainfall_24h", public.rain_24h_mm),
             ):
-                parsed = parse(str(workbook.get(field) or "").strip())
+                raw = workbook.get(field)
+                parsed = parse(raw.strip()) if isinstance(raw, str) else None
                 if parsed is not None:
                     bucket[key].append(parsed)
     return [

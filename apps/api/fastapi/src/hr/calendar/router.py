@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
+from src.auth import shown_names
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
 
@@ -31,7 +32,7 @@ def _to_public(event: Any, author: Any) -> CalendarEventPublic:
         location=event.location,
         is_cancelled=event.cancelled_at is not None,
         created_by_user_id=event.created_by_user_id,
-        created_by_name=author.full_name if author else None,
+        created_by_name=shown_names.name_of(author) if author else None,
         created_at=event.created_at,
     )
 

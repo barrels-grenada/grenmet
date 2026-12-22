@@ -12,7 +12,7 @@ on record.
 
 from src.audit import registry
 
-from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry
+from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
 
 SUBJECT = "platform_organisation"
 
@@ -45,4 +45,13 @@ def register() -> None:
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         label="Operations log comment",
+    )
+    # The copied items are left out: the entries they copy are tracked above.
+    registry.track(
+        OpsLogHandover,
+        record_type="opslog_handover",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        label="Operations log shift handover",
+        exclude=("items", "counts"),
     )

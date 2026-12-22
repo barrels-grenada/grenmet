@@ -33,6 +33,12 @@ const RECLAIMED_LINE = /Total reclaimed space: 1\.2GB/u;
 const FREE_DISK_LINE =
   /Free disk space on \/var\/lib\/docker: 40 GB \(need 6 GB\)/u;
 const LOW_DISK_ERROR = /Not enough free disk space to pull images: 2 GB free/u;
+// The unfiltered prune, as the docker stub logs it (one call per line).
+const FULL_PRUNE_CALL = "docker image prune --all --force\n";
+const FULL_PRUNE_NOTICE =
+  /removing every image no container uses \(the running release keeps its images; volumes are never touched\)/u;
+const FULL_PRUNE_FREE_LINE =
+  /Free disk space on \/var\/lib\/docker: 20 GB \(need 6 GB\)/u;
 const STACK_UNTOUCHED = /the running stack was not touched/u;
 const UNFINISHED_UPGRADE =
   /A PostgreSQL major upgrade of production is unfinished \(.*production\.in-progress\): refusing to (deploy|backup)\. Nothing was changed\./u;
@@ -47,6 +53,8 @@ function runDeploy({
   environment,
   failure = "none",
   freeKb = ENOUGH_FREE_KB,
+  // Free space once every unused image is gone; "" keeps freeKb.
+  freeKbAfterFullPrune = "",
   extraEnv = {},
   operation = "deploy",
   envFile = "",
@@ -166,6 +174,9 @@ case "$*" in
   *"login"*"--password-stdin"*) cat > /dev/null ;;
   "info --format"*) echo /var/lib/docker ;;
   "version --format"*) echo "\${TEST_ENGINE_VERSION-29.4.2}" ;;
+  "image prune --all --force")
+    touch "$state/full-prune"
+    echo "Total reclaimed space: 9.8GB" ;;
   *"image prune"*) echo "Total reclaimed space: 1.2GB" ;;
   *"config --images"*)
     [[ "$TEST_FAILURE" != images ]] || exit 1
@@ -233,6 +244,7 @@ exit 0
       `#!/bin/bash
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n'
 free=$TEST_FREE_KB
+[[ -z "$TEST_FREE_KB_AFTER_FULL_PRUNE" || ! -e "$(dirname "$TEST_LOG")/full-prune" ]] || free=$TEST_FREE_KB_AFTER_FULL_PRUNE
 [[ "$*" != *"$RUNNER_TEMP"* ]] || free=$TEST_RUNNER_FREE_KB
 printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
 `,
@@ -277,6 +289,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           TEST_HEALTH_EXIT: "",
           TEST_GATE: "fresh",
           TEST_FREE_KB: String(freeKb),
+          TEST_FREE_KB_AFTER_FULL_PRUNE: String(freeKbAfterFullPrune),
           TEST_RUNNER_FREE_KB: String(ENOUGH_FREE_KB),
           RUNNER_TEMP: join(root, "runner-temp"),
           SECRET_KEY: SECRET_MARKER,
@@ -439,6 +452,39 @@ for (const environment of ["staging", "production"]) {
     assert.ok(pull > prune, "the prune must come before the pull");
     assert.match(result.stdout, RECLAIMED_LINE);
     assert.match(result.stdout, FREE_DISK_LINE);
+    assert.equal(
+      calls.includes(FULL_PRUNE_CALL),
+      false,
+      "enough space after the age-limited prune: keep younger images"
+    );
+  });
+
+  test(`${environment} deploy removes every unused image when the age-limited prune leaves too little space`, () => {
+    // Several deploys in one day (staging, 22 Dec 2026): every old image is
+    // younger than the age limit, so only the full prune makes room.
+    const { result, calls } = runDeploy({
+      environment,
+      freeKb: 3 * 1024 * 1024,
+      freeKbAfterFullPrune: 20 * 1024 * 1024,
+    });
+    assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
+    const agePrune = calls.indexOf(
+      "docker image prune --all --force --filter until=72h"
+    );
+    const fullPrune = calls.indexOf(FULL_PRUNE_CALL);
+    const pull = calls.indexOf(" pull");
+    assert.ok(agePrune >= 0, "the age-limited prune runs first");
+    assert.ok(fullPrune > agePrune, "the full prune follows it");
+    assert.ok(pull > fullPrune, "both come before the pull");
+    assert.match(result.stdout, FULL_PRUNE_NOTICE);
+    assert.match(result.stdout, FULL_PRUNE_FREE_LINE);
+    for (const forbidden of ["volume prune", "system prune", "volume rm"]) {
+      assert.equal(
+        calls.includes(forbidden),
+        false,
+        `must never run: ${forbidden}`
+      );
+    }
   });
 
   test(`${environment} deploy stops before pulling when disk space is low`, () => {
@@ -453,6 +499,10 @@ for (const environment of ["staging", "production"]) {
     assert.ok(
       calls.includes("docker image prune"),
       "should try to reclaim space first"
+    );
+    assert.ok(
+      calls.includes(FULL_PRUNE_CALL),
+      "should remove every unused image before giving up"
     );
     for (const forbidden of [" pull", " up -d", "run --rm", "smoke"]) {
       assert.equal(

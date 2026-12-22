@@ -6,10 +6,10 @@ import { AlertBoardFilter } from "@/components/desk/alert-board-filter";
 import { ChannelHealth } from "@/components/desk/channel-health";
 import { DeskRefused, DeskUnavailable } from "@/components/desk/desk-panels";
 import {
-  countReviewPending,
   getIntegrations,
   listAlerts,
   listInForce,
+  listReviewPending,
 } from "@/lib/desk/api";
 import { BOARD_STAGES, boardSections, channelChips } from "@/lib/desk/board";
 import { requireDeskGate } from "@/lib/desk/gate";
@@ -28,10 +28,10 @@ async function readChannels(accessToken: string) {
   }
 }
 
-/** The server's review-pending total, or null when it cannot be read (the board then counts what it loaded). */
+/** The warnings awaiting review and their total, or null when they cannot be read (the board then counts what it loaded). */
 async function readReviewPending(accessToken: string) {
   try {
-    return await countReviewPending(accessToken);
+    return await listReviewPending(accessToken);
   } catch (error) {
     reportError(error, "cap-desk-board-review-pending");
     return null;
@@ -81,8 +81,13 @@ export default async function DeskBoard() {
       />
       {chips === undefined ? null : <ChannelHealth chips={chips} />}
       <AlertBoardFilter
-        reviewPendingTotal={reviewPending}
-        sections={boardSections(lists, Date.now(), inForce)}
+        reviewPendingTotal={reviewPending?.count}
+        sections={boardSections(
+          lists,
+          Date.now(),
+          inForce,
+          reviewPending?.data
+        )}
       />
     </div>
   );

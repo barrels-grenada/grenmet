@@ -73,7 +73,8 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `PULL_PARALLEL=2` and `ROLLOUT_PARALLEL=1`, so both environments roll one
   service at a time today.
 - A manual **Deploy** dispatch redeploys existing images; it does not build them.
-  Supply an explicit image tag. The **Deploy to Production** entry point requires it.
+  Supply an explicit image tag: `sha-<full commit>` of the branch or release tag you run
+  from. The **Deploy to Production** entry point requires it.
 
 Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 `staging.env` or `production.env` and a temporary `runtime/.env.local` that
@@ -397,9 +398,10 @@ The production runner needs label `production`, its own GitHub environment
 secrets, and the external volumes named in `production.env`. Bootstrap those
 volumes only on a fresh droplet; preserve existing data on an established server.
 
-To retry an existing release, use **Actions → Deploy → Run workflow**, select
-`environment=production`, and supply the existing release image tag. Select the
-matching release as the workflow ref, especially when the Compose layout changed.
+To retry an existing release, use **Actions → Deploy → Run workflow**, use the
+workflow from that release's tag (`vX.Y.Z`), and set `environment=production` and
+`image_tag=sha-<commit>` (the full commit of that tag). To find the commit of a tag: 
+`git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`.
 The **Deploy to Production** wrapper delegates to this same workflow.
 
 ---
@@ -593,8 +595,10 @@ Most likely cause: a required env var is missing from the compose file or GitHub
 
 ### Rollback to previous version (production)
 
-Dispatch **Deploy** with `environment=production` and the previous release tag
-as both the workflow ref and image tag. This keeps image names, Compose layout,
+Dispatch **Deploy** from the previous release's tag (`vX.Y.Z`) with
+`environment=production` and `image_tag=sha-<commit>` (the full commit of that tag).
+To find the commit of a tag: `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`. This
+keeps image names, Compose layout,
 and code from the same release together. Do not republish an old release to retry it.
 See the [release runbook](operations/release-runbook.md#rollback--redeploy).
 
@@ -638,10 +642,11 @@ Known gaps, accepted for the interim:
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
-`pnpm build` runs `scripts/pages-headers.mjs` (Sentry report endpoint in `out/_headers`)
-and `scripts/verify-static-export.mjs`. The check fails the build when a page or header is
-missing, when a sign-in or runtime-config route was produced, or when `NEXT_PUBLIC_SENTRY_DSN`
-is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner decision,
+`pnpm build` runs `scripts/pages-headers.mjs` (with `NEXT_PUBLIC_SENTRY_DSN` set, it adds
+Sentry's ingest origin to `connect-src`; the policy names no report address) and
+`scripts/verify-static-export.mjs`. The check fails the build when a page or header is
+missing, when a sign-in or runtime-config route was produced, or when `out/_headers`
+names a report address. Sign-in is removed for now (owner decision,
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
@@ -698,9 +703,9 @@ not, so sign-up fails there.
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
-report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
-endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
-when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (with a Sentry DSN, it adds
+Sentry's ingest origin to `connect-src`; no report address) and `scripts/verify-static-export.mjs`,
+which fails the build when a page or header is missing, a report address is named, a sign-in, API or runtime-config route was produced, or a
 source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
 than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
 
@@ -1218,7 +1223,8 @@ longer in the deployment file; for containers from another Compose project or
 a hand-started one, follow the retirement procedure below after verifying ownership.
 Database and uploaded-data volumes retain their existing names and contents.
 Rollback uses the previous release's committed workflow and Compose definition:
-select the previous release tag as both the workflow ref and image tag.
+run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
+of that tag).
 
 MBIA's flight board shows labelled sample rows until the API reports live ones
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on

@@ -32,7 +32,9 @@ describe("NavUser", () => {
     );
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Account menu for Ada Lovelace" })
+      screen.getByRole("button", {
+        name: "Account menu for AL Ada Lovelace ada@example.com",
+      })
     );
     expect(
       await screen.findByRole("menuitem", { name: "Profile" })

@@ -25,6 +25,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    cl1_import,
     climate_cache,
     climate_public,
     crosscheck,
@@ -106,8 +107,8 @@ from .schemas import (
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
 
-# Saved readings show on the public weather site at once (``public.py``), so only
-# register staff may record or read them. QC and senders already work the
+# A saved reading shows on the public weather site once accepted, and an imported
+# one at once (``public.py``), so only register staff may record or read them. QC and senders already work the
 # register, and their roles predate ``eregister.observe``, so they keep access.
 # Far inside PostgreSQL's int64 OFFSET range; larger values reached the database and 500ed.
 MAX_OFFSET = 10_000_000
@@ -334,7 +335,7 @@ async def validate_synop_observation(
         "unsent draft updates it in place (`200`); any other existing live "
         "observation is `409` (use the correct endpoint). Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
-        "shows on the public weather site as provisional."
+        "shows on the public weather site only once it is accepted."
     ),
     responses={
         **REGISTER_RESPONSES,
@@ -358,6 +359,8 @@ async def create_register_observation(
 ) -> RegisterObservationRead:
     _require_register_access(user)
     response.headers["Cache-Control"] = "no-store"
+    # The import mark is the importer's: a person's save is never taken for its row.
+    body.body = cl1_import.without_import_mark(body.body)
     row, created = await entries.create(
         register=session, app_session=app_session, data=body, user=user
     )
@@ -409,6 +412,7 @@ async def correct_register_observation(
         current_user=user, permission_key="eregister.observations.correct"
     )
     response.headers["Cache-Control"] = "no-store"
+    body.body = cl1_import.without_import_mark(body.body)
     # Before the register changes: a file already on its way to WIS2 finishes first,
     # and the publisher leaves the hour alone until the replaced file is held (#2597).
     await sends.lock_hour_of(app_session, session, observation_id)
@@ -1115,7 +1119,11 @@ async def list_qc_limits(
         "explicit null switches a check off. Refused with 422 when `range_min` is "
         "above `range_max`, a step or window is not positive or out of bounds, or "
         "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
-        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "together, or a limit is given for a check that does not suit the element: "
+        "stuck and spike are for temperatures (not the maximum or minimum) and "
+        "pressures, step for those and "
+        "`wind_direction` (measured round the circle), range for every element. "
+        "Checks only warn: they never block saving or sending. Recorded in "
         "the change history (entity `eregister_qc_limits`) with the values before and "
         "after. Needs `eregister.qc_limits.set`."
     ),
@@ -1138,6 +1146,7 @@ async def put_qc_limits(
         register, body.station_id
     ):
         raise StationNotFoundError()
+    qc_limits.refuse_unsuited(element, body)
     before, after = await qc_limits.set_limits(register, element, body)
     await qc_limits.record_change(app_session, user=user, before=before, after=after)
     return after
@@ -1438,9 +1447,13 @@ async def put_station_sending(
     response_model=PublicCurrentConditions,
     summary="Latest public observation at MBIA",
     description=(
-        "Anonymous. The newest SYNOP for station 78958 that has not been rejected "
-        "or superseded, decoded into public units and labelled provisional until "
-        "accepted. Returns 503 when the register is unavailable."
+        "Anonymous. The newest accepted SYNOP for station 78958 from the last 7 "
+        "days, decoded into public units. A saved hour that is not accepted is "
+        "left out, and so is a correction until it is accepted: the approved "
+        "version stays. A reopened hour is left out until accepted again. An "
+        "hour made by the hourly-sheet import is shown as provisional until "
+        "accepted. `observation` is null when there is none. "
+        "Returns 503 when the register is unavailable."
     ),
     responses={503: {"description": "Register unavailable"}},
 )
@@ -1471,9 +1484,10 @@ async def public_current_conditions(
         "Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), "
         "heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact "
         "R10mm and CDD), highest and lowest temperature, mean wind with the "
-        "prevailing direction and the top gust, from non-rejected SYNOPs for "
+        "prevailing direction and the top gust, from accepted SYNOPs (and "
+        "imported hours not yet accepted) for "
         "station 78958, for one UTC month (default: the current month to date). "
-        "Provisional until every contributing reading is accepted. `summary` is "
+        "Provisional while an imported hour in it is not accepted. `summary` is "
         "null with no readings; individual figures are null when not reported, "
         "never zero. Returns 503 when the register is unavailable."
     ),
@@ -1515,7 +1529,7 @@ async def public_month_summary(
     summary="MBIA climate indices for one year",
     description=(
         "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
-        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "accepted SYNOPs (and imported hours not yet accepted), for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
         "and from 1 mm; a day without a total ends a run; the year counts the runs "
@@ -1527,7 +1541,7 @@ async def public_month_summary(
         "variable, or a year with more than 15 or any such month, is null and the "
         "variable is listed in `incomplete`; `*_days` and `expected_days` give "
         "coverage, so the current year reads incomplete, not low. "
-        "Provisional until every contributing reading is accepted. `climate` is "
+        "Provisional while an imported hour in the period is not accepted. `climate` is "
         "null with no readings for the year; `years` holds the whole-year values "
         "of every year with readings, or is null when they cannot be calculated. "
         "Returns 503 when the register is unavailable."

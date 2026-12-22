@@ -136,7 +136,8 @@ export function DocumentEditor({
             <div className="space-y-2">
               <Label htmlFor={`${id}-file`}>File</Label>
               <Input
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.doc,.docx,.xls,.xlsx"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff"
+                aria-describedby={`${id}-file-help`}
                 id={`${id}-file`}
                 name="file"
                 onChange={(event) =>
@@ -145,10 +146,13 @@ export function DocumentEditor({
                 required
                 type="file"
               />
-              <p className="text-muted-foreground text-sm">
-                PDF, image, Word or Excel file, up to 25 MB. Upload only
-                personal records; confidential case files are not supported
-                here.
+              <p
+                className="text-muted-foreground text-sm"
+                id={`${id}-file-help`}
+              >
+                PDF or image (PNG, JPEG, WebP or TIFF), up to 25 MB. Save a Word
+                or Excel document as PDF first. Upload only personal records;
+                confidential case files are not supported here.
               </p>
             </div>
           </>

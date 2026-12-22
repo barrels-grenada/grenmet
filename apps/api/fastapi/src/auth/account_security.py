@@ -279,7 +279,11 @@ async def revoke_owned_session(
         (
             await session.execute(
                 select(LoginSession)
-                .where(LoginSession.id == session_id, LoginSession.user_id == user.id)
+                .where(
+                    LoginSession.id == session_id,
+                    LoginSession.user_id == user.id,
+                    LoginSession.revoked_at.is_(None),
+                )
                 .with_for_update()
             )
         )

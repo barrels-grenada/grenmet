@@ -55,7 +55,7 @@ DOMAIN = Domain(
         # Split from hr.employment.manage (#3424); every holder gets it.
         PermissionDef(
             "hr.profile_photo.remove",
-            "Remove an unsuitable profile photo of a person you manage in HR (the photo route no longer asks for hr.employment.manage)",
+            "Remove an unsuitable profile photo of a person you manage in HR",
         ),
         # Split from user.manage (#3424, D2); copies its risk.
         PermissionDef(

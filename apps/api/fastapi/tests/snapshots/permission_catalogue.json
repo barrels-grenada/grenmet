@@ -1830,7 +1830,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Remove an unsuitable profile photo of a person you manage in HR (the photo route no longer asks for hr.employment.manage)"
+      "description": "Remove an unsuitable profile photo of a person you manage in HR"
     },
     "hr.setup.manage": {
       "binding": "global",

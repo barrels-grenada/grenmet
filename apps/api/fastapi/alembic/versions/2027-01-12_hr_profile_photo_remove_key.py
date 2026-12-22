@@ -36,7 +36,7 @@ def upgrade() -> None:
                 id, key, action, entity, access, description, created_at, updated_at
             )
             VALUES (
-                CAST(:id AS uuid), :key, 'remove', 'hr.profile_photo', 'any',
+                CAST(:id AS uuid), :key, 'profile_photo', 'hr', 'remove',
                 :description, NOW(), NOW()
             )
             ON CONFLICT (key) DO NOTHING
@@ -44,7 +44,7 @@ def upgrade() -> None:
         ).bindparams(
             id=str(uuid.uuid4()),
             key=KEY,
-            description="Remove an unsuitable profile photo of a person you manage in HR (the photo route no longer asks for hr.employment.manage)",
+            description="Remove an unsuitable profile photo of a person you manage in HR",
         )
     )
     op.execute(

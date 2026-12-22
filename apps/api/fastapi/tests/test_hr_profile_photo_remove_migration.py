@@ -2,7 +2,11 @@
 
 Every role that held hr.employment.manage must hold hr.profile_photo.remove after the
 migration, and no other role gains anything, so nobody gains or loses access.
-Uses an autocommit connection like ``tests/test_cap_cancel_expire_migration.py``.
+Every test runs its roles, the upgrade, the downgrade and its assertions inside one
+transaction that is rolled back, so the shared test database is left as it was (the
+downgrade deletes the new key's grants from every role, the upgrade adds them to every
+holder of the old key, and audit rows cannot be deleted). The fixture proves it: the
+set of grants of the new key is compared before and after.
 """
 
 import os
@@ -28,15 +32,23 @@ NEW_KEYS = sorted({key for keys in SPLITS.values() for key in keys})
 
 
 def _run(connection: Connection, step: Callable[[], None]) -> None:
-    connection.commit()
     context = MigrationContext.configure(connection)
-    with Operations.context(context), context.begin_transaction():
+    with Operations.context(context):
         step()
-    connection.commit()
 
 
-# audit_entry is append-only in the database, so these rows stay; each test uses new
-# role ids and reads only its own.
+def _new_key_grants(connection: Connection) -> set[tuple[uuid.UUID, str]]:
+    rows = connection.execute(
+        text(
+            "SELECT role_permission.role_id, permission.key FROM role_permission "
+            "JOIN permission ON permission.id = role_permission.permission_id "
+            "WHERE permission.key = ANY(:keys)"
+        ),
+        {"keys": NEW_KEYS},
+    )
+    return {(row[0], row[1]) for row in rows}
+
+
 def _grants_audited(connection: Connection, role_id: uuid.UUID) -> list[tuple]:
     rows = connection.execute(
         text(
@@ -71,8 +83,9 @@ async def holders(
     assert target is not None
     by_old = {old: uuid.uuid4() for old in SPLITS}
     bystander = uuid.uuid4()
-    with engine.connect() as raw:
-        connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+    with engine.connect() as probe:
+        before = _new_key_grants(probe)
+    with engine.connect() as connection:
         for role_id in (*by_old.values(), bystander):
             connection.execute(
                 text(
@@ -109,14 +122,14 @@ async def holders(
         try:
             yield connection, target.module, by_old, bystander
         finally:
-            for role_id in (*by_old.values(), bystander):
-                connection.execute(
-                    text("DELETE FROM role_permission WHERE role_id = :id"),
-                    {"id": role_id},
-                )
-                connection.execute(
-                    text("DELETE FROM role WHERE id = :id"), {"id": role_id}
-                )
+            connection.rollback()
+    with engine.connect() as probe:
+        assert _new_key_grants(probe) == before
+        left = probe.execute(
+            text("SELECT count(*) FROM role WHERE id = ANY(:ids)"),
+            {"ids": [*by_old.values(), bystander]},
+        ).scalar_one()
+        assert left == 0
 
 
 def test_the_revision_follows_the_opslog_handover_head() -> None:

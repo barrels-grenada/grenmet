@@ -17,6 +17,7 @@ from sqlalchemy.pool import NullPool
 
 from alembic import command
 from src.eregister import public, rules
+from src.eregister.cl1_import import IMPORT_NOTE_PREFIX
 from src.eregister.dependencies import get_public_session
 from src.eregister.schemas import SynopWorkbook
 from src.main import app
@@ -211,18 +212,28 @@ async def test_public_endpoint_selects_latest_usable_reading(register_db):
             assert empty.status_code == 200
             assert empty.json() == {"observation": None}
 
-            old = await insert(register_db, minutes_ago=120, air_temp="27.0")
+            old = await insert(
+                register_db, minutes_ago=120, state="accepted", air_temp="27.0"
+            )
             await insert(register_db, minutes_ago=60, state="rejected", air_temp="40.0")
             await insert(register_db, minutes_ago=30, station="78999", air_temp="41.0")
-            await insert(register_db, minutes_ago=-120, air_temp="42.0")  # future typo
+            await insert(
+                register_db, minutes_ago=-120, state="accepted", air_temp="42.0"
+            )  # future typo
             result = await client.get(URL)
             assert result.headers["cache-control"] == "no-store"
             body = result.json()["observation"]
             assert body["temperature_c"] == 27.0
-            assert body["status"] == "provisional"
+            assert body["status"] == "accepted"
             assert "PRIVATE" not in result.text
 
-            await insert(register_db, minutes_ago=90, air_temp="28.0", supersedes=old)
+            await insert(
+                register_db,
+                minutes_ago=90,
+                state="accepted",
+                air_temp="28.0",
+                supersedes=old,
+            )
             await insert(register_db, minutes_ago=100, state="superseded")
             body = (await client.get(URL)).json()["observation"]
             assert body["temperature_c"] == 28.0
@@ -243,7 +254,7 @@ SUMMARY_URL = "/api/v1/eregister/public/month-summary"
 NOW = datetime(2026, 10, 18, 15, tzinfo=UTC)
 
 
-async def put(session, at, *, state="draft", station="78958", **fields):
+async def put(session, at, *, state="accepted", station="78958", **fields):
     await session.execute(
         text(
             """
@@ -384,6 +395,14 @@ async def test_month_summary_aggregates_in_sql(register_db):
     # The register's own format: four digits in tenths of a millimetre, 9999 trace.
     await put(s, datetime(2026, 10, 7, 12, tzinfo=UTC), s3_rainfall_24h="0123")
     await put(s, datetime(2026, 10, 8, 12, tzinfo=UTC), s3_rainfall_24h="9999")
+    # An imported draft is public and makes the month provisional.
+    await put(
+        s,
+        datetime(2026, 10, 9, 12, tzinfo=UTC),
+        state="draft",
+        air_temp="25.0",
+        notes=f"{IMPORT_NOTE_PREFIX}, row 9.",
+    )
 
     result = await public.month_summary(s, None, NOW)
     assert result is not None
@@ -393,7 +412,7 @@ async def test_month_summary_aggregates_in_sql(register_db):
     assert result.max_temperature_c == 32.6
     assert result.max_temperature_at == datetime(2026, 10, 5, 12, tzinfo=UTC)
     assert result.min_temperature_c == -1.5
-    assert result.observation_count == 8  # future-dated typo excluded
+    assert result.observation_count == 9  # future-dated typo excluded
     assert result.days_elapsed == 18
     assert result.period_end == NOW
     assert result.provisional is True
@@ -520,3 +539,332 @@ def test_wind_month_means_speeds_and_finds_the_prevailing_point_and_top_gust():
     assert prevailing == "E"
     assert (gust_kt, gust_at) == (28, at + timedelta(hours=1))
     assert public.wind_month([]) == (None, None, None, None)
+
+
+# An hour is public once accepted (owner, 22 Dec 2026); an imported draft is the
+# one exception; a correction changes nothing until it is accepted.
+HOUR = datetime(2026, 11, 10, 18, tzinfo=UTC)
+LATER = HOUR + timedelta(hours=1)
+CHECKED_AT = LATER + timedelta(minutes=30)
+IMPORTED = f"{IMPORT_NOTE_PREFIX}, row 4, 2026-11-10 14:00 local time."
+
+
+async def keep(
+    session,
+    at,
+    *,
+    state,
+    superseded_from=None,
+    supersedes=None,
+    created_minutes=0,
+    **fields,
+):
+    identifier = uuid4()
+    await session.execute(
+        text(
+            """
+            INSERT INTO register_observations
+              (id, station_id, station_name, kind, observed_at, body, state,
+               superseded_from, supersedes_id, actor_id, created_at)
+            VALUES (:id, '78958', 'MBIA', 'SYNOP', :at, CAST(:body AS jsonb),
+                    CAST(:state AS register_state),
+                    CAST(:was AS register_state), :supersedes, 'PRIVATE-ACTOR',
+                    :created)
+            """
+        ),
+        {
+            "id": identifier,
+            "at": at,
+            "body": json.dumps(fields),
+            "state": state,
+            "was": superseded_from,
+            "supersedes": supersedes,
+            "created": datetime(2026, 11, 10, tzinfo=UTC)
+            + timedelta(minutes=created_minutes),
+        },
+    )
+    await session.commit()
+    return identifier
+
+
+async def shown(session, at=CHECKED_AT):
+    return await public.latest(session, at)
+
+
+async def set_state(session, identifier, state):
+    await session.execute(
+        text(
+            "UPDATE register_observations SET state = CAST(:s AS register_state)"
+            " WHERE id = :id"
+        ),
+        {"s": state, "id": identifier},
+    )
+    await session.commit()
+
+
+async def test_a_keyed_draft_is_not_public_until_it_is_accepted(register_db):
+    s = register_db
+    await keep(s, HOUR, state="accepted", air_temp="29.0")
+    draft = await keep(s, LATER, state="draft", air_temp="35.0")
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (29.0, "accepted")
+    # The last approved hour keeps its own time, never the draft's or the request's.
+    assert seen.observed_at == HOUR
+    await set_state(s, draft, "accepted")
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.observed_at) == (35.0, LATER)
+
+
+async def test_a_keyed_hour_waiting_for_review_is_not_public(register_db):
+    s = register_db
+    await keep(s, LATER, state="qc_pending", air_temp="35.0")
+    assert await shown(s) is None
+
+
+async def test_an_imported_draft_stays_public_and_provisional(register_db):
+    s = register_db
+    await keep(s, HOUR, state="accepted", air_temp="29.0")
+    await keep(s, LATER, state="draft", air_temp="30.0", notes=IMPORTED)
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (30.0, "provisional")
+    # The mark must be at the start of the notes, not anywhere in them.
+    await keep(
+        s,
+        LATER + timedelta(minutes=10),
+        state="draft",
+        air_temp="36.0",
+        notes=f"typed by hand: {IMPORT_NOTE_PREFIX}",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 30.0
+
+
+async def test_a_draft_correction_leaves_the_approved_version_public(register_db):
+    s = register_db
+    original = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    correction = await keep(
+        s,
+        HOUR,
+        state="draft",
+        supersedes=original,
+        created_minutes=5,
+        air_temp="33.0",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (29.0, "accepted")
+    await set_state(s, correction, "accepted")
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (33.0, "accepted")
+
+
+async def test_a_rejected_correction_changes_nothing(register_db):
+    s = register_db
+    # What a rejection leaves: the original is restored to accepted.
+    original = await keep(s, HOUR, state="accepted", air_temp="29.0")
+    await keep(
+        s,
+        HOUR,
+        state="rejected",
+        supersedes=original,
+        created_minutes=5,
+        air_temp="33.0",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 29.0
+
+
+async def test_a_correction_of_a_correction_never_shows_two_versions(register_db):
+    s = register_db
+    first = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    second = await keep(
+        s,
+        HOUR,
+        state="superseded",
+        superseded_from="draft",
+        supersedes=first,
+        created_minutes=5,
+        air_temp="31.0",
+    )
+    third = await keep(
+        s,
+        HOUR,
+        state="draft",
+        supersedes=second,
+        created_minutes=10,
+        air_temp="33.0",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 29.0
+    await set_state(s, third, "accepted")
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 33.0
+
+
+async def test_a_correction_of_an_imported_hour_keeps_the_imported_value(register_db):
+    s = register_db
+    original = await keep(
+        s,
+        HOUR,
+        state="superseded",
+        superseded_from="draft",
+        air_temp="30.0",
+        notes=IMPORTED,
+    )
+    await keep(
+        s, HOUR, state="draft", supersedes=original, created_minutes=5, air_temp="34.0"
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.status) == (30.0, "provisional")
+
+
+async def test_a_reopened_hour_is_not_public_until_it_is_accepted_again(register_db):
+    s = register_db
+    await keep(s, HOUR, state="accepted", air_temp="29.0")
+    reopened = await keep(s, LATER, state="accepted", air_temp="35.0")
+    await set_state(s, reopened, "qc_pending")
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.temperature_c, seen.observed_at) == (29.0, HOUR)
+    await set_state(s, reopened, "accepted")
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 35.0
+
+
+async def test_a_reopened_correction_leaves_the_approved_version_public(register_db):
+    s = register_db
+    original = await keep(
+        s, HOUR, state="superseded", superseded_from="accepted", air_temp="29.0"
+    )
+    await keep(
+        s,
+        HOUR,
+        state="qc_pending",
+        supersedes=original,
+        created_minutes=5,
+        air_temp="33.0",
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.temperature_c == 29.0
+
+
+async def test_day_extremes_leave_out_a_keyed_draft_and_keep_imported_hours(
+    register_db,
+):
+    s = register_db
+    await keep(
+        s, HOUR, state="accepted", air_temp="31.0", s3_max_temp="313", s3_min_temp="254"
+    )
+    await keep(
+        s,
+        HOUR + timedelta(minutes=20),
+        state="draft",
+        air_temp="31.0",
+        s3_max_temp="400",
+        s3_min_temp="100",
+    )
+    await keep(s, LATER, state="accepted", air_temp="30.0")
+    seen = await shown(s)
+    assert seen is not None
+    assert (seen.max_temperature_c, seen.min_temperature_c) == (31.3, 25.4)
+    await keep(
+        s,
+        HOUR + timedelta(minutes=30),
+        state="draft",
+        air_temp="31.0",
+        s3_max_temp="322",
+        notes=IMPORTED,
+    )
+    seen = await shown(s)
+    assert seen is not None
+    assert seen.max_temperature_c == 32.2
+
+
+async def test_month_summary_leaves_out_keyed_drafts_and_keeps_imported(register_db):
+    s = register_db
+    now = datetime(2026, 11, 20, tzinfo=UTC)
+    await keep(
+        s,
+        HOUR,
+        state="accepted",
+        air_temp="29.0",
+        s3_rainfall_24h="012",
+        wind_dir="09",
+        wind_speed="10",
+        wind_indicator="4",
+    )
+    await keep(
+        s,
+        HOUR + timedelta(days=1),
+        state="draft",
+        air_temp="40.0",
+        s3_rainfall_24h="080",
+        wind_dir="18",
+        wind_speed="50",
+        wind_indicator="4",
+    )
+    summary = await public.month_summary(s, "2026-11", now)
+    assert summary is not None
+    assert summary.observation_count == 1
+    assert summary.rainfall_mm == 12.0
+    assert summary.max_temperature_c == 29.0
+    assert summary.mean_wind_kt == 10.0
+    assert summary.provisional is False
+    await keep(
+        s,
+        HOUR + timedelta(days=2),
+        state="draft",
+        air_temp="27.0",
+        notes=IMPORTED,
+    )
+    summary = await public.month_summary(s, "2026-11", now)
+    assert summary is not None
+    assert summary.observation_count == 2
+    assert summary.provisional is True
+
+
+async def test_month_summary_counts_the_approved_version_while_a_correction_waits(
+    register_db,
+):
+    s = register_db
+    now = datetime(2026, 11, 20, tzinfo=UTC)
+    original = await keep(
+        s,
+        HOUR,
+        state="superseded",
+        superseded_from="accepted",
+        air_temp="29.0",
+        s3_rainfall_24h="012",
+    )
+    correction = await keep(
+        s,
+        HOUR,
+        state="draft",
+        supersedes=original,
+        created_minutes=5,
+        air_temp="33.0",
+        s3_rainfall_24h="050",
+    )
+    summary = await public.month_summary(s, "2026-11", now)
+    assert summary is not None
+    assert (summary.observation_count, summary.rainfall_mm) == (1, 12.0)
+    assert summary.provisional is False
+    await set_state(s, correction, "accepted")
+    summary = await public.month_summary(s, "2026-11", now)
+    assert summary is not None
+    assert (summary.observation_count, summary.rainfall_mm) == (1, 50.0)

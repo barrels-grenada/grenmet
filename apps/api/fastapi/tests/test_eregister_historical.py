@@ -593,7 +593,17 @@ async def test_month_summary_does_not_count_historical_as_provisional(register_d
     await public_tests.put(s, at(7), state="draft", s3_rainfall_24h="0010")
     summary = await public.month_summary(s, "2026-09", public_tests.NOW)
     assert summary is not None
-    assert summary.provisional is True
+    assert summary.provisional is False  # a keyed draft is not public
+    await public_tests.put(
+        s,
+        at(8),
+        state="draft",
+        s3_rainfall_24h="0010",
+        notes=f"{cl1_import.IMPORT_NOTE_PREFIX}, row 8.",
+    )
+    summary = await public.month_summary(s, "2026-09", public_tests.NOW)
+    assert summary is not None
+    assert summary.provisional is True  # an imported draft is public, provisional
 
 
 async def test_current_conditions_prefer_the_newest_live_reading_over_history(
@@ -607,11 +617,13 @@ async def test_current_conditions_prefer_the_newest_live_reading_over_history(
     )
     # The public current conditions never show archive data.
     assert await public.latest(s, now) is None
-    await public_tests.insert(s, minutes_ago=30, state="draft", air_temp="30.0")
+    keyed = await public_tests.insert(s, minutes_ago=30, state="draft", air_temp="30.0")
+    assert await public.latest(s, now) is None  # a keyed draft is not public
+    await public_tests.set_state(s, keyed, "accepted")
     live = await public.latest(s, now)
     assert live is not None
     assert live.temperature_c == 30.0
-    assert live.status == "provisional"
+    assert live.status == "accepted"
     await public_tests.insert(s, minutes_ago=10, state="accepted", air_temp="31.0")
     newest = await public.latest(s, now)
     assert newest is not None

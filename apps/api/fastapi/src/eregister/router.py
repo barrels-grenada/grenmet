@@ -334,7 +334,7 @@ async def validate_synop_observation(
         "unsent draft updates it in place (`200`); any other existing live "
         "observation is `409` (use the correct endpoint). Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
-        "shows on the public weather site as provisional."
+        "shows on the public weather site only once it is accepted."
     ),
     responses={
         **REGISTER_RESPONSES,
@@ -1438,9 +1438,11 @@ async def put_station_sending(
     response_model=PublicCurrentConditions,
     summary="Latest public observation at MBIA",
     description=(
-        "Anonymous. The newest SYNOP for station 78958 that has not been rejected "
-        "or superseded, decoded into public units and labelled provisional until "
-        "accepted. Returns 503 when the register is unavailable."
+        "Anonymous. The newest accepted SYNOP for station 78958, decoded into "
+        "public units. A saved hour that is not accepted is left out, and so is "
+        "a correction until it is accepted: the approved version stays. An hour "
+        "made by the hourly-sheet import is shown as provisional until accepted. "
+        "Returns 503 when the register is unavailable."
     ),
     responses={503: {"description": "Register unavailable"}},
 )
@@ -1471,9 +1473,10 @@ async def public_current_conditions(
         "Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), "
         "heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact "
         "R10mm and CDD), highest and lowest temperature, mean wind with the "
-        "prevailing direction and the top gust, from non-rejected SYNOPs for "
+        "prevailing direction and the top gust, from accepted SYNOPs (and "
+        "imported hours not yet accepted) for "
         "station 78958, for one UTC month (default: the current month to date). "
-        "Provisional until every contributing reading is accepted. `summary` is "
+        "Provisional while an imported hour in it is not accepted. `summary` is "
         "null with no readings; individual figures are null when not reported, "
         "never zero. Returns 503 when the register is unavailable."
     ),

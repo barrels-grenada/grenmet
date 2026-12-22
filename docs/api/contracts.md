@@ -2843,13 +2843,16 @@ earlier issues as Morning / Midday / Evening tabs beside the newest.
 ### Public current conditions
 
 `GET /api/v1/eregister/public/current` is anonymous and `no-store`. It returns the
-newest SYNOP for MBIA (station 78958) that is not rejected or superseded (by state
-or by a newer row's `supersedes_id`) and is not timed more than 15 minutes ahead,
+newest SYNOP for MBIA (station 78958) that is accepted (an hour the hourly-sheet
+importer made stays public as a draft; a correction that is not accepted yet leaves
+the approved version public; a keyed draft is never public) and is not timed more
+than 15 minutes ahead,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `status` is `provisional` until the reading is
-`accepted` (`historical` for an imported archive record), following real-time practice; weather.gd labels it so. Staff fields
+present weather and cloud cover. `status` is `accepted` for an approved hour,
+`provisional` only for an imported hour not yet accepted, and `historical` for an
+imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
 reading returns `{"observation": null}`; an unavailable register returns 503.
 
@@ -2893,13 +2896,13 @@ Readings dated before 1900 are not read. No 1991-2020 baseline or percentile ind
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,
 stale-while-revalidate=600`; 503 is `no-store`). It aggregates, in SQL, the same
-non-rejected, non-superseded MBIA SYNOPs as `/public/current` for one UTC month
+MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not yet accepted) for one UTC month
 (default: the current month to date; future months are empty). Rainfall is the sum
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
 section 3 maximum/minimum groups and decimal air temperatures, with the time of
-each. `provisional` is true unless every contributing reading is `accepted`.
+each. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its
@@ -3104,7 +3107,7 @@ Recording and reading the register (`POST` and `GET
 /api/v1/eregister/observations`, `GET .../{id}/sends`) need one of
 `eregister.observe` (role `eregister-observer`), `eregister.qc` or
 `eregister.send`; anyone else gets `403`. A saved SYNOP shows on the public
-weather site as provisional, so a signed-in account alone is not enough.
+weather site only once it is accepted, so a signed-in account alone is not enough.
 
 _Action keys (#3424, migration `eregistersplits20261212`)._ Each action has its own
 key and no longer accepts the broad one: accept, reject, reopen, review and correct

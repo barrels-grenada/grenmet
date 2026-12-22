@@ -258,14 +258,19 @@ export default async function HandoverListPage({
           by: session.userId,
         })
       : null;
-  const notice = draft
-    ? { good: false, text: `Not handed over. ${draft.reason}` }
-    : noticeFromFlash(flash, {
-        entry: {
-          ok: "Handover made. The next shift can now acknowledge it.",
-          conflict: HANDOVER_CONFLICTS.create,
-        },
-      });
+  const said = noticeFromFlash(flash, {
+    entry: {
+      ok: "Handover made. The next shift can now acknowledge it.",
+      conflict: HANDOVER_CONFLICTS.create,
+    },
+  });
+  // The kept fields last five minutes; the refusal is announced only once.
+  // A post too large to read keeps nothing new, so an older draft's reason is stale.
+  const own = draft?.reason && !flash?.startsWith("too-large");
+  const notice =
+    own && said && !said.good
+      ? { good: false, text: `Not handed over. ${draft.reason}` }
+      : said;
   return (
     <Shell
       email={session.email}

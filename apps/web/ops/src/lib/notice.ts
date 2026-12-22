@@ -1,3 +1,6 @@
+/** The handover list's path: the one page that keeps a draft. Slug characters only. */
+export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
+
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
 /** Seconds the flash cookie lives: long enough for the redirect, short enough to never linger. */

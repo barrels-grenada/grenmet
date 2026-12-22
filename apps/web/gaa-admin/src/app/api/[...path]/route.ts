@@ -1,8 +1,13 @@
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { isBackgroundRequest } from "@/lib/background-request";
+import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
 import {
@@ -140,6 +145,22 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
   // response with no Cache-Control of its own is never cached by a shared cache.
   if (!responseHeaders.has("cache-control")) {
     responseHeaders.set("cache-control", "private, no-store");
+  }
+
+  // src/proxy.ts no longer sees /api (its body would be copied first, #2351), so
+  // the app's policy is set here, as the proxy used to set it: a file the API
+  // sends and a person opens at its address (HTML, SVG) still gets the same
+  // nonce policy, with `frame-ancestors 'self'` so the PDF previews that frame
+  // these answers keep working. Appended, so a policy the API sent stays too and
+  // the browser applies both.
+  for (const { key, value } of contentSecurityPolicyNonceHeaders({
+    app: "gaa-admin",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  })) {
+    responseHeaders.append(key, value);
   }
 
   return new NextResponse(upstreamResponse.body, {

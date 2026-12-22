@@ -48,6 +48,9 @@ const TRUSTED_SAVE =
 const NEXT_KEY = /^\s*[a-z-]+:(?:\s|$)/u;
 const IGNORED_LINE = /^\s*(?:#.*)?$/u;
 const BARE_INSTALL = /playwright install/u;
+// Only for a checkout older than the script (staging-smoke.yml's journeys).
+const FALLBACK =
+  "run: if [ -f scripts/ci/install-chromium.sh ]; then bash scripts/ci/install-chromium.sh; else pnpm exec playwright install --with-deps chromium; fi";
 
 function hasTrustedCondition(step) {
   const lines = step.split("\n").filter((line) => !IGNORED_LINE.test(line));
@@ -145,7 +148,7 @@ const workflow = (name) =>
 
 test("workflows install Chromium only through the bounded script", () => {
   for (const name of INSTALLERS) {
-    const source = workflow(name);
+    const source = workflow(name).replace(FALLBACK, "");
     assert.ok(
       source.includes("run: bash scripts/ci/install-chromium.sh"),
       name
@@ -165,7 +168,7 @@ test("the worst case ends before the calling step is cut off", () => {
   for (const name of INSTALLERS) {
     const steps = workflow(name)
       .split(STEP_START)
-      .filter((step) => step.includes("scripts/ci/install-chromium.sh\n"));
+      .filter((step) => step.includes("bash scripts/ci/install-chromium.sh"));
     assert.ok(steps.length > 0, name);
     for (const step of steps) {
       const limit = Number(STEP_SECONDS.exec(step)?.[1] ?? fallback);
@@ -177,7 +180,7 @@ test("the worst case ends before the calling step is cut off", () => {
 });
 
 /** Runs the script against a fake Playwright whose body is `body`. */
-function install(t, body) {
+function install(t, body, seconds = "1") {
   const dir = mkdtempSync(join(tmpdir(), "install-chromium-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -203,12 +206,21 @@ function install(t, body) {
         `echo "$*" >> "$TEST_LOG"\n${body}`
       ),
       PLAYWRIGHT_BROWSERS_PATH: join(dir, "browsers"),
-      CHROMIUM_ATTEMPT_SECONDS: "1",
+      CHROMIUM_ATTEMPT_SECONDS: seconds,
       TEST_LOG: log,
     },
   });
   return { result, calls: readFileSync(log, "utf8").trim().split("\n") };
 }
+
+test("a limit that is not a whole number is refused before any install", (t) => {
+  for (const seconds of ["0", "1.5", "2m", "-1"]) {
+    const { result, calls } = install(t, "exit 0", seconds);
+    assert.equal(result.status, 1, seconds);
+    assert.ok(result.stdout.includes("::error::CHROMIUM_ATTEMPT_SECONDS"));
+    assert.deepEqual(calls, [""], seconds);
+  }
+});
 
 test("an install that hangs is stopped, retried once, then reported", (t) => {
   const { result, calls } = install(t, "sleep 30");

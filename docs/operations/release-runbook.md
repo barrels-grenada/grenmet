@@ -198,7 +198,8 @@ copy, while merge-queue runs, staging and releases read `main`'s only; it
 appears after the first push to `main` that carries these workflows, and after a
 lockfile change on `dev` it is the older store until the next release.
 `scripts/ci/install-chromium.sh` gives each browser install phase two bounded
-attempts.
+attempts. Deploy jobs restore `main`'s pnpm store, so deleting that cache entry
+is how to recover from a bad one.
 
 ## 1. Pre-flight on dev
 

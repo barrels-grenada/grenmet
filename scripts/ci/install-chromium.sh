@@ -8,6 +8,11 @@ set -euo pipefail
 playwright=${PLAYWRIGHT_BIN:-$PWD/node_modules/.bin/playwright}
 limit=${CHROMIUM_ATTEMPT_SECONDS:-110}
 attempts=2
+# timeout reads 0 as no limit at all.
+if ! [[ $limit =~ ^[1-9][0-9]*$ ]]; then
+  echo "::error::CHROMIUM_ATTEMPT_SECONDS must be a whole number of seconds above 0, got '$limit'."
+  exit 1
+fi
 # Worst case: both phases use both attempts, 4 x (limit + 10s to kill) plus 70s of
 # package repair. That must end before the calling step's timeout-minutes, or the
 # step is cut off without the message below (shared-caches.test.mjs checks it).

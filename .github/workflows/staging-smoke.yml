@@ -204,7 +204,8 @@ jobs:
           pnpm install --frozen-lockfile --filter barrelsgd-monorepo
       - name: Install Chromium
         timeout-minutes: 10
-        run: bash scripts/ci/install-chromium.sh
+        # This workflow is main's; a re-run or rollback can check out a commit without the script.
+        run: if [ -f scripts/ci/install-chromium.sh ]; then bash scripts/ci/install-chromium.sh; else pnpm exec playwright install --with-deps chromium; fi
       - name: Require the staging secrets
         # Fail closed (#3436): empty secrets would skip the signed-in journeys
         # and still go green, and `verify` would tag the tree.

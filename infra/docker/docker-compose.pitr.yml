@@ -1,13 +1,12 @@
 # Point-in-time recovery overlay (#2195, docs/operations/pitr.md).
-# DISABLED BY DEFAULT: nothing loads this file. docker-compose.deploy.yml, the
-# deploy workflow and scripts/production/core.sh are unchanged, so the running
-# database is not touched. Do not add this file by hand on a server: a deploy deletes
-# its secrets file when it ends, and the next one puts the plain image back. A deploy
-# has to load it first (docs/operations/pitr.md, "Before enabling"). Today only
-# infra/postgres/pitr/pitr-drill.sh uses it, on a laptop.
+# DISABLED BY DEFAULT: scripts/production/core.sh loads this file only when the
+# environment sets PITR_ENABLED=true, after render-env.py has checked every value. Do not
+# add it by hand on a server: a deploy deletes its secrets file when it ends, and the next
+# one puts back what the switch says.
 #
-# Never enable this overlay on an older copy of a volume (a restored or swapped
-# one) without a NEW PITR_WALG_GENERATION: it would write into the old archive.
+# Use a NEW PITR_WALG_GENERATION on an older copy of a volume (a restored or swapped one),
+# which would write into the old archive, and every time recovery is switched on again:
+# the WAL written in between is stored nowhere, so the old archive has a gap.
 #
 # Needs PITR_POSTGRES_IMAGE: infra/postgres/pitr/Dockerfile (PostgreSQL 18 plus WAL-G),
 # published by the owner and pinned by digest. Compose refuses to start without it,
@@ -29,7 +28,7 @@ services:
       - -c
       - archive_timeout=300
       - -c
-      # Through sh: deploys copy the database scripts without the execute bit.
+      # The scripts are in the image (infra/postgres/pitr/Dockerfile).
       - archive_command=sh /opt/grenmet/pitr/walg-archive.sh %p
     environment:
       # Base prefix only; pitr-env.sh appends the generation and the cluster's system identifier.
@@ -49,7 +48,3 @@ services:
       WALG_UPLOAD_CONCURRENCY: "2"
       PGUSER: ${POSTGRES_USER}
       PGDATABASE: ${POSTGRES_DB}
-    volumes:
-      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/walg-archive.sh:/opt/grenmet/pitr/walg-archive.sh:ro
-      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-env.sh:/opt/grenmet/pitr/pitr-env.sh:ro
-      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-health.sh:/opt/grenmet/pitr/pitr-health.sh:ro

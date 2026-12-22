@@ -206,6 +206,55 @@ VOLUME_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 VOLUME_MAJOR = re.compile(r"pgdata(1[0-9])$")
 
 
+# Point-in-time recovery (#2195, docs/operations/pitr.md), off unless PITR_ENABLED is
+# "true". On, all seven are required, and a refusal names the setting, never its value.
+PITR_FORMATS = {
+    "PITR_POSTGRES_IMAGE": (
+        r"ghcr\.io/barrels-grenada/postgres-walg@sha256:[0-9a-f]{64}",
+        "must be ghcr.io/barrels-grenada/postgres-walg@sha256:<digest>",
+    ),
+    "PITR_WALG_GENERATION": (r"g[1-9][0-9]*", "must be g and a number from 1 (g1, g2, ...)"),
+    "PITR_R2_ENDPOINT": (
+        r"https://[0-9a-f]{32}(?:\.eu)?\.r2\.cloudflarestorage\.com",
+        "must be https://<account id>.r2.cloudflarestorage.com",
+    ),
+    "PITR_R2_ACCESS_KEY_ID": (r"\S{16,}", "must be the key id of the host token, without spaces"),
+    "PITR_R2_SECRET_ACCESS_KEY": (r"\S{16,}", "must be the secret of the host token, without spaces"),
+}
+# One armored block on one line, each line break written as the two characters \n.
+PITR_PUBLIC_KEY = re.compile(
+    r"-----BEGIN PGP PUBLIC KEY BLOCK-----(?:\\n[^\\]*)+\\n-----END PGP PUBLIC KEY BLOCK-----\\n"
+)
+
+
+def point_in_time_recovery(environment, deployment_environment):
+    """The overlay's settings, or nothing at all while recovery is off."""
+    switch = environment.get("PITR_ENABLED", "")
+    if switch not in {"", "true", "false"}:
+        raise ValueError("PITR_ENABLED must be true or false")
+    if switch != "true":
+        return {}
+    values = {"PITR_ENABLED": "true"}
+    for key, (pattern, rule) in PITR_FORMATS.items():
+        value = environment.get(key, "")
+        if not re.fullmatch(pattern, value):
+            raise ValueError(f"{key} {rule}")
+        values[key] = value
+    # The environment is part of the path, so staging can never write to production's archive.
+    prefix = environment.get("PITR_WALG_S3_PREFIX", "")
+    if not re.fullmatch(rf"s3://[a-z0-9][a-z0-9-]{{1,61}}[a-z0-9]/{deployment_environment}/pitr", prefix):
+        raise ValueError(f"PITR_WALG_S3_PREFIX must be s3://<bucket>/{deployment_environment}/pitr")
+    values["PITR_WALG_S3_PREFIX"] = prefix
+    key = environment.get("PITR_WALG_PGP_PUBLIC_KEY", "").replace("\r", "").strip().replace("\n", "\\n")
+    if key and not key.endswith("\\n"):
+        key += "\\n"
+    # The private key must never reach this host: it could read every backup.
+    if "PRIVATE" in key or key.count("BEGIN PGP") != 1 or not PITR_PUBLIC_KEY.fullmatch(key):
+        raise ValueError("PITR_WALG_PGP_PUBLIC_KEY must be one armored PGP public key and no private key")
+    values["PITR_WALG_PGP_PUBLIC_KEY"] = key
+    return values
+
+
 def core_postgres(config, environment):
     """Image, data mount and volume of the core database, checked as one set."""
     image = environment.get("CORE_POSTGRES_IMAGE", "")
@@ -563,6 +612,7 @@ def render(config, environment, notices=None):
     if deployment_environment == "staging" and values.get("CLOUDFLARE_PROXY_ENABLED") != "true":
         raise ValueError("CLOUDFLARE_PROXY_ENABLED must be true on staging: Cloudflare Access is its only gate and the origin gate must be on")
     values.update(bot_check(environment, values, deployment_environment))
+    values.update(point_in_time_recovery(environment, deployment_environment))
     storage, legacy_used = app_storage(environment, deployment_environment)
     values.update(storage)
     if legacy_used and notices is not None:

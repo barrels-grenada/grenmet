@@ -94,6 +94,7 @@ step "Source database from the real overlay (docker-compose.pitr.yml)"
 cat >"$work/base.yml" <<EOF
 services:
   db:
+    image: $image
     mem_limit: 768m
     environment: { POSTGRES_USER: drill, POSTGRES_PASSWORD: drill, POSTGRES_DB: drill }
     volumes: ["pgdata:/var/lib/postgresql"]
@@ -104,15 +105,20 @@ networks:
   drill: { name: $id, external: true }
 EOF
 wait_for 60 "the S3 bucket" docker exec "$id-s3" wget -q --spider -T 2 http://127.0.0.1:8888/buckets/pitr/
-CORE_DB_SCRIPTS_DIR="$root/infra/postgres" POSTGRES_USER=drill POSTGRES_DB=drill \
-  PITR_POSTGRES_IMAGE="$image" PITR_WALG_GENERATION=g1 PITR_WALG_S3_PREFIX=s3://pitr/drill/pitr \
-  PITR_R2_ENDPOINT=http://s3:9000 PITR_R2_ACCESS_KEY_ID="$host_key" PITR_R2_SECRET_ACCESS_KEY="$host_secret" \
-  PITR_WALG_PGP_PUBLIC_KEY="$public_key" \
-  docker compose -p "$id" -f "$work/base.yml" -f "$root/infra/docker/docker-compose.pitr.yml" up -d db 2>"$work/compose.log" ||
-  { cat "$work/compose.log" >&2; die "the overlay did not start"; }
-# Over TCP: the image's first-start setup server listens on the socket only.
-wait_for 60 "the source database" docker exec "$db" pg_isready -q -h 127.0.0.1 -U drill
-sql() { docker exec "$db" psql -v ON_ERROR_STOP=1 -qAtc "$1"; }
+up() { # up <generation>, or nothing for a database without the overlay
+  local files=(-f "$work/base.yml")
+  [[ -z "${1:-}" ]] || files+=(-f "$root/infra/docker/docker-compose.pitr.yml")
+  POSTGRES_USER=drill POSTGRES_DB=drill \
+    PITR_POSTGRES_IMAGE="$image" PITR_WALG_GENERATION="${1:-}" PITR_WALG_S3_PREFIX=s3://pitr/drill/pitr \
+    PITR_R2_ENDPOINT=http://s3:9000 PITR_R2_ACCESS_KEY_ID="$host_key" PITR_R2_SECRET_ACCESS_KEY="$host_secret" \
+    PITR_WALG_PGP_PUBLIC_KEY="$public_key" \
+    docker compose -p "$id" "${files[@]}" up -d db 2>"$work/compose.log" ||
+    { cat "$work/compose.log" >&2; die "the database did not start"; }
+  # Over TCP: the image's first-start setup server listens on the socket only.
+  wait_for 60 "the source database" docker exec "$db" pg_isready -q -h 127.0.0.1 -U drill
+}
+up g1
+sql() { docker exec "$db" psql -U drill -d drill -v ON_ERROR_STOP=1 -qAtc "$1"; }
 walg() { docker exec "$@"; }
 in_env='. /opt/grenmet/pitr/pitr-env.sh && '
 docker exec "$db" pgbench -q -i -s "$scale" >/dev/null 2>&1 || die "pgbench data"
@@ -151,7 +157,8 @@ ok "$health"
 # after the stored copy: that is a restored server repeating old names. The read-only key
 # stands in for the lock: it refuses every write.
 fallback() { # fallback <segment> <when it was written>
-  docker exec -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
+  # As postgres, which runs archive_command: it must be able to leave its record.
+  docker exec -u postgres -e AWS_ACCESS_KEY_ID="$restore_key" -e AWS_SECRET_ACCESS_KEY="$restore_secret" "$db" \
     sh -c 'f=$(mktemp -d)/$1; head -c 16777216 /dev/zero >"$f"; touch -d "$2" "$f"; sh /opt/grenmet/pitr/walg-archive.sh "$f"' sh "$1" "$2" >"$work/fallback.log" 2>&1
 }
 fallback "$last_wal" '1 hour ago' || { tail -5 "$work/fallback.log" >&2; die "an archived segment was not recognised after a refused write"; }
@@ -160,6 +167,15 @@ grep -q 'already archived' "$work/fallback.log" || die "the read-only key could 
 ! fallback "$last_wal" '1 hour' || die "a segment written after the stored copy was reported as archived"
 grep -q PITR_WALG_GENERATION "$work/fallback.log" || die "a segment written after the stored copy was refused for another reason"
 ok "a refused write counts as archived only when that segment is in the bucket and not older than it"
+unhealthy() { # unhealthy <text the health check must print>
+  local report
+  ! report=$(docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh) || die "pitr-health.sh passed, expected: $1"
+  [[ "$report" == *"$1"* && "$(grep -c UNHEALTHY <<<"$report")" == 1 ]] || die "expected only '$1' from pitr-health.sh, got: $report"
+}
+unhealthy "1 refused pushes counted as already archived"
+docker exec -u postgres "$db" rm /var/lib/postgresql/pitr-already-archived
+docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the record was deleted"
+ok "the health check reports that record until it is deleted"
 # The runbook's lock test, with the read-only key for the two writes the lock must refuse.
 lock_test() { docker exec -e WALG_S3_MAX_RETRIES=0 "$@"; }
 listed() { lock_test "$db" sh -c "$in_env"'wal-g st ls' 2>/dev/null | grep lock-test; }
@@ -249,6 +265,29 @@ left=$(walg "$db" sh -c "$in_env"'wal-g backup-list 2>/dev/null' | grep -c '^bas
 verify=$(walg "$db" sh -c "$in_env"'wal-g wal-verify integrity 2>/dev/null') || die "wal-verify"
 grep -q 'integrity check status: OK' <<<"$verify" || { printf '%s\n' "$verify" >&2; die "WAL is missing after the oldest backup was deleted"; }
 ok "backup-list, delete and wal-verify work without the private key, and no WAL is missing"
+
+step "Recovery switched off and on again"
+write_wal() { # write_wal <segments>
+  for _ in $(seq "$1"); do
+    sql "insert into pitr_marker(note) values ('more')" >/dev/null
+    last_wal=$(sql "select pg_walfile_name(pg_switch_wal())")
+  done
+}
+up
+[[ "$(sql 'show archive_mode')" == off ]] || die "the database still archives without the overlay"
+write_wal 4
+sql checkpoint
+up g1
+write_wal 4
+wait_for 60 "WAL segment $last_wal to be archived" archived
+unhealthy "WAL is missing"
+[[ -z "$(docker exec "$db" sh -c 'find "$PGDATA" -path "*walg_archive_status/*"')" ]] || die "WAL-G marked segments as uploaded on the data volume"
+up g2
+walg "$db" sh -c "$in_env"'wal-g backup-push "$PGDATA"' >"$work/push3.log" 2>&1 || { tail -5 "$work/push3.log" >&2; die "backup-push in the new generation"; }
+write_wal 1
+wait_for 60 "WAL segment $last_wal to be archived" archived
+docker exec "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"
+ok "the health check finds the gap; a new generation and a base backup close it"
 
 awk -v a="$restore_started" -v b="$fetched" -v c="$ready" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {
   printf "\nPITR drill passed. LOCAL restore time: %.1fs (fetch %.1fs, start and replay %.1fs) for a %s database.\nThis is not the staging recovery time.\n", c-a, b-a, c-b, s}'

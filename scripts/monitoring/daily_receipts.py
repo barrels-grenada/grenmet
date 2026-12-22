@@ -61,7 +61,9 @@ Unavailable = ops.Unavailable
 # `core.sh backup` writes, by hand (#3403). Every database that workflow dumps.
 DUMP_DATABASES = (*restore_drill.DAILY_REQUIRED, "gms_cms")
 DUMP_MAX_AGE_HOURS = 24
-EXTRA_BACKUP_KINDS = frozenset({"dumps"})
+# `pitr` asks the database container whether point-in-time recovery works (#2195).
+EXTRA_BACKUP_KINDS = frozenset({"dumps", "pitr"})
+PITR_CHECK_SECONDS = 120
 
 SOURCES = (
     "sentry",
@@ -284,6 +286,24 @@ def dump_failures(
     return 0
 
 
+def recovery_failures(environment: str, env: dict[str, str], runner: Runner) -> int:
+    """0 when the health check in the db container passes, else 1.
+
+    No answer is a failure, not a gap: a deploy that dropped recovery takes the script
+    away too, and a gap in one environment hides the other's result in the merge.
+    """
+    try:
+        container = compose_container(environment, "db", env, runner)
+        result = runner(
+            ["docker", "exec", container, "sh", "/opt/grenmet/pitr/pitr-health.sh"],
+            env=docker_env(env),
+            timeout=PITR_CHECK_SECONDS,
+        )
+    except Unavailable:
+        return 1
+    return int(result.returncode != 0)
+
+
 def backup_failures(
     environment: str, env: dict[str, str], runner: Runner, now: datetime
 ) -> int:
@@ -297,6 +317,13 @@ def backup_failures(
         kind not in ops.BACKUP_KINDS | EXTRA_BACKUP_KINDS for kind in kinds
     ):
         raise Unavailable("backup coverage config unavailable")
+    failures = 0
+    if "pitr" in kinds:
+        # First, and without the bucket settings below: staging has no backup bucket.
+        failures += recovery_failures(environment, env, runner)
+        kinds.remove("pitr")
+        if not kinds:
+            return failures
     bucket = env.get("MONITORING_SPACES_BUCKET", "")
     try:
         endpoint = https_origin(env.get("MONITORING_SPACES_ENDPOINT", ""), SPACES_HOST)
@@ -317,7 +344,6 @@ def backup_failures(
         "AWS_DEFAULT_REGION": env.get("MONITORING_SPACES_REGION") or "us-east-1",
         "AWS_EC2_METADATA_DISABLED": "true",
     }
-    failures = 0
     for kind in kinds:
         if kind == "dumps":
             failures += dump_failures(

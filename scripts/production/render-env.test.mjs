@@ -2816,3 +2816,188 @@ test("the API reaches the weather database as the runtime login, prestart as its
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+// Point-in-time recovery (#2195, docs/operations/pitr.md). Test values only.
+const PITR_SETTINGS = {
+  PITR_POSTGRES_IMAGE: `ghcr.io/barrels-grenada/postgres-walg@sha256:${"c".repeat(64)}`,
+  PITR_WALG_GENERATION: "g1",
+  PITR_WALG_S3_PREFIX: "s3://grenmet-pitr-staging/staging/pitr",
+  PITR_R2_ENDPOINT: `https://${"0".repeat(32)}.r2.cloudflarestorage.com`,
+  PITR_R2_ACCESS_KEY_ID: "test-only-pitr-key-id",
+  PITR_R2_SECRET_ACCESS_KEY: "test-only-pitr-secret-key",
+  PITR_WALG_PGP_PUBLIC_KEY:
+    "-----BEGIN PGP PUBLIC KEY BLOCK-----\\n\\nmDMEtest+/=\\n=AbCd\\n-----END PGP PUBLIC KEY BLOCK-----\\n",
+};
+
+/** Renders with these recovery settings; `text` is null when it was refused. */
+function renderRecovery(settings, environment = "staging") {
+  const directory = mkdtempSync(join(tmpdir(), "delivery-env-pitr-"));
+  try {
+    const { env, config, destination } = fixture(directory);
+    for (const key of ["PITR_ENABLED", ...Object.keys(PITR_SETTINGS)])
+      env[key] = undefined;
+    writeFileSync(
+      config,
+      readFileSync(config, "utf8").replace(
+        "ENVIRONMENT=staging",
+        `ENVIRONMENT=${environment}`
+      )
+    );
+    const result = spawnSync(
+      "python3",
+      ["scripts/production/render-env.py", config, destination],
+      { env: { ...env, ...settings }, encoding: "utf8" }
+    );
+    return {
+      text: result.status === 0 ? readFileSync(destination, "utf8") : null,
+      stderr: result.stderr,
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("recovery off: the rendered file is the same with and without its settings", () => {
+  for (const environment of ["staging", "production"]) {
+    const { text, stderr } = renderRecovery({}, environment);
+    assert.ok(text, stderr);
+    assert.equal(text.includes("PITR"), false);
+    for (const off of [
+      { PITR_ENABLED: "" },
+      { PITR_ENABLED: "false" },
+      PITR_SETTINGS,
+      { ...PITR_SETTINGS, PITR_ENABLED: "" },
+      { ...PITR_SETTINGS, PITR_ENABLED: "false" },
+      { PITR_ENABLED: "false", PITR_POSTGRES_IMAGE: "not-an-image" },
+    ])
+      assert.equal(renderRecovery(off, environment).text, text);
+  }
+});
+
+test("recovery on: the switch and all seven settings are added, nothing else changes", () => {
+  const off = renderRecovery({}).text;
+  const { text, stderr } = renderRecovery({
+    ...PITR_SETTINGS,
+    PITR_ENABLED: "true",
+  });
+  assert.ok(text, stderr);
+  const added = text.split("\n").filter((line) => line.startsWith("PITR_"));
+  assert.deepEqual(
+    added.map((line) => line.split("=")[0]).sort(),
+    ["PITR_ENABLED", ...Object.keys(PITR_SETTINGS)].sort()
+  );
+  // The exact line core.sh looks for.
+  assert.ok(added.includes('PITR_ENABLED="true"'));
+  for (const [key, value] of Object.entries(PITR_SETTINGS))
+    assert.ok(added.includes(`${key}=${JSON.stringify(value)}`), key);
+  assert.equal(
+    text
+      .split("\n")
+      .filter((line) => !line.startsWith("PITR_"))
+      .join("\n"),
+    off
+  );
+});
+
+test("recovery on: a public key pasted with real line breaks is written on one line", () => {
+  const pasted = PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.replaceAll("\\n", "\n");
+  for (const key of [pasted, pasted.replaceAll("\n", "\r\n"), pasted.trim()]) {
+    const { text, stderr } = renderRecovery({
+      ...PITR_SETTINGS,
+      PITR_ENABLED: "true",
+      PITR_WALG_PGP_PUBLIC_KEY: key,
+    });
+    assert.ok(text, stderr);
+    assert.ok(
+      text.includes(
+        `PITR_WALG_PGP_PUBLIC_KEY=${JSON.stringify(PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY)}`
+      )
+    );
+  }
+});
+
+const PRIVATE_KEY = PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.replaceAll(
+  "PUBLIC",
+  "PRIVATE"
+);
+const REFUSED_RECOVERY = {
+  "an unknown switch value": ["PITR_ENABLED", "yes"],
+  "a switch in capitals": ["PITR_ENABLED", "TRUE"],
+  "another image": [
+    "PITR_POSTGRES_IMAGE",
+    `postgres:18@sha256:${"c".repeat(64)}`,
+  ],
+  "an image without a digest": [
+    "PITR_POSTGRES_IMAGE",
+    "ghcr.io/barrels-grenada/postgres-walg:18.7-walg3.0.10",
+  ],
+  "an image of another owner": [
+    "PITR_POSTGRES_IMAGE",
+    `ghcr.io/someone/postgres-walg@sha256:${"c".repeat(64)}`,
+  ],
+  "a generation without a number": ["PITR_WALG_GENERATION", "gen-one"],
+  "generation zero": ["PITR_WALG_GENERATION", "g0"],
+  "the other environment's archive": [
+    "PITR_WALG_S3_PREFIX",
+    "s3://grenmet-pitr-production/production/pitr",
+  ],
+  "a prefix with a trailing slash": [
+    "PITR_WALG_S3_PREFIX",
+    "s3://grenmet-pitr-staging/staging/pitr/",
+  ],
+  "an endpoint that is not R2": [
+    "PITR_R2_ENDPOINT",
+    "https://r2.cloudflarestorage.com.example.invalid",
+  ],
+  "an endpoint without TLS": [
+    "PITR_R2_ENDPOINT",
+    PITR_SETTINGS.PITR_R2_ENDPOINT.replace("https", "http"),
+  ],
+  "a private key": ["PITR_WALG_PGP_PUBLIC_KEY", PRIVATE_KEY],
+  "a private key after the public one": [
+    "PITR_WALG_PGP_PUBLIC_KEY",
+    PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY + PRIVATE_KEY,
+  ],
+  "a cut-off public key": [
+    "PITR_WALG_PGP_PUBLIC_KEY",
+    PITR_SETTINGS.PITR_WALG_PGP_PUBLIC_KEY.slice(0, 60),
+  ],
+};
+for (const [label, [key, value]] of Object.entries(REFUSED_RECOVERY)) {
+  test(`recovery on refuses ${label} and never prints it`, () => {
+    const { text, stderr } = renderRecovery({
+      ...PITR_SETTINGS,
+      PITR_ENABLED: "true",
+      [key]: value,
+    });
+    assert.equal(text, null);
+    assert.ok(stderr.includes(key), stderr);
+    assert.equal(stderr.includes(value), false);
+  });
+}
+
+test("recovery on refuses each missing setting by name", () => {
+  for (const key of Object.keys(PITR_SETTINGS)) {
+    const { text, stderr } = renderRecovery({
+      ...PITR_SETTINGS,
+      PITR_ENABLED: "true",
+      [key]: "",
+    });
+    assert.equal(text, null, key);
+    assert.ok(stderr.includes(key), stderr);
+  }
+});
+
+test("recovery on in production accepts only production's archive", () => {
+  const settings = { ...PITR_SETTINGS, PITR_ENABLED: "true" };
+  assert.equal(renderRecovery(settings, "production").text, null);
+  assert.ok(
+    renderRecovery(
+      {
+        ...settings,
+        PITR_WALG_S3_PREFIX: "s3://grenmet-pitr-production/production/pitr",
+      },
+      "production"
+    ).text
+  );
+});

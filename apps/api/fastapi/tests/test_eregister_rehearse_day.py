@@ -1,0 +1,343 @@
+"""The staging rehearsal of one full UTC day of 78958 (#3041), against the real API."""
+
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from scripts import rehearse_observation_day as rehearsal
+from src.audit.models import AuditEntry
+from src.auth.browser import get_browser_or_token_user
+from src.auth.models import Role, RoleAssignmentScope, User
+from src.auth.models import Session as LoginSession
+from src.eregister.dependencies import get_session
+from src.eregister.models import ERegisterSend
+from src.main import app
+from src.notifications.models import OutboundEmail
+from tests import test_eregister_send as send_tests
+from tests.events.roles import user_with_role
+from tests.factories import assign_role
+
+send_client = send_tests.send_client
+
+OBSERVATIONS = "/api/v1/eregister/observations"
+PASSWORD = "password123"
+
+
+@pytest.fixture
+def day() -> date:
+    return datetime.now(UTC).date() - timedelta(days=1)
+
+
+async def _register(sql: str, **values: Any) -> list[dict[str, Any]]:
+    """Run one statement in the register database, behind the API's back."""
+    async with aclosing(app.dependency_overrides[get_session]()) as sessions:
+        register = await anext(sessions)
+        result = await register.execute(text(sql), values)
+        rows = [dict(row) for row in result.mappings()] if result.returns_rows else []
+        await register.commit()
+        return rows
+
+
+async def _rows() -> list[dict[str, Any]]:
+    return await _register(
+        "SELECT id, state::text AS state, observed_at FROM register_observations"
+        " ORDER BY observed_at"
+    )
+
+
+async def _switch(session: AsyncSession, *, enabled: bool, at: datetime) -> None:
+    """The station's sending switch and the history entry the API writes for it."""
+    await _register("UPDATE observations.stations SET sends_enabled = :on", on=enabled)
+    session.add(
+        AuditEntry(
+            entity_type="eregister_station_settings",
+            entity_id="78958",
+            record_type="eregister_station_settings",
+            record_id="78958",
+            action="update",
+            changes=[{"field": "sends_enabled", "old": not enabled, "new": enabled}],
+            created_at=at.astimezone(UTC).replace(tzinfo=None),
+        )
+    )
+    await session.commit()
+
+
+@pytest.fixture
+async def staff(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession, day: date
+) -> User:
+    """An observer who is also a GMS lead, with sending off since before the day."""
+    del send_client  # the migrated register database it sets up
+    app.dependency_overrides.pop(get_browser_or_token_user, None)
+    user = await user_with_role(db_async, "eregister-observer")
+    lead = await db_async.scalar(select(Role).where(Role.name == "gms-lead"))
+    assert lead is not None
+    await assign_role(db_async, user=user, role=lead, scope=RoleAssignmentScope.ALL)
+    off_since = rehearsal.start_of(day) - timedelta(hours=1)
+    await _switch(db_async, enabled=False, at=off_since)
+    return user
+
+
+@pytest.fixture
+async def staging() -> AsyncGenerator[tuple[httpx.AsyncClient, list[str]]]:
+    """A client for the staging address that answers from the app under test."""
+    calls: list[str] = []
+
+    async def note(request: httpx.Request) -> None:
+        calls.append(f"{request.method} {request.url.path}")
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url=rehearsal.STAGING,
+        event_hooks={"request": [note]},
+    ) as client:
+        yield client, calls
+
+
+def _account(user: User) -> dict[str, str]:
+    return {"REHEARSAL_EMAIL": user.email, "REHEARSAL_PASSWORD": PASSWORD}
+
+
+async def _count(session: AsyncSession, model: Any) -> int:
+    return int(await session.scalar(select(func.count()).select_from(model)) or 0)
+
+
+async def _spoil(session: AsyncSession, day: date) -> None:
+    """One fault for each check: a draft hour, a changed value, a send, the switch."""
+    first, second = [row["id"] for row in await _rows()][:2]
+    await _register(
+        "UPDATE register_observations SET state = 'draft' WHERE id = :id", id=first
+    )
+    await _register(
+        "UPDATE register_observations SET body ="
+        " jsonb_set(body, '{air_temp}', '\"0299\"') WHERE id = :id",
+        id=second,
+    )
+    at = rehearsal.start_of(day).replace(tzinfo=None) + timedelta(hours=1)
+    session.add(
+        ERegisterSend(
+            observation_id=second,
+            station_id="78958",
+            observed_at=at,
+            target="wis2",
+            status="sent",
+            sent_at=at + timedelta(minutes=5),
+        )
+    )
+    await session.commit()
+    await _switch(session, enabled=True, at=datetime.now(UTC))
+
+
+async def test_a_full_day_passes_and_then_each_check_fails_on_its_own_fault(
+    staff: User,
+    staging: tuple[httpx.AsyncClient, list[str]],
+    db_async: AsyncSession,
+    day: date,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, calls = staging
+    checks = rehearsal.Rehearsal.checks
+    rows: list[dict[str, Any]] = []
+    said: list[str] = []
+    after: list[str] = []
+
+    async def check_spoil_check(self: rehearsal.Rehearsal, say: rehearsal.Say) -> bool:
+        """The day is filled once: checked as it is, then again with the faults."""
+        passed = await checks(self, say)
+        rows.extend(await _rows())
+        assert await _count(db_async, ERegisterSend) == 0
+        assert await _count(db_async, OutboundEmail) == 0
+        await _spoil(db_async, day)
+        assert await checks(self, after.append) is False
+        return passed
+
+    monkeypatch.setattr(rehearsal.Rehearsal, "checks", check_spoil_check)
+    assert await rehearsal.run(client, day, _account(staff), said.append) == 0, said
+    assert said == [
+        f"Recorded and approved 24 made-up hours for {day}.",
+        "PASS  Check 1, sending is still off.",
+        "PASS  Check 2, all 24 hours are recorded and accepted.",
+        "PASS  Check 3, nothing was sent or queued.",
+        "PASS  Check 5, the export holds the 24 hours as recorded.",
+    ]
+    assert [row["state"] for row in rows] == ["accepted"] * 24
+    assert [row["observed_at"].astimezone(UTC).hour for row in rows] == [*range(24)]
+    assert {row["observed_at"].astimezone(UTC).date() for row in rows} == {day}
+    # It only signs in, records, approves and reads, and it signs out at the end.
+    writes = {c for c in calls if not c.startswith("GET ")}
+    approvals = {f"POST {OBSERVATIONS}/{row['id']}/accept" for row in rows}
+    assert writes == {
+        "POST /api/v1/auth/sessions",
+        f"POST {OBSERVATIONS}",
+        *approvals,
+        "POST /api/v1/auth/sessions/logout",
+    }
+    assert calls[-1] == "POST /api/v1/auth/sessions/logout"
+    login = (await db_async.scalars(select(LoginSession))).one()
+    assert login.revoked_at is not None
+
+    assert after == [
+        "FAIL  Check 1, sending is still off: sending is on.",
+        "FAIL  Check 2, all 24 hours are recorded and accepted:"
+        " 00 UTC is recorded (draft); 01 UTC is sent (accepted).",
+        "FAIL  Check 3, nothing was sent or queued: the deliveries page counts 23 as"
+        " sending off; the deliveries page counts 1 as on time; 01 UTC has a wis2 send,"
+        " sent.",
+        "FAIL  Check 5, the export holds the 24 hours as recorded: the export holds 23"
+        " hours; 00 UTC is not in the export at its own time; 01 UTC air_temp is 0299,"
+        " recorded 0251.",
+    ]
+
+
+async def test_one_rejected_hour_makes_the_day_unusable(
+    staff: User, staging: tuple[httpx.AsyncClient, list[str]], day: date
+) -> None:
+    client, _ = staging
+    app.dependency_overrides[get_browser_or_token_user] = lambda: staff
+    entry = {
+        "station_id": "78958",
+        "kind": "SYNOP",
+        "observed_at": (rehearsal.start_of(day) + timedelta(hours=5)).isoformat(),
+        "body": rehearsal.made_up_hour(day, 5),
+    }
+    assert (await client.post(OBSERVATIONS, json=entry)).status_code == 201
+    app.dependency_overrides.pop(get_browser_or_token_user)
+    await _register("UPDATE register_observations SET state = 'rejected'")
+    said: list[str] = []
+    assert await rehearsal.run(client, day, _account(staff), said.append) == 2
+    assert said[0].startswith(f"REFUSED  {day} already holds 1 hour(s).")
+    assert len(await _rows()) == 1
+
+
+async def test_it_refuses_while_sending_is_on(
+    staff: User,
+    staging: tuple[httpx.AsyncClient, list[str]],
+    db_async: AsyncSession,
+    day: date,
+) -> None:
+    client, _ = staging
+    await _switch(db_async, enabled=True, at=datetime.now(UTC))
+    said: list[str] = []
+    assert await rehearsal.run(client, day, _account(staff), said.append) == 2
+    assert said[0].startswith("REFUSED  Sending is on for 78958.")
+    assert await _rows() == []
+
+
+async def test_it_refuses_a_day_on_which_sending_was_still_on(
+    staff: User,
+    staging: tuple[httpx.AsyncClient, list[str]],
+    db_async: AsyncSession,
+    day: date,
+) -> None:
+    client, _ = staging
+    noon = rehearsal.start_of(day) + timedelta(hours=12)
+    await _switch(db_async, enabled=True, at=noon - timedelta(hours=6))
+    await _switch(db_async, enabled=False, at=noon)
+    said: list[str] = []
+    assert await rehearsal.run(client, day, _account(staff), said.append) == 2
+    assert said[0].startswith(f"REFUSED  Sending was not off for the whole of {day}")
+    assert await _rows() == []
+
+
+@pytest.mark.usefixtures("staff")
+async def test_an_account_without_the_gms_lead_role_is_refused_before_it_writes(
+    staging: tuple[httpx.AsyncClient, list[str]], db_async: AsyncSession, day: date
+) -> None:
+    client, _ = staging
+    observer = await user_with_role(db_async, "eregister-observer")
+    said: list[str] = []
+    assert await rehearsal.run(client, day, _account(observer), said.append) == 2
+    assert "/org/missing-hours answered 403" in said[0]
+    assert await _rows() == []
+
+
+async def test_a_wrong_password_is_refused_and_never_shown(
+    staff: User, staging: tuple[httpx.AsyncClient, list[str]], day: date
+) -> None:
+    client, calls = staging
+    said: list[str] = []
+    account = {**_account(staff), "REHEARSAL_PASSWORD": "not-the-password"}
+    assert await rehearsal.run(client, day, account, said.append) == 2
+    assert calls == ["POST /api/v1/auth/sessions"]
+    assert "/auth/sessions answered 400" in said[0]
+    assert "not-the-password" not in said[0]
+    assert staff.email not in said[0]
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://api.barrels.gd",
+        "http://api.staging.barrels.gd",
+        "https://api.staging.barrels.gd.example.com",
+        "http://localhost:8000",
+    ],
+)
+async def test_it_only_talks_to_staging(address: str, day: date) -> None:
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"called {request.url}")
+
+    said: list[str] = []
+    transport = httpx.MockTransport(unreachable)
+    account = {"REHEARSAL_EMAIL": "a@example.com", "REHEARSAL_PASSWORD": PASSWORD}
+    async with httpx.AsyncClient(transport=transport, base_url=address) as client:
+        assert await rehearsal.run(client, day, account, said.append) == 2
+    assert said[0].startswith(
+        f"REFUSED  This command only talks to {rehearsal.STAGING}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("days_ago", "account", "reason"),
+    [
+        (0, True, "has not ended in UTC"),
+        (-1, True, "has not ended in UTC"),
+        (31, True, "is too old"),
+        (1, False, "Set REHEARSAL_EMAIL and REHEARSAL_PASSWORD in the environment"),
+    ],
+)
+async def test_a_day_or_an_account_it_cannot_use_is_refused_without_a_call(
+    staging: tuple[httpx.AsyncClient, list[str]],
+    days_ago: int,
+    account: bool,
+    reason: str,
+) -> None:
+    client, calls = staging
+    chosen = datetime.now(UTC).date() - timedelta(days=days_ago)
+    names = ("REHEARSAL_EMAIL", "REHEARSAL_PASSWORD")
+    said: list[str] = []
+    environ = dict.fromkeys(names, "a@example.com") if account else {}
+    assert await rehearsal.run(client, chosen, environ, said.append) == 2
+    assert reason in said[0]
+    assert calls == []
+
+
+async def test_it_stops_before_an_approval_when_sending_comes_on(
+    staff: User,
+    staging: tuple[httpx.AsyncClient, list[str]],
+    db_async: AsyncSession,
+    day: date,
+) -> None:
+    client, calls = staging
+
+    async def turn_on_after_three_hours(request: httpx.Request) -> None:
+        saves = calls.count(f"POST {OBSERVATIONS}")
+        if saves == 3 and request.url.path == OBSERVATIONS:
+            await _switch(db_async, enabled=True, at=datetime.now(UTC))
+
+    client.event_hooks["request"].append(turn_on_after_three_hours)
+    said: list[str] = []
+    assert await rehearsal.run(client, day, _account(staff), said.append) == 1
+    assert said == [
+        "FAIL  Stopped: Sending was turned on during the rehearsal.",
+        f"At least 3 hours of {day} stay in the register. Choose another day next time.",
+    ]
+    assert [row["state"] for row in await _rows()] == ["accepted", "accepted", "draft"]
+    assert await _count(db_async, ERegisterSend) == 0
+    assert calls[-1] == "POST /api/v1/auth/sessions/logout"

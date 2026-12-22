@@ -100,6 +100,29 @@ with the evidence kept in the issue:
 4. Confirm the missing-hour alert flag decision (plan, section 4.3) and that the observers
    know approval does not send anything.
 
+**A whole day on staging with one command.** For step 3, a person runs this from
+`apps/api/fastapi`:
+
+```bash
+uv run --frozen --package fast-back python scripts/rehearse_observation_day.py --day 2026-12-29
+```
+
+It records and approves 24 made-up hours for that past UTC day, as an observer does. Then it
+does daily checks 1 to 3 and the export of check 5 (section 3), one line each: PASS or FAIL.
+
+- **Turn sending off on staging before the chosen day begins** (20:00 in Grenada the evening
+  before). A day on which sending was still on for any hour is refused, because check 3 could
+  not pass.
+- It only talks to staging. It also refuses to start while sending is on, or when the day
+  already holds an hour, also a rejected one.
+- It never deletes, so the hours stay in staging's register. Use a new day each time, and one
+  that the observers do not practise on.
+- The account needs `eregister-observer` and `gms-lead` on staging. It is read from the
+  environment only: `REHEARSAL_EMAIL`, `REHEARSAL_PASSWORD` and, for an account with an
+  authenticator, `REHEARSAL_CODE` (a fresh code each time). Type the password with
+  `read -rs REHEARSAL_PASSWORD && export REHEARSAL_PASSWORD`, so that it stays out of the
+  shell history, and never put any of them in a file here.
+
 The switch is a database setting, not an environment value: it changes with no deploy,
 and a restart does not reset it.
 

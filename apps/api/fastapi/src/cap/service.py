@@ -313,6 +313,9 @@ async def get_alert_by_identifier(
 async def get_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
+    # Local, as in submit_alert and approve_alert.
+    from src.baseline.models import ApprovalPolicy
+
     require_permission(current_user=current_user, permission_key="cap.alert.read")
     alert = await get_alert_or_404(session=session, alert_id=alert_id)
     public = await _to_public(session=session, alert=alert)
@@ -321,6 +324,8 @@ async def get_alert(
     public.author_user_ids = sorted(
         await _content_authors(session=session, alert=alert), key=str
     )
+    policy = await session.get(ApprovalPolicy, "cap")
+    public.self_approval_allowed = policy is not None and policy.allow_self_approval
     # The desk shows where a cancelled or updated alert went, so a forecaster
     # can follow the cycle forward. Any status and scope: the desk sees all.
     successors = await session.execute(
@@ -698,6 +703,9 @@ def _copy_payload(
     )
 
 
+DRILL_STATUSES = frozenset({CapStatus.EXERCISE, CapStatus.TEST})
+
+
 async def duplicate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapAlertPublic:
@@ -717,7 +725,11 @@ async def duplicate_alert(
         current_user=current_user,
         payload=_copy_payload(
             public,
-            status=CapStatus.DRAFT,
+            # A drill stays a drill. A copy of a real warning starts as Draft, so
+            # nobody issues one by accident.
+            status=public.status
+            if public.status in DRILL_STATUSES
+            else CapStatus.DRAFT,
             msg_type=public.msg_type,
             references=[
                 CapReferenceCreate(

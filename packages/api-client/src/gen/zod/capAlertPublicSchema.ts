@@ -112,6 +112,10 @@ export const capAlertPublicSchema = z.object({
    */
   author_user_ids: z.array(z.uuid()).optional(),
   /**
+   * Self Approval Allowed
+   */
+  self_approval_allowed: z.boolean().optional().default(false),
+  /**
    * Self Approved
    */
   self_approved: z.boolean().optional().default(false),

@@ -4,6 +4,8 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  
 
+Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
+
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic

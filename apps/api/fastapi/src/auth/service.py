@@ -704,7 +704,7 @@ async def set_password(
     changed_at = utc_now()
     user.password_changed_at = changed_at
     session.add(user)
-    # Take the account lock before updating sessions, in the same order as rotation.
+    # Autoflush is off, so flush now to lock the account before challenges and sessions.
     await session.flush()
     from src.auth.modern_models import AuthChallenge
 

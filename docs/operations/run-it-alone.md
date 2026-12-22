@@ -18,8 +18,11 @@ design, but nobody has timed it on a phone yet.
 
 - The repository is public. Never paste a secret, a key or a log with personal
   data into an issue, a pull request or a chat.
-- Agents do not deploy to production, merge to `main` or approve a deployment.
-  The owner does (`AGENTS.md`, Never).
+- Agents never deploy to production, merge to `staging` or `main`, publish
+  releases, approve a deployment, change or rotate secrets, spend money, delete
+  anything, grant access or run a restore. Those are the owner's steps
+  (`AGENTS.md`, Never). Nothing on this page is permission for an agent to do
+  them.
 - If something is wrong and you are unsure, the incident runbook has the first 15
   minutes: [incident runbook](incident-runbook.md).
 
@@ -52,10 +55,14 @@ take a while; the production deploy then waits for your click.
 1. Read the release summary comment on the sprint tracking issue and reply yes or
    no. The reply must come from the owner account and name the version and the
    staging sha (`release-runbook.md`, "Daily release approval"). **[phone]**
-2. Merge the `staging` to `main` pull request with the exact command in its body:
-   `gh pr merge <n> --merge --match-head-commit <approved sha>`
-   (`release-runbook.md`, section 3). **[computer]** (the GitHub page's Merge
-   button also works: **[phone]**, but it does not check the sha).
+2. Open the `staging` to `main` pull request:
+   `gh pr create --base main --head staging --title "chore: promote staging to main"`.
+   The agent that prepares the release does this and puts the exact merge
+   command in the pull request body (`release-runbook.md`, section 3). Merge it
+   with that command, which refuses if staging has moved:
+   `gh pr merge <n> --merge --match-head-commit <approved sha>`. **[computer]**
+   only. Do not use the GitHub Merge button: it does not check the head commit,
+   so a commit nobody approved could reach `main`.
 3. Draft the release: `gh workflow run draft-release.yml`, or **Actions →
    Draft Release → Run workflow** **[phone]**. Read the notes, add the checklist
    items in "Release notes checklist", then press **Publish release** on the
@@ -86,8 +93,9 @@ prod"). **[phone]**
 - The self-hosted runner can be offline, and a job then queues silently. The fix
   (`svc.sh start`) is **[computer]** only, over SSH (`deployment.md`, "Runner is
   offline"), and no doc says how to reach the server from a phone.
-- The `staging` to `main` merge needs the sha command. No doc gives a phone-safe
-  way to do it.
+- The `staging` to `main` merge needs `--match-head-commit`. No doc gives a
+  phone-safe way to do it, so a night-time release from a phone is not possible
+  today.
 
 ---
 
@@ -101,16 +109,30 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
    migrations were additive (`release-runbook.md`, "Rollback / redeploy",
    "Database"). A `CONTRACT =` migration in the release means stop and ask for
    help. **[phone]** (reading)
-2. Find the last good release and its digests:
+2. **Revoke console sessions first, when it applies.** Required before ANY
+   rollback of the API image below the admission release (ADR-0070, #2436): an
+   older release renews a `barrels-admin` session that is issued and not revoked,
+   including an idle one, and waiting does not help. In one transaction run the
+   `UPDATE session SET revoked_at = now() ...` statement given in
+   `release-runbook.md`, "Rollback / redeploy" (first paragraph; copy it from
+   there, do not retype it), check the row count, commit, and also revoke the
+   live `barrels-admin` sessions of every user who held a console role. It is
+   needed even if the `admin-console-roles` flag was never turned on, whenever any
+   console role holder ever signed in. **[computer]** (database access).
+3. Find the last good release and its digests:
    `gh release list --limit 3`, then
    `gh run list --workflow=pipeline-prod.yml --limit 5`; the run summary lists
    the image digests. **[computer]** (the same pages exist on GitHub **[phone]**)
-3. **Actions → Deploy → Run workflow**: `environment=production`,
+4. **Actions → Deploy → Run workflow**, with **Use workflow from: Tag
+   `vX.Y.Z`** (the last good release, not the default branch: the production
+   deploy job runs only from a `v*` tag, so a run from the default branch does
+   nothing; `.github/workflows/deploy.yml`, `deployment.md`, "Rollback to
+   previous version"). Set `environment=production`,
    `image_tag=production-sha-<commit>` of the last good release, and
    `image_digests` copied from that run summary. Tick `manual_redeploy` only when
    no digest list exists (`release-runbook.md`, "Rollback by digest"). **[phone]**
-4. Approve the deployment as in section 1, step 4. **[phone]**
-5. Do not republish an old release to retry it (`deployment.md`, "Rollback to
+5. Approve the deployment as in section 1, step 4. **[phone]**
+6. Do not republish an old release to retry it (`deployment.md`, "Rollback to
    previous version").
 
 Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). It acts only when the
@@ -125,9 +147,9 @@ prod spot-checks pass. **[phone]**
 
 **Gap.**
 
-- Before rolling back below the admin console roles release, sessions must be
-  revoked with a database command (`release-runbook.md`, the paragraph at the top
-  of "Rollback / redeploy"). There is no documented way to run it from a phone.
+- The session revocation in step 2 is a database command. No doc says how to
+  run it from a phone, or which release is the "admission release" in plain
+  version numbers.
 - A rollback is refused when a release changed a database the older image does
   not know. The only recovery then is to roll forward or restore, and no doc
   gives a quick decision list for that moment.
@@ -150,21 +172,26 @@ checks"). A real recovery has no recorded time.
    (`restore-drill.md`, "Run it" and "Schedule").
 2. The drill cannot decrypt, because the private key is offline. Do the manual
    test after the drill on the 1st: download the newest `.age` object of
-   `app_prod`, then
+   `app_prod` (the doc gives no download command; see Gap), then
    `age -d -i ~/path/to/age-key.txt -o app_prod.dump <object>.dump.age`, then
-   `pg_restore --list app_prod.dump`. Delete the plaintext afterwards
+   `pg_restore --list app_prod.dump`. The plaintext dump holds staff and client
+   data: write it only to an encrypted disk, never a synced folder (OneDrive,
+   iCloud and the like), and delete it as soon as the check is done
    (`restore-drill.md`, "Encrypted backups", "Monthly manual decrypt test").
    **[computer]**
 3. If decrypting fails, the backups are unreadable: stop and raise it at once.
 
 **Real restore ([computer], isolated host only).**
 
-1. Decrypt one dump as above.
-2. `RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump`
-   (`restore-drill.md`). It restores into a throwaway container, never into
+1. Decrypt one dump as above, with the same plaintext rules (encrypted disk,
+   never a synced folder, delete after).
+2. Start a PostgreSQL container on the isolated restore host with a name
+   starting `grenmet-restore-` and the label `grenmet.restore=true`. Never label
+   a production container this way (`storage-delivery.md`, restore paragraph; the
+   script refuses anything else).
+3. `RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump`
+   (`restore-drill.md`). It restores into a new isolated database, never into
    production.
-3. Before any irreversible migration, the deploy blocks unless the newest nightly
-   dump of each database is fresh (`release-runbook.md`, "Backup gate").
 
 **Good looks like.** The drill run is green; the manual test lists the dump's
 contents with no error; the restored database shows the expected tables.
@@ -188,6 +215,12 @@ manual decrypt test.
 - Point-in-time recovery has a test procedure on staging only
   (`pitr.md`, "Restore to a timestamp (staging test procedure)"); no production
   procedure.
+- No download command is given for fetching an encrypted object from the backup
+  bucket by hand (the drill's read-only credential is in CI; the docs mention
+  only that `aws s3 cp` keeps modification times). The exact bucket path,
+  command and who holds a credential for it are missing, and the exact
+  `postgres` image and `docker run` line for the restore container are not
+  written in one place.
 - The key is held offline by the owner. Nothing in the docs says where the two
   copies are or how to fetch one at night.
 
@@ -205,14 +238,25 @@ What the docs give today is a skeleton, not a runbook:
    first, then in the GitHub environment secret, then redeploy
    (`incident-runbook.md`, "First 15 minutes", minutes 2 to 5). **[phone]** for
    the GitHub part: **Settings → Environments → staging or production →
-   Environment secrets** (`deployment.md`, section 1.2).
+   Environment secrets** (`deployment.md`, section 1.2). Set the value through
+   the web form or standard input; never put it on a command line (no
+   `--body <value>`), where shell history and process lists keep it. Look up the
+   secret's interval and "how to rotate" in the
+   [secret rotation schedule](../env.md#secret-rotation-schedule). Rotation is
+   the owner's step.
 2. Redeploy with **Actions → Deploy → Run workflow**, the same environment and
    the current release image tag (`deployment.md`, Part 4, "To retry an existing
-   release"). **[phone]**
+   release"). For production, **Use workflow from: Tag `vX.Y.Z`** of the
+   release now live (a run from the default branch skips the deploy job), then
+   approve the deployment as in section 1, step 4. For staging, use workflow
+   from the `staging` branch (`.github/workflows/deploy.yml`). **[phone]**
 3. Some secrets cannot rotate silently. Changing `EMAIL_HASH_PEPPER` makes stored
    hashes unmatchable (`docs/env.md`, [ADR-0035](../adr/0035-secrets-management.md)).
    Changing the CAP signing key has its own steps: [CAP signing key](cap-signing-key.md).
-   A CAP webhook secret rotates in the desk (`cap-reference.md`, "Webhooks").
+   A CAP webhook secret rotates through an API call,
+   `POST /cap/webhooks/{id}/rotate-secret` (key `cap.webhooks.manage`;
+   [CAP reference](../api/cap-reference.md), "Publish pipeline and webhook wire
+   format"); no screen calls it today. **[computer]**
 
 **Good looks like.** The deploy is green, readiness answers `ready`, the feature
 that used the secret works, and the old value is dead at the provider.
@@ -221,10 +265,13 @@ that used the secret works, and the old value is dead at the provider.
 [secrets to environments](secrets-to-environments.md) (which secret lives where),
 [CAP signing key](cap-signing-key.md).
 
-**Gap.** A dedicated rotation runbook is being written under issue
-[#2484](https://github.com/barrels-grenada/grenmet/issues/2484). Until it lands,
-no document lists each secret with its provider steps, its blast radius or its
-verify command, and the inventory is kept outside the repository by design.
+**Gap.** The [secret rotation schedule](../env.md#secret-rotation-schedule) gives
+each secret's interval, owner and a short "how to rotate", and the "Last rotated"
+column says "not recorded" for every secret. What is missing is a step-by-step procedure
+with a verify step per secret, and the database role passwords say "No runbook
+yet". Issue [#2484](https://github.com/barrels-grenada/grenmet/issues/2484) is
+only the yearly rotation reminder, not that procedure. The secret inventory is
+kept outside the repository by design.
 
 ---
 
@@ -279,9 +326,19 @@ key and 200 with it, and a holder of a role that carries it can use it. Authoriz
 wrong or no longer needed. Cancelling a wrong warning is the first thing to do
 in a P1 (`incident-runbook.md`). **How long.** Not measured.
 
+**Practise on staging only.** Use `https://cap.staging.barrels.gd/desk`, where a
+new warning starts as **Exercise** (`apps/web/cap/src/lib/desk/alert-form.ts`;
+acceptance sheet, step 3). Never practise on production,
+`https://cap.barrels.gd/desk`, where a new warning starts as **Actual** and
+reaches real subscribers. To tell them apart, read the address bar (`staging` in
+the host name) and the **Status** line on the alert page (`Exercise` or
+`Actual`). An **Actual** alert on staging also reaches real subscribers: read
+"Who an Actual test alert reaches" in the acceptance sheet first, and use
+Exercise.
+
 **Issue ([phone] works: the desk is a web page).**
 
-1. Open `https://cap.barrels.gd/desk` and sign in with a GMS staff account that
+1. Open the desk (staging to practise; production only for a real warning) and sign in with a GMS staff account that
    holds the keys in the table at the top of "Roles and keys"
    ([CAP desk acceptance](cap-desk-acceptance.md#roles-and-keys)).
 2. **New warning**: headline, Status, hazard, Product and Colour, at least one
@@ -304,9 +361,7 @@ expired warning cannot be cancelled.
 holds the card and, for an Actual public alert, the CAP XML opens at
 `/feeds/alerts/<identifier>.xml`. After cancelling, the original is
 **CANCELLED**, a Cancel message sits under **In effect**, and the RSS lists it as
-"Cancelled" (acceptance sheet, steps 9 and 11). Practise with **Exercise** on
-staging first; an Actual alert on staging still reaches real subscribers (read
-"Who an Actual test alert reaches").
+"Cancelled" (acceptance sheet, steps 9 and 11).
 
 **Detail.** [CAP desk acceptance](cap-desk-acceptance.md), [CAP reference](../api/cap-reference.md),
 [CAP signing key](cap-signing-key.md).
@@ -315,7 +370,8 @@ staging first; an Actual alert on staging still reaches real subscribers (read
 
 - The acceptance sheet is marked **Not yet run**. The cycle has never been
   executed by anyone, on staging or production.
-- No production desk checklist exists; the sheet covers staging only.
+- The acceptance sheet covers staging only, and no production desk checklist
+  exists.
 - If publishing fails with a CAP format or signing problem, the sheet says what
   the desk shows but not what to do next at night.
 - Signing is off until the key and certificate are set; the docs do not say
@@ -372,10 +428,12 @@ that holds the observations and sends them to WIS2. **How long.** Not measured.
 3. For station pressure, set the amounts with
    `PUT /api/v1/eregister/stations/<id>/settings`. Another station starts empty
    (`docs/api/eregister-reference.md`).
-4. Leave sending off until observers are ready: sends are refused for a station
-   that is not registered or inactive, and
-   `PUT /api/v1/eregister/stations/<id>/sending` with `{"enabled": bool}`
-   needs `eregister.stations.sending` (`contracts.md`).
+4. Turn sending off straight after creating the station. A new station starts
+   with sending **on** (`sends_enabled` defaults to true, `contracts.md`, "Send
+   switch"). Call `PUT /api/v1/eregister/stations/<id>/sending` with
+   `{"enabled": false}`; it needs `eregister.stations.sending`. Off, accepting an
+   observation only records the hour and any hand send is refused with 409.
+   Turn it on again only when GMS says the station may publish. **[computer]**
 
 **Good looks like.** `GET /api/v1/eregister/stations/<id>` returns the station
 with the right kind, hours and `active: true`, and a change-history entry exists.

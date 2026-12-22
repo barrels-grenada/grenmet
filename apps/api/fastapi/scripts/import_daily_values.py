@@ -125,13 +125,13 @@ def refuse_unless_local_register(allow_non_local: bool) -> None:
 
 async def read_live(
     register: Any, start: datetime, stop: datetime
-) -> tuple[dict[datetime, daily_import.LiveRow], dict[datetime, dict[str, Any]]]:
+) -> tuple[dict[datetime, daily_import.LiveRow], dict[datetime, Any]]:
     """Live rows with start <= observed_at < stop, and every one's body."""
     result = await register.execute(
         _LIVE_ROWS, {"station": cl1_import.STATION_ID, "start": start, "stop": stop}
     )
     live: dict[datetime, daily_import.LiveRow] = {}
-    bodies: dict[datetime, dict[str, Any]] = {}
+    bodies: dict[datetime, Any] = {}
     for row in result.mappings():
         body = row["body"] or {}
         bodies[row["observed_at"]] = body

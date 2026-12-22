@@ -249,6 +249,25 @@ def test_hourly_air_reads_the_coded_temperature() -> None:
     assert found == {NOON: 30.2}
 
 
+@pytest.mark.parametrize("body", [["302"], "302", 302])
+def test_a_stored_entry_that_is_not_an_object_is_left_alone_and_listed(
+    body: object,
+) -> None:
+    assert daily_import.hourly_air({NOON: body, NOON.replace(hour=13): {}}) == {}
+    odd = daily_import.LiveRow(**DRAFT, review_outcome=None, body=body)
+    (plan,) = daily_import.plan_merge([row(rainfall_24h_mm="12.3")], {NOON: odd})
+    assert (plan.action, plan.body) == ("skip", None)
+    assert plan.reason == "its stored entry cannot be read"
+
+
+@pytest.mark.parametrize("cell", ["1e5000", "-1e5000", "1e6"])
+def test_a_number_too_long_to_handle_is_listed_as_unreadable(cell: str) -> None:
+    gust = row("", strongest_gust_kt=cell, gust_time_local="2026-10-05 14:00")
+    assert codes(gust) == {"wind_gust": "unreadable_cell"}
+    assert codes(row(highest_temp_c=cell)) == {"s3_max_temp": "unreadable_cell"}
+    assert codes(row(rainfall_24h_mm=cell))["s3_rainfall_24h"] == "unreadable_cell"
+
+
 def test_the_gust_is_coded_in_the_entrys_wind_unit() -> None:
     assert daily_import.gust_code(28, "4") == "28"
     assert daily_import.gust_code(28, "3") == "28"

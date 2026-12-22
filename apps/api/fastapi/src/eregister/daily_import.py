@@ -48,6 +48,8 @@ KNOT_MS = rules.KNOT_MS
 RAIN_TRACE_WORDS = frozenset({"t", "tr", "trace"})
 RAIN_TRACE_CODE = "9999"
 MAX_RAIN_TENTHS = 9998
+# A cell such as 1e5000 is a number, but too long to handle or to print.
+CELL_NUMBER_LIMIT = 1_000_000
 RAIN_CHECK_MM = Decimal(
     300
 )  # a single day this wet is possible but worth a second look
@@ -136,11 +138,12 @@ def read_daily(text: str) -> list[tuple[int, dict[str, str]]]:
 
 
 def _decimal(cell: str) -> Decimal | None:
+    """The number in a cell; None for no number and for one no daily value comes near."""
     try:
         value = Decimal(cell.strip())
     except InvalidOperation:
         return None
-    return value if value.is_finite() else None
+    return value if value.is_finite() and abs(value) < CELL_NUMBER_LIMIT else None
 
 
 def _tenths(value: Decimal) -> int | None:
@@ -401,10 +404,12 @@ def check_rows(
     return reports
 
 
-def hourly_air(bodies: Mapping[datetime, Mapping[str, Any]]) -> dict[datetime, float]:
+def hourly_air(bodies: Mapping[datetime, Any]) -> dict[datetime, float]:
     """Air temperature (degrees C) of each saved hourly entry that has one."""
     found: dict[datetime, float] = {}
     for at, body in bodies.items():
+        if not isinstance(body, Mapping):
+            continue
         value = public.temperature(str(body.get("air_temp") or "").strip())
         if value is not None:
             found[at] = value
@@ -470,7 +475,7 @@ class LiveRow:
     state: str
     notes: str | None
     review_outcome: str | None
-    body: Mapping[str, Any]
+    body: Any  # as stored, so not always an object
 
 
 @dataclass
@@ -525,6 +530,9 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
         return plan
     if not cl1_import.may_update(row.state, row.notes, row.review_outcome):
         plan.reason = f"already there as {row.state} (not an unreviewed imported draft)"
+        return plan
+    if not isinstance(row.body, Mapping):
+        plan.reason = "its stored entry cannot be read"
         return plan
     coded = dict(fields)
     knots = coded.pop("wind_gust_kt", None)

@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass
 from math import floor
 
+from . import value_limits
 from .corrections import COR_MODIFIER
 from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 
@@ -398,6 +399,34 @@ def _warn(code: str, message: str) -> SynopValidationIssue:
     )
 
 
+def _whole_degrees(token: str) -> int:
+    return -int(token[1:]) if token.startswith("M") else int(token)
+
+
+def _impossible(tokens: list[str]) -> list[SynopValidationIssue]:
+    """Errors, not warnings: a typed wind or temperature no observation can have."""
+    problems: list[str | None] = []
+    for token in tokens:
+        if wind := _WIND.match(token):
+            _direction, speed, gust = wind.groups()
+            problems.append(value_limits.wind_problem("METAR wind", int(speed), ""))
+            if gust is not None:
+                problems.append(value_limits.wind_problem("METAR gust", int(gust), ""))
+        elif pair := _TEMPERATURE.match(token):
+            for label, typed in zip(
+                ("METAR temperature", "METAR dew point"), pair.groups(), strict=True
+            ):
+                if typed not in (None, "//"):
+                    problems.append(
+                        value_limits.temperature_problem(label, _whole_degrees(typed))
+                    )
+    return [
+        SynopValidationIssue(field=FIELD, code="out_of_range", message=problem)
+        for problem in problems
+        if problem
+    ]
+
+
 def _wind_issues(want: Expected, tokens: list[str]) -> list[SynopValidationIssue]:
     typed = next((m for t in tokens if (m := _WIND.match(t))), None)
     if want.wind is None:
@@ -625,6 +654,7 @@ def compare(
 ) -> list[SynopValidationIssue]:
     """Warnings for every element of the typed METAR that disagrees with the observation.
 
+    A wind or temperature outside ``value_limits`` is an error instead.
     ``want`` is an already computed ``expected`` for the same workbook and decoded values.
     """
     typed_text = (workbook.metar_text or "").strip().upper()
@@ -634,6 +664,7 @@ def compare(
     want = want or expected(workbook, decoded)
     cavok = "CAVOK" in tokens
     return [
+        *_impossible(tokens),
         *_wind_issues(want, tokens),
         *_visibility_issues(want, tokens, cavok),
         *_cloud_issues(want, tokens, cavok),

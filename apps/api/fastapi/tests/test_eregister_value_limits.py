@@ -72,6 +72,31 @@ IMPOSSIBLE = [
         "s3_special_phenomena",
         f"91099 00251: 251 kt is not possible: {LIMIT_KT}",
     ),
+    (
+        {"metar_text": "070251KT 9999 FEW013 28/21 Q1013"},
+        "metar_text",
+        f"METAR wind 251 kt is not possible: {LIMIT_KT}",
+    ),
+    (
+        {"metar_text": "07015G999KT 9999 FEW013 28/21 Q1013"},
+        "metar_text",
+        f"METAR gust 999 kt is not possible: {LIMIT_KT}",
+    ),
+    (
+        {"metar_text": "07015KT 9999 FEW013 51/21 Q1013"},
+        "metar_text",
+        f"METAR temperature 51.0 °C is not possible: {LIMIT_C}",
+    ),
+    (
+        {"metar_text": "07015KT 9999 FEW013 28/M11 Q1013"},
+        "metar_text",
+        f"METAR dew point -11.0 °C is not possible: {LIMIT_C}",
+    ),
+    (
+        {"air_temp": "0300", "wet_bulb": "0120", "station_pressure": "0100"},
+        "dew_point",
+        f"Dew point from the dry and wet bulb -15.5 °C is not possible: {LIMIT_C}",
+    ),
 ]
 
 # The most each group can hold inside the limits.
@@ -84,6 +109,8 @@ POSSIBLE = [
     {"wind_speed": "128", "wind_indicator": "1"},
     {"s3_special_phenomena": "91099 00250"},
     {"pressure_tendency": "2", "pressure_change": "999"},
+    {"metar_text": "070250G250KT 9999 FEW013 50/M10 Q1013"},
+    {"metar_text": "07015KT 9999 FEW013 28/// Q1013"},
 ]
 
 
@@ -194,6 +221,13 @@ async def test_a_stored_body_that_is_not_an_object_stops_neither_list_nor_save(
     (row,) = [r for r in listed.json()["observations"] if r["id"] == odd]
     assert row["body"] == {}
     assert [(i["field"], i["code"]) for i in row["issues"]] == [("body", "wrong_type")]
+    # A decision on it is saved, and its reply says so.
+    rejected = await client.post(
+        f"/api/v1/eregister/observations/{odd}/reject",
+        json={"reason": "Not an observation"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert (rejected.json()["state"], rejected.json()["body"]) == ("rejected", {})
 
 
 def test_the_hourly_import_lists_the_hour_and_saves_nothing_for_it() -> None:

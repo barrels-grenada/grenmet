@@ -143,7 +143,7 @@ invariants and says which section to read. Paths without a folder are files in
 
 - **Section 1 checks:** identification, wind, visibility, barometer, clouds and layers, precipitation.
 - **Section 3 and supplementary checks:** temperature extremes, 24-hour pressure change, sunshine and ground, supplementary groups.
-- **Weather, pressure and cross-field checks:** tendency, weather indicator, dew point, fog and visibility, weather links.
+- **Weather, pressure and cross-field checks** (moved to `synop_weather.py`): tendency, weather indicator, dew point, fog and visibility, weather links.
 - **Entry points:** `validate_synop`, `check_observation_time`, `once_per_row`.
 
 The constants and the `_Checker` framework, which every check group depends on, are in `synop_checker.py`.

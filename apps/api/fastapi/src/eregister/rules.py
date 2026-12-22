@@ -33,12 +33,9 @@ from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 from .synop_checker import (
     BAROMETER_READING_MAX_HPA,
     BAROMETER_READING_MIN_HPA,
-    CHANGING_TENDENCY,
     CUMULONIMBUS,
     CUMULONIMBUS_CL,
     DAYS_IN_MONTH_MAX,
-    FOG_AT_STATION,
-    FOG_VISIBILITY_M,
     GROUND_FROZEN_MAX_AIR_C,
     GROUND_FROZEN_MAX_AIR_STATES,
     GROUND_JJJ_DIGITS,
@@ -47,26 +44,20 @@ from .synop_checker import (
     LAYERS,
     MAX_LAYERS,
     MAX_NON_CB_LAYERS,
-    MIST_WW,
     NON_REPEATING_SUPPLEMENTARY,
     NOT_DATA,
     OBSCURED,
     PRECIP_TRACE,
     PRECIPITATION_DURATION_CODES,
-    PRECIPITATION_PAST_WEATHER,
     PRECIPITATION_TIME_CODES,
-    PRECIPITATION_WW,
     PRESSURE_24H_FALL_SIGN,
     PRESSURE_24H_LEGACY_SIGNS,
     PRESSURE_24H_PLAUSIBLE_TENTHS,
     PRESSURE_24H_RISE_SIGN,
-    PRESSURE_CHANGE_HOURS,
     RAIN_24H_TRACE,
     RAINFALL_24H_REPORT_HOURS,
     RAINFALL_REPORT_HOURS,
-    RECENT_PRECIPITATION_WW,
     STATION_ID_DIGITS,
-    STEADY_TENDENCY,
     SUNSHINE_DIGITS,
     SUNSHINE_MAX_TENTHS,
     SUPPLEMENTARY_DIGITS,
@@ -77,26 +68,21 @@ from .synop_checker import (
     SUPPLEMENTARY_NOT_USED,
     SUPPLEMENTARY_PRECIPITATION,
     SUPPLEMENTARY_WEATHER_CODE,
-    THREE_HOURLY_REPORTS,
-    THUNDERSTORM_WW,
     TIME_GROUP_FOR_PREVIOUS,
     TIME_GROUPS_FOR_NEXT,
     TIME_GROUPS_FOR_WW,
     TXTN_REPORT_HOURS,
     UNUSED_HEIGHT_CODES,
     UNUSED_VISIBILITY_CODES,
-    VISIBILITY_1KM_MAX,
-    VISIBILITY_5KM_MAX,
-    VISIBILITY_90_99,
-    VISIBILITY_100M_MAX,
-    VISIBILITY_OVER_70KM_CODE,
-    VISIBILITY_OVER_70KM_M,
     WIDE_SPEED_PREFIX,
     WIND_DIRECTION_MAX_TENS,
     WIND_FFF_MIN,
     WIND_SPEED_GROUPS,
     WIND_VARIABLE,
     _Checker,
+    _to_int,
+    _utc,
+    _visibility_metres,
 )
 from .synop_checker import (
     BAROMETER_REFERENCE_CODE as BAROMETER_REFERENCE_CODE,
@@ -122,22 +108,15 @@ from .synop_checker import (
 from .synop_checker import (
     SYNOP_NOON_HOUR as SYNOP_NOON_HOUR,
 )
-
-
-def _visibility_metres(code: int) -> float:
-    if code <= VISIBILITY_100M_MAX:
-        return code * 100
-    if code <= VISIBILITY_1KM_MAX:
-        return (code - 50) * 1000
-    if code <= VISIBILITY_5KM_MAX:
-        return (30 + (code - 80) * 5) * 1000
-    if code == VISIBILITY_OVER_70KM_CODE:
-        return VISIBILITY_OVER_70KM_M
-    return VISIBILITY_90_99[code - 90]
-
-
-def _to_int(value: str) -> int | None:
-    return int(value) if (value.isascii() and value.isdecimal()) else None
+from .synop_weather import (
+    _check_fog_visibility,
+    _check_pressure_and_weather,
+    _check_weather_links,
+    _decode_dew_point,
+)
+from .synop_weather import (
+    past_weather_hours as past_weather_hours,
+)
 
 
 def _tenths_or_none(value: str) -> float | None:
@@ -642,11 +621,6 @@ def _check_section3(
     return tmax, tmin, change_pa
 
 
-def _utc(hour: int | None) -> str:
-    """'12 UTC' for an hour, for messages (every caller has checked the hour)."""
-    return "this" if hour is None else f"{hour:02d} UTC"
-
-
 def _both(names: Mapping[str, str], fields: Sequence[str]) -> str:
     """'maximum temperature', or 'maximum and minimum temperatures'."""
     words = [names[field] for field in fields]
@@ -1002,255 +976,6 @@ def _supplementary_speed(tokens: list[str], code: str) -> int | None:
                     return int(after[2:])
             return ff
     return None
-
-
-def _check_pressure_and_weather(
-    c: _Checker, hour: int | None
-) -> tuple[float | None, float | None]:
-    # Station pressure may be well below sea level pressure at elevated sites.
-    station = c.pressure("station_pressure", "Station pressure", 500, 1085.7)
-    sea_level = c.pressure("msl_pressure", "MSL pressure")
-    if sea_level is not None and station is None:
-        c.add(
-            "station_pressure",
-            "missing_station_pressure",
-            "The station pressure is missing. A report that gives the sea-level "
-            "pressure also gives the station pressure (B/C1.3.1.1); key the "
-            "barometer reading and it is worked out.",
-            "warning",
-        )
-    tendency = c.integer("pressure_tendency", "Pressure tendency a", 0, 8, width=1)
-    change = c.raw("pressure_change")
-    amount: int | None = None
-    if c.present("pressure_change"):
-        if (
-            not (change.isascii() and change.isdecimal())
-            or len(change) != THREE_DIGIT_GROUP
-        ):
-            c.add(
-                "pressure_change",
-                "invalid_format",
-                "Pressure change ppp must be three digits in tenths of hPa.",
-            )
-        else:
-            amount = int(change)
-    _check_tendency(c, tendency, amount)
-    if (
-        hour in PRESSURE_CHANGE_HOURS
-        and not c.present("pressure_tendency")
-        and not c.present("pressure_change")
-    ):
-        c.add(
-            "pressure_tendency",
-            "missing_pressure_change",
-            f"The pressure tendency group 5appp is missing. The {_utc(hour)} report "
-            "is a 3-hourly report (00, 03, 06 ... 21 UTC), which always carries "
-            "the 3-hour pressure change.",
-            "warning",
-        )
-    ww = c.integer("present_wx", "Present weather ww", 0, 99, width=2)
-    w1 = c.integer("past_wx_1", "Past weather W1", 0, 9, width=1)
-    w2 = c.integer("past_wx_2", "Past weather W2", 0, 9, width=1)
-    if w1 is not None and w2 is not None and w1 < w2:
-        c.add(
-            "past_wx_1",
-            "past_weather_order",
-            "W1 carries the higher code figure (more significant weather); "
-            "W2 the lower (B/C1.4.6).",
-            "warning",
-        )
-    _check_weather_indicator(c, ww, w1, w2)
-    return station, sea_level
-
-
-def _check_tendency(c: _Checker, tendency: int | None, amount: int | None) -> None:
-    """Code table 0200: a states the characteristic, ppp the 3 h change (tenths hPa)."""
-    if tendency is None or amount is None:
-        if (tendency is None) != (amount is None) and (
-            c.present("pressure_tendency") or c.present("pressure_change")
-        ):
-            c.add(
-                "pressure_change" if tendency is not None else "pressure_tendency",
-                "missing_group",
-                "Group 5appp needs both the tendency a and the change ppp.",
-                "warning",
-            )
-        return
-    if tendency == STEADY_TENDENCY and amount != 0:
-        c.add(
-            "pressure_change",
-            "tendency_mismatch",
-            "Tendency 4 (steady) means the 3 h change ppp is 000.",
-        )
-    elif tendency in CHANGING_TENDENCY and amount == 0:
-        c.add(
-            "pressure_change",
-            "tendency_mismatch",
-            f"Tendency {tendency} means pressure is now "
-            + ("higher" if tendency < STEADY_TENDENCY else "lower")
-            + " than 3 h ago; ppp cannot be 000.",
-        )
-
-
-def _check_weather_indicator(
-    c: _Checker, ww: int | None, w1: int | None, w2: int | None
-) -> None:
-    """Code table 1860 ix: groups 7wwW1W2 included (1, 4, 7) or omitted (2, 3, 5, 6)."""
-    ix = c.raw("station_wx_indicator")
-    reported = any(v is not None for v in (ww, w1, w2))
-    if ix in ("2", "3", "5", "6") and reported:
-        c.add(
-            "present_wx",
-            "indicator_conflict",
-            f"ix={ix} means group 7wwW1W2 is omitted; clear it or set ix to 1, 4 or 7 "
-            "(Code table 1860).",
-        )
-    elif ix in ("1", "4", "7") and not reported:
-        c.add(
-            "present_wx",
-            "missing_group",
-            f"ix={ix} means group 7wwW1W2 is included.",
-            "warning",
-        )
-
-
-def _decode_dew_point(
-    c: _Checker, air: float | None, *, calculated: bool
-) -> tuple[float | None, int | None]:
-    """Group 2: dew point snTTT, or sign 9 for relative humidity (2 9UUU).
-
-    A station that reports humidity instead of a dew point keys 9UUU (Code table 3845
-    sign 9). The humidity is returned as it is, and the dew point is calculated from it
-    and the air temperature, so the report still validates and decodes.
-    ``calculated``: the group comes from the dry and wet bulb, so a refusal names them.
-    """
-    value = c.raw("dew_point")
-    if not (
-        c.present("dew_point")
-        and (value.isascii() and value.isdecimal())
-        and len(value) == FOUR_DIGIT_GROUP
-        and value[0] == HUMIDITY_SIGN
-    ):
-        source = " (from the dry and wet bulb)" if calculated else ""
-        return c.signed_tenths("dew_point", f"Dew point{source}"), None
-    percent = int(value[1:])
-    if percent > MAX_PERCENT:
-        c.add(
-            "dew_point",
-            "out_of_range",
-            "Relative humidity in group 2 (sign 9) must be 0 to 100 per cent.",
-        )
-        return None, None
-    if air is None or percent == 0:
-        return None, percent
-    dew = derive.dew_point_from_humidity(air, percent)
-    problem = value_limits.temperature_problem("Dew point", dew)
-    if problem:
-        c.add(
-            "dew_point",
-            "out_of_range",
-            f"Relative humidity {percent} per cent is too low for this air "
-            f"temperature. {problem}",
-        )
-        return None, percent
-    return dew, percent
-
-
-def _check_fog_visibility(c: _Checker, visibility_code: int | None) -> None:
-    """Present weather against the visibility (WMO-No. 306 Vol I.1, 12.2.6.4)."""
-    ww = _to_int(c.raw("present_wx"))
-    if visibility_code is None or ww is None:
-        return
-    metres = _visibility_metres(visibility_code)
-    if ww in FOG_AT_STATION and metres >= FOG_VISIBILITY_M:
-        c.add(
-            "present_wx",
-            "fog_visibility",
-            f"ww={ww:02d} is fog at the station; visibility must be below 1000 m "
-            "(VV 00 to 09 or 90 to 93), 12.2.6.4.13.",
-            "warning",
-        )
-    elif ww == MIST_WW and metres < FOG_VISIBILITY_M:
-        c.add(
-            "present_wx",
-            "mist_visibility",
-            "ww=10 (mist) needs a visibility of 1000 m or more; below that, "
-            "report fog (12.2.6.4.6).",
-            "warning",
-        )
-
-
-def _precipitation_hours(c: _Checker) -> int | None:
-    return PRECIPITATION_PERIOD_HOURS.get(_to_int(c.raw("precip_period")) or 0)
-
-
-def past_weather_hours(hour: int | None) -> int | None:
-    """Hours covered by W1 and W2 (12.2.6.6.1): 6 at main hours, 3 at 03, 09, 15, 21."""
-    if hour is None:
-        return None
-    if hour in MAIN_HOURS:
-        return 6
-    return 3 if hour in THREE_HOURLY_REPORTS else 1
-
-
-def _check_weather_links(
-    c: _Checker, total: int | None, hour: int | None, precipitation: float | None
-) -> None:
-    """Links between ww, W1W2, cloud and rain that keying slips break (12.2.6.4, 12.2.6.6)."""
-    ww = _to_int(c.raw("present_wx"))
-    w1 = _to_int(c.raw("past_wx_1"))
-    w2 = _to_int(c.raw("past_wx_2"))
-    if ww is not None and ww in PRECIPITATION_WW and total == 0:
-        c.add(
-            "present_wx",
-            "precipitation_without_cloud",
-            f"ww={ww:02d} is precipitation or thunderstorm but total cloud N is 0 "
-            "(clear sky).",
-            "warning",
-        )
-    layer_forms = {_to_int(c.raw(f"s3_layer{n}_form")) for n in LAYERS}
-    cloud_low = _to_int(c.raw("low_cloud_type"))
-    if (
-        ww in THUNDERSTORM_WW
-        and cloud_low is not None
-        and cloud_low not in CUMULONIMBUS_CL
-        and CUMULONIMBUS not in layer_forms
-    ):
-        c.add(
-            "present_wx",
-            "thunderstorm_without_cb",
-            f"ww={ww:02d} is a thunderstorm but no cumulonimbus is reported "
-            "(CL 3 or 9, or a layer of type 9).",
-            "warning",
-        )
-    shown = (ww in RECENT_PRECIPITATION_WW) or any(
-        w in PRECIPITATION_PAST_WEATHER for w in (w1, w2) if w is not None
-    )
-    covered = past_weather_hours(hour)
-    period = _precipitation_hours(c)
-    if (
-        precipitation is not None
-        and precipitation > 0
-        and not shown
-        and covered is not None
-        and period is not None
-        and period <= covered
-    ):
-        c.add(
-            "present_wx",
-            "rain_without_weather",
-            "Rain is recorded in the last "
-            f"{period} h (6RRRtR) but ww and W1W2 show no precipitation; check them.",
-            "warning",
-        )
-    if w1 is not None and w2 is None and c.present("past_wx_1"):
-        c.add(
-            "past_wx_2",
-            "past_weather_second_missing",
-            "W2 is empty: when only one past-weather type occurred, the same figure is "
-            "reported in both W1 and W2 (12.2.6.6.5).",
-            "warning",
-        )
 
 
 def once_per_row(

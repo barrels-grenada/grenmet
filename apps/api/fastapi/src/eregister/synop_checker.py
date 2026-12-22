@@ -314,3 +314,24 @@ class _Checker:
             )
             return None
         return hpa
+
+
+def _visibility_metres(code: int) -> float:
+    if code <= VISIBILITY_100M_MAX:
+        return code * 100
+    if code <= VISIBILITY_1KM_MAX:
+        return (code - 50) * 1000
+    if code <= VISIBILITY_5KM_MAX:
+        return (30 + (code - 80) * 5) * 1000
+    if code == VISIBILITY_OVER_70KM_CODE:
+        return VISIBILITY_OVER_70KM_M
+    return VISIBILITY_90_99[code - 90]
+
+
+def _to_int(value: str) -> int | None:
+    return int(value) if (value.isascii() and value.isdecimal()) else None
+
+
+def _utc(hour: int | None) -> str:
+    """'12 UTC' for an hour, for messages (every caller has checked the hour)."""
+    return "this" if hour is None else f"{hour:02d} UTC"

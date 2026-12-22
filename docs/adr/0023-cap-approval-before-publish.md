@@ -1,7 +1,7 @@
 # ADR-0023: Require Approval By A Different Person Before CAP Publish
 
 > **Note, 22 December 2026:** the "different person" rule in the title and
-> decision 1 has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person reviews it afterwards: [ADR-0023, amendment of 20 December 2026](#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+> decision 1 has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person is asked to review it afterwards (not enforced): [ADR-0023, amendment of 20 December 2026](#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
 
 ## Status
 

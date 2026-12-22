@@ -3240,7 +3240,10 @@ file was queued or sent. The staff `RegisterObservationRead` carries
 `correct`; `accept` only for a SYNOP), from the table in
 `src/eregister/transitions.py`. It depends on the state and kind only, so a WIS2
 file or email already queued or sent can still refuse `reject`, `reopen` or a
-re-save with `409`, and the permission checks still apply. The
+re-save with `409`, and the permission checks still apply. A different person is
+required for only two things: the review (`POST .../{id}/review`, not by the
+observer) and the BUFR check override (`POST .../{id}/bufr-override`, not by
+anyone who recorded the row or a row it supersedes). The
 anonymous `public/*` routes do not carry it. Rejecting a correction (a row with `supersedes_id`)
 releases the held WIS2 file of the observation it replaced and, in the same
 transaction, puts that `superseded` observation back to the state it had before

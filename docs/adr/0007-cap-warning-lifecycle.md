@@ -1,7 +1,7 @@
 # ADR-0007: Model Warning Operations With A CAP-Aware Lifecycle
 
 > **Note, 22 December 2026:** the rule that a different person must approve a
-> CAP alert has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person reviews it afterwards: [ADR-0023, amendment of 20 December 2026](0023-cap-approval-before-publish.md#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+> CAP alert has been replaced. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person is asked to review it afterwards (not enforced): [ADR-0023, amendment of 20 December 2026](0023-cap-approval-before-publish.md#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
 
 ## Status
 

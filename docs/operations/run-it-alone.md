@@ -68,11 +68,12 @@ take a while; the production deploy then waits for your click.
    items in "Release notes checklist", then press **Publish release** on the
    Releases page **[phone]** (`release-runbook.md`, section 4).
 4. Approve the deployment: open the `Production Pipeline` run, **Review
-   deployments**, tick `production`, **Approve and deploy** **[phone]**
+   deployments**, tick `production`, **Approve and deploy** **[phone]**. This one
+   approval covers the droplet and every Cloudflare Worker
    (`release-runbook.md`, section 4).
 5. If the deploy fails, read the red phase name in the run summary
    (`deployment.md`, "Reading a failed deploy"). A failure in the `smoke` phase
-   rolls back by itself (see section 2).
+   rolls back the server by itself, not the Workers (see section 2).
 
 **Good looks like.** Readiness answers `{"status":"ready"}`:
 
@@ -134,6 +135,11 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
 5. Approve the deployment as in section 1, step 4. **[phone]**
 6. Do not republish an old release to retry it (`deployment.md`, "Rollback to
    previous version").
+7. **The Workers are separate.** If the server is back on an earlier release,
+   redeploy each Worker from that tag: **Actions → Deploy `<app>` to Cloudflare
+   Workers → Run workflow**, each with its own approval **[phone]**. If the
+   server stays on the failed release, leave the Workers there until you decide
+   (`release-runbook.md`, "Automatic rollback").
 
 Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). It acts only when the
 `smoke` phase fails; any other failed phase opens an incident issue and waits for

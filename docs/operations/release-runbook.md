@@ -363,16 +363,42 @@ job and nothing writes the new tag. To let that release through:
 - Publishing triggers `pipeline-prod.yml`: promotes the staging-verified
   digests for the tagged commit's git tree (nothing is rebuilt; it fails if
   staging never deployed that tree), then deploys via `deploy.yml` on the
-  self-hosted `production` runner. `main` must carry exactly what staging ran:
+  self-hosted `production` runner, and builds and deploys each Worker from the
+  tagged commit. `main` must carry exactly what staging ran:
   no commits on `main` or `staging` that did not come from `dev`. The runner
   must be online or the job queues silently — check with
   `gh run list --workflow=pipeline-prod.yml --limit 1`.
-- **Approve the production deployment.** The `production` GitHub environment
-  has a required reviewer and accepts only `v*` tags, so the deploy job waits
-  in "Waiting for review" until the owner approves it (the run page, **Review
+- **Approve the production deployment, once.** The `production` GitHub
+  environment has a required reviewer and accepts only `v*` tags. The one
+  `Production Pipeline` run of the release holds the droplet deploy and every
+  Cloudflare Worker (`worker-<app>`, ADR-0073), and they wait in "Waiting for
+  review" together until the owner approves (the run page, **Review
   deployments**, tick `production`, **Approve and deploy**). Nothing reaches
-  production before that click; a run left unapproved stays pending and does
-  not deploy. Agents do not approve it.
+  production before that click, and no job reads a production secret before it;
+  a run left unapproved stays pending and does not deploy. Agents do not approve
+  it.
+  - Wait until the `Deploy production core` job and the Worker jobs all show
+    "Waiting" before approving. A job that starts waiting after an approval can
+    ask again, for example when a manual deploy of the same target is still
+    running and holds its concurrency lock.
+  - The approval covers everything that is waiting, and so does a rejection:
+    there is no per-app choice. To take one Worker back, redeploy it from an
+    earlier tag.
+  - Workers deploy only after `release-scope` and `promote` pass, like the
+    droplet. After that they are independent: a failed Worker stops no other
+    Worker, the droplet deploy, its automatic rollback or the image tags, but
+    the run ends red. Expect **Re-run failed jobs** to ask for approval again.
+  - The automatic rollback never touches a Worker ("Automatic rollback"
+    below).
+  - Never cancel the run while the server is deploying: cancelling stops every
+    job in it and interrupts that deploy, with no rollback and no incident. A
+    running Worker job ends by itself after 30 minutes; a waiting one does not.
+  - Approve or reject every waiting Worker before the next release: one left
+    waiting keeps the run open and holds the `prod-pipeline` lock.
+- **Redeploy one Worker alone:** Actions, `Deploy <app> to Cloudflare Workers`,
+  **Run workflow** on the release tag (or `gh workflow run
+  deploy-<app>-workers.yml --ref vX.Y.Z`). That run asks for its own approval.
+  To redeploy one Worker use its own workflow, not **Re-run failed jobs**.
 
 ### Release notes checklist
 
@@ -776,6 +802,13 @@ What a person still does:
   once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
+- **Put the Workers back.** The rollback deploys the server only (API and
+  Docker web apps). Every `Worker <app>` job of the failed run that succeeded or
+  is still running puts that app on the failed release. If the server is back on
+  an earlier release, reject any still waiting and put each back from that tag
+  (`gh workflow run deploy-<app>-workers.yml --ref vX.Y.Z`, or the workflow's
+  **Run workflow** button), each with its own approval. If the server stays on
+  the failed release, leave the Workers there until you decide.
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 

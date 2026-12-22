@@ -39,8 +39,8 @@ OVERRIDE_REASON = "GMS:override-reason"
 
 RETIRED_PRODUCT_MESSAGE = (
     "Advisory is no longer a warning product. Choose Outlook, Watch or Warning. "
-    "For a green advisory, issue a green GMS alert with the notice type Advisory "
-    "in the GMS portal."
+    "For a green advisory, issue a green GMS alert with the Bulletin purpose "
+    "Advisory in the GMS portal."
 )
 
 # Kept on the alert for staff and audit; never written into the published XML,

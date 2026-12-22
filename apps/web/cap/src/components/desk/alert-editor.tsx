@@ -214,7 +214,10 @@ function EditorNotices({
       {carryOver && carryOver.otherInfo.length > 0 ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           This alert has {carryOver.otherInfo.length + 1} information blocks.
-          The desk edits the first; the others are saved unchanged.
+          The desk edits the first.{" "}
+          {carryOver.removedFromOtherInfo
+            ? "Advisory was removed from the other blocks; the rest is saved unchanged."
+            : "The others are saved unchanged."}
         </p>
       ) : null}
     </>

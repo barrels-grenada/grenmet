@@ -28,10 +28,11 @@ How the three records work together (Barrels project lead, 22 Dec 2026):
   complete, because that one can be saved as a file. The paper register settles any difference.
 - When eRegister starts to send, the EDIS email of the SYNOP goes on. It stops only when the GMS
   lead says "Stop the email from hour X", after the reports have been seen from outside our own systems and WMO has agreed
-  (runbook, section 5). That the same hours go by both ways until then is proposed, and still to be
-  decided by the owner and the GMS lead.
-- The CMO report stops at the hour at which eRegister starts to send: two senders with the same name
-  on WIS2 would hide each other.
+  (runbook, section 5). Until then each hour goes by email and on WIS2, as it does today.
+- The CMO report is the fourth way an hour travels today, beside the paper register, the Excel sheet
+  and the EDIS email. The run changes nothing there: eRegister sends nothing, so there is no double.
+- The CMO report stops at the hour at which eRegister starts to send, agreed with CMO in advance: two
+  senders with the same name on WIS2 would hide each other.
 - What stops, stops in this order: the CMO report, the EDIS email, the Excel sheet, the paper
   register. The EDIS
   message may be made from the Excel sheet, so the sheet never stops before the email.
@@ -280,7 +281,6 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Start of the run (4 January UTC)  | GMS lead agrees; owner confirms the flag decision                    |
 | Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster                           |
 | Go to cutover (18 January)        | Owner, on the GMS lead's recommendation                              |
-| Both ways at once, from sending on to the end of the EDIS email | Owner with the GMS lead, before the cutover |
 | Which wis2box eRegister uses, and when the CMO report stops | Owner with the GMS lead, agreed with CMO |
 | When the EDIS email stops         | GMS lead, after WMO's answer and with the owner's agreement          |
 | When the Excel sheet stops        | GMS lead, after the EDIS email has stopped                           |
@@ -294,7 +294,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Hands-on session (guide written: `eregister-observer-quick-guide.md`)                                  | #4226 |
 | Hour-by-hour comparison against the Excel sheet (built; runbook `eregister-parallel-run-comparison.md`) | #4227 |
 | What is transmitted during the run                                                                     | #4228 |
-| Who enters the CMO report, which wis2box eRegister uses, the right station and barometer heights, both ways at once, WMO's answer on stopping the email, and the bulletin header (runbook, section 5, step 1) | #3041 |
+| How the hour gets to the CMO server, which wis2box eRegister uses, the right station and barometer heights, WMO's answer on stopping the email, and the bulletin header (runbook, section 5, step 1) | #3041 |
 | Production send monitoring configuration                                                               | #645  |
 | Weather stack and wis2box on the home server                                                           | #4083 |
 | Owner's fine-tuning and missing-feature list (each its own issue linked to #3041)                      | #3041 |

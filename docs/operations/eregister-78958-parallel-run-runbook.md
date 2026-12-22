@@ -25,7 +25,7 @@ page always calls them by these names:
 | **eRegister** | The new one, in GMS Admin (`/wxproducts/hourly`) | The only addition. It records; it sends nothing. | Sends from the agreed hour on (section 5) |
 
 The hourly SYNOP report of 78958 goes to WMO in **two ways today**, and both go on unchanged during
-the run. eRegister sends nothing.
+the run. eRegister sends nothing, so nothing goes out twice because of the run.
 
 - The **EDIS email**, onto WMO's older network. It goes on for a time after eRegister has started to
   send, and stops only when the GMS lead says: **"Stop the email from hour X"** (section 5).
@@ -33,8 +33,8 @@ the run. eRegister sends nothing.
   the hour under GMS's own centre name, `gd-metservice`. Seen from outside on 21 and 22 December
   2026: every one of 31 hours in a row, mostly within five minutes after the hour, and the 18:00 UTC
   report had the same pressure, temperatures and wind as the email. It does not come from eRegister.
-  Who enters it there, and how, is not known yet (section 5, step 1). It stops at the hour at which eRegister starts to send, because both would
-  use the same name on WIS2.
+  How the hour gets there is not known yet (section 5, step 1). It stops at the hour at which
+  eRegister starts to send, because both would use the same name on WIS2.
 
 **After the last hour, observers go on with all of it.** The GMS lead says when each thing stops, in
 this order: the CMO report, the EDIS email, the Excel sheet, the paper register (section 5). The two
@@ -78,7 +78,7 @@ Decisions this runbook relies on:
 | Reviewer (duty or senior forecaster, `eregister-qc`) | Does daily checks 1 and 3, reviews the day (check 4), explains each difference of check 5 and logs the results |
 | Observers (`eregister-observer`) | Keep the paper register and the Excel sheet as today; enter and approve each hour in eRegister as in the observers' guide |
 | EDIS sender (whoever sends the hourly SYNOP by EDIS email today; the GMS lead says who that is) | Sends every hour as today, also after eRegister has started to send. Stops only when the GMS lead says "Stop the email from hour X" (section 5, step 8), and starts again on the GMS lead's word (section 7) |
-| CMO sender (whoever enters or sends the hour to the CMO server today; the GMS lead finds out who that is) | Goes on as today during the run. Stops only when the GMS lead says "Stop the CMO report from hour X" (section 5, step 5), and starts again on the GMS lead's word (section 7) |
+| CMO sender (whoever brings the hour to the CMO server today, at GMS or at CMO; the GMS lead finds out who that is) | Goes on as today during the run. Stops only when the GMS lead says "Stop the CMO report from hour X" (section 5, step 5), and starts again on the GMS lead's word (section 7) |
 | wis2box operator | Runs the wis2box that publishes `gd-metservice`; today that is on a CMO server. Named by the GMS lead with CMO (section 5, step 1) |
 | GMS lead (`gms-lead`) | Does daily check 2 and the QC flags of check 4; hands the platform runtime the Excel sheet for check 5; says when the Excel sheet and the paper register may stop; weekly review, calls rollback, recommends go or no-go |
 | Owner | Approves the go decision and the cutover hour |
@@ -103,7 +103,7 @@ key: if the platform runtime has no account with it, the GMS lead saves the expo
 | 3 | Confirm that a GMS lead does checks 2 and 4 (QC flags) and hands over the Excel sheet (check 5) every day of the run (section 1) | 2 January |
 | 4 | Decide whether the missing-hour alert is on from the first hour (recommended), and create its flag (plan, section 4.3) | 2 January |
 | 5 | Set the WIS2 and email values in production (plan, section 1.2) | Before cutover, not before the run |
-| 6 | Decide with the GMS lead the points of section 5, step 1. The GMS lead then writes to WMO's Secretariat, the telecommunication hub and CMO | First week of January: an answer can take time. **Who enters the CMO report, and how: before 3 January**, so that it goes on during the run |
+| 6 | Settle the points of section 5, step 1, with the GMS lead, who then writes to WMO's Secretariat, the telecommunication hub and CMO. They hold up the cutover, never the run | From the first week of January: an answer can take time. How the hour gets to the CMO server is asked now |
 
 The plan's section 1 is ticked, except section 1.2, which is needed before cutover only.
 Everything here except rows 5 and 6 is done before 20:00 on Sunday 3 January, the run's first hour.
@@ -294,28 +294,20 @@ wis2box. With the wrong wis2box, or a conversion that fails, every hour reads `s
 outside gets it. Only what is seen from outside our own systems counts (below, "See a report
 from outside").
 
-> **To be decided by the owner and the GMS lead: the same hour by both ways from A to B.**
-> Proposed: **yes, on purpose.** Each hour then reaches WMO by EDIS email and on WIS2, with the
-> same values. Why this is acceptable:
->
-> - It is what happens today: the email and the CMO report carry every hour. For WMO nothing changes
->   at A but who sends the WIS2 report.
-> - WMO asks for it. Its [transition guidance](https://community.wmo.int/en/GTS_WIS2_Transition_Guidance)
->   says that a service keeps the older route running in parallel with WIS2 until the WMO
->   Secretariat writes that it may switch. WMO's own monitoring has a state for "both".
-> - Stopping the email first can lose hours without anybody seeing it.
->
-> What it costs: the email work goes on for longer, and a correction has to go by both ways. If the
-> decision is different, steps 5, 7 and 8 are rewritten before the cutover.
+**From A to B each hour goes to WMO by both ways, by EDIS email and on WIS2, with the same values.**
+That is what happens today already: for WMO nothing changes at A but who sends the WIS2 report. WMO
+asks for it too: its [transition guidance](https://community.wmo.int/en/GTS_WIS2_Transition_Guidance)
+says that a service keeps the older route running in parallel with WIS2 until the WMO Secretariat
+writes that it may switch. Stopping the email first could lose hours without anybody seeing it.
 
 **Never two senders on WIS2 for the same hour.** The CMO report and eRegister's have the same centre
 name, station and hour, so WMO's network takes them for the same report. One would replace the other
 or be dropped, and nobody could see from outside whether eRegister works.
 
 From 18 January to A, sending stays off, observers keep all three records, the EDIS email and the
-CMO report go on, and so do daily checks 1 to 3. **The order of stopping is always: the CMO report (at
-A), the EDIS email (at B), then the Excel sheet, then the paper register.** The EDIS message may be made from the Excel sheet, so the sheet
-never stops before the email.
+CMO report go on, and so do daily checks 1 to 3. **The order of stopping is always: the CMO report
+(at A), the EDIS email (at B), then the Excel sheet, then the paper register.** The EDIS message may
+be made from the Excel sheet, so the sheet never stops before the email.
 
 **A correction between A and B goes by both ways:** it is made and approved in eRegister, and the EDIS
 sender sends the same values by email, marked as a correction. After B, eRegister alone.
@@ -323,8 +315,8 @@ sender sends the same values by email, marked as a correction. After B, eRegiste
 Write every agreed hour in UTC **and** in Grenada time, for example "12:00 UTC, 08:00 in
 Grenada, on Wednesday 20 January".
 
-1. **Settle first, from the first week of January,** because an answer from outside takes time:
-   - **The decision above.** The owner and the GMS lead.
+1. **Settle first, from the first week of January,** because an answer from outside takes time. These
+   points hold up the cutover, never the run:
    - **When WMO lets the email stop.** The GMS lead tells the telecommunication hub that takes in
      the EDIS email and the WMO Secretariat that GMS plans to stop it (the guidance names both),
      and asks for the Secretariat's written answer.
@@ -333,12 +325,14 @@ Grenada, on Wednesday 20 January".
      The GMS lead asks which headers to use, and the wis2box operator sets them on wis2box
      (`gts_headers_mapping.csv`, from wis2box 1.3.0) shortly before B, not at A: with the header,
      our WIS2 report goes onto the older network as well, beside the email.
-   - **Who enters the CMO report today, and how?** Somebody types it into a form, or something sends
-     it by itself: from outside only the result can be seen. The answer says who stops it at A.
+   - **How does the hour get to the CMO server today, and who does it?** Not known: from outside only
+     the result can be seen. The answer says who stops it at A.
+   - **Who stops it at A?** The GMS lead agrees the hour with CMO in advance, with one named person on
+     each side who can be reached at that hour. The names are kept outside this repository.
    - **Which wis2box does eRegister use?** `gd-metservice` is published today by a wis2box on a CMO
-     server. Either that one takes eRegister's files, and CMO gives us access to its storage, or GMS
-     gets a wis2box of its own, and CMO and WMO agree that it takes over the name at A. The owner and
-     the GMS lead decide this with CMO. Until it is settled, there is no A.
+     server. Either eRegister hands its files to that one, or GMS gets a registered one of its own
+     that takes over the name at A. The owner and the GMS lead settle this with CMO and WMO. Until
+     then there is no A.
    - **Which heights are right?** eRegister sends 12.0 m for the station and 12.2 m for the barometer;
      the CMO report says 6.0 m and 7.0 m, and a slightly different position. Forecasting centres use
      the barometer's height with the pressure, so GMS confirms the right values, the same as in
@@ -385,15 +379,16 @@ Grenada, on Wednesday 20 January".
      Admin. Then read `sends_enabled: true` in
      `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
    - Only after `true` is read, and before the agreed hour, the GMS lead says to the CMO sender:
-     **"Stop the CMO report from hour X"**, with X in UTC and in Grenada time, and has it repeated.
-     The CMO report of the hour before still goes out.
+     **"Stop the CMO report from hour X"**, with X in UTC and in Grenada time, and has it repeated,
+     also by the named person at CMO. The CMO report of the hour before still goes out.
    - The GMS lead tells the same people at once that sending is on and stays on, and that the EDIS
      email goes on. Daily check 1 ends here: a switch holder who has not heard would see no banner
      and turn sending off.
    - **If the flip is late or fails, or `true` cannot be read back,** the CMO sender is not told to
-     stop, and no hour is lost: the CMO report and the email go on. A switch holder makes sure that sending is off and reads `false` (section 6 if
-     that fails too). The GMS lead then tells the observer to approve as before, which only
-     records, and names a new first hour. Start again at step 3.
+     stop, and no hour is lost: the CMO report and the email go on. A switch holder makes sure that
+     sending is off and reads `false` (section 6 if that fails too). The GMS lead then tells the
+     observer to approve as before, which only records, and names a new first hour. Start again at
+     step 3.
 6. **Do not send any hour before the agreed one.** It went to WMO in both ways, and a second
    report days later helps nobody. Nothing in eRegister stops this yet (section 9, item 6). So after
    the flip, for any earlier hour: never press publish, email or Recover, and do not key,
@@ -478,14 +473,20 @@ The `mosquitto_sub` program is in the package `mosquitto-clients`.
 4. **Open the report.** Download it from the `"canonical"` link of the `cache` line (WMO keeps it
    for at least 24 hours). Compare it with the CSV file of that hour, which the wis2box operator takes
    from `wis2box-incoming`: `scripts/wis2-setup/check_bufr.py` (its first lines say how to run it).
-5. **Is it eRegister's report?** Until A the same lines show the CMO report, under the same name. The
-   file tells them apart: eRegister's holds the sequence `307084` and the position 12.0042, -61.7862;
-   the CMO file of 22 December 2026 holds `307096` and 12.0000, -61.7833. So step 4 fails on a CMO
-   file, because it compares the position too. The CMO sender also confirms that nothing was entered
-   for the hour. If an hour has `origin` lines with two different `"pubtime"` values and nobody made a
-   correction, there may be two senders: ask the CMO sender at once.
+5. **Whose report is it?** Until A the same lines show the CMO report, under the same name. An hour
+   counts as eRegister's only when all of this is true:
+   - **the file is ours.** eRegister's holds the sequence `307084` and the position 12.0042, -61.7862;
+     the CMO file of 22 December 2026 holds `307096` and 12.0000, -61.7833. Step 4 compares both, so
+     it fails on a CMO file;
+   - **the time of issue fits:** `"pubtime"` in the `origin` line is later than the time at which
+     eRegister shows WIS2 `sent`, by minutes and not by hours;
+   - **the address fits:** the `"canonical"` link of the `origin` line leads to the wis2box agreed in
+     step 1 of the cutover. If that is a wis2box of GMS's own, a link to the CMO server means the CMO
+     report; if eRegister uses the CMO one, the address is the same for both and proves nothing;
+   - **there is one sender:** one `"pubtime"` for the hour, or a correction that explains a second one.
+     If not, ask the CMO sender at once.
 6. **Write in the issue, for each hour:** the hour in UTC and in Grenada time, notification seen,
-   report seen, values equal, sent by eRegister. The GMS lead reads this before saying anything
+   report seen, values equal, eRegister's own. The GMS lead reads this before saying anything
    about the email.
 
 **A report of 78958 under another name does not count.** Two gateways, `de-dwd-gts-to-wis2` and
@@ -554,8 +555,9 @@ If eRegister sent an hour by mistake:
    for any wrong report during the run.
 
 **After sending has gone on, while the EDIS email still goes** (section 5, between A and B). The GMS
-lead calls it. A switch holder turns sending off and reads `sends_enabled: false`. Then the GMS lead
-has the CMO sender start again, with the first hour that was not approved yet when `false` was read.
+lead calls it. A switch holder turns sending off and reads `sends_enabled: false`. **Then the GMS lead
+asks the named person at CMO and the CMO sender to start the CMO report again, from the first hour
+that was not approved yet when `false` was read,** in UTC and in Grenada time.
 The email has carried every hour, so nothing is sent again. If eRegister sent a wrong value, the correction goes
 by EDIS email, and the GMS lead settles with the platform runtime how the WIS2 report is corrected.
 The observers go on as in the run, and a new first hour starts again at section 5, step 3.
@@ -569,8 +571,8 @@ The observers go on as in the run, and a new first hour starts again at section 
 2. The EDIS email of the SYNOP starts again. **Its first hour is the first one that was not approved
    yet when `sends_enabled: false` was read.** The GMS lead names it, in UTC and in Grenada time, to
    the EDIS sender and the observers, and tells the wis2box operator to take the bulletin header off
-   again. The CMO report starts again with the same hour, so the CMO sender keeps the access until the
-   paper register stops. If the Excel sheet had stopped, it starts again with the email.
+   again. The GMS lead asks CMO to start the CMO report again from the same hour. So that this stays
+   possible, nothing about that route is taken down before the paper register stops. If the Excel sheet had stopped, it starts again with the email.
    **No hour before it may stay unsent.** Once that hour has passed, the reviewer first approves
    or rejects every
    open correction, then goes through every UTC hour from the first one without the email up to it,

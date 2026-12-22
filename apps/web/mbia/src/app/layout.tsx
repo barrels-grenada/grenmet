@@ -14,12 +14,14 @@ import { env } from "@/lib/env";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-manrope",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
   weight: ["500", "600", "700", "800"],
 });

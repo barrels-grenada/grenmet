@@ -164,6 +164,24 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
       )
     ).toBeVisible();
     cancelled = true;
+
+    // On a phone the fixed tab bar used to cover the final action (#4749).
+    // Scroll as far as possible and check the entire button, not just its centre.
+    await desk.setViewportSize({ width: 375, height: 667 });
+    const tabs = desk.getByRole("navigation", { name: "Main", exact: true });
+    const duplicate = desk.getByRole("button", { name: "Duplicate as draft" });
+    await expect(tabs).toBeVisible();
+    await expect(async () => {
+      await duplicate.evaluate((button) =>
+        button.scrollIntoView({ block: "start", behavior: "instant" })
+      );
+      const bottom = await duplicate.evaluate(
+        (button) => button.getBoundingClientRect().bottom
+      );
+      const top = await tabs.evaluate((bar) => bar.getBoundingClientRect().top);
+      expect(bottom).toBeLessThanOrEqual(top);
+    }).toPass({ timeout: 5000 });
+    await duplicate.click({ trial: true });
     expect(errors).toEqual([]);
   } finally {
     // A failed step must not leave a published Exercise behind.

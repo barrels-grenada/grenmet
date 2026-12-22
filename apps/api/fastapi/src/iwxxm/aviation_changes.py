@@ -19,8 +19,8 @@ from dataclasses import dataclass, replace
 KT_PER_MPS = 1.94384
 # Wind (both lists): direction change of 60 degrees or more with mean speed of
 # 10 kt or more before and/or after; mean speed change of 10 kt or more;
-# increase in the gust excess over the mean of 10 kt or more with mean speed of
-# 15 kt or more before and/or after.
+# increase (a TAF: any change) in the gust excess over the mean of 10 kt or more
+# with mean speed of 15 kt or more before and/or after.
 WIND_DIRECTION_CHANGE_DEG = 60
 WIND_DIRECTION_MIN_SPEED_KT = 10
 WIND_SPEED_CHANGE_KT = 10
@@ -64,6 +64,8 @@ class Cloud:
     """Lowest BKN/OVC base (or vertical visibility) in feet; None when there is none."""
 
     ceiling_ft: int | None
+    #: CB or TCU among the layers, whatever its amount.
+    convective: bool = False
 
 
 @dataclass(frozen=True)
@@ -228,10 +230,26 @@ def speci_criteria(
 
 
 def taf_criteria(before: ChangeState, after: ChangeState) -> list[str]:
-    """Annex 3 App. 5 1.3: a change group is justified by one of these."""
-    return change_criteria(
+    """Annex 3 App. 5 1.3: a change group is justified by one of these.
+
+    Unlike a SPECI, a TAF also counts gusts that ease by 10 kt. CB or TCU that begins
+    or ends counts here too: the list names the thunderstorm, not its cloud, but a
+    forecaster who adds one should not be told to leave it out."""
+    found = change_criteria(
         before,
         after,
         visibility_thresholds=TAF_VISIBILITY_THRESHOLDS_M,
         ceiling_thresholds=TAF_CEILING_THRESHOLDS_FT,
     )
+    if before.wind is not None and after.wind is not None:
+        eased = before.wind.gust_excess_kt - after.wind.gust_excess_kt
+        fastest = max(before.wind.speed_kt, after.wind.speed_kt)
+        if eased >= GUST_EXCESS_INCREASE_KT and fastest >= GUST_MIN_MEAN_KT:
+            found.append(f"gusts eased by {GUST_EXCESS_INCREASE_KT} kt or more")
+    if (
+        before.cloud is not None
+        and after.cloud is not None
+        and before.cloud.convective != after.cloud.convective
+    ):
+        found.append("CB or TCU begins or ends")
+    return found

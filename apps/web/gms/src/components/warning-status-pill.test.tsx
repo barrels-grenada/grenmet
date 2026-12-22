@@ -108,3 +108,18 @@ it("shows the words from a breakpoint up and keeps phones to icon and colour", (
   const words = screen.getByText("No active alerts");
   expect(words).toHaveClass("sr-only", "xl:not-sr-only");
 });
+
+it.each([
+  ["Alert information may be incomplete", INCOMPLETE, true],
+  ["3 Green alerts in effect", COUNT_3, true],
+  ["Green alert in effect", COUNT_1, false],
+] as const)(
+  "keeps '%s' off the menu of the main bar",
+  (words, green, wraps) => {
+    render(
+      <WarningStatusPill alerts={NO_WARNINGS} green={green} wordsFrom="xl" />
+    );
+    const { classList } = screen.getByRole("link", { name: words });
+    expect(classList.contains("xl:max-w-60")).toBe(wraps);
+  }
+);

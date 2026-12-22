@@ -122,14 +122,20 @@ ERROR_CALENDAR_EVENT_NO_DEPARTMENT = (
 
 # --- Employee documents (hr/documents/service.py) ---
 ERROR_DOCUMENT_NOT_FOUND = "Document not found"
+# Ends every refusal of a file's format, so the person knows what to send instead.
+DOCUMENT_FORMATS_HELP = (
+    "Upload a PDF or an image (PNG, JPEG, WebP or TIFF). "
+    "Save a Word or Excel document as PDF first."
+)
 ERROR_DOCUMENT_TYPE_NOT_ALLOWED = (
-    "Files of type {content_type} cannot be stored as HR documents"
+    f"This type of file is not accepted. {DOCUMENT_FORMATS_HELP}"
 )
 ERROR_DOCUMENT_CONTENT_MISMATCH = (
-    "The file's contents do not match its declared type ({content_type})"
+    "The file's contents do not match its type; renaming a file does not change "
+    f"what it is. {DOCUMENT_FORMATS_HELP}"
 )
 ERROR_DOCUMENT_EXTENSION_MISMATCH = (
-    "The file name's extension does not match its declared type ({content_type})"
+    f"The file name's extension does not match its type. {DOCUMENT_FORMATS_HELP}"
 )
 ERROR_DOCUMENT_TOO_LARGE = "A document may be at most {limit_mb} MB"
 ERROR_DOCUMENT_EMPTY_FILE = "The uploaded file is empty"

@@ -221,15 +221,13 @@ describe("disabled items and clearance", () => {
     );
   });
 
-  it("clears the content from the tab bar with the shared value", async () => {
-    const { TAB_BAR_CLEARANCE, TAB_BAR_CLEARANCE_CLASS } = await import(
-      "./admin-tab-bar"
-    );
-    expect(TAB_BAR_CLEARANCE_CLASS).toContain(TAB_BAR_CLEARANCE);
-    renderShell();
-    expect(document.getElementById("main-content")?.className).toContain(
-      TAB_BAR_CLEARANCE_CLASS
-    );
+  it("reserves the safe area and tab height only with phone tabs", () => {
+    const clearance = "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]";
+    const { unmount } = renderShell();
+    expect(document.getElementById("main-content")).toHaveClass(clearance);
+    unmount();
+    renderShell({ tabBar: false });
+    expect(document.getElementById("main-content")).not.toHaveClass(clearance);
   });
 });
 

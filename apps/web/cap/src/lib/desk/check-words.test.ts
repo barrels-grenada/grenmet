@@ -48,6 +48,12 @@ const COMPUTER_WORDS =
   /info\b|area\[|is required|_|GMS:|GMS product|urn:|UTC|UUID|geometry|polygon|block/u;
 
 describe("the check's messages in a forecaster's words", () => {
+  it("shows the retired product sentence as the API wrote it", () => {
+    const sentence =
+      "This draft still has the retired product Advisory. Open Edit draft, choose Outlook, Watch or Warning, and save, or ask a colleague who can edit.";
+    expect(checkWords([sentence])).toEqual([sentence]);
+  });
+
   it.each(API_MESSAGES)("puts %j in words", (message) => {
     const [words] = checkWords([message]);
     expect(words).not.toMatch(COMPUTER_WORDS);

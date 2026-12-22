@@ -1502,6 +1502,10 @@ async def expire_alert(
         action="expire",
         note=payload.note,
         timestamp_field="expired_at",
+        # Queued in the same transaction as the state change.
+        after_state_check=lambda ended: enqueue_picture_redraws(
+            session=session, alert=ended
+        ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).

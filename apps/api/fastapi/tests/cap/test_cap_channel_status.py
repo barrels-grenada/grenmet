@@ -128,6 +128,7 @@ async def test_channel_status_over_http(
         "push",
         "webhooks",
         "social",
+        "map",
         "wmo_alert_hub",
         "google_public_alerts",
         "radio_ack",

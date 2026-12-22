@@ -106,6 +106,8 @@ dist/
 # =======================
 coverage/
 test-results/
+# Playwright output folders set by outputDir (e.g. tests/staging test-results-signed-in)
+test-results-*/
 playwright-report/
 blob-report/
 playwright/.cache/
@@ -122,29 +124,10 @@ playwright/.cache/
 # =======================
 *.log
 logs/
-# Source folders named logs (routes, pages, tests) are code, not runtime logs.
+# A route folder named logs was silently left out of a pull request (Dec 2026).
+# Re-include source folders only; *.log files stay ignored everywhere.
 !**/src/**/logs/
 !**/tests/**/logs/
-
-# Source folders under src/ and tests/ that share a name with a generated-output
-# rule above (out, build, dist, coverage, var, env, parts,
-# test-results) are code. Output folders live at app or package root, not here.
-!**/src/**/out/
-!**/tests/**/out/
-!**/src/**/build/
-!**/tests/**/build/
-!**/src/**/dist/
-!**/tests/**/dist/
-!**/src/**/coverage/
-!**/tests/**/coverage/
-!**/src/**/var/
-!**/tests/**/var/
-!**/src/**/env/
-!**/tests/**/env/
-!**/src/**/parts/
-!**/tests/**/parts/
-!**/src/**/test-results/
-!**/tests/**/test-results/
 
 # =======================
 # Security

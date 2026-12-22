@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
+import type { Payload } from "payload";
+import { describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "../collections/desk-updates";
+import { READ_AUTHOR_NAMES } from "./author-name";
 import type { EditorialLink } from "./editorial-links";
-import { optionLabel, toArticle, toBasedOn, toLivePost } from "./public-feed";
+import {
+  findArticles,
+  findHomepage,
+  optionLabel,
+  toArticle,
+  toBasedOn,
+  toLivePost,
+} from "./public-feed";
 
 describe("optionLabel", () => {
   it("reads labels from the schema", () => {
@@ -15,6 +24,36 @@ describe("optionLabel", () => {
     expect(optionLabel(DeskUpdates, "kind", "public-notice")).toBeNull();
     expect(optionLabel(DeskUpdates, "kind", "unknown")).toBeNull();
     expect(optionLabel(DeskUpdates, "kind", undefined)).toBeNull();
+  });
+});
+
+describe("the author of an article", () => {
+  const author = (authorName: unknown) =>
+    toArticle("desk-updates", {
+      id: 1,
+      title: "Post",
+      slug: "updates/2026/12/post",
+      authorName,
+      updatedAt: "2026-12-22T00:00:00.000Z",
+    }).authorName;
+  it("is a person's name, or null for the site to show the office", () => {
+    expect(author("Asha Example")).toBe("Asha Example");
+    expect(author("asha.example")).toBeNull();
+    expect(author(undefined)).toBeNull();
+  });
+
+  it("is read with the posts, in one query for each list", async () => {
+    const find = vi.fn().mockResolvedValue({ docs: [] });
+    const payload = { find, findGlobal: async () => ({}) };
+    const named = { context: { [READ_AUTHOR_NAMES]: true } };
+    await findArticles(payload as unknown as Payload, "stories");
+    expect(find.mock.calls).toEqual([[expect.objectContaining(named)]]);
+    find.mockClear();
+    await findHomepage(payload as unknown as Payload);
+    expect(find.mock.calls).toEqual([
+      [expect.objectContaining({ collection: "stories", ...named })],
+      [expect.not.objectContaining(named)],
+    ]);
   });
 });
 

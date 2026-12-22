@@ -57,6 +57,9 @@ homepage design). Use that name wherever the section is named.
 
 **Byline**
 
+- The card shows the author's first and last name from their Barrels account. With
+  no name there, it shows "Grenada Meteorological Service". The name is saved when the
+  post is created, so add yours to your account first.
 - Show the author's display name and role, for example "Forecaster, GMS". Do
   not add a personal email address, phone number, home place, or any other
   personal data to the byline or the body.

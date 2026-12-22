@@ -14,6 +14,7 @@ import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
+import { findArticles } from "./lib/public-feed";
 import { liveWhere } from "./lib/publication-window";
 import type { DeskUpdate, User } from "./payload-types";
 
@@ -136,6 +137,13 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     });
     const first = await payload.auth({ headers });
     expect(first.user?.username).toBe("original.name");
+    expect(first.user).toMatchObject({ shownName: null });
+    upstream.mockResolvedValue({ ...identity, shownName: "Asha Example" });
+    const named = await payload.auth({ headers });
+    expect(named.user).toMatchObject({
+      id: first.user?.id,
+      shownName: "Asha Example",
+    });
     expect(first.user?.role).toBe("author");
     upstream.mockResolvedValue({ ...identity, username: "renamed.staff" });
     const renamed = await payload.auth({ headers });
@@ -335,6 +343,86 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         overrideAccess: false,
       })
     ).rejects.toThrow();
+  });
+  it("shows readers a person's name or nothing, and keeps what is saved", async () => {
+    const collection = "desk-updates" as const;
+    const publish = async (title: string, user: User) => {
+      const post = await payload.create({
+        draft: true,
+        collection,
+        overrideAccess: false,
+        user,
+        data: {
+          title,
+          summary: "For the test.",
+          kind: "tropical-outlook",
+          relatedLinks: [
+            {
+              title: "Forecasts",
+              category: "forecast",
+              url: "https://weather.gd/forecasts",
+            },
+          ],
+          body: body(title),
+          status: "review",
+          author: user.id,
+        },
+      });
+      await payload.update({
+        collection,
+        id: post.id,
+        overrideAccess: false,
+        user: editor,
+        data: { status: "published" },
+      });
+      return post.id;
+    };
+    const named = { ...author, shownName: "Asha Example" };
+    const namedId = await publish("Written by a named author", named);
+    const olderId = await publish("Written before the rule", author);
+    // What an older post holds: a username.
+    await payload.db.updateOne({
+      collection,
+      id: olderId,
+      data: { authorName: "asha.example" },
+    });
+    const shown = async () => {
+      const posts = await findArticles(payload, collection);
+      return [namedId, olderId].map(
+        (id) => posts.find((post) => post.id === String(id))?.authorName
+      );
+    };
+    expect(await shown()).toEqual(["Asha Example", null]);
+
+    // Readers cannot fetch the saved text, search it or sort by it.
+    const read = await payload.findByID({
+      collection,
+      id: olderId,
+      overrideAccess: false,
+    });
+    expect(read.authorName).toBeUndefined();
+    await expect(
+      payload.find({
+        collection,
+        overrideAccess: false,
+        where: { authorName: { like: "asha" } },
+      })
+    ).rejects.toThrow();
+    await expect(
+      payload.find({ collection, overrideAccess: false, sort: "authorName" })
+    ).rejects.toThrow();
+
+    // An edit by someone else changes neither the saved text nor what readers see.
+    await payload.update({
+      collection,
+      id: olderId,
+      overrideAccess: false,
+      user: { ...editor, shownName: "Kim Example" } as User,
+      data: { summary: "Edited for the test." },
+    });
+    const saved = await payload.findByID({ collection, id: olderId });
+    expect(saved.authorName).toBe("asha.example");
+    expect(await shown()).toEqual(["Asha Example", null]);
   });
   it("prevents authors from editing each other's updates", async () => {
     const page = await payload.create({

@@ -18,6 +18,22 @@ describe("optionLabel", () => {
   });
 });
 
+describe("the author of an article", () => {
+  const author = (authorName: unknown) =>
+    toArticle("desk-updates", {
+      id: 1,
+      title: "Post",
+      slug: "updates/2026/12/post",
+      authorName,
+      updatedAt: "2026-12-22T00:00:00.000Z",
+    }).authorName;
+  it("is a person's name, or null for the site to show the office", () => {
+    expect(author("Asha Example")).toBe("Asha Example");
+    expect(author("asha.example")).toBeNull();
+    expect(author(undefined)).toBeNull();
+  });
+});
+
 describe("live post media", () => {
   const post = (kind: string) =>
     toLivePost({

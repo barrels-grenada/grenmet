@@ -8,6 +8,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import sessions
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user, set_password
 from src.config import settings
@@ -83,6 +84,54 @@ async def test_password_change_ends_existing_tokens(
     tokens = await _sign_in(async_client, user.email)
     await set_password(session=db_async, user=user, new_password="a-new-password-1")
     assert await _me(async_client, tokens["access"]) == 401
+
+
+@pytest.mark.asyncio
+async def test_password_change_preserves_current_session_and_revokes_others(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await _account(db_async)
+    current = await _sign_in(async_client, user.email)
+    other = await _sign_in(async_client, user.email)
+    unrelated = await _account(db_async)
+    separate = await _sign_in(async_client, unrelated.email)
+
+    response = await async_client.patch(
+        f"{BASE}/users/me/password",
+        headers={"Authorization": f"Bearer {current['access']}"},
+        json={"new_password": "a-new-password-1"},
+    )
+    assert response.status_code == 200, response.text
+
+    revoked = await sessions.get_session_by_secret(
+        session=db_async, session_secret=other["session"]
+    )
+    assert revoked is not None
+    assert revoked.revoked_at is not None
+    assert revoked.updated_at == revoked.revoked_at
+    assert await _me(async_client, current["access"]) == 200
+    assert await _me(async_client, other["access"]) == 401
+    assert await _me(async_client, separate["access"]) == 200
+
+
+@pytest.mark.asyncio
+async def test_revoked_session_cannot_exchange_or_refresh(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await _account(db_async)
+    tokens = await _sign_in(async_client, user.email)
+    await set_password(session=db_async, user=user, new_password="a-new-password-1")
+
+    row = await sessions.get_session_by_secret(
+        session=db_async, session_secret=tokens["session"]
+    )
+    assert row is not None
+    assert row.revoked_at is not None
+    for endpoint in ("access-token", "refresh"):
+        response = await async_client.post(
+            f"{BASE}/sessions/{endpoint}", json={"session_token": tokens["session"]}
+        )
+        assert response.status_code == 401, response.text
 
 
 @pytest.mark.asyncio

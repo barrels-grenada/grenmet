@@ -535,13 +535,18 @@ Steps (owner, on an offline machine for 1 and 5):
 5. **Routine rotation:** after 30 days, when no live backup is encrypted only to the old
    key, remove the old line in a second pull request (owner-merge) and retire the old
    private key per your offline policy.
-   **After a leak of the old private key:** do not wait. As soon as step 4 works with the
-   new key, remove the old line in a pull request the owner merges at once, so no new
-   backup is readable with the leaked key. Backups already made to it stay readable by
-   whoever holds that key and a copy of the object; rotation cannot fix that.
+   **After a leak of the old private key,** also when it was only shown or pasted by
+   mistake: do not wait, and do not keep both lines. First try the new pair on a word:
+   `echo test | age -r <new public line> | age -d -i <new key file>` prints `test`. Then in
+   step 2 **replace** the old line, in a pull request the owner merges at once, so no new
+   backup is readable with the leaked key. Do steps 3 and 4 straight after. Backups already
+   made to it stay readable by whoever holds that key and a copy of the object; rotation
+   cannot fix that, so limit who can reach them or delete them sooner
+   (`restore-drill.md`, "If the text of the key was shown").
 
-**Go back:** remove the new line (backups then use the old key again). Never remove the
-old line before step 4 succeeds with the new key, and never delete the old private key
+**Go back:** remove the new line (backups then use the old key again), but never after a
+leak. Except after a leak, never remove the old line before step 4 succeeds with the new
+key. Never delete the old private key
 until you have decided the old backups can go.
 
 The separate point-in-time-recovery backup uses a different key type (`WALG_PGP_KEY`,

@@ -47,6 +47,7 @@ const END = `\\.
 `;
 // A row can look like the line above a table.
 const DUMP = `${SCHEMA}-- Name: row; Type: TABLE; Schema: public; Owner: postgres
+a second row
 ${END}`;
 const PASSPHRASE = "made-up words";
 
@@ -78,6 +79,12 @@ printf '%s' "$STUB_DUMP"
 case ":$WSLENV:" in *:KEY_FILE:*) ;; *) exit 64 ;; esac
 [ "\${KEY_FILE,,}" = "\${STUB_WINDOWS_FILE,,}" ] || exit 1
 printf '# created: today\\r\\n${KEY}\\r\\n'
+`,
+  // Knows one path, and fails for any other as the real one does.
+  wslpath: `#!/bin/bash
+[ "$1" = -u ] || exit 64
+[ "$2" = "$STUB_WINDOWS_BACKUP" ] || { echo "wslpath: $2" >&2; exit 1; }
+echo "$STUB_BACKUP"
 `,
 };
 
@@ -119,6 +126,7 @@ function run({ root }, typed, { args = [], ...env } = {}) {
       TMPDIR: join(root, "tmp"),
       BACKUP_DOWNLOADS: `${root}/Users/*/Downloads`,
       STUB_DUMP: DUMP,
+      TZ: "UTC",
       ...env,
     },
     timeout: 20_000,
@@ -135,7 +143,7 @@ function run({ root }, typed, { args = [], ...env } = {}) {
 }
 
 const passes = (result) => {
-  assert.equal(result.last, "PASSED: 3 tables", result.said);
+  assert.equal(result.last, "PASSED: 3 tables, 2 rows", result.said);
   assert.equal(result.status, 0);
 };
 
@@ -149,7 +157,7 @@ test("key test: counts the tables and gives the line for the practice record", (
       `| Open a production backup with the private key | ${today}`
     )
   );
-  assert.ok(result.said.includes(`| PASSED: 3 tables, \`${NAME}\` |`));
+  assert.ok(result.said.includes(`| PASSED: 3 tables, 2 rows, \`${NAME}\` |`));
 });
 
 test("key test: takes the key file in every way that a person gives it", (t) => {
@@ -194,6 +202,22 @@ test("key test: Windows reads a key file that WSL does not see", (t) => {
   const windows = { STUB_WINDOWS_FILE: "Q:\\keys\\my key.txt" };
   passes(run(box, '"Q:\\keys\\my key.txt"', windows));
   passes(run(box, "/mnt/q/keys/my key.txt", windows));
+});
+
+test("key test: takes a backup that is dragged in from Windows", (t) => {
+  const box = computer(t);
+  const kept = join(box.root, NAME);
+  writeFileSync(kept, `${HEADER}dump\n`);
+  // The one in Downloads would fail, so a pass shows that the given file was read.
+  writeFileSync(box.backup, "cut off");
+  for (const windows of [
+    `D:\\my files\\${NAME}`,
+    `D:/my files/${NAME}`,
+    `\\\\wsl.localhost\\Ubuntu\\${NAME}`,
+  ]) {
+    const env = { STUB_WINDOWS_BACKUP: windows, STUB_BACKUP: kept };
+    passes(run(box, box.key, { args: [windows], ...env }));
+  }
 });
 
 test("key test: without a file it takes the newest app_prod backup by its name", (t) => {
@@ -268,6 +292,15 @@ const FAILURES = {
     { args: [`/nowhere/${NAME}`] },
     "cannot read the backup file",
   ],
+  "Windows does not know the backup file": [
+    { args: [`Q:\\none\\${NAME}`] },
+    "cannot read the backup file",
+  ],
+  "the path of the backup lost its backslashes": [
+    { args: [`C:UsersmeDownloads${NAME}`] },
+    "cannot read the backup file",
+  ],
+  "a folder is given": [{ args: ["/tmp"] }, "cannot read the backup file"],
 };
 
 for (const [label, [change, expected]] of Object.entries(FAILURES)) {
@@ -430,8 +463,11 @@ test("key test: leaves nothing of a paste while age works or asks", {
   );
 });
 
-test("key test: says FAILED for a file that is not encrypted", (t) => {
+test("key test: says FAILED for a file that is empty or not encrypted", (t) => {
   const box = computer(t);
+  writeFileSync(box.backup, "");
+  const empty = run(box, box.key);
+  assert.ok(empty.last.startsWith("FAILED: the backup file is empty"));
   writeFileSync(box.backup, "PGDMP\u0000\u0001 plain");
   const result = run(box, box.key);
   assert.ok(result.last.startsWith("FAILED: this is not an encrypted backup"));

@@ -171,12 +171,15 @@ checks"). A real recovery has no recorded time.
    Restore Drill → Run workflow**, environment `production`. **[phone]**
    (`restore-drill.md`, "Run it" and "Schedule").
 2. The drill cannot decrypt, because the private key is offline. Do the manual
-   test after the drill on the 1st: download the newest `app_prod` file from the
-   DigitalOcean console, then run `scripts/production/test-backup-key.sh`. It
-   writes no readable copy to disk and ends with `PASSED` or `FAILED`. The key
-   file stays on its offline medium, and neither it nor the backup goes to
+   test after the drill on the 1st or the 15th: download the newest `app_prod`
+   file from the DigitalOcean console, close every other program of this
+   account, then run
+   `git -C ~/grenmet fetch origin dev && bash <(git -C ~/grenmet show origin/dev:scripts/production/test-backup-key.sh)`.
+   It writes no readable copy to disk and ends with `PASSED` or `FAILED`. The
+   key file stays on its offline medium, and neither it nor the backup goes to
    anyone, an AI agent included (`restore-drill.md`, "Encrypted backups",
-   "Monthly manual decrypt test", has the clicks). **[computer]**
+   "Monthly manual decrypt test", has the steps, also for a key that was shown
+   by mistake). **[computer]**
 3. If it fails, do what its last line says, and share only that line. If no copy
    of the key opens any backup, the backups are unreadable: stop and raise it at
    once.
@@ -184,7 +187,7 @@ checks"). A real recovery has no recorded time.
 **Real restore ([computer], isolated host only).**
 
 1. Download one dump as above and decrypt it:
-   `age -d -i ~/path/to/age-key.txt -o app_prod.dump <object>.dump.age`. The
+   `age -d -i /path/on/the/medium/age-key.txt -o app_prod.dump <object>.dump.age`. The
    plaintext dump holds staff and client data: write it only to an encrypted
    disk, never a synced folder (OneDrive, iCloud and the like), and delete it as
    soon as you are done.
@@ -197,7 +200,7 @@ checks"). A real recovery has no recorded time.
    production.
 
 **Good looks like.** The drill run is green; the manual test ends with
-`PASSED: <n> tables`; the restored database shows the expected tables.
+`PASSED: <n> tables, <n> rows`; the restored database shows the expected tables.
 
 **Real dates recorded in the docs.** Drill run 41789991594 passed on 2026-11-04
 and run 42679143332 on 2026-11-09, which closed

@@ -4,8 +4,8 @@
 #   bash scripts/production/test-backup-key.sh [<backup file>]
 # Without a file it takes the newest app_prod backup in the Windows Downloads folder.
 # It decrypts in memory, so no readable copy of the backup or the key reaches the disk. It
-# never prints the key or anything from the backup but the number of tables, and its last
-# line is "PASSED: <n> tables" or "FAILED: <why>".
+# never prints the key or anything from the backup but the number of tables and rows, and its
+# last line is "PASSED: <n> tables, <n> rows" or "FAILED: <why>".
 # No "set -e": every step that can fail says what to do about it.
 set -uo pipefail
 export LC_ALL=C
@@ -24,6 +24,11 @@ command -v pg_restore >/dev/null || failed "pg_restore is not on this computer. 
 # The name of a nightly backup holds its time in UTC. A browser adds " (1)" or "(1)" to a second copy.
 form='^app_prod_([0-9]{8})_([0-9]{6})\.dump( ?\([0-9]+\))?\.age$'
 backup=${1:-}
+unreadable="cannot read the backup file. Give its path in quotes after the command, or save it in the Windows Downloads folder and give no path"
+if [[ "$backup" == [A-Za-z]:* || "$backup" == \\\\* ]]; then
+  # Dragged in from Windows.
+  backup=$(wslpath -u "$backup" 2>/dev/null) || failed "$unreadable"
+fi
 if [[ -z "$backup" ]]; then
   # The newest backup by its name, whoever's folder it is in, and of that one the last download.
   newest=
@@ -34,9 +39,10 @@ if [[ -z "$backup" ]]; then
       newest=$stamp backup=$file
     fi
   done < <(compgen -G "${BACKUP_DOWNLOADS:-/mnt/c/Users/*/Downloads}/app_prod_*.age")
-  [[ -n "$backup" ]] || failed "no app_prod backup in the Downloads folder. Download one first, or give its path after the command"
+  [[ -n "$backup" ]] || failed "no app_prod backup in the Downloads folder. Download one first, or give its path in quotes after the command"
 fi
-[[ -r "$backup" && -s "$backup" ]] || failed "cannot read the backup file, or it is empty. Download it again"
+[[ -f "$backup" && -r "$backup" ]] || failed "$unreadable"
+[[ -s "$backup" ]] || failed "the backup file is empty. Download it again"
 [[ "$(head -c 21 -- "$backup" | tr -d '\0')" == age-encryption.org/v1 ]] ||
   failed "this is not an encrypted backup. Download the file whose name ends in .dump.age"
 [[ "${backup##*/}" =~ $form ]] && made=$(date -ud "${BASH_REMATCH[1]}" +%s 2>/dev/null) ||
@@ -148,7 +154,7 @@ fi
 if [[ "$complete" != 0 ]]; then
   case "$said" in
     *"unsupported version"*)
-      failed "the key opens the backup, but pg_restore on this computer is too old to read it. Update postgresql-client" ;;
+      failed "the key opens the backup, but pg_restore on this computer is too old to read it. Install a postgresql-client that is as new as the production database" ;;
     *) failed "the key opens the backup, but it is not a complete database dump. It was like that before it was encrypted, so a new download does not help: $day_before, and raise it" ;;
   esac
 fi
@@ -159,5 +165,5 @@ named=${BASH_REMATCH[1]} tables=${BASH_REMATCH[2]} rows=${BASH_REMATCH[3]}
 
 echo "The key opens this file, and every table and row in it can be read. No database was built from it."
 echo "For the practice record in docs/operations/run-it-alone.md:"
-echo "| Open a production backup with the private key | $(date +%F) | PASSED: $tables tables, \`$name\` |"
-echo "PASSED: $tables tables"
+echo "| Open a production backup with the private key | $(date +%F) | PASSED: $tables tables, $rows rows, \`$name\` |"
+echo "PASSED: $tables tables, $rows rows"

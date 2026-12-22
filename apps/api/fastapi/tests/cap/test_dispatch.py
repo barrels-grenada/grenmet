@@ -369,6 +369,53 @@ async def test_render_jobs_store_artifact_for_published_alert(
     assert job.result[result_key].endswith(f"/attachments/{attachment}")
 
 
+@pytest.mark.parametrize("msg_type", [CapMessageType.CANCEL, CapMessageType.UPDATE])
+async def test_social_card_is_told_about_the_whole_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, msg_type: CapMessageType
+) -> None:
+    told: dict[str, object] = {}
+
+    def render(**kwargs: object) -> bytes:
+        told.update(kwargs)
+        return b"png"
+
+    monkeypatch.setattr(publishers, "render_social_image", render)
+    monkeypatch.setattr(storage_service, "put_object", lambda *_, **__: None)
+    monkeypatch.setattr(storage_service, "public_url", lambda key: key)
+    alert = await _add_published_alert(db_async)
+    alert.msg_type = msg_type
+    info = CapInfo(
+        alert_id=alert.id,
+        sequence=1,
+        event="Flood",
+        categories=["Met"],
+        urgency=CapUrgency.IMMEDIATE,
+        severity=CapSeverity.EXTREME,
+        certainty=CapCertainty.OBSERVED,
+        headline="The worse part",
+        description="Invented.",
+    )
+    db_async.add(info)
+    await db_async.flush()
+    db_async.add(CapArea(info_id=info.id, sequence=1, area_desc="The north"))
+    job = CapJobEvent(
+        alert_id=alert.id,
+        kind="publish.social_image",
+        payload={"alert_id": str(alert.id)},
+    )
+    db_async.add(job)
+    await db_async.commit()
+
+    async with _client(lambda _request: httpx.Response(200)) as client:
+        await process_due_jobs(session=db_async, http_client=client)
+
+    assert told["message_type"] == msg_type.value
+    assert told["headline"] == "The worse part"
+    assert "Extreme" in told["severities"]
+    assert len(told["severities"]) == 2
+    assert sorted(told["area_names"]) == ["Grenada", "The north"]
+
+
 async def test_publish_batch_runs_every_side_effect_for_an_alert(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

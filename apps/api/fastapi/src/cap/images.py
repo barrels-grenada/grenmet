@@ -5,56 +5,99 @@ no network). Used by the social-image and static-map publishers.
 from __future__ import annotations
 
 import io
+from collections.abc import Callable, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import MultiPoint
 
-_SEVERITY_BG: dict[str, tuple[int, int, int]] = {
-    "Extreme": (153, 0, 0),
-    "Severe": (204, 85, 0),
-    "Moderate": (191, 144, 0),
-    "Minor": (90, 110, 40),
-    "Unknown": (60, 60, 60),
-}
+from src.cap.picture import font, heading, longest_that_fits
 
 
 def _font() -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def _wrap(text: str, width: int) -> list[str]:
-    words = text.split()
+_CARD_WIDTH, _CARD_HEIGHT, _CARD_PAD = 1200, 630, 60
+_MORE = "see the full warning"
+# Text is cut to this before it is measured, which keeps drawing time bounded.
+_MAX_TEXT = 600
+_MAX_AREAS = 100
+
+
+def _characters(text: str, measure: Callable[[str], float], width: int) -> int:
+    """How many of the first characters of ``text`` fit in ``width``."""
+    return longest_that_fits(len(text), lambda n: measure(text[:n]) <= width)
+
+
+def _lines(text: str, size: int, count: int) -> list[str] | None:
+    """``text`` wrapped to the card in at most ``count`` lines, or None if too long."""
+    if len(text) > count * 200:  # far more than fits: not worth measuring
+        return None
+    width = _CARD_WIDTH - 2 * _CARD_PAD
+    measure = font(size).getlength
     lines: list[str] = []
-    current = ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if len(candidate) > width:
-            if current:
-                lines.append(current)
-            current = word
-        else:
-            current = candidate
-    if current:
-        lines.append(current)
-    return lines[:8]
+    rest = text
+    while rest and len(lines) < count:
+        end = _characters(rest, measure, width)
+        if end < len(rest) and (space := rest.rfind(" ", 0, end + 1)) > 0:
+            end = space
+        lines.append(rest[: max(end, 1)].strip())
+        rest = rest[max(end, 1) :].strip()
+    return None if rest else lines
+
+
+def _headline_lines(headline: str) -> list[str]:
+    words = " ".join(headline[:_MAX_TEXT].split()).split(" ")
+    whole = len(headline) <= _MAX_TEXT
+    if whole and (lines := _lines(" ".join(words), 40, 4)) is not None:
+        return lines
+
+    def cut(n: int) -> list[str] | None:
+        return _lines(f"{' '.join(words[:n])} ({_MORE})", 40, 4)
+
+    return cut(longest_that_fits(len(words), lambda n: cut(n) is not None)) or []
+
+
+def _area_lines(names: Sequence[str]) -> list[str]:
+    """Every area by name, or as many as fit and where to find the rest."""
+    unique = list(
+        dict.fromkeys(" ".join(name[:_MAX_TEXT].split()) for name in names[:_MAX_AREAS])
+    )
+    whole = len(names) <= _MAX_AREAS and all(len(n) <= _MAX_TEXT for n in names)
+    if whole and (lines := _lines("; ".join(unique), 30, 3)) is not None:
+        return lines
+
+    def some(n: int) -> list[str] | None:
+        if not n:
+            return _lines(f"For the areas, {_MORE}.", 30, 3)
+        named = "; ".join(unique[:n])
+        return _lines(f"{named}; and more areas: {_MORE}.", 30, 3)
+
+    return some(longest_that_fits(len(unique), lambda n: some(n) is not None)) or []
 
 
 def render_social_image(
-    *, identifier: str, headline: str, severity: str, area_desc: str
+    *,
+    identifier: str,
+    headline: str,
+    severities: Sequence[str],
+    message_type: str,
+    area_names: Sequence[str],
 ) -> bytes:
-    """1200x630 severity-coloured card suitable for social sharing."""
-    width, height = 1200, 630
-    img = Image.new("RGB", (width, height), _SEVERITY_BG.get(severity, (60, 60, 60)))
+    """1200x630 card in the warning's colour, for social sharing."""
+    top = heading(severities, message_type)
+    img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), top.color)
     draw = ImageDraw.Draw(img)
-    font = _font()
 
-    draw.text((60, 50), f"{severity.upper()} ALERT", fill=(255, 255, 255), font=font)
-    y = 120
-    for line in _wrap(headline, 60):
-        draw.text((60, y), line, fill=(255, 255, 255), font=font)
-        y += 26
-    draw.text((60, height - 90), area_desc[:120], fill=(235, 235, 235), font=font)
-    draw.text((60, height - 50), identifier, fill=(200, 200, 200), font=font)
+    def write(y: int, text: str, size: int, shade: int = 255) -> None:
+        draw.text((_CARD_PAD, y), text, fill=(shade, shade, shade), font=font(size))
+
+    write(40, top.title, 68)
+    for row, line in enumerate(_headline_lines(headline)):
+        write(150 + row * 54, line, 40)
+    for row, line in enumerate(_area_lines(area_names)):
+        write(400 + row * 42, line, 30, 240)
+    write(_CARD_HEIGHT - 66, identifier[:80], 22, 225)
     return _to_png(img)
 
 

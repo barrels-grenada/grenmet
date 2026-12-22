@@ -36,6 +36,7 @@ from src.cap.models import (
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
+from src.cap.picture import severity_rank
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -423,20 +424,22 @@ async def publish_social_image(
     info_result = await session.execute(
         select(CapInfo).where(CapInfo.alert_id == alert.id).order_by(CapInfo.sequence)
     )
-    info = info_result.scalars().first()
-    if info is None:
+    infos = list(info_result.scalars().all())
+    if not infos:
         # The card is decoration built from the info block; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
         return {"skipped": True, "reason": "no info block", "kind": job.kind}
     areas = await _alert_areas(session=session, alert_id=alert.id)
-    area_desc = areas[0].area_desc if areas else ""
+    # The headline of the most severe block, the first of them when several tie.
+    main = max(infos, key=lambda info: severity_rank(info.severity.value))
 
     png = await run_in_threadpool(
         render_social_image,
         identifier=alert.identifier,
-        headline=info.headline,
-        severity=info.severity.value,
-        area_desc=area_desc,
+        headline=main.headline,
+        severities=[info.severity.value for info in infos],
+        message_type=alert.msg_type.value,
+        area_names=[area.area_desc for area in areas],
     )
     key = f"cap/{alert.identifier}-social.png"
     try:

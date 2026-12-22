@@ -102,50 +102,45 @@ enough there.
 
 ## Cloudflare cron trigger (#3421)
 
-GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
-2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
-(`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
-at the same hourly weekday slots. The first minute in the Worker cron
-(`17,48 12-21 * * MON-FRI` UTC) dispatches and the second checks for a start.
-The GitHub schedule stays
-as a fallback; the workflow is idempotent, so a double run is harmless. The
-Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
-fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
+GitHub can delay or drop scheduled runs. The Cloudflare Worker
+`infra/workers/promote-trigger/` uses one weekday cron
+(`17,48 12-21 * * MON-FRI` UTC, 08:00 through 17:59 in Grenada).
+It sends only `{"ref":"main"}` to the workflow dispatch endpoint.
 
-At :48 the Worker checks starts of `promote-staging.yml` on `main`. If the
-planned start is more than 30 minutes overdue, it opens one issue labelled
-`staging-promotion-missed`. Further misses leave that issue open. The next
-check that sees a start at or after the missed time closes it. This checks
-workflow starts only. A successful deployment is a separate check. The
-monitor stays quiet while held or disabled. Until the token has the two
-extra rights below, GitHub answers 403 and the check does nothing, without
-failing. Any other API error fails the check in Cloudflare. Dispatch is a
-separate invocation and is not affected.
+- At :17 it starts `promote-staging.yml`. GitHub's own schedule remains a
+  fallback. A duplicate promotion run is harmless.
+- At :48 it starts `staging-promotion-check.yml` (#4740). The check runs
+  only on the default branch and uses the short-lived job token with
+  `contents: read`, `actions: read` and `issues: write`. It reads both
+  promotion switches from `vars` and skips disabled or held promotions.
 
-**Every change to `wrangler.jsonc` requires the owner to redeploy.** From
-`infra/workers/promote-trigger/` run `pnpm exec wrangler deploy`, then compare
-Triggers with the file. A stale or stopped Worker can miss both events.
+**After the merge and the next release to `main`, the owner's only step is
+to deploy the Worker.** Run `pnpm exec wrangler deploy` from
+`infra/workers/promote-trigger/`. Keep the existing token and its Actions
+read and write permission. No Variables or Issues permission is needed on
+that token. GitHub can dispatch a workflow only once its file is on `main`.
+If deployed early, the :48 dispatch fails visibly in Cloudflare and does
+nothing else. The :17 dispatch is independent.
 
-Owner setup:
+The check looks at the current UTC hour's :17 slot once it is more than
+25 minutes old. A run of `promote-staging.yml` created on `main` at or after
+that time counts, even if queued or started by hand. Runs named
+`Promote Staging (dry run)` are excluded. The check tracks starts only.
+Staging Smoke covers the deployment.
 
-0. Do not create the token until #3426 is merged.
-1. Create a dedicated fine-grained token on GitHub (not one shared with
-   anything else): repository `barrels-grenada/grenmet` only, permission
-   Actions read and write for dispatch and run history. The monitor also needs
-   Variables read for the switches and Issues read and write for alerts.
-   Grant these on the existing token when upgrading and create the repository
-   label `staging-promotion-missed` before enabling checks. Keep the same token
-   account on renewal so it can find its own issues. Set a
-   90-day expiry and diarise the renewal.
-2. From `infra/workers/promote-trigger/`, store it:
-   `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
-3. Deploy: `pnpm exec wrangler deploy`.
-4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows the combined cron.
-   The Worker writes no success log line: after the next slot, a successful
-   cron invocation in Cloudflare and a `workflow_dispatch` run of
-   `promote-staging.yml` in the Actions tab mean dispatch worked. Check the
-   separate :48 invocation too. A failure shows as
-   a failed invocation with the status code in the error.
+On a miss the job creates the `staging-promotion-missed` label if needed
+and opens one issue with the UTC slot and Grenada time (UTC−4 year-round).
+Further misses leave it alone. When a later slot starts, the check comments
+with the run link and closes every earlier open alert with that label, the title prefix
+`Staging promotion missed at ` and author `github-actions[bot]`. A manual
+dispatch can supply an ISO time with a zone in `now`. It acts on real issues.
+
+The Worker has no fetch handler. Any dispatch response other than 204 fails
+the Cloudflare invocation with only the status code. Once dispatched, an
+unexpected GitHub response, including 403, fails the check in Actions.
+Compare Cloudflare Triggers with the cron above and look for both
+`workflow_dispatch` runs in Actions. CI never deploys the Worker. A stopped
+Worker can miss both events.
 
 What the token can do. Actions write is wider than "promote staging": the
 holder can dispatch any `workflow_dispatch` workflow in this repository, with
@@ -157,15 +152,15 @@ required reviewers, with these branch policies: `build` (dev), `staging`
 (staging), and `cloudflare-preview`, `production-backup`,
 `production-monitoring`, `staging-backup`, `staging-monitoring` and
 `staging-promotion` (main)). The restore-drill dispatch input risk is tracked in
-#3426. The additional permissions allow reading repository variables and
-editing repository issues. The Worker dispatches only `{"ref":"main"}` to
-`promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
+#3426. Anyone with Workers edit rights on the Cloudflare
 account can redeploy the Worker or read the secret's use, so treat that
 permission as equal to this token. Keep the token dedicated, expiry at 90 days,
 and revoke it on any doubt.
 
-Token expired: the cron fails with status 401 in Cloudflare; create a new token
-and repeat step 2.
+If the cron fails with status 401, renew the dedicated fine-grained token
+for this repository only (Actions read and write, automatic Metadata read).
+From `infra/workers/promote-trigger/`, run
+`pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` and paste at the prompt.
 
 ## Owner one-time setup
 
@@ -258,8 +253,8 @@ proposed `AGENTS.md` wording is no longer needed.
 
 ## Safety rails
 
-Staging only; refuses any other base. Default off. Minimal permissions
-(contents read, pull requests write, issues write). Actions pinned by full SHA.
+Staging only; refuses any other base. Default off. Each job uses the permissions
+listed in its workflow. Actions pinned by full SHA.
 Concurrency groups prevent overlapping runs. No admin bypass; the owner's
 ruleset checks still gate the merge. Guardrail tests:
 `scripts/guardrails/staging-promotion.test.mjs`.

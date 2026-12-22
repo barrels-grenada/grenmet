@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import worker, {
-  promotionAlert,
-} from "../../infra/workers/promote-trigger/src/index.ts";
+import worker from "../../infra/workers/promote-trigger/src/index.ts";
 import {
   assertStagingOnly,
   buildBody,
@@ -24,6 +22,11 @@ import {
   safeTitle,
   unrecognisedCommits,
 } from "../ops/promote-staging.mjs";
+import {
+  checkPromotion,
+  promotionAlert,
+  promotionSlot,
+} from "../ops/staging-promotion-check.mjs";
 import {
   accessHeaders,
   failed,
@@ -57,6 +60,7 @@ const REVIEWED_BODY = `Summary\n\nSecurity review: no open findings (security-re
 const read = (path) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const promote = read(".github/workflows/promote-staging.yml");
+const monitor = read(".github/workflows/staging-promotion-check.yml");
 const smoke = read(".github/workflows/staging-smoke.yml");
 const JOB_LINE = /^ {2}[\w-]+:/u;
 const KEY_LINE = /^ {4}([\w-]+):\s*(.*)$/u;
@@ -90,8 +94,8 @@ const SMOKE_FAILED = /FAILED/u;
 const STAGING_URL = /^https:\/\/[a-z0-9-]+\.staging\.barrels\.gd\//u;
 const MERGE_TARGET = /--base\s+(main|production)|--head\s+staging/u;
 
-test("promotion and smoke workflows pin every action by full SHA", () => {
-  for (const source of [promote, smoke])
+test("promotion, check and smoke workflows pin every action by full SHA", () => {
+  for (const source of [promote, monitor, smoke])
     for (const [, ref] of source.matchAll(ACTION_REF))
       assert.match(ref, PINNED, ref);
 });
@@ -147,148 +151,262 @@ test("promotion is off by default and the hold switch stops it", () => {
   assert.match(promote, SERIAL_CONCURRENCY);
 });
 
-const workerCron = read("infra/workers/promote-trigger/wrangler.jsonc").match(
-  /"crons": \["([^"]+)"\]/u
-)[1];
-const missed = "2026-12-22T15:17:00.000Z";
-const alertAt = (now, overrides = {}) =>
-  promotionAlert({
-    cron: workerCron,
-    now: Date.parse(now),
-    enabled: "true",
-    lastStart: "2026-12-22T14:17:05Z",
-    ...overrides,
-  });
+const tick = (minute) =>
+  worker.scheduled(
+    { scheduledTime: Date.UTC(2026, 11, 22, 15, minute) },
+    { GITHUB_DISPATCH_TOKEN: "test-token" }
+  );
 
-test("a promotion has 30 full minutes to start, including the last weekday slot", () => {
-  assert.equal(alertAt("2026-12-22T15:47:00Z"), null);
-  assert.deepEqual(alertAt("2026-12-22T15:47:01Z"), { open: missed });
-  assert.equal(alertAt("2026-12-22T15:48Z", { lastStart: missed }), null);
-  assert.deepEqual(alertAt("2026-12-25T21:48Z", { lastStart: null }), {
-    open: "2026-12-25T21:17:00.000Z",
+test("each Worker minute dispatches only its own workflow on main", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", (url, init) => {
+    assert.equal(init.redirect, "manual");
+    assert.equal(init.method, "POST");
+    assert.deepEqual(JSON.parse(init.body), { ref: "main" });
+    calls.push(new URL(url).pathname);
+    return new Response(null, { status: 204 });
   });
+  await tick(17);
+  await tick(48);
+  await assert.rejects(tick(18));
+  assert.deepEqual(calls, [
+    "/repos/barrels-grenada/grenmet/actions/workflows/promote-staging.yml/dispatches",
+    "/repos/barrels-grenada/grenmet/actions/workflows/staging-promotion-check.yml/dispatches",
+  ]);
 });
 
-test("no promotion alert during a hold or with automation off or unset", () => {
-  for (const flags of [
-    { hold: "true" },
-    { enabled: "false" },
-    { enabled: undefined },
-  ]) {
-    assert.equal(alertAt("2026-12-22T15:48Z", flags), null);
-  }
-});
+for (const status of [403, 200, 307]) {
+  test(`both dispatches expose only the status on HTTP ${status}`, async (t) => {
+    t.mock.method(
+      globalThis,
+      "fetch",
+      () => new Response("test-token", { status })
+    );
+    for (const minute of [17, 48]) {
+      await assert.rejects(tick(minute), { message: String(status) });
+    }
+  });
+}
 
-test("Monday starts with a fresh grace period after the weekend", () => {
-  const friday = { lastStart: "2026-12-18T21:18Z" };
+const enabled = {
+  PROMOTE_STAGING_ENABLED: "true",
+  GH_REPO: "org/repo",
+  GH_TOKEN: "test-token",
+  NOW: "2026-12-22T15:48Z",
+};
+const slot = "2026-12-22T15:17:00.000Z";
+
+test("only a weekday slot over 25 minutes old is checked", () => {
   for (const now of [
     "2026-12-19T15:48Z",
     "2026-12-20T15:48Z",
     "2026-12-21T11:48Z",
-    "2026-12-21T12:47Z",
+    "2026-12-22T15:42Z",
+    "2026-12-22T22:48Z",
   ]) {
-    assert.equal(alertAt(now, friday), null);
+    assert.equal(promotionSlot(now), null);
   }
-  assert.deepEqual(alertAt("2026-12-21T12:48Z", friday), {
-    open: "2026-12-21T12:17:00.000Z",
+  assert.equal(promotionSlot("2026-12-22T15:42:00.001Z"), slot);
+  assert.equal(
+    promotionSlot("2026-12-18T17:48:00-04:00"),
+    "2026-12-18T21:17:00.000Z"
+  );
+  assert.throws(() => promotionSlot("2026-12-22"));
+  assert.throws(() => promotionSlot("2026-12-22T99:48Z"));
+  assert.throws(() => promotionSlot("2026-02-30T15:48Z"));
+});
+
+const label = "staging-promotion-missed";
+const LOCAL_SLOT = /11:17\sAM in Grenada/u;
+const run = {
+  id: 42,
+  head_branch: "main",
+  created_at: slot,
+  display_title: "Promote Staging",
+  run_started_at: null,
+};
+const alert = {
+  number: 7,
+  state: "open",
+  labels: [{ name: label }],
+  user: { login: "github-actions[bot]" },
+  title: "Staging promotion missed at 2026-12-18T21:17:00.000Z",
+};
+const copy = { ...alert, number: 8, user: { login: "other" } };
+const dryRun = { ...run, display_title: "Promote Staging (dry run)" };
+
+test("creation on main counts even when queued or late, but a dry run never counts", () => {
+  assert.equal(promotionAlert(slot, [run], []), null);
+  const late = { ...run, created_at: "2026-12-22T15:45Z" };
+  assert.equal(promotionAlert(slot, [dryRun, late], []), null);
+  const ignored = [
+    dryRun,
+    { ...run, head_branch: "dev" },
+    { ...run, created_at: "2026-12-22T15:16:59Z", run_started_at: slot },
+  ];
+  assert.deepEqual(promotionAlert(slot, ignored, [copy]), { open: slot });
+  assert.equal(promotionAlert(slot, ignored, [copy, alert]), null);
+  assert.ok(promote.includes("inputs.dry_run && 'Promote Staging (dry run)'"));
+});
+
+test("a Monday start clears Friday's alert and ignores copies and unrelated issues", () => {
+  const monday = promotionSlot("2026-12-21T12:48Z");
+  assert.equal(monday, "2026-12-21T12:17:00.000Z");
+  const issues = [
+    alert,
+    copy,
+    { ...alert, number: 9, title: "Unrelated" },
+    { ...alert, number: 10, labels: [] },
+    { ...alert, number: 11, pull_request: {} },
+    { ...alert, number: 12, state: "closed" },
+  ];
+  const start = { ...run, created_at: monday };
+  assert.deepEqual(promotionAlert(monday, [start], issues), {
+    close: [7],
+    runId: 42,
   });
+  const newer = { ...alert, title: `Staging promotion missed at ${slot}` };
+  assert.equal(promotionAlert(monday, [start], [newer]), null);
 });
 
-test("report a slot once and close the outstanding issue on recovery", () => {
-  const issue = { slot: missed, number: 7, state: "open" };
-  assert.equal(alertAt("2026-12-22T15:49Z", { issue }), null);
-  assert.equal(alertAt("2026-12-22T16:48Z", { issue }), null);
-  // A late recovery followed by another miss still needs an open warning.
-  assert.equal(
-    alertAt("2026-12-22T16:48Z", { issue, lastStart: "2026-12-22T15:50Z" }),
-    null
-  );
-  assert.equal(
-    alertAt("2026-12-22T15:49Z", { issue: { ...issue, state: "closed" } }),
-    null
-  );
-  assert.deepEqual(
-    alertAt("2026-12-22T16:48Z", { issue, lastStart: "2026-12-22T16:19Z" }),
-    { close: 7 }
-  );
+test("disabled or held checks make no GitHub calls", async () => {
+  for (const flags of [
+    { PROMOTE_STAGING_ENABLED: undefined },
+    { PROMOTE_STAGING_ENABLED: "false" },
+    { PROMOTE_STAGING_HOLD: "true" },
+  ]) {
+    await checkPromotion({ ...enabled, ...flags }, assert.fail);
+  }
 });
 
-test("the check cron never dispatches and only closes its own issue", async (t) => {
+function fakeCheck({ runs = [[]], issues = [[]], labelStatus = 200 } = {}) {
   const writes = [];
-  let start = "2026-12-22T14:18Z";
-  const issues = [{ title: "Unrelated", state: "open", number: 2 }];
-  t.mock.method(globalThis, "fetch", (url, init) => {
-    assert.equal(init.redirect, "manual");
+  const fetchImpl = (url, init) => {
     const { pathname, searchParams } = new URL(url);
-    if (init.method === "POST" || init.method === "PATCH") {
-      const body = JSON.parse(init.body);
-      writes.push([init.method, pathname.split("/").at(-1), body]);
-      if (pathname.endsWith("/dispatches")) {
-        return new Response(null, { status: 204 });
-      }
-      issues.push({ ...body, state: "open", number: 7 });
+    const path = pathname.slice("/repos/org/repo".length);
+    assert.equal(init.redirect, "manual");
+    if (init.method !== "GET") {
+      writes.push([init.method, path, JSON.parse(init.body)]);
       return Response.json({}, { status: init.method === "POST" ? 201 : 200 });
     }
-    if (pathname.endsWith("/promote-staging.yml/runs")) {
+    if (path === `/labels/${label}`) {
+      return new Response(null, { status: labelStatus });
+    }
+    const page = Number(searchParams.get("page"));
+    const list = (pages, data) => {
+      const headers = {};
+      if (page < pages.length) {
+        const next = new URL(url);
+        next.searchParams.set("page", String(page + 1));
+        headers.Link = `<${next}>; rel="next"`;
+      }
+      return Response.json(data, { headers });
+    };
+    if (path === "/actions/workflows/promote-staging.yml/runs") {
       assert.equal(searchParams.get("branch"), "main");
-      return Response.json({ workflow_runs: [{ run_started_at: start }] });
+      return list(runs, { workflow_runs: runs[page - 1] });
     }
-    if (pathname.endsWith("/actions/variables")) {
-      return Response.json({
-        total_count: 1,
-        variables: [{ name: "PROMOTE_STAGING_ENABLED", value: "true" }],
-      });
-    }
-    if (pathname === "/user") {
-      return Response.json({ login: "test-bot" });
-    }
-    assert.ok(pathname.endsWith("/issues"));
-    assert.equal(searchParams.get("labels"), "staging-promotion-missed");
-    assert.equal(searchParams.get("creator"), "test-bot");
-    assert.equal(searchParams.get("state"), "all");
-    return Response.json(issues);
+    assert.equal(path, "/issues");
+    assert.equal(searchParams.get("labels"), label);
+    assert.equal(searchParams.get("state"), "open");
+    return list(issues, issues[page - 1]);
+  };
+  return { fetchImpl, writes };
+}
+
+test("a miss creates the missing label and one alert with local time and runbook", async () => {
+  const { fetchImpl, writes } = fakeCheck({
+    issues: [[copy]],
+    labelStatus: 404,
   });
-  const tick = (time) =>
-    worker.scheduled(
-      { cron: workerCron, scheduledTime: Date.parse(time) },
-      { GITHUB_DISPATCH_TOKEN: "test-token" }
-    );
-  await tick("2026-12-22T15:17Z");
-  await tick("2026-12-22T15:48Z");
-  await tick("2026-12-22T15:48Z");
-  start = "2026-12-22T16:18Z";
-  await tick("2026-12-22T16:48Z");
-  assert.deepEqual(writes[0], ["POST", "dispatches", { ref: "main" }]);
-  assert.deepEqual(writes[1].slice(0, 2), ["POST", "issues"]);
-  assert.ok(writes[1][2].title.includes(missed));
-  assert.deepEqual(writes[1][2].labels, ["staging-promotion-missed"]);
-  assert.deepEqual(writes[2], ["PATCH", "7", { state: "closed" }]);
-  assert.equal(writes.length, 3);
+  await checkPromotion(enabled, fetchImpl);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[0].slice(0, 2), ["POST", "/labels"]);
+  assert.equal(writes[0][2].name, label);
+  assert.deepEqual(writes[1].slice(0, 2), ["POST", "/issues"]);
+  const issue = writes[1][2];
+  assert.deepEqual(issue.labels, [label]);
+  assert.equal(issue.title, `Staging promotion missed at ${slot}`);
+  assert.match(issue.body, LOCAL_SLOT);
+  assert.ok(
+    issue.body.includes(
+      "/blob/main/docs/operations/staging-promotion-automation.md"
+    )
+  );
 });
 
-test("without the extra token rights the check is quiet and dispatch works", async (t) => {
-  const writes = [];
-  let status = 403;
-  t.mock.method(globalThis, "fetch", (url, init) => {
-    if (init.method === "POST") {
-      writes.push(new URL(url).pathname.split("/").at(-1));
-      return new Response(null, { status: 204 });
-    }
-    if (new URL(url).pathname.endsWith("/runs")) {
-      return Response.json({ workflow_runs: [] });
-    }
-    return new Response(null, { status });
+test("a miss with an open alert on the next page writes nothing", async () => {
+  const { fetchImpl, writes } = fakeCheck({ issues: [[copy], [alert]] });
+  await checkPromotion(enabled, fetchImpl);
+  assert.deepEqual(writes, []);
+});
+
+test("a real start on page two comments once and closes every open alert", async () => {
+  const { fetchImpl, writes } = fakeCheck({
+    runs: [[dryRun], [run]],
+    issues: [[alert, copy], [{ ...alert, number: 9 }]],
   });
-  const tick = (time) =>
-    worker.scheduled(
-      { cron: workerCron, scheduledTime: Date.parse(time) },
-      { GITHUB_DISPATCH_TOKEN: "test-token" }
+  await checkPromotion(enabled, fetchImpl);
+  assert.equal(writes.length, 4);
+  for (const number of [7, 9]) {
+    const path = `/issues/${number}`;
+    const comment = writes.find(([, url]) => url === `${path}/comments`);
+    assert.equal(comment[0], "POST");
+    assert.ok(comment[2].body.includes("/actions/runs/42"));
+    assert.deepEqual(
+      writes.find(([, url]) => url === path),
+      ["PATCH", path, { state: "closed" }]
     );
-  await tick("2026-12-22T15:17Z");
-  await tick("2026-12-22T15:48Z");
-  assert.deepEqual(writes, ["dispatches"]);
-  status = 500;
-  await assert.rejects(tick("2026-12-22T15:48Z"));
+  }
+});
+
+test("GitHub refusals fail the check and never expose the response", async () => {
+  const forbidden = () => new Response("test-token", { status: 403 });
+  await assert.rejects(checkPromotion(enabled, forbidden), {
+    message: "GitHub status 403",
+  });
+  const { fetchImpl, writes } = fakeCheck({ labelStatus: 403 });
+  await assert.rejects(checkPromotion(enabled, fetchImpl), {
+    message: "GitHub status 403",
+  });
+  assert.deepEqual(writes, []);
+});
+
+const CHECK_PERMISSIONS = /^ {4}permissions:\n((?: {6}.*\n)+)/mu;
+const CHECK_TRIGGERS = /^ {2}[\w-]+:/gmu;
+const CHECK_RUN = /^ +run: .*$/gmu;
+const expression = (name) => `\${{ ${name} }}`;
+
+test("only a default-branch dispatch can check promotions with the job token", () => {
+  const job = jobKeys(monitor, "check");
+  assert.equal(job.if, jobKeys(promote, "promote").if);
+  assert.equal(job["timeout-minutes"], "5");
+  assert.equal(job.environment, undefined);
+  assert.equal(monitor.includes("secrets"), false);
+  assert.ok(monitor.includes(`GH_TOKEN: ${expression("github.token")}`));
+  assert.ok(monitor.includes(`NOW: ${expression("inputs.now")}`));
+  for (const flag of ["PROMOTE_STAGING_ENABLED", "PROMOTE_STAGING_HOLD"]) {
+    const value = expression(`vars.${flag}`);
+    assert.ok(monitor.includes(`${flag}: ${value}`));
+  }
+  assert.deepEqual(monitor.match(ACTION_REF), promote.match(ACTION_REF));
+  assert.ok(monitor.includes("persist-credentials: false"));
+  assert.ok(
+    monitor.includes(
+      "group: staging-promotion-check\n  cancel-in-progress: false"
+    )
+  );
+  const triggers = monitor.split("\non:\n")[1].split("\n\n")[0];
+  assert.deepEqual(triggers.match(CHECK_TRIGGERS), ["  workflow_dispatch:"]);
+  assert.deepEqual(
+    monitor.match(CHECK_RUN).map((line) => line.trim()),
+    ["run: node scripts/ops/staging-promotion-check.mjs"]
+  );
+  assert.ok(monitor.includes("\npermissions: {}\n"));
+  assert.equal(
+    CHECK_PERMISSIONS.exec(monitor)[1],
+    "      contents: read\n      actions: read\n      issues: write\n"
+  );
 });
 
 test("workflows keep minimal permissions", () => {
@@ -638,7 +756,11 @@ test("workflow trigger and secret hygiene", () => {
     if (file !== "promote-staging.yml") {
       assert.equal(source.includes("PROMOTE_STAGING_TOKEN"), false, file);
     }
-    if (file === "promote-staging.yml" || file === "staging-smoke.yml") {
+    if (
+      file === "promote-staging.yml" ||
+      file === "staging-promotion-check.yml" ||
+      file === "staging-smoke.yml"
+    ) {
       assert.equal(source.includes("pull_request_target"), false, file);
       let indent = -1;
       for (const line of source.split("\n")) {

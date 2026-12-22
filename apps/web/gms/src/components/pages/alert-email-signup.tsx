@@ -3,6 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
+import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
 import type { FormState } from "@barrelsgd/ui/lib/form-state";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -11,6 +12,7 @@ import {
   parseAlertEmail,
   SIGNUP_RESULTS,
 } from "@/lib/alert-signup";
+import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -37,6 +39,8 @@ export function AlertSignupResult() {
 export function AlertEmailSignup() {
   const hydrated = useHydrated();
   const [state, setState] = useState<FormState>({ status: "idle" });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +53,10 @@ export function AlertEmailSignup() {
       });
       return;
     }
-    const parsed = parseAlertEmail({ email: String(data.get("email") ?? "") });
+    const parsed = parseAlertEmail({
+      email: String(data.get("email") ?? ""),
+      turnstileToken: turnstileToken ?? undefined,
+    });
     if (!parsed.success) {
       setState({
         status: "error",
@@ -63,7 +70,10 @@ export function AlertEmailSignup() {
       const res = await fetch("/api/alerts/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: parsed.data.email }),
+        body: JSON.stringify({
+          email: parsed.data.email,
+          turnstileToken: parsed.data.turnstileToken,
+        }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
@@ -73,9 +83,11 @@ export function AlertEmailSignup() {
           status: "error",
           message: body.error ?? "Something went wrong. Please try again.",
         });
+        setTurnstileReset((n) => n + 1);
         return;
       }
       form.reset();
+      setTurnstileReset((n) => n + 1);
       setState({ status: "success" });
     } catch (error) {
       reportError(error, "gms-alert-email-signup");
@@ -123,6 +135,11 @@ export function AlertEmailSignup() {
           cancels a weather alert. I can unsubscribe at any time.
         </span>
       </label>
+      <Turnstile
+        onToken={setTurnstileToken}
+        resetKey={turnstileReset}
+        siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+      />
       <Button
         disabled={!hydrated || state.status === "submitting"}
         type="submit"

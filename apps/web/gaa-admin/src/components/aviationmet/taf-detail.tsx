@@ -37,8 +37,12 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { CodingFindings } from "./coding-findings";
+import { ReportCheck } from "./report-check";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
+
+/** Reports come at least hourly, so an open desk looks again every five minutes. */
+export const REPORT_REFRESH_MS = 300_000;
 
 interface Headers {
   "X-Barrels-Organisation": string;
@@ -107,6 +111,12 @@ function Summary({
               Findings are advice. You can still check and issue this TAF.
             </p>
           ) : null}
+        </section>
+      ) : null}
+      {taf.report_check ? (
+        <section aria-label="Against the latest report" className="space-y-1">
+          <h3 className="text-sm font-medium">Against the latest report</h3>
+          <ReportCheck check={taf.report_check} />
         </section>
       ) : null}
       {taf.delta ? (
@@ -403,7 +413,7 @@ export function TafPanel({
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
     { headers, path: { taf_id: tafId } },
-    { query: { retry: false } }
+    { query: { refetchInterval: REPORT_REFRESH_MS, retry: false } }
   );
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);

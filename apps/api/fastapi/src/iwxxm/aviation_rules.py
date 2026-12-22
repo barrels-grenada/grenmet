@@ -651,7 +651,7 @@ def _change_state(
 NO_WEATHER = changes.ChangeState(weather=frozenset())
 
 
-def _report_state(text: str) -> tuple[changes.ChangeState, int | None]:
+def report_state(text: str) -> tuple[changes.ChangeState, int | None]:
     """Parse a previous METAR/SPECI into its change state and air temperature."""
     scratch = _Report("METAR")
     section = _Section()
@@ -683,7 +683,7 @@ def _speci_against_previous(
     previous_message: str,
 ) -> None:
     """Annex 3 App. 3 2.3: warn when nothing differs enough from the previous report."""
-    before, before_temperature = _report_state(previous_message)
+    before, before_temperature = report_state(previous_message)
     if before.wind is None and before.visibility_m is None and before.cloud is None:
         r.warn(
             "speci_previous_unreadable",

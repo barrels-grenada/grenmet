@@ -56,6 +56,7 @@ function taf(over: Partial<TafPublic> = {}): TafPublic {
     lead_time_minutes: null,
     message_type: "TAF",
     reason: null,
+    report_check: null,
     revision: 2,
     status: "draft",
     supersedes_id: null,

@@ -17,6 +17,10 @@ const RE_DENIED = /TAF access needed/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NEXT = /Next routine TAF/u;
+const RE_DIFFERS = /Differs from the report of/u;
+const RE_REPORT = /METAR TGPY 171300Z/u;
+const RE_AGREES = /The TAF agrees with this report/u;
+const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
 const RE_CHANGED = /changed since you read it/u;
@@ -58,6 +62,7 @@ function taf(over: Record<string, unknown> = {}) {
     lead_time_minutes: null,
     message_type: "TAF",
     reason: null,
+    report_check: null,
     revision: 4,
     status: "draft",
     supersedes_id: null,
@@ -267,6 +272,68 @@ describe("TafDesk check and issue", () => {
     await openRow(RE_ROW);
     expect(await screen.findByText("Timeline")).toBeTruthy();
     expect(screen.queryByText(RE_NO_FINDINGS)).toBeNull();
+  });
+
+  const issuedTaf = (report_check: unknown) =>
+    taf({ issued_at: "2026-12-17T10:00:00Z", report_check, status: "issued" });
+
+  it("shows where the TAF in force differs from the latest report", async () => {
+    rows = [
+      issuedTaf({
+        differences: [
+          {
+            element: "visibility",
+            forecast: "10 km or more",
+            observed: "3000 m",
+          },
+          {
+            element: "cloud",
+            forecast: "no BKN or OVC",
+            observed: "BKN or OVC at 900 ft",
+          },
+        ],
+        observed_at: "2026-12-17T13:00:00Z",
+        report: "METAR TGPY 171300Z 09012KT 3000 SHRA BKN009 24/23 Q1013=",
+      }),
+    ];
+    renderDesk();
+    const line = await screen.findByText(RE_DIFFERS);
+    expect(line.textContent).toContain("visibility, cloud");
+    await openRow(RE_ROW);
+    const list = await screen.findByRole("list", {
+      name: "Differences from the latest report",
+    });
+    expect(list.textContent).toContain(
+      "Visibility: forecast 10 km or more, observed 3000 m"
+    );
+    expect(list.textContent).toContain("observed BKN or OVC at 900 ft");
+    expect(screen.getByText(RE_REPORT)).toBeTruthy();
+  });
+
+  it("says when the TAF agrees, when no report exists, and nothing for other TAFs", async () => {
+    const report = "METAR TGPY 171300Z 09012KT 9999 FEW018 28/24 Q1013=";
+    rows = [
+      issuedTaf({
+        differences: [],
+        observed_at: "2026-12-17T13:00:00Z",
+        report,
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_AGREES)).toBeTruthy();
+    expect(screen.queryByText(RE_DIFFERS)).toBeNull();
+    cleanup();
+    rows = [issuedTaf({ differences: [], observed_at: null, report: null })];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_NO_REPORT)).toBeTruthy();
+    cleanup();
+    rows = [issuedTaf(null)];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText("Timeline")).toBeTruthy();
+    expect(screen.queryByText("Against the latest report")).toBeNull();
   });
 
   it("another forecaster checks, sending the revision they read", async () => {

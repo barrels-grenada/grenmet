@@ -14,7 +14,8 @@ import { useEffect, useState } from "react";
 import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
 import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
-import { TafPanel } from "./taf-detail";
+import { ReportCheckLine } from "./report-check";
+import { REPORT_REFRESH_MS, TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
 
 const TICK_MS = 30_000;
@@ -27,7 +28,7 @@ type ListQuery = NonNullable<
 function useTafList(organisationId: string, query: ListQuery) {
   return useAviationmetListTafs(
     { headers: { "X-Barrels-Organisation": organisationId }, query },
-    { query: { retry: false } }
+    { query: { refetchInterval: REPORT_REFRESH_MS, retry: false } }
   );
 }
 
@@ -54,6 +55,7 @@ function Row({
         <span className="text-muted-foreground block text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </span>
+        <ReportCheckLine check={taf.report_check} />
       </button>
     </li>
   );

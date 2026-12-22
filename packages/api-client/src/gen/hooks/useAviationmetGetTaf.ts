@@ -72,7 +72,7 @@ export function aviationmetGetTafQueryOptions(
 
 /**
  * `GET /api/v1/aviationmet/org/tafs/{taf_id}`
- * @description The TAF with its rendered text, authorship and lead time.
+ * @description The TAF with its rendered text, authorship and lead time. The TAF in force also carries `report_check`: how it compares with the newest METAR or SPECI, by the limits at which ICAO amends a TAF.
  * @summary Read a TAF
  */
 export function useAviationmetGetTaf<

@@ -1,0 +1,192 @@
+"""``report_check`` on the TAF routes: the TAF in force against the newest report."""
+
+from datetime import datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import aerodrome_reports
+from src.aerodrome_reports import AerodromeReport
+from src.aviationmet.models import Taf
+from src.utils.datetime import utc_now
+from tests.aviationmet.test_taf import TAFS
+from tests.aviationmet.test_warning_routes import World, _world
+
+pytestmark = pytest.mark.asyncio
+
+FAIR = "09012KT 9999 FEW018 28/24 Q1013="
+
+
+class Reports:
+    """The report lookup, and what it was asked."""
+
+    def __init__(self) -> None:
+        self.found: AerodromeReport | None = None
+        self.fails = False
+        self.asked: list[str] = []
+
+    async def nearest(self, station: str, at: datetime) -> AerodromeReport | None:
+        assert at.tzinfo is None
+        self.asked.append(station)
+        if self.fails:
+            raise RuntimeError("weather database")
+        return self.found
+
+    def give(self, body: str, *, minutes_ago: int = 5) -> None:
+        at = utc_now() - timedelta(minutes=minutes_ago)
+        self.found = AerodromeReport("TGPY", at, f"METAR TGPY {at:%d%H%M}Z {body}")
+
+
+@pytest.fixture
+def reports(monkeypatch: pytest.MonkeyPatch) -> Reports:
+    lookup = Reports()
+    monkeypatch.setattr(aerodrome_reports, "nearest", lookup.nearest)
+    return lookup
+
+
+async def _taf(
+    db: AsyncSession,
+    world: World,
+    *,
+    began_hours_ago: int,
+    status: str = "issued",
+) -> str:
+    start = utc_now().replace(minute=0, second=0, microsecond=0) - timedelta(
+        hours=began_hours_ago
+    )
+    end = start + timedelta(hours=24)
+    issued = start - timedelta(hours=2)
+    signed = status != "draft"
+    taf = Taf(
+        organisation_id=world.org_id,
+        message_type="TAF",
+        aerodrome="TGPY",
+        valid_from=start,
+        valid_to=end,
+        forecast={},
+        status=status,
+        drafted_by=world.forecaster.id,
+        checked_by=world.checker.id if signed else None,
+        checked_at=issued if signed else None,
+        issued_by=world.forecaster.id if signed else None,
+        issued_at=issued if signed else None,
+        issued_text=(
+            f"TAF TGPY {issued:%d%H%M}Z {start:%d%H}/{end:%d%H} 09012KT 9999 FEW018="
+        ),
+    )
+    db.add(taf)
+    await db.commit()
+    return str(taf.id)
+
+
+async def _read(client: httpx.AsyncClient, world: World, taf_id: str) -> dict | None:
+    shown = await client.get(f"{TAFS}/{taf_id}", headers=world.h(world.forecaster))
+    assert shown.status_code == 200, shown.text
+    check: dict | None = shown.json()["report_check"]
+    return check
+
+
+async def test_the_taf_in_force_is_compared_and_no_other(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    older = await _taf(db_async, world, began_hours_ago=9)
+    current = await _taf(db_async, world, began_hours_ago=3)
+    ahead = await _taf(db_async, world, began_hours_ago=-3)
+    reports.give("09012KT 3000 SHRA BKN009 24/23 Q1013=")
+    listed = await async_client.get(
+        TAFS, headers=world.h(world.forecaster), params={"status": "issued"}
+    )
+    assert listed.status_code == 200, listed.text
+    checks = {t["id"]: t["report_check"] for t in listed.json()["data"]}
+    assert checks[older] is None
+    assert checks[ahead] is None
+    assert reports.found is not None
+    assert checks[current]["report"] == reports.found.text
+    assert checks[current]["differences"] == [
+        {
+            "element": "visibility",
+            "forecast": "10 km or more",
+            "observed": "3000 m",
+        },
+        {
+            "element": "weather",
+            "forecast": "no significant weather",
+            "observed": "moderate precipitation",
+        },
+        {
+            "element": "cloud",
+            "forecast": "no BKN or OVC",
+            "observed": "BKN or OVC at 900 ft",
+        },
+    ]
+    # One lookup for the page, and the single read says the same.
+    assert reports.asked == ["TGPY"]
+    assert await _read(async_client, world, current) == checks[current]
+    assert await _read(async_client, world, older) is None
+
+
+async def test_agreement_no_report_and_a_report_from_before_the_taf(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    current = await _taf(db_async, world, began_hours_ago=0)
+    nothing = {"report": None, "observed_at": None, "differences": []}
+    assert await _read(async_client, world, current) == nothing
+    reports.give("09040KT 0300 FG VV001 24/23 Q1013=", minutes_ago=75)
+    assert await _read(async_client, world, current) == nothing
+    reports.give(FAIR, minutes_ago=0)
+    agreed = await _read(async_client, world, current)
+    assert agreed is not None
+    assert agreed["report"].endswith(FAIR)
+    assert agreed["differences"] == []
+
+
+async def test_a_fault_never_hides_the_taf(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    current = await _taf(db_async, world, began_hours_ago=3)
+    reports.fails = True
+    check = await _read(async_client, world, current)
+    assert check is not None
+    assert check["report"] is None
+
+
+async def test_a_cancelled_taf_leaves_nothing_in_force(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    older = await _taf(db_async, world, began_hours_ago=9)
+    gone = await _taf(db_async, world, began_hours_ago=3)
+    reports.give(FAIR)
+    assert await _read(async_client, world, gone) is not None
+    cancelled = await async_client.post(
+        f"{TAFS}/{gone}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Aerodrome closed"},
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    for taf_id in (older, gone, cancelled.json()["id"]):
+        assert await _read(async_client, world, taf_id) is None
+    assert len(reports.asked) == 1
+
+
+async def test_the_taf_of_another_organisation_replaces_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world, other = await _world(db_async), await _world(db_async)
+    ours = await _taf(db_async, world, began_hours_ago=9)
+    await _taf(db_async, other, began_hours_ago=3)
+    reports.give(FAIR)
+    assert await _read(async_client, world, ours) is not None
+
+
+async def test_drafts_ask_for_no_report(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    draft = await _taf(db_async, world, began_hours_ago=3, status="draft")
+    assert await _read(async_client, world, draft) is None
+    assert reports.asked == []

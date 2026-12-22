@@ -6,6 +6,7 @@
 import type { AviationIssue } from "./AviationIssue.js";
 import type { TafForecast } from "./TafForecast.js";
 import type { TafMessageType } from "./TafMessageType.js";
+import type { TafReportCheck } from "./TafReportCheck.js";
 import type { TafStatus } from "./TafStatus.js";
 
 export type TafPublic = {
@@ -30,6 +31,7 @@ export type TafPublic = {
   revision: number;
   text: string;
   findings: AviationIssue[];
+  report_check: TafReportCheck | null;
   /**
    * Format: `uuid`
    */

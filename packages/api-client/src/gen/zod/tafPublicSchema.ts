@@ -7,6 +7,7 @@ import * as z from "zod";
 import { aviationIssueSchema } from "./aviationIssueSchema.js";
 import { tafForecastSchema } from "./tafForecastSchema.js";
 import { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+import { tafReportCheckSchema } from "./tafReportCheckSchema.js";
 import { tafStatusSchema } from "./tafStatusSchema.js";
 
 /**
@@ -65,6 +66,7 @@ export const tafPublicSchema = z.object({
    * Findings
    */
   findings: z.array(aviationIssueSchema),
+  report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
   /**
    * Drafted By
    */

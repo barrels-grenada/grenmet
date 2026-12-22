@@ -15,7 +15,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import service_taf, taf_schedule
+from . import service_taf, service_taf_watch, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
@@ -26,6 +26,7 @@ from .schemas_taf import (
     TafNextWindow,
     TafPage,
     TafPublic,
+    TafReportCheck,
     TafUpdate,
 )
 
@@ -52,18 +53,19 @@ READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
-def _public(taf: Taf) -> TafPublic:
+def _public(taf: Taf, report_check: TafReportCheck | None = None) -> TafPublic:
     text = service_taf.text_of(taf)
     return TafPublic.model_validate(
         {
             **{
                 name: getattr(taf, name)
                 for name in TafPublic.model_fields
-                if name not in {"text", "forecast", "findings"}
+                if name not in {"text", "forecast", "findings", "report_check"}
             },
             "forecast": taf.forecast or None,
             "text": text,
             "findings": service_taf.findings_of(taf, text),
+            "report_check": report_check,
         }
     )
 
@@ -93,9 +95,12 @@ async def list_tafs(
         aerodrome=aerodrome,
         pagination=pagination,
     )
+    checks = await service_taf_watch.checks(
+        session, organisation_id=org.organisation_id, tafs=rows
+    )
     size = pagination.size
     return TafPage(
-        data=[_public(r) for r in rows],
+        data=[_public(r, checks.get(r.id)) for r in rows],
         count=count,
         page=pagination.page,
         size=size,
@@ -144,16 +149,22 @@ async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) ->
     "/org/tafs/{taf_id}",
     response_model=TafPublic,
     summary="Read a TAF",
-    description="The TAF with its rendered text, authorship and lead time.",
+    description=(
+        "The TAF with its rendered text, authorship and lead time. The TAF in force "
+        "also carries `report_check`: how it compares with the newest METAR or SPECI, "
+        "by the limits at which ICAO amends a TAF."
+    ),
     operation_id="aviationmetGetTaf",
     responses=READ_ERRORS,
 )
 async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
-    return _public(
-        await service_taf.get_taf(
-            session, organisation_id=org.organisation_id, taf_id=taf_id
-        )
+    taf = await service_taf.get_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id
     )
+    checks = await service_taf_watch.checks(
+        session, organisation_id=org.organisation_id, tafs=[taf]
+    )
+    return _public(taf, checks.get(taf.id))
 
 
 @router.get(

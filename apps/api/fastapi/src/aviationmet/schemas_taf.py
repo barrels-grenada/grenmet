@@ -12,6 +12,7 @@ from enum import Enum
 from pydantic import Field, field_validator, model_validator
 
 from src.iwxxm.aviation_rules import AviationIssue
+from src.iwxxm.taf_watch import WatchElement
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
@@ -184,6 +185,24 @@ class TafCancel(TafAmend):
     pass
 
 
+class TafDifference(BaseModel):
+    """One element that is off by a limit at which ICAO amends a TAF."""
+
+    element: WatchElement
+    forecast: str
+    observed: str
+
+
+class TafReportCheck(BaseModel):
+    """The TAF in force against the newest METAR or SPECI of the last 90 minutes."""
+
+    #: Null when there is no such report since the TAF began.
+    report: str | None
+    observed_at: UtcDateTime | None
+    #: Empty when the TAF agrees with the report.
+    differences: list[TafDifference]
+
+
 class TafPublic(BaseModel):
     id: str
     message_type: TafMessageType
@@ -200,6 +219,8 @@ class TafPublic(BaseModel):
     text: str
     #: What the TAF coding rules say about ``text``; advice, it never blocks an issue.
     findings: list[AviationIssue]
+    #: Only on reads, for the TAF in force; null for every other one. Advice.
+    report_check: TafReportCheck | None
     drafted_by: uuid.UUID
     checked_by: uuid.UUID | None
     checked_at: UtcDateTime | None

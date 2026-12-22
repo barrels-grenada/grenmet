@@ -107760,7 +107760,7 @@
           "aviationmet"
         ],
         "summary": "Read a TAF",
-        "description": "The TAF with its rendered text, authorship and lead time.",
+        "description": "The TAF with its rendered text, authorship and lead time. The TAF in force also carries `report_check`: how it compares with the newest METAR or SPECI, by the limits at which ICAO amends a TAF.",
         "operationId": "aviationmetGetTaf",
         "security": [
           {
@@ -176887,6 +176887,29 @@
         ],
         "title": "TafCreate"
       },
+      "TafDifference": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+          },
+          "forecast": {
+            "type": "string",
+            "title": "Forecast"
+          },
+          "observed": {
+            "type": "string",
+            "title": "Observed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "forecast",
+          "observed"
+        ],
+        "title": "TafDifference",
+        "description": "One element that is off by a limit at which ICAO amends a TAF."
+      },
       "TafEventScore": {
         "properties": {
           "hours_observed": {
@@ -177515,6 +177538,16 @@
             "type": "array",
             "title": "Findings"
           },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "drafted_by": {
             "type": "string",
             "format": "uuid",
@@ -177600,6 +177633,7 @@
           "revision",
           "text",
           "findings",
+          "report_check",
           "drafted_by",
           "checked_by",
           "checked_at",
@@ -177609,6 +177643,48 @@
           "created_at"
         ],
         "title": "TafPublic"
+      },
+      "TafReportCheck": {
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifference"
+            },
+            "type": "array",
+            "title": "Differences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report",
+          "observed_at",
+          "differences"
+        ],
+        "title": "TafReportCheck",
+        "description": "The TAF in force against the newest METAR or SPECI of the last 90 minutes."
       },
       "TafScore": {
         "properties": {
@@ -190247,6 +190323,15 @@
         "enum": [
           "cleaner",
           "public"
+        ]
+      },
+      "TafDifferencePropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "wind",
+          "visibility",
+          "weather",
+          "cloud"
         ]
       },
       "ThreadDetailPropertiesKindEnum": {

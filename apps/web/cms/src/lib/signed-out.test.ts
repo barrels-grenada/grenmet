@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const OPEN = ["get /", "get /:id", "get /count"];
 const FILE = "get /file/:filename";
 const SESSION = ["get /init", "get /me"];
-const REFUSED = [401, 403];
 
 describe("what a signed-out request may ask for", () => {
   let config: SanitizedConfig;
@@ -16,13 +15,13 @@ describe("what a signed-out request may ask for", () => {
   afterAll(() => vi.unstubAllEnvs());
 
   /** The endpoints that do more than refuse. None of them is run to its end. */
-  async function open(endpoints: Endpoint[]) {
+  async function open(endpoints: Endpoint[], refused = [401]) {
     const found: string[] = [];
     for (const { handler, method, path } of endpoints) {
       const answer = await Promise.resolve()
         .then(() => handler({ user: null } as never))
         .catch(() => null);
-      if (!(answer && REFUSED.includes(answer.status)))
+      if (!(answer && refused.includes(answer.status)))
         found.push(`${method} ${path}`);
     }
     return found.sort();
@@ -65,7 +64,7 @@ describe("what a signed-out request may ask for", () => {
     expect(paths).toEqual(
       expect.arrayContaining(["/social-attachment", "/broken-links"])
     );
-    expect(await open(config.endpoints)).toEqual(["get /access"]);
+    expect(await open(config.endpoints, [401, 403])).toEqual(["get /access"]);
   });
 
   it("hands staff to Payload's own endpoint", async () => {

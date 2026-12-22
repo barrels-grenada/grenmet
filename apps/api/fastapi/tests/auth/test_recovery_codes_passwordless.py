@@ -23,6 +23,7 @@ from src.auth.utils import create_access_token, get_password_hash_async
 from src.exceptions import AppException
 from src.rate_limit import limiter
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -113,10 +114,14 @@ async def test_email_only_account_ignores_a_password_value(
 async def test_email_only_account_refuses_a_wrong_authenticator_code(
     db_async: AsyncSession,
 ) -> None:
-    user, _ = await make_email_only_user(db_async)
+    user, secret = await make_email_only_user(db_async)
     with pytest.raises(AppException) as error:
         await account_security.new_recovery_codes(
-            db_async, user, None, "000000", email_code=await emailed(db_async, user)
+            db_async,
+            user,
+            None,
+            wrong_authenticator_code(secret),
+            email_code=await emailed(db_async, user),
         )
     assert error.value.status_code == 400
     assert user.mfa_recovery_hashes == []
@@ -228,14 +233,17 @@ async def test_api_email_only_account_wrong_code_is_refused(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
 ) -> None:
-    user, _ = await make_email_only_user(db_async)
+    user, secret = await make_email_only_user(db_async)
     headers = {
         "Authorization": "Bearer " + create_access_token(user.id, timedelta(minutes=5))
     }
     response = await async_client.post(
         "/api/v1/auth/users/me/security/recovery-codes",
         headers=headers,
-        json={"code": "000000", "email_code": await emailed(db_async, user)},
+        json={
+            "code": wrong_authenticator_code(secret),
+            "email_code": await emailed(db_async, user),
+        },
     )
     assert response.status_code == 400
     assert "codes" not in response.json()
@@ -311,7 +319,11 @@ async def test_wrong_codes_lock_recovery_code_replacement(
     for _ in range(3):
         with pytest.raises(AppException) as refused:
             await account_security.new_recovery_codes(
-                db_async, user, None, "000000", email_code=await emailed(db_async, user)
+                db_async,
+                user,
+                None,
+                wrong_authenticator_code(secret),
+                email_code=await emailed(db_async, user),
             )
         assert refused.value.status_code == 400
     with pytest.raises(AppException) as locked:
@@ -335,7 +347,11 @@ async def test_successful_replacement_clears_the_failure_count(
     for _ in range(2):
         with pytest.raises(AppException):
             await account_security.new_recovery_codes(
-                db_async, user, None, "000000", email_code=await emailed(db_async, user)
+                db_async,
+                user,
+                None,
+                wrong_authenticator_code(secret),
+                email_code=await emailed(db_async, user),
             )
     codes = await account_security.new_recovery_codes(
         db_async,

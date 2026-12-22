@@ -10,6 +10,8 @@ import {
   opsLogEntryDetailSchema,
   opsLogEntryPageSchema,
   opsLogEntryPublicSchema,
+  opsLogHandoverListSchema,
+  opsLogHandoverPublicSchema,
   opsLogListSchema,
   opsPictureSchema,
 } from "@barrelsgd/api-client";
@@ -21,10 +23,14 @@ const TIMEOUT_MS = 10_000;
 export class OpsApiError extends Error {
   readonly status: number;
 
-  constructor(status: number) {
+  /** The API's own words for a refusal, when it sent a sentence. */
+  readonly detail?: string;
+
+  constructor(status: number, detail?: string) {
     super(`Request failed (${status})`);
     this.name = "OpsApiError";
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -41,13 +47,22 @@ function safeId(id: string): string {
   return encodeURIComponent(id);
 }
 
+async function detailOf(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as {
+    detail?: unknown;
+  } | null;
+  return typeof body?.detail === "string"
+    ? body.detail.slice(0, 300)
+    : undefined;
+}
+
 /**
  * Server-side GET with the person's token. The shared `authApiFetch` cannot add
  * the `X-Barrels-Organisation` header the picture route needs, so this is the
  * one place that does.
  */
 async function request<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   parser: { parse: (payload: unknown) => T },
   accessToken: string,
@@ -71,7 +86,9 @@ async function request<T>(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }
   );
-  if (!response.ok) throw new OpsApiError(response.status);
+  if (!response.ok) {
+    throw new OpsApiError(response.status, await detailOf(response));
+  }
   return parser.parse(await response.json());
 }
 
@@ -104,9 +121,19 @@ export function getPicture(accessToken: string, organisationId: string) {
 }
 
 /** The organisation's ops logs (`GET /opslog/org/logs`); archived ones are hidden by the caller. */
-export async function listLogs(accessToken: string, organisationId: string) {
+export async function listLogs(
+  accessToken: string,
+  organisationId: string,
+  includeArchived = false
+) {
+  const query = includeArchived ? "?include_archived=true" : "";
   return (
-    await get("/opslog/org/logs", opsLogListSchema, accessToken, organisationId)
+    await get(
+      `/opslog/org/logs${query}`,
+      opsLogListSchema,
+      accessToken,
+      organisationId
+    )
   ).data;
 }
 
@@ -289,4 +316,119 @@ export function createLogComment(
     organisationId,
     body
   );
+}
+
+/** Mark an entry as an open item, or close it (`PUT .../entries/{id}/follow-up`). */
+export function setLogEntryFollowUp(
+  accessToken: string,
+  organisationId: string,
+  entryId: string,
+  open: boolean
+) {
+  return request(
+    "PUT",
+    `/opslog/org/entries/${safeId(entryId)}/follow-up`,
+    opsLogEntryPublicSchema,
+    accessToken,
+    organisationId,
+    { open }
+  );
+}
+
+/** A log's shift handovers, newest first (`GET /opslog/org/logs/{id}/handovers`). */
+export function listHandovers(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  skip = 0
+) {
+  return get(
+    `/opslog/org/logs/${safeId(logId)}/handovers?skip=${skip}`,
+    opsLogHandoverListSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Hand over a shift (`POST /opslog/org/logs/{id}/handovers`). */
+export function createHandover(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  body: { period_from: string; period_to: string; note?: string }
+) {
+  return request(
+    "POST",
+    `/opslog/org/logs/${safeId(logId)}/handovers`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId,
+    body
+  );
+}
+
+/** One handover with its items (`GET /opslog/org/handovers/{id}`). */
+export function getHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return get(
+    `/opslog/org/handovers/${safeId(handoverId)}`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Take over (`POST /opslog/org/handovers/{id}/acknowledge`). */
+export function acknowledgeHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return request(
+    "POST",
+    `/opslog/org/handovers/${safeId(handoverId)}/acknowledge`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Withdraw your own unacknowledged handover. */
+export function takeBackHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return request(
+    "POST",
+    `/opslog/org/handovers/${safeId(handoverId)}/take-back`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** The handover as a PDF (`GET /opslog/org/handovers/{id}/pdf`), body unread. */
+export async function getHandoverPdf(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  const config = getAuthConfig();
+  const response = await fetch(
+    `${config.authApiBaseUrl}${config.authApiPrefix}/opslog/org/handovers/${safeId(handoverId)}/pdf`,
+    {
+      cache: "no-store",
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "x-barrels-organisation": organisationId,
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS * 3),
+    }
+  );
+  if (!response.ok) throw new OpsApiError(response.status);
+  return response;
 }

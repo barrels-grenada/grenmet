@@ -255,11 +255,26 @@ def test_detects_function_without_fixed_search_path(probe: Connection) -> None:
             CREATE FUNCTION {PROBE}.loose() RETURNS int LANGUAGE sql
                 AS 'SELECT 1';
             CREATE FUNCTION {PROBE}.pinned() RETURNS int LANGUAGE sql
+                SET search_path = pg_catalog, pg_temp AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.with_public() RETURNS int LANGUAGE sql
+                SET search_path = public, pg_temp AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.with_catalog_and_public() RETURNS int
+                LANGUAGE sql
+                SET search_path = pg_catalog, public, pg_temp AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.no_temp() RETURNS int LANGUAGE sql
                 SET search_path = pg_catalog AS 'SELECT 1';
+            CREATE FUNCTION {PROBE}.temp_first() RETURNS int LANGUAGE sql
+                SET search_path = pg_temp, pg_catalog AS 'SELECT 1';
             """
         )
     )
-    assert _probe_findings(probe, "mutable_search_path") == [f"{PROBE}.loose()"]
+    assert _probe_findings(probe, "mutable_search_path") == [
+        f"{PROBE}.loose()",
+        f"{PROBE}.no_temp()",
+        f"{PROBE}.temp_first()",
+        f"{PROBE}.with_catalog_and_public()",
+        f"{PROBE}.with_public()",
+    ]
 
 
 def test_detects_unpinned_security_definer_function(probe: Connection) -> None:

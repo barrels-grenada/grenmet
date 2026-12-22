@@ -29,4 +29,9 @@ export const appIdentityPublicSchema = z.object({
    * Permission Keys
    */
   permission_keys: z.array(z.string()),
+  /**
+   * Shown Name
+   * The name to show beside this person's work, or null when there is none to show. Never show the username or email address instead.
+   */
+  shown_name: z.union([z.string(), z.null().nullable()]).optional(),
 });

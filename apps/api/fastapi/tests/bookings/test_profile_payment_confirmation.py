@@ -25,6 +25,7 @@ from src.auth.permissions import seed_permissions_and_roles_async
 from tests.bookings.test_profile_payment_settings_key import SENSITIVE_CHANGES, _body
 from tests.bookings.test_setup_action_keys import _setup
 from tests.factories import assign_role
+from tests.totp_codes import wrong_authenticator_code
 
 pytestmark = pytest.mark.real_payment_confirmation
 
@@ -245,17 +246,19 @@ async def test_the_factor_lockout_is_per_account_across_apps(
     setup = await _setup(db_async)
     user = setup["admin"]
     user.totp_enabled = True
-    user.totp_secret = pyotp.random_base32()
+    secret = pyotp.random_base32()
+    user.totp_secret = secret
     db_async.add(user)
     await db_async.commit()
     studio = await _studio_session(db_async, user, setup["org"].id, confirmed_ago=None)
+    wrong = wrong_authenticator_code(secret)
 
     codes = [
         (
             await async_client.post(
                 CONFIRM,
                 headers=studio,
-                json={"password": PASSWORD, "code": "000000"},
+                json={"password": PASSWORD, "code": wrong},
             )
         ).status_code
         for _ in range(auth_settings.LOGIN_MAX_FAILED_ATTEMPTS + 1)

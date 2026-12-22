@@ -18,7 +18,6 @@ from lxml import etree
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap import cache as cap_cache
 from src.cap import service as cap_service
 from src.cap.exceptions import CapStateError
 from src.cap.models import (
@@ -42,12 +41,6 @@ from .test_cap_schema import SCHEMA_PATH
 from .test_cap_state_machine import _VALID_PAYLOAD_DICT, _publish_approved
 
 pytestmark = pytest.mark.asyncio
-
-
-@pytest.fixture(autouse=True)
-def no_shared_redis_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Keep each test off the shared Redis response cache, as the public warnings tests do.
-    monkeypatch.setattr(cap_cache, "_get_client", lambda: None)
 
 
 NS = {"cap": "urn:oasis:names:tc:emergency:cap:1.2"}

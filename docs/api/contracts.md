@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -148,6 +148,11 @@ tax, NIS or bank field exists in any request, response or export.
   the first and last name of that user, or null when no user is linked. They are
   additive display fields for the same readers; no other personal detail is sent.
   The rule state is snapshotted onto deduction lines when a period computes.
+- Tax bands: every band except the last needs a width above zero, and the last
+  band has none. The rule is checked when a table is created and again when it
+  is confirmed (`OWNER_CONFIRMED` or `CONFIRMED`), so a table stored before the
+  rule cannot be confirmed with a missing width. A breach is a 400 whose message
+  says which band: its number, or the last band.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
@@ -2311,8 +2316,9 @@ Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
 Exercise/Test/System or Restricted/Private message cannot reach webhook or other
 publish handlers through the job outbox. Public
-JSON alert routes retain CAP status so the GMS site can label drills. XML remains
-retrievable by identifier for a public Exercise message; RSS and GeoJSON omit it.
+JSON alert routes retain CAP status so the GMS site can label drills. The XML by
+identifier is served for Actual messages only (a public Exercise, Test or System
+message answers 404), and RSS and GeoJSON omit them too.
 RSS cancellation retention is 24 hours, so consumers needing guaranteed complete
 message history must use a durable CAP delivery integration rather than treat RSS
 as an event log.

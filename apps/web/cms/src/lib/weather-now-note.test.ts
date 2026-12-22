@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { findWeatherNow } from "./public-feed";
+import { publicWhere } from "./publication-window";
 
 const NOW = new Date("2026-10-29T12:00:00.000Z");
 
@@ -41,16 +42,11 @@ describe("the duty forecaster's note in the public feed", () => {
     expect(query.where.and).toEqual(
       expect.arrayContaining([
         { status: { equals: "published" } },
-        expect.objectContaining({ kind: { equals: "note" } }),
+        { kind: { equals: "note" } },
       ])
     );
-    // A note with no expiry never shows, as it did before.
-    expect(query.where.and).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          expiresAt: { greater_than: NOW.toISOString() },
-        }),
-      ])
+    expect(query.where).toEqual(
+      publicWhere("live-posts", NOW, { kind: { equals: "note" } })
     );
   });
 

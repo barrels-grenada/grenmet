@@ -26,16 +26,28 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import attachments, webhook_secrets
-from src.cap.images import render_area_map, render_social_image
+from src.cap.images import (
+    AreaShapes,
+    InfoBlock,
+    render_area_map,
+    render_social_image,
+)
 from src.cap.models import (
     CapAlert,
     CapArea,
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
+    CapLifecycleState,
+    CapMessageType,
+    CapReference,
+    CapScope,
+    CapStatus,
     CapWebhook,
 )
 from src.cap.pdf import render_alert_pdf
+from src.cap.picture import Part, Standing
+from src.cap.publish.content import referenced_alert
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -367,6 +379,35 @@ async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[Ca
     return list(result.scalars().all())
 
 
+def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
+    """Each info block with its own areas, as the published XML carries them.
+
+    An area's GeoJSON ``geometry`` is left out: it is not written to the CAP XML.
+    """
+    by_info: dict[uuid.UUID, list[AreaShapes]] = {}
+    for area in areas:
+        by_info.setdefault(area.info_id, []).append(
+            AreaShapes(
+                area_desc=area.area_desc,
+                polygons=area.polygons,
+                multipolygons=area.multipolygons,
+                circles=area.circles,
+                geocodes=area.geocodes,
+            )
+        )
+    return [
+        InfoBlock(
+            severity=info.severity.value,
+            event=info.event,
+            starts=info.onset or info.effective,
+            expires=info.expires,
+            all_clear="AllClear" in (info.response_types or ()),
+            areas=tuple(by_info.get(info.id, ())),
+        )
+        for info in infos
+    ]
+
+
 async def publish_pdf(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
@@ -414,69 +455,152 @@ async def publish_pdf(
     }
 
 
+_PICTURED = frozenset(
+    {CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL}
+)
+
+
+async def standing(*, session: AsyncSession, alert: CapAlert) -> Standing:
+    """What has happened to a warning, as stored now."""
+    later = set(
+        await session.scalars(
+            select(CapAlert.msg_type)
+            .join(CapReference, CapReference.alert_id == CapAlert.id)
+            .where(
+                CapReference.identifier == alert.identifier,
+                CapAlert.published_at.is_not(None),
+                CapAlert.status == CapStatus.ACTUAL,
+                CapAlert.scope == CapScope.PUBLIC,
+            )
+        )
+    )
+    state = await session.scalar(
+        select(CapAlert.lifecycle_state).where(CapAlert.id == alert.id)
+    )
+    if CapMessageType.CANCEL in later or state == CapLifecycleState.CANCELLED:
+        return "cancelled"
+    return "replaced" if CapMessageType.UPDATE in later else "current"
+
+
+async def _picture_source(
+    *, session: AsyncSession, alert: CapAlert
+) -> tuple[list[CapInfo], list[CapArea]]:
+    """The blocks to draw; a Cancel without any borrows the cancelled warning's."""
+
+    async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
+        result = await session.scalars(
+            select(CapInfo)
+            .where(CapInfo.alert_id == alert_id)
+            .order_by(CapInfo.sequence)
+        )
+        return list(result.all())
+
+    infos = await blocks(alert.id)
+    source = alert.id
+    if not infos and alert.msg_type == CapMessageType.CANCEL:
+        referenced = await referenced_alert(session, alert)
+        if referenced is not None:
+            source = referenced.id
+            infos = await blocks(source)
+    return infos, await _alert_areas(session=session, alert_id=source)
+
+
+async def _draw_and_store(
+    *,
+    session: AsyncSession,
+    job: CapJobEvent,
+    alert: CapAlert,
+    kind: attachments.AttachmentKind,
+    draw: Callable[[Standing], bytes | None],
+) -> dict[str, Any]:
+    """Draw a picture from what has happened to the warning, and keep it."""
+    key = f"cap/{alert.identifier}-{kind}.png"
+    stands = await standing(session=session, alert=alert)
+    size = 0
+    for _attempt in range(2):
+        png = await run_in_threadpool(draw, stands)
+        if png is None:
+            return {"skipped": True, "reason": "no area", "kind": job.kind}
+        try:
+            await run_in_threadpool(
+                storage_service.put_object, key, png, content_type="image/png"
+            )
+        except StorageNotConfiguredError:
+            return {
+                "skipped": True,
+                "reason": "storage not configured",
+                "kind": job.kind,
+            }
+        size = len(png)
+        # Cancelled or replaced while drawing: draw it again, not over the top.
+        drawn, stands = stands, await standing(session=session, alert=alert)
+        if stands == drawn:
+            break
+    return {
+        "image_url": attachments.public_url(alert.identifier, kind),
+        "bytes": size,
+    }
+
+
 async def publish_social_image(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
     """Render a severity-coloured social card (Pillow) and store it."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
-    info_result = await session.execute(
-        select(CapInfo).where(CapInfo.alert_id == alert.id).order_by(CapInfo.sequence)
-    )
-    info = info_result.scalars().first()
-    if info is None:
-        # The card is decoration built from the info block; with none there is
+    if alert.msg_type not in _PICTURED:
+        return {"skipped": True, "reason": "no picture for this message type"}
+    infos, areas = await _picture_source(session=session, alert=alert)
+    if not infos:
+        # The card is decoration built from the info blocks; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
         return {"skipped": True, "reason": "no info block", "kind": job.kind}
-    areas = await _alert_areas(session=session, alert_id=alert.id)
-    area_desc = areas[0].area_desc if areas else ""
-
-    png = await run_in_threadpool(
-        render_social_image,
-        identifier=alert.identifier,
-        headline=info.headline,
-        severity=info.severity.value,
-        area_desc=area_desc,
-    )
-    key = f"cap/{alert.identifier}-social.png"
-    try:
-        await run_in_threadpool(
-            storage_service.put_object, key, png, content_type="image/png"
+    names: dict[uuid.UUID, list[str]] = {}
+    for area in areas:
+        names.setdefault(area.info_id, []).append(area.area_desc)
+    parts = [
+        Part(
+            severity=info.severity.value,
+            headline=info.headline,
+            areas=tuple(names.get(info.id, ())),
+            expires=info.expires,
+            all_clear="AllClear" in (info.response_types or ()),
         )
-    except StorageNotConfiguredError:
-        return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
-    return {
-        "image_url": attachments.public_url(alert.identifier, "social"),
-        "bytes": len(png),
-    }
+        for info in infos
+    ]
+
+    def draw(stands: Standing) -> bytes:
+        return render_social_image(
+            identifier=alert.identifier,
+            message_type=alert.msg_type.value,
+            parts=parts,
+            standing=stands,
+        )
+
+    return await _draw_and_store(
+        session=session, job=job, alert=alert, kind="social", draw=draw
+    )
 
 
 async def publish_static_map(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
-    """Render a schematic map of the alert's area polygons (Pillow, no basemap)."""
+    """Draw the alert's areas over the Grenada map (Pillow, no tile service)."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
-    areas = await _alert_areas(session=session, alert_id=alert.id)
-    polygons = [ring for area in areas for ring in area.polygons]
-    area_desc = areas[0].area_desc if areas else ""
+    if alert.msg_type not in _PICTURED:
+        return {"skipped": True, "reason": "no picture for this message type"}
+    blocks = map_blocks(*await _picture_source(session=session, alert=alert))
 
-    png = await run_in_threadpool(
-        render_area_map,
-        polygons=polygons,
-        identifier=alert.identifier,
-        area_desc=area_desc,
-    )
-    if png is None:
-        return {"skipped": True, "reason": "no polygon geometry", "kind": job.kind}
-    key = f"cap/{alert.identifier}-map.png"
-    try:
-        await run_in_threadpool(
-            storage_service.put_object, key, png, content_type="image/png"
+    def draw(stands: Standing) -> bytes | None:
+        return render_area_map(
+            identifier=alert.identifier,
+            sent=alert.sent,
+            message_type=alert.msg_type.value,
+            blocks=blocks,
+            standing=stands,
         )
-    except StorageNotConfiguredError:
-        return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
-    return {
-        "image_url": attachments.public_url(alert.identifier, "map"),
-        "bytes": len(png),
-    }
+
+    return await _draw_and_store(
+        session=session, job=job, alert=alert, kind="map", draw=draw
+    )

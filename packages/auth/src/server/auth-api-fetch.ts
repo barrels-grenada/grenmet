@@ -6,6 +6,7 @@ import type { NextResponse } from "next/server";
 import type { AuthConfig, ValidationErrorItem } from "../types";
 import { AuthApiError } from "../types";
 import { isProductionRuntime } from "./env";
+import { hostCookieName, sessionTokenFrom } from "./session-cookie";
 import { addressHeaders, visitorAddressFromHeaders } from "./visitor-forward";
 
 interface AuthApiErrorPayload {
@@ -77,6 +78,24 @@ function buildCookieOptions(expires?: Date) {
   };
 }
 
+/** Expired under both names (production), so neither outlives a sign-out. */
+function expiredSessionCookies(config: AuthConfig) {
+  const names = new Set([
+    hostCookieName(config.sessionCookieName),
+    config.sessionCookieName,
+  ]);
+  return [...names].map((name) => ({
+    name,
+    options: { ...buildCookieOptions(new Date(0)), maxAge: 0 },
+  }));
+}
+
+/** The bare name once the `__Host-` cookie is written; none in development. */
+function bareCookies(config: AuthConfig) {
+  const host = hostCookieName(config.sessionCookieName);
+  return expiredSessionCookies(config).filter(({ name }) => name !== host);
+}
+
 export function writeSessionCookieOnResponse(
   config: AuthConfig,
   response: NextResponse,
@@ -84,27 +103,29 @@ export function writeSessionCookieOnResponse(
   sessionExpiresAt: string
 ): void {
   response.cookies.set(
-    config.sessionCookieName,
+    hostCookieName(config.sessionCookieName),
     sessionToken,
     buildCookieOptions(new Date(sessionExpiresAt))
   );
+  for (const { name, options } of bareCookies(config)) {
+    response.cookies.set(name, "", options);
+  }
 }
 
 export function clearSessionCookieOnResponse(
   config: AuthConfig,
   response: NextResponse
 ): void {
-  response.cookies.set(config.sessionCookieName, "", {
-    ...buildCookieOptions(new Date(0)),
-    maxAge: 0,
-  });
+  for (const { name, options } of expiredSessionCookies(config)) {
+    response.cookies.set(name, "", options);
+  }
 }
 
 export async function readSessionCookie(
   config: AuthConfig
 ): Promise<string | null> {
   const cookieStore = await cookies();
-  return cookieStore.get(config.sessionCookieName)?.value ?? null;
+  return sessionTokenFrom(cookieStore, config.sessionCookieName) ?? null;
 }
 
 export async function writeSessionCookie(
@@ -114,18 +135,20 @@ export async function writeSessionCookie(
 ): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(
-    config.sessionCookieName,
+    hostCookieName(config.sessionCookieName),
     sessionToken,
     buildCookieOptions(new Date(sessionExpiresAt))
   );
+  for (const { name, options } of bareCookies(config)) {
+    cookieStore.set(name, "", options);
+  }
 }
 
 export async function clearSessionCookie(config: AuthConfig): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.set(config.sessionCookieName, "", {
-    ...buildCookieOptions(new Date(0)),
-    maxAge: 0,
-  });
+  for (const { name, options } of expiredSessionCookies(config)) {
+    cookieStore.set(name, "", options);
+  }
 }
 
 async function getForwardHeaders(config: AuthConfig): Promise<Headers> {

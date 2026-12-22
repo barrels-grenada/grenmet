@@ -1,3 +1,4 @@
+import { sessionTokenFrom } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -82,7 +83,7 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (isPublicPath(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
-  if (!request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value) {
+  if (!sessionTokenFrom(request.cookies, env.HR_SESSION_COOKIE_NAME)) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return NextResponse.redirect(signInUrl);

@@ -169,6 +169,16 @@ test("sessionStorageState builds the host-only HttpOnly session cookie", () => {
       secure: false,
       sameSite: "Lax",
     },
+    {
+      name: "__Host-auth_session",
+      value: "token-value",
+      domain: "localhost",
+      path: "/",
+      expires: 1_893_456_000,
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax",
+    },
   ]);
   assert.deepEqual(state.origins, [consent]);
   assert.equal(

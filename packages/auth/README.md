@@ -149,6 +149,15 @@ export const authConfig: AuthConfig = {
 
 ### Cookie helpers
 
+#### Cookie names
+
+A deployed app names its session and sign-in state cookies `__Host-<name>`
+(`hostCookieName`); development keeps the bare name. Read the session by name
+only through `sessionTokenFrom(cookies, name)`: the `__Host-` cookie wins, and
+the bare session name is read only until `BARE_COOKIE_READ_UNTIL`. The API
+reads GMS Admin's cookie by its bare name, so that app's `proxy.ts` sends it
+under that name.
+
 #### `readSessionCookie(config)`
 
 Read the session token from the incoming request cookie store.

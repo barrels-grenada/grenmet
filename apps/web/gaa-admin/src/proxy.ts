@@ -1,6 +1,8 @@
 import {
   addressHeaders,
+  hostCookieName,
   isCloudflareWorker,
+  sessionTokenFrom,
   startAppSignIn,
 } from "@barrelsgd/auth/server";
 import {
@@ -130,19 +132,46 @@ function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
 }
 
 /**
- * A rewrite to the API relays the incoming request headers. Behind our own proxy
- * they are passed on as they are. On Cloudflare Workers the address headers are
- * replaced by the ones `authApiFetch` sends (#4265).
+ * The API reads this app's session cookie by its bare name
+ * (BROWSER_SESSION_COOKIE_NAME), so a deployed app sends the session it accepts
+ * under that name and no other copy of it.
+ */
+function apiCookieHeader(request: NextRequest): string {
+  const name = getSessionCookieName();
+  const own = new Set([name, hostCookieName(name)]);
+  const pairs = request.cookies
+    .getAll()
+    .filter((cookie) => !own.has(cookie.name))
+    .map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`);
+  const token = sessionTokenFrom(request.cookies, name);
+  if (token) pairs.push(`${name}=${encodeURIComponent(token)}`);
+  return pairs.join("; ");
+}
+
+/**
+ * A rewrite to the API relays the incoming request headers. On Cloudflare
+ * Workers the address headers are replaced by the ones `authApiFetch` sends
+ * (#4265); behind our own proxy they are passed on as they are.
  */
 function rewriteToApi(request: NextRequest, target: URL): NextResponse {
-  if (!isCloudflareWorker()) {
+  const worker = isCloudflareWorker();
+  const name = getSessionCookieName();
+  const renamed = hostCookieName(name) !== name;
+  if (!(worker || renamed)) {
     return NextResponse.rewrite(target);
   }
   const headers = new Headers(request.headers);
-  headers.delete("x-forwarded-for");
-  headers.delete("x-real-ip");
-  for (const [name, value] of Object.entries(addressHeaders(request.headers))) {
-    headers.set(name, value);
+  if (worker) {
+    headers.delete("x-forwarded-for");
+    headers.delete("x-real-ip");
+    for (const [header, value] of Object.entries(
+      addressHeaders(request.headers)
+    )) {
+      headers.set(header, value);
+    }
+  }
+  if (renamed && headers.has("cookie")) {
+    headers.set("cookie", apiCookieHeader(request));
   }
   return NextResponse.rewrite(target, { request: { headers } });
 }
@@ -190,7 +219,10 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
     target.search = search;
     return rewriteToApi(request, target);
   }
-  const sessionToken = request.cookies.get(getSessionCookieName())?.value;
+  const sessionToken = sessionTokenFrom(
+    request.cookies,
+    getSessionCookieName()
+  );
 
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which shows "Sign-in

@@ -92,7 +92,7 @@ describe("proxy", () => {
     expect(response.headers.get("set-cookie")).toContain(
       `${env.BARRELS_ADMIN_SESSION_COOKIE_NAME}_sso=`
     );
-    expect(response.headers.get("set-cookie")).toContain("Path=/auth");
+    expect(response.headers.get("set-cookie")?.split("; ")).toContain("Path=/");
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 

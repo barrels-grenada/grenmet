@@ -459,7 +459,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `AUTH_APP_URL` | Public URL of the auth app (e.g. `http://localhost:3000`); used for OAuth callback redirects |
 | `AUTH_API_URL` | FastAPI base URL (e.g. `http://localhost:8000`). Server-side only; deployment sets the internal `http://api:8000` for every web service (see below) |
 | `AUTH_API_V1_STR` | API version prefix (e.g. `/api/v1`) |
-| `AUTH_SESSION_COOKIE_NAME` | Host-only account session cookie (default `auth_session`). Every app keeps its own cookie (ADR-0017); none sets a `Domain` |
+| `AUTH_SESSION_COOKIE_NAME` | Host-only account session cookie (default `auth_session`). Every app keeps its own cookie (ADR-0017); none sets a `Domain`. A deployed app adds the `__Host-` prefix to every app's session cookie name (`packages/auth`); set the bare name here |
 | `AUTH_ALLOWED_RETURN_HOSTS` | See section below |
 | `TRUSTED_WEB_SECRET` | Optional, 32+ characters, same value as the API's. Sent as `X-Visitor-Secret` so the API can key rate limits on the visitor; the API ignores it on `/auth` routes, so deployment does not pass it to `web-auth` |
 | `AUTH_VISITOR_PROXY_HOPS` | Whole number 1 to 5 (default 1): reverse proxies in front of this server that append to `x-forwarded-for`. Read only by the auth app; not passed by deployment |

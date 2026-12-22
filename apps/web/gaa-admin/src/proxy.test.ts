@@ -171,6 +171,31 @@ describe("address headers on the rewrites to FastAPI", () => {
   );
 });
 
+describe("the session cookie on the rewrites to FastAPI", () => {
+  const cookieSent = (cookie: string) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24) });
+    const response = proxy(
+      new NextRequest("https://admin.test/_backend/browser-session", {
+        headers: { cookie },
+      })
+    );
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    return response.headers.get("x-middleware-request-cookie");
+  };
+
+  it("goes under the name the API reads, from the __Host- cookie", () => {
+    expect(
+      cookieSent("test-session=bare; theme=dark; __Host-test-session=host")
+    ).toBe("theme=dark; test-session=host");
+  });
+
+  it("still accepts the bare name while it is read", () => {
+    expect(cookieSent("test-session=bare")).toBe("test-session=bare");
+  });
+});
+
 describe("single sign-on routes", () => {
   it("lets the start and callback routes through without a session", () => {
     for (const path of ["/auth/start", "/auth/callback"]) {
@@ -321,7 +346,7 @@ it("sends signed-out /signin visitors to auth in one hop, keeping the return pat
   expect(cookie).toContain(
     encodeURIComponent(encodeURIComponent("/cap/profiles"))
   );
-  expect(cookie).toContain("Path=/auth");
+  expect(cookie?.split("; ")).toContain("Path=/");
 });
 
 it("serves the expired sign-in page instead of starting another sign-in", () => {

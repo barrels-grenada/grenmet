@@ -5,6 +5,9 @@ export const mediaDirectory = z
   .min(1)
   .parse(process.env.CMS_MEDIA_DIR || "media");
 export const testDatabaseUrl = process.env.CMS_TEST_DATABASE_URL;
+export function isProductionRuntime() {
+  return process.env.NODE_ENV === "production";
+}
 export function getEnv() {
   const env = createEnv({
     server: {

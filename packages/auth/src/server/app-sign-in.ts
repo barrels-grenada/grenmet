@@ -9,6 +9,7 @@ import { noticeCookieName } from "./account-routes";
 import { authApiFetch, writeSessionCookieOnResponse } from "./auth-api-fetch";
 import { getRequestOrigin, getSafeLocalReturnTo } from "./auth-redirect";
 import { isProductionRuntime } from "./env";
+import { hostCookieName } from "./session-cookie";
 
 /**
  * Single sign-on through auth.barrels.gd (ADR-0017). Mount `startAppSignIn`
@@ -19,15 +20,16 @@ const STATE_MAX_AGE_SECONDS = 10 * 60;
 const STATE_BYTES = 24;
 
 function stateCookieName(config: AuthConfig): string {
-  return `${config.sessionCookieName}_sso`;
+  // No bare-name fallback: it lives ten minutes.
+  return hostCookieName(`${config.sessionCookieName}_sso`);
 }
 
 function stateCookieOptions(maxAge: number) {
   return {
     httpOnly: true,
     maxAge,
-    // Only the start and callback routes ever need it.
-    path: "/auth",
+    // `__Host-` needs Path=/.
+    path: "/",
     // Lax: the callback is a top-level navigation back from auth.
     sameSite: "lax" as const,
     secure: isProductionRuntime(),
@@ -143,7 +145,6 @@ export async function completeAppSignIn(
   if (input.notice) {
     response.cookies.set(noticeCookieName(config), "1", {
       ...stateCookieOptions(5 * 60),
-      path: "/",
     });
   }
   return response;

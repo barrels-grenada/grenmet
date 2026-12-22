@@ -41,8 +41,10 @@ test.describe("Bookings, signed in through the front door", {
     const cookies = await page
       .context()
       .cookies(host(stagingDomain, "bookings", "/"));
-    expect(cookies.some((cookie) => cookie.name === "bookings_session")).toBe(
-      true
-    );
+    expect(
+      cookies.some((cookie) =>
+        ["__Host-bookings_session", "bookings_session"].includes(cookie.name)
+      )
+    ).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { startAppSignIn } from "@barrelsgd/auth/server";
+import { sessionTokenFrom, startAppSignIn } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -94,7 +94,7 @@ function route(
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
     return next();
   }
-  if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
+  if (!sessionTokenFrom(request.cookies, env.OPS_SESSION_COOKIE_NAME)) {
     if (pathname.startsWith("/api/")) {
       return withCsp(
         NextResponse.json({ error: "signed-out" }, { status: 401 })

@@ -1,3 +1,4 @@
+import { sessionTokenFrom } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
@@ -13,7 +14,7 @@ export function proxy(request: NextRequest) {
   if (pathname === "/desk/signin" || pathname.startsWith("/desk/api/")) {
     return NextResponse.next();
   }
-  if (!request.cookies.get(env.CAP_SESSION_COOKIE_NAME)?.value) {
+  if (!sessionTokenFrom(request.cookies, env.CAP_SESSION_COOKIE_NAME)) {
     const signInUrl = new URL("/desk/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     const response = NextResponse.redirect(signInUrl);

@@ -1,6 +1,10 @@
 import type { AuthConfig } from "@barrelsgd/auth";
+import { sessionTokenFrom } from "@barrelsgd/auth/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFastApiIdentity } from "./fastapi-identity";
+import {
+  readFastApiIdentity,
+  sessionTokenFromHeader,
+} from "./fastapi-identity";
 
 const config: AuthConfig = {
   appName: "cms",
@@ -90,4 +94,42 @@ describe("FastAPI is the identity authority", () => {
     );
     await expect(readFastApiIdentity(requestHeaders, config)).rejects.toThrow();
   });
+});
+
+describe("the session cookie, read from a raw header", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each(["development", "production"])(
+    "answers as @barrelsgd/auth does in %s, before and after the cut-off",
+    (mode) => {
+      vi.stubEnv("NODE_ENV", mode);
+      for (const now of [Date.UTC(2026, 11, 24), Date.UTC(2027, 0, 31)]) {
+        vi.useFakeTimers({ now });
+        for (const pairs of [
+          [],
+          [["s", "bare"]],
+          [["__Host-s", "host"]],
+          [
+            ["s", "bare"],
+            ["__Host-s", "host"],
+          ],
+          [
+            ["s", "bare"],
+            ["__Host-s", ""],
+          ],
+        ] as [string, string][][]) {
+          const jar = new Map(pairs.map(([name, value]) => [name, { value }]));
+          expect(
+            sessionTokenFromHeader(
+              pairs.map((pair) => pair.join("=")).join("; "),
+              "s"
+            )
+          ).toBe(sessionTokenFrom(jar, "s"));
+        }
+      }
+    }
+  );
 });

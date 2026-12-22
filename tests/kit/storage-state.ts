@@ -46,18 +46,22 @@ export function sessionStorageState(
   if (!Number.isFinite(expires)) {
     throw new Error("The session expiry is not a date.");
   }
+  const cookie: StateCookie = {
+    name: input.cookieName,
+    value: input.sessionToken,
+    domain: url.hostname,
+    path: "/",
+    expires,
+    httpOnly: true,
+    secure: url.protocol === "https:",
+    sameSite: "Lax",
+  };
   return {
+    // Both names: a development server reads the bare one, a production build
+    // the `__Host-` one (packages/auth). Browsers treat localhost as secure.
     cookies: [
-      {
-        name: input.cookieName,
-        value: input.sessionToken,
-        domain: url.hostname,
-        path: "/",
-        expires,
-        httpOnly: true,
-        secure: url.protocol === "https:",
-        sameSite: "Lax",
-      },
+      cookie,
+      { ...cookie, name: `__Host-${input.cookieName}`, secure: true },
     ],
     origins: input.origins ?? [],
   };

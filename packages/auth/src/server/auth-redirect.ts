@@ -44,7 +44,11 @@ export function getRequestOrigin(requestHeaders: Headers): string {
       ? forwardedProto
       : defaultProtocol;
 
-  return host ? `${protocol}://${host}` : "http://localhost:3000";
+  if (host) return `${protocol}://${host}`;
+  if (isProductionRuntime()) {
+    throw new Error("The request has no Host, so its origin is unknown.");
+  }
+  return "http://localhost:3000";
 }
 
 /**
@@ -55,7 +59,13 @@ export function getRequestOrigin(requestHeaders: Headers): string {
  */
 export function isSameOrigin(requestHeaders: Headers): boolean {
   const origin = requestHeaders.get("origin");
-  return origin !== null && origin === getRequestOrigin(requestHeaders);
+  // Without a Host there is nothing to match: refused, not an error.
+  if (
+    origin === null ||
+    !(requestHeaders.get("host") || !isProductionRuntime())
+  )
+    return false;
+  return origin === getRequestOrigin(requestHeaders);
 }
 
 export function buildSharedSignInUrl(

@@ -1,4 +1,4 @@
-import { startAppSignIn } from "@barrelsgd/auth/server";
+import { sessionTokenFrom, startAppSignIn } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -124,7 +124,7 @@ function route(
   ) {
     return next();
   }
-  if (!request.cookies.get(env.GMSDASH_SESSION_COOKIE_NAME)?.value) {
+  if (!sessionTokenFrom(request.cookies, env.GMSDASH_SESSION_COOKIE_NAME)) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return withCsp(NextResponse.redirect(signInUrl));

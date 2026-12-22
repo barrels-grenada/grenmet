@@ -1,3 +1,4 @@
+import { sessionTokenFrom } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -154,7 +155,7 @@ export async function proxy(request: NextRequest) {
   const isDocument = !isHandlerPath(request.nextUrl.pathname);
   if (
     isDocument &&
-    request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value
+    sessionTokenFrom(request.cookies, env.BOOKINGS_SESSION_COOKIE_NAME)
   ) {
     response.headers.set("Cache-Control", PRIVATE_NO_STORE);
   }
@@ -229,7 +230,7 @@ async function route(
     }
     return NextResponse.next(forward);
   }
-  if (!request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value) {
+  if (!sessionTokenFrom(request.cookies, env.BOOKINGS_SESSION_COOKIE_NAME)) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return NextResponse.redirect(signInUrl);

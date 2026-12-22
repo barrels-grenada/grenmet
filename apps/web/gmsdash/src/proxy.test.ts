@@ -104,7 +104,7 @@ describe("proxy", () => {
     expect(cookie).toContain(
       encodeURIComponent(encodeURIComponent("/meteogram?point=mbia"))
     );
-    expect(cookie).toContain("Path=/auth");
+    expect(cookie?.split("; ")).toContain("Path=/");
   });
 });
 

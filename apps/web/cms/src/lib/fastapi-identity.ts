@@ -5,6 +5,7 @@ import {
   ResponseError,
 } from "@barrelsgd/api-client";
 import type { AuthConfig } from "@barrelsgd/auth";
+import { isProductionRuntime } from "../env";
 
 export interface StaffIdentity {
   email: string;
@@ -13,24 +14,44 @@ export interface StaffIdentity {
   permissionKeys?: string[];
   username: string;
 }
+// The cookie rule of `sessionTokenFrom` (@barrelsgd/auth/server), copied: the
+// migration image loads this file without that package. The test holds the two
+// to the same answers.
+const BARE_COOKIE_READ_UNTIL = Date.UTC(2027, 0, 31);
+
+function cookieValue(header: string | null, name: string): string | undefined {
+  const found = header
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`));
+  if (found === undefined) return;
+  try {
+    return decodeURIComponent(found.slice(name.length + 1));
+  } catch {
+    // Present but unreadable: still the cookie that counts.
+    return "";
+  }
+}
+
+export function sessionTokenFromHeader(
+  header: string | null,
+  name: string
+): string | undefined {
+  const host = isProductionRuntime() ? `__Host-${name}` : name;
+  const current = cookieValue(header, host);
+  if (current !== undefined) return current || undefined;
+  if (Date.now() >= BARE_COOKIE_READ_UNTIL) return;
+  return cookieValue(header, name) || undefined;
+}
+
 export async function readFastApiIdentity(
   headers: Headers,
   config: AuthConfig
 ): Promise<StaffIdentity | null> {
-  const cookie = headers
-    .get("cookie")
-    ?.split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${config.sessionCookieName}=`));
-  if (!cookie) return null;
-  let sessionToken: string;
-  try {
-    sessionToken = decodeURIComponent(
-      cookie.slice(config.sessionCookieName.length + 1)
-    );
-  } catch {
-    return null;
-  }
+  const sessionToken = sessionTokenFromHeader(
+    headers.get("cookie"),
+    config.sessionCookieName
+  );
   if (!sessionToken) return null;
   try {
     const anonymous = createClient({

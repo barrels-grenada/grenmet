@@ -1,3 +1,4 @@
+import { sessionTokenFrom } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getEnv } from "./env";
@@ -10,7 +11,7 @@ import { getEnv } from "./env";
  */
 export function proxy(request: NextRequest) {
   const cookieName = getEnv().CMS_SESSION_COOKIE_NAME;
-  if (!request.cookies.get(cookieName)?.value) {
+  if (!sessionTokenFrom(request.cookies, cookieName)) {
     return NextResponse.redirect(new URL("/signin", request.url));
   }
   return NextResponse.next();

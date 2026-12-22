@@ -257,14 +257,80 @@ it("adds nobody when the dialog is closed while the code is being checked", asyn
   expect(sent).toHaveLength(1);
 });
 
-it("drops the code prompt when the form changes, so only what is shown is sent", async () => {
+it("locks the form while its code is asked for, and unlocks it on cancel", async () => {
   const sent = serveRoleNeedingCode(1);
   await addPersonWithRole();
-  fireEvent.click(screen.getByLabelText("reader"));
-  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  const fields = ["Email address", "Department and grade", "reader"];
+  for (const name of fields) expect(screen.getByLabelText(name)).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  for (const name of fields) expect(screen.getByLabelText(name)).toBeEnabled();
+  expect(sent).toHaveLength(1);
+});
+
+it("locks the form while the first request is still running", async () => {
+  const sent = serveRoleNeedingCode(1);
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+      sent.push(await request.json());
+      await held;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    })
+  );
+  const prompt = addPersonWithRole();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(screen.getByLabelText("reader")).toBeDisabled();
+  answer();
+  await prompt;
+  expect(screen.getByLabelText("reader")).toBeDisabled();
+});
+
+it("ends the change when another organisation is chosen", async () => {
+  const sent = serveRoleNeedingCode(1);
+  server.use(
+    http.get(`${BASE}/api/v1/hr/organisations`, () =>
+      HttpResponse.json([
+        { id: "gaa", code: "gaa", name: "GAA" },
+        { id: "other", code: "other", name: "Other" },
+      ])
+    )
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <AddStaffDialog />
+    </QueryClientProvider>
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" })[0] as HTMLElement
+  );
+  // Both organisations' grades are loaded, so the form shows at once on a change.
+  const organisation = await screen.findByLabelText("Organisation");
+  fireEvent.change(organisation, { target: { value: "gaa" } });
+  await screen.findByLabelText("Email address");
+  fireEvent.change(organisation, { target: { value: "other" } });
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "new@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Department and grade"), {
+    target: { value: "GRADE_ONE" },
+  });
+  fireEvent.click(await screen.findByLabelText("reader"));
   fireEvent.click(
     screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
   );
-  await waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toMatchObject({ role_ids: [] });
+  await screen.findByLabelText("Authenticator code");
+  fireEvent.change(organisation, { target: { value: "gaa" } });
+  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  expect(screen.getByLabelText("Email address")).toHaveValue("");
+  expect(sent).toHaveLength(1);
 });

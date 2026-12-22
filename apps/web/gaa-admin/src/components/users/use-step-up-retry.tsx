@@ -22,6 +22,8 @@ interface CancelOptions {
  * (`POST /auth/sessions/me/step-up`), and a correct code runs `retry` once.
  * Nothing is stored here and the refused action is not repeated on its own.
  * The person can also cancel: `retry` never runs and the form keeps its values.
+ * What is shown must be what is sent: lock the fields while `waiting`, or read them
+ * when `retry` runs, and give the form a `key` for whom or where the change is.
  */
 export function useStepUpRetry(): {
   ask: (retry: () => void, options?: CancelOptions) => void;

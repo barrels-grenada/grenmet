@@ -102,10 +102,11 @@ function SignInSetupDetails({
   const reasonValid =
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
-  // A change to the form drops the prompt: the link asked for is the one shown.
+  // Locked while a link is made or waits for its code: what is shown is what is sent.
+  const locked = issue.isPending || revoke.isPending || stepUp.waiting;
+
   async function create(afterCode = false) {
     setError(null);
-    stepUp.cancel();
     try {
       const result = await issue.mutateAsync({
         path: { user_id: user.id },
@@ -188,10 +189,8 @@ function SignInSetupDetails({
       <label className="flex items-start gap-2 text-sm">
         <input
           checked={confirmed}
-          onChange={(event) => {
-            stepUp.cancel();
-            setConfirmed(event.target.checked);
-          }}
+          disabled={locked}
+          onChange={(event) => setConfirmed(event.target.checked)}
           type="checkbox"
         />
         I have confirmed this person's identity and will give them the link
@@ -210,19 +209,15 @@ function SignInSetupDetails({
         <Input
           aria-describedby={`${fieldId}-reason-hint`}
           autoComplete="off"
+          disabled={locked}
           id={`${fieldId}-reason`}
           maxLength={REASON_MAX}
-          onChange={(event) => {
-            stepUp.cancel();
-            setReason(event.target.value);
-          }}
+          onChange={(event) => setReason(event.target.value)}
           value={reason}
         />
       </div>
       <Button
-        disabled={
-          !(confirmed && reasonValid) || issue.isPending || revoke.isPending
-        }
+        disabled={!(confirmed && reasonValid) || locked}
         onClick={() => void create()}
         type="button"
         variant="outline"
@@ -251,7 +246,7 @@ function SignInSetupDetails({
             panel hides the link; you can create a replacement.
           </p>
           <Button
-            disabled={revoke.isPending || issue.isPending}
+            disabled={locked}
             onClick={cancel}
             type="button"
             variant="outline"

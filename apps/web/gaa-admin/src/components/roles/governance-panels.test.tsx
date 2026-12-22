@@ -321,6 +321,35 @@ describe("Governance panels", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(puts).toBe(2);
   });
+  it("closes the code prompt when a later permission save goes through without it", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return puts === 1 ? stepUpRefusal() : HttpResponse.json(role);
+      })
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    const save = screen.getByRole("button", {
+      name: "Save management permissions",
+    });
+    fireEvent.click(save);
+    await screen.findByLabelText("Authenticator code");
+    fireEvent.click(save);
+    await screen.findByText("Permissions saved.");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(puts).toBe(2);
+  });
+
   it("blocks conflicting imports and displays uncertain counts", async () => {
     server.use(
       http.get(`${base}/api/v1/hr/setup/organisation`, () =>

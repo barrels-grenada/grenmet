@@ -63,10 +63,9 @@ export function AddStaffForm({
     setMessage(text);
   }
 
-  // The retry after a code sends this same body; a change to the form drops the
-  // prompt, so that is always what the form shows.
+  // The retry after a code sends this same body. The fields are locked until then,
+  // so that is always what the form shows.
   async function send(body: Parameters<typeof addStaff>[0], afterCode = false) {
-    stepUp.cancel();
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -88,7 +87,6 @@ export function AddStaffForm({
     <div className="grid gap-3">
       <form
         className="grid gap-3"
-        onChange={() => stepUp.cancel()}
         onSubmit={(event) => {
           event.preventDefault();
           if (!grade) return;
@@ -105,68 +103,76 @@ export function AddStaffForm({
           });
         }}
       >
-        {email ? (
-          <p className="text-sm">
-            Adding <span className="font-medium">{email}</span>
-          </p>
-        ) : (
-          <label htmlFor={`${fieldId}-email`}>
-            Email address
-            <Input
-              autoComplete="off"
-              id={`${fieldId}-email`}
-              name="email"
+        <fieldset
+          className="grid min-w-0 gap-3"
+          disabled={busy || stepUp.waiting}
+        >
+          {email ? (
+            <p className="text-sm">
+              Adding <span className="font-medium">{email}</span>
+            </p>
+          ) : (
+            <label htmlFor={`${fieldId}-email`}>
+              Email address
+              <Input
+                autoComplete="off"
+                id={`${fieldId}-email`}
+                name="email"
+                required
+                type="email"
+              />
+            </label>
+          )}
+          <label htmlFor={`${fieldId}-grade`}>
+            Department and grade
+            <select
+              className="border-border bg-background block w-full rounded border p-2"
+              id={`${fieldId}-grade`}
+              onChange={(event) => setGradeId(event.target.value)}
               required
-              type="email"
-            />
+              value={gradeId}
+            >
+              <option value="">Choose a department and grade</option>
+              {active.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.department_id} — {item.label}
+                </option>
+              ))}
+            </select>
           </label>
-        )}
-        <label htmlFor={`${fieldId}-grade`}>
-          Department and grade
-          <select
-            className="border-border bg-background block w-full rounded border p-2"
-            id={`${fieldId}-grade`}
-            onChange={(event) => setGradeId(event.target.value)}
-            required
-            value={gradeId}
-          >
-            <option value="">Choose a department and grade</option>
-            {active.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.department_id} — {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {roles.length > 0 && (
-          <fieldset className="grid gap-1">
-            <legend className="text-sm font-medium">
-              Roles (the staff role is included; other roles apply in the chosen
-              department only)
-            </legend>
-            {roles.map((role) => (
-              <label className="flex items-center gap-2 text-sm" key={role.id}>
-                <input
-                  checked={roleIds.includes(role.id)}
-                  onChange={(event) =>
-                    setRoleIds((current) =>
-                      event.target.checked
-                        ? [...current, role.id]
-                        : current.filter((id) => id !== role.id)
-                    )
-                  }
-                  type="checkbox"
-                />
-                {role.name}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        <div>
-          <Button disabled={busy || !grade} type="submit">
-            {busy ? "Saving…" : submitLabel}
-          </Button>
-        </div>
+          {roles.length > 0 && (
+            <fieldset className="grid gap-1">
+              <legend className="text-sm font-medium">
+                Roles (the staff role is included; other roles apply in the
+                chosen department only)
+              </legend>
+              {roles.map((role) => (
+                <label
+                  className="flex items-center gap-2 text-sm"
+                  key={role.id}
+                >
+                  <input
+                    checked={roleIds.includes(role.id)}
+                    onChange={(event) =>
+                      setRoleIds((current) =>
+                        event.target.checked
+                          ? [...current, role.id]
+                          : current.filter((id) => id !== role.id)
+                      )
+                    }
+                    type="checkbox"
+                  />
+                  {role.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <div>
+            <Button disabled={busy || !grade} type="submit">
+              {busy ? "Saving…" : submitLabel}
+            </Button>
+          </div>
+        </fieldset>
         {message && (
           <p role={failed ? "alert" : "status"}>
             {failed ? message : `Done. ${message}`}

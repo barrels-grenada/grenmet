@@ -105,7 +105,14 @@ function PermissionEditor({
           );
         })}
       </div>
-      <Button disabled={save.isPending} onClick={() => save.mutate()}>
+      <Button
+        disabled={save.isPending}
+        onClick={() => {
+          // A prompt left by an earlier refusal must not send this save again.
+          stepUp.cancel();
+          save.mutate();
+        }}
+      >
         Save {role.name} permissions
       </Button>
       {save.isSuccess && <p role="status">Permissions saved.</p>}

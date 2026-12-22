@@ -298,12 +298,44 @@ it("says so, and stops, when the link is refused again after the code", async ()
   expect(calls.count).toBe(2);
 });
 
-it("drops the code prompt when the reason changes, so only what is shown is sent", async () => {
+it("locks the panel while its code is asked for, and unlocks it on cancel", async () => {
   const calls = serveLinkNeedingCode(1);
   await createLink();
-  fireEvent.change(screen.getByLabelText(REASON_LABEL), {
-    target: { value: "Address on file is wrong" },
-  });
-  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  const create = screen.getByRole("button", { name: "Create setup link" });
+  expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
+  expect(screen.getByRole("checkbox")).toBeDisabled();
+  expect(create).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
+  expect(screen.getByRole("checkbox")).toBeEnabled();
+  expect(create).toBeEnabled();
   expect(calls.count).toBe(1);
+});
+
+it("cannot revoke a link while its replacement waits for a code", async () => {
+  let posts = 0;
+  server.use(
+    http.post(SETUP_URL, () => {
+      posts++;
+      return posts === 1
+        ? HttpResponse.json(
+            { activation_url: LINK, expires_at: "2026-10-10T00:00:00Z" },
+            { status: 201 }
+          )
+        : HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          );
+    })
+  );
+  renderPanel();
+  openPanel();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fillReason();
+  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Replace setup link" })
+  );
+  await screen.findByLabelText("Authenticator code");
+  expect(screen.getByRole("button", { name: "Revoke link" })).toBeDisabled();
 });

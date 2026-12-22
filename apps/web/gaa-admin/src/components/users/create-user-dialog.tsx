@@ -269,7 +269,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
             Share the temporary password with the person directly.
           </DialogDescription>
         </DialogHeader>
-        <fieldset className="min-w-0" disabled={stepUp.waiting}>
+        <fieldset className="min-w-0" disabled={isPending || stepUp.waiting}>
           <FieldGroup>
             <div className="grid grid-cols-2 gap-3">
               <Field>

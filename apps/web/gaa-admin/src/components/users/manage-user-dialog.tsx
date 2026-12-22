@@ -507,7 +507,7 @@ export function ManageUserDialog({
             <SignInSetup open={open} user={user} />
           </div>
           <div className="min-w-0">
-            <CmsAccessControl open={open} user={user} />
+            <CmsAccessControl key={user.id} open={open} user={user} />
           </div>
           <div className="min-w-0">
             <EmploymentSection

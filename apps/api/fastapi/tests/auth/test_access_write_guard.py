@@ -7,12 +7,14 @@ at what a route does instead, in every module. A write route counts when
 * it names an account-administration key or a key that needs two-step sign-in, or
 * its handler reaches code that writes one of ``GRANT``: a role assignment, a membership
   or its role, a grant, an invitation, an app switched on, a product's access policy,
-  an API key, or a scanner's pass or pairing.
+  an API key, a scanner's pass or pairing, a role's permissions, superuser status or an
+  approved registration.
 
 Each one is gated (ADR-0070 section 3), listed as ungated in ``test_step_up.py``, or
 listed here with its reason. It reads ``src`` functions called by name, four calls deep,
 through decorators, nested functions and imports made inside a function. A grant made
-through a method, a callback or plain SQL is not seen: list such a route by hand.
+through a method, a callback, ``setattr`` or plain SQL is not seen, nor is a field that is
+not in ``GRANT``: list such a route by hand.
 """
 
 import inspect
@@ -42,7 +44,8 @@ GRANT = re.compile(
     r"\b(?:UserRoleAssignment|UserRoleLink|RolePermissionLink|Membership|MembershipGrant"
     r"|Invitation|SuperuserInvitation|OrganisationApp|ProductAccessPolicy|ApiKey"
     r"|TicketingPairing|ScanGrant|ScanVolunteerInvite)\("
-    r"|\b(?:membership|existing)\.role\s*=[^=]"
+    r"|\b(?:membership|existing)\.role\s*=[^=]|\brole\.permissions\s*=[^=]"
+    r"|\.is_superuser\s*=\s*True|\.registration_pending\s*=\s*False"
 )
 CALLS_DEEP = 4
 
@@ -50,6 +53,11 @@ OWN_SIGN_IN = "the person signing in gets the app's own basic role, for themself
 OWN_ORGANISATION = (
     "an owner, admin or team manager acts in their own organisation; the membership is "
     "required, a superuser has no shortcut, and these apps cannot step up"
+)
+OWN_EVENT = (
+    "someone with the event organisation's door permission, or Barrels staff given the "
+    "events door role, lets a phone scan tickets for that one event until it is over; a "
+    "superuser has no shortcut"
 )
 NEW_ORGANISATION = "the person registers a business of their own and becomes its owner"
 LINK_CANCELLED = "cancels a link: takes a way in away"
@@ -76,11 +84,20 @@ UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
     ): "the invited person accepts for themself; the invitation is where access is given",
     (
         "POST",
+        "/api/v1/auth/superuser-invitations/accept",
+    ): "the invited person accepts for themself; sending the invitation is gated",
+    (
+        "POST",
         "/api/v1/models/access-requests/{}/decision",
     ): "staff answer an organisation's own request for one app; it has no screen yet",
     ("POST", "/api/v1/bookings/me/organisations"): NEW_ORGANISATION,
     ("POST", "/api/v1/events/manage/organiser"): NEW_ORGANISATION,
     ("POST", "/api/v1/auth/account/apps/{}/join"): OWN_SIGN_IN,
+    ("POST", "/api/v1/events/org/events/{}/scan-jobs"): OWN_EVENT,
+    (
+        "POST",
+        "/api/v1/events/org/events/{}/scan-jobs/{}/volunteer-invites",
+    ): OWN_EVENT,
     **{
         ("POST", f"/api/v1/auth/apps/{{}}/{step}"): OWN_SIGN_IN
         for step in (
@@ -96,8 +113,6 @@ UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
         (method, f"/api/v1/{path}"): OWN_ORGANISATION
         for method, path in (
             ("PUT", "analytics/org/dashboard-switch"),
-            ("POST", "events/org/events/{}/scan-jobs"),
-            ("POST", "events/org/events/{}/scan-jobs/{}/volunteer-invites"),
             ("POST", "organisations/org/api-keys"),
             ("POST", "organisations/org/api-keys/{}/rotate"),
             ("POST", "organisations/org/grants/{}/revoke"),

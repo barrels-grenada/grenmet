@@ -26,7 +26,15 @@ from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 from src.iwxxm import document as iwxxm_document
 
-from . import cl1_import, derive, observation_date, rules, stations, transitions
+from . import (
+    cl1_import,
+    derive,
+    observation_date,
+    rules,
+    stations,
+    transitions,
+    value_types,
+)
 from .encoders import bufr, encode
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .schemas import (
@@ -52,6 +60,9 @@ def validation_issues(
     stored: bool = False,
 ) -> list[SynopValidationIssue]:
     """Issues for a body. ``stored`` checks a saved body as it is (the record)."""
+    # First: the workbook below holds text only, so another type would look missing.
+    if wrong_types := value_types.check(body):
+        return wrong_types
     try:
         workbook = encode.workbook_from_body(body)
     except ValidationError as exc:
@@ -309,9 +320,12 @@ async def create(
     may load older years (``observation_date``).
     """
     refuse_errors(
-        observation_date.check(
-            data.observed_at, now=datetime.now(UTC), archive=state == "historical"
-        )
+        [
+            *observation_date.check(
+                data.observed_at, now=datetime.now(UTC), archive=state == "historical"
+            ),
+            *value_types.check(data.body),
+        ]
     )
     station, notes = await _saved_station(register, data.station_id)
     if data.kind == "SYNOP":
@@ -399,12 +413,15 @@ async def correct(
     # The replacement keeps the old date, so an impossible one would be saved again.
     # The archive limit: a correct archive record must stay correctable.
     refuse_errors(
-        observation_date.check(
-            old["observed_at"],
-            now=datetime.now(UTC),
-            archive=True,
-            advice=observation_date.ENTER_AGAIN,
-        )
+        [
+            *observation_date.check(
+                old["observed_at"],
+                now=datetime.now(UTC),
+                archive=True,
+                advice=observation_date.ENTER_AGAIN,
+            ),
+            *value_types.check(data.body),
+        ]
     )
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":

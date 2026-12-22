@@ -107,12 +107,5 @@ pnpm --filter @barrelsgd/web-mbia test
 
 - Theme (#2506 audit): Light only for now: the app sets `color-scheme: light`; the dark navy flight board is a fixed surface, not a theme. Adding dark is a design task.
 
-<!-- BEGIN:nextjs-agent-rules -->
+**Next.js docs:** before using a Next.js API, read its guide in `node_modules/next/dist/docs/` (shipped with the installed version, which differs from older releases) and heed deprecation notices. `next.config.ts` keeps `agentRules` and `experimental.agentUpgrade` off, so Next.js never writes to this file.
 
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

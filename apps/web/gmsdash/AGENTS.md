@@ -32,12 +32,5 @@ Compose service `web-gmsdash` with its own Traefik router and certificate (`gmsp
 
 Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
-<!-- BEGIN:nextjs-agent-rules -->
+**Next.js docs:** before using a Next.js API, read its guide in `node_modules/next/dist/docs/` (shipped with the installed version, which differs from older releases) and heed deprecation notices. `next.config.ts` keeps `agentRules` and `experimental.agentUpgrade` off, so Next.js never writes to this file.
 
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

@@ -47,3 +47,5 @@ This file holds the rules in short form. How each page works (route map, profile
 | Delete account, notifications | Delete my account and notification preferences |
 | Errors, CSP, monitor, tests | Errors and telemetry; Not built yet (follow-ups); Tests |
 | Workers | Cloudflare Workers |
+
+**Next.js docs:** before using a Next.js API, read its guide in `node_modules/next/dist/docs/` (shipped with the installed version, which differs from older releases) and heed deprecation notices. `next.config.ts` keeps `agentRules` and `experimental.agentUpgrade` off, so Next.js never writes to this file.

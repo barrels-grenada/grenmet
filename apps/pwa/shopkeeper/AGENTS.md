@@ -118,3 +118,5 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   `pnpm --filter @barrelsgd/pwa-shopkeeper type-check`. Dev: `pnpm dev:pwa:shopkeeper`
   (host only).
 - Theme: follows the device (light or dark by `prefers-color-scheme`); check both light and dark before you finish (#2506).
+
+**Next.js docs:** before using a Next.js API, read its guide in `node_modules/next/dist/docs/` (shipped with the installed version, which differs from older releases) and heed deprecation notices. `next.config.ts` keeps `agentRules` and `experimental.agentUpgrade` off, so Next.js never writes to this file.

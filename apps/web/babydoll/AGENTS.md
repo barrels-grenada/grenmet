@@ -90,3 +90,5 @@ The rules below apply to `vercel.json` while it stays in the repo.
   `buildCommand` skips this step. Run `pnpm test:guardrails` after changing
   `package.json` dependencies or `vercel.json`.
 - CSP violation reports (#2901): `scripts/pages-headers.mjs` runs after `next build` and, when the build has `NEXT_PUBLIC_SENTRY_DSN`, adds `report-uri`, `report-to` and `Reporting-Endpoints` (shared `scripts/ops/csp-report-headers.mjs`) to `out/_headers`. No Sentry SDK runs here, no personal data; the policy stays Report-Only.
+
+**Next.js docs:** before using a Next.js API, read its guide in `node_modules/next/dist/docs/` (shipped with the installed version, which differs from older releases) and heed deprecation notices. `next.config.ts` keeps `agentRules` and `experimental.agentUpgrade` off, so Next.js never writes to this file.

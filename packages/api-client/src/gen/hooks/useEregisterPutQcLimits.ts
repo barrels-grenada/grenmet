@@ -16,6 +16,8 @@ import type { QcLimitsRead } from "../models/QcLimitsRead.js";
 import type { QcLimitsUpdate } from "../models/QcLimitsUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
+type EregisterPutQcLimitsStatus422 = ApiError | ValidationErrorResponse;
+
 type EregisterPutQcLimitsOptions = {
   body: QcLimitsUpdate;
   path: {
@@ -40,7 +42,7 @@ export function eregisterPutQcLimitsMutationOptions<TContext = unknown>(
   return mutationOptions<
     QcLimitsRead,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | EregisterPutQcLimitsStatus422
     >,
     EregisterPutQcLimitsOptions,
     TContext
@@ -59,7 +61,7 @@ export function eregisterPutQcLimitsMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/eregister/org/qc-limits/{element}`
- * @description Replaces all seven thresholds of one element, for one station (`station_id`) or, when null, as the default for every station; each key is required and an explicit null switches a check off. Refused with 422 when `range_min` is above `range_max`, a step or window is not positive or out of bounds, or `max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set together. Checks only warn: they never block saving or sending. Recorded in the change history (entity `eregister_qc_limits`) with the values before and after. Needs `eregister.qc_limits.set`.
+ * @description Replaces all seven thresholds of one element, for one station (`station_id`) or, when null, as the default for every station; each key is required and an explicit null switches a check off. Refused with 422 when `range_min` is above `range_max`, a step or window is not positive or out of bounds, or `max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set together, or a limit is given for a check that does not suit the element: stuck and spike are for temperatures and pressures, step for those and `wind_direction` (measured round the circle), range for every element. Checks only warn: they never block saving or sending. Recorded in the change history (entity `eregister_qc_limits`) with the values before and after. Needs `eregister.qc_limits.set`.
  * @summary Set the value-check limits of an element
  */
 export function useEregisterPutQcLimits<TContext>(
@@ -67,7 +69,7 @@ export function useEregisterPutQcLimits<TContext>(
     mutation?: UseMutationOptions<
       QcLimitsRead,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | EregisterPutQcLimitsStatus422
       >,
       EregisterPutQcLimitsOptions,
       TContext
@@ -96,7 +98,7 @@ export function useEregisterPutQcLimits<TContext>(
   ) as UseMutationOptions<
     QcLimitsRead,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | EregisterPutQcLimitsStatus422
     >,
     EregisterPutQcLimitsOptions,
     TContext
@@ -105,7 +107,7 @@ export function useEregisterPutQcLimits<TContext>(
   return useMutation<
     QcLimitsRead,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | EregisterPutQcLimitsStatus422
     >,
     EregisterPutQcLimitsOptions,
     TContext
@@ -119,7 +121,7 @@ export function useEregisterPutQcLimits<TContext>(
   ) as UseMutationResult<
     QcLimitsRead,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | EregisterPutQcLimitsStatus422
     >,
     EregisterPutQcLimitsOptions,
     TContext

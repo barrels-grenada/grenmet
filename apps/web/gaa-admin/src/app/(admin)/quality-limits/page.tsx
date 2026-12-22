@@ -17,7 +17,7 @@ export default async function QualityLimitsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Range, step, stuck and spike limits per element. Checks only warn; nothing is checked until limits are set. A station row overrides the all-stations row."
+        description="Range, step, stuck and spike limits per element. Checks only warn; nothing is checked until limits are set. A station row overrides the all-stations row. Stuck and spike suit temperatures and pressures only; step also suits wind direction, measured round the circle. Every element takes a range."
         title="Value-check limits"
       />
       <QcLimitsTable limits={limits} />

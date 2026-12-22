@@ -42,11 +42,12 @@ export const eregisterPutQcLimitsStatus403Schema = apiErrorSchema;
 export const eregisterPutQcLimitsStatus404Schema = apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * Response 422 Eregisterputqclimits
  */
-export const eregisterPutQcLimitsStatus422Schema =
-  validationErrorResponseSchema;
+export const eregisterPutQcLimitsStatus422Schema = z.union([
+  apiErrorSchema,
+  validationErrorResponseSchema,
+]);
 
 export const eregisterPutQcLimitsResponseSchema =
   eregisterPutQcLimitsStatus200Schema;

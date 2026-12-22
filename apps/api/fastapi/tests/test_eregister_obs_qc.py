@@ -225,3 +225,73 @@ async def test_flagged_listing_has_a_partial_index_and_uses_it(
         )
     ).scalars()
     assert "observations_flagged_idx" in "\n".join(plan)
+
+
+# --- checks that suit the element -----------------------------------------------
+
+EVERY_CHECK = (
+    "INSERT INTO observations.qc_limits (element, max_step, step_window_minutes,"
+    " stuck_count, spike_window, spike_sigma) VALUES ('{}', {}, 15, 6, 6, 3)"
+)
+
+
+async def series(
+    register: AsyncSession, element: str, max_step: float, values: list[float]
+) -> list[list[str]]:
+    """Flags of ``values`` ten minutes apart, with every time check configured.
+
+    The row is written directly, as one saved before the checks were fitted.
+    """
+    await limits_row(register, EVERY_CHECK.format(element, max_step))
+    for index, value in enumerate(values):
+        await put(register, index * 10, value, element=element)
+    return await flags(register)
+
+
+@pytest.mark.parametrize(
+    ("element", "max_step", "values"),
+    [
+        ("wind_direction", 90, [350.0, 10.0]),
+        ("wind_direction", 90, [10.0, 350.0]),
+        ("wind_direction", 90, [90.0] * 6),
+        ("wind_direction", 90, [80.0, 90.0, 100.0, 90.0, 80.0, 170.0]),
+        ("precipitation", 90, [0.0] * 6),
+        ("precipitation", 2, [0.0, 0.0, 0.2, 0.0, 6.0]),
+        ("rainfall_24h", 2, [0.0] * 6 + [60.0]),
+    ],
+    ids=[
+        "veer through north",
+        "back through north",
+        "steady trade wind",
+        "no spike on direction",
+        "dry hour",
+        "first shower",
+        "rainfall total",
+    ],
+)
+async def test_normal_weather_is_not_flagged(
+    register: AsyncSession, element: str, max_step: float, values: list[float]
+) -> None:
+    assert await series(register, element, max_step, values) == [[]] * len(values)
+
+
+@pytest.mark.parametrize(
+    "values", [[350.0, 100.0], [100.0, 350.0], [0.0, 180.0]], ids=str
+)
+async def test_a_large_turn_of_the_wind_is_still_a_step(
+    register: AsyncSession, values: list[float]
+) -> None:
+    assert await series(register, "wind_direction", 90, values) == [[], ["step"]]
+
+
+@pytest.mark.parametrize(
+    ("element", "base"),
+    [("air_temperature", 27.0), ("mean_sea_level_pressure", 1013.0)],
+)
+async def test_temperature_and_pressure_keep_every_check(
+    register: AsyncSession, element: str, base: float
+) -> None:
+    values = [base] * 6 + [base + 0.5, base + 9.0]
+    stored = await series(register, element, 3, values)
+    assert stored[5] == ["stuck"]
+    assert stored[7] == ["step", "spike"]

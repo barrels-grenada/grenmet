@@ -31,7 +31,7 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
 
 ### Expiry
 
-- A published alert reaches EXPIRED by time only in `expiry.py` (worker, every 5 min: every info block has ended), so `public_warnings` still filters to alerts with an information block in effect in SQL (before loading children); `select_public_warnings` stays the authority. `/api/cap/warnings` is cached 30 s server-side (`PUBLIC_WARNINGS`, in `PUBLIC_FEED_KEYS`); its response is still `no-store` for browsers (`tests/cap/test_public_warnings.py`).
+- A published alert reaches EXPIRED by time only in `expiry.py` (worker, every 5 min: every info block has ended), so `public_warnings` still filters to alerts with an information block in effect in SQL (before loading children); `select_public_warnings` stays the authority. An Update shows from its publication, also when its blocks start later, because publishing it ends the warning it replaces at once; a block that has started comes before one that has not. `/api/cap/warnings` is cached 30 s server-side (`PUBLIC_WARNINGS`, in `PUBLIC_FEED_KEYS`); its response is still `no-store` for browsers (`tests/cap/test_public_warnings.py`).
 
 ### Schema check
 

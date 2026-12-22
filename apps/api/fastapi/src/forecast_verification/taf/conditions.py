@@ -1,0 +1,278 @@
+"""What a METAR or a TAF group says, in the categories the scores use.
+
+TAF text is read by ``src.iwxxm.taf`` (the platform's one TAF reader); this file
+only turns its groups into categories. METARs are read here because the register's
+decoder belongs to another product (ADR-0077). An element a report leaves out or
+sends as slashes is ``None``: unknown, never fair weather.
+"""
+
+import re
+from bisect import bisect_left, bisect_right
+from dataclasses import dataclass
+from enum import Enum
+
+from src.iwxxm import taf as taf_reader
+
+METRES_PER_STATUTE_MILE = 1609.344
+CAVOK_VISIBILITY_M = 9999
+
+#: Upper limit in feet, inclusive, of ceiling categories 1 to 7. Category 8 is a
+#: ceiling above 12,000 ft or no ceiling (cloud is reported in hundreds of feet).
+CEILING_LIMITS_FT = (100, 400, 900, 1900, 3000, 6500, 12000)
+NO_CEILING = 8
+CEILING_LABELS = (
+    "below 200 ft",
+    "200 to 400 ft",
+    "500 to 900 ft",
+    "1000 to 1900 ft",
+    "2000 to 3000 ft",
+    "3100 to 6500 ft",
+    "6600 to 12000 ft",
+    "above 12000 ft or no ceiling",
+)
+#: Lower limit in statute miles, inclusive, of visibility categories 2 to 5.
+#: Category 5 runs to 5 miles inclusive and category 6 is anything better.
+VISIBILITY_LIMITS_SM = (0.5, 1.0, 2.0, 3.0)
+VISIBILITY_TOP_SM = 5.0
+VISIBILITY_LABELS = (
+    "below 1/2 mile (800 m)",
+    "1/2 to below 1 mile (1600 m)",
+    "1 to below 2 miles (3200 m)",
+    "2 to below 3 miles (4800 m)",
+    "3 to 5 miles (8000 m)",
+    "above 5 miles",
+)
+FLIGHT_LABELS = ("LIFR", "IFR", "MVFR", "VFR")
+#: Flight category (1 LIFR to 4 VFR) of each ceiling and visibility category.
+_CEILING_FLIGHT = (1, 1, 2, 3, 3, 4, 4, 4)
+_VISIBILITY_FLIGHT = (1, 1, 2, 2, 3, 4)
+#: Visibility category that is MVFR on its own.
+_MVFR_VISIBILITY = 5
+
+#: A gust below this is ignored on both sides.
+MIN_GUST_KT = 16
+
+
+class TafPhenomenon(str, Enum):
+    THUNDERSTORM = "thunderstorm"
+    RAIN = "rain"
+    #: Fog, mist and haze, scored as one.
+    OBSCURATION = "obscuration"
+
+
+NO_WEATHER: frozenset[TafPhenomenon] = frozenset()
+
+
+@dataclass(frozen=True)
+class Wind:
+    #: ``None`` when variable.
+    direction: int | None
+    speed: int
+    gust: int | None = None
+
+
+@dataclass(frozen=True)
+class Conditions:
+    """A full set of conditions; ``None`` is an element that is not known."""
+
+    wind: Wind | None = None
+    visibility: int | None = None
+    ceiling: int | None = None
+    weather: frozenset[TafPhenomenon] | None = None
+
+
+@dataclass(frozen=True)
+class Group:
+    """What one TAF group states; ``None`` is an element it does not mention."""
+
+    wind: Wind | None = None
+    visibility: int | None = None
+    ceiling: int | None = None
+    #: Empty for NSW or CAVOK: the group says there is no weather.
+    weather: frozenset[TafPhenomenon] | None = None
+
+
+def ceiling_category(feet: int | None) -> int:
+    """1 to 8; ``None`` is a sky without a ceiling."""
+    return NO_CEILING if feet is None else bisect_left(CEILING_LIMITS_FT, feet) + 1
+
+
+def visibility_category(metres: int) -> int:
+    """1 to 6. Metres are compared in statute miles, as the register's flight
+    category does, so 8000 m is still inside 5 miles."""
+    miles = metres / METRES_PER_STATUTE_MILE
+    if miles > VISIBILITY_TOP_SM:
+        return len(VISIBILITY_LABELS)
+    return bisect_right(VISIBILITY_LIMITS_SM, miles) + 1
+
+
+def flight_category(ceiling: int, visibility: int) -> int:
+    """1 LIFR, 2 IFR, 3 MVFR, 4 VFR: the worse of the two decides."""
+    return min(_CEILING_FLIGHT[ceiling - 1], _VISIBILITY_FLIGHT[visibility - 1])
+
+
+def scored_weather(
+    weather: frozenset[TafPhenomenon], visibility: int | None
+) -> frozenset[TafPhenomenon]:
+    """Drop fog, mist and haze that do not matter to a pilot.
+
+    They count when visibility is below 3 miles, or when they alone hold it at 3 to
+    5 miles; light haze in good visibility, or mist in rain, is not scored."""
+    if TafPhenomenon.OBSCURATION not in weather:
+        return weather
+    matters = visibility is not None and (
+        visibility < _MVFR_VISIBILITY
+        or (visibility == _MVFR_VISIBILITY and TafPhenomenon.RAIN not in weather)
+    )
+    return weather if matters else weather - {TafPhenomenon.OBSCURATION}
+
+
+_WEATHER = re.compile(
+    r"^(?:\+|-)?(?:MI|BC|PR|DR|BL|SH|TS|FZ)?"
+    r"(?:DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS){0,3}$"
+)
+
+
+def _phenomena(token: str) -> frozenset[TafPhenomenon]:
+    """What a weather token names. Weather in the vicinity is not at the aerodrome."""
+    code = token.lstrip("+-")
+    if code.startswith("VC"):
+        return NO_WEATHER
+    found = set()
+    if code.startswith("TS"):
+        found.add(TafPhenomenon.THUNDERSTORM)
+        code = code[2:]
+    pairs = {code[i : i + 2] for i in range(0, len(code), 2)}
+    if "RA" in pairs:
+        found.add(TafPhenomenon.RAIN)
+    if pairs & {"FG", "BR", "HZ"}:
+        found.add(TafPhenomenon.OBSCURATION)
+    return frozenset(found)
+
+
+def _gust(value: int | None) -> int | None:
+    return None if value is None or value < MIN_GUST_KT else value
+
+
+# --- METAR and SPECI ----------------------------------------------------------------
+
+_TREND = ("NOSIG", "BECMG", "TEMPO", "RMK")
+_WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
+_VISIBILITY = re.compile(r"^(\d{4})(?:NDV)?$")
+_CLOUD = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(?:CB|TCU|///)?$")
+_VERTICAL = re.compile(r"^VV(\d{3})$")
+_CLEAR = ("NSC", "NCD", "SKC", "CLR")
+#: A ceiling is stated but its height is not: the ceiling is unknown, not absent.
+_UNKNOWN_CEILING = re.compile(r"^(?:(?:BKN|OVC)///|VV///|/{6})")
+
+
+def read_report(text: str) -> Conditions | None:
+    """The conditions a METAR or SPECI reports; ``None`` for NIL or an empty text."""
+    tokens = [t for t in re.split(r"[\s=]+", text.strip().upper()) if t]
+    end = next((i for i, t in enumerate(tokens) if t in _TREND), len(tokens))
+    body = tokens[:end]
+    if not body or "NIL" in body:
+        return None
+    wind: Wind | None = None
+    visibility: int | None = None
+    heights: list[int] = []
+    sky_stated = ceiling_unknown = False
+    weather_unknown = "//" in body
+    weather: frozenset[TafPhenomenon] = NO_WEATHER
+    for token in body:
+        if match := _WIND.match(token):
+            direction, speed, gust = match.groups()
+            wind = Wind(
+                None if direction == "VRB" else int(direction),
+                int(speed),
+                _gust(int(gust) if gust else None),
+            )
+        elif token == "CAVOK":
+            visibility = visibility_category(CAVOK_VISIBILITY_M)
+            sky_stated = True
+        elif visibility is None and (match := _VISIBILITY.match(token)):
+            visibility = visibility_category(int(match.group(1)))
+        elif match := _CLOUD.match(token):
+            sky_stated = True
+            if match.group(1) in ("BKN", "OVC"):
+                heights.append(int(match.group(2)) * 100)
+        elif match := _VERTICAL.match(token):
+            sky_stated = True
+            heights.append(int(match.group(1)) * 100)
+        elif token in _CLEAR:
+            sky_stated = True
+        elif _UNKNOWN_CEILING.match(token):
+            ceiling_unknown = True
+        elif _WEATHER.match(token):
+            weather |= _phenomena(token)
+    ceiling = (
+        None
+        if ceiling_unknown or not sky_stated
+        else ceiling_category(min(heights, default=None))
+    )
+    return Conditions(wind, visibility, ceiling, None if weather_unknown else weather)
+
+
+# --- TAF ----------------------------------------------------------------------------
+
+
+def _taf_wind(forecast: taf_reader.Forecast) -> Wind | None:
+    if forecast.wind_knots is None:
+        return None
+    return Wind(
+        forecast.wind_direction, forecast.wind_knots, _gust(forecast.gust_knots)
+    )
+
+
+def taf_group(forecast: taf_reader.Forecast) -> Group:
+    """The elements one group of a TAF states."""
+    if forecast.cavok:
+        return Group(
+            wind=_taf_wind(forecast),
+            visibility=visibility_category(CAVOK_VISIBILITY_M),
+            ceiling=NO_CEILING,
+            weather=NO_WEATHER,
+        )
+    ceiling: int | None = None
+    if (
+        forecast.layers
+        or forecast.vertical_visibility_ft is not None
+        or forecast.no_significant_cloud
+    ):
+        heights = [h for amount, h, _ in forecast.layers if amount in ("BKN", "OVC")]
+        if forecast.vertical_visibility_ft is not None:
+            heights.append(forecast.vertical_visibility_ft)
+        ceiling = ceiling_category(min(heights, default=None))
+    weather: frozenset[TafPhenomenon] | None = None
+    if forecast.weather or forecast.no_significant_weather:
+        weather = NO_WEATHER.union(*(_phenomena(token) for token in forecast.weather))
+    return Group(
+        wind=_taf_wind(forecast),
+        visibility=(
+            None
+            if forecast.visibility_m is None
+            else visibility_category(forecast.visibility_m)
+        ),
+        ceiling=ceiling,
+        weather=weather,
+    )
+
+
+def stated_in_full(group: Group) -> Conditions:
+    """The base forecast or an FM group: silence on cloud or weather means none."""
+    return Conditions(
+        wind=group.wind,
+        visibility=group.visibility,
+        ceiling=NO_CEILING if group.ceiling is None else group.ceiling,
+        weather=NO_WEATHER if group.weather is None else group.weather,
+    )
+
+
+def changed_by(before: Conditions, group: Group) -> Conditions:
+    """A BECMG group: only the elements it states change."""
+    return Conditions(
+        wind=before.wind if group.wind is None else group.wind,
+        visibility=before.visibility if group.visibility is None else group.visibility,
+        ceiling=before.ceiling if group.ceiling is None else group.ceiling,
+        weather=before.weather if group.weather is None else group.weather,
+    )

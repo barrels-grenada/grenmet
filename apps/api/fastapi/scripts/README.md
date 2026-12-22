@@ -36,6 +36,7 @@ preview by default and write only with `--apply`.
 | `import_roster.py`, `import_roster_json.py` | Import a monthly duty roster from a CSV grid or the converter's JSON file |
 | `import_cl1_synop.py`, `import_daily_values.py`, `mark_imported_historical.py` | Import a month of the hourly register sheet (CL1) as drafts, add daily values, mark the importer's drafts historical |
 | `import_nhc_archive.py` | Verify and preview an NHC run manifest; `--apply` writes the catalogue |
+| `verify_tafs.py` | Score a month of TAF and METAR text files, no database (`docs/operations/taf-verification.md`) |
 | `import_tide_table.py`, `build_almanac_year.py` | Load the predicted tide table and build a year of the almanac |
 | `backfill_wxwatch_catalogue.py` | Preview or apply one bounded WxWatch catalogue batch |
 | `fetch_iwxxm_schemas.py` | Fetch the pinned WMO IWXXM schemas for offline validation |

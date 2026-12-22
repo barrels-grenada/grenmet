@@ -55,7 +55,7 @@ RESTORE_SECONDS = 30 * 60
 # The database container ends itself after this, even when the drill was killed.
 DATABASE_SECONDS = RESTORE_SECONDS + 5 * 60
 CLEANUP_SECONDS = 60  # for each container or network
-STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 # The drill holds a command's output in memory. The longest real one, the list of every
 # kept dump, is about 30 KB.
 MAX_OUTPUT_BYTES = 4 * MIB
@@ -225,7 +225,9 @@ def clean_up_when_stopped():
         raise RuntimeError(f"stopped by {signal.Signals(number).name}")
 
     for number in STOP_SIGNALS:
-        signal.signal(number, stop)
+        # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
+        if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, stop)
 
 
 def remove(removal, listing, name):

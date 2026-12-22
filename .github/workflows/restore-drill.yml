@@ -197,7 +197,9 @@ jobs:
           if [[ "$DRILL_API_CHECK" == true ]]; then
             api_flags=(--api-check --api-image "$DRILL_API_IMAGE")
           fi
-          python3 drill-tooling/scripts/production/restore-drill.py "$DRILL_ENVIRONMENT" \
+          # A cancelled job signals only this shell. With `exec` the drill takes its place,
+          # so it gets the signal and cleans up before the next step starts.
+          exec python3 drill-tooling/scripts/production/restore-drill.py "$DRILL_ENVIRONMENT" \
             --pick "$DRILL_PICK" \
             --heads heads.json \
             --floors drill-tooling/docs/operations/restore-drill-floors.json \
@@ -205,22 +207,22 @@ jobs:
             --result-file restore-drill-result.json \
             "${api_flags[@]}"
 
-      # The drill cleans up after itself, but not when a cancelled or timed-out job kills
-      # it. Its label holds this run's id, so nothing else on the host can match.
+      # The drill cleans up after itself, but a cancelled or timed-out job kills it when that
+      # takes too long. Its label holds this run's id, so nothing else on the host can match.
       - name: Remove what a killed drill left
         if: always()
         run: |
           set -euo pipefail
           mine="label=gd.barrels.restore-drill=${GITHUB_RUN_ID:?}"
           for _ in {1..15}; do
-            containers="$(docker ps --all --quiet --filter "$mine")"
-            networks="$(docker network ls --quiet --filter "$mine")"
+            sleep 2 # Docker may still be finishing the drill's last request
+            containers="$(docker ps --all --quiet --filter "$mine")" || continue
+            networks="$(docker network ls --quiet --filter "$mine")" || continue
             [[ -n "$containers$networks" ]] || exit 0
             xargs -r docker rm --force --volumes <<<"$containers" || true
             xargs -r docker network rm <<<"$networks" || true
-            sleep 2
           done
-          echo "::error::A container or network of this drill is still on the host. It may hold restored data: list it with docker ps --all --filter $mine" >&2
+          echo "::error::A container or network of this drill may still be on the host. It may hold restored data: list it with docker ps --all --filter $mine" >&2
           exit 1
 
       # Counts and timings only; the result never contains row contents.

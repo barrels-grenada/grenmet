@@ -262,11 +262,19 @@ really grew, then:
 At a limit the drill stops, cleans up and says which limit it was. The time limits are
 `DOWNLOAD_SECONDS` and `RESTORE_SECONDS` in `scripts/production/restore-drill.py`.
 
-It also cleans up when it is told to stop (Ctrl+C, or SIGTERM). A drill that is killed
-outright, as in a cancelled job, cannot. In the workflow the step after it, "Remove what a
-killed drill left", removes its containers and network and fails if one stays. Without the
-workflow, the database container ends and removes itself after 35 minutes, and the restored
-data goes with it.
+It also cleans up when it is told to stop: by a cancelled job, Ctrl+C, SIGTERM or a closed
+terminal. A cancelled job gives it only a few seconds. So the step after it in the workflow,
+"Remove what a killed drill left", removes the containers and network that are left, and
+fails if one stays.
+
+A drill that you started by hand and that was killed outright (`kill -9`) cannot clean up:
+
+- The database container ends and removes itself after 35 minutes, and the restored data
+  goes with it.
+- The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
+- With the API check, its container and network stay. Find them with
+  `docker ps --all --filter label=gd.barrels.restore-drill=local` and
+  `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them.
 
 "**… was not removed**" means a container or network is still there after a minute of
 trying, and the line ends with the command that removes it. Run it on the host that ran the

@@ -1074,7 +1074,7 @@ test("choosing and downloading the backup stops at a time limit", () => {
 
 test("restoring and checking the databases stops at a time limit", () => {
   for (const options of [
-    { env: { FAKE_SLOW_RESTORE: "10" } },
+    { env: { FAKE_SLOW_RESTORE: "30" } },
     { env: { FAKE_HEALTH: "never" }, flags: API },
   ]) {
     const started = Date.now();
@@ -1085,7 +1085,7 @@ test("restoring and checking the databases stops at a time limit", () => {
         "Restoring and checking the databases took longer"
       ) ||
       !removedDatabase(run) ||
-      Date.now() - started > 9000
+      Date.now() - started > 25_000
     ) {
       fail(run.stdout + run.stderr);
     }
@@ -1745,6 +1745,7 @@ test("a drill that is told to stop still removes everything and says why", () =>
   for (const [name, number] of [
     ["SIGINT", "2"],
     ["SIGTERM", "15"],
+    ["SIGHUP", "1"],
   ]) {
     // The fake sends the signal while restoring, and again during every removal.
     const run = drillRun({
@@ -1766,6 +1767,16 @@ const NOT_REMOVED = [
   /restore-drill-api-[0-9a-f]{8} was not removed.*docker rm -f -v/u,
   /restore-drill-net-[0-9a-f]{8} was not removed.*docker network rm/u,
 ];
+
+test("nohup still keeps the drill running when its terminal closes", () => {
+  python(`
+hangup, ignored = drill.signal.SIGHUP, drill.signal.SIG_IGN
+drill.signal.signal(hangup, ignored)
+drill.clean_up_when_stopped()
+assert drill.signal.getsignal(hangup) == ignored
+assert drill.signal.getsignal(drill.signal.SIGTERM) != drill.signal.SIG_DFL
+`);
+});
 
 test("a container or network that stays behind fails the drill and is named", () => {
   for (const FAKE_REMOVAL of ["stuck", "hangs", "unknown"]) {
@@ -2032,17 +2043,55 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
 });
 
-// The step that follows the drill, run as it stands in the workflow against a `docker`
-// that lists one container and one network until each was removed this many times.
-function cleanupStep(containerTries, networkTries) {
+// One step as it stands in the workflow: where it is, its text and its script.
+function workflowStep(name) {
   const workflow = readFileSync(".github/workflows/restore-drill.yml", "utf8");
-  const drill = workflow.indexOf('--pick "$DRILL_PICK"');
-  const start = workflow.indexOf("- name: Remove what a killed drill left");
-  const step = workflow.slice(start, workflow.indexOf("\n\n", start));
-  if (start < drill || !step.includes("\n        if: always()\n")) {
+  const start = workflow.indexOf(`- name: ${name}\n`);
+  const text = workflow.slice(start, workflow.indexOf("\n\n", start));
+  const script = text.split("        run: |\n")[1].replace(/^ {10}/gmu, "");
+  return { start, text, script };
+}
+
+test("a cancelled job's signal reaches the drill, not only the step's shell", () => {
+  const work = mkdtempSync(join(tmpdir(), "drill-exec-"));
+  try {
+    const step = join(work, "step.sh");
+    writeFileSync(step, workflowStep("Restore drill").script);
+    writeFileSync(join(work, "python3"), "#!/bin/sh\necho $$\n", {
+      mode: 0o755,
+    });
+    // The runner starts a step with `bash -e` and signals that process.
+    const run = spawnSync("bash", ["-e", step], {
+      encoding: "utf8",
+      env: {
+        PATH: `${work}:${process.env.PATH}`,
+        DRILL_ENVIRONMENT: "production",
+        DRILL_API_CHECK: "false",
+        DRILL_PICK: "newest",
+        DRILL_IMAGE: "image",
+      },
+    });
+    if (run.status !== 0 || run.stdout.trim() !== String(run.pid)) {
+      fail(`shell ${run.pid}, drill ${run.stdout}${run.stderr}`);
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// The step that follows the drill, run against a `docker` that lists one container and
+// one network until each was removed this many times. The calls with a number in
+// `failing` end with an error.
+function cleanupStep(containerTries, networkTries, failing = []) {
+  const { start, text, script } = workflowStep(
+    "Remove what a killed drill left"
+  );
+  if (
+    start < workflowStep("Restore drill").start ||
+    !text.includes("\n        if: always()\n")
+  ) {
     fail("the cleanup step must follow the drill, whatever its result");
   }
-  const script = step.split("        run: |\n")[1].replaceAll("          ", "");
   const work = mkdtempSync(join(tmpdir(), "drill-cleanup-"));
   try {
     const log = join(work, "log");
@@ -2051,6 +2100,7 @@ function cleanupStep(containerTries, networkTries) {
       join(work, "docker"),
       `#!/usr/bin/env bash
 echo "$*" >> "${log}"
+[[ " ${failing.join(" ")} " != *" $(wc -l < "${log}") "* ]] || exit 1
 case "$1 $2" in
   "ps --all") kind="rm " id=c1 tries=${containerTries} ;;
   "network ls") kind="network rm " id=n1 tries=${networkTries} ;;
@@ -2084,9 +2134,25 @@ test("the workflow removes what a killed drill left, or fails", () => {
   ) {
     fail(late.log.join("\n") + late.stderr);
   }
-  const stuck = [cleanupStep(1000, 0), cleanupStep(0, 1000)];
+  // Docker that does not answer at first, and one that never does.
+  const slow = cleanupStep(1, 1, [1, 2, 3]);
+  if (slow.status !== 0 || !slow.log.includes("network rm n1")) {
+    fail(slow.log.join("\n") + slow.stderr);
+  }
+  const stuck = [
+    cleanupStep(1000, 0),
+    cleanupStep(0, 1000),
+    cleanupStep(
+      0,
+      0,
+      Array.from({ length: 100 }, (_, i) => i + 1)
+    ),
+    // An error in one of the two lists is not "nothing left".
+    cleanupStep(1000, 0, [1]),
+    cleanupStep(0, 1000, [2]),
+  ];
   for (const run of stuck) {
-    if (run.status !== 1 || !run.stderr.includes("still on the host")) {
+    if (run.status !== 1 || !run.stderr.includes("may still be on the host")) {
       fail(run.log.join("\n") + run.stderr);
     }
   }

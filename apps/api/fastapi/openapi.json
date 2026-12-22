@@ -2959,7 +2959,7 @@
           "roles"
         ],
         "summary": "Create role",
-        "description": "Create a role (superuser only; the admin console also needs a recent step-up).",
+        "description": "Create a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authCreateRole",
         "security": [
           {
@@ -3113,7 +3113,7 @@
           "roles"
         ],
         "summary": "Update role",
-        "description": "Update a role's name or description (superuser only; the admin console also needs a recent step-up).",
+        "description": "Update a role's name or description (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console).",
         "operationId": "authUpdateRole",
         "security": [
           {
@@ -3210,7 +3210,7 @@
           "roles"
         ],
         "summary": "Delete role",
-        "description": "Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.",
+        "description": "Delete a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). Fails while any user still holds the role.",
         "operationId": "authDeleteRole",
         "security": [
           {
@@ -88818,7 +88818,7 @@
           "staff-setup"
         ],
         "summary": "Edit a role permission bundle",
-        "description": "Edit a role permission bundle.",
+        "description": "Replace the permission keys of a role (a superuser on the admin console or the GMS portal, with a recent step-up on that session; a role that opens the admin console needs the console). 403 `step_up_required` without it.",
         "operationId": "hrUpdateRoleConfiguration",
         "security": [
           {

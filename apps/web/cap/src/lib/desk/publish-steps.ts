@@ -147,6 +147,8 @@ export interface StepSuccess {
   readonly ok: true;
 }
 
+const NO_ANSWER = "The warning service did not answer this step.";
+
 const CHANGED: DeskError = {
   items: [],
   kind: "state",
@@ -252,11 +254,17 @@ export async function takeSteps({
         };
       }
     } catch (caught) {
+      const state = await readState(alert.id);
+      const error = describeDeskError(caught);
       return {
-        error: describeDeskError(caught),
+        // The state was just read back, so the notice does not call it unknown.
+        error:
+          state && error.kind === "unavailable"
+            ? { ...error, title: NO_ANSWER }
+            : error,
         failedAt: index,
         ok: false,
-        state: await readState(alert.id),
+        state,
         steps,
       };
     }

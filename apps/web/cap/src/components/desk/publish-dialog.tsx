@@ -189,7 +189,7 @@ function Actions({
   return (
     <AlertDialogFooter className="sm:items-center">
       {blocked ? (
-        <p className="text-body-sm text-muted-foreground" id={id}>
+        <p className="text-body-sm text-foreground" id={id}>
           {blocked}
         </p>
       ) : null}

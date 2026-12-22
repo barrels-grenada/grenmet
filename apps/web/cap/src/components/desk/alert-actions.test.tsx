@@ -359,9 +359,12 @@ describe("a step that fails", () => {
     api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "PUBLISHED" })));
     show(own(), ALL, AUTHOR);
     await take("Approve and publish", "Approve and publish now");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
       "The warning is published. Do not publish it again."
     );
+    // The state was read back, so nothing may call it unknown.
+    expect(alert).not.toHaveTextContent("may or may not");
   });
 
   it("does not guess the state when it cannot be read", async () => {

@@ -3,6 +3,7 @@ import type { CardPictureKind } from "@barrelsgd/gms/card-pictures";
 import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
 import { cache } from "react";
 import { z } from "zod";
+import { isCmsMediaUrl } from "@/lib/cms-images";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 
@@ -379,7 +380,7 @@ const readingSchema = z.object({
 export type ExploreReading = z.infer<typeof readingSchema>;
 
 const cardPictureSchema = z.object({
-  src: z.string().url(),
+  src: z.string().refine((src) => isCmsMediaUrl(src, env.CMS_API_URL)),
   alt: z.string().trim().min(1),
   credit: z.string().trim().min(1),
 });

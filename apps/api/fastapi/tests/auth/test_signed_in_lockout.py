@@ -30,6 +30,7 @@ from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from tests.factories import make_user
+from tests.totp_codes import wrong_authenticator_code
 
 # These tests are about what a change checks once allowed; the freshness gate has
 # its own tests in test_confirm_before_sensitive_changes.py (#3083).
@@ -80,11 +81,6 @@ async def _with_authenticator(
     return user, secret
 
 
-def _wrong_code(secret: str) -> str:
-    right = pyotp.TOTP(secret).now()
-    return "000000" if right != "000000" else "111111"
-
-
 def _is_locked(response) -> bool:
     return response.status_code == 429 and response.json()["detail"] == LOCKED
 
@@ -96,7 +92,7 @@ async def test_wrong_codes_lock_activation_even_with_the_right_code(
     async_client, db_async: AsyncSession, attempts: int
 ) -> None:
     user, secret = await _with_authenticator(db_async, enabled=False)
-    body = {"code": _wrong_code(secret)}
+    body = {"code": wrong_authenticator_code(secret)}
     for _ in range(attempts):
         response = await async_client.post(
             f"{TWOFA}/activate", headers=_headers(user), json=body
@@ -119,7 +115,7 @@ async def test_a_right_code_before_the_limit_clears_the_count(
         await async_client.post(
             f"{TWOFA}/activate",
             headers=_headers(user),
-            json={"code": _wrong_code(secret)},
+            json={"code": wrong_authenticator_code(secret)},
         )
     right = await async_client.post(
         f"{TWOFA}/activate",
@@ -136,7 +132,7 @@ async def test_a_right_code_before_the_limit_clears_the_count(
         response = await async_client.post(
             f"{TWOFA}/activate",
             headers=_headers(user),
-            json={"code": _wrong_code(secret)},
+            json={"code": wrong_authenticator_code(secret)},
         )
         assert response.status_code == 400
 
@@ -150,7 +146,7 @@ async def test_activation_lock_does_not_block_another_account(
         await async_client.post(
             f"{TWOFA}/activate",
             headers=_headers(alice),
-            json={"code": _wrong_code(alice_secret)},
+            json={"code": wrong_authenticator_code(alice_secret)},
         )
     bob_response = await async_client.post(
         f"{TWOFA}/activate",
@@ -168,7 +164,7 @@ async def test_wrong_authenticator_codes_do_not_lock_password_sign_in(
         await async_client.post(
             f"{TWOFA}/activate",
             headers=_headers(user),
-            json={"code": _wrong_code(secret)},
+            json={"code": wrong_authenticator_code(secret)},
         )
     assert await login_lockout.is_locked(user.email) is False
     sign_in = await async_client.post(
@@ -188,7 +184,7 @@ async def test_wrong_passwords_lock_disable_even_with_the_right_proof(
         response = await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": WRONG, "code": _wrong_code(secret)},
+            json={"password": WRONG, "code": wrong_authenticator_code(secret)},
         )
         assert response.status_code == 400
     right = await async_client.post(
@@ -209,7 +205,7 @@ async def test_wrong_codes_lock_disable_even_with_the_right_proof(
         response = await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": CURRENT, "code": _wrong_code(secret)},
+            json={"password": CURRENT, "code": wrong_authenticator_code(secret)},
         )
         assert response.status_code == 400
     right = await async_client.post(
@@ -237,7 +233,7 @@ async def test_wrong_disable_codes_spend_the_code_budget_not_the_password_counte
         await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": CURRENT, "code": _wrong_code(secret)},
+            json={"password": CURRENT, "code": wrong_authenticator_code(secret)},
         )
     assert await login_lockout.is_locked(user.email) is False
     sign_in = await async_client.post(
@@ -262,7 +258,7 @@ async def test_wrong_passwords_on_disable_lock_the_session_not_the_owner(
         await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": WRONG, "code": _wrong_code(secret)},
+            json={"password": WRONG, "code": wrong_authenticator_code(secret)},
         )
     again = await async_client.post(
         f"{TWOFA}/disable",
@@ -292,7 +288,7 @@ async def test_a_right_proof_before_the_limit_clears_the_count_on_disable(
         await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": CURRENT, "code": _wrong_code(secret)},
+            json={"password": CURRENT, "code": wrong_authenticator_code(secret)},
         )
     right = await async_client.post(
         f"{TWOFA}/disable",
@@ -310,7 +306,7 @@ async def test_a_right_proof_before_the_limit_clears_the_count_on_disable(
         response = await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(user),
-            json={"password": CURRENT, "code": _wrong_code(secret)},
+            json={"password": CURRENT, "code": wrong_authenticator_code(secret)},
         )
         assert response.status_code == 400
 
@@ -324,7 +320,7 @@ async def test_disable_lock_does_not_block_another_account(
         await async_client.post(
             f"{TWOFA}/disable",
             headers=_headers(alice),
-            json={"password": CURRENT, "code": _wrong_code(alice_secret)},
+            json={"password": CURRENT, "code": wrong_authenticator_code(alice_secret)},
         )
     bob_response = await async_client.post(
         f"{TWOFA}/disable",

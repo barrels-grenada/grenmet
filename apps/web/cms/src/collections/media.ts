@@ -1,6 +1,12 @@
 import type { CollectionConfig } from "payload";
 import { editorsOnly, staffOnly } from "../access";
 import { mediaDirectory } from "../env";
+import {
+  editMedia,
+  readMedia,
+  stampUploader,
+  uploadedByField,
+} from "../lib/media-access";
 
 /**
  * Media files are public and rarely change, so browsers and any cache in front
@@ -24,10 +30,11 @@ export const Media: CollectionConfig = {
   },
   access: {
     create: staffOnly,
-    read: () => true,
-    update: staffOnly,
+    read: readMedia,
+    update: editMedia,
     delete: editorsOnly,
   },
+  hooks: { beforeChange: [stampUploader] },
   upload: {
     staticDir: mediaDirectory,
     modifyResponseHeaders: mediaResponseHeaders,
@@ -56,5 +63,6 @@ export const Media: CollectionConfig = {
           'Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".',
       },
     },
+    uploadedByField,
   ],
 };

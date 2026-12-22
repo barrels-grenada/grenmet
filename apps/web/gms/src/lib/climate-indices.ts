@@ -1,5 +1,8 @@
 import "server-only";
-import type { ClimateIndicesYear } from "@barrelsgd/api-client";
+import type {
+  ClimateIndicesRecordYear,
+  ClimateIndicesYear,
+} from "@barrelsgd/api-client";
 import { climateIndicesResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
@@ -8,8 +11,12 @@ import { reportError } from "@/lib/report-error";
 const REVALIDATE_SECONDS = 900;
 
 export type ClimateIndicesResult =
-  | { status: "ok"; data: ClimateIndicesYear }
-  | { status: "no-data" }
+  | {
+      status: "ok";
+      data: ClimateIndicesYear;
+      years: ClimateIndicesRecordYear[] | null;
+    }
+  | { status: "no-data"; years: ClimateIndicesRecordYear[] | null }
   | { status: "unavailable" };
 
 /**
@@ -38,9 +45,12 @@ export const fetchClimateIndices = cache(async function fetchClimateIndices(
       return { status: "unavailable" };
     }
     const climate = parsed.data.climate;
+    const years = (parsed.data.years ?? null) as
+      | ClimateIndicesRecordYear[]
+      | null;
     return climate
-      ? { status: "ok", data: climate as ClimateIndicesYear }
-      : { status: "no-data" };
+      ? { status: "ok", data: climate as ClimateIndicesYear, years }
+      : { status: "no-data", years };
   } catch (error) {
     reportError(error, "gms-climate-indices");
     return { status: "unavailable" };

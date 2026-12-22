@@ -254,6 +254,13 @@ PUBLIC_HAZARD_GROUPS = (
 )
 
 
+# The warnings feed shows labelled Test and Exercise messages by contract;
+# Draft and System messages never appear on any public feed.
+WARNINGS_FEED_STATUSES = frozenset(
+    {CapStatus.ACTUAL, CapStatus.TEST, CapStatus.EXERCISE}
+)
+
+
 def select_public_warnings(
     alerts: list[CapAlertPublic], now: datetime
 ) -> PublicWarnings:
@@ -272,6 +279,7 @@ def select_public_warnings(
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
+            or alert.status not in WARNINGS_FEED_STATUSES
             or alert.lifecycle_state != CapLifecycleState.PUBLISHED
             or alert.msg_type not in {CapMessageType.ALERT, CapMessageType.UPDATE}
             or _as_naive(alert.sent) > instant
@@ -353,6 +361,7 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
         .where(
             CapAlert.lifecycle_state == CapLifecycleState.PUBLISHED,
             CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status.in_(WARNINGS_FEED_STATUSES),
             CapAlert.msg_type.in_({CapMessageType.ALERT, CapMessageType.UPDATE}),
             CapAlert.sent <= now,
             in_effect,

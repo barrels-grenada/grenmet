@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   DISSEMINATION_RECORDER_ID,
+  DISSEMINATION_RECORDER_NAME,
   disseminationEntry,
 } from "@/test/desk-dissemination.fixture";
 
@@ -55,8 +56,27 @@ describe("DisseminationLog", () => {
     expect(section).toHaveTextContent("Duty officer, airport tower");
     expect(section).toHaveTextContent("Airport duty desk confirmed receipt");
     expect(section).toHaveTextContent("21 Dec 2026, 14:30 AST");
-    expect(section).toHaveTextContent("Staff member");
+    expect(section).toHaveTextContent(
+      `Recorded by: ${DISSEMINATION_RECORDER_NAME}`
+    );
+    expect(section).not.toHaveTextContent("Staff member");
     expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
+  });
+
+  it("says 'Staff member' when the API knows no name for the recorder", () => {
+    for (const recorded_by_name of [null, undefined]) {
+      const view = render(
+        <DisseminationLog
+          alertId={ALERT_ID}
+          canRecord={false}
+          entries={[disseminationEntry({ recorded_by_name })]}
+        />
+      );
+      const section = screen.getByRole("region", WHO);
+      expect(section).toHaveTextContent("Recorded by: Staff member");
+      expect(section).not.toHaveTextContent(DISSEMINATION_RECORDER_ID);
+      view.unmount();
+    }
   });
 
   it("shows the record form only when canRecord is true, and the entries either way", () => {

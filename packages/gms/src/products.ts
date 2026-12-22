@@ -1064,6 +1064,9 @@ export const ISSUE_TIMES: Partial<Record<ProductKind, readonly string[]>> = {
   marine: ["05:00"],
   "marine-forecast": ["05:00"],
 };
+/** The land forecasts' times, earliest first: "07:00", "12:00", "18:00". */
+export const FORECAST_ISSUE_TIMES: readonly string[] =
+  LAND_FORECAST_KINDS.flatMap((kind) => ISSUE_TIMES[kind] ?? []).sort();
 export function grenadaDate(now = Date.now()) {
   return new Date(now - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }

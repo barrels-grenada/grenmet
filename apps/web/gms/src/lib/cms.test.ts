@@ -156,7 +156,7 @@ describe("home feed", () => {
   });
   it("keeps the good card pictures and drops an incomplete one", async () => {
     const picture = {
-      src: "https://cms.example.test/api/media/file/a.png",
+      src: "https://cms.barrels.gd/api/media/file/a.png",
       alt: "An invented cloud",
       credit: "Photo: GMS",
     };
@@ -176,7 +176,12 @@ describe("home feed", () => {
           })
         )
       );
-    respond({ briefing: picture, marine: { ...picture, credit: " " } });
+    respond({
+      briefing: picture,
+      marine: { ...picture, credit: " " },
+      outlook: { ...picture, src: "https://example.com/api/media/file/a.png" },
+      climate: { ...picture, src: "http://cms.example.test/other/a.png" },
+    });
     expect((await fetchHomeContent()).cardPictures).toEqual({
       briefing: picture,
     });

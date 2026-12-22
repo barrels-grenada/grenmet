@@ -47,8 +47,8 @@ export function DisseminationLog({
       {entries !== null && entries.length > 0 ? (
         <ol className="space-y-3">
           {entries.map((entry) => (
-            // The API gives only the recorder's user id, so the label is neutral.
-            // A log line is always written by a signed-in person: never "System".
+            // The label is neutral when the API knows no name. A log line is
+            // always written by a signed-in person: never "System".
             <li
               className="border-border min-w-0 space-y-1 border-t pt-3 first:border-t-0 first:pt-0"
               key={entry.id}
@@ -57,9 +57,9 @@ export function DisseminationLog({
                 {DISSEMINATION_CHANNEL_LABELS[entry.channel]}
                 {entry.recipient ? ` · ${entry.recipient}` : ""}
               </p>
-              <p className="text-body-sm">
+              <p className="text-body-sm [overflow-wrap:anywhere]">
                 {grenadaTime(entry.disseminated_at)} · Recorded by:{" "}
-                {STAFF_ACTOR_LABEL}
+                {entry.recorded_by_name ?? STAFF_ACTOR_LABEL}
               </p>
               {entry.note ? (
                 <p className="text-body-sm [overflow-wrap:anywhere] whitespace-pre-wrap">

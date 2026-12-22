@@ -161,6 +161,11 @@ a deploy:
 
 Rules:
 
+- **Enter the values on the environment**, `staging` or `production`, never on the repository or
+  the organisation, where the other environment and other workflows would get them too.
+- **When both environments have them**, move their names from `pending` to `shared` in
+  [`environment-settings.json`](../../scripts/ci/environment-settings.json), so the drift check
+  reports one that disappears.
 - **Every time recovery is switched on again, raise `PITR_WALG_GENERATION` and take a base
   backup.** What was written in between is stored nowhere. A restore from an older base backup
   would stop at that gap, and the health check reports it as "WAL is missing".

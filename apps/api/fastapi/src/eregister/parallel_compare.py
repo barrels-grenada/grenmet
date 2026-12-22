@@ -66,6 +66,8 @@ DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 BLANK_OLD = "old record has no value"
 BLANK_NEW = "eRegister has no value"
+#: Stands for a sheet cell that holds no usable value, so it never reads as blank.
+UNREADABLE = "(cannot be read)"
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,7 @@ REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
 @dataclass(frozen=True)
 class Comparison:
     differences: list[Difference]
-    #: Hours at least one record holds.
+    #: Hours both records hold.
     hours_compared: int
     hours_matching: int
     #: Every hour of the period, recorded or not.
@@ -148,7 +150,8 @@ def old_hours(
     A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
     appended to ``duplicates``.
 
-    A row of zeros (hour not observed) is neither: it is absent from the hours.
+    A row of zeros (hour not observed) is neither: it is absent from the hours. A cell
+    that cannot be read is kept as ``UNREADABLE``, so it is always a difference.
     """
     zone = timezone(timedelta(hours=-utc_offset_hours))
     hours: dict[datetime, dict[str, str]] = {}
@@ -165,7 +168,7 @@ def old_hours(
         elif report.workbook is not None and report.observed_at is not None:
             hours[report.observed_at] = {
                 k: _clean(v) for k, v in report.workbook.model_dump().items()
-            }
+            } | {issue.field: UNREADABLE for issue in report.issues}
         elif report.status in ("unreadable", "blocked"):
             unreadable.append(f"sheet row {number}")
     return hours, unreadable
@@ -280,12 +283,12 @@ def compare(
         if hour not in old and hour not in new:
             differences.append(Difference(hour, "-", "", "", NEITHER))
             continue
-        compared += 1
         if hour not in new:
             differences.append(Difference(hour, "-", "recorded", "", ONLY_OLD))
         elif hour not in old:
             differences.append(Difference(hour, "-", "", "accepted", ONLY_NEW))
         else:
+            compared += 1
             for element in ELEMENTS:
                 found = _element_difference(
                     hour,

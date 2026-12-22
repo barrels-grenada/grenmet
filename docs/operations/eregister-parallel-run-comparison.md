@@ -27,19 +27,25 @@ uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
-Always give `--start` (inclusive) and `--end` (exclusive). They are UTC, on the hour, and
-limit both records, so the whole month's sheet can be checked against one day's export.
-Every hour between them must be in the records: an hour that is in neither is listed too.
-Run a day only after it has ended, or the hours still to come are listed as well. The sheet's hours are local
-standard time (UTC-4); `--utc-offset-hours` changes that.
+`--start` (inclusive) and `--end` (exclusive) are required: UTC, on the hour, at most 366
+days apart. They limit both records, so the whole month's sheet can be checked against one
+day's export. Every hour between them must be in the records: an hour that is in neither is
+listed too. Run a day only after it has ended, or the hours still to come are listed as well.
+
+The sheet's hours are local standard time (UTC-4); `--utc-offset-hours` changes that. A UTC
+day is therefore the sheet's hours 20 to 23 of the day before and 0 to 19 of the day itself:
+4 January UTC starts at 20:00 on 3 January in Grenada.
 
 ## Reading the result
 
-The first line counts the hours compared out of the hours in the period (24 for a day),
-identical hours and differences. The exit status is 0 only when every hour of the period is
-in both records and matches, 1 when any hour differs or is missing or an old row cannot be
-read, and 2 when a file or the period cannot be used, a sheet row is short, the export holds
-another station (export `station_id=78958` only) or nothing was compared. Reasons:
+The first line counts the hours that are in both records out of the hours in the period (24
+for a day), identical hours and differences. The exit status is 0 only when every hour of the
+period is in both records and matches, 1 when any hour differs or is missing or an old row
+cannot be read, and 2 when a file or the period cannot be used, a sheet row is short or the
+export holds another station (export `station_id=78958` only).
+
+An old cell that cannot be read shows as `(cannot be read)` and is always listed, also a cloud
+layer without a height. An element that is empty in both records is not listed. Reasons:
 
 | Reason | Meaning |
 | --- | --- |

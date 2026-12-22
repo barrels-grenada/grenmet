@@ -94,8 +94,8 @@ def test_window_limits_both_sides_and_unobserved_rows_are_skipped() -> None:
     old, _ = parallel_compare.old_hours(sheet(row(), zeros))
     assert list(old) == [HOUR]
     later = datetime(2027, 1, 5, tzinfo=UTC)
-    assert parallel_compare.compare(old, {}, start=later).hours_compared == 0
-    assert parallel_compare.compare(old, {}, end=HOUR).hours_compared == 0
+    assert parallel_compare.compare(old, {}, start=later).differences == []
+    assert parallel_compare.compare(old, {}, end=HOUR).differences == []
 
 
 DAY_START = datetime(2027, 1, 4, tzinfo=UTC)
@@ -165,38 +165,54 @@ def _files(tmp_path: Path, old: str, rows: list[dict]) -> list[str]:
     return ["--old", str(old_file), "--export", str(export)]
 
 
+def _period(start: str, end: str) -> list[str]:
+    return ["--start", start, "--end", end]
+
+
+#: The one hour of ``row()``.
+ONE_HOUR = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
+
+
 def test_script_fails_a_period_with_an_hour_in_neither_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     args = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
-    period = ["--start", "2027-01-04T16:00:00Z", "--end", "2027-01-04T18:00:00Z"]
+    period = _period("2027-01-04T16:00:00Z", "2027-01-04T18:00:00Z")
     assert compare_parallel_run.main([*args, *period]) == 1
     printed = capsys.readouterr().out
-    assert "Hours compared: 1 of 2; identical: 1; differences: 1" in printed
+    assert "Hours in both records: 1 of 2; identical: 1; differences: 1" in printed
     assert "2027-01-04T17:00Z -: old='' eregister=''" in printed
     assert parallel_compare.NEITHER in printed
-    assert "Give --start and --end" not in printed
-    period[-1] = "2027-01-04T17:00:00Z"
-    assert compare_parallel_run.main([*args, *period]) == 0
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 0
 
 
-def test_script_never_passes_when_nothing_was_compared(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("observed", "reason"),
+    [(False, parallel_compare.NEITHER), (True, parallel_compare.ONLY_OLD)],
+)
+def test_script_does_not_count_an_hour_that_one_record_lacks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], observed: bool, reason: str
 ) -> None:
-    args = _files(tmp_path, sheet(), [])
-    assert compare_parallel_run.main(args) == 2
+    args = _files(tmp_path, sheet(row()) if observed else sheet(), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 1
     printed = capsys.readouterr().out
-    assert "Nothing was compared" in printed
-    assert "Give --start and --end" in printed
+    assert "Hours in both records: 0 of 1; identical: 0; differences: 1" in printed
+    assert reason in printed
 
 
 @pytest.mark.parametrize(
     "period",
     [
-        ["--start", "2027-01-04T00:30:00Z"],
-        ["--end", "2027-01-05T00:00:01Z"],
-        ["--start", "2027-01-05T00:00:00Z", "--end", "2027-01-04T00:00:00Z"],
-        ["--start", "2027-01-04T00:00:00Z", "--end", "2027-01-04T00:00:00Z"],
+        [],
+        ["--start", "2027-01-04T16:00:00Z"],
+        ["--end", "2027-01-04T17:00:00Z"],
+        _period("2027-01-04T16:30:00Z", "2027-01-04T18:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:01Z"),
+        # On the hour where it was written, half past in UTC.
+        _period("2027-01-04T21:00:00+05:30", "2027-01-04T17:00:00Z"),
+        _period("2027-01-05T00:00:00Z", "2027-01-04T00:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2027-01-04T16:00:00Z"),
+        _period("2027-01-04T16:00:00Z", "2028-01-05T17:00:00Z"),
     ],
 )
 def test_script_refuses_a_period_that_cannot_be_checked(
@@ -206,6 +222,23 @@ def test_script_refuses_a_period_that_cannot_be_checked(
     with pytest.raises(SystemExit) as refused:
         compare_parallel_run.main([*args, *period])
     assert refused.value.code == 2
+
+
+@pytest.mark.parametrize("recorded", ["", "67"])
+def test_an_old_cell_that_cannot_be_read_is_never_a_match(recorded: str) -> None:
+    """Also when eRegister has no value: the two would both look blank."""
+    old, unreadable = parallel_compare.old_hours(sheet(row(c8="x")))
+    assert unreadable == []
+    fields = matching_fields() | {"visibility": recorded}
+    result = parallel_compare.compare(
+        old, parallel_compare.new_hours([export_row(fields)])
+    )
+    (diff,) = result.differences
+    assert (diff.element, diff.old, diff.eregister) == (
+        "visibility",
+        parallel_compare.UNREADABLE,
+        recorded,
+    )
 
 
 def test_unreadable_old_row_is_reported() -> None:
@@ -223,6 +256,7 @@ def test_script_exit_status_and_report(
     report = tmp_path / "report.csv"
     export.write_text(json.dumps([export_row(matching_fields())]), encoding="utf-8")
     args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args += ONE_HOUR
     assert compare_parallel_run.main(args) == 0
     export.write_text(
         json.dumps([export_row(matching_fields() | {"msl_pressure": "0150"})]),
@@ -256,11 +290,8 @@ def test_an_export_of_another_station_is_refused() -> None:
 
 
 def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
-    old = tmp_path / "old.csv"
-    old.write_text(sheet(row()[:10]), encoding="utf-8")
-    export = tmp_path / "export.json"
-    export.write_text("[]", encoding="utf-8")
-    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2
+    args = _files(tmp_path, sheet(row()[:10]), [])
+    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
 
 
 def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None:
@@ -278,6 +309,7 @@ def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None
     export.write_text(json.dumps([export_row(fields)]), encoding="utf-8")
     report = tmp_path / "r.csv"
     args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    args += ONE_HOUR
     assert compare_parallel_run.main(args) == 1
     assert "'=cmd" in report.read_text(encoding="utf-8")
 
@@ -287,4 +319,5 @@ def test_export_item_that_is_not_an_object_exits_with_2(tmp_path: Path) -> None:
     old.write_text(sheet(row()), encoding="utf-8")
     export = tmp_path / "export.json"
     export.write_text("[1]", encoding="utf-8")
-    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2
+    args = ["--old", str(old), "--export", str(export), *ONE_HOUR]
+    assert compare_parallel_run.main(args) == 2

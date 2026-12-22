@@ -9,8 +9,9 @@ broke. Count:
 
 - reverts and hotfixes;
 - fixes to work merged in the same release or the one before;
-- a pull request that also had to repair failures found while it was open. Its
-  cause below says so.
+- a pull request that, while it was open, also had to repair a failure which
+  would have broken `dev`, a deployment or a restore if it had been merged as
+  first written. Fixes after an ordinary review or a style check do not count.
 
 Count each pull request once, under the first release tag that contains its
 merge, even if it adds a feature, fixes several problems or takes several

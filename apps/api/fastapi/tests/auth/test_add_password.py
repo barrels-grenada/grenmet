@@ -196,9 +196,10 @@ async def test_stale_session_is_refused_until_a_code_is_entered(
     mailed_to, code = sent[0]
     assert mailed_to == user.email
 
+    other = "000000" if code != "000000" else "111111"
     wrong = await async_client.post(
         SET,
-        json={"new_password": NEW_PASSWORD, "email_code": "000000"},
+        json={"new_password": NEW_PASSWORD, "email_code": other},
         headers=headers,
     )
     assert wrong.status_code == 400

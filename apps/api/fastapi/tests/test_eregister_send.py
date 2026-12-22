@@ -48,7 +48,12 @@ from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
 from tests.eregister_split_keys import keys_after_split
-from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.factories import (
+    assign_role,
+    drop_name,
+    make_role_with_permission,
+    make_user,
+)
 from tests.iwxxm_support import require_schemas
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -1216,6 +1221,18 @@ async def test_queue_filters_by_state_and_pages(
     assert row["coded"].startswith("AAXX 30124 78958")
     assert row["actor_name"]
     assert isinstance(row["issues"], list)
+
+
+async def test_a_recorder_without_a_name_never_shows_an_email(
+    db_async: AsyncSession,
+) -> None:
+    named, unnamed = await make_user(db_async), await make_user(db_async)
+    await drop_name(db_async, unnamed)
+    ids = {str(named.id), str(unnamed.id), "not-an-id"}
+    assert await entries.actor_names(db_async, ids) == {
+        str(named.id): "Test User",
+        str(unnamed.id): None,
+    }
 
 
 @pytest.mark.usefixtures("incoming")
@@ -2696,6 +2713,7 @@ async def test_override_keeps_the_cleaned_reason_and_the_reviewer(
     assert response.status_code == 200, response.text
     override = response.json()["bufr"]["override"]
     assert override["by"] == str(reviewer.id)
+    assert override["by_name"] == "Test User"
     assert override["reason"] == OVERRIDE_REASON
     assert override["at"]
     stored = await stored_bufr(observation)

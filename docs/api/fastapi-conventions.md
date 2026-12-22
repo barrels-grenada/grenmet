@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-21
 
 > Scope: FastAPI backend in `apps/api/fastapi`. Moved out of
 > `apps/api/fastapi/AGENTS.md` (#3145) to keep the Codex instruction budget
@@ -208,6 +208,22 @@ migrations named `NNNN_<slug>.py` with namespaced revision IDs
 constraints. Their `env.py` refuses to run against the wrong database. Follow
 that style there; use the date-slug autogenerate flow only for the main
 database.
+
+## Showing a person's name
+
+A name beside something a person wrote (a byline, log entry, note, report or calendar
+entry) comes from `src/auth/shown_names.py`, never from `user.full_name` or a join of
+the name columns: an account that never gave a name holds placeholder text there, which
+nobody chose to show.
+
+- `name_of(user)` for one loaded account, `names_of(session, ids)` for a list. Both give
+  None when there is no name to show, and "Former staff member" for a deleted account.
+- `stored_name(text)` for a name an older row saved as text.
+- The caller decides what None becomes: null in most responses, "GMS forecaster" on a
+  weather product. Never fall back to the email address or username.
+
+Account lists, HR records and requests, signed forms and the audit log have to
+say which account it is, so they do not use this rule.
 
 ## Anti-Patterns
 

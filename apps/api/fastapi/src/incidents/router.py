@@ -18,6 +18,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
 
+from src.auth import shown_names
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
@@ -568,7 +569,7 @@ async def create_timeline_entry(
         occurred_at=payload.occurred_at,
     )
     await session.commit()
-    return _timeline(entry, org.user.full_name or None)
+    return _timeline(entry, shown_names.name_of(org.user))
 
 
 @router.post(
@@ -604,7 +605,7 @@ async def create_note(
     return IncidentNotePublic(
         id=note.id,
         author_id=note.author_id,
-        author_name=org.user.full_name or None,
+        author_name=shown_names.name_of(org.user),
         text=note.text,
         private=note.private,
         created_at=note.created_at,

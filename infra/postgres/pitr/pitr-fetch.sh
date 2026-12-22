@@ -7,12 +7,14 @@
 # It checks the backup's folder before the download and once more after it:
 #   - the folder holds the files that the backup recorded, all of them and no other;
 #   - the data files have the total size that the backup recorded;
-#   - nothing is newer than the backup's finish marker, or that marker than the server's list.
+#   - nothing is newer than the backup's finish marker, or that marker than the server's list;
+#   - the backup recorded no damaged page, which a restore would bring back.
 # The data directory gets its name only after the second check, so a restore that stopped
 # leaves nothing that PostgreSQL would start from.
 #
 # With --check in place of the data directory it only checks. pitr-base-backup.sh does that
-# before it calls a base backup good, so one that a restore would refuse shows the same day.
+# before it calls a base backup good, so one that a restore would refuse shows the same day,
+# and again before it removes the ones older than the last one that a restore needs.
 set -eu
 umask 077
 stop() {
@@ -29,10 +31,12 @@ work=$(mktemp -d)
 ended() {
   status=$?
   rm -rf "$work"
-  # The check ends with 3 when the folder differs, and with anything else when it could not tell.
+  # The check ends with 3 when the folder differs, with 4 when the backup was made with
+  # damaged pages, and with anything else when it could not tell.
   case "$dir/$status" in
     */0 | --check/*) ;;
     */3) echo "STOPPED: the folder of $name is not as the backup left it. Start nothing from this volume, delete it, and see \"When the folder check stops\" in docs/operations/pitr.md" ;;
+    */4) echo "STOPPED: $name was made with damaged pages. Start nothing from this volume, delete it, and see \"When the folder check stops\" in docs/operations/pitr.md" ;;
     *) echo "STOPPED by the error above. Start nothing from this volume, delete it, correct the error and run this again" ;;
   esac >&2
 }
@@ -106,7 +110,8 @@ check() {
     differs("it builds on another one, which this script does not check") if grep { /^Delta/i } keys %$marker;
     my $expected = $marker->{CompressedSize} // "";
     $expected =~ /\A\d+\z/a or differs("the backup recorded no size");
-    my $parts = json("record.json")->{TarFileSets};
+    my $record = json("record.json");
+    my $parts = $record->{TarFileSets};
     my @parts = ref $parts eq "HASH" ? keys %$parts : ();
     # WAL-G records every data file but pg_control, which ends like the label file.
     my ($label) = grep { /^backup_label\.tar/ } @parts or differs("the backup recorded no data files");
@@ -126,7 +131,13 @@ check() {
     $counted -= $size{"tar_partitions/$_"} // 0 for $label, $control;
     push @wrong, "the data files hold $total bytes, the backup recorded $expected" if $expected < $counted || $expected > $total;
 
+    my $files = $record->{Files};
+    ref $files eq "HASH" or push @wrong, "the backup recorded no list of files";
     differs(@wrong) if @wrong;
+    if (my $damaged = grep { ref $_ eq "HASH" && $_->{CorruptBlocks} } values %$files) {
+      print STDERR "$name: $damaged of its files held damaged pages when it was made\n";
+      exit 4;
+    }
     print "$name: ", scalar(@data), " data files, $total bytes, finished $finished UTC: ",
       $latest ne "" ? "as the backup left them\n" : "they match the backup\x27s own record. NOT compared with the server\x27s list\n";
   ' "$work" "$name" "$latest"

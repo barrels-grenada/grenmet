@@ -92,6 +92,7 @@ only_ours() {
 # WAL-G removes in the order of the names, which follow the log, so no clock changes it
 # (--use-sentinel-time would: that is this server's clock). It gets the lowest name of all
 # that must stay, so nothing newer than the one that is kept can go, whatever its name.
+# Prints that name, then the name of the one that is kept.
 oldest_needed() { # oldest_needed <time now> [<name of the new one, which is not an old one>]
   window=$(date -u -d "$1 $keep_days days ago" +%Y-%m-%dT%H:%M:%SZ)
   {
@@ -101,9 +102,9 @@ oldest_needed() { # oldest_needed <time now> [<name of the new one, which is not
     $1 == "own" && $4 == "good" {good[$3] = 1}
     $1 == "bucket" {at[$3] = $2}
     END {
-      for (name in at) if ((name in good) && name != new && at[name] <= window && at[name] > from) from = at[name]
+      for (name in at) if ((name in good) && name != new && at[name] <= window && at[name] > from) {from = at[name]; kept = name}
       if (from) for (name in at) if (at[name] >= from && (!keep || name < keep)) keep = name
-      print keep
+      if (keep) print keep, kept
     }'
 }
 
@@ -114,10 +115,11 @@ if [ "$confirm" = no ]; then
   only_ours
   # There is no new one to take the bucket's time from, and nothing is removed here.
   keep=$(oldest_needed "$(now)")
+  keep=${keep% *}
   if [ -n "$keep" ]; then
     echo "By this server's clock it would keep $keep and everything newer, and remove:"
     step=retention
-    timeout -k 10 180 wal-g delete before "$keep"
+    timeout -k 10 60 wal-g delete before "$keep"
   else
     echo "By this server's clock it would remove nothing: no good base backup of this server is older than $keep_days days."
   fi
@@ -165,10 +167,16 @@ echo "$(now) $new good" >>"$PITR_BASE_BACKUPS"
 step=unknown
 only_ours
 
-step=retention
+step=oldest
 keep=$(oldest_needed "$stored" "$new")
 if [ -n "$keep" ]; then
-  timeout -k 10 180 wal-g delete before "$keep" --confirm
+  # Once the older ones are gone, a restore to the window's first days has only this one.
+  # It was good when it was made, and the bucket lock on it has ended since: ask again.
+  kept=${keep#* }
+  listed=$(awk -v name="$kept" '$2 == name && $3 == "good" {time = $1} END {print time}' "$PITR_BASE_BACKUPS")
+  sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "$listed"
+  step=retention
+  timeout -k 10 180 wal-g delete before "${keep% *}" --confirm
 fi
 record done "$new"
 echo "Base backup $new finished"

@@ -78,6 +78,10 @@ case "$*" in
     if grep -q "^backup-fetch " "$STUB_LOG"; then printf '%s' "\${STUB_FOLDER_AFTER:-$STUB_FOLDER}"; exit 0; fi
     printf '%s' "$STUB_FOLDER"; exit 0 ;;
   "st cat basebackups_005/\${STUB_NEW}_backup_stop_sentinel.json") printf '%s' "$STUB_MARKER"; exit 0 ;;
+  # An older one, whose folder is asked about before anything is removed.
+  "st ls -r basebackups_005/base_"*) [ "\${TZ:-}" = UTC ] || exit 66; printf '%s' "\${STUB_OLD_FOLDER:-}"; exit 0 ;;
+  "st cat basebackups_005/base_"*"/files_metadata.json") printf '%s' "$STUB_FILES"; exit 0 ;;
+  "st cat basebackups_005/base_"*"_backup_stop_sentinel.json") printf '%s' "$STUB_MARKER"; exit 0 ;;
   "backup-fetch "*" $STUB_NEW") echo 18 >"$2/PG_VERSION"; exit "\${STUB_FETCH_EXIT:-0}" ;;
 esac
 exit 64
@@ -417,6 +421,10 @@ const hoursAgo = (hours) =>
 /** The name of the base backup that was made `hours` ago: names go up with the log. */
 const baseName = (hours) => `base_${String(999_999 - hours).padStart(24, "0")}`;
 
+/** The same time as `date` on the server writes it. */
+const MILLISECONDS = /\.\d+/u;
+const onList = (time) => time.replace(MILLISECONDS, "");
+
 /** `wal-g backup-list --json`: one line, oldest backup first. */
 const backups = (...ages) =>
   JSON.stringify(
@@ -437,7 +445,7 @@ const ownResult = (listing) => {
 const ownList = (listing, states = ["made", "good"]) =>
   (listing ? JSON.parse(listing) : [])
     .flatMap(({ backup_name: name, time }) =>
-      states.map((state) => `${time} ${name} ${state}\n`)
+      states.map((state) => `${onList(time)} ${name} ${state}\n`)
     )
     .join("");
 
@@ -632,7 +640,7 @@ const listed = (files) =>
     "type size    last modified                 name",
     ...files.map(
       ([name, [size, time]]) =>
-        `obj  ${String(size).padEnd(7)} 2026-12-21 ${time} +0000 UTC ${name}  `
+        `obj  ${String(size).padEnd(7)} ${time.includes(" ") ? "" : "2026-12-21 "}${time} +0000 UTC ${name}  `
     ),
     "",
   ].join("\n");
@@ -655,6 +663,23 @@ const AS_LEFT = {
   STUB_MARKER: `{"ChkpNum":null,"CompressedSize":${DATA_BYTES}}`,
   STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst"),
 };
+
+/** The finish markers of the listed ones, when the bucket stored them, and of a new one. */
+const markersOf = (listing, name) =>
+  listed([
+    ...JSON.parse(listing).map(({ backup_name: old, time }) => [
+      markerName(old),
+      [503, time.slice(0, -1).replace("T", " ")],
+    ]),
+    [markerName(name), FINISHED],
+  ]);
+/** The folder of an old one, stored before its finish marker. */
+const oldFolder = (changes = {}) =>
+  listed(
+    Object.entries({ ...FOLDER, ...changes })
+      .filter(([, file]) => file)
+      .map(([name, [size]]) => [name, [size, "2026-01-01 00:00:00"]])
+  );
 
 const PUSH_LIMIT = "timeout -k 30 1080 wal-g backup-push";
 
@@ -685,6 +710,8 @@ function baseBackup(
       STUB_BACKUPS: listing,
       STUB_BACKUPS_AFTER: withNew(listing),
       ...AS_LEFT,
+      STUB_MARKERS: markersOf(listing, overrides.STUB_NEW ?? NEW),
+      STUB_OLD_FOLDER: oldFolder(),
       ...overrides,
     }
   );
@@ -788,7 +815,7 @@ test("base backup: only the bucket's clock says how old one is", (t) => {
       .split("\n")
       .map((line) =>
         line.includes(baseName(age))
-          ? line.replace(FIRST_WORD, hoursAgo(hours))
+          ? line.replace(FIRST_WORD, onList(hoursAgo(hours)))
           : line
       )
       .join("\n");
@@ -830,7 +857,6 @@ test("base backup: never removes the newest good one, whatever the names are", (
       listing: JSON.stringify(all.slice(0, 4)),
       STUB_BACKUPS_AFTER: JSON.stringify(all),
       STUB_NEW: names[4],
-      STUB_MARKERS: listed([[markerName(names[4]), FINISHED]]),
     });
     assert.equal(run.status, 0, run.said);
     assert.equal(run.deletes.length, 1, order);
@@ -840,6 +866,38 @@ test("base backup: never removes the newest good one, whatever the names are", (
     for (const name of names.slice(2)) {
       assert.ok(kept.includes(name), `${order}: ${run.deletes[0]}`);
     }
+  }
+});
+
+test("base backup: removes nothing when a restore would refuse the one that it keeps", (t) => {
+  const listing = backups(50 * DAY, 43 * DAY, 36 * DAY, 7 * DAY);
+  const kept = baseName(36 * DAY);
+  const madeBefore = ownList(listing)
+    .split("\n")
+    .map((line) =>
+      line.includes(kept)
+        ? line.replace(FIRST_WORD, onList(hoursAgo(60 * DAY)))
+        : line
+    )
+    .join("\n");
+  for (const [overrides, said] of [
+    // Deleted once the bucket's lock on it had ended.
+    [
+      { STUB_OLD_FOLDER: oldFolder({ [`${PARTS}part_001.tar.zst`]: null }) },
+      "a recorded file is missing",
+    ],
+    // A copy of one from an older generation: the log since then is not in this one.
+    [{ list: madeBefore }, "later than the server's list says"],
+  ]) {
+    const run = baseBackup(t, { listing, ...overrides });
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes("FAILED, step: oldest"), run.said);
+    assert.ok(run.said.includes(said), run.said);
+    assert.ok(run.said.includes(`${kept}: `), run.said);
+    assert.ok(run.result.endsWith(" oldest\n"), run.result);
+    assert.deepEqual(run.deletes, []);
+    // The new one is good all the same.
+    assert.match(run.added, LIST_GOOD);
   }
 });
 
@@ -1018,6 +1076,7 @@ const ASKED = /(?:wal-g|psql) /gu;
 const FOLDER_LIMIT = /[=] --check \]; then\n\s+limit=(\d+)\n/u;
 const FOLDER_ASK = /^ask\(\) \{ TZ=UTC timeout -k (\d+) "\$limit" wal-g st /mu;
 const FOLDER_ASKED = /^\s+ask /gmu;
+const FOLDER_CHECKS = /pitr-fetch\.sh --check /gu;
 
 test("base backup: ends before a waiting deploy gives up on the lock", () => {
   const script = readFileSync(
@@ -1030,14 +1089,16 @@ test("base backup: ends before a waiting deploy gives up on the lock", () => {
     ([, grace, limit]) => Number(grace) + Number(limit)
   );
   assert.equal(limits.length, [...script.matchAll(ASKED)].length);
-  // The folder check, which the script runs once, has limits of its own.
+  // The folder check has limits of its own. It runs for the new one and for the one kept.
   const check = readFileSync(
     repoFile("infra/postgres/pitr/pitr-fetch.sh"),
     "utf8"
   );
   const each =
     Number(FOLDER_LIMIT.exec(check)[1]) + Number(FOLDER_ASK.exec(check)[1]);
-  limits.push(each * check.match(FOLDER_ASKED).length);
+  limits.push(
+    each * check.match(FOLDER_ASKED).length * script.match(FOLDER_CHECKS).length
+  );
   const core = readFileSync(repoFile("scripts/production/core.sh"), "utf8");
   const [, wait] = CORE_LOCK.exec(core);
   assert.ok(limits.reduce((sum, limit) => sum + limit, 0) < Number(wait));
@@ -1165,6 +1226,9 @@ const part = (name, file) => ({
 });
 const DIFFERS = `STOPPED: the folder of ${NEW} is not as the backup left it.`;
 const UNCLEAR = "STOPPED by the error above.";
+const DAMAGED = `STOPPED: ${NEW} was made with damaged pages`;
+const RECORD_PARTS =
+  '{"TarFileSets":{"part_001.tar.zst":["/x"],"backup_label.tar.zst":["/x"]}}';
 const CHANGED = {
   "a file was added": [
     part("part_002.tar.zst", [0, "13:22:06"]),
@@ -1247,9 +1311,33 @@ const CHANGED = {
     { STUB_FILES: "{}" },
     "recorded no data files",
   ],
+  "the backup recorded no list of files": [
+    { STUB_FILES: RECORD_PARTS },
+    "recorded no list of files",
+  ],
   "the record cannot be read": [
     { STUB_FILES: "<html>" },
     "cannot read record.json",
+  ],
+};
+const WITH_DAMAGE = {
+  STUB_FILES: `{"Files":{"/base/1/1":{},"/base/1/2":{"CorruptBlocks":{"CorruptBlocksCount":1}}},${RECORD_PARTS.slice(1)}`,
+};
+const NOT_FIT = {
+  "the backup holds damaged pages": [
+    WITH_DAMAGE,
+    "1 of its files held damaged",
+  ],
+  // Without the list nothing else says that this one was never good.
+  "the backup holds damaged pages and the list is lost": [
+    { ...WITH_DAMAGE, time: "unknown" },
+    "1 of its files held damaged",
+  ],
+  // Then somebody changed it too, and that is what counts.
+  "a damaged backup's folder was changed": [
+    { ...WITH_DAMAGE, ...part("part_002.tar.zst", [9, "13:22:06"]) },
+    "is not in the backup's record",
+    DIFFERS,
   ],
 };
 const NOT_CHECKED = {
@@ -1267,6 +1355,12 @@ const NOT_CHECKED = {
 
 const STOPS = [
   ...Object.entries(CHANGED).map(([label, stop]) => [label, ...stop, DIFFERS]),
+  ...Object.entries(NOT_FIT).map(([label, [change, said, last = DAMAGED]]) => [
+    label,
+    change,
+    said,
+    last,
+  ]),
   ...Object.entries(NOT_CHECKED).map(([label, stop]) => [
     label,
     ...stop,

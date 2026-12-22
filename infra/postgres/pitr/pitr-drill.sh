@@ -220,6 +220,7 @@ for place in 12000 8204; do
   docker exec -u postgres "$db" sh -c 'printf "damage" | dd of="$PGDATA/$1" bs=1 seek="$2" conv=notrunc 2>/dev/null' sh "$(sql "select pg_relation_filepath('damaged')")" "$place"
   ! base_backup "$db" || die "a base backup with a page damaged at $place passed"
   grep -q "FAILED, step: pages" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the page damaged at $place was not what failed"; }
+  [[ $place != 12000 ]] || damaged=$(base_names | tail -1)
   unhealthy "the last base backup failed"
   sql "drop table damaged; checkpoint" >/dev/null
 done
@@ -369,9 +370,20 @@ put part_001.tar
 stopped "tar_partitions/part_001.tar.zst is newer than the finish marker"
 ! grep -q "not in the backup's record" "$work/fetch.log" || die "the added file is still there"
 ok "one added file and one replaced file each stop the restore before the download"
+# With the server's list lost, only the backup's own record says that a page is damaged.
+base=$damaged listed=unknown stopped "1 of its files held damaged pages"
+ok "a base backup with a damaged page is not restored, also when the server's list is lost"
 
 step "Retention with the public key only"
-# With a window of 0 days the newest one from before this run is the oldest needed.
+# With a window of 0 days the newest one from before this run is the oldest needed. When its
+# folder changed, the older ones must stay.
+had=$(base_names)
+base=$(tail -1 <<<"$had")
+put part_999.tar
+! base_backup -e KEEP_DAYS=0 "$db" || die "old base backups were removed although the one to keep was changed"
+grep -q "FAILED, step: oldest" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the changed base backup was not what failed"; }
+[[ "$(base_names | head -n -1)" == "$had" ]] || die "a base backup was removed next to a changed one: $(base_names)"
+ok "nothing older is removed when the base backup to keep has changed"
 had=$(base_names)
 base_backup -e KEEP_DAYS=0 "$db" || { tail -8 "$work/base.log" >&2; die "pitr-base-backup.sh with a window of 0 days"; }
 expected=$({ tail -1 <<<"$had"; base_names | tail -1; } | sort -u)

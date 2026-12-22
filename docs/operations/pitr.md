@@ -295,7 +295,8 @@ back up and remove, and changes nothing. With `--confirm` it:
    would refuse its [folder](#when-the-folder-check-stops), or if the bucket lists one that
    this server did not make;
 3. removes what no restore to the last 35 days needs. It keeps the newest good base backup from
-   before those 35 days, because a restore to the first of them starts there. Extra backups on
+   before those 35 days, because a restore to the first of them starts there, and checks the
+   [folder](#when-the-folder-check-stops) of that one again before it removes older ones. Extra backups on
    one day push nothing out, and a damaged or unchecked one never counts. The ages come from the
    bucket's clock, so a wrong clock on the server cannot make a new backup look old;
 4. leaves its result in `/var/lib/postgresql/pitr-base-backup`, beside the data. The
@@ -387,6 +388,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `pages` | Start the service again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
 | `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then start the service again. If the only lines say that `metadata.json`, `files_metadata.json` or both are `newer than the finish marker`, start it again too. If any other line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
+| `oldest` | The new backup is good, and nothing was removed. The base backup that a restore to the start of the 35 days needs would now be refused; the lines above name it and say why. An older one still covers those days. If the lines say that the store did not answer, start the service again. Otherwise tell the owner and do what `unknown` says for a backup that is not ours. It fails like this every time until a newer backup is old enough to take that place |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran. `another base backup is still running`: stopping the service does not stop the run in the container. It ends by itself within 30 minutes |
 
@@ -525,7 +527,8 @@ when the archive holds another one. PostgreSQL's own default is the newest timel
 With `LISTED=unknown` the backup is compared only with its own record. Then compare by hand
 the finish time that the script prints: it must be that of a run in the server's journal (by the
 timer: Sunday, soon after 03:00 UTC), and in `wal-g backup-list` the times must rise in the
-order of the names.
+order of the names. The record names damaged pages, but not a page whose header is damaged: run
+[`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html) on the restored copy.
 
 Pass criteria, all on staging:
 
@@ -554,11 +557,14 @@ backup at once, before you rely on an older one.
 
 `pitr-fetch.sh` compares the backup's folder with what the backup recorded, before the download
 and after it. When it stops, start nothing from that volume and delete it. Its last line says
-which of two cases it is.
+which of three cases it is.
 
 **`STOPPED by the error above`**: it could not tell. The connection failed, a time limit passed,
 the disk is full, a value was mistyped or the volume was used before. Correct that and run it
 again.
+
+**`base_... was made with damaged pages`**: it was never `good` on the server's list. Restore from
+the next older base backup, which reaches the same time.
 
 **`the folder of base_... is not as the backup left it`**: do not fetch this backup in another
 way.

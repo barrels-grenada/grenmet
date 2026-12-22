@@ -192,9 +192,7 @@ test.describe("CAP desk, warning cycle", {
         );
         expect(
           outcome.ok,
-          state
-            ? "a published exercise warning could not be cancelled"
-            : "the exercise warning could not be read or cancelled"
+          "an exercise warning that may be public could not be cancelled"
         ).toBe(true);
       } finally {
         await context.close();

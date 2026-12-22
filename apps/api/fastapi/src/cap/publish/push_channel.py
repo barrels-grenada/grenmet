@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.cap.models import CapJobEvent
 from src.cap.publish.content import AlertContent, load_content
 from src.cap.publish.publishers import PublishError, _prior_delivered, _resolve_alert
+from src.db_io import end_transaction
 from src.push import service as push_service
 from src.push.config import push_settings
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
@@ -59,32 +60,37 @@ async def publish_push(
     subscriptions = await push_service.list_subscriptions(
         session=session, list_key=CAP_ALERTS_LIST_KEY
     )
-    try:
-        for subscription in subscriptions:
-            sub_id = str(subscription.id)
-            if sub_id in already:
-                continue
+    for subscription in subscriptions:
+        sub_id = str(subscription.id)
+        if sub_id in already:
+            continue
+        await end_transaction(session)
+        try:
             outcome = await push_service.send(subscription, payload)
-            state = await push_service.record_outcome(
-                session=session, subscription=subscription, outcome=outcome
-            )
-            if state == "sent":
-                delivered.append(sub_id)
-            elif state == "removed":
-                removed += 1
-            else:
-                failures.append(
-                    {"subscription_id": sub_id, "error": outcome.error or ""}
-                )
-    except Exception as exc:
-        raise PublishError(
-            {
-                "delivered": delivered,
-                "removed": removed,
-                "failures": failures,
-                "error": type(exc).__name__,
-            }
-        ) from exc
+        except Exception as exc:
+            raise PublishError(
+                {
+                    "delivered": delivered,
+                    "removed": removed,
+                    "failures": failures,
+                    "error": type(exc).__name__,
+                }
+            ) from exc
+        state = await push_service.record_outcome(
+            session=session, subscription=subscription, outcome=outcome
+        )
+        if state == "sent":
+            delivered.append(sub_id)
+        elif state == "removed":
+            removed += 1
+        else:
+            failures.append({"subscription_id": sub_id, "error": outcome.error or ""})
+
+        # The outcome and who has the warning are committed together, so a run that
+        # is stopped later never sends to this browser again.
+        job.result = {"delivered": delivered.copy()}
+        session.add(job)
+        await session.commit()
     if failures:
         raise PublishError(
             {"delivered": delivered, "removed": removed, "failures": failures}

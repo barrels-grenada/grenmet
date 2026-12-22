@@ -122,7 +122,7 @@ ERROR_CALENDAR_EVENT_NO_DEPARTMENT = (
 
 # --- Employee documents (hr/documents/service.py) ---
 ERROR_DOCUMENT_NOT_FOUND = "Document not found"
-# Ends every refusal of a file's format, so the person knows what to send instead.
+# Help for unsupported types and mismatched extensions.
 DOCUMENT_FORMATS_HELP = (
     "Upload a PDF or an image (PNG, JPEG, WebP or TIFF). "
     "Save a Word or Excel document as PDF first."
@@ -131,8 +131,8 @@ ERROR_DOCUMENT_TYPE_NOT_ALLOWED = (
     f"This type of file is not accepted. {DOCUMENT_FORMATS_HELP}"
 )
 ERROR_DOCUMENT_CONTENT_MISMATCH = (
-    "The file's contents do not match its type; renaming a file does not change "
-    f"what it is. {DOCUMENT_FORMATS_HELP}"
+    "We could not read this file as the type its name says. "
+    "Save or export it again, then upload it."
 )
 ERROR_DOCUMENT_EXTENSION_MISMATCH = (
     f"The file name's extension does not match its type. {DOCUMENT_FORMATS_HELP}"

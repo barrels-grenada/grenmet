@@ -1,6 +1,7 @@
 """Follow a category in an operations log (#1875)."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.auth import apps
+from src.auth.config import auth_settings
 from src.auth.models import User
 from src.notifications import service as notification_service
 from src.notifications.models import (
@@ -16,7 +18,7 @@ from src.notifications.models import (
     NotificationDelivery,
     NotificationPreference,
 )
-from src.opslog import outbox_handlers
+from src.opslog import category_follow, outbox_handlers
 from src.opslog.messages import CATEGORY_ENTRY_TOPIC
 from src.opslog.models import OpsLogCategoryFollower, OpsLogEntry
 from src.organisations.models import (
@@ -371,3 +373,20 @@ async def test_suspending_the_organisation_stops_pending_notices(
     await db_async.commit()
     await _drain(db_async)
     assert await _notes(db_async, world) == []
+
+
+@pytest.mark.parametrize(
+    ("environment", "url", "expected"),
+    [
+        ("local", "http://localhost:3044", "http://localhost:3044/airport/log?log=l1"),
+        ("staging", "http://localhost:3044", None),
+        ("staging", "https://ops.test", "https://ops.test/airport/log?log=l1"),
+        ("staging", "", None),
+    ],
+)
+async def test_a_local_address_never_goes_into_a_message(
+    monkeypatch: pytest.MonkeyPatch, environment: str, url: str, expected: str | None
+) -> None:
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(apps, "get_app", lambda _key: SimpleNamespace(url=url))
+    assert category_follow._log_link("airport", "l1") == expected

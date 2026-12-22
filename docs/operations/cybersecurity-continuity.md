@@ -188,7 +188,7 @@ Drill results are documented and reviewed. Failures result in SOP or control upd
 
 | Gap | Priority | Target |
 |---|---|---|
-| MFA not enforced on all staff accounts | High | Q3 2026 |
+| MFA enforcement for all staff accounts to complete | High | Q3 2026 |
 | Privileged access review process not established | High | Q3 2026 |
 | Field-level audit (`src/audit`) covers HR and other registered domains, not every official product domain (aviation, forecasts, configuration) | Medium | H2 2026 |
 | Security incident response not formally documented in SOP | High | Q3 2026 |

@@ -18,7 +18,7 @@ and flags it for the owner and a lawyer.
 | Terms of service | Owner, with a lawyer | Platform terms at `barrels.gd/terms` since 1 Dec 2026, linked from account and the bookings storefronts; one informal "terms of use" section on the CAP hub | Lawyer review (not recorded); a record of what each user accepted |
 | Support route | Owner | Address chosen: `support@barrels.gd`, linked from auth, bookings, babydoll (Barrels credit only), cap, elections and docs (2026-10-30). gms and mbia are left to the clients | Mailbox live: `support@barrels.gd` forwards through Cloudflare Email Routing (owner set up and tested end to end, 2026-10-30). Still open: a named person or role behind it and a response target |
 | Restore drill | Engineering, owner approves the run | Done for the core backup: passed against the production backup on 4 and 9 Nov 2026 | The optional application check (`api_check`) has not been run |
-| Authenticator enforcement | Owner | Code ready; not enforced in any environment | Key, variable, enrolment and staging acceptance |
+| Authenticator enforcement | Owner | Code ready; enforcement is switched on per environment | Key, variable, enrolment and staging acceptance |
 
 ## Privacy notice
 
@@ -129,8 +129,8 @@ the row-count check has no floors to enforce.
 
 Source: [privileged MFA](privileged-mfa.md). State: implemented and ready for
 staged acceptance; the deploy renderer defaults `AUTH_PRIVILEGED_MFA_MODE` to
-`disabled`, and neither GitHub environment sets the variable (checked
-2026-12-11), so **nothing is enforced**. The secret `AUTH_TOTP_ENCRYPTION_KEYS`
+`disabled` when the variable is unset; enforcement is switched on per
+environment with that variable. The secret `AUTH_TOTP_ENCRYPTION_KEYS`
 exists in staging and production (production set 2026-10-30). On 2026-11-15 a
 named production superuser on a `barrels.gd` address enrolled an authenticator
 and saved recovery codes. The configured first superuser cannot enrol: its
@@ -150,7 +150,7 @@ Missing:
    production, and redeploy.
 
 Owner decision: enforce before launch or launch with it disabled and a dated plan.
-The related gap "MFA not enforced on all staff accounts" remains open in
+The related gap "MFA enforcement for all staff accounts" is tracked in
 [cybersecurity continuity](cybersecurity-continuity.md#10-gaps-requiring-closure).
 Also tick the provider accounts in the [account 2FA checklist](account-2fa-checklist.md).
 

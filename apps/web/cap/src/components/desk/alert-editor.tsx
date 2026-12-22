@@ -601,12 +601,21 @@ export function AlertEditor(props: AlertEditorProps) {
                 value={fields.instruction}
               />
             </Field>
-            <Field htmlFor={`${id}-note`} label="Note (staff only)">
+            <Field htmlFor={`${id}-note`} label="Public note (optional)">
               <Input
+                aria-describedby={`${id}-note-reach`}
                 id={`${id}-note`}
                 onChange={(event) => setField("note", event.target.value)}
                 value={fields.note}
               />
+              <p
+                className="text-body-sm text-muted-foreground"
+                id={`${id}-note-reach`}
+              >
+                Goes out with the warning, so people outside the service can
+                read it. Write internal remarks in the note for the audit
+                history, on the page of the saved warning.
+              </p>
             </Field>
           </Section>
 

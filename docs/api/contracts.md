@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -148,6 +148,11 @@ tax, NIS or bank field exists in any request, response or export.
   the first and last name of that user, or null when no user is linked. They are
   additive display fields for the same readers; no other personal detail is sent.
   The rule state is snapshotted onto deduction lines when a period computes.
+- Tax bands: every band except the last needs a width above zero, and the last
+  band has none. The rule is checked when a table is created and again when it
+  is confirmed (`OWNER_CONFIRMED` or `CONFIRMED`), so a table stored before the
+  rule cannot be confirmed with a missing width. A breach is a 400 naming the
+  band.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on

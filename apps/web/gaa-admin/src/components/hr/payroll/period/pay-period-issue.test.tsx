@@ -88,6 +88,28 @@ describe("PayPeriodIssue", () => {
     }
   );
 
+  it.each([
+    [{ state: "step_up" }, "Confirm it's you"],
+    [{ state: "forbidden" }, "No access to pay summary and issue approval"],
+  ])(
+    "does not show figures when the period read is %o",
+    async (detail, text) => {
+      reads(detail, SUMMARY);
+      await show();
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(screen.queryByText("view", { exact: false })).toBeNull();
+    }
+  );
+
+  it("passes approval rights on for a period someone else prepared", async () => {
+    reads(
+      { ...DETAIL, data: { ...DETAIL.data, prepared_by_caller: false } },
+      SUMMARY
+    );
+    await show({ ...ACCESS, canApprove: true });
+    expect(screen.getByText("view DRAFT approve:true own:false")).toBeTruthy();
+  });
+
   it("passes the period and the person's rights to the issue view", async () => {
     reads(DETAIL, SUMMARY);
     await show();

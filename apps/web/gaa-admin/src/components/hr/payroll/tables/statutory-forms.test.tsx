@@ -76,6 +76,28 @@ describe("TaxTableForm", () => {
     type("Band 1 rate in percent", "10");
   };
   const submit = () => press("Save income tax table");
+  // Shared by the passing two-band test and the `it.fails` cases, so a broken
+  // label or mock fails a normal test instead of hiding behind `it.fails`.
+  const fillTwoBands = (width: string) => {
+    fill();
+    press("Add band");
+    type("Band 1 width in XCD", width);
+    type("Band 2 rate in percent", "28");
+  };
+  async function expectWidthRefused(width: string) {
+    show(<TaxTableForm {...COMMON} />);
+    fillTwoBands(width);
+    expect(screen.getByLabelText("Band 1 width in XCD")).toHaveValue(width);
+    expect(
+      screen.getByRole("button", { name: "Save income tax table" })
+    ).toBeEnabled();
+    submit();
+    // Wait for either outcome, so no request is left running into the next test.
+    await waitFor(() =>
+      expect(screen.queryByRole("alert") ?? refresh.mock.calls[0]).toBeTruthy()
+    );
+    expect(sent).toEqual([]);
+  }
 
   it("needs a code and a name", () => {
     show(<TaxTableForm {...COMMON} />);
@@ -105,10 +127,7 @@ describe("TaxTableForm", () => {
 
   it("sends the bands in cents with no upper limit on the last", async () => {
     show(<TaxTableForm {...COMMON} />);
-    fill();
-    press("Add band");
-    type("Band 1 width in XCD", "24,000");
-    type("Band 2 rate in percent", "28");
+    fillTwoBands("24,000");
     submit();
     await saved();
     expect(sent[0]).toMatchObject({
@@ -132,20 +151,13 @@ describe("TaxTableForm", () => {
     await saved();
     expect(sent[0]?.bands).toEqual([{ width_minor: null, rate: "0.1000" }]);
   });
-  // Bug: a mistyped width is sent as null, which the API reads as "no limit".
-  it.fails("refuses a band width that is not an amount", async () => {
-    show(<TaxTableForm {...COMMON} />);
-    fill();
-    press("Add band");
-    type("Band 1 width in XCD", "24,00O");
-    type("Band 2 rate in percent", "28");
-    submit();
-    // Wait for either outcome, so no request is left running into the next test.
-    await waitFor(() =>
-      expect(screen.queryByRole("alert") ?? refresh.mock.calls[0]).toBeTruthy()
-    );
-    expect(sent).toEqual([]);
-  });
+  // Bug (Refs #4657): a mistyped width is sent as null, read as "no limit".
+  it.fails("refuses a band width that is not an amount", () =>
+    expectWidthRefused("24,00O"));
+
+  // Bug (Refs #4657): an empty width on a band before the last is sent as null.
+  it.fails("refuses an empty width on a band before the last", () =>
+    expectWidthRefused(""));
 });
 
 describe("SocialInsuranceForm", () => {
@@ -261,6 +273,12 @@ describe("EmployeeDeductionForm", () => {
     type("Starts on", "2026-01-01");
   };
   const submit = () => press("Enrol employee");
+  // Shared by the passing enrolment test and the `it.fails` case (see above).
+  const fillEnrolment = (amount: string) => {
+    choose();
+    type("Employee amount (XCD, if fixed)", amount);
+    type("Authorisation reference (required)", " AUTH-1 ");
+  };
 
   it("needs an employee, a deduction and a date", () => {
     show(form);
@@ -281,9 +299,7 @@ describe("EmployeeDeductionForm", () => {
 
   it("enrols the chosen person with the amount in cents", async () => {
     show(form);
-    choose();
-    type("Employee amount (XCD, if fixed)", "150.50");
-    type("Authorisation reference (required)", " AUTH-1 ");
+    fillEnrolment("150.50");
     submit();
     await saved();
     expect(sent[0]).toEqual({
@@ -297,12 +313,16 @@ describe("EmployeeDeductionForm", () => {
     });
   });
 
-  // Bug: a mistyped amount is sent as null, so the type's default amount applies.
+  // Bug (Refs #4657): a mistyped amount is sent as null, so the default applies.
   it.fails("refuses an employee amount that is not an amount", async () => {
     show(form);
-    choose();
-    type("Employee amount (XCD, if fixed)", "15O.50");
-    type("Authorisation reference (required)", "AUTH-1");
+    fillEnrolment("15O.50");
+    expect(
+      screen.getByLabelText("Employee amount (XCD, if fixed)")
+    ).toHaveValue("15O.50");
+    expect(
+      screen.getByRole("button", { name: "Enrol employee" })
+    ).toBeEnabled();
     submit();
     // Wait for either outcome, so no request is left running into the next test.
     await waitFor(() =>

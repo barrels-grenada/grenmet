@@ -319,8 +319,10 @@ elif head == "image" and "inspect" in args:
 elif head == "inspect" and ".ExitCode" in joined:
     print(os.environ.get("FAKE_ENDED", "1 false"))
 elif head == "logs":
-    print(os.environ.get("FAKE_API_LOG", ""))
-    print(os.environ.get("FAKE_API_LOG", ""), file=sys.stderr)
+    # The API writes to both outputs: here the last line goes to the second one.
+    lines = os.environ.get("FAKE_API_LOG", "").splitlines()
+    print("\\n".join(lines[:-1]))
+    print("\\n".join(lines[-1:]), file=sys.stderr)
 elif head == "exec" and "createdb" in args:
     if os.environ.get("FAKE_CREATEDB_ERROR"):
         print(os.environ["FAKE_CREATEDB_ERROR"], file=sys.stderr)
@@ -360,13 +362,18 @@ elif head == "exec" and "psql" in args:
     elif "version_num" in sql:
         print(os.environ.get("FAKE_REVISION", "h1"))
 elif head == "inspect":
-    print("false" if os.environ.get("FAKE_EXITED") else "true")
+    # FAKE_EXITED: never up. FAKE_STOPS_AT: down once a command had this in it.
+    stops_at = os.environ.get("FAKE_STOPS_AT")
+    stopped = stops_at and stops_at in open(log).read()
+    print("false" if stopped or os.environ.get("FAKE_EXITED") else "true")
 elif head == "exec" and "curl" in args:
     if os.environ.get("FAKE_HEALTH", "ok") == "ok":
         print("true")
     else:
         sys.exit(7)
 elif head == "exec" and "DRILL_USER_ID" in args:
+    if os.environ.get("FAKE_TOKEN_KILLED"):
+        sys.exit(137)
     print("fake.jwt.value")
 elif head == "exec" and "DRILL_TOKEN" in args:
     bad = os.environ.get("FAKE_BAD_PATH")
@@ -1116,7 +1123,12 @@ test("the time limit ends with the download", () => {
 });
 
 test("a migration revision that is not a plain name fails the drill and is not shown", () => {
-  for (const revision of ["h1 | **PASSED**", "<b>h1</b>", "h1`"]) {
+  for (const revision of [
+    "h1 | **PASSED**",
+    "<b>h1</b>",
+    "h1`",
+    "h".repeat(65),
+  ]) {
     for (const pick of ["newest", "oldest"]) {
       const run = drillRun({
         env: { FAKE_REVISION: revision },
@@ -1998,6 +2010,28 @@ test("an exited container fails fast and a refused start is redacted", () => {
   }
 });
 
+test("an API that stops during the reads says why", () => {
+  for (const [env, said] of [
+    [
+      { FAKE_TOKEN_KILLED: "1" },
+      "docker exited with 137 (probably over its 768m memory limit)",
+    ],
+    [
+      { FAKE_TOKEN_KILLED: "1", FAKE_STOPS_AT: "DRILL_USER_ID" },
+      "docker exited with 137 (container stopped: exit 1)",
+    ],
+    [
+      { FAKE_STOPS_AT: "DRILL_TOKEN", FAKE_ENDED: "137 true" },
+      "no more answers (container stopped: exit 137; probably over its 768m memory limit)",
+    ],
+  ]) {
+    const run = drillRun({ flags: API, env });
+    if (run.code === 0 || !run.stdout.includes(said)) {
+      fail(run.stdout);
+    }
+  }
+});
+
 const API_LOG_WORDS = /hunter2|someone|psycopg|undefined/iu;
 const TABLE_LINE_WORDS = /ter2|\u0665/u;
 
@@ -2005,7 +2039,7 @@ test("a stopped API says why without repeating its log", () => {
   const log = [
     '{"message": "failed\\nValueError: hunter2", "level": "ERROR"}',
     "sqlalchemy.exc.ProgrammingError: (psycopg.errors.UndefinedTable) hunter2",
-    "DETAIL:  Key (email)=(someone@example.com) HUNTER2_SECRET",
+    "DETAIL:  Key (email)=(someone@example.com) HUNTER2_SECRET Hunter2Error",
     "EMAIL_HASH_PEPPER is required [input_value='hunter2']",
   ].join("\n");
   const run = drillRun({

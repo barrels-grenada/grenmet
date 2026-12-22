@@ -21,6 +21,7 @@ the health check and a few authenticated reads to pass, and removes it again.
 
 import argparse
 import base64
+import builtins
 import datetime
 import email.utils
 import json
@@ -40,11 +41,29 @@ from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
-REVISION = re.compile(r"[0-9A-Za-z_]+")
+REVISION = re.compile(r"[0-9A-Za-z_]{1,64}")
 TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
-# What the log may repeat of an API container that stopped: the kind of an error,
-# and a setting that the deploy file, which is public, names as well.
-ERROR_KIND = re.compile(r"[A-Z][A-Za-z]*(?:Error|Exception)\b")
+# What the log may repeat of an API container that stopped: a kind of error from this
+# list, and a setting that the deploy file, which is public, names as well.
+ERROR_KINDS = {
+    name
+    for name, kind in vars(builtins).items()
+    if isinstance(kind, type) and issubclass(kind, Exception)
+} | {
+    "ArgumentError",  # SQLAlchemy and psycopg
+    "DataError",
+    "DatabaseError",
+    "IntegrityError",
+    "InterfaceError",
+    "InternalError",
+    "NotSupportedError",
+    "OperationalError",
+    "ProgrammingError",
+    "CommandError",  # Alembic
+    "SettingsError",  # Pydantic
+    "ValidationError",
+    "StartupSecretsError",  # the API's own check of its secrets
+}
 SETTING = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
 DEPLOY_FILE = (
     Path(__file__).resolve().parents[2] / "infra/docker/docker-compose.deploy.yml"
@@ -1365,12 +1384,22 @@ class ApiUnderTest:
         )
         text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
         public = set(SETTING.findall(DEPLOY_FILE.read_text()))
-        kinds = dict.fromkeys(ERROR_KIND.findall(text))
-        settings = dict.fromkeys(s for s in SETTING.findall(text) if s in public)
+        # The log is JSON, so a line break inside a message is written as "\\n".
+        words = dict.fromkeys(re.findall(r"\w+", text.replace("\\n", " ")))
+        kinds = [word for word in words if word in ERROR_KINDS]
+        settings = [word for word in words if word in public]
         for label, found in (("errors", kinds), ("settings named", settings)):
             if found:
-                why.append(f"{label}: {', '.join(list(found)[-10:])}")
+                why.append(f"{label}: {', '.join(found[-10:])}")
         return "; ".join(why)
+
+    def explain(self, error):
+        """``describe``, and why the container stopped or its command was killed."""
+        if not self.running():
+            return f"{describe(error)} (container stopped: {self.why_it_stopped()})"
+        if getattr(error, "returncode", None) == 137:
+            return f"{describe(error)} (probably over its {API_MEMORY} memory limit)"
+        return describe(error)
 
     def wait_healthy(self, timeout):
         deadline = time.monotonic() + timeout
@@ -1514,6 +1543,8 @@ def run_api_check(api, postgres, main_database, timings, timeout):
             token = api.mint_token(str(uuid.UUID(ids[0].strip())))
             passed("authenticate", "15-minute token for a restored superuser")
             statuses = api.read(token, list(API_READ_PATHS))
+            if not api.running():
+                raise RuntimeError("no more answers")
             for path in API_READ_PATHS:
                 code = statuses.get(path)
                 if code == 200:
@@ -1521,7 +1552,7 @@ def run_api_check(api, postgres, main_database, timings, timeout):
                 else:
                     failed(f"GET {path}", f"expected 200, got {code or 'no response'}")
     except caught as error:
-        failed("authenticated reads", describe(error))
+        failed("authenticated reads", api.explain(error))
     timings["authenticated_reads"] = time.monotonic() - started
     return checks, problems
 

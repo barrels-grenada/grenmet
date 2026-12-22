@@ -322,17 +322,20 @@ pass, the drill:
 6. Always removes the API container and the network, including after a failure. Only
    paths, status codes and timings are logged; the token and secrets are passed by
    environment variable and never printed. Of an API that stopped, the log says the exit
-   code, whether it was over its memory limit, the kinds of error (such as `ValueError`)
+   code, whether it was over its memory limit, the known kinds of error (such as `ValueError`)
    and the settings it named. The rest of its log is not shown, because a database error
-   can quote restored data; start the same image with the same settings and an empty
-   database to read it.
+   can quote restored data. To read it, start the same image by hand with the settings
+   of the deploy file and an empty database. A fault that only the restored data causes
+   does not show there: restore the dumps by hand as well, on a machine that may hold them.
 
 The API container has limits of its own, on top of the [database's](#database-limits):
 768 MB of memory without swap, half a CPU, 100 processes, a read-only disk with 64 MB of
 `/tmp` in memory, and a log of at most 10 MB. It ends itself after 35 minutes, as the
 database does. Measured on 22 December 2026 with a development image and empty databases, on a
-laptop: a peak of 591 MiB, 20 processes, and 66 seconds until healthy (the limit is 5
-minutes). Not measured: the production image, and restored data.
+laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
+until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
+Do not run the API check on the production host: with the database's own limit it may take
+1.75 GB, more than is free there.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
 `packages: read` for the pull), the runner needs Docker and about 1 GB of extra disk

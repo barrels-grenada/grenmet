@@ -74,6 +74,12 @@ describe("useStepUpRetry prompt", () => {
     expect(startPasskeyStepUpAction).not.toHaveBeenCalledWith("view_pay");
   });
 
+  it("puts the keyboard in the code field, whose form has just locked", () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Authenticator code")).toHaveFocus();
+  });
+
   it("closes on cancel, says so, and never runs the change", () => {
     const retry = vi.fn();
     const onCancel = vi.fn();

@@ -1418,6 +1418,197 @@ describe("ManageUserDialog — assigning several roles at once", () => {
   });
 });
 
+/** Keep a closing dialog on the page, as its closing animation does in a browser. */
+function holdClosingAnimation() {
+  const page = Element.prototype as { getAnimations?: unknown };
+  const before = page.getAnimations;
+  page.getAnimations = () => [{ finished: new Promise(() => undefined) }];
+  return () => {
+    if (before === undefined) Reflect.deleteProperty(page, "getAnimations");
+    else page.getAnimations = before;
+  };
+}
+
+/** A request the test answers when it chooses. */
+function heldRequest() {
+  const started = vi.fn();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return {
+    answer: () => answer(),
+    arrive: () => {
+      started();
+      return held;
+    },
+    started,
+  };
+}
+
+const needsCode = () =>
+  HttpResponse.json(
+    { detail: "Step-up required", code: "step_up_required" },
+    { status: 403 }
+  );
+
+/** The person holds the staff role, so it can be revoked. */
+const holdsStaff = () =>
+  http.get(`${BASE}/api/v1/auth/role-assignments`, () =>
+    HttpResponse.json({
+      data: [{ id: "a-9", user_id: "u-1", role_id: "r-staff", scope: "SELF" }],
+      count: 1,
+      page: 1,
+      size: 100,
+    })
+  );
+
+/** The dialog in one client, to open, close or give new data between renders. */
+function manageTree() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return (open: boolean, user: UserPublic = USER) => (
+    <QueryClientProvider client={client}>
+      <ManageUserDialog open={open} roles={ROLES} user={user} />
+    </QueryClientProvider>
+  );
+}
+
+describe("ManageUserDialog — one change at a time", () => {
+  it("ends the change waiting for its code when another one is started", async () => {
+    const revoke = heldRequest();
+    server.use(
+      noRecord(),
+      holdsStaff(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, needsCode),
+      http.delete(`${BASE}/api/v1/auth/role-assignments/a-9`, async () => {
+        await revoke.arrive();
+        return needsCode();
+      })
+    );
+    renderDialog();
+    await screen.findByRole("button", { name: "Revoke staff" });
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+    await screen.findByLabelText("Authenticator code");
+    fireEvent.click(screen.getByRole("button", { name: "Revoke staff" }));
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    await waitFor(() => expect(revoke.started).toHaveBeenCalledOnce());
+    revoke.answer();
+    expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
+  });
+
+  it.each(["Deactivate account", "Revoke staff"])(
+    "asks for no code in a new opening when %s was started in the last one",
+    async (action) => {
+      const request = heldRequest();
+      const answered = vi.fn();
+      const refuse = async () => {
+        await request.arrive();
+        answered();
+        return needsCode();
+      };
+      server.use(
+        noRecord(),
+        holdsStaff(),
+        http.patch(`${BASE}/api/v1/auth/users/u-1`, refuse),
+        http.delete(`${BASE}/api/v1/auth/role-assignments/a-9`, refuse)
+      );
+      const tree = manageTree();
+      const view = render(tree(true));
+      await screen.findByRole("button", { name: "Revoke staff" });
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      await waitFor(() => expect(request.started).toHaveBeenCalledOnce());
+      view.rerender(tree(false));
+      view.rerender(tree(true));
+      request.answer();
+      await waitFor(() => expect(answered).toHaveBeenCalledOnce());
+      await settle();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    }
+  );
+
+  it.each([
+    ["before its code is asked for", true],
+    ["while its code is asked for", false],
+  ])(
+    "drops a CMS change when someone else changes the access %s",
+    async (_when, early) => {
+      const save = heldRequest();
+      const sent: unknown[] = [];
+      server.use(
+        noRecord(),
+        http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+          sent.push(await request.json());
+          if (early) await save.arrive();
+          return needsCode();
+        })
+      );
+      const tree = manageTree();
+      const view = render(tree(true));
+      fireEvent.change(
+        await screen.findByRole("combobox", { name: "CMS access" }),
+        { target: { value: "writer" } }
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+      if (early) await waitFor(() => expect(save.started).toHaveBeenCalled());
+      else await screen.findByLabelText("Authenticator code");
+      view.rerender(tree(true, { ...USER, cms_access: "publisher" }));
+      save.answer();
+      await settle();
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+      const access = screen.getByRole("combobox", { name: "CMS access" });
+      expect(access).toHaveValue("publisher");
+      expect(access).toBeEnabled();
+      expect(sent).toEqual([{ cms_access: "writer" }]);
+    }
+  );
+
+  it("saves no CMS access while the dialog is still closing", async () => {
+    const check = heldRequest();
+    const answered = vi.fn();
+    let patches = 0;
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        patches += 1;
+        return needsCode();
+      }),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, async () => {
+        await check.arrive();
+        answered();
+        return HttpResponse.json({
+          step_up_verified_at: "2026-12-22T10:00:00Z",
+        });
+      })
+    );
+    const tree = manageTree();
+    const view = render(tree(true));
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "CMS access" }),
+      { target: { value: "writer" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(check.started).toHaveBeenCalledOnce());
+    const release = holdClosingAnimation();
+    try {
+      view.rerender(tree(false));
+      expect(screen.getByText("Roles to add")).toBeInTheDocument();
+      check.answer();
+      await waitFor(() => expect(answered).toHaveBeenCalledOnce());
+      await settle();
+      expect(patches).toBe(1);
+    } finally {
+      release();
+    }
+  });
+});
+
 describe("ManageUserDialog — closing with a code prompt open", () => {
   it("changes nothing when it closes while the code is being checked", async () => {
     let patches = 0;

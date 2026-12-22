@@ -118,10 +118,18 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
   const createEmploymentMutation = useHrCreateHrEmployment();
   const stepUp = useStepUpRetry();
 
-  const isPending =
-    createUserMutation.isPending ||
-    assignRoleMutation.isPending ||
-    createEmploymentMutation.isPending;
+  // From the first request until the dialog closes or asks for a code, the list
+  // refresh included: a second press would create the account again.
+  const [isPending, setIsPending] = useState(false);
+
+  async function whilePending(work: () => Promise<void>) {
+    setIsPending(true);
+    try {
+      await work();
+    } finally {
+      setIsPending(false);
+    }
+  }
 
   function set<K extends keyof typeof INITIAL_FORM>(
     key: K,
@@ -179,7 +187,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
       });
       await finishOnboarding(user.id);
     } catch (error) {
-      await onboardingFailed(error, createdUserId);
+      onboardingFailed(error, createdUserId);
     }
   }
 
@@ -202,14 +210,12 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
   }
 
   /** The account exists: clear the form, so it cannot be created a second time. */
-  async function closeUnfinished() {
+  function closeUnfinished() {
     setForm(INITIAL_FORM);
     setOpen(false);
-    await invalidateAfterUserOnboard(queryClient, { departmentId }).catch(
-      () => {
-        toast.error("Refresh Staff to load the created account.");
-      }
-    );
+    invalidateAfterUserOnboard(queryClient, { departmentId }).catch(() => {
+      toast.error("Refresh Staff to load the created account.");
+    });
   }
 
   /** Stays open while it saves; closing with the code prompt open cancels it. */
@@ -219,29 +225,27 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     else if (!isPending) setOpen(false);
   }
 
-  async function onboardingFailed(
+  function onboardingFailed(
     error: unknown,
     createdUserId: string | null,
     afterStepUp = false
   ) {
     if (createdUserId && isStepUpRequired(error) && afterStepUp) {
       toast.error(ROLES_NOT_GIVEN_MESSAGE);
-      await closeUnfinished();
+      closeUnfinished();
       return;
     }
     if (createdUserId && isStepUpRequired(error)) {
       // The account exists; only the role step was refused. Ask for the code and
       // run that step again, never the account creation.
       stepUp.ask(
-        () => {
-          finishOnboarding(createdUserId).catch((retryError) =>
-            onboardingFailed(retryError, createdUserId, true)
-          );
-        },
-        {
-          cancelled: ROLES_NOT_GIVEN_MESSAGE,
-          onCancel: () => void closeUnfinished(),
-        }
+        () =>
+          void whilePending(() =>
+            finishOnboarding(createdUserId).catch((retryError) =>
+              onboardingFailed(retryError, createdUserId, true)
+            )
+          ),
+        { cancelled: ROLES_NOT_GIVEN_MESSAGE, onCancel: closeUnfinished }
       );
       return;
     }
@@ -251,7 +255,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
       toast.error(
         `Account created, but setup is incomplete: ${detail}. Open the existing account in Staff to finish; do not create it again.`
       );
-      await closeUnfinished();
+      closeUnfinished();
     } else toast.error(`Account creation failed: ${detail}`);
   }
 
@@ -396,7 +400,7 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
           </Button>
           <Button
             disabled={!canSubmit || isPending || stepUp.waiting}
-            onClick={submit}
+            onClick={() => whilePending(submit)}
             type="button"
           >
             {isPending ? "Onboarding…" : "Create user"}

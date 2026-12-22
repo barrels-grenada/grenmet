@@ -10,7 +10,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import {
@@ -19,6 +19,10 @@ import {
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
+/**
+ * Starts again for another person, on each opening and when someone else changes this
+ * access, so a change still waiting for its code ends there.
+ */
 export function CmsAccessControl({
   user,
   open,
@@ -26,20 +30,20 @@ export function CmsAccessControl({
   user: UserPublic;
   open: boolean;
 }) {
+  const actor = useSessionUser();
+  return actor?.is_superuser && open ? (
+    <CmsAccess key={`${user.id} ${user.cms_access}`} user={user} />
+  ) : null;
+}
+
+function CmsAccess({ user }: { user: UserPublic }) {
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
-  const actor = useSessionUser();
   const stepUp = useStepUpRetry();
   const [cmsAccess, setCmsAccess] = useState<
     NonNullable<UserPublic["cms_access"]>
   >(user.cms_access ?? "none");
   const [cmsError, setCmsError] = useState<string | null>(null);
-  useEffect(() => {
-    if (open) {
-      setCmsAccess(user.cms_access ?? "none");
-      setCmsError(null);
-    }
-  }, [open, user.cms_access]);
 
   // Locked while it saves or waits for its code: what is shown is what is sent.
   const locked = updateUserMutation.isPending || stepUp.waiting;
@@ -72,51 +76,47 @@ export function CmsAccessControl({
   }
 
   return (
-    <>
-      {actor?.is_superuser ? (
-        <section aria-label="CMS access" className="flex flex-col gap-3">
-          {user.is_superuser ? (
-            <p>System administrators have full CMS access.</p>
-          ) : (
-            <>
-              <Field>
-                <FieldLabel htmlFor="cms-access">CMS access</FieldLabel>
-                <NativeSelect
-                  disabled={locked}
-                  id="cms-access"
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (
-                      value === "none" ||
-                      value === "writer" ||
-                      value === "publisher"
-                    )
-                      setCmsAccess(value);
-                  }}
-                  value={cmsAccess}
-                >
-                  <option value="none">No access</option>
-                  <option value="writer">Writer</option>
-                  <option value="publisher">Publisher</option>
-                </NativeSelect>
-              </Field>
-              <p className="text-muted-foreground text-sm">
-                Writers create their own drafts for review. Publishers manage
-                and publish all CMS content. This does not grant staff access.
-              </p>
-              {cmsError ? <p role="alert">{cmsError}</p> : null}
-              {stepUp.prompt}
-              <Button
-                disabled={locked}
-                onClick={() => saveCmsAccess()}
-                type="button"
-              >
-                Save CMS access
-              </Button>
-            </>
-          )}
-        </section>
-      ) : null}
-    </>
+    <section aria-label="CMS access" className="flex flex-col gap-3">
+      {user.is_superuser ? (
+        <p>System administrators have full CMS access.</p>
+      ) : (
+        <>
+          <Field>
+            <FieldLabel htmlFor="cms-access">CMS access</FieldLabel>
+            <NativeSelect
+              disabled={locked}
+              id="cms-access"
+              onChange={(event) => {
+                const value = event.target.value;
+                if (
+                  value === "none" ||
+                  value === "writer" ||
+                  value === "publisher"
+                )
+                  setCmsAccess(value);
+              }}
+              value={cmsAccess}
+            >
+              <option value="none">No access</option>
+              <option value="writer">Writer</option>
+              <option value="publisher">Publisher</option>
+            </NativeSelect>
+          </Field>
+          <p className="text-muted-foreground text-sm">
+            Writers create their own drafts for review. Publishers manage and
+            publish all CMS content. This does not grant staff access.
+          </p>
+          {cmsError ? <p role="alert">{cmsError}</p> : null}
+          {stepUp.prompt}
+          <Button
+            disabled={locked}
+            onClick={() => saveCmsAccess()}
+            type="button"
+          >
+            Save CMS access
+          </Button>
+        </>
+      )}
+    </section>
   );
 }

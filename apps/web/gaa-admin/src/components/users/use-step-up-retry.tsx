@@ -24,6 +24,7 @@ interface CancelOptions {
  * The person can also cancel: `retry` never runs and the form keeps its values.
  * What is shown must be what is sent: lock the fields while `waiting`, or read them
  * when `retry` runs, and give the form a `key` for whom or where the change is.
+ * The code field takes the focus, because the form that had it is locked.
  */
 export function useStepUpRetry(): {
   ask: (retry: () => void, options?: CancelOptions) => void;
@@ -49,6 +50,10 @@ export function useStepUpRetry(): {
   }, []);
   // The change ends with the screen that asked for it.
   useEffect(() => cancel, [cancel]);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (pending) section.current?.querySelector("input")?.focus();
+  }, [pending]);
   function dismiss() {
     if (!pending) return;
     cancel();
@@ -56,7 +61,7 @@ export function useStepUpRetry(): {
     pending.onCancel?.();
   }
   const prompt = pending ? (
-    <section aria-label="Confirm it's you" className="grid gap-2">
+    <section aria-label="Confirm it's you" className="grid gap-2" ref={section}>
       <p className="text-sm" role="status">
         This change needs a fresh two-step check. Enter the code from your
         authenticator app and it will go ahead. Using your passkey leaves this

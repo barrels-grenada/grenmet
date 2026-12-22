@@ -257,6 +257,36 @@ it("adds nobody when the dialog is closed while the code is being checked", asyn
   expect(sent).toHaveLength(1);
 });
 
+/** Keep a closing dialog on the page, as its closing animation does in a browser. */
+function holdClosingAnimation() {
+  const page = Element.prototype as { getAnimations?: unknown };
+  const before = page.getAnimations;
+  page.getAnimations = () => [{ finished: new Promise(() => undefined) }];
+  return () => {
+    if (before === undefined) Reflect.deleteProperty(page, "getAnimations");
+    else page.getAnimations = before;
+  };
+}
+
+it("adds nobody while the dialog is still closing", async () => {
+  const sent = serveRoleNeedingCode(1);
+  const check = holdCodeCheck();
+  fireEvent.change(await addPersonWithRole(), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await waitFor(() => expect(check.started).toHaveBeenCalledOnce());
+  const release = holdClosingAnimation();
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    check.answer();
+    await waitFor(() => expect(check.answered).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("Add staff", { selector: "h2" })).toBeTruthy();
+    expect(sent).toHaveLength(1);
+  } finally {
+    release();
+  }
+});
+
 it("locks the form while its code is asked for, and unlocks it on cancel", async () => {
   const sent = serveRoleNeedingCode(1);
   await addPersonWithRole();

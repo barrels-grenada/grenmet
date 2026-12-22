@@ -527,6 +527,47 @@ it("says not to create the account again when its roles are refused after the co
   error.mockRestore();
 });
 
+it("keeps the form locked until the new person is in the list", async () => {
+  let accounts = 0;
+  const refreshing = vi.fn();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, async () => {
+      if (accounts > 0) {
+        refreshing();
+        await held;
+      }
+      return HttpResponse.json(USERS);
+    }),
+    http.post(`${BASE}/api/v1/auth/users`, () => {
+      accounts += 1;
+      return HttpResponse.json(
+        { ...USERS.data[0], id: "u-partial" },
+        { status: 201 }
+      );
+    }),
+    http.post(`${BASE}/api/v1/hr/employment/u-partial`, () =>
+      HttpResponse.json({ id: "e-partial" }, { status: 201 })
+    ),
+    http.post(`${BASE}/api/v1/auth/role-assignments`, () =>
+      HttpResponse.json({ id: "a-new" }, { status: 201 })
+    )
+  );
+  await createTestPerson();
+  await waitFor(() => expect(refreshing).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByLabelText("Username")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Onboarding…" })).toBeDisabled();
+  answer();
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  );
+  expect(accounts).toBe(1);
+});
+
 it.each(["users", "roles", "role-assignments"])(
   "explains denied %s access and hides management controls",
   async (resource) => {

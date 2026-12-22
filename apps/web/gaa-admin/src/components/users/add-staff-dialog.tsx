@@ -69,7 +69,9 @@ export function AddStaffDialog() {
         {grades.isError && (
           <p role="alert">Unable to load grades for this organisation.</p>
         )}
-        {organisationId && grades.data && (
+        {/* Gone as soon as it closes, not after the closing animation: a code
+            accepted in between must not add anyone. */}
+        {open && organisationId && grades.data && (
           <AddStaffForm
             grades={grades.data}
             key={organisationId}

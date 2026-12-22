@@ -232,7 +232,7 @@ export function ManageUserDialog({
   // A batch belongs to the session it started in: this user, with the dialog
   // open. Closing the dialog or changing user clears the selection, and a batch
   // that finishes after that must not change the screen. A change still waiting
-  // for its code ends too.
+  // for its code ends too, there and when another change is started.
   const sessionRef = useDialogSession(
     open ? user.id : null,
     () => {
@@ -376,6 +376,7 @@ export function ManageUserDialog({
   async function addRoles(afterStepUp = false): Promise<void> {
     const batch = selectedRoles;
     if (batch.length === 0) return;
+    stepUp.cancel();
     const session = sessionRef.current;
     setRoleResults(null);
     setAssigning(true);
@@ -420,6 +421,8 @@ export function ManageUserDialog({
     roleName: string,
     afterStepUp = false
   ) {
+    stepUp.cancel();
+    const session = sessionRef.current;
     try {
       await revokeMutation.mutateAsync({
         path: { assignment_id: assignmentId },
@@ -427,7 +430,7 @@ export function ManageUserDialog({
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-        else
+        else if (session === sessionRef.current)
           stepUp.ask(() => {
             // revoke() reports and toasts its own errors.
             void revoke(assignmentId, roleName, true);
@@ -443,6 +446,8 @@ export function ManageUserDialog({
   }
 
   async function toggleActive(afterStepUp = false) {
+    stepUp.cancel();
+    const session = sessionRef.current;
     try {
       await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -452,7 +457,7 @@ export function ManageUserDialog({
       if (isStepUpRequired(error)) {
         // A second refusal after a good code is the console-only case (#3453).
         if (afterStepUp) toast.error(REACTIVATE_STEP_UP_MESSAGE);
-        else
+        else if (session === sessionRef.current)
           stepUp.ask(() => {
             // toggleActive() reports and toasts its own errors.
             void toggleActive(true);
@@ -507,7 +512,7 @@ export function ManageUserDialog({
             <SignInSetup open={open} user={user} />
           </div>
           <div className="min-w-0">
-            <CmsAccessControl key={user.id} open={open} user={user} />
+            <CmsAccessControl open={open} user={user} />
           </div>
           <div className="min-w-0">
             <EmploymentSection

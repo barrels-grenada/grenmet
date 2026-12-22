@@ -10,6 +10,8 @@ import {
   opsLogEntryDetailSchema,
   opsLogEntryPageSchema,
   opsLogEntryPublicSchema,
+  opsLogHandoverListSchema,
+  opsLogHandoverPublicSchema,
   opsLogListSchema,
   opsPictureSchema,
 } from "@barrelsgd/api-client";
@@ -47,7 +49,7 @@ function safeId(id: string): string {
  * one place that does.
  */
 async function request<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   parser: { parse: (payload: unknown) => T },
   accessToken: string,
@@ -289,4 +291,105 @@ export function createLogComment(
     organisationId,
     body
   );
+}
+
+/** Mark an entry as an open item, or close it (`PUT .../entries/{id}/follow-up`). */
+export function setLogEntryFollowUp(
+  accessToken: string,
+  organisationId: string,
+  entryId: string,
+  open: boolean
+) {
+  return request(
+    "PUT",
+    `/opslog/org/entries/${safeId(entryId)}/follow-up`,
+    opsLogEntryPublicSchema,
+    accessToken,
+    organisationId,
+    { open }
+  );
+}
+
+/** A log's shift handovers, newest first (`GET /opslog/org/logs/{id}/handovers`). */
+export async function listHandovers(
+  accessToken: string,
+  organisationId: string,
+  logId: string
+) {
+  return (
+    await get(
+      `/opslog/org/logs/${safeId(logId)}/handovers`,
+      opsLogHandoverListSchema,
+      accessToken,
+      organisationId
+    )
+  ).data;
+}
+
+/** Hand over a shift (`POST /opslog/org/logs/{id}/handovers`). */
+export function createHandover(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  body: { period_from: string; period_to: string; note?: string }
+) {
+  return request(
+    "POST",
+    `/opslog/org/logs/${safeId(logId)}/handovers`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId,
+    body
+  );
+}
+
+/** One handover with its items (`GET /opslog/org/handovers/{id}`). */
+export function getHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return get(
+    `/opslog/org/handovers/${safeId(handoverId)}`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** Take over (`POST /opslog/org/handovers/{id}/acknowledge`). */
+export function acknowledgeHandover(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  return request(
+    "POST",
+    `/opslog/org/handovers/${safeId(handoverId)}/acknowledge`,
+    opsLogHandoverPublicSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** The handover as a PDF (`GET /opslog/org/handovers/{id}/pdf`), body unread. */
+export async function getHandoverPdf(
+  accessToken: string,
+  organisationId: string,
+  handoverId: string
+) {
+  const config = getAuthConfig();
+  const response = await fetch(
+    `${config.authApiBaseUrl}${config.authApiPrefix}/opslog/org/handovers/${safeId(handoverId)}/pdf`,
+    {
+      cache: "no-store",
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "x-barrels-organisation": organisationId,
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS * 3),
+    }
+  );
+  if (!response.ok) throw new OpsApiError(response.status);
+  return response;
 }

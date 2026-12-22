@@ -11226,11 +11226,33 @@ export { opsLogEntryPageSchema } from "./opsLogEntryPageSchema.js";
 export { opsLogEntryPublicSchema } from "./opsLogEntryPublicSchema.js";
 export { opsLogEntrySourceSchema } from "./opsLogEntrySourceSchema.js";
 export { opsLogEntryUpdateSchema } from "./opsLogEntryUpdateSchema.js";
+export { opsLogFollowUpUpdateSchema } from "./opsLogFollowUpUpdateSchema.js";
+export { opsLogHandoverCreateSchema } from "./opsLogHandoverCreateSchema.js";
+export { opsLogHandoverItemSchema } from "./opsLogHandoverItemSchema.js";
+export { opsLogHandoverListSchema } from "./opsLogHandoverListSchema.js";
+export { opsLogHandoverPublicSchema } from "./opsLogHandoverPublicSchema.js";
+export { opsLogHandoverSummarySchema } from "./opsLogHandoverSummarySchema.js";
+export { opsLogHandoverUpdateLineSchema } from "./opsLogHandoverUpdateLineSchema.js";
 export { opsLogListSchema } from "./opsLogListSchema.js";
 export { opsLogPublicSchema } from "./opsLogPublicSchema.js";
 export { opsLogRecordRefSchema } from "./opsLogRecordRefSchema.js";
 export { opsLogSummarySubscriptionSchema } from "./opsLogSummarySubscriptionSchema.js";
 export { opsLogUpdateSchema } from "./opsLogUpdateSchema.js";
+export {
+  opslogAcknowledgeHandoverErrorSchema,
+  opslogAcknowledgeHandoverHeadersSchema,
+  opslogAcknowledgeHandoverHeaderXBarrelsOrganisationSchema,
+  opslogAcknowledgeHandoverPathHandoverIdSchema,
+  opslogAcknowledgeHandoverPathSchema,
+  opslogAcknowledgeHandoverResponseSchema,
+  opslogAcknowledgeHandoverStatus200Schema,
+  opslogAcknowledgeHandoverStatus400Schema,
+  opslogAcknowledgeHandoverStatus401Schema,
+  opslogAcknowledgeHandoverStatus403Schema,
+  opslogAcknowledgeHandoverStatus404Schema,
+  opslogAcknowledgeHandoverStatus409Schema,
+  opslogAcknowledgeHandoverStatus422Schema,
+} from "./opslogAcknowledgeHandoverSchema.js";
 export {
   opslogCreateAttachmentBodySchema,
   opslogCreateAttachmentErrorSchema,
@@ -11296,6 +11318,22 @@ export {
   opslogCreateEntryStatus422Schema,
 } from "./opslogCreateEntrySchema.js";
 export {
+  opslogCreateHandoverBodySchema,
+  opslogCreateHandoverErrorSchema,
+  opslogCreateHandoverHeadersSchema,
+  opslogCreateHandoverHeaderXBarrelsOrganisationSchema,
+  opslogCreateHandoverPathLogIdSchema,
+  opslogCreateHandoverPathSchema,
+  opslogCreateHandoverResponseSchema,
+  opslogCreateHandoverStatus201Schema,
+  opslogCreateHandoverStatus400Schema,
+  opslogCreateHandoverStatus401Schema,
+  opslogCreateHandoverStatus403Schema,
+  opslogCreateHandoverStatus404Schema,
+  opslogCreateHandoverStatus409Schema,
+  opslogCreateHandoverStatus422Schema,
+} from "./opslogCreateHandoverSchema.js";
+export {
   opslogCreateLogBodySchema,
   opslogCreateLogErrorSchema,
   opslogCreateLogHeadersSchema,
@@ -11323,6 +11361,34 @@ export {
   opslogGetEntryStatus404Schema,
   opslogGetEntryStatus422Schema,
 } from "./opslogGetEntrySchema.js";
+export {
+  opslogGetHandoverPdfErrorSchema,
+  opslogGetHandoverPdfHeadersSchema,
+  opslogGetHandoverPdfHeaderXBarrelsOrganisationSchema,
+  opslogGetHandoverPdfPathHandoverIdSchema,
+  opslogGetHandoverPdfPathSchema,
+  opslogGetHandoverPdfResponseSchema,
+  opslogGetHandoverPdfStatus200Schema,
+  opslogGetHandoverPdfStatus400Schema,
+  opslogGetHandoverPdfStatus401Schema,
+  opslogGetHandoverPdfStatus403Schema,
+  opslogGetHandoverPdfStatus404Schema,
+  opslogGetHandoverPdfStatus422Schema,
+} from "./opslogGetHandoverPdfSchema.js";
+export {
+  opslogGetHandoverErrorSchema,
+  opslogGetHandoverHeadersSchema,
+  opslogGetHandoverHeaderXBarrelsOrganisationSchema,
+  opslogGetHandoverPathHandoverIdSchema,
+  opslogGetHandoverPathSchema,
+  opslogGetHandoverResponseSchema,
+  opslogGetHandoverStatus200Schema,
+  opslogGetHandoverStatus400Schema,
+  opslogGetHandoverStatus401Schema,
+  opslogGetHandoverStatus403Schema,
+  opslogGetHandoverStatus404Schema,
+  opslogGetHandoverStatus422Schema,
+} from "./opslogGetHandoverSchema.js";
 export {
   opslogGetSummarySubscriptionErrorSchema,
   opslogGetSummarySubscriptionHeadersSchema,
@@ -11377,6 +11443,22 @@ export {
   opslogListEntriesStatus422Schema,
 } from "./opslogListEntriesSchema.js";
 export {
+  opslogListHandoversErrorSchema,
+  opslogListHandoversHeadersSchema,
+  opslogListHandoversHeaderXBarrelsOrganisationSchema,
+  opslogListHandoversPathLogIdSchema,
+  opslogListHandoversPathSchema,
+  opslogListHandoversQueryLimitSchema,
+  opslogListHandoversQuerySchema,
+  opslogListHandoversResponseSchema,
+  opslogListHandoversStatus200Schema,
+  opslogListHandoversStatus400Schema,
+  opslogListHandoversStatus401Schema,
+  opslogListHandoversStatus403Schema,
+  opslogListHandoversStatus404Schema,
+  opslogListHandoversStatus422Schema,
+} from "./opslogListHandoversSchema.js";
+export {
   opslogListLogsErrorSchema,
   opslogListLogsHeadersSchema,
   opslogListLogsHeaderXBarrelsOrganisationSchema,
@@ -11390,6 +11472,22 @@ export {
   opslogListLogsStatus404Schema,
   opslogListLogsStatus422Schema,
 } from "./opslogListLogsSchema.js";
+export {
+  opslogSetEntryFollowUpBodySchema,
+  opslogSetEntryFollowUpErrorSchema,
+  opslogSetEntryFollowUpHeadersSchema,
+  opslogSetEntryFollowUpHeaderXBarrelsOrganisationSchema,
+  opslogSetEntryFollowUpPathEntryIdSchema,
+  opslogSetEntryFollowUpPathSchema,
+  opslogSetEntryFollowUpResponseSchema,
+  opslogSetEntryFollowUpStatus200Schema,
+  opslogSetEntryFollowUpStatus400Schema,
+  opslogSetEntryFollowUpStatus401Schema,
+  opslogSetEntryFollowUpStatus403Schema,
+  opslogSetEntryFollowUpStatus404Schema,
+  opslogSetEntryFollowUpStatus409Schema,
+  opslogSetEntryFollowUpStatus422Schema,
+} from "./opslogSetEntryFollowUpSchema.js";
 export {
   opslogSetSummarySubscriptionBodySchema,
   opslogSetSummarySubscriptionErrorSchema,

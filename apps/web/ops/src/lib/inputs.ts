@@ -36,6 +36,33 @@ export const commentFormSchema = z.object({
   text: z.string().trim().min(1, "Write the update").max(5000),
 });
 
+/** A `datetime-local` value read as Grenada time (UTC-4, no daylight saving). */
+const localTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u, "Give the date and time")
+  .transform((value) => `${value}:00-04:00`)
+  .refine((value) => Number.isFinite(Date.parse(value)), "Not a real date");
+
+const MAX_SHIFT_MS = 31 * 24 * 60 * 60 * 1000;
+
+/** The hand-over form. Limits mirror `OpsLogHandoverCreate` and its period rules. */
+export const handoverFormSchema = z
+  .object({ from: localTime, to: localTime, note: optional(2000) })
+  .refine((v) => Date.parse(v.to) > Date.parse(v.from), {
+    message: "The shift must end after it starts",
+  })
+  .refine((v) => Date.parse(v.to) - Date.parse(v.from) <= MAX_SHIFT_MS, {
+    message: "A handover covers at most 31 days",
+  });
+
+/** Mark as an open item ("open") or close it ("close"). */
+export const followUpFormSchema = z.object({
+  change: z.enum(["open", "close"]),
+});
+
+/** Acknowledging sends nothing but the confirmation. */
+export const acknowledgeFormSchema = z.object({});
+
 /** Largest body a write route reads. The biggest valid form is about 50 KB of text. */
 export const MAX_BODY_BYTES = 64 * 1024;
 

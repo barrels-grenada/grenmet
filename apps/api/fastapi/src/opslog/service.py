@@ -150,9 +150,18 @@ async def update_log(
     return log
 
 
-def _require_active(log: OpsLog) -> None:
+def require_active(log: OpsLog) -> None:
     if log.archived_at is not None:
         raise OpsLogConflictError("This log is archived")
+
+
+async def active_log(
+    session: AsyncSession, *, organisation_id: str, log_id: str
+) -> OpsLog:
+    """A log that still takes writes."""
+    log = await get_log(session, organisation_id=organisation_id, log_id=log_id)
+    require_active(log)
+    return log
 
 
 # --- categories -------------------------------------------------------------------
@@ -333,7 +342,7 @@ class EntryFilters:
     q: str | None = None
 
 
-async def _names(
+async def user_names(
     session: AsyncSession, user_ids: set[uuid.UUID]
 ) -> dict[uuid.UUID, str | None]:
     if not user_ids:
@@ -355,10 +364,10 @@ async def _comment_counts(
     return {row[0]: row[1] for row in rows.tuples()}
 
 
-async def _views(
+async def entry_views(
     session: AsyncSession, entries: Sequence[OpsLogEntry]
 ) -> list[EntryView]:
-    names = await _names(session, {e.author_id for e in entries if e.author_id})
+    names = await user_names(session, {e.author_id for e in entries if e.author_id})
     counts = await _comment_counts(session, [e.id for e in entries])
     return [
         EntryView(
@@ -453,7 +462,7 @@ async def list_entries(
     ).all()
     page = list(rows[:limit])
     next_cursor = _encode_cursor(page[-1]) if len(rows) > limit else None
-    return await _views(session, page), next_cursor
+    return await entry_views(session, page), next_cursor
 
 
 async def _get_entry(
@@ -476,6 +485,23 @@ async def _get_entry(
     return entry
 
 
+async def locked_entry(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    entry_id: str,
+    can_read_private: bool,
+) -> OpsLogEntry:
+    """The entry with its row locked until the caller commits."""
+    return await _get_entry(
+        session,
+        organisation_id=organisation_id,
+        entry_id=entry_id,
+        can_read_private=can_read_private,
+        lock=True,
+    )
+
+
 async def get_entry(
     session: AsyncSession,
     *,
@@ -496,8 +522,8 @@ async def get_entry(
             .order_by(OpsLogComment.created_at, OpsLogComment.id)
         )
     ).all()
-    names = await _names(session, {c.author_id for c in comments})
-    [view] = await _views(session, [entry])
+    names = await user_names(session, {c.author_id for c in comments})
+    [view] = await entry_views(session, [entry])
     return view, [
         CommentView(comment=c, author_name=names.get(c.author_id)) for c in comments
     ]
@@ -513,7 +539,7 @@ async def create_entry(
     payload: OpsLogEntryCreate,
 ) -> EntryView:
     log = await get_log(session, organisation_id=organisation_id, log_id=log_id)
-    _require_active(log)
+    require_active(log)
     if payload.private and not can_write_private:
         raise OpsLogForbiddenError("You cannot write private entries")
     category_id = await _usable_category(
@@ -555,7 +581,7 @@ async def update_entry(
         can_read_private=can_read_private,
     )
     log = await get_log(session, organisation_id=organisation_id, log_id=entry.log_id)
-    _require_active(log)
+    require_active(log)
     if entry.source == OpsLogEntrySource.AUTOMATIC.value:
         raise OpsLogConflictError("Automatic entries cannot be edited; add a comment")
     if log.edit_rule != OpsLogEditRule.OPEN.value:
@@ -587,7 +613,7 @@ async def update_entry(
         await session.flush()
         await publish_entry_updated(session, entry)
     await session.flush()
-    [view] = await _views(session, [entry])
+    [view] = await entry_views(session, [entry])
     return view
 
 
@@ -607,7 +633,7 @@ async def add_comment(
         can_read_private=can_read_private,
     )
     log = await get_log(session, organisation_id=organisation_id, log_id=entry.log_id)
-    _require_active(log)
+    require_active(log)
     if log.edit_rule == OpsLogEditRule.LOCKED.value:
         raise OpsLogConflictError("This log is locked; entries take no comments")
     comment = OpsLogComment(

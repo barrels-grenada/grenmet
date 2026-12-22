@@ -3,8 +3,10 @@
 Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
 needs the ``opslog`` entitlement and the caller the key each route names:
 
-- ``opslog.entries.read``: list logs, categories and entries, read an entry;
-- ``opslog.entries.write``: write an entry, add a comment or a photo;
+- ``opslog.entries.read``: list logs, categories and entries, read an entry or a
+  shift handover;
+- ``opslog.entries.write``: write an entry, add a comment or a photo, mark or
+  close an open item, make or acknowledge a shift handover;
 - ``opslog.entries.edit``: edit your own entry (its own key since #3424);
 - ``opslog.entries.private``: see and write private entries (others get 404);
 - ``opslog.settings.manage``: create and change logs and categories.
@@ -17,14 +19,16 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi.concurrency import run_in_threadpool
 
+from src.db_io import end_transaction
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants, record_links
 from src.organisations.dependencies import OrgContext, require_org_permission
 
-from . import attachments, service, summary
+from . import attachments, handover, handover_pdf, service, summary
 from .models import OpsLogEntry, OpsLogEntrySource
 from .schemas import (
     OpsLogAttachmentCreate,
@@ -41,6 +45,11 @@ from .schemas import (
     OpsLogEntryPage,
     OpsLogEntryPublic,
     OpsLogEntryUpdate,
+    OpsLogFollowUpUpdate,
+    OpsLogHandoverCreate,
+    OpsLogHandoverList,
+    OpsLogHandoverPublic,
+    OpsLogHandoverSummary,
     OpsLogList,
     OpsLogPublic,
     OpsLogRecordRef,
@@ -133,6 +142,8 @@ def _entry(
         comment_count=view.comment_count,
         edited_at=entry.edited_at,
         created_at=entry.created_at,
+        follow_up_at=entry.follow_up_at,
+        follow_up_closed_at=entry.follow_up_closed_at,
     )
 
 
@@ -538,3 +549,209 @@ async def set_summary_subscription(
     )
     await session.commit()
     return OpsLogSummarySubscription(subscribed=subscribed)
+
+
+# --- shift handover ---------------------------------------------------------------
+
+
+def _handover_summary(
+    view: handover.HandoverView, org: OrgContext
+) -> OpsLogHandoverSummary:
+    row = view.handover
+    return OpsLogHandoverSummary(
+        id=row.id,
+        log_id=row.log_id,
+        log_name=row.log_name,
+        period_from=row.period_from,
+        period_to=row.period_to,
+        note=row.note,
+        created_by_name=row.created_by_name,
+        created_by_me=row.created_by == org.user.id,
+        created_at=row.created_at,
+        acknowledged_by_name=row.acknowledged_by_name,
+        acknowledged_at=row.acknowledged_at,
+        open_count=len(view.open_items),
+        closed_count=len(view.closed_items),
+    )
+
+
+def _handover(view: handover.HandoverView, org: OrgContext) -> OpsLogHandoverPublic:
+    return OpsLogHandoverPublic(
+        **_handover_summary(view, org).model_dump(),
+        open_items=view.open_items,
+        closed_items=view.closed_items,
+        open_items_since=view.open_items_since,
+    )
+
+
+@router.put(
+    "/org/entries/{entry_id}/follow-up",
+    response_model=OpsLogEntryPublic,
+    summary="Mark an entry as an open item, or close it",
+    description=(
+        "An open item is listed on every shift handover until it is closed. The "
+        "entry's text does not change, so every edit rule allows this; archived "
+        "logs refuse. Repeating a call changes nothing."
+    ),
+    operation_id="opslogSetEntryFollowUp",
+    responses=WRITE_ERRORS,
+)
+async def set_follow_up(
+    *,
+    session: SessionDep,
+    org: OpsLogWriter,
+    entry_id: str,
+    payload: OpsLogFollowUpUpdate,
+) -> Any:
+    view = await handover.set_follow_up(
+        session,
+        organisation_id=org.organisation_id,
+        entry_id=entry_id,
+        user=org.user,
+        can_read_private=await _can_private(session, org),
+        open_item=payload.open,
+    )
+    await session.commit()
+    [public] = await _entries(session, org, [view])
+    return public
+
+
+@router.get(
+    "/org/logs/{log_id}/handovers",
+    response_model=OpsLogHandoverList,
+    summary="List a log's shift handovers",
+    description="Newest first. Counts leave out what you may not see.",
+    operation_id="opslogListHandovers",
+    responses=READ_ERRORS,
+)
+async def list_handovers(
+    *,
+    session: SessionDep,
+    org: OpsLogReader,
+    log_id: str,
+    limit: Annotated[int, Query(ge=1, le=service.MAX_PAGE)] = 20,
+) -> Any:
+    views = await handover.list_handovers(
+        session,
+        organisation_id=org.organisation_id,
+        log_id=log_id,
+        can_read_private=await _can_private(session, org),
+        limit=limit,
+    )
+    return OpsLogHandoverList(
+        data=[_handover_summary(v, org) for v in views], limit=limit
+    )
+
+
+@router.post(
+    "/org/logs/{log_id}/handovers",
+    response_model=OpsLogHandoverPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Hand over a shift",
+    description=(
+        "Copies every open item of the log, and the items closed inside the "
+        "period you state (at most 31 days, not in the future), with your note. "
+        "Someone else acknowledges it."
+    ),
+    operation_id="opslogCreateHandover",
+    responses=WRITE_ERRORS,
+)
+async def create_handover(
+    *,
+    session: SessionDep,
+    org: OpsLogWriter,
+    log_id: str,
+    payload: OpsLogHandoverCreate,
+) -> Any:
+    view = await handover.create_handover(
+        session,
+        organisation_id=org.organisation_id,
+        log_id=log_id,
+        author=org.user,
+        can_read_private=await _can_private(session, org),
+        payload=payload,
+    )
+    await session.commit()
+    return _handover(view, org)
+
+
+@router.get(
+    "/org/handovers/{handover_id}",
+    response_model=OpsLogHandoverPublic,
+    summary="Read a shift handover",
+    description=(
+        "The items as they stood when it was made. Private items need "
+        "`opslog.entries.private`."
+    ),
+    operation_id="opslogGetHandover",
+    responses=READ_ERRORS,
+)
+async def get_handover(
+    *, session: SessionDep, org: OpsLogReader, handover_id: str
+) -> Any:
+    view = await handover.get_handover(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        can_read_private=await _can_private(session, org),
+    )
+    return _handover(view, org)
+
+
+@router.post(
+    "/org/handovers/{handover_id}/acknowledge",
+    response_model=OpsLogHandoverPublic,
+    summary="Acknowledge a shift handover",
+    description=(
+        "Records your name and the time, once. Not the person who made it. "
+        "Nothing about the handover changes afterwards."
+    ),
+    operation_id="opslogAcknowledgeHandover",
+    responses=WRITE_ERRORS,
+)
+async def acknowledge_handover(
+    *, session: SessionDep, org: OpsLogWriter, handover_id: str
+) -> Any:
+    view = await handover.acknowledge(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        user=org.user,
+        can_read_private=await _can_private(session, org),
+    )
+    await session.commit()
+    return _handover(view, org)
+
+
+@router.get(
+    "/org/handovers/{handover_id}/pdf",
+    summary="Download a shift handover as PDF",
+    description="The same content as the handover you can read.",
+    operation_id="opslogGetHandoverPdf",
+    response_class=Response,
+    responses={
+        **READ_ERRORS,
+        200: {"content": {"application/pdf": {}}, "description": "The PDF"},
+    },
+)
+async def get_handover_pdf(
+    *, session: SessionDep, org: OpsLogReader, handover_id: str
+) -> Any:
+    view = await handover.get_handover(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        can_read_private=await _can_private(session, org),
+    )
+    public = _handover(view, org)
+    await end_transaction(session)
+    content = await run_in_threadpool(handover_pdf.render_handover_pdf, public)
+    filename = f"shift-handover-{public.period_to:%Y-%m-%d-%H%M}.pdf"
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+        },
+    )

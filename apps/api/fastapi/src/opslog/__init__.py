@@ -5,8 +5,9 @@
 scoped: the airport authority is one organisation like any other.
 
 - **Tables** in the `opslog` schema of the main database (migration
-  `2026-11-25_opslog.py`, revision `opslog20261125`): `log`, `category` (three levels,
-  `depth` 1 to 3), `entry`, `entry_comment` (insert only). Models are `OpsLog*` classes.
+  `2026-11-25_opslog.py`, revision `opslog20261125`; `handover` in
+  `2026-12-22_opslog_handover.py`): `log`, `category` (three levels,
+  `depth` 1 to 3), `entry`, `entry_comment` (insert only), `handover`. Models are `OpsLog*` classes.
   Ids are prefixed strings (`olg_`, `olc_`, `ole_`, `olm_`). `author_id` is an auth user
   id with no foreign key.
 - **Routes** (`router.py`, zone `org`, ADR-0025): every route uses
@@ -35,8 +36,14 @@ scoped: the airport authority is one organisation like any other.
   UTC): members subscribe per log; the notifications module delivers it (event
   `opslog.daily_summary`); private entries are never counted or quoted;
   suspended organisations and people without the read key get nothing.
-- **Not built yet** (issue #1875): category notifications, structured logs and
-  the shift handover report.
+- **Shift handover** (`handover.py`, #1875): the log has no shifts, so the person
+  handing over states the period. An open item is an entry marked for follow-up
+  (`follow_up_*` columns) and not yet closed; a handover copies every open item of
+  the log plus those closed in the period into `handover.items`, and only the
+  one acknowledgement (by someone else, under a row lock) is written afterwards.
+  Private items are filtered at read. Open incidents are not pulled in: mark the
+  incident's automatic entry.
+- **Not built yet** (issue #1875): category notifications and structured logs.
 
 Keyword search (`q`) is an unindexed `ILIKE` within one log; fine at airport volumes,
 add a trigram index if a log grows large.

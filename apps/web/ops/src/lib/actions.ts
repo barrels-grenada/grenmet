@@ -53,7 +53,7 @@ const FORBIDDEN =
 const CONFLICT =
   "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
 
-function failure(error: unknown): ActionResult {
+export function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
@@ -62,7 +62,7 @@ function failure(error: unknown): ActionResult {
   return { kind: "failed", message: "That did not go through. Try again." };
 }
 
-async function organisationId(accessToken: string, slug: string) {
+export async function organisationId(accessToken: string, slug: string) {
   const membership = findMembership(await listMyMemberships(accessToken), slug);
   return membership?.organisation.id ?? null;
 }
@@ -165,11 +165,11 @@ export type IncidentLoad =
   | { kind: "no-access" }
   | { kind: "unavailable" };
 
-async function membershipFor(accessToken: string, slug: string) {
+export async function membershipFor(accessToken: string, slug: string) {
   return findMembership(await listMyMemberships(accessToken), slug);
 }
 
-function loadFailure(error: unknown) {
+export function loadFailure(error: unknown) {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" } as const;
     if (error.status === 403) return { kind: "no-access" } as const;

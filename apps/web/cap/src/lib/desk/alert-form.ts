@@ -60,6 +60,8 @@ export interface AlertFormState {
   colour: GmsColour | null;
   fields: AlertFields;
   product: GmsProduct | null;
+  /** The saved draft had Advisory, which is why no product is chosen. */
+  retiredProduct?: boolean;
   sectors: SectorKey[];
   /** Source bulletin parameters to save (empty: none linked). */
   sourceParameters: CapNameValue[];
@@ -76,6 +78,8 @@ export interface EditCarryOver {
   otherInfo: CapInfoCreate[];
   /** Parameters of the first info block the form does not manage. */
   otherParameters: CapNameValue[];
+  /** A retired product was dropped from a later block. */
+  removedFromOtherInfo?: boolean;
 }
 
 const SOURCE_PARAMETERS = new Set([
@@ -89,12 +93,8 @@ const MANAGED_PARAMETERS = new Set([
   SECTORS_PARAMETER,
   ...SOURCE_PARAMETERS,
 ]);
-const PRODUCTS: readonly GmsProduct[] = [
-  "Outlook",
-  "Watch",
-  "Warning",
-  "Advisory",
-];
+/** The offered products. A draft saved with a retired one opens with none chosen. */
+const PRODUCTS: readonly GmsProduct[] = ["Outlook", "Watch", "Warning"];
 
 /**
  * The status a new warning starts with. Staging is for rehearsal, so a new
@@ -237,6 +237,25 @@ export function infoToCreate(info: CapInfoPublic): CapInfoCreate {
   };
 }
 
+const isRetiredProduct = (item: CapNameValue) =>
+  item.value_name === PRODUCT_PARAMETER && item.value === "Advisory";
+
+/**
+ * An information block the desk does not edit, without a retired product the
+ * API would refuse on every save. Another service's warning is kept as sent.
+ */
+function carriedInfo(info: CapInfoPublic, imported: boolean): CapInfoCreate {
+  const block = infoToCreate(info);
+  return imported
+    ? block
+    : {
+        ...block,
+        parameters: (block.parameters ?? []).filter(
+          (item) => !isRetiredProduct(item)
+        ),
+      };
+}
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -274,6 +293,7 @@ export function formFromAlert(
         web: first?.web ?? "",
       },
       product,
+      retiredProduct: parameters.some(isRetiredProduct),
       sectors: parseSectors(parameterValue(parameters, SECTORS_PARAMETER)),
       sourceParameters: parameters.filter((item) =>
         SOURCE_PARAMETERS.has(item.value_name)
@@ -286,10 +306,15 @@ export function formFromAlert(
         resources: first ? infoToCreate(first).resources : [],
         response_types: first?.response_types,
       },
-      otherInfo: rest.map(infoToCreate),
+      otherInfo: rest.map((info) =>
+        carriedInfo(info, Boolean(alert.import_source))
+      ),
       otherParameters: parameters.filter(
         (item) => !MANAGED_PARAMETERS.has(item.value_name)
       ),
+      removedFromOtherInfo:
+        !alert.import_source &&
+        rest.some((info) => (info.parameters ?? []).some(isRetiredProduct)),
     },
   };
 }
@@ -313,7 +338,10 @@ export function blockingError(
     return "Select at least one CAP category.";
   }
   if (!form.product) {
-    return "Choose the product: Outlook, Watch, Warning or Small Craft Advisory.";
+    const choose = "Choose the product: Outlook, Watch or Warning.";
+    return form.retiredProduct
+      ? `This draft had Advisory, which is no longer offered. ${choose} For a green advisory, issue a green GMS alert in the GMS portal.`
+      : choose;
   }
   if (needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;

@@ -333,6 +333,7 @@ def test_weather_without_significance_that_the_sheet_notes_is_no_false_alarm(
     changes: dict[str, object] = {"c9": indicator, "c10": present, "c11": past}
     old, _ = parallel_compare.old_hours(sheet(row(**changes)))
     fields = dict(old[HOUR]) | dict.fromkeys(parallel_compare.PLAIN_WEATHER, "")
+    fields["station_wx_indicator"] = str(indicator or 2)
     new = parallel_compare.new_hours([export_row(fields)])
     result = parallel_compare.compare(old, new)
     assert result.differences == []
@@ -363,6 +364,20 @@ def test_a_row_that_is_not_accepted_does_not_count() -> None:
     new = parallel_compare.new_hours([draft])
     (diff,) = parallel_compare.compare(old, new).differences
     assert diff.reason == parallel_compare.ONLY_OLD
+
+
+@pytest.mark.parametrize("sheet_indicator", ["", 0, 2])
+@pytest.mark.parametrize("register_indicator", ["1", "4", "7", ""])
+def test_weather_may_not_be_missing_unless_eregister_says_it_is_omitted(
+    sheet_indicator: object, register_indicator: str
+) -> None:
+    changes: dict[str, object] = {"c9": sheet_indicator, "c10": 2, "c11": 22}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    fields = dict(old[HOUR]) | dict.fromkeys(parallel_compare.PLAIN_WEATHER, "")
+    fields["station_wx_indicator"] = register_indicator
+    new = parallel_compare.new_hours([export_row(fields)])
+    found = {d.element for d in parallel_compare.compare(old, new).differences}
+    assert found >= set(parallel_compare.PLAIN_WEATHER)
 
 
 def test_what_a_rule_let_pass_is_shown_and_reported(
@@ -424,12 +439,22 @@ def test_an_export_row_without_a_readable_time_exits_with_2(tmp_path: Path) -> N
 def test_the_report_never_overwrites_a_record(tmp_path: Path) -> None:
     files = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
     period = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
-    for name in (files[1], files[3]):
+    link = tmp_path / "another-name.csv"
+    link.hardlink_to(files[1])
+    for name in (files[1], files[3], str(link)):
         before = Path(name).read_bytes()
         with pytest.raises(SystemExit) as stop:
             compare_parallel_run.main([*files, *period, "--report", name])
         assert stop.value.code == 2
         assert Path(name).read_bytes() == before
+
+
+def test_a_time_outside_the_calendar_exits_with_2(tmp_path: Path) -> None:
+    files = _files(tmp_path, sheet(row()), [export_row(matching_fields())])
+    period = _period("0001-01-01T00:00:00+14:00", "2027-01-04T17:00:00Z")
+    with pytest.raises(SystemExit) as stop:
+        compare_parallel_run.main([*files, *period])
+    assert stop.value.code == 2
 
 
 def test_unreadable_old_row_is_reported() -> None:

@@ -52,11 +52,13 @@ not a difference by itself. An eRegister row that is not accepted does not count
 
 Weather without significance (ww 00 to 03, W 0 to 2, for example past weather 22) is left out
 of a report when the indicator is 2, 3, 5 or 6 (WMO-No. 306, 12.2.6.2), and eRegister does not
-accept it there. So it is not a difference when only the sheet shows it. Weather of
-significance beside such an indicator is one: correct the record that is wrong.
+accept it there. So it is not a difference when only the sheet shows it, eRegister's indicator
+is one of those, and the sheet's own indicator is one of those, 0 or empty.
+Weather of significance that only one record shows is always a difference: correct the record
+that is wrong.
 
-What a rule let pass is never hidden. It is printed after the differences with the rule, the
-values and how often, and each one is a line in the report with a reason that starts with
+What a rule let pass is never hidden. It is printed after the differences with the rule and how
+often, and each one is a line with both values in the report, with a reason that starts with
 `not counted`: weather without significance, no weather indicator in the old record, or a
 calculated value within the tolerance. It does not change the exit status. Read these lines
 too, and raise one that looks wrong with the GMS lead. Reasons for a difference:

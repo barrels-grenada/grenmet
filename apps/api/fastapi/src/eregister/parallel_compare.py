@@ -57,6 +57,8 @@ EXACT_ELEMENTS = (
 )
 #: Weather indicators that say the weather group is in the report (Code table 1860).
 WEATHER_INCLUDED = (1, 4, 7)
+#: The ones that say it is left out.
+WEATHER_OMITTED = (2, 3, 5, 6)
 #: The highest code of each weather element that is "without significance" (WMO-No. 306
 #: Vol. I.1, 12.2.6.2). When nothing is above them the weather group is left out.
 PLAIN_WEATHER = {"present_wx": 3, "past_wx_1": 2, "past_wx_2": 2}
@@ -200,14 +202,17 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
     return {name: value for name, value in found.items() if not coded.get(name)}
 
 
-def _rightly_omitted(old: Mapping[str, str]) -> bool:
+def _rightly_omitted(old: Mapping[str, str], new: Mapping[str, str]) -> bool:
     """The sheet notes weather that a report leaves out, so eRegister has none.
 
-    That is so when the indicator does not say the group is included and no code is of
-    significance (12.2.6.1 to 12.2.6.3). A sheet can still note such codes (W1W2 22
-    beside ix 2), and eRegister refuses them beside an indicator that says "omitted".
+    That is so when eRegister's indicator says the group is omitted, the sheet's does
+    not say it is included, and no code is of significance (12.2.6.1 to 12.2.6.3). A
+    sheet can still note such codes (W1W2 22 beside ix 2), and eRegister refuses them
+    there.
     """
     if _number(old.get("station_wx_indicator", "")) in WEATHER_INCLUDED:
+        return False
+    if _number(new.get("station_wx_indicator", "")) not in WEATHER_OMITTED:
         return False
     codes = {name: _number(old.get(name) or "0") for name in PLAIN_WEATHER}
     return all(
@@ -313,7 +318,9 @@ def new_hours(
     return hours
 
 
-def _passed_by(old: Mapping[str, str], element: str, found: Difference) -> str | None:
+def _passed_by(
+    old: Mapping[str, str], new: Mapping[str, str], element: str, found: Difference
+) -> str | None:
     """The rule that makes this no difference, or none."""
     if found.reason == PASSED_TOLERANCE:
         return PASSED_TOLERANCE
@@ -321,7 +328,7 @@ def _passed_by(old: Mapping[str, str], element: str, found: Difference) -> str |
     # compared.
     if element == "station_wx_indicator" and old.get(element, "") in ("", "0"):
         return PASSED_NO_INDICATOR
-    if element in PLAIN_WEATHER and not found.eregister and _rightly_omitted(old):
+    if element in PLAIN_WEATHER and not found.eregister and _rightly_omitted(old, new):
         return PASSED_PLAIN_WEATHER
     return None
 
@@ -432,7 +439,7 @@ def compare(
                 )
                 if found is None:
                     continue
-                if rule := _passed_by(old[hour], element, found):
+                if rule := _passed_by(old[hour], new[hour], element, found):
                     passed.append(replace(found, reason=rule))
                 else:
                     differences.append(found)

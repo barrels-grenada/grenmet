@@ -50,7 +50,17 @@ def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if moment.tzinfo is None:
         return moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC)
+    try:
+        return moment.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _same_file(report: Path, source: Path) -> bool:
+    """Also by another name: a link, or another letter case on a Windows drive."""
+    if report.resolve() == source.resolve():
+        return True
+    return report.exists() and source.exists() and report.samefile(source)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -75,9 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--end must be after --start")
     if args.end - args.start > MAX_PERIOD:
         parser.error(f"the period is longer than {MAX_PERIOD.days} days")
-    if args.report and args.report.resolve() in (
-        args.old.resolve(),
-        args.export.resolve(),
+    if args.report and any(
+        _same_file(args.report, source) for source in (args.old, args.export)
     ):
         parser.error("--report would overwrite one of the two records")
 

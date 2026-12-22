@@ -7,9 +7,11 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import step_up
 from src.auth.app_dependencies import user_for_app
 from src.auth.browser import (
     BearerCredential,
+    BrowserUser,
     CookieSecret,
     get_browser_or_token_user,
 )
@@ -25,6 +27,7 @@ from src.janitorial.exceptions import CatalogueUnavailableError
 from src.models import TokenPayload
 
 from . import database
+from .people.schemas import ContractorCreate
 
 
 async def get_session() -> AsyncGenerator[AsyncSession]:
@@ -39,6 +42,32 @@ async def get_session() -> AsyncGenerator[AsyncSession]:
 
 
 JanitorialSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def require_access_step_up(
+    user: BrowserUser, main: SessionDep, bearer: BearerCredential
+) -> None:
+    """Route dependency for a change to who sees records (ADR-0070 section 3).
+
+    The rule of ``POST /auth/role-assignments``: a superuser needs a recent code on their
+    console or GMS portal session, and a key holder who is not a superuser is not asked.
+    A cookie session has no token to carry a code, so a superuser is refused there."""
+    if bearer is not None:
+        await step_up.require_step_up_on_console(main, user, bearer.credentials)
+    elif user.is_superuser:
+        raise step_up.StepUpRequiredError()
+
+
+async def require_contractor_step_up(
+    payload: ContractorCreate,
+    user: BrowserUser,
+    main: SessionDep,
+    bearer: BearerCredential,
+) -> None:
+    """The same for a new contractor that arrives with its organisation. One without
+    gives nobody access until it is linked, so it needs no code."""
+    if payload.organisationSlug is not None:
+        await require_access_step_up(user, main, bearer)
 
 
 JANITOR_APP = "janitor"

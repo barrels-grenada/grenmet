@@ -59391,7 +59391,7 @@
           "models-guidance"
         ],
         "summary": "Approve or reject an organisation access request (staff)",
-        "description": "Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation.",
+        "description": "Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation, so a superuser who approves needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved). A rejection does not.",
         "operationId": "modelsDecideAccessRequest",
         "security": [
           {
@@ -59452,7 +59452,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Insufficient permission, or a superuser approving without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -67753,7 +67753,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -67787,7 +67787,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -67967,7 +67967,7 @@
           "janitorial"
         ],
         "summary": "Link a cleaning contractor to its organisation",
-        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetContractorOrganisation",
         "security": [
           {
@@ -68021,7 +68021,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -68266,7 +68266,7 @@
           "janitorial"
         ],
         "summary": "Grant buildings to a person",
-        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.",
+        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateGrants",
         "requestBody": {
           "content": {
@@ -68304,7 +68304,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -68371,7 +68371,7 @@
           "janitorial"
         ],
         "summary": "Revoke a building grant",
-        "description": "Ends a building grant. The grant is kept in history.",
+        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialRevokeGrant",
         "security": [
           {
@@ -68408,7 +68408,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -69318,7 +69318,7 @@
           "janitorial"
         ],
         "summary": "Set a site's client organisation",
-        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.",
+        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteClient",
         "security": [
           {
@@ -69373,7 +69373,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -69432,7 +69432,7 @@
           "janitorial"
         ],
         "summary": "Link a contractor to a site it serves",
-        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
+        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteContractor",
         "security": [
           {
@@ -69497,7 +69497,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {

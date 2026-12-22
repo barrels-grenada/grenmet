@@ -12,12 +12,38 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { createContext, use, useState } from "react";
 import { toast } from "sonner";
+import type { TwoStepProblem } from "@/components/users/superuser-action-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+  twoStepProblem,
+} from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
+import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { errorMessage } from "./api";
 
-/** A dialog form that saves through `save`, then refreshes server data. */
+const LockedContext = createContext(false);
+
+/**
+ * The checkbox to use in a `SaveDialog`. Ours is not a native form control, so the
+ * locked `<fieldset>` around the fields does not lock it.
+ */
+export function DialogCheckbox({
+  disabled,
+  ...props
+}: ComponentProps<typeof Checkbox>) {
+  const locked = use(LockedContext);
+  return <Checkbox {...props} disabled={locked || disabled} />;
+}
+
+/**
+ * A dialog form that saves through `save`, then refreshes server data. When the API
+ * asks for a recent code, the form locks and `save` runs again after it, so a `save`
+ * of several requests must send first the one that can be refused for a code.
+ */
 export function SaveDialog({
   children,
   description,
@@ -37,18 +63,26 @@ export function SaveDialog({
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const mutation = useMutation({ mutationFn: save });
+  const stepUp = useStepUpRetry();
+  const locked = mutation.isPending || stepUp.waiting;
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(afterCode = false) {
     setError("");
+    setTwoStep(null);
     try {
       await mutation.mutateAsync();
       toast.success(success);
       onClose();
       router.refresh();
     } catch (caught) {
-      setError(errorMessage(caught, "Could not save. Try again."));
+      const missing = twoStepProblem(caught);
+      if (missing) setTwoStep(missing);
+      else if (!isStepUpRequired(caught)) {
+        setError(errorMessage(caught, "Could not save. Try again."));
+      } else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+      else stepUp.ask(() => void submit(true));
     }
   }
 
@@ -60,28 +94,39 @@ export function SaveDialog({
       open
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form className="space-y-4" onSubmit={submit}>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? (
               <DialogDescription>{description}</DialogDescription>
             ) : null}
           </DialogHeader>
-          {children}
+          <fieldset className="min-w-0 space-y-4" disabled={locked}>
+            <LockedContext value={locked}>{children}</LockedContext>
+          </fieldset>
           {error ? (
             <p className="text-destructive text-sm" role="alert">
               {error}
             </p>
           ) : null}
+          {twoStep ? <TwoStepNotice problem={twoStep} /> : null}
           <DialogFooter>
             <Button onClick={onClose} type="button" variant="outline">
               Cancel
             </Button>
-            <Button disabled={mutation.isPending} type="submit">
+            <Button disabled={locked} type="submit">
               {submitLabel}
             </Button>
           </DialogFooter>
         </form>
+        {/* A form of its own, so it sits beside that one, not inside it. */}
+        {stepUp.prompt}
       </DialogContent>
     </Dialog>
   );
@@ -98,7 +143,7 @@ export function ActiveCheckbox({
 }) {
   return (
     <label className="flex items-center gap-2 text-sm" htmlFor={id}>
-      <Checkbox
+      <DialogCheckbox
         checked={checked}
         id={id}
         onCheckedChange={(value) => onChange(Boolean(value))}

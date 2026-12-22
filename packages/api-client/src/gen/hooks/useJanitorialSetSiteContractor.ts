@@ -61,7 +61,7 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}`
- * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
+ * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Link a contractor to a site it serves
  */
 export function useJanitorialSetSiteContractor<TContext>(

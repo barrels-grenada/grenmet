@@ -409,6 +409,38 @@ ROUTES = [
         f"/api/v1/auth/onboarding/{ID}/sign-in-setup",
         {"identity_confirmed": True},
     ),
+    # Who sees janitorial records, and an app switched on by approving its request.
+    (
+        "POST",
+        "/api/v1/janitorial/grants",
+        {"email": "a@b.co", "buildingIds": [1]},
+    ),
+    ("POST", f"/api/v1/janitorial/grants/{ID}/revoke", None),
+    (
+        "POST",
+        "/api/v1/janitorial/contractors",
+        {"name": "C", "organisationSlug": "c"},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/contractors/{ID}/organisation",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "PUT",
+        "/api/v1/janitorial/sites/1/client",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/sites/1/contractors/{ID}",
+        {"startsOn": "2026-12-01"},
+    ),
+    (
+        "POST",
+        f"/api/v1/models/access-requests/{ID}/decision",
+        {"decision": "approve"},
+    ),
     # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
     # verification, members and Printix access.
     ("PUT", f"/api/v1/organisations/{ORG}/apps/bookings", {"enabled": True}),
@@ -786,6 +818,8 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
@@ -858,6 +892,13 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/hr/org/staff"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
     ("PUT", "/api/v1/hr/setup/product-access/{}"),
+    ("POST", "/api/v1/janitorial/grants"),
+    ("POST", "/api/v1/janitorial/grants/{}/revoke"),
+    ("POST", "/api/v1/janitorial/contractors"),
+    ("PUT", "/api/v1/janitorial/contractors/{}/organisation"),
+    ("PUT", "/api/v1/janitorial/sites/{}/client"),
+    ("PUT", "/api/v1/janitorial/sites/{}/contractors/{}"),
+    ("POST", "/api/v1/models/access-requests/{}/decision"),
 ]
 
 
@@ -874,6 +915,8 @@ def _gated_routes() -> set[tuple[str, str]]:
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     return GATED_IN_SERVICE | {
         (method, _template(path))

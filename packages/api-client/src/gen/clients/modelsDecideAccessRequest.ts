@@ -26,7 +26,7 @@ type ModelsDecideAccessRequestResponses = {
 
 /**
  * `POST /api/v1/models/access-requests/{request_id}/decision`
- * @description Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation.
+ * @description Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation, so a superuser who approves needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved). A rejection does not.
  * @summary Approve or reject an organisation access request (staff)
  */
 export function modelsDecideAccessRequest<ThrowOnError extends boolean = true>(

@@ -55,7 +55,7 @@ export function janitorialCreateContractorMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/contractors`
- * @description Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).
+ * @description Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Add a cleaning contractor
  */
 export function useJanitorialCreateContractor<TContext>(

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,14 @@ const queries = vi.hoisted(() => ({
   getJanitorialStaff: vi.fn(),
 }));
 vi.mock("@/db/janitorial/queries", () => queries);
+vi.mock("@/lib/auth-config", () => ({
+  getAuthAppUrl: () => "https://auth.example.com",
+}));
+const revokeGrant = vi.hoisted(() => vi.fn());
+vi.mock("@/components/janitorial/api", async (original) => ({
+  ...(await original<object>()),
+  revokeGrant,
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
@@ -52,6 +60,23 @@ describe("JanitorStaffPage", () => {
         name: "Remove Control Tower from Sam Supervisor",
       })
     ).toBeInTheDocument();
+  });
+
+  it("links to account security when two-step sign-in is not set up", async () => {
+    revokeGrant.mockRejectedValue({
+      status: 403,
+      data: { detail: "Set up two-step verification and save recovery codes" },
+    });
+    await renderPage();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove Control Tower from Sam Supervisor",
+      })
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "Open account security" })
+    ).toHaveAttribute("href", "https://auth.example.com/security");
   });
 
   it("is read-only and skips grants for viewers", async () => {

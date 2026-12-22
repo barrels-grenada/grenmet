@@ -52,6 +52,20 @@ export function isStepUpRequired(error: unknown): boolean {
   );
 }
 
+/** What has to come before a code can be asked for: two-step sign-in is missing. */
+export type TwoStepProblem = "set-up" | "sign-in";
+
+/** Which of the two the API's 403 names (the admin layout reads the same words). */
+export function twoStepProblem(error: unknown): TwoStepProblem | null {
+  if (statusOf(error) !== 403) return null;
+  const detail = hrApiErrorMessage(error);
+  if (detail.startsWith("Set up two-step verification")) return "set-up";
+  if (detail.startsWith("Sign in again with your authenticator")) {
+    return "sign-in";
+  }
+  return null;
+}
+
 /** Plain-language outcome for a failed superuser admin action. */
 export function describeSuperuserFailure(
   error: unknown

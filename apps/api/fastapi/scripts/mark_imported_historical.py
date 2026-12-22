@@ -67,10 +67,7 @@ async def run(args: argparse.Namespace) -> None:
     verb = "converted to historical" if args.apply else "would be converted"
     print(f"  {result.converted:>5} {verb}")
     if result.changed_meanwhile:
-        print(
-            f"  {result.changed_meanwhile:>5} saved by hand while this ran, "
-            "left as drafts"
-        )
+        print(f"  {result.changed_meanwhile:>5} changed while this ran, left alone")
     if not args.apply:
         print("\nDry run: nothing was changed. Add --apply to convert them.")
     await database.close_engine()

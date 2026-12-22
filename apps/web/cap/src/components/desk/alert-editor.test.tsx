@@ -31,6 +31,7 @@ const PATTERN_2 = /^Description/u;
 const PATTERN_3 = /^Status/u;
 const PATTERN_4 = /Saving a change sends it back to Draft/u;
 const PATTERN_5 = /replaces urn:original when published/u;
+const NOTE_IS_PUBLIC = /people outside the service can read it/u;
 const PATTERN_6 = /no longer in a state that allows this/u;
 
 function clickSave() {
@@ -123,6 +124,13 @@ describe("creating a warning", () => {
       { value: "GD-01", value_name: "ISO3166-2:GD" },
     ]);
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${deskAlert().id}`);
+  });
+
+  it("says that the note goes out with the warning", () => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(
+      screen.getByRole("textbox", { name: "Public note (optional)" })
+    ).toHaveAccessibleDescription(NOTE_IS_PUBLIC);
   });
 
   it("warns that a non-Actual status is not a live warning", () => {

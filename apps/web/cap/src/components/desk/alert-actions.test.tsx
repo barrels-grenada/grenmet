@@ -701,7 +701,23 @@ describe("the dialog", () => {
     expect(value("Who will get it")).toHaveTextContent("public website");
     expect(dialog.getByText(COLLEAGUE_LATER)).toBeVisible();
     expect(dialog.getByText("Check affected areas.")).toBeVisible();
+    expect(dialog.queryByText("Public note")).toBeNull();
   });
+
+  it.each(["Approve and publish", "Emergency publish"])(
+    "%s shows the note that goes out with the warning",
+    async (button) => {
+      show(own({ note: "Copied from an earlier warning" }), ALL, AUTHOR);
+      await waitFor(() =>
+        expect(screen.getByText(button).closest("button")).toBeEnabled()
+      );
+      fireEvent.click(screen.getByText(button));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(
+        dialog.getByText("Public note").nextElementSibling
+      ).toHaveTextContent("Copied from an earlier warning");
+    }
+  );
 
   it.each([
     ["Update", "Update: replaces"],

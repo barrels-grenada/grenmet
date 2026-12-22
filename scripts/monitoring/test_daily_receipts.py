@@ -38,6 +38,15 @@ JOBS = (
 )
 
 
+def api_counted_jobs():
+    """Every job the worker counts: JOBS in the API's operational metrics."""
+    path = daily_receipts.ROOT / "apps/api/fastapi/src/operational_metrics.py"
+    # Read as text: the API needs a newer Python than the runner that tests this.
+    source = path.read_text(encoding="utf-8")
+    block = re.search(r"^JOBS = frozenset\((.*?)^\)", source, re.MULTILINE | re.DOTALL)
+    return set(re.findall(r'"([^"]+)"', block[1]))
+
+
 def core_marker(environment="staging", age=timedelta(hours=3)):
     names = [
         value
@@ -554,6 +563,59 @@ class DailyReceiptTests(unittest.TestCase):
         )
         self.assertFalse(any(item["complete"] for item in sources.values()))
         self.assertNotIn("private stderr", json.dumps(receipt))
+
+    def test_a_row_for_every_job_the_worker_counts_leaves_the_receipt_complete(self):
+        counted = api_counted_jobs()
+        # The worker counts more jobs than the check tracks, and never fewer.
+        self.assertLess(daily_receipts.ops.TRACKED_JOBS, counted)
+        rows = "".join(
+            f"{job}|completed\n5\n{job}|failed\n1\n" for job in sorted(counted)
+        )
+        receipt, _runner, _fetch = self.collect(runner=FakeRunner(redis=rows))
+        self.assertEqual(
+            {
+                name: receipt["sources"][name]
+                for name in ("worker-jobs", "notification-sweeps")
+            },
+            {
+                "worker-jobs": {"complete": True, "failures": len(counted)},
+                "notification-sweeps": {"complete": True, "failures": 1},
+            },
+        )
+
+    def test_a_failing_job_the_check_does_not_track_is_still_counted(self):
+        rows = JOBS + "expire_cap_alerts|completed\n280\nexpire_cap_alerts|failed\n7\n"
+        receipt, _runner, _fetch = self.collect(runner=FakeRunner(redis=rows))
+        self.assertEqual(
+            receipt["sources"]["worker-jobs"], {"complete": True, "failures": 2 + 7}
+        )
+        self.assertEqual(
+            receipt["sources"]["notification-sweeps"], {"complete": True, "failures": 0}
+        )
+
+    def test_a_malformed_row_is_refused_whatever_job_it_names(self):
+        jobs = {f"{job}|completed": 1 for job in daily_receipts.ops.TRACKED_JOBS}
+        for row, count, reason in (
+            ("expire_cap_alerts|started", 1, "telemetry labels invalid"),
+            ("expire_cap_alerts", 1, "telemetry labels invalid"),
+            ("expire_cap_alerts|failed", -1, "telemetry counts invalid"),
+            ("expire_cap_alerts|failed", True, "telemetry counts invalid"),
+            ("expire_cap_alerts|failed", "7", "telemetry counts invalid"),
+        ):
+            with (
+                self.subTest(row=row, count=count),
+                self.assertRaisesRegex(daily_receipts.Unavailable, f"^{reason}$"),
+            ):
+                daily_receipts.ops.job_failures("worker-jobs", {**jobs, row: count})
+
+    def test_an_untracked_job_never_stands_in_for_a_tracked_one(self):
+        rows = JOBS.replace("run_notification_sweeps", "expire_cap_alerts")
+        receipt, _runner, _fetch = self.collect(runner=FakeRunner(redis=rows))
+        for name in ("worker-jobs", "notification-sweeps"):
+            self.assertEqual(
+                receipt["sources"][name],
+                {"complete": False, "reason": "telemetry job coverage incomplete"},
+            )
 
     def test_partial_worker_coverage_and_bad_counter_output_are_incomplete(self):
         for redis in (

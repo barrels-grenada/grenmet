@@ -14,6 +14,11 @@ import {
   validateComposeScope,
   webImages,
 } from "../ci/release-scope.mjs";
+import {
+  RECOVERY_IMAGE,
+  recoverySettings,
+  renderScriptApproving,
+} from "./recovery-fixture.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const dockerDir = join(root, "infra/docker");
@@ -73,11 +78,17 @@ function syntheticSecrets(omit) {
   return secrets;
 }
 
-function render(environment, directory, omit, extra = {}) {
+function render(
+  environment,
+  directory,
+  omit,
+  extra = {},
+  script = renderScript
+) {
   const destination = join(directory, `${environment}.env.local`);
   const result = spawnSync(
     "python3",
-    [renderScript, `${environment}.env`, destination],
+    [script, `${environment}.env`, destination],
     {
       cwd: dockerDir,
       env: { ...baseEnvironment, ...syntheticSecrets(omit), ...extra },
@@ -87,7 +98,7 @@ function render(environment, directory, omit, extra = {}) {
   return { result, destination };
 }
 
-function composeModel(environment, rendered) {
+function composeModel(environment, rendered, overlays = []) {
   const result = spawnSync(
     "docker",
     [
@@ -98,6 +109,7 @@ function composeModel(environment, rendered) {
       rendered,
       "-f",
       "docker-compose.deploy.yml",
+      ...overlays.flatMap((file) => ["-f", file]),
       "-p",
       "preflight",
       "config",
@@ -365,3 +377,89 @@ test("every required secret is passed to the delivery step", () => {
     assert.match(workflow, passed, `${name} is not passed in deploy.yml`);
   }
 });
+
+// Point-in-time recovery (#2195, docs/operations/pitr.md) as Compose really merges it.
+const RECOVERY_SWITCH =
+  /^if (grep -\S+ '[^']+') runtime\/\.env\.local; then$/mu;
+
+/** core.sh's own test of the rendered file, taken from the script. */
+function deployTurnsRecoveryOn(rendered) {
+  const [, command] = RECOVERY_SWITCH.exec(
+    readFileSync(join(root, "scripts/production/core.sh"), "utf8")
+  );
+  const { status } = spawnSync("sh", ["-c", `${command} "$1"`, "sh", rendered]);
+  assert.ok(status === 0 || status === 1);
+  return status === 0;
+}
+
+/** The model of one deploy with these settings; the overlay as core.sh would load it. */
+function recoveryModel(environment, extra) {
+  return withDirectory((directory) => {
+    const { result, destination } = render(
+      environment,
+      directory,
+      undefined,
+      extra,
+      renderScriptApproving(directory, `${RECOVERY_IMAGE}\n`)
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const on = deployTurnsRecoveryOn(destination);
+    const overlays = on ? ["docker-compose.pitr.yml"] : [];
+    return { on, model: composeModel(environment, destination, overlays) };
+  });
+}
+
+for (const environment of ["staging", "production"]) {
+  test(`${environment}: recovery off leaves the deployment model as it was`, {
+    skip,
+  }, () => {
+    const before = recoveryModel(environment, {});
+    assert.equal(before.on, false);
+    assert.equal(JSON.stringify(before.model).includes("PITR"), false);
+    const settings = recoverySettings(environment);
+    for (const extra of [settings, { ...settings, PITR_ENABLED: "false" }])
+      assert.deepEqual(recoveryModel(environment, extra), before);
+  });
+
+  test(`${environment}: recovery on changes the database service only`, {
+    skip,
+  }, () => {
+    const wanted = recoverySettings(environment);
+    const { model: plain } = recoveryModel(environment, {});
+    const { on, model } = recoveryModel(environment, {
+      ...wanted,
+      PITR_ENABLED: "true",
+    });
+    assert.equal(on, true);
+    validateComposeScope(model);
+
+    const { db: plainDb, ...plainServices } = plain.services;
+    const { db, ...services } = model.services;
+    assert.deepEqual(
+      { ...model, services },
+      { ...plain, services: plainServices }
+    );
+    const { image, command, environment: settings, ...rest } = db;
+    const {
+      image: _image,
+      command: _command,
+      environment: plainSettings,
+      ...plainRest
+    } = plainDb;
+    // The same volume, mounts, network, limits and stop period.
+    assert.deepEqual(rest, plainRest);
+    assert.equal(image, RECOVERY_IMAGE);
+    assert.ok(command.includes("archive_mode=on"));
+    for (const [key, value] of Object.entries(plainSettings))
+      assert.equal(settings[key], value, key);
+    assert.equal(settings.WALG_PGP_KEY, wanted.PITR_WALG_PGP_PUBLIC_KEY);
+    // Compose writes a dollar sign twice and reads it back from the lock file as one.
+    assert.equal(
+      settings.AWS_SECRET_ACCESS_KEY,
+      wanted.PITR_R2_SECRET_ACCESS_KEY.replaceAll("$", "$$$$")
+    );
+    assert.equal(settings.AWS_ENDPOINT, wanted.PITR_R2_ENDPOINT);
+    assert.equal(settings.PITR_WALG_S3_PREFIX, wanted.PITR_WALG_S3_PREFIX);
+    assert.equal(settings.PITR_WALG_GENERATION, "g3");
+  });
+}

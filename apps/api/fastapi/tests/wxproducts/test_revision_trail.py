@@ -11,12 +11,15 @@ import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import placeholders
 from src.auth.models import User
 from src.main import app
 from src.wxproducts import service
 from src.wxproducts.dependencies import ProductAuthor, get_author
+from src.wxproducts.models import ProductRevision
+from tests.factories import make_user
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import current_input
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
@@ -187,3 +190,43 @@ async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():
     assert service.display_name(anonymised) == "Former staff member"
     unnamed = User(id=uuid4(), email="someone@example.test")
     assert service.display_name(unnamed) == "GMS forecaster"
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "byline"),
+    [
+        ("Asha", "Example", "Asha Example"),
+        # A sign-up with no name; its address may have changed since.
+        ("aexample84", "", "GMS forecaster"),
+        ("aexample84", "Example", "Example"),
+        ("asha@example.test", "", "GMS forecaster"),
+    ],
+)
+async def test_a_byline_never_shows_part_of_an_email(
+    db_async: AsyncSession, first: str, last: str, byline: str
+):
+    forecaster = await make_user(db_async)
+    forecaster.first_name, forecaster.last_name = first, last
+    await db_async.commit()
+    row = {"values": {"forecasterId": str(forecaster.id)}}
+    [named] = await service.name_forecasters([row])
+    assert named["values"] == {"forecaster": byline}
+    assert service.display_name(forecaster) == byline
+    trail = ProductRevision(actor_id=str(forecaster.id), actor_name=None)
+    assert await service.actor_names(db_async, [trail]) == {trail.actor_id: byline}
+
+
+async def test_a_name_stored_before_ids_follows_the_same_rule(db_async: AsyncSession):
+    stored = {"values": {"forecaster": "aexample84", "area": "x"}}
+    blank = {"values": {"forecaster": "", "area": "x"}}
+    assert await service.name_forecasters([stored, blank]) == [
+        {"values": {"forecaster": "GMS forecaster", "area": "x"}},
+        blank,
+    ]
+    assert stored["values"]["forecaster"] == "aexample84"  # the row is not changed
+    kept = ProductRevision(actor_id="legacy-1", actor_name="Asha Example")
+    hidden = ProductRevision(actor_id="legacy-2", actor_name="aexample84")
+    assert await service.actor_names(db_async, [kept, hidden]) == {
+        "legacy-1": "Asha Example",
+        "legacy-2": "GMS forecaster",
+    }

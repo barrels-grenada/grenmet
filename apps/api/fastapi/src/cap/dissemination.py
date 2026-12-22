@@ -9,15 +9,12 @@ entry also reads the name of the person who recorded it.
 
 import logging
 import uuid
-from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import load_only
 
-from src.auth import placeholders
-from src.auth import service as auth_service
+from src.auth import shown_names
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.cap.common import _record_audit
@@ -56,39 +53,6 @@ DISSEMINATED_STATES = frozenset(
 CLOSED_STATES = frozenset({CapLifecycleState.EXPIRED, CapLifecycleState.CANCELLED})
 # Room for a phone or computer whose clock runs a little fast.
 CLOCK_SLACK = timedelta(minutes=5)
-FORMER_STAFF = "Former staff member"
-
-
-def _recorder_name(user: User) -> str | None:
-    """First and last name, as on a weather product byline (#3423), never an email.
-
-    A sign-up with no first name stores the start of its email address there, in
-    lower case, and keeps it when the address changes or a last name is added. So a
-    first name without a capital letter is left out, and so is a typed-in address.
-    """
-    if placeholders.is_placeholder_email(user.email):
-        return FORMER_STAFF
-    if auth_service.name_is_placeholder(user):
-        return None
-    first, last = user.first_name.strip(), user.last_name.strip()
-    if first == first.lower():
-        first = ""
-    name = f"{first} {last}".strip()
-    return None if "@" in name else name or None
-
-
-async def _recorder_names(
-    session: AsyncSession, user_ids: Iterable[uuid.UUID | None]
-) -> dict[uuid.UUID | None, str | None]:
-    ids = {user_id for user_id in user_ids if user_id is not None}
-    if not ids:
-        return {}
-    users = await session.scalars(
-        select(User)
-        .options(load_only(User.first_name, User.last_name, User.email))
-        .where(User.id.in_(ids))
-    )
-    return {user.id: _recorder_name(user) for user in users}
 
 
 def _entry_public(
@@ -115,6 +79,10 @@ def _check_time(*, when: datetime, published_at: datetime | None) -> None:
     if when > utc_now().replace(tzinfo=UTC) + CLOCK_SLACK:
         raise CapDisseminationTimeError("in the future")
     if published_at is None:
+        try:
+            when.astimezone(UTC)
+        except OverflowError as exc:
+            raise CapDisseminationTimeError("too far in the past") from exc
         return
     if when < published_at.replace(second=0, microsecond=0, tzinfo=UTC):
         local = utc_to_local(published_at, GRENADA).strftime("%d %b %Y, %H:%M")
@@ -165,17 +133,19 @@ async def get_log(
         .scalars()
         .all()
     )
-    names = await _recorder_names(
-        session,
-        [
-            *(entry.recorded_by_user_id for entry in entries),
-            *(review.recorded_by_user_id for review in reviews),
-        ],
+    recorders = {entry.recorded_by_user_id for entry in entries}
+    recorders |= {review.recorded_by_user_id for review in reviews}
+    names = await shown_names.names_of(
+        session, {user_id for user_id in recorders if user_id is not None}
     )
+
+    def name(user_id: uuid.UUID | None) -> str | None:
+        return names.get(user_id) if user_id else None
+
     return CapDisseminationLogPublic(
         alert_id=alert_id,
-        entries=[_entry_public(e, names.get(e.recorded_by_user_id)) for e in entries],
-        reviews=[_review_public(r, names.get(r.recorded_by_user_id)) for r in reviews],
+        entries=[_entry_public(e, name(e.recorded_by_user_id)) for e in entries],
+        reviews=[_review_public(r, name(r.recorded_by_user_id)) for r in reviews],
     )
 
 
@@ -222,7 +192,7 @@ async def record_dissemination(
         "CAP dissemination recorded",
         extra={"actor_id": str(current_user.id), "subject_id": str(alert.id)},
     )
-    return _entry_public(entry, _recorder_name(current_user))
+    return _entry_public(entry, shown_names.name_of(current_user))
 
 
 async def record_post_event_review(
@@ -259,4 +229,4 @@ async def record_post_event_review(
         "CAP post-event review recorded",
         extra={"actor_id": str(current_user.id), "subject_id": str(alert.id)},
     )
-    return _review_public(review, _recorder_name(current_user))
+    return _review_public(review, shown_names.name_of(current_user))

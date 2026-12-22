@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope
 from src.exceptions import AuthorizationError
 from src.hr.calendar.models import CalendarEventKind
+from src.hr.calendar.router import _to_public
 from src.hr.calendar.schemas import CalendarEventCreate, CalendarEventUpdate
 from src.hr.calendar.service import (
     create_calendar_event,
@@ -23,6 +24,7 @@ from src.hr.exceptions import HRValidationError
 from src.hr.models import Organisation
 from tests.factories import (
     assign_role,
+    drop_name,
     make_department,
     make_employee,
     make_role_with_permission,
@@ -301,3 +303,17 @@ async def test_calendar_permissions_do_not_cross_organisations(
             payload=CalendarEventUpdate(title="Changed from another organisation"),
         )
     assert other_event.title == "Monthly staff meeting"
+
+
+async def test_an_author_without_a_name_never_shows_part_of_their_email(
+    db_async: AsyncSession,
+) -> None:
+    department = await make_department(db_async, "cal_ev_noname")
+    author = await _staff_member(db_async, department.id)
+    event = await create_calendar_event(
+        session=db_async, current_user=author, payload=_meeting()
+    )
+    assert _to_public(event, author).created_by_name == "Test User"
+    await drop_name(db_async, author)
+    await db_async.refresh(event)
+    assert _to_public(event, author).created_by_name is None

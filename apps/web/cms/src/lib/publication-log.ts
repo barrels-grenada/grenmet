@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook } from "payload";
+import type { CollectionAfterChangeHook, GlobalAfterChangeHook } from "payload";
 import { isLive } from "./publication-status";
 
 export const PUBLICATION_ACTIONS = [
@@ -91,6 +91,32 @@ export function recordPublication(
         },
       });
     }
+    return doc;
+  };
+}
+
+/**
+ * After-save hook for a global the public site reads: every save changes the
+ * site, so each one is recorded, in the same transaction.
+ */
+export function recordGlobalSave(
+  slug: string,
+  title: string
+): GlobalAfterChangeHook {
+  return async ({ doc, req }) => {
+    await req.payload.create({
+      collection: "publication-log",
+      overrideAccess: true,
+      req,
+      data: {
+        action: "published",
+        scheduledFor: null,
+        collection: slug,
+        documentId: slug,
+        title,
+        actor: req.user?.id ?? null,
+      },
+    });
     return doc;
   };
 }

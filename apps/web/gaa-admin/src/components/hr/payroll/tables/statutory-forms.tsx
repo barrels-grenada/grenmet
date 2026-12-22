@@ -8,7 +8,11 @@ import {
   useHrCreateTaxTable,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+} from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useRouter } from "next/navigation";
@@ -56,6 +60,11 @@ interface BandRow {
   width: string;
 }
 
+/** A band below the last one needs a width greater than zero. */
+function isBandWidth(width: string): boolean {
+  return (parseMoneyToMinor(width) ?? 0) > 0;
+}
+
 let nextBandKey = 0;
 function newBand(): BandRow {
   nextBandKey += 1;
@@ -78,11 +87,15 @@ export function TaxTableForm({
   const [from, setFrom] = useState("");
   const [note, setNote] = useState("");
   const [bands, setBands] = useState<BandRow[]>(() => [newBand()]);
+  const [widthsChecked, setWidthsChecked] = useState(false);
+  const widthIsWrong = (band: BandRow, index: number) =>
+    index < bands.length - 1 && !isBandWidth(band.width);
   const [problem, setProblem] = useState<Problem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
+    setWidthsChecked(true);
     const allowanceMinor = parseMoneyToMinor(allowance);
     const rates = bands.map((band) => percentToRate(band.rate));
     if (!(code.trim() && name.trim())) {
@@ -101,6 +114,9 @@ export function TaxTableForm({
         text: "Each band needs a rate between 0 and 100 percent.",
         mfa: false,
       });
+      return;
+    }
+    if (bands.some(widthIsWrong)) {
       return;
     }
     try {
@@ -183,22 +199,35 @@ export function TaxTableForm({
             className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
             key={band.key}
           >
-            <Input
-              aria-label={`Band ${index + 1} width in XCD`}
-              disabled={index === bands.length - 1}
-              inputMode="decimal"
-              onChange={(e) =>
-                setBands(
-                  bands.map((row, i) =>
-                    i === index ? { ...row, width: e.target.value } : row
+            <div className="space-y-1">
+              <Input
+                aria-describedby={
+                  widthsChecked && widthIsWrong(band, index)
+                    ? `tax-width-error-${band.key}`
+                    : undefined
+                }
+                aria-invalid={widthsChecked && widthIsWrong(band, index)}
+                aria-label={`Band ${index + 1} width in XCD`}
+                disabled={index === bands.length - 1}
+                inputMode="decimal"
+                onChange={(e) =>
+                  setBands(
+                    bands.map((row, i) =>
+                      i === index ? { ...row, width: e.target.value } : row
+                    )
                   )
-                )
-              }
-              placeholder={
-                index === bands.length - 1 ? "No limit" : "Width in XCD"
-              }
-              value={index === bands.length - 1 ? "" : band.width}
-            />
+                }
+                placeholder={
+                  index === bands.length - 1 ? "No limit" : "Width in XCD"
+                }
+                value={index === bands.length - 1 ? "" : band.width}
+              />
+              {widthsChecked && widthIsWrong(band, index) ? (
+                <FieldError id={`tax-width-error-${band.key}`}>
+                  Enter a width in XCD greater than zero.
+                </FieldError>
+              ) : null}
+            </div>
             <Input
               aria-label={`Band ${index + 1} rate in percent`}
               inputMode="decimal"
@@ -224,7 +253,10 @@ export function TaxTableForm({
           </div>
         ))}
         <Button
-          onClick={() => setBands([...bands, newBand()])}
+          onClick={() => {
+            setWidthsChecked(false);
+            setBands([...bands, newBand()]);
+          }}
           size="sm"
           type="button"
           variant="outline"
@@ -620,11 +652,17 @@ export function EmployeeDeductionForm({
   const [to, setTo] = useState("");
   const [authorisation, setAuthorisation] = useState("");
   const [problem, setProblem] = useState<Problem>(null);
+  const [amountChecked, setAmountChecked] = useState(false);
   const chosen = deductionTypes.find((type) => type.id === typeId);
+  // Blank means "use the deduction type's amount"; anything typed must parse.
+  const amountMinor = amount.trim() ? parseMoneyToMinor(amount) : null;
+  const amountIsWrong = amount.trim() !== "" && amountMinor === null;
+  const showAmountError = amountChecked && amountIsWrong;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
+    setAmountChecked(true);
     if (!(userId && typeId && from)) {
       setProblem({
         text: "Choose the employee, the deduction and the start date.",
@@ -639,13 +677,16 @@ export function EmployeeDeductionForm({
       });
       return;
     }
+    if (amountIsWrong) {
+      return;
+    }
     try {
       await create.mutateAsync({
         body: {
           organisation_id: organisationId,
           user_id: userId,
           deduction_type_id: typeId,
-          employee_amount_minor: amount ? parseMoneyToMinor(amount) : null,
+          employee_amount_minor: amountMinor,
           effective_from: from,
           effective_to: to || null,
           authorisation_reference: authorisation.trim() || null,
@@ -696,11 +737,20 @@ export function EmployeeDeductionForm({
             Employee amount (XCD, if fixed)
           </FieldLabel>
           <Input
+            aria-describedby={
+              showAmountError ? "enrol-amount-error" : undefined
+            }
+            aria-invalid={showAmountError}
             id="enrol-amount"
             inputMode="decimal"
             onChange={(e) => setAmount(e.target.value)}
             value={amount}
           />
+          {showAmountError ? (
+            <FieldError id="enrol-amount-error">
+              Enter an amount in XCD, for example 150.50, or leave it blank.
+            </FieldError>
+          ) : null}
         </Field>
         <Field>
           <FieldLabel htmlFor="enrol-from">Starts on</FieldLabel>

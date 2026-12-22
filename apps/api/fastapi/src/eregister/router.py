@@ -1115,7 +1115,11 @@ async def list_qc_limits(
         "explicit null switches a check off. Refused with 422 when `range_min` is "
         "above `range_max`, a step or window is not positive or out of bounds, or "
         "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
-        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "together, or a limit is given for a check that does not suit the element: "
+        "stuck and spike are for temperatures (not the maximum or minimum) and "
+        "pressures, step for those and "
+        "`wind_direction` (measured round the circle), range for every element. "
+        "Checks only warn: they never block saving or sending. Recorded in "
         "the change history (entity `eregister_qc_limits`) with the values before and "
         "after. Needs `eregister.qc_limits.set`."
     ),
@@ -1138,6 +1142,7 @@ async def put_qc_limits(
         register, body.station_id
     ):
         raise StationNotFoundError()
+    qc_limits.refuse_unsuited(element, body)
     before, after = await qc_limits.set_limits(register, element, body)
     await qc_limits.record_change(app_session, user=user, before=before, after=after)
     return after

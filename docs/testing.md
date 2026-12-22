@@ -406,6 +406,36 @@ reason. Run `pytest -rs` or Playwright's list reporter to see what skipped.
 | GMS Admin: `aviation-warnings.signed-in.spec.ts` (`E2E_AVIATION_STATE_A`, `E2E_AVIATION_STATE_B`) | two staging forecaster sessions are not supplied | nowhere: a manual journey no workflow runs | skips |
 | API: `cap/test_cap_transitions.py` | never: supersede and revert-to-draft are side effects of other actions and are excluded from the parametrization, with the tests that cover them named | `API Tests (shard i/8)` | not applicable |
 
+**Skips and the release.** `scripts/ops/release-readiness.mjs` reads the
+`Staging journeys` log of the commit and says NOT READY when any journey skipped,
+whatever the reason, unless it is listed in
+`scripts/ops/accepted-journey-skips.json` with an issue number and a `reviewBy`
+date that has not passed. A quarantine tag anywhere in
+`tests/staging` or `tests/kit` is NOT READY (`quarantine > <file>`) and cannot
+be accepted, because the excluded journeys cannot be named. Only runs that leave
+quarantined tests out list them (CI and the local target): a hand run against
+staging runs them. A log whose listed skips do not match the
+reporter's `journey counts` line is NOT READY, as is a run made before the
+reporter printed that line. A deleted spec is not a skip: nothing here reports
+it, so removing a journey is for review to catch. The list is read at the judged
+commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
+most 120 days ahead. It names every skipped journey, and the job summary
+labels each missing-account skip as accepted or not. Adding or extending an entry
+is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
+journeys, which skip when their sign-in secrets are not set, and the Printix
+rehearsal, which is run by hand.
+
+**Parked products warn (#1634).** The staging journeys of the specs in
+`scripts/ops/parked-journeys.json` run on every smoke but do not stop a release.
+When they are all that failed, `safe-list-reporter.ts` passes the run and names
+each one "warning, parked product" in the log and the job summary, and
+`release-readiness.mjs` lists them as `WARN`. Only the parked products listed
+here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
+Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
+or any other name parks nothing. Each entry names an issue and a review date.
+Any run-level error still fails the run, and skips are judged as above. The
+local target parks nothing. Adding an entry is owner-merge.
+
 ## Current gaps and follow-up
 
 Work that remains:

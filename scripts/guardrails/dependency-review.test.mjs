@@ -24,6 +24,7 @@ const ANY_WRITE = /:\s*["']?(?:write|write-all)["']?\s*$/mu;
 const WRITE_ALL = /write-all/u;
 const PR_INTO_DEV = /pull_request:\n {4}branches: \[dev\]/u;
 const PR_TARGET = /pull_request_target/u;
+const MERGE_QUEUE = /^ {2}merge_group:\n {4}types: \[checks_requested\]$/mu;
 const SEVERITY = /^\s*fail-on-severity: high\s*$/mu;
 const WARN_ONLY_TRUE = /warn-only:\s*["']?true/iu;
 const LICENSE_CHECK_OFF = /license-check:\s*["']?false/iu;
@@ -58,6 +59,10 @@ test("token is read-only and the trigger is pull_request into dev", () => {
   assert.doesNotMatch(workflow, WRITE_ALL);
   assert.match(workflow, PR_INTO_DEV);
   assert.doesNotMatch(workflow, PR_TARGET);
+});
+
+test("it reports in the merge queue, so it can be a required check", () => {
+  assert.match(workflow, MERGE_QUEUE);
 });
 
 test("the gate cannot be softened", () => {

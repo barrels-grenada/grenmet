@@ -30,6 +30,7 @@ from ..transitions import ConnectionStatus, GroupMemberStatus, move_connection
 from .discover import _cards, _group_summaries, _organiser_public, _public_listings
 from .messaging import _direct_key
 from .people import (
+    _chips,
     _connection_between,
     _profile_by_handle,
     blocked_ids,
@@ -79,9 +80,10 @@ async def get_person(
                 Thread.direct_key == _direct_key(viewer_id, profile.user_id)
             )
         )
+    chip = (await _chips(db, [profile.user_id]))[profile.user_id]
     return schemas.ProfilePublic(
-        handle=profile.handle,
-        display_name=profile.display_name,
+        handle=chip.handle,
+        display_name=chip.display_name,
         headline=profile.headline,
         parish=_PARISH.validate_python(profile.parish),
         restricted=restricted,
@@ -165,6 +167,7 @@ async def network(db: AsyncSession, user: User) -> schemas.NetworkPublic:
             )
         ).all()
     }
+    chips = await _chips(db, other_ids)
     connections = []
     for link, other_id in zip(links, other_ids, strict=True):
         profile = profiles.get(other_id)
@@ -178,9 +181,7 @@ async def network(db: AsyncSession, user: User) -> schemas.NetworkPublic:
         connections.append(
             schemas.ConnectionPublic(
                 id=link.id,
-                person=schemas.PersonChip(
-                    handle=profile.handle, display_name=profile.display_name
-                ),
+                person=chips[other_id],
                 headline=profile.headline,
                 state=state,
             )
@@ -206,12 +207,13 @@ async def network(db: AsyncSession, user: User) -> schemas.NetworkPublic:
             .limit(12)
         )
     ).all()
+    chips = await _chips(db, [row.user_id for row in candidates])
     return schemas.NetworkPublic(
         connections=connections,
         suggestions=[
             schemas.PersonSuggestion(
-                handle=row.handle,
-                display_name=row.display_name,
+                handle=chips[row.user_id].handle,
+                display_name=chips[row.user_id].display_name,
                 headline=row.headline,
                 intents=_INTENTS.validate_python(row.intents),
             )

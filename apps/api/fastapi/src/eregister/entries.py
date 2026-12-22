@@ -477,7 +477,7 @@ def listing_row(
     stored_body = row["body"] or {}
     # One body that is not an object must not take the whole list down.
     body = stored_body if isinstance(stored_body, dict) else {}
-    item = RegisterObservationRead.model_validate({**row, "body": body})
+    item = RegisterObservationRead.model_validate(row)
     item.actor_name = names.get(str(row["actor_id"]))
     if row["kind"] == "SYNOP":
         item.issues = validation_issues(

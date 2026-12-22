@@ -50,7 +50,8 @@ export function AdminAccountActions({
   const trimmed = reason.trim();
   const reasonValid =
     trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
-  const busy = activate.isPending || resend.isPending;
+  // A change waiting for its code is not finished: the panel stays locked.
+  const busy = activate.isPending || resend.isPending || stepUp.waiting;
   const activateRef = useRef<HTMLButtonElement | null>(null);
   const resendRef = useRef<HTMLButtonElement | null>(null);
   const lastMode = useRef<Mode>(null);
@@ -273,6 +274,7 @@ function ConfirmPanel({
       <Textarea
         aria-describedby={`${fieldId}-hint`}
         aria-invalid={reason.length > 0 && short}
+        disabled={busy}
         id={`${fieldId}-reason`}
         maxLength={MAX_REASON}
         onChange={(event) => onReason(event.target.value)}

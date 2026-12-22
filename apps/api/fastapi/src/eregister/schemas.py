@@ -277,6 +277,13 @@ class RegisterObservationRead(RegisterObservationWrite):
         name = shown_names.stored_name(override["by_name"])
         return {**record, "override": {**override, "by_name": name}}
 
+    @field_validator("body", mode="before")
+    @classmethod
+    def _object_body(cls, value: Any) -> Any:
+        # A decision is saved before its reply is built, so one stored body that is
+        # not an object must not turn the reply into a server error.
+        return value if isinstance(value, dict) else {}
+
     @model_validator(mode="after")
     def _fill_allowed_actions(self) -> Self:
         # Derived, never read from the stored row or from a client.

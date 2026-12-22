@@ -303,7 +303,7 @@ async def approve_staff_registration(
     response_model=StaffAddResult,
     summary="Add a staff member in one step",
     status_code=200,
-    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). A superuser who sends role_ids needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved), as on `POST /auth/role-assignments`; a request with no roles does not. Superusers may act for any organisation. The older three-step routes still work.",
     responses={
         status.HTTP_404_NOT_FOUND: {
             "model": ApiError,
@@ -323,6 +323,9 @@ async def add_staff_member(
     body: StaffAddInput,
 ) -> StaffAddResult:
     if body.role_ids:
+        # The same grant as POST /auth/role-assignments, so the same step-up. An empty
+        # list gives no role and asks for nothing.
+        await step_up.require_step_up_on_console(session, current_user, token)
         await step_up.require_step_up_for_console_roles(
             session, current_user, token, role_ids=body.role_ids
         )

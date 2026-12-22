@@ -87,8 +87,14 @@ export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
         return;
       }
       const code = result.response?.status;
+      // On a 422 the API may say which check does not suit the element.
+      const error = result.error;
+      const detail = error && "detail" in error ? error.detail : null;
       if (code === 403) setStatus("forbidden");
-      else setStatus(code === 404 || code === 422 ? "refused" : "error");
+      else if (code === 422 && typeof detail === "string") {
+        setProblem(detail);
+        setStatus(null);
+      } else setStatus(code === 404 || code === 422 ? "refused" : "error");
     } catch {
       setStatus("error");
     }

@@ -5,11 +5,11 @@ import re
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.events.models import Admission, Organiser
+from src.events.models import Admission, MemberProfile, Organiser
 from src.organisations.models import MembershipRole
 from src.rewards import service as rewards_service
 from src.rewards.models import Entry
@@ -126,6 +126,36 @@ async def test_scanning_admits_once_and_names_who_let_them_in(
     async with client_as(ana) as client:
         mine = (await client.get(f"{BASE}/me/tickets")).json()
     assert all(row["admitted_at"] and not row["can_cancel"] for row in mine)
+
+
+@pytest.mark.asyncio
+async def test_a_duplicate_scan_never_shows_an_account_with_no_name(
+    events_db: SessionFactory, db_async: AsyncSession
+):
+    staff, event = await _door(events_db, db_async)
+    ana, ana_tickets = await _holder(events_db, event, "Ana")
+    token = await _qr(ana, ana_tickets[0]["id"])
+    async with events_db() as db:
+        # The door account signed up with no name.
+        start_of_email = staff.email.split("@", 1)[0]
+        await db.execute(
+            update(User)
+            .where(User.id == staff.id)
+            .values(first_name=start_of_email, last_name="")
+        )
+        await db.execute(
+            update(MemberProfile)
+            .where(MemberProfile.user_id == staff.id)
+            .values(display_name=start_of_email)
+        )
+        await db.commit()
+    async with client_with_real_roles(staff) as client:
+        first = await client.post(_admissions(event), json=_scan(token, "scan-1"))
+        assert first.status_code == 200, first.text
+        assert first.json()["admitted_by_name"] is None
+        again = await client.post(_admissions(event), json=_scan(token, "scan-2"))
+    assert again.status_code == 409
+    assert again.json()["detail"].endswith("by door staff")
 
 
 @pytest.mark.asyncio

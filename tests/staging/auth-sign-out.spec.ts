@@ -1,3 +1,13 @@
+import {
+  ACCOUNT_MENU,
+  ERROR_BOUNDARY,
+  PERSONAL_INFO,
+  SIGN_IN_PREFIX,
+  SIGN_OUT_ITEM,
+  SIGN_OUT_THIS_DEVICE,
+  SIGNED_OUT_OF_APP,
+  SIGNED_OUT_THIS_PHONE,
+} from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
   expect,
@@ -21,15 +31,6 @@ import {
  * "Sign out of all apps": that revokes every session of the account and would
  * sign out the other journeys using the same test account while they run.
  */
-
-const ERROR_BOUNDARY = /something went wrong/iu;
-const PERSONAL_INFO = /^personal info$/iu;
-const ACCOUNT_MENU = /your account menu$/iu;
-const SIGN_OUT_ITEM = /^sign out$/iu;
-const SIGNED_OUT_OF_APP = /^you signed out of /iu;
-const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
-const SIGNED_OUT_THIS_PHONE = /^you.re signed out of barrels on this phone$/iu;
-const SIGN_IN_HEADING = /^sign in/iu;
 
 test.describe("Auth, sign-in and sign-out", {
   tag: "@journey-auth-sign-out",
@@ -104,7 +105,7 @@ test.describe("Auth, sign-in and sign-out", {
     await page.goto(host(stagingDomain, "account", "/profile"));
     await expect.poll(onAuth, { timeout: 30_000 }).toBe(true);
     await expect(
-      page.getByRole("heading", { name: SIGN_IN_HEADING })
+      page.getByRole("heading", { name: SIGN_IN_PREFIX })
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 1, name: PERSONAL_INFO })

@@ -541,6 +541,7 @@ export { featureUpdateFlag } from "./featureUpdateFlag.js";
 export { feedbackSendPageFeedback } from "./feedbackSendPageFeedback.js";
 export { flightsGetFlightBoard } from "./flightsGetFlightBoard.js";
 export { forecastVerificationOrgMbia } from "./forecastVerificationOrgMbia.js";
+export { forecastVerificationOrgTafs } from "./forecastVerificationOrgTafs.js";
 export { hrActionLeaveRequest } from "./hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./hrActionShiftSwap.js";
 export { hrAddStaffMember } from "./hrAddStaffMember.js";
@@ -832,6 +833,7 @@ export { notificationsGetNotificationSettings } from "./notificationsGetNotifica
 export { notificationsGetNotificationSnoozes } from "./notificationsGetNotificationSnoozes.js";
 export { notificationsGetNotifications } from "./notificationsGetNotifications.js";
 export { notificationsGetUnreadCount } from "./notificationsGetUnreadCount.js";
+export { notificationsListNotificationNoticeOptions } from "./notificationsListNotificationNoticeOptions.js";
 export { notificationsMarkAllNotificationsRead } from "./notificationsMarkAllNotificationsRead.js";
 export { notificationsMarkNotificationRead } from "./notificationsMarkNotificationRead.js";
 export { notificationsSendNotificationNotice } from "./notificationsSendNotificationNotice.js";

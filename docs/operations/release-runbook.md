@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-22
 
 Running this alone? The [run-it-alone guide](run-it-alone.md) lists the eight critical operations (deploy, roll back, restore, rotate a secret, add a permission key, issue and cancel a warning, diagnose CI, add a station) in one place.
 
@@ -429,6 +429,8 @@ owner, a date and a check. At least one is something only a person can do. An
 action not started twice in a row is dropped. Private notes are never quoted in
 this repository.
 
+- Add a row for this release to [Corrective work by release](release-reverts.md).
+
 ## Irreversible data migrations need a verified backup first
 
 `scripts/production/core.sh deploy` runs a `backup-gate` phase before
@@ -550,8 +552,9 @@ history). They do not cover:
   step stays committed: Alembic commits at every `autocommit_block` and its version
   table records what finished, and Payload records each applied migration. The
   previous release keeps serving until the deploy passes `migrations`.
-- **Idle transactions end, for new connections only.** The main async engine passes
-  `idle_in_transaction_session_timeout` to every connection it opens
+- **Idle transactions end, for new connections only.** The six async engines (main,
+  weather products, weather watch, eRegister, janitorial and transport) pass
+  `idle_in_transaction_session_timeout` to every connection they open
   (`DB_IDLE_IN_TRANSACTION_TIMEOUT`, default `300` seconds; `0` disables). Postgres
   sets it per connection when that connection opens, so a session left over from an
   older release never gets it. A request holds its transaction only while it runs.
@@ -559,8 +562,7 @@ history). They do not cover:
   and 3600 seconds). Those jobs are safe because they hold no transaction during
   their fetch. A connection idle in a transaction for five minutes is therefore
   almost certainly leaked. Watch for `terminating connection due to idle-in-transaction
-  timeout` in the logs. The separate weather, eRegister, janitorial and transport
-  engines do not set it. The limit can also be set on the application role in the
+  timeout` in the logs. The limit can also be set on the application role in the
   database instead.
 
 **Limit of the retry.** Three attempts with a 10-second lock wait and two 30-second

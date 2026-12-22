@@ -120,8 +120,9 @@ test.describe("Auth, sign-in and sign-out", {
     ).toBe(true);
     // What this one call took away from the browser: the account app's session
     // cookie on the local stack (the 303 clears it). On staging the Access route
-    // answers the page with the final page, so nothing is taken away and the
-    // cookie stays. The name is not assumed: it is whatever this call cleared.
+    // answers with the final page; whether the browser loses the cookie there too
+    // has not been confirmed, and step 5 holds either way. The name is not
+    // assumed: it is whatever this call cleared.
     const after = new Set(
       (await page.context().cookies(accountUrl)).map(cookieKey)
     );
@@ -153,8 +154,8 @@ test.describe("Auth, sign-in and sign-out", {
     // (apps/web/account/src/app/auth/logout/route.ts), so step 4 alone does not
     // show that. The cookie the call cleared is put back now, after the auth
     // session ended in step 3 (with it alive, a silent sign-in could open the page
-    // again); a session the server still held would open /profile. On staging the
-    // cookie was never cleared (nothing to put back), so step 4 already sent it.
+    // again); a session the server still held would open /profile. If nothing was
+    // cleared there is nothing to put back, and step 4 already sent the cookie.
     if (cleared.length > 0) {
       await page.context().addCookies(cleared);
     }

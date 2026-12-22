@@ -533,7 +533,7 @@ jobs:
         # A slow Ubuntu mirror once passed 110 s twice; a shorter attempt would fail more often.
         timeout-minutes: 6
         env:
-          CHROMIUM_ATTEMPT_SECONDS: "55"
+          CHROMIUM_ATTEMPT_SECONDS: "52"
         run: bash scripts/ci/install-chromium.sh
 
       - name: Run the staging journeys on the local stack

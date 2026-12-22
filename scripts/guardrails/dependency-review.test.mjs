@@ -1,5 +1,5 @@
 // Pins the dependency review job (#2352): pinned SHAs, read-only token, a
-// severity gate and a strong-copyleft licence deny list.
+// severity gate and a licence allowlist.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -28,18 +28,65 @@ const MERGE_QUEUE = /^ {2}merge_group:\n {4}types: \[checks_requested\]$/mu;
 const SEVERITY = /^\s*fail-on-severity: high\s*$/mu;
 const WARN_ONLY_TRUE = /warn-only:\s*["']?true/iu;
 const LICENSE_CHECK_OFF = /license-check:\s*["']?false/iu;
-const DENY_LINE = /^\s*deny-licenses:\s*(.+?)\s*$/mu;
+const DENY_LICENSES = /deny-licenses:/u;
+const ALLOW_LINE = /^\s*allow-licenses:\s*(.+?)\s*$/mu;
 const ALLOW_DEPS_LINE = /^\s*allow-dependencies-licenses:\s*(.+?)\s*$/mu;
 const COMMA = /\s*,\s*/u;
-const DENIED = [
-  "AGPL-3.0-only",
-  "AGPL-3.0-or-later",
-  "GPL-2.0-only",
-  "GPL-2.0-or-later",
-  "GPL-3.0-only",
-  "GPL-3.0-or-later",
-  "SSPL-1.0",
+const ALLOWED = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "Artistic-1.0-Perl",
+  "BlueOak-1.0.0",
+  "BSD-2-Clause",
+  "BSD-2-Clause-Views",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "CC-BY-4.0",
+  "CECILL-B",
+  "CNRI-Python",
+  "EUPL-1.2",
+  "HPND-Markus-Kuhn",
+  "ISC",
+  "LGPL-2.0-or-later",
+  "LGPL-2.1-only",
+  "LGPL-2.1-or-later",
+  "LGPL-3.0",
+  "LGPL-3.0-only",
+  "LGPL-3.0-or-later",
+  "MIT",
+  "MIT-0",
+  "MIT-CMU",
+  "MPL-1.1",
+  "MPL-2.0",
+  "OFL-1.1",
+  "PSF-2.0",
+  "Python-2.0",
+  "Python-2.0.1",
+  "Ruby",
+  "Unlicense",
+  "WTFPL",
+  "Zlib",
+  "ZPL-2.1",
 ];
+const EXCEPTED = [
+  "pkg:npm/%40apidevtools/json-schema-ref-parser",
+  "pkg:npm/json-schema-typed",
+  "pkg:npm/robust-predicates",
+  "pkg:npm/sentry",
+  "pkg:npm/unicode-match-property-value-ecmascript",
+  "pkg:pypi/aiohappyeyeballs",
+  "pkg:pypi/arcosparse",
+  "pkg:pypi/django-celery-beat",
+  "pkg:pypi/matplotlib",
+  "pkg:pypi/mmh3",
+  "pkg:pypi/protobuf",
+  "pkg:pypi/pycryptodome",
+  "pkg:pypi/pymetdecoder",
+  "pkg:pypi/satpy",
+  "pkg:pypi/windrose",
+];
+const STRONG_COPYLEFT = /^(?:A?GPL|SSPL)-/u;
 
 const list = (re) =>
   (workflow.match(re)?.[1] ?? "").split(COMMA).filter(Boolean);
@@ -71,11 +118,22 @@ test("the gate cannot be softened", () => {
   assert.doesNotMatch(workflow, LICENSE_CHECK_OFF);
 });
 
-test("deny list is exactly the seven strong-copyleft SPDX ids", () => {
-  assert.deepEqual(new Set(list(DENY_LINE)), new Set(DENIED));
-  assert.equal(list(DENY_LINE).length, DENIED.length);
+test("licences are an allowlist, never the deprecated deny list", () => {
+  assert.doesNotMatch(workflow, DENY_LICENSES);
+  assert.deepEqual(list(ALLOW_LINE), ALLOWED);
+  for (const id of list(ALLOW_LINE)) {
+    assert.doesNotMatch(id, STRONG_COPYLEFT);
+  }
 });
 
-test("only pyphen is exempted from the licence check", () => {
-  assert.deepEqual(list(ALLOW_DEPS_LINE), ["pkg:pypi/pyphen"]);
+test("only the listed packages skip the licence check, each documented", () => {
+  assert.deepEqual(list(ALLOW_DEPS_LINE), EXCEPTED);
+  const notices = readFileSync(
+    new URL("../../docs/legal/third-party-notices.md", import.meta.url),
+    "utf8"
+  );
+  for (const purl of EXCEPTED) {
+    const name = decodeURIComponent(purl.slice(purl.indexOf("/") + 1));
+    assert.ok(notices.includes(`| \`${name}\` |`), name);
+  }
 });

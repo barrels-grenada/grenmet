@@ -36,7 +36,7 @@ from src.cap.schemas import (
 )
 from src.database import async_session_factory
 from src.exceptions import AppException
-from src.storage.service import storage_service
+from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.datetime import utc_now
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -542,3 +542,42 @@ async def test_refused_picture_retry_names_the_states_that_allow_it(
         await delivery.retry_channel(
             session=db_async, current_user=user, alert_id=draft.id, channel="map"
         )
+
+
+@pytest.mark.usefixtures("both")
+async def test_a_redraw_that_cannot_be_stored_fails_so_it_can_be_retried(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert, user = await _published(db_async)
+    await _draw_all(db_async, alert.id)
+
+    def no_storage(*_: Any, **__: Any) -> None:
+        raise StorageNotConfiguredError
+
+    monkeypatch.setattr(storage_service, "put_object", no_storage)
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    await _draw_all(db_async, alert.id)
+
+    for kind in _PICTURE_JOBS:
+        (_, redraw) = await _jobs(db_async, alert.id, kind)
+        assert redraw.status == CapJobStatus.FAILED
+
+
+@pytest.mark.usefixtures("both")
+async def test_stale_check_says_when_it_hits_its_limit(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for _ in range(2):
+        await _ended_but_still_shown(db_async)
+    monkeypatch.setattr(pictures, "_MAX_SWEPT", 1)
+
+    await pictures.queue_stale_pictures(session=db_async)
+
+    assert "CAP stale picture check hit its limit" in caplog.messages

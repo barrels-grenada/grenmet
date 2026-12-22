@@ -39,6 +39,7 @@ from src.cap.models import (
     CapInfo,
     CapIntegrationStatus,
     CapJobEvent,
+    CapJobStatus,
     CapMessageType,
     CapWebhook,
 )
@@ -481,6 +482,25 @@ async def _picture_source(
     return infos, await _alert_areas(session=session, alert_id=source)
 
 
+async def _not_drawn(
+    *, session: AsyncSession, job: CapJobEvent, reason: str
+) -> dict[str, Any]:
+    """Nothing was stored. Over an earlier picture that is a failure: the one kept
+    is out of date, and only a failed job offers Retry."""
+    earlier = await session.scalar(
+        select(CapJobEvent.id)
+        .where(
+            CapJobEvent.alert_id == job.alert_id,
+            CapJobEvent.kind == job.kind,
+            CapJobEvent.status == CapJobStatus.SUCCEEDED,
+        )
+        .limit(1)
+    )
+    if earlier is not None:
+        raise PublishError({"reason": reason, "kind": job.kind})
+    return {"skipped": True, "reason": reason, "kind": job.kind}
+
+
 async def _draw_and_store(
     *,
     session: AsyncSession,
@@ -497,17 +517,15 @@ async def _draw_and_store(
     for _attempt in range(2):
         png = await run_in_threadpool(draw, stands, now)
         if png is None:
-            return {"skipped": True, "reason": "no area", "kind": job.kind}
+            return await _not_drawn(session=session, job=job, reason="no area")
         try:
             await run_in_threadpool(
                 storage_service.put_object, key, png, content_type="image/png"
             )
         except StorageNotConfiguredError:
-            return {
-                "skipped": True,
-                "reason": "storage not configured",
-                "kind": job.kind,
-            }
+            return await _not_drawn(
+                session=session, job=job, reason="storage not configured"
+            )
         size = len(png)
         # Changed while drawing: draw it again, not over the top.
         drawn = shown

@@ -1,5 +1,6 @@
 """Whether a warning's pictures still say what has happened to it (#4665)."""
 
+import logging
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
@@ -24,6 +25,8 @@ from src.utils.datetime import utc_now
 
 MAX_REDRAWS_PER_RUN = 20
 # The check looks at warnings or parts withdrawn or ended this recently.
+logger = logging.getLogger(__name__)
+
 _SWEEP_WINDOW = timedelta(days=7)
 _MAX_SWEPT = 500
 # The newest job is waiting, or ran and stored nothing: queue no other one.
@@ -125,8 +128,14 @@ async def queue_stale_pictures(
         .order_by(CapAlert.updated_at.desc())
         .limit(_MAX_SWEPT)
     )
+    found = alert_ids.all()
+    if len(found) >= _MAX_SWEPT:
+        # The window is ordered by last change: older warnings wait for a later run.
+        logger.warning(
+            "CAP stale picture check hit its limit", extra={"limit": _MAX_SWEPT}
+        )
     queued = 0
-    for alert_id in alert_ids.all():
+    for alert_id in found:
         if queued >= limit:
             break
         queued += await _queue_redraws(

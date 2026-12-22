@@ -11,8 +11,10 @@ from src.storage.service import storage_service
 
 from . import service
 from .models import CapStatus
+from .publish import pictures
 
 AttachmentKind = Literal["pdf", "social", "map"]
+PICTURE_JOB_KINDS = {"social": "publish.social_image", "map": "publish.static_map"}
 SUFFIXES = {"pdf": ".pdf", "social": "-social.png", "map": "-map.png"}
 
 
@@ -28,6 +30,13 @@ async def download_url(
         session=session, identifier=identifier
     )
     if alert.status != CapStatus.ACTUAL or any(c in identifier for c in "/\\"):
+        raise NotFoundError()
+    # A picture known to show an old state is answered as no picture (#4738); the
+    # delivery view still shows it to staff, marked out of date.
+    job_kind = PICTURE_JOB_KINDS.get(kind)
+    if job_kind is not None and await pictures.known_out_of_date(
+        session=session, alert_id=alert.id, kind=job_kind
+    ):
         raise NotFoundError()
     # Local signing only. Storage objects remain private; recheck visibility on
     # every request. A previously issued link remains usable for at most 60s.

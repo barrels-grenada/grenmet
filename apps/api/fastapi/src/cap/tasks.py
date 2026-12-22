@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.config import wis2box_cap_config
-from src.cap.models import CapAlert, CapJobEvent, CapScope, CapStatus
+from src.cap.models import CapAlert, CapJobEvent, CapMessageType, CapScope, CapStatus
 from src.storage.wis2box_incoming import wis2box_incoming_config
 
 # Channels without a publisher are not queued. A queued row would finish like a
@@ -41,6 +41,8 @@ def enqueue_picture_redraws(*, session: AsyncSession, alert: CapAlert) -> None:
 
 
 WIS2_KIND = "publish.wis2box"
+#: Message types handed to wis2box; an Ack or Error never is.
+WIS2_MSG_TYPES = (CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL)
 
 
 def wis2box_enabled() -> bool:
@@ -76,8 +78,8 @@ def not_configured_channels() -> list[dict[str, object]]:
     ]
 
 
-def _job_kinds(*, imported: bool) -> tuple[str, ...]:
-    if imported or not wis2box_enabled():
+def _job_kinds(*, imported: bool, msg_type: CapMessageType) -> tuple[str, ...]:
+    if imported or msg_type not in WIS2_MSG_TYPES or not wis2box_enabled():
         return PUBLISH_JOB_KINDS
     # Before the map, so that drawing stays last.
     *rest, last = PUBLISH_JOB_KINDS
@@ -94,6 +96,7 @@ async def enqueue_publish_side_effects(
     signed: bool = False,
     signing_failed: bool = False,
     imported: bool = False,
+    msg_type: CapMessageType = CapMessageType.ALERT,
 ) -> list[CapJobEvent]:
     """Record publish side effects for a worker to process.
 
@@ -118,7 +121,7 @@ async def enqueue_publish_side_effects(
                 "signing_failed": signing_failed,
             },
         )
-        for kind in _job_kinds(imported=imported)
+        for kind in _job_kinds(imported=imported, msg_type=msg_type)
     ]
     for event in events:
         session.add(event)

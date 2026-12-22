@@ -1,6 +1,8 @@
 """Queueing and running the wis2box hand-off after a publish (#913, slice 2)."""
 
+import locale
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -15,14 +17,19 @@ from src.cap.models import (
     CapAlert,
     CapJobEvent,
     CapJobStatus,
+    CapMessageType,
     CapScope,
     CapSnapshot,
     CapStatus,
 )
 from src.cap.publish import dispatch, wis2_channel
+from src.cap.schemas import CapAlertAction, CapPublishAction
+from src.cap.xml import alert_to_cap_xml
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 from tests.cap import test_cap_delivery as delivery_tests
 from tests.cap.test_cap_delivery import _alert, _reader
+from tests.cap.test_cap_lineage import cancel_message_for, publish_new
+from tests.cap.test_cap_state_machine import _publish_approved
 from tests.factories import make_user
 
 PREFIX = "origin/a/wis2/gd-metservice/data/core/weather/advisories-warnings"
@@ -130,9 +137,17 @@ async def test_configured_publish_queues_it_before_the_map(
 
 
 @pytest.mark.parametrize(
-    "status", [CapStatus.EXERCISE, CapStatus.TEST, CapStatus.DRAFT]
+    ("status", "scope"),
+    [
+        (CapStatus.EXERCISE, CapScope.PUBLIC),
+        (CapStatus.TEST, CapScope.PUBLIC),
+        (CapStatus.DRAFT, CapScope.PUBLIC),
+        (CapStatus.SYSTEM, CapScope.PUBLIC),
+        (CapStatus.ACTUAL, CapScope.RESTRICTED),
+        (CapStatus.ACTUAL, CapScope.PRIVATE),
+        (CapStatus.TEST, CapScope.RESTRICTED),
+    ],
 )
-@pytest.mark.parametrize("scope", [CapScope.PUBLIC, CapScope.RESTRICTED])
 async def test_never_queued_for_practice_or_non_public(
     db_async: AsyncSession, configured: Path, status: CapStatus, scope: CapScope
 ) -> None:
@@ -141,6 +156,41 @@ async def test_never_queued_for_practice_or_non_public(
         session=db_async, alert_id=None, snapshot_id=None, status=status, scope=scope
     )
     assert jobs == []
+
+
+@pytest.mark.parametrize("msg_type", [CapMessageType.ACK, CapMessageType.ERROR])
+async def test_ack_and_error_are_not_queued_for_wis2(
+    db_async: AsyncSession, configured: Path, msg_type: CapMessageType
+) -> None:
+    _ = configured
+    jobs = await tasks.enqueue_publish_side_effects(
+        session=db_async,
+        alert_id=None,
+        snapshot_id=None,
+        status=CapStatus.ACTUAL,
+        scope=CapScope.PUBLIC,
+        msg_type=msg_type,
+    )
+    assert jobs
+    assert KIND not in {job.kind for job in jobs}
+
+
+@pytest.mark.parametrize(
+    "msg_type", [CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL]
+)
+async def test_alert_update_and_cancel_are_queued(
+    db_async: AsyncSession, configured: Path, msg_type: CapMessageType
+) -> None:
+    _ = configured
+    jobs = await tasks.enqueue_publish_side_effects(
+        session=db_async,
+        alert_id=None,
+        snapshot_id=None,
+        status=CapStatus.ACTUAL,
+        scope=CapScope.PUBLIC,
+        msg_type=msg_type,
+    )
+    assert KIND in {job.kind for job in jobs}
 
 
 async def test_imported_message_is_not_queued(
@@ -230,6 +280,12 @@ async def test_a_bad_document_fails_for_good_without_a_retry(
         )
     )
     assert list(due) == []
+    reported = await dispatch.exhausted_jobs(
+        session=db_async,
+        max_attempts=dispatch.DEFAULT_MAX_ATTEMPTS,
+        window=timedelta(days=1),
+    )
+    assert [item.id for item in reported] == [job.id]
 
 
 async def test_an_ordinary_failure_still_retries(
@@ -308,3 +364,133 @@ async def test_retry_by_hand_covers_a_failed_wis2_job(
     assert view.key == "wis2box"
     await db_async.refresh(job)
     assert job.attempts == 0
+
+
+async def _handler(db: AsyncSession, job: CapJobEvent) -> dict[str, object]:
+    async with httpx.AsyncClient() as client:
+        return await wis2_channel.publish_wis2box_job(
+            session=db, job=job, http_client=client
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("status", CapStatus.EXERCISE),
+        ("status", CapStatus.TEST),
+        ("scope", CapScope.RESTRICTED),
+    ],
+)
+async def test_job_refuses_a_row_changed_after_queueing(
+    db_async: AsyncSession, configured: Path, field: str, value: object
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    setattr(alert, field, value)
+    db_async.add(alert)
+    await db_async.commit()
+    result = await _handler(db_async, job)
+    assert result["skipped"] is True
+    assert _files(configured) == []
+
+
+async def test_job_writes_nothing_once_the_settings_are_removed(
+    db_async: AsyncSession, configured: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    _set(
+        monkeypatch,
+        Wis2boxCapConfig(_env_file=None),
+        Wis2boxIncomingConfig(_env_file=None),
+    )
+    result = await _handler(db_async, job)
+    assert result["reason"] == "not configured"
+    assert _files(configured) == []
+
+
+async def test_job_refuses_a_foreign_sender(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    alert.sender = "someone@other.example"
+    db_async.add(alert)
+    await db_async.commit()
+    result = await _handler(db_async, job)
+    assert result["skipped"] is True
+    assert "own warnings" in str(result["reason"])
+    assert _files(configured) == []
+
+
+async def test_update_replacing_an_imported_alert_is_not_queued(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    _ = configured
+    user = await make_user(db_async, superuser=True)
+    original, _snapshot = await publish_new(db_async, user)
+    draft, _created = await cap_service.issue_update(
+        session=db_async, current_user=user, alert_id=original.id
+    )
+    row = await db_async.get(CapAlert, original.id)
+    assert row is not None
+    row.import_source = "feed"
+    await db_async.commit()
+    update, _snapshot = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    kinds = list(
+        await db_async.scalars(
+            select(CapJobEvent.kind).where(CapJobEvent.alert_id == update.id)
+        )
+    )
+    assert "publish.email" in kinds
+    assert KIND not in kinds
+
+
+async def test_cancel_of_an_imported_alert_is_not_queued(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    _ = configured
+    user = await make_user(db_async, superuser=True)
+    original, _snapshot = await publish_new(db_async, user)
+    row = await db_async.get(CapAlert, original.id)
+    assert row is not None
+    row.import_source = "feed"
+    await db_async.commit()
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=original.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, original.identifier)
+    kinds = list(
+        await db_async.scalars(
+            select(CapJobEvent.kind).where(CapJobEvent.alert_id == cancel.id)
+        )
+    )
+    assert "publish.email" in kinds
+    assert KIND not in kinds
+
+
+async def test_a_warning_from_the_real_builder_is_written_on_any_host_locale(
+    db_async: AsyncSession, configured: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alert = await _alert(db_async)
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda *_a, **_k: "cp1252")
+    public = await cap_service._to_public(session=db_async, alert=alert)
+    document = alert_to_cap_xml(public)
+    assert document.startswith("<?xml version='1.0' encoding='utf-8'?>\n")
+    result = await wis2_channel.publish_wis2box(
+        xml=document,
+        identifier=alert.identifier,
+        msg_type=alert.msg_type,
+        status=alert.status,
+        scope=alert.scope,
+        sent=alert.sent,
+    )
+    assert (configured / result["key"]).read_bytes() == document.encode("utf-8")

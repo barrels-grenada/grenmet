@@ -30,10 +30,12 @@ from src.cap.models import (
     CapLifecycleState,
     CapMessageType,
     CapScope,
+    CapSettings,
     CapSnapshot,
     CapStatus,
 )
 from src.cap.publish.publishers import PublishError, _resolve_alert
+from src.cap.tasks import WIS2_MSG_TYPES
 from src.storage.wis2box_incoming import (
     Sink,
     Wis2boxIncomingConfig,
@@ -48,7 +50,6 @@ CONTENT_TYPE = "application/xml"
 _SLUG_MAX = 60
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _SEGMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]*")
-_SENDABLE = (CapMessageType.ALERT, CapMessageType.UPDATE, CapMessageType.CANCEL)
 
 
 class UnsafeKeyError(ValueError):
@@ -205,7 +206,7 @@ async def publish_wis2box(
     """
     if status != CapStatus.ACTUAL or scope != CapScope.PUBLIC:
         return _skipped("only Actual, Public messages go to wis2box")
-    if msg_type not in _SENDABLE:
+    if msg_type not in WIS2_MSG_TYPES:
         return _skipped("only Alert, Update and Cancel go to wis2box")
     prefix = (config or wis2box_cap_config).WIS2BOX_CAP_TOPIC_HIERARCHY
     if not prefix:
@@ -273,13 +274,20 @@ async def publish_wis2box_job(
 
     Status, scope, message type, identifier and sent come from the database row and
     the snapshot is the one the job names (the latest of the alert when it names none);
-    nothing comes from the job payload. An imported alert and an unpublished one are
-    skipped.
+    nothing comes from the job payload. An imported alert, one whose sender is not the
+    configured CAP sender, and an unpublished one are skipped.
     """
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
     if alert.import_source is not None:
         return _skipped("imported alerts are not handed to wis2box")
+    # A Cancel or Update of another sender's alert has no import marker of its own,
+    # and a staff draft can carry any sender: only this service's own warnings go.
+    settings = await session.scalar(
+        select(CapSettings).order_by(CapSettings.created_at).limit(1)
+    )
+    if alert.sender != (settings.sender if settings else CapSettings().sender):
+        return _skipped("only the service's own warnings are handed to wis2box")
     if alert.lifecycle_state in _UNPUBLISHED:
         return _skipped("alert is not published")
     snapshot = (

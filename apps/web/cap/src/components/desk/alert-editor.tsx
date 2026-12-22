@@ -214,11 +214,23 @@ function EditorNotices({
       {carryOver && carryOver.otherInfo.length > 0 ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           This alert has {carryOver.otherInfo.length + 1} information blocks.
-          The desk edits the first; the others are saved unchanged.
+          The desk edits the first.{" "}
+          {carryOver.removedFromOtherInfo
+            ? "Saving removes Advisory from the other blocks and keeps the rest unchanged."
+            : "The others are saved unchanged."}
         </p>
       ) : null}
     </>
   );
+}
+
+/** Why the picker shows no choice for an imported draft with Advisory. */
+function KeptLevelNote({ form }: { form: AlertFormState }) {
+  return form.product === null && form.importedLevel ? (
+    <p className="text-body-sm text-muted-foreground" role="status">
+      Imported with Advisory. It keeps that unless you choose another product.
+    </p>
+  ) : null;
 }
 
 function DrillNotice({ status }: { status: AlertFields["status"] }) {
@@ -313,8 +325,9 @@ export function AlertEditor(props: AlertEditorProps) {
   const { fields } = form;
   const eventTerm = eventTermFor(props.eventTerms, fields.event);
   const hasLevel =
-    form.product !== null &&
-    (!needsColour(catalogue, form.product) || form.colour !== null);
+    form.product === null
+      ? Boolean(form.importedLevel)
+      : !needsColour(catalogue, form.product) || form.colour !== null;
   const linked = readSourceBulletinLink(form.sourceParameters);
   const backHref = (editing ? `/desk/alerts/${editing.id}` : "/desk") as Route;
   const resetsReview =
@@ -491,6 +504,7 @@ export function AlertEditor(props: AlertEditorProps) {
               onChange={changeLevel}
               product={form.product}
             />
+            <KeptLevelNote form={form} />
             <SectorCheckboxes
               onChange={(sectors: SectorKey[]) =>
                 setForm((prev) => ({ ...prev, sectors }))

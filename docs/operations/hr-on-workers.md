@@ -25,7 +25,7 @@ Sentry on workerd, known risks). This page lists what differs.
   files, which Workers Static Assets serve before the Worker runs.
   `src/static-headers.test.ts` keeps them equal to `baselineSecurityHeaders()`.
 
-- `.github/workflows/deploy-hr-workers.yml` (#2273): builds and deploys on a `staging` push and a published release, as `deploy-gmsdash-workers.yml` does. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment (optional variable `SENTRY_DSN_HR`) and never attaches a domain.
+- `.github/workflows/deploy-hr-workers.yml` (#2273): builds and deploys on a `staging` push and, called by the `Production Pipeline`, on a published release, as `deploy-gmsdash-workers.yml` does. It needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment (optional variable `SENTRY_DSN_HR`) and never attaches a domain.
 - Edge: `hr` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`); the staging host has an Access application in `infra/cloudflare/tofu/staging`.
 
 Not in this slice: the release-scope entry, a Compose service and a Traefik route (HR has no Docker service).
@@ -88,14 +88,12 @@ Not in this slice: the release-scope entry, a Compose service and a Traefik rout
 Why `hr.barrels.gd` redirects to the homepage today (checked 22 Dec 2026): the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule (302 to `https://barrels.gd/`)
 does not exempt the host. The production Worker `hr-web` exists since 22 December
-2026 but has no public address yet. On `dev` the allowlist in
-`scripts/production/cloudflare-hosts.json` lists `hr` and `ops`, but **`main` and `v1.28.0`
-do not**: commit 2b117c1fd (the allowlist entries and `deploy-hr-workers.yml` /
-`deploy-ops-workers.yml`) is in neither. The compose lines (`HR_APP_URL`, `OPS_APP_URL`,
-`AUTH_ALLOWED_RETURN_HOSTS` with hr and ops) are in `v1.28.0`. So the rule must be applied
-**from a release tag that contains the allowlist**: applying from `main` before the release is
-a no-op and the drift check passes falsely; applying from `dev` makes the daily
-`cloudflare-drift.yml` (it runs on `main`) fail until the release lands.
+2026 but has no public address yet. `dev`, `main` and
+the release tag `v1.28.1` list `hr` and `ops` in the allowlist in
+`scripts/production/cloudflare-hosts.json` (commit 2b117c1fd; `v1.28.0` does not).
+The go-live release is the first release after `v1.28.1` at the earliest: it must
+contain their production deploy jobs. The rule is applied from that release's tag
+(step 6).
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
 `ops-on-workers.md` carry the same order). Nothing here is run by an agent.
@@ -132,11 +130,10 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `OPS_SSO_CLIENT_SECRET` set in the API's production environment the hand-off works
      (empty means 503, `docs/api/contracts.md` "HR"). The GitHub secret names exist in
      `production`; confirm the API container has them (`render-env.py` writes them).
-   - Release contents (run by the author on 21 Dec): `git show v1.28.0:` has
-     `scripts/production/cloudflare-hosts.json` **without** `hr` and `ops`, has **no**
-     `.github/workflows/deploy-hr-workers.yml` or `deploy-ops-workers.yml`, and **has**
-     `HR_APP_URL`, `OPS_APP_URL` and both hosts in `AUTH_ALLOWED_RETURN_HOSTS` in
-     `infra/docker/docker-compose.deploy.yml`. A new release is therefore required.
+   - Release contents (checked 22 Dec): `v1.28.1` has `hr` and `ops` in
+     `scripts/production/cloudflare-hosts.json`, `deploy-hr-workers.yml`,
+     `deploy-ops-workers.yml`, and `HR_APP_URL`, `OPS_APP_URL` and both hosts in
+     `AUTH_ALLOWED_RETURN_HOSTS` in `infra/docker/docker-compose.deploy.yml`.
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
@@ -150,10 +147,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
    errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
    that for day one or defer ops by a day.
-3. **Release.** Cut `v1.28.1` (or the next tag), approve the `production` environment for the
-   Docker deploy and for `deploy-hr-workers.yml` and `deploy-ops-workers.yml`, and wait for
-   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: both
-   Worker runs green; `hr-web` and `ops-web` appear in
+3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
+   production deploy jobs), approve
+   `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
+   all to finish ([Actions](https://github.com/barrels-grenada/grenmet/actions)). Check: the
+   `Worker hr` and `Worker ops` jobs green; `hr-web` and `ops-web` appear in
    [Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
 4. **Worker secrets** (production, no `--env`): `HR_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/hr`;
    `OPS_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET` in `apps/web/ops`. Each equals the API's
@@ -214,8 +212,7 @@ or remove the two names in the rule; until the rule matches `main` again the dai
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 
-Go-live blocker (N1), fixed in code by #4583 (merged into dev; ships with the next tag,
-planned v1.28.1): without `TRUSTED_WEB_SECRET`,
+Go-live blocker (N1), fixed in code by #4583 (released in `v1.28.1`): without `TRUSTED_WEB_SECRET`,
 every HR sign-in redeem on Workers (`/auth/apps/hr/handoff/redeem`, 60 a minute, keyed by
 `handoff_redeem_address` in `rate_limit.py`, which honours `X-Visitor-IP` only from a secret
 holder) shares Cloudflare's connecting address, so anyone spamming the callback could lock

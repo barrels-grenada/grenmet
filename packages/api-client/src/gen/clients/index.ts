@@ -541,6 +541,7 @@ export { featureUpdateFlag } from "./featureUpdateFlag.js";
 export { feedbackSendPageFeedback } from "./feedbackSendPageFeedback.js";
 export { flightsGetFlightBoard } from "./flightsGetFlightBoard.js";
 export { forecastVerificationOrgMbia } from "./forecastVerificationOrgMbia.js";
+export { forecastVerificationOrgTafs } from "./forecastVerificationOrgTafs.js";
 export { hrActionLeaveRequest } from "./hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./hrActionShiftSwap.js";
 export { hrAddStaffMember } from "./hrAddStaffMember.js";

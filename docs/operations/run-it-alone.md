@@ -68,11 +68,12 @@ take a while; the production deploy then waits for your click.
    items in "Release notes checklist", then press **Publish release** on the
    Releases page **[phone]** (`release-runbook.md`, section 4).
 4. Approve the deployment: open the `Production Pipeline` run, **Review
-   deployments**, tick `production`, **Approve and deploy** **[phone]**
+   deployments**, tick `production`, **Approve and deploy** **[phone]**. This one
+   approval covers the droplet and every Cloudflare Worker
    (`release-runbook.md`, section 4).
 5. If the deploy fails, read the red phase name in the run summary
    (`deployment.md`, "Reading a failed deploy"). A failure in the `smoke` phase
-   rolls back by itself (see section 2).
+   rolls back the server by itself, not the Workers (see section 2).
 
 **Good looks like.** Readiness answers `{"status":"ready"}`:
 
@@ -128,14 +129,21 @@ Do it before you debug. **How long.** Not measured; it is one redeploy.
    deploy job runs only from a `v*` tag, so a run from the default branch does
    nothing; `.github/workflows/deploy.yml`, `deployment.md`, "Rollback to
    previous version"). Set `environment=production`,
-   `image_tag=production-sha-<commit>` of the last good release, and
+   `image_tag=sha-<commit>` (the full commit of that release tag:
+   `git fetch --tags`, then `git rev-parse vX.Y.Z^{commit}`), and
    `image_digests` copied from that run summary. Tick `manual_redeploy` only when
    no digest list exists (`release-runbook.md`, "Rollback by digest"). **[phone]**
 5. Approve the deployment as in section 1, step 4. **[phone]**
 6. Do not republish an old release to retry it (`deployment.md`, "Rollback to
    previous version").
+7. **The Workers are separate.** If the server is back on an earlier release,
+   redeploy each Worker from that tag: **Actions → Deploy `<app>` to Cloudflare
+   Workers → Run workflow**, each with its own approval **[phone]**. If the
+   server stays on the failed release, leave the Workers there until you decide
+   (`release-runbook.md`, "Automatic rollback").
 
-Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). It acts only when the
+Automatic rollback runs only while `AUTO_ROLLBACK_ENABLED` is `true`
+(`gh variable get AUTO_ROLLBACK_ENABLED`). It then acts only when the
 `smoke` phase fails; any other failed phase opens an incident issue and waits for
 you (`release-runbook.md`, "Automatic rollback").
 
@@ -245,8 +253,8 @@ What the docs give today is a skeleton, not a runbook:
    [secret rotation schedule](../env.md#secret-rotation-schedule). Rotation is
    the owner's step.
 2. Redeploy with **Actions → Deploy → Run workflow**, the same environment and
-   the current release image tag (`deployment.md`, Part 4, "To retry an existing
-   release"). For production, **Use workflow from: Tag `vX.Y.Z`** of the
+   `image_tag=sha-<commit>` of what is running now (`deployment.md`, Part 4, "To retry an
+   existing release"). For production, **Use workflow from: Tag `vX.Y.Z`** of the
    release now live (a run from the default branch skips the deploy job), then
    approve the deployment as in section 1, step 4. For staging, use workflow
    from the `staging` branch (`.github/workflows/deploy.yml`). **[phone]**
@@ -344,12 +352,14 @@ Exercise.
 2. **New warning**: headline, Status, hazard, Product and Colour, at least one
    parish, **Expires**, description. **Save draft**. On production a new warning
    starts as **Actual**. Check Status before you save.
-3. On the alert page: **Validate**, tick the review box, **Request review**,
-   validate again, **Approve**, validate again, **Publish**, then **Publish now**
-   (steps 3 to 8 of the acceptance sheet). You may approve your own warning while
-   the self-approval policy is on; a colleague reviews it afterwards.
-4. Emergency only: **Emergency publish** needs `cap.alert.publish_emergency`
-   (`cap-duty-supervisor`), a written reason and skips approval.
+3. On the alert page the check runs by itself. Press **Approve and publish**,
+   read the summary, tick **I have checked this warning**, then press **Approve
+   and publish now** (steps 3 to 8 of the acceptance sheet). You may approve your
+   own warning while the self-approval policy is on; a colleague reviews it
+   afterwards. When it is off, the page offers **Request review** instead.
+4. Emergency only: open **Emergency**, press **Emergency publish**, write the
+   reason and confirm. It needs `cap.alert.publish_emergency`
+   (`cap-duty-supervisor`) and skips approval.
 
 **Cancel.** On the published alert page, under **Change or withdraw**, type a
 **Cancellation reason**, **Cancel alert**, **Confirm cancellation**
@@ -438,7 +448,8 @@ that holds the observations and sends them to WIS2. **How long.** Not measured.
 **Good looks like.** `GET /api/v1/eregister/stations/<id>` returns the station
 with the right kind, hours and `active: true`, and a change-history entry exists.
 For the model case read the 78958 checks in
-[the 78958 cutover](eregister-78958-cutover.md).
+[the 78958 cutover](eregister-78958-cutover.md). What that page says about the cutover
+itself is an earlier draft: do not follow it.
 
 **Detail.** [eRegister 78958 cutover](eregister-78958-cutover.md),
 [observation network inventory](observation-network-inventory.md),

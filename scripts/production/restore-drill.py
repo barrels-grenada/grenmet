@@ -12,7 +12,7 @@ restorable; it skips incomplete sets and accepts an older migration revision
 Reads backups only. It never connects to a live database, keeps the restored data
 in a tmpfs-backed container with no network and fixed memory, CPU and process limits,
 prints table names and row counts but never row contents, and always removes the
-container and the downloaded dumps.
+container and the downloaded dumps. It fails if one of them cannot be removed.
 
 With --api-check it also starts the release's API image against the restored
 databases on an internal Docker network (no route to any other service), requires
@@ -21,6 +21,7 @@ the health check and a few authenticated reads to pass, and removes it again.
 
 import argparse
 import base64
+import builtins
 import datetime
 import email.utils
 import json
@@ -28,6 +29,7 @@ import os
 import re
 import resource
 import secrets
+import selectors
 import shutil
 import signal
 import subprocess
@@ -39,7 +41,33 @@ from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
-REVISION = re.compile(r"[0-9A-Za-z_]+")
+REVISION = re.compile(r"[0-9A-Za-z_]{1,64}")
+TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
+# What the log may repeat of an API container that stopped: a kind of error from this
+# list, and a setting that the deploy file, which is public, names as well.
+ERROR_KINDS = {
+    name
+    for name, kind in vars(builtins).items()
+    if isinstance(kind, type) and issubclass(kind, Exception)
+} | {
+    "ArgumentError",  # SQLAlchemy and psycopg
+    "DataError",
+    "DatabaseError",
+    "IntegrityError",
+    "InterfaceError",
+    "InternalError",
+    "NotSupportedError",
+    "OperationalError",
+    "ProgrammingError",
+    "CommandError",  # Alembic
+    "SettingsError",  # Pydantic
+    "ValidationError",
+    "StartupSecretsError",  # the API's own check of its secrets
+}
+SETTING = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
+DEPLOY_FILE = (
+    Path(__file__).resolve().parents[2] / "infra/docker/docker-compose.deploy.yml"
+)
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
 MIB = 1024 * 1024
@@ -49,6 +77,17 @@ MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
 MAX_DATABASES = 50  # there are seven
 # Choosing and downloading the backup takes seconds; it runs on the production host.
 DOWNLOAD_SECONDS = 15 * 60
+# From starting the database to the last check; the real one takes a minute or two.
+RESTORE_SECONDS = 30 * 60
+# Each container ends itself after this, even when the drill was killed.
+CONTAINER_SECONDS = RESTORE_SECONDS + 5 * 60
+CLEANUP_SECONDS = 60  # for each container or network
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# The drill holds a command's output in memory. The longest real one, the list of every
+# kept dump, is about 30 KB.
+MAX_OUTPUT_BYTES = 4 * MIB
+# On everything the drill creates in Docker, so a job can find what its drill left.
+DRILL_LABEL = f"gd.barrels.restore-drill={os.environ.get('GITHUB_RUN_ID') or 'local'}"
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -82,6 +121,10 @@ DEFAULT_TMPFS_SIZE = "768m"
 DEFAULT_MEMORY = "1g"
 DATABASE_CPUS = "1"
 DATABASE_PIDS = "100"
+# The API check's container, on top of the database.
+API_MEMORY = "1g"  # as the deploy file gives it
+API_CPUS = "0.5"
+API_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
 # repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
 # step with the options of postgres_image in .github/workflows/restore-drill.yml.
@@ -158,18 +201,129 @@ DAILY_REQUIRED = (
 )
 
 
-def run(args, **kwargs):
-    return subprocess.run(args, check=True, **kwargs)
+def run(args, *, check=True, capture_output=False, text=False, **kwargs):
+    """``subprocess.run``, but captured output cannot outgrow ``MAX_OUTPUT_BYTES``."""
+    if not capture_output:
+        return subprocess.run(args, check=check, **kwargs)
+    pipe = subprocess.PIPE
+    with subprocess.Popen(args, stdout=pipe, stderr=pipe, **kwargs) as process:
+        output = {process.stdout: bytearray(), process.stderr: bytearray()}
+        try:
+            read_output(process, output)
+            process.wait()
+        except BaseException:  # the time limit too: never leave the command running
+            process.kill()
+            raise
+    stdout, stderr = (o.decode() if text else bytes(o) for o in output.values())
+    result = subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result
+
+
+def read_output(process, output):
+    """Fill ``output`` ({pipe: bytearray}) until the command closes both pipes."""
+    with selectors.DefaultSelector() as pipes:
+        for pipe in output:
+            pipes.register(pipe, selectors.EVENT_READ)
+        while pipes.get_map():
+            for ready, _ in pipes.select():
+                chunk = os.read(ready.fd, 64 * 1024)
+                output[ready.fileobj] += chunk
+                if not chunk:
+                    pipes.unregister(ready.fileobj)
+            if sum(len(part) for part in output.values()) > MAX_OUTPUT_BYTES:
+                raise RuntimeError(
+                    f"{Path(process.args[0]).name} wrote more than "
+                    f"{MAX_OUTPUT_BYTES // MIB} MiB of output"
+                )
+
+
+class StopNow(RuntimeError):
+    """A time limit or a signal: nothing may come between this and the cleanup."""
 
 
 def start_time_limit(seconds, task):
     """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
 
     def stop(_signal, _frame):
-        raise TimeoutError(f"{task} took longer than {seconds // 60} minutes")
+        raise StopNow(f"{task} took longer than {seconds // 60} minutes")
 
     signal.signal(signal.SIGALRM, stop)
     signal.alarm(seconds)
+
+
+def clean_up_when_stopped():
+    """A cancelled drill still cleans up: raise, instead of ending on the spot."""
+
+    def stop(number, _frame):
+        raise StopNow(f"stopped by {signal.Signals(number).name}")
+
+    for number in STOP_SIGNALS:
+        # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
+        if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, stop)
+
+
+def remove(removal, listing, name):
+    """Remove a container or network. Returns [a problem] when it is still there."""
+    deadline = time.monotonic() + CLEANUP_SECONDS
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            # Its exit code is no answer: Docker may be removing the container by itself.
+            subprocess.run(
+                ["docker", *removal, name],
+                check=False,
+                timeout=left,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            found = subprocess.run(
+                ["docker", *listing, "--quiet", "--filter", f"name={name}"],
+                check=True,
+                timeout=left,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+            if not found.stdout.strip():
+                return []
+        except (OSError, subprocess.SubprocessError):  # fmt: skip
+            pass
+        time.sleep(1)
+    problem = (
+        f"{name} was not removed. Remove it by hand: docker {' '.join(removal)} {name}"
+    )
+    try:
+        print(problem, file=sys.stderr)
+    except (OSError, ValueError):  # fmt: skip
+        pass  # The terminal is gone: the rest must still be removed.
+    return [problem]
+
+
+def remove_container(name):
+    # -v also removes an anonymous volume, so no restored data is left on the runner.
+    return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
+
+
+def clean_up(work, postgres, api):
+    """Remove all that the drill made. Returns the problems."""
+    problems = []
+    try:
+        # First, because a stop here would skip the cleanup. The time limit is one too.
+        for number in STOP_SIGNALS:
+            signal.signal(number, signal.SIG_IGN)
+        signal.alarm(0)
+    finally:
+        # The decrypted dumps before anything that waits for Docker.
+        shutil.rmtree(work, ignore_errors=True)
+        if work.exists():
+            problems.append(f"the downloaded dumps are still in {work}")
+        if api:
+            problems += api.stop()
+        problems += postgres.stop()
+        if api:
+            problems += api.remove_network()
+    return problems
 
 
 class NoCompleteSet(ValueError):
@@ -814,6 +968,7 @@ class ThrowawayPostgres:
         self.memory = memory
         self.network = ["--network", "none"]  # every command goes through docker exec
         self.password = secrets.token_urlsafe(24)
+        self.created = False
 
     def data_mounts(self):
         """tmpfs mount for every path the image declares as a VOLUME.
@@ -824,7 +979,7 @@ class ThrowawayPostgres:
         is in 18/docker below it), so one fixed path is wrong for one of them: restored
         production data would land on the runner's disk, or 18 would refuse to start.
         """
-        inspected = subprocess.run(
+        inspected = run(
             [
                 "docker",
                 "image",
@@ -877,6 +1032,8 @@ class ThrowawayPostgres:
             )
 
     def start(self):
+        mounts = self.data_mounts()
+        self.created = True
         run(
             [
                 "docker",
@@ -885,6 +1042,8 @@ class ThrowawayPostgres:
                 "--rm",
                 "--name",
                 self.name,
+                "--label",
+                DRILL_LABEL,
                 # Passed by name so the value stays out of the command line and of
                 # any CalledProcessError message.
                 "-e",
@@ -910,8 +1069,14 @@ class ThrowawayPostgres:
                 "max-size=10m",
                 "--log-opt",
                 "max-file=1",
-                *self.data_mounts(),
+                *mounts,
+                # Its own time limit, for a drill that is killed before it can clean up.
+                "--entrypoint",
+                "timeout",
                 self.image,
+                "--kill-after=30",
+                str(CONTAINER_SECONDS),
+                "docker-entrypoint.sh",
                 "postgres",
                 "-c",
                 # The write-ahead log shares the data limit; the default would let it take
@@ -925,7 +1090,7 @@ class ThrowawayPostgres:
         for _ in range(90):
             # Over TCP: while the image sets itself up, a temporary server answers on the
             # socket only and is stopped again before the real one starts.
-            ready = subprocess.run(
+            ready = run(
                 [
                     "docker",
                     "exec",
@@ -944,7 +1109,7 @@ class ThrowawayPostgres:
             time.sleep(1)
         # The server log names the cause (bad data directory, out of memory);
         # it never contains the generated password.
-        logs = subprocess.run(
+        logs = run(
             ["docker", "logs", "--tail", "20", self.name],
             capture_output=True,
             text=True,
@@ -981,9 +1146,10 @@ class ThrowawayPostgres:
         run(
             ["docker", "exec", self.name, "createdb", "-U", "postgres", database],
             stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         with Path(dump).open("rb") as source:
-            result = subprocess.run(
+            result = run(
                 [
                     "docker",
                     "exec",
@@ -1023,7 +1189,13 @@ class ThrowawayPostgres:
             database,
             "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables",
         ):
-            table, rows = line.rsplit("|", 1)
+            table, _, rows = line.rpartition("|")
+            # Both go into the log or the result file, and the names come from the
+            # backup.
+            if not (TABLE.fullmatch(table) and rows.isascii() and rows.isdigit()):
+                raise ValueError(
+                    f"{database} has a table without a plain name or row count"
+                )
             counts[table] = int(rows)
         version_table = version_table_of(version_tables)
         revision = None
@@ -1039,10 +1211,7 @@ class ThrowawayPostgres:
         return counts, version_table, revision
 
     def stop(self):
-        # -v also removes an anonymous volume, so no restored data is left on the runner.
-        subprocess.run(
-            ["docker", "rm", "-f", "-v", self.name], capture_output=True, check=False
-        )
+        return remove_container(self.name) if self.created else []
 
 
 class ApiUnderTest:
@@ -1062,6 +1231,7 @@ class ApiUnderTest:
         self.main_database = main_database
         self.secret_key = "drill-" + secrets.token_urlsafe(48)
         self.superuser_password = "drill-" + secrets.token_urlsafe(24)
+        self.created = False
         self.network_created = False
 
     def _environment(self):
@@ -1107,11 +1277,14 @@ class ApiUnderTest:
 
     def create_network(self):
         """Call before the database starts: a container without a network cannot join one."""
+        self.network_created = True
         run(
             [
                 "docker",
                 "network",
                 "create",
+                "--label",
+                DRILL_LABEL,
                 "--internal",
                 # No address of the host on it either (Docker 28 and later).
                 "--opt",
@@ -1121,7 +1294,6 @@ class ApiUnderTest:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        self.network_created = True
         self.postgres.network = [
             "--network",
             self.network,
@@ -1129,8 +1301,28 @@ class ApiUnderTest:
             "drill-db",
         ]
 
+    def image_command(self):
+        """What the image itself would run."""
+        inspected = run(
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "[{{json .Config.Entrypoint}}, {{json .Config.Cmd}}]",
+                self.image,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        entrypoint, command = json.loads(inspected.stdout)
+        if not (entrypoint or command):
+            raise RuntimeError("The API image names no command")
+        return [*(entrypoint or []), *(command or [])]
+
     def start(self):
         plain, secret = self._environment()
+        image_command = self.image_command()
         command = [
             "docker",
             "run",
@@ -1139,28 +1331,54 @@ class ApiUnderTest:
             "never",
             "--name",
             self.name,
+            "--label",
+            DRILL_LABEL,
             "--network",
             self.network,
+            "--memory",
+            API_MEMORY,
+            "--memory-swap",  # the same value: no swap on top
+            API_MEMORY,
+            "--cpus",
+            API_CPUS,
+            "--pids-limit",
+            API_PIDS,
             "--cap-drop",
             "ALL",
             "--security-opt",
             "no-new-privileges",
+            # Nothing on the host's disk but a small log.
+            "--read-only",
             "--tmpfs",
-            "/tmp",
+            "/tmp:rw,size=64m",
+            "--log-opt",
+            "max-size=10m",
+            "--log-opt",
+            "max-file=1",
+            # Its own time limit, as for the database.
+            "--entrypoint",
+            "timeout",
         ]
         for key, value in plain.items():
             command += ["-e", f"{key}={value}"]
         for key in secret:
             command += ["-e", key]
+        self.created = True
         run(
-            [*command, self.image],
+            [
+                *command,
+                self.image,
+                "--kill-after=30",
+                str(CONTAINER_SECONDS),
+                *image_command,
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             env={**os.environ, **secret},
         )
 
     def running(self):
-        result = subprocess.run(
+        result = run(
             ["docker", "inspect", "-f", "{{.State.Running}}", self.name],
             capture_output=True,
             text=True,
@@ -1168,25 +1386,65 @@ class ApiUnderTest:
         )
         return result.returncode == 0 and result.stdout.strip() == "true"
 
+    def why_it_stopped(self):
+        """The exit code, and what the log says that cannot be restored data."""
+        state = run(
+            [
+                "docker",
+                "inspect",
+                "-f",
+                "{{.State.ExitCode}} {{.State.OOMKilled}}",
+                self.name,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        code, _, out_of_memory = state.stdout.strip().partition(" ")
+        why = [f"exit {code}" if code.isdigit() else "exit code unknown"]
+        # 137: killed. Docker does not always say that it was for the memory.
+        if out_of_memory == "true" or code == "137":
+            why.append(f"probably over its {API_MEMORY} memory limit")
+        logs = run(
+            ["docker", "logs", "--tail", "200", self.name],
+            capture_output=True,
+            check=False,
+        )
+        text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
+        public = set(SETTING.findall(DEPLOY_FILE.read_text()))
+        # The log is JSON, so a line break inside a message is written as "\\n".
+        words = dict.fromkeys(re.findall(r"\w+", text.replace("\\n", " ")))
+        kinds = [word for word in words if word in ERROR_KINDS]
+        settings = [word for word in words if word in public]
+        for label, found in (("errors", kinds), ("settings named", settings)):
+            if found:
+                why.append(f"{label}: {', '.join(found[-10:])}")
+        return "; ".join(why)
+
+    def explain(self, error):
+        """``describe``, and why the container stopped or its command was killed."""
+        said = describe(error)
+        if isinstance(error, StopNow):
+            return said
+        try:
+            if not self.running():
+                return f"{said} (container stopped: {self.why_it_stopped()})"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            return said
+        # The database has a limit of its own, so only for a command in this container.
+        if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
+            return f"{said} (probably over its {API_MEMORY} memory limit)"
+        return said
+
     def wait_healthy(self, timeout):
         deadline = time.monotonic() + timeout
         while True:
             if not self.running():
-                # Show why it stopped: the last log lines (settings errors name the
-                # missing variable, never its value).
-                logs = subprocess.run(
-                    ["docker", "logs", "--tail", "40", self.name],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                raise RuntimeError(
+                    "API container exited before it became healthy "
+                    f"({self.why_it_stopped()})"
                 )
-                print(
-                    "API container log (last 40 lines):\n"
-                    + (logs.stdout + logs.stderr)[-6000:],
-                    file=sys.stderr,
-                )
-                raise RuntimeError("API container exited before it became healthy")
-            result = subprocess.run(
+            result = run(
                 [
                     "docker",
                     "exec",
@@ -1265,19 +1523,13 @@ class ApiUnderTest:
         return statuses
 
     def stop(self):
-        subprocess.run(
-            ["docker", "rm", "-f", self.name], capture_output=True, check=False
-        )
+        return remove_container(self.name) if self.created else []
 
     def remove_network(self):
         """Call after the PostgreSQL container is gone, so nothing is attached."""
-        if self.network_created:
-            subprocess.run(
-                ["docker", "network", "rm", self.network],
-                capture_output=True,
-                check=False,
-            )
-            self.network_created = False
+        if not self.network_created:
+            return []
+        return remove(["network", "rm"], ["network", "ls"], self.network)
 
 
 def run_api_check(api, postgres, main_database, timings, timeout):
@@ -1326,6 +1578,8 @@ def run_api_check(api, postgres, main_database, timings, timeout):
             token = api.mint_token(str(uuid.UUID(ids[0].strip())))
             passed("authenticate", "15-minute token for a restored superuser")
             statuses = api.read(token, list(API_READ_PATHS))
+            if not api.running():
+                raise RuntimeError("no more answers")
             for path in API_READ_PATHS:
                 code = statuses.get(path)
                 if code == 200:
@@ -1333,7 +1587,7 @@ def run_api_check(api, postgres, main_database, timings, timeout):
                 else:
                     failed(f"GET {path}", f"expected 200, got {code or 'no response'}")
     except caught as error:
-        failed("authenticated reads", describe(error))
+        failed("authenticated reads", api.explain(error))
     timings["authenticated_reads"] = time.monotonic() - started
     return checks, problems
 
@@ -1361,6 +1615,7 @@ def drill(args):
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
     try:
+        clean_up_when_stopped()
         started = time.monotonic()
         start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
         now = datetime.datetime.now(datetime.UTC)
@@ -1474,6 +1729,7 @@ def drill(args):
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
+        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases")
         if dumps:
             if api:
                 api.create_network()
@@ -1534,13 +1790,7 @@ def drill(args):
     ) as error:
         problems.append(f"drill stopped: {describe(error)}")
     finally:
-        signal.alarm(0)
-        if api:
-            api.stop()
-        postgres.stop()
-        if api:
-            api.remove_network()
-        shutil.rmtree(work, ignore_errors=True)
+        problems += clean_up(work, postgres, api)
     summary, passed = render_summary(
         environment, results, timings, args.max_seconds, problems, api_checks, backup
     )

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .obs_qc import Limits, Reading, check_value
+from .obs_qc import Limits, Reading, check_value, fitted
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,8 @@ async def _qc_flags(
     """Automatic-check flags for a value (#1310); warn only, never raises.
 
     Limits come from ``observations.qc_limits``: the station's own row, else the
-    default row (NULL station). No row means no check. A failure to read them is
+    default row (NULL station). No row means no check, and a stored limit for a
+    check that does not suit the element is ignored. A failure to read them is
     logged and the value is stored unflagged, inside a savepoint so the caller's
     transaction survives.
     """
@@ -55,7 +56,7 @@ async def _qc_flags(
             )
             if row is None:
                 return []
-            limits = Limits(**row)
+            limits = fitted(element, Limits(**row))
             history: list[Reading] = []
             if limits.history_needed():
                 rows = (

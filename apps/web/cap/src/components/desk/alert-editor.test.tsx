@@ -1,7 +1,7 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deskAlert } from "@/test/desk-alert.fixture";
+import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -175,6 +175,42 @@ describe("editing a saved draft", () => {
     ]);
     expect(api.capCreateAlert).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${alert.id}`);
+  });
+
+  it("says when Advisory was removed from the blocks it does not edit", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo(),
+        deskInfo({
+          id: "i2",
+          language: "fr",
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        "This alert has 2 information blocks. The desk edits the first. Saving removes Advisory from the other blocks and keeps the rest unchanged."
+      )
+    ).toBeVisible();
+  });
+
+  it("says why no product is chosen on an imported Advisory draft", () => {
+    const alert = deskAlert({
+      import_source: "partner-feed",
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        "Imported with Advisory. It keeps that unless you choose another product."
+      )
+    ).toBeVisible();
   });
 
   it("warns that saving an approved alert sends it back to Draft", () => {

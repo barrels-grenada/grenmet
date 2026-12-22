@@ -543,6 +543,43 @@ test("image: holds all three scripts, and the overlay mounts nothing over them",
   assert.equal(overlayText().includes("volumes:"), false);
 });
 
+test("image: the start script's gosu is ours, which hands over to setpriv", (t) => {
+  assert.ok(
+    dockerfile().some(
+      (line) => line.trim() === "COPY --chmod=0755 gosu.sh /usr/local/bin/gosu"
+    )
+  );
+  const bin = mkdtempSync(join(tmpdir(), "pitr-gosu-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const stubs = {
+    getent:
+      '[ "$1 $2" = "passwd postgres" ] || exit 2; echo "postgres:x:999:998::/home/pg:/bin/sh"',
+    id: '[ "$1 $2" = "-g postgres" ] || exit 1; echo 998',
+    setpriv: 'printf "%s|" "$PPID" "$HOME" "$@"',
+  };
+  for (const [name, body] of Object.entries(stubs)) {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  }
+  const gosu = (...args) =>
+    spawnSync("sh", [repoFile("infra/postgres/pitr/gosu.sh"), ...args], {
+      encoding: "utf8",
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: "/root" },
+    });
+  const run = gosu("postgres", "docker-entrypoint.sh", "-c", "a b");
+  assert.equal(run.status, 0, run.stderr);
+  // Our own process id first: it replaced itself, so PostgreSQL gets Docker's signals.
+  assert.equal(
+    run.stdout,
+    `${process.pid}|/home/pg|--reuid|postgres|--regid|998|--init-groups|--|docker-entrypoint.sh|-c|a b|`
+  );
+  // Never the command as root: no such user, or no command at all.
+  for (const args of [["nobody-here", "id"], ["postgres"], []]) {
+    const refused = gosu(...args);
+    assert.notEqual(refused.status, 0);
+    assert.equal(refused.stdout, "");
+  }
+});
+
 test("image: its label names the base image it is built on", () => {
   // scripts/production/core.sh refuses the image unless this equals CORE_POSTGRES_IMAGE.
   const bases = dockerfile().filter((line) => FROM.test(line));

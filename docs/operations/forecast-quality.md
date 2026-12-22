@@ -110,6 +110,8 @@ Provisional choices, pending GMS approval of the definitions above:
   when the rain chance is Medium or High, or 50 % and over.
 - Results are MBIA station results for a national forecast, not national accuracy.
 
+TAFs are scored separately, against METAR and SPECI: [TAF verification](taf-verification.md).
+
 The [quality framework](quality-verification-framework.md) remains a draft of
 operational goals, not implemented automation or a statement of WMO-mandated
 targets. [GMS authored products](gms-products.md) is the active schedule reference.

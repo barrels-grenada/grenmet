@@ -20,16 +20,12 @@ export default function HelpPage() {
       />
       <PageSection heading="Warning colours">
         <InfoTable
-          headers={["Colour", "Level", "What it asks of you"]}
+          headers={["Colour", "What it asks of you"]}
           rows={[
-            [
-              "Green",
-              "No warning in effect",
-              "Nothing — conditions are within the normal range",
-            ],
-            ["Yellow", "Advisory", "Be aware and monitor updates"],
-            ["Amber", "Watch", "Prepare and review your plans"],
-            ["Red", "Warning", "Take protective action now"],
+            ["Green", "No protective action needed now"],
+            ["Yellow", "Be aware"],
+            ["Orange", "Be prepared"],
+            ["Red", "Take action now"],
           ]}
         />
       </PageSection>
@@ -56,7 +52,7 @@ export default function HelpPage() {
             {
               question: "Which page should I check during a storm?",
               answer:
-                "Warnings in effect, at /warnings. It lists everything in effect, grouped by hazard, and is the page that updates first. Select any warning for what to expect and what to do.",
+                "Alerts in effect, at /alerts. It lists everything in effect, grouped by hazard, and is the page that updates first. Select any warning for what to expect and what to do.",
             },
             {
               question: "How do I find weather for a specific day?",

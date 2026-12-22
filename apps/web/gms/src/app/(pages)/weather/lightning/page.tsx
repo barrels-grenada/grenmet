@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { LinkList } from "@/components/pages/link-list";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
@@ -19,12 +18,6 @@ export default function LightningPage() {
         title="Lightning"
       />
       <PlaceholderNotice product="The lightning map" />
-      <PageSection heading="Last hour">
-        <ImageryFrame
-          caption="Lightning detected in the last 60 minutes"
-          label="The lightning map will appear here once the detection feed is connected."
-        />
-      </PageSection>
       <PageSection heading="Reading the map">
         <Prose
           paragraphs={[

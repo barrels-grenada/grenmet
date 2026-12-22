@@ -27,7 +27,7 @@ export default async function SmallCraftPage() {
       <ExerciseBanner result={alerts} />
       <PageSection heading="In effect now">
         <LiveAlertGroups
-          emptyLabel="No small craft advisory is in effect for Grenada waters."
+          emptyLabel="No marine warning is in effect for Grenada waters."
           only={["Marine / Small Craft"]}
           result={alerts}
         />

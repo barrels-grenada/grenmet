@@ -493,6 +493,7 @@ test("posting is blocked when the findings quote a vault path or a token", () =>
  */
 function fakeSpawn({
   codexStatus = 0,
+  commentStatus = 0,
   codexStderr = "",
   codexError,
   diffStatus = 0,
@@ -565,6 +566,9 @@ function fakeSpawn({
       assert.match(options.input, HOST_COLLECTED_DIFF);
       assert.ok(options.input.includes("reviewable change"));
       return { status: codexStatus, stderr: codexStderr };
+    }
+    if (cmd === "gh" && args[1] === "comment") {
+      return { status: commentStatus, stdout: "", stderr: "" };
     }
     if (cmd === "gh" && args[1] === "view") {
       return { status: 0, stdout: `${prHead}\n` };
@@ -1100,4 +1104,30 @@ test("a reviewer process that exits with the oversize status is reported as a pl
   assert.equal(result.code, 1);
   assert.notEqual(result.code, DIFF_TOO_LARGE_STATUS);
   assert.ok(DIFF_TOO_LARGE_STATUS < 200 || DIFF_TOO_LARGE_STATUS > 245);
+});
+
+test("only the oversize path returns the oversize status; process statuses never do", () => {
+  const post = fakeSpawn({ commentStatus: DIFF_TOO_LARGE_STATUS });
+  const posted = runQuiet(["--post", "7"], {
+    collect: gather(),
+    spawn: post.spawn,
+  });
+  assert.equal(posted.code, 1);
+  assert.equal(existsSync(post.state.receiptPath), false);
+
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ diffOutput: big }).spawn,
+    }).code,
+    DIFF_TOO_LARGE_STATUS
+  );
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ codexStatus: 3 }).spawn,
+    }).code,
+    3
+  );
 });

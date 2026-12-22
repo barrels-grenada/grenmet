@@ -255,7 +255,8 @@ function recordFailedReview(settled, pr, options, now, failure) {
     !options.retry &&
     previous?.head === pr.head.sha &&
     previous?.base === pr.base.sha &&
-    previous?.labels === labels;
+    previous?.labels === labels &&
+    previous?.merge === Boolean(options.merge);
   // Every failed attempt drives the back-off; only a posted review counts
   // toward the limit, so an outage never makes a PR final.
   const attempts = (sameRevision ? previous.attempts : 0) + 1;

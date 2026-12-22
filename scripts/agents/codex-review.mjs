@@ -130,9 +130,11 @@ const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
 const CAPABILITY_UNSUPPORTED_STATUS = 218;
 // Exit status when the diff is over the size limit: the review cannot run, and
 // repeating it cannot help, so callers tell it apart from other failures. It
-// must stay outside the statuses systemd (200 to 245) and the reviewer process
-// can produce; the pass-through of the reviewer's status below guards it.
+// must stay outside systemd's range (200 to 245). Only the final mapping in
+// `run` can produce it, from the private marker the oversize path returns, so
+// no process status (the reviewer's, gh's) can be mistaken for it.
 export const DIFF_TOO_LARGE_STATUS = 4;
+const DIFF_TOO_LARGE_MARKER = Symbol("diff-too-large");
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -902,7 +904,7 @@ export function run(args, deps = {}) {
       );
       return 1;
     }
-    return runReview({
+    const status = runReview({
       root,
       spawn,
       info,
@@ -911,6 +913,10 @@ export function run(args, deps = {}) {
       runtimeRoot,
       createHome: deps.createReviewCodexHome ?? createReviewCodexHome,
     });
+    // The one place the oversize status is produced: a plain number equal to
+    // it (from a process) becomes 1.
+    if (status === DIFF_TOO_LARGE_MARKER) return DIFF_TOO_LARGE_STATUS;
+    return status === DIFF_TOO_LARGE_STATUS ? 1 : status;
   } finally {
     release();
   }
@@ -922,15 +928,6 @@ function sandboxCapabilities(spawn) {
   } catch (error) {
     console.error(`Review not started: ${error.message}`);
   }
-}
-
-/** The reviewer process's own status, never the oversize status. */
-function reviewerExitStatus(status) {
-  return status === null ||
-    status === undefined ||
-    status === DIFF_TOO_LARGE_STATUS
-    ? 1
-    : status;
 }
 
 function reportCodexFailure(codex) {
@@ -987,7 +984,7 @@ function runReview({
         console.error(
           "Review not started: the diff for the pinned head is over the size limit."
         );
-        return DIFF_TOO_LARGE_STATUS;
+        return DIFF_TOO_LARGE_MARKER;
       }
       console.error(
         "Review not started: could not collect a complete bounded diff for the pinned head."
@@ -1042,7 +1039,7 @@ function runReview({
     pin = undefined;
     if (codex.status !== 0) {
       reportCodexFailure(codex);
-      return reviewerExitStatus(codex.status);
+      return codex.status ?? 1;
     }
     if (!existsSync(outFile)) {
       console.error("codex exited 0 but wrote no findings.");

@@ -477,13 +477,7 @@ export function ERegisterWorkbook({
                 )}
                 values={values}
               />
-              {onSaveStationSettings ? (
-                <StationSettingsCard
-                  key={JSON.stringify(stationSettings)}
-                  onSave={onSaveStationSettings}
-                  settings={stationSettings}
-                />
-              ) : (
+              {onSaveStationSettings ? null : (
                 <PendingSettingsNote settings={stationSettings} />
               )}
             </div>
@@ -653,6 +647,19 @@ export function ERegisterWorkbook({
           )}
         </fieldset>
       </form>
+      {/* A form of its own: inside the one above, saving it also saved a draft. */}
+      {onSaveStationSettings ? (
+        <fieldset
+          className="m-0 min-w-0 border-0 p-0"
+          disabled={approval?.busy}
+        >
+          <StationSettingsCard
+            key={JSON.stringify(stationSettings)}
+            onSave={onSaveStationSettings}
+            settings={stationSettings}
+          />
+        </fieldset>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-2">
         <SectionCard
           action={<Badge variant="secondary">Preview</Badge>}

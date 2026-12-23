@@ -8,13 +8,14 @@ observation or a send, and takes no lock that a send waits for.
 One rule decides what should be there (``_due``). While the station's sending is on, the
 newest version of every hour of the observer is expected on the network ``GRACE`` after
 the latest of the hour, its last save and its approval. An approved version that is not
-there is told as missing; a version that still waits for approval is told as that. An
+there is told as not seen; a version that still waits for approval is told as that. An
 hour from before the last switch-on is not looked at: whoever turns the switch is there
 and looks. The send log only words the message, and keeps a second one away when
-``gms_sweeps.send_failed`` tells the same thing.
+``gms_sweeps.send_failed`` told about that send.
 
-Each is told once per version, and once more when the hour arrives. A look that fails
-says nothing about any hour; that is told once when it goes on, and once when it is over.
+One message names every hour that a run finds, each version once, and one names the hours
+that arrived since. A source that cannot be read says nothing about any hour; that is told
+once a day. What was told is read back from the notifications themselves (``_codes``).
 
 Ours is recognised by content: our own file is encoded again and must agree with the
 report in the cache in every element that the wis2box mapping fills, and in the update
@@ -64,16 +65,11 @@ FLAG: Final = "eregister-network-seen-alerts"
 GRACE: Final = timedelta(minutes=30)
 #: The replay keeps about 24 hours; stop before a report leaves it.
 WINDOW: Final = timedelta(hours=20)
-#: How long looks must fail before that is told: one failed look is not news.
-LOOK_FAILING_FOR: Final = timedelta(minutes=20)
-
 NOT_SEEN: Final = "register_hour_not_seen"
 SEEN: Final = "register_hour_seen"
 LOOK: Final = "wis2_look"
 LINK: Final = "/wxproducts/hourly"
 
-_FAILING_KEY: Final = "eregister:network-seen:failing-since"
-_FAILING_TTL: Final = 3600
 _SEEN_KEY: Final = "eregister:network-seen:seen:"
 _SEEN_TTL: Final = 24 * 3600
 
@@ -116,25 +112,15 @@ class Hour:
     handover: Literal["none", "queued", "done"] = "none"
 
     @property
-    def entity_id(self) -> str:
-        return f"{self.station_id}:{gate.valid_hour(self.observed_at).isoformat()}"
-
-    @property
-    def told_key(self) -> str:
-        step = "network" if self.approved else "draft"
-        return (
-            f"{gms.OBSERVATION_NOT_ON_NETWORK}:{step}:{self.entity_id}"
-            f":{self.observation_id}"
-        )
+    def code(self) -> str:
+        """Day and hour, what is wrong, and the version; see ``_codes``."""
+        step = "n" if self.approved else "d"
+        hour = gate.valid_hour(self.observed_at)
+        return f"{hour:%d%H}{step}{self.observation_id.hex[:6]}"
 
     @property
     def seen_mark(self) -> str:
         return f"{_SEEN_KEY}{self.observation_id}:{self.changed_at.isoformat()}"
-
-    @property
-    def text(self) -> str:
-        local = self.observed_at.astimezone(GRENADA).strftime("%d %b %H:%M")
-        return f"{gms_sweeps.hour_text(self.observed_at)} ({local} in Grenada)"
 
 
 @dataclass(frozen=True)
@@ -143,8 +129,6 @@ class Look:
 
     told: int = 0
     seen: tuple[Hour, ...] = ()
-    #: The network was asked and gave an answer about every hour.
-    complete: bool = False
 
 
 # --- content --------------------------------------------------------------------
@@ -288,12 +272,14 @@ _STATION = text(
     " WHERE station_id = :station AND active AND sends_enabled"
 )
 # One row for each hour, so a limit is not needed. A newest version that is not due yet
-# does not bring back the one before it. ``qc_at`` is the time of the last decision.
+# does not bring back the one before it. ``qc_at`` is the time of the last decision;
+# without one, the last save counts.
 _NEWEST = text(
     """
     SELECT * FROM (
       SELECT DISTINCT ON (date_trunc('hour', observed_at, 'UTC'))
-        id, observed_at, supersedes_id, body, qc_at, state = 'accepted' AS approved,
+        id, observed_at, supersedes_id, body, state = 'accepted' AS approved,
+        COALESCE(qc_at, updated_at) AS decided_at,
         GREATEST(updated_at, qc_at) AS changed_at
       FROM register_observations
       WHERE station_id = :station AND kind = 'SYNOP' AND observed_at >= :since
@@ -341,8 +327,16 @@ async def _due(
                 .order_by(ERegisterSend.created_at)
             )
         }
+        failed_told = set(
+            await session.scalars(
+                select(Notification.entity_id).where(
+                    Notification.event_key == gms.SEND_FAILED,
+                    Notification.entity_id.in_([str(s.id) for s in sends.values()]),
+                )
+            )
+        )
         for row in rows:
-            hour = await _hour(register, station, row, sends.get(row.id))
+            hour = await _hour(register, station, row, sends.get(row.id), failed_told)
             if hour is not None:
                 hours.append(hour)
     await end_transaction(session)
@@ -351,12 +345,16 @@ async def _due(
 
 
 async def _hour(
-    register: AsyncSession, station: str, row: Any, send: ERegisterSend | None
+    register: AsyncSession,
+    station: str,
+    row: Any,
+    send: ERegisterSend | None,
+    failed_told: set[str | None],
 ) -> Hour | None:
-    """The version of ``row``; None when its failed send is told by ``send_failed``.
+    """The version of ``row``; None when ``send_failed`` told about its failed send.
 
     ``send`` is its newest send. One that ended before the approval says nothing about
-    what was approved, and ``send_failed`` leaves out a refusal by design.
+    what was approved.
     """
     handover: Literal["none", "queued", "done"] = "none"
     if send is not None and send.status == STATUS_QUEUED:
@@ -364,11 +362,11 @@ async def _hour(
     elif (
         send is not None
         and row.approved
-        and send.updated_at.replace(tzinfo=UTC) >= row.qc_at
+        and send.updated_at.replace(tzinfo=UTC) >= row.decided_at
     ):
         if send.status == STATUS_SENT:
             handover = "done"
-        elif not send.refused_by_policy:
+        elif str(send.id) in failed_told:
             return None
     # The number that ``sends.queue_wis2`` put into the file: a correction of a version
     # that never went out is a first report.
@@ -408,183 +406,139 @@ async def _to_look_at(redis: Any, hours: list[Hour]) -> list[Hour]:
 async def remember(redis: Any, look: Look) -> None:
     """Mark what the look saw. The job calls it after its commit: a crash in between
     looks at the hour again and never loses the message that it arrived."""
-    if redis is None or not look.complete:
+    if redis is None:
         return
     try:
-        await redis.delete(_FAILING_KEY)
         for hour in look.seen:
             await redis.set(hour.seen_mark, "1", ex=_SEEN_TTL)
     except RedisError:
         logger.info("eRegister network check could not store its marks")
 
 
-async def _failing_since(redis: Any, now: datetime) -> datetime:
-    """When this row of failed looks began; ``now`` when that is not known."""
-    if redis is None:
-        return now
-    try:
-        await redis.set(_FAILING_KEY, now.isoformat(), nx=True, ex=_FAILING_TTL)
-        value = await redis.get(_FAILING_KEY)
-        await redis.expire(_FAILING_KEY, _FAILING_TTL)
-    except RedisError:
-        return now
-    if value is None:
-        return now
-    return datetime.fromisoformat(value.decode() if isinstance(value, bytes) else value)
-
-
 # --- telling ----------------------------------------------------------------------
 
 
-def _detail(hour: Hour, other_sender: bool) -> str:
-    what = "correction" if hour.correction else "report"
-    if not hour.approved:
-        text_ = (
-            f"The {what} of station {hour.station_id} for {hour.text} is still not"
-            " approved, so it was not sent to WMO."
-        )
-        if hour.correction:
-            text_ += " Until it is approved, an earlier report can still be in use."
-        return text_
-    text_ = f"The approved {what} of station {hour.station_id} for {hour.text}"
-    if hour.handover == "queued":
-        text_ += " is still waiting to be sent and is not on WMO's network."
-    elif hour.handover == "done":
-        text_ += (
-            " was sent, but 30 minutes later it could not be found on WMO's network."
-        )
-    else:
-        text_ += (
-            " is not on WMO's network, and no hand-over for sending was found."
-            " Tell your GMS lead."
-        )
-    if other_sender:
-        text_ += (
-            " Another report of the same hour, not from eRegister, is there:"
+#: What is wrong with a version -> the sentence before the hours that share it.
+_WORDS: Final = {
+    "draft": "Still not approved, so not sent:",
+    "queued": "Approved and still waiting to be sent:",
+    "done": "Sent, but not seen on the network:",
+    "none": "Approved, but no hand-over for sending was found (tell your GMS lead):",
+}
+
+
+def _listed(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if names[1:] else names)
+
+
+def _utc_hours(hours: Iterable[Hour]) -> str:
+    return _listed([f"{hour.observed_at:%H}" for hour in hours]) + " UTC"
+
+
+def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
+    """At most 1000 characters are kept, also for the 21 hours that a window can touch."""
+    parts = [f"Station {station}, hours in UTC (Grenada time)."]
+    for kind, words in _WORDS.items():
+        names = [
+            f"{hour.observed_at:%H} ({hour.observed_at.astimezone(GRENADA):%H:%M}"
+            + (", correction)" if hour.correction else ")")
+            for hour, _ in missing
+            if (hour.handover if hour.approved else "draft") == kind
+        ]
+        if names:
+            parts.append(f"{words} {_listed(names)}.")
+    if others := [hour for hour, other_sender in missing if other_sender]:
+        parts.append(
+            f"Another report, not from eRegister, is there for {_utc_hours(others)}:"
             " possibly a second sender."
         )
-    return text_
+    return " ".join(parts)
 
 
-async def _alerts(session: AsyncSession, about: Iterable[str]) -> list[Notification]:
-    """What was already told about these hours, or this station's looks, oldest first."""
-    return list(
-        await session.scalars(
-            select(Notification)
-            .where(
-                Notification.event_key == gms.OBSERVATION_NOT_ON_NETWORK,
-                Notification.entity_type.in_((NOT_SEEN, SEEN, LOOK)),
-                Notification.entity_id.in_(set(about)),
-            )
-            .order_by(Notification.created_at)
-        )
-    )
+def _codes(alert: Notification) -> list[str]:
+    """The ``Hour.code`` of every version in the message: they are its dedupe key.
 
-
-def _told_key(alert: Notification) -> str:
-    """The dedupe key without the recipient that ``notify`` adds."""
-    return (alert.dedupe_key or "").rsplit(":", 1)[0]
-
-
-async def _tell_missing(
-    session: AsyncSession, missing: list[tuple[Hour, bool]], now: datetime
-) -> int:
-    # Any recipient counts: a new person on duty is not told an old hour again.
-    alerts = await _alerts(session, (hour.entity_id for hour, _ in missing))
-    already = {_told_key(row) for row in alerts}
-    fresh = [item for item in missing if item[0].told_key not in already]
-    if not fresh:
-        return 0
-    recipients = await gms.duty_or_holders(session, gms.OBSERVER_PERMISSIONS, now=now)
-    told = 0
-    for hour, other_sender in fresh:
-        told += await gms.tell(
-            session,
-            gms.OBSERVATION_NOT_ON_NETWORK,
-            recipients,
-            {
-                "subject": f"Observation {gms_sweeps.hour_text(hour.observed_at)}"
-                " is not on WMO's network",
-                "detail": _detail(hour, other_sender),
-            },
-            link_path=LINK,
-            entity_type=NOT_SEEN,
-            entity_id=hour.entity_id,
-            dedupe_key=hour.told_key,
-        )
-    return told
-
-
-async def _tell_back(session: AsyncSession, news: dict[str, tuple[str, str]]) -> int:
-    """Good news (subject, detail) for those whose last word about it was bad.
-
-    Only people who may still record observations: roles change between two messages.
+    A message that the hour arrived has the code it answers, in capitals. The key has
+    room for the 21 hours that a window can touch.
     """
-    last = {
-        (str(row.entity_id), row.recipient_user_id): row
-        for row in await _alerts(session, news)
-    }
-    waiting: dict[tuple[str, str], set[UUID]] = {}
-    for (about, user), row in last.items():
-        if row.entity_type != SEEN:
-            waiting.setdefault((about, _told_key(row)), set()).add(user)
-    if not waiting:
-        return 0
-    allowed = await gms.permission_holders(session, gms.OBSERVER_PERMISSIONS)
+    return (alert.dedupe_key or "").split(":")[1].split(",")
+
+
+async def _tell(
+    session: AsyncSession,
+    station: str,
+    missing: list[tuple[Hour, bool]],
+    seen: list[Hour],
+    failure: str | None,
+    now: datetime,
+) -> int:
+    """At most one message of each kind to one person."""
+    alerts = await session.scalars(
+        select(Notification)
+        .where(
+            Notification.event_key == gms.OBSERVATION_NOT_ON_NETWORK,
+            Notification.entity_id == station,
+            Notification.created_at >= gms_sweeps.naive_utc(now - timedelta(days=1)),
+        )
+        .order_by(Notification.created_at)
+    )
+    #: person -> day and hour -> the last word about it
+    last: dict[UUID, dict[str, str]] = {}
+    already: set[str] = set()
+    for alert in alerts:
+        for code in _codes(alert):
+            last.setdefault(alert.recipient_user_id, {})[code[:4]] = code
+            already.add(code)
+
+    messages: list[tuple[set[UUID], str, str, str, str]] = []
+    # Any recipient counts: a new person on duty is not told an old hour again.
+    fresh = [item for item in missing if item[0].code not in already]
+    today = f"{now.astimezone(GRENADA):%Y-%m-%d}"
+    look_failed = failure is not None and today not in already
+    if fresh or look_failed:
+        duty = await gms.duty_or_holders(session, gms.OBSERVER_PERMISSIONS, now=now)
+        if fresh:
+            fresh.sort(key=lambda item: item[0].observed_at)
+            title = f"Not seen on WMO's network: {_utc_hours(h for h, _ in fresh)}"
+            key = ",".join(hour.code for hour, _ in fresh)
+            messages.append((duty, title, _detail(station, fresh), NOT_SEEN, key))
+        if look_failed:
+            detail = "The check could not read WMO's public network."
+            if failure == "own_report":
+                detail = (
+                    "An approved report could not be made into a WMO message, so it"
+                    " could not be compared. Tell your GMS lead."
+                )
+            detail += f" It is not known whether every report of {station} arrived."
+            title = "Could not look at WMO's network"
+            messages.append((duty, title, detail, LOOK, today))
+    if seen and last:
+        # Only those whose last word was "not seen", and who may still record.
+        for user in await gms.permission_holders(session, gms.OBSERVER_PERMISSIONS):
+            codes = [last.get(user, {}).get(hour.code[:4], "") for hour in seen]
+            arrived = [
+                (hour, code.upper())
+                for hour, code in zip(seen, codes, strict=True)
+                if code != code.upper()
+            ]
+            if arrived:
+                title = f"Now on WMO's network: {_utc_hours(h for h, _ in arrived)}"
+                detail = f"These reports of station {station} have arrived."
+                key = ",".join(code for _, code in arrived)
+                messages.append(({user}, title, detail, SEEN, key))
     told = 0
-    for (about, key), users in waiting.items():
-        subject, detail = news[about]
+    for users, title, detail, kind, key in messages:
         told += await gms.tell(
             session,
             gms.OBSERVATION_NOT_ON_NETWORK,
-            users & allowed,
-            {"subject": subject, "detail": detail},
+            users,
+            {"subject": title, "detail": detail},
             link_path=LINK,
-            entity_type=SEEN,
-            entity_id=about,
-            # One answer to each message.
-            dedupe_key=f"{key}:seen",
+            entity_type=kind,
+            entity_id=station,
+            dedupe_key=f"wis2:{key}",
         )
     return told
-
-
-async def _tell_could_not_look(
-    session: AsyncSession, redis: Any, station: str, reason: str, now: datetime
-) -> int:
-    since = await _failing_since(redis, now)
-    logger.info(
-        "eRegister network check could not look",
-        extra={"area": "eregister", "error_type": reason},
-    )
-    if now - since < LOOK_FAILING_FOR:
-        return 0
-    key = f"{gms.OBSERVATION_NOT_ON_NETWORK}:look:{station}:{since.isoformat()}"
-    # Any recipient counts: a new person on duty is not told the same outage again.
-    if key in {_told_key(row) for row in await _alerts(session, [station])}:
-        return 0
-    detail = (
-        f"Since {gms_sweeps.hour_text(since)} the check could not read WMO's public"
-        f" network. It is not known whether the reports of station {station} arrived."
-    )
-    if reason == "own_report":
-        detail = (
-            f"An approved report of station {station} could not be made into a WMO"
-            " message, so the check cannot tell whether it arrived. Tell your GMS lead."
-        )
-    recipients = await gms.duty_or_holders(session, gms.OBSERVER_PERMISSIONS, now=now)
-    return await gms.tell(
-        session,
-        gms.OBSERVATION_NOT_ON_NETWORK,
-        recipients,
-        {
-            "subject": "Could not look at WMO's network",
-            "detail": detail,
-        },
-        link_path=LINK,
-        entity_type=LOOK,
-        entity_id=station,
-        dedupe_key=key,
-    )
 
 
 # --- the run ----------------------------------------------------------------------
@@ -659,25 +613,11 @@ async def run(
         missing = [item for item in missing if item[0] in due]
         seen = [hour for hour in seen if hour in due]
 
-    told = await _tell_missing(session, missing, moment)
-    news = {
-        hour.entity_id: (
-            f"Observation {gms_sweeps.hour_text(hour.observed_at)} is now on WMO's"
-            " network",
-            f"The report of station {hour.station_id} for {hour.text} has arrived."
-            " Nothing more to do.",
-        )
-        for hour in seen
-    }
-    complete = bool(waiting) and failure is None
-    if complete:
-        news[station] = (
-            "The check of WMO's network works again",
-            f"The reports of station {station} are checked again. A report that is"
-            " missing has its own message.",
-        )
-    told += await _tell_back(session, news)
     if failure is not None:
-        told += await _tell_could_not_look(session, redis, station, failure, moment)
+        logger.info(
+            "eRegister network check could not look",
+            extra={"area": "eregister", "error_type": failure},
+        )
+    told = await _tell(session, station, missing, seen, failure, moment)
     logger.info("eRegister network check finished", extra={"notified": told})
-    return Look(told, tuple(seen), complete=complete)
+    return Look(told, tuple(seen))

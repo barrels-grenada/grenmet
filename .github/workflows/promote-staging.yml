@@ -1,4 +1,5 @@
 name: Promote Staging
+run-name: ${{ inputs.dry_run && 'Promote Staging (dry run)' || 'Promote Staging' }}
 
 # Hourly (weekdays) dev -> staging promotion, then auto-merge so the Staging Pipeline deploys
 # without a click. STAGING ONLY: the script refuses any other base, and nothing

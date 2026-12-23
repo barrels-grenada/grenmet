@@ -319,7 +319,28 @@ async def test_hr_removes_an_unsuitable_photo_and_it_is_audited(
             select(AuditEntry).where(AuditEntry.record_type == "profile_image")
         )
     ).all()
-    assert any(entry.entity_id == str(owner.id) for entry in history)
+    removal = [entry for entry in history if entry.entity_id == str(owner.id)]
+    # The entry names the person's employer, so the log can be read per organisation.
+    assert [(entry.action, entry.organisation_id) for entry in removal] == [
+        ("delete", department.organisation_id)
+    ]
+
+
+async def test_removing_the_photo_of_someone_with_no_employer_names_no_organisation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await _with_photo(async_client, db_async)
+    superuser = await make_user(db_async, superuser=True)
+    response = await async_client.delete(
+        f"{URL}/org/{owner.id}", headers=headers_for(superuser)
+    )
+    assert response.status_code == 204
+    entry = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.record_type == "profile_image")
+        )
+    ).one()
+    assert (entry.entity_id, entry.organisation_id) == (str(owner.id), None)
 
 
 async def test_colleagues_without_hr_rights_cannot_remove_a_photo(

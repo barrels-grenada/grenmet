@@ -1,6 +1,7 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -527,6 +528,41 @@ it("says not to create the account again when its roles are refused after the co
   );
   expect(calls).toEqual({ accounts: 1, assignments: 2 });
   error.mockRestore();
+});
+
+it("says that the account exists when its roles are refused after the page was left", async () => {
+  const error = vi.spyOn(toast, "error");
+  const info = vi.spyOn(toast, "info");
+  error.mockClear();
+  info.mockClear();
+  serveRolesNeedingCode();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/auth/role-assignments`, async () => {
+      asked();
+      await held;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    })
+  );
+  await createTestPerson();
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  cleanup();
+  answer();
+  await waitFor(() =>
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("do not create it again")
+    )
+  );
+  expect(info).not.toHaveBeenCalled();
+  error.mockRestore();
+  info.mockRestore();
 });
 
 it.each(["users", "roles", "role-assignments"])(

@@ -107,7 +107,9 @@ async def cancel_message_for(db: AsyncSession, identifier: str) -> CapAlertPubli
     )
     for cancel in cancels:
         public = await cap_service._to_public(session=db, alert=cancel)
-        if [r.identifier for r in public.references] == [identifier]:
+        names = sorted(public.references, key=lambda r: r.sequence)
+        # The message it replaces is named first; earlier ones may follow (#913).
+        if names and names[0].identifier == identifier:
             return public
     raise AssertionError(f"no Cancel message references {identifier}")
 
@@ -156,7 +158,7 @@ async def test_update_references_hold_sender_identifier_and_sent_of_the_replaced
 # ---- Rule 2: chain Alert, Update, Update, Cancel -------------------------------
 
 
-async def test_each_message_in_a_chain_references_only_the_previous_one_in_force(
+async def test_each_message_in_a_chain_names_the_previous_one_first(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async, superuser=True)
@@ -165,7 +167,11 @@ async def test_each_message_in_a_chain_references_only_the_previous_one_in_force
     second, _ = await publish_update_of(db_async, user, first.id)
 
     assert [r.identifier for r in first.references] == [alert.identifier]
-    assert [r.identifier for r in second.references] == [first.identifier]
+    # The earlier message follows the direct one (#913, see test_cap_reference_chain).
+    assert [r.identifier for r in second.references] == [
+        first.identifier,
+        alert.identifier,
+    ]
     # Publishing an Update retires the message it replaces, so only the newest is live.
     assert await state_of(db_async, alert) == CapLifecycleState.EXPIRED
     assert await state_of(db_async, first) == CapLifecycleState.EXPIRED
@@ -180,15 +186,14 @@ async def test_each_message_in_a_chain_references_only_the_previous_one_in_force
     cancel = await cancel_message_for(db_async, second.identifier)
     assert cancel.msg_type == CapMessageType.CANCEL
     second_ref = await reference_of(db_async, second)
-    assert reference_text(cancel) == [
+    assert reference_text(cancel)[0] == (
         f"{second_ref.sender},{second_ref.identifier},{_format_cap_datetime(second_ref.sent)}"
-    ]
+    )
     assert await state_of(db_async, second) == CapLifecycleState.CANCELLED
-    # The published XML of the whole chain names exactly one referenced message each.
+    # The published XML of each message names the one it replaces first.
     for message, earlier in ((first, alert), (second, first), (cancel, second)):
         document = await snapshot_xml(db_async, message.identifier)
         entries = document.find("cap:references", NS).text.split()
-        assert len(entries) == 1
         sender, identifier, sent = entries[0].split(",")
         assert (sender, identifier) == (earlier.sender, earlier.identifier)
         assert CAP_DATETIME.match(sent)
@@ -236,7 +241,10 @@ async def test_a_published_cancel_message_follows_the_same_rule_as_an_update(
         alert_id=cancel.id,
         payload=CapPublishAction(),
     )
-    assert [r.identifier for r in published.references] == [update.identifier]
+    assert [r.identifier for r in published.references] == [
+        update.identifier,
+        alert.identifier,
+    ]
     assert await state_of(db_async, update) == CapLifecycleState.CANCELLED
     assert (await cap_service.public_latest_active(session=db_async)).count == 0
 

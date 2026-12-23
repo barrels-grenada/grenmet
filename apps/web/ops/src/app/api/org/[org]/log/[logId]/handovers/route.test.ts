@@ -62,6 +62,25 @@ describe("POST .../log/<logId>/handovers", () => {
     });
   });
 
+  it("keeps both times and the note after an API 401", async () => {
+    handOver.mockResolvedValue({ kind: "signed-out" });
+    const typed = { ...fields, note: "Check gate 2\r\nCall back" };
+    const response = await POST(form(typed), { params });
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/signin");
+    expect(location.searchParams.get("returnTo")).toBe("/gaa/log/handovers");
+    expect(response.cookies.get("ops_lost.gaa.log.handovers")).toMatchObject({
+      value: "signed-out.post",
+      path: "/",
+    });
+    expect(draftOf(response)).toMatchObject({
+      fields: typed,
+      reason: "Your session ended. Sign in again.",
+    });
+    expect(draftOf(response, "user-b")).toBeNull();
+  });
+
   it("keeps the typed note and gives the API's reason when refused", async () => {
     handOver.mockResolvedValue({
       kind: "conflict",

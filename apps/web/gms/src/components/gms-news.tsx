@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { ProductUpdateFeed } from "@/components/product-update-feed";
 import { contentHref, fetchPublishedContent } from "@/lib/cms";
 import { contentToArticle } from "@/lib/editorial";
@@ -20,15 +20,11 @@ export async function GmsNews() {
     source: "Grenada Meteorological Service",
   }));
   return (
-    <section className="mb-8 space-y-5">
-      <header className="flex items-center justify-between">
-        <h2 className="text-gm-heading text-heading-md font-bold">
-          From the Desk
-        </h2>
-        <Link className="text-gm-blue-ink underline" href="/explore/updates">
-          All updates
-        </Link>
-      </header>
+    <>
+      <PageHeader
+        description="The latest updates from forecasters at the Grenada Meteorological Service."
+        title="From the Desk"
+      />
       {result.status === "unavailable" ? (
         <p role="status">News cannot be retrieved right now.</p>
       ) : (
@@ -37,6 +33,6 @@ export async function GmsNews() {
       {result.status === "ok" && !posts.length && (
         <p>No published articles are available.</p>
       )}
-    </section>
+    </>
   );
 }

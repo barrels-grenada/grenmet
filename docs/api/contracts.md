@@ -3082,7 +3082,11 @@ an observation value). With `observed_at` the endpoint also compares the
 observation with the saved ones 1 and 3 hours earlier (hour-to-hour warnings).
 It returns `expected_metar`, the METAR the observation implies, and when the
 workbook carries a typed `metar_text` it warns (field `metar_text`, codes
-`metar_*`) on every element that disagrees; these never change `valid`. The
+`metar_*`) on every element that disagrees; these never change `valid`. A typed
+wind (also its direction) or temperature that is not possible (`out_of_range`), or a group before any
+trend or remark that is not one a report can have (`invalid_format`; its `message`
+names the group), is an error, also in a NIL report. A blank inside a group is
+removed first. The
 METAR dew point is the decoded one (so a `2 9UUU` humidity group works), and
 cloud is not compared when N is above 0 but no layer group is keyed. Group 908
 is a warning (`unused_supplementary`) until it is confirmed against Vol. I.1. The
@@ -3216,9 +3220,11 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   500 to 1100 hPa) and `visibility_km` is `^\d+(\.\d+)?$` (no sign or exponent).
 - _Reporting hours._ All 24 UTC hours are keyed by hand at station 78958, so no
   hour is "non-synoptic". Advice (warnings only): Tx and Tn every 6 hours (00, 06,
-  12, 18 UTC), 24 hour rainfall at 12 UTC, the pressure tendency group `5appp`
-  every 3 hours, the rainfall group `6RRRtR` at every main hour. The daily
-  sunshine group `55SSS` is not reported (a keyed value is decoded and warned).
+  12, 18 UTC), 24 hour rainfall at 12 UTC, the 24 hour pressure change (groups
+  `58` and `59`) every 3 hours at 78958 only, the rainfall group `6RRRtR` at every
+  main hour. The 3 hour tendency group `5appp` is checked when keyed and never asked
+  for. The daily sunshine group `55SSS` is not reported (a keyed value is decoded and
+  warned).
 - _Extra fields._ `s3_group_909`, precipitation timing and duration (909Rtdc:
   the Region IV group 9SpSpspsp with SpSp 09, reported with 6RRRtR; five digits
   starting 909, Rt and dc not decoded, passed through into

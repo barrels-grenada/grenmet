@@ -1,6 +1,10 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Discover, skyCard } from "@/components/home/discover";
+import {
+  Discover,
+  MOON_COMING_SOON,
+  skyCard,
+} from "@/components/home/discover";
 import type { HomeContent } from "@/lib/cms";
 import { fetchHomeContent } from "@/lib/cms";
 
@@ -131,6 +135,12 @@ it("keeps the sky card when the CMS is down, and hides on request", async () => 
     })
   );
   expect(await Discover({ now: NOW })).toBeNull();
+});
+
+// Only the owner changes these words: apps/web/gms/AGENTS.md, "The homepage sky card
+// keeps ... until the owner decides otherwise". A tide page on the site is no reason.
+it("keeps the words of the sky card that the owner chose", () => {
+  expect(MOON_COMING_SOON).toBe("Moon and tides coming soon");
 });
 
 it("shows no calculated moon phase; the tile says it is coming and keeps the sun times", () => {

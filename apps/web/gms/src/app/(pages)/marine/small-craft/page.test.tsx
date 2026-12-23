@@ -15,8 +15,17 @@ vi.mock("@/components/pages/live-alert-groups", async () => {
   return { LiveAlertGroups: AlertGroups };
 });
 vi.mock("@/components/pages/published-products", () => ({
-  PublishedProducts: ({ kinds }: { kinds: string[] }) => (
-    <p>products: {kinds.join(", ")}</p>
+  PublishedProducts: ({
+    emptyNotice,
+    kinds,
+  }: {
+    emptyNotice?: string;
+    kinds: string[];
+  }) => (
+    <>
+      <p>products: {kinds.join(", ")}</p>
+      <p>when empty: {emptyNotice}</p>
+    </>
   ),
 }));
 
@@ -77,4 +86,8 @@ it("also shows the green marine alert", async () => {
   mocks.alerts.mockResolvedValue({ activeCount: 0, groups: [], status: "ok" });
   render(await SmallCraftPage());
   expect(screen.getByText("products: marine")).toBeVisible();
+  // The warnings stand above this list, so its empty line speaks of green alerts only.
+  expect(
+    screen.getByText("when empty: No green marine alert is in effect.")
+  ).toBeVisible();
 });

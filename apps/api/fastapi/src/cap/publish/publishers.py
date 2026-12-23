@@ -67,6 +67,10 @@ class PublishError(Exception):
         self.details = details
 
 
+class PublishDeferred(PublishError):
+    """Nothing was tried: the job has to wait for another one, and keeps its attempts."""
+
+
 def _prior_delivered(result: object) -> set[str]:
     """IDs of webhooks already delivered on a previous attempt (from job.result)."""
     if not isinstance(result, dict):

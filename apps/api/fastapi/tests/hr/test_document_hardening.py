@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.dependencies import get_current_user
 from src.hr.documents import service as documents_service
 from src.hr.documents import sniff
 from src.hr.documents.models import (
@@ -21,7 +20,6 @@ from src.hr.documents.models import (
 )
 from src.hr.documents.schemas import DocumentUpload, EmployeeDocumentCreate
 from src.hr.exceptions import EmployeeDocumentNotFoundError, HRValidationError
-from src.main import app
 from src.storage.config import StorageConfig
 from src.storage.service import StorageService
 from tests.factories import (
@@ -31,6 +29,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.hr.payroll_setup import headers_for
 
 PNG = bytes.fromhex("89504E470D0A1A0A") + b"rest" + sniff._PNG_END
 JPEG = b"\xff\xd8\xff\xe0 jfif"
@@ -159,20 +158,23 @@ async def _create(session: AsyncSession, user, upload: DocumentUpload):
     )
 
 
+@pytest.mark.parametrize("data", [b"MZ\x90\x00 executable", OLE2], ids=["exe", "doc"])
 async def test_upload_refuses_content_that_is_not_the_claimed_type(
-    db_async: AsyncSession,
+    db_async: AsyncSession, data: bytes
 ) -> None:
     user = await _uploader(db_async)
-    with pytest.raises(HRValidationError, match="do not match"):
+    with pytest.raises(HRValidationError) as refusal:
         await _create(
             db_async,
             user,
             DocumentUpload(
-                filename="licence.pdf",
-                content_type="application/pdf",
-                data=b"MZ\x90\x00 executable",
+                filename="licence.pdf", content_type="application/pdf", data=data
             ),
         )
+    assert str(refusal.value) == (
+        "We could not read this file as the type its name says. "
+        "Save or export it again, then upload it."
+    )
 
 
 async def test_upload_refuses_extension_that_does_not_fit_the_type(
@@ -358,12 +360,6 @@ async def test_upload_refuses_an_office_file_presented_as_pdf(
         ),
         pytest.param(
             DocumentUpload(
-                filename="contract.pdf", content_type="application/pdf", data=OLE2
-            ),
-            id="renamed to pdf",
-        ),
-        pytest.param(
-            DocumentUpload(
                 filename="contract.docx", content_type="application/pdf", data=PDF
             ),
             id="wrong extension",
@@ -423,9 +419,9 @@ async def test_office_upload_answers_400_with_the_accepted_formats(
 ) -> None:
     stored = _record_storage(monkeypatch)
     user = await _uploader(db_async)
-    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
     response = await async_client.post(
         "/api/v1/hr/documents",
+        headers=await headers_for(db_async, user),
         data={"user_id": str(user.id), "category": "CONTRACT", "title": "Contract"},
         files={"file": ("contract.doc", OLE2, "application/msword")},
     )
@@ -475,9 +471,10 @@ async def test_existing_office_document_still_downloads_as_attachment_with_its_e
             )
         ),
     )
-    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
     response = await async_client.get(
-        f"/api/v1/hr/documents/{document.id}/download", follow_redirects=False
+        f"/api/v1/hr/documents/{document.id}/download",
+        headers=await headers_for(db_async, user),
+        follow_redirects=False,
     )
 
     assert response.status_code == 307, response.text

@@ -240,9 +240,6 @@ function readCi(gh, number, repo) {
   return { checks: list, head: pull.headRefOid, state: pull.state };
 }
 
-const sameSha = (one, other) =>
-  String(one).toLowerCase() === other.toLowerCase();
-
 /**
  * Bounded foreground wait for CI. Returns pass, fail, timeout, unreadable or other-head.
  * No checks yet counts as pending (they register a few seconds after a push).
@@ -253,7 +250,7 @@ export function waitForCi(gh, options, { wait, now }) {
     const ci = readCi(gh, options.number, options.repo);
     if (ci === null) return { state: "unreadable" };
     if (ci.state !== "OPEN") return { ...ci, state: "closed" };
-    if (options.head && !sameSha(ci.head, options.head))
+    if (options.head && String(ci.head).toLowerCase() !== options.head)
       return { ...ci, state: "other-head" };
     const summary = summariseChecks(ci.checks);
     if (summary.total > 0 && summary.pending.length === 0)
@@ -792,6 +789,35 @@ function reviewWord(report) {
 
 const tidy = (lines) => lines.filter((line) => line.length > 0);
 
+function otherHeadStop({ options, say, finish, state }, head) {
+  state.head = head ?? state.head;
+  say(
+    "ci",
+    `the PR head is ${clean(String(head))}, not the reviewed ${options.head}; nothing was posted, review the new head`
+  );
+  return finish(EXIT.BLOCKED, "head-changed");
+}
+
+/** Right before a comment that names the head: a code to stop with if it moved. */
+function movedStop(ctx) {
+  const { options, say, finish, gh } = ctx;
+  const pull = json(gh, [
+    "pr",
+    "view",
+    String(options.number),
+    "--repo",
+    options.repo,
+    "--json",
+    "headRefOid",
+  ]);
+  if (pull === null) {
+    say("ci", "could not read the PR head again; nothing was posted");
+    return finish(EXIT.WAIT, "unreadable");
+  }
+  if (String(pull.headRefOid).toLowerCase() !== options.head)
+    return otherHeadStop(ctx, pull.headRefOid);
+}
+
 /** Step 1 and 2 waiting: a code to stop with, or undefined when CI finished. */
 function ciWaitStop(ctx) {
   const { options, say, finish, state } = ctx;
@@ -806,14 +832,7 @@ function ciWaitStop(ctx) {
     say("ci", `the PR is ${clean(ci.state)}, not open`);
     return finish(EXIT.BLOCKED, "not-open");
   }
-  // Before any comment is written: a marker or override names the head it is for.
-  if (ci.state === "other-head") {
-    say(
-      "ci",
-      `the PR head is ${clean(String(ci.head))}, not the reviewed ${options.head}; nothing was posted, review the new head`
-    );
-    return finish(EXIT.BLOCKED, "head-changed");
-  }
+  if (ci.state === "other-head") return otherHeadStop(ctx, ci.head);
   if (ci.state === "timeout") {
     say(
       "ci",
@@ -847,6 +866,8 @@ function ciFailedStop(ctx) {
     return finish(EXIT.STOP, "stop-and-report");
   }
   if (!(round.recorded || options.dryRun)) {
+    const moved = movedStop(ctx);
+    if (moved !== undefined) return moved;
     const posted = gh([
       "pr",
       "comment",
@@ -893,6 +914,8 @@ function uiOverrideStop(ctx, ui) {
     `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui.reason}`
   );
   if (options.dryRun) return;
+  const moved = movedStop(ctx);
+  if (moved !== undefined) return moved;
   const posted = gh([
     "pr",
     "comment",

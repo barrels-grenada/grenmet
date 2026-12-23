@@ -871,13 +871,12 @@ test("only the pinned Codex app login counts as a Codex app review", () => {
     { login: "chatgpt-codex-connector[bot]", type: "User" },
   ]) {
     const impostor = high({
-      reviews: [{ ...appReview("APPROVED"), user }],
+      issueComments: [cross()],
+      reviews: [{ ...appReview("CHANGES_REQUESTED"), user }],
     });
-    assert.match(
-      checkHighRisk(impostor).details.join(" "),
-      NO_CROSS,
-      user.login
-    );
+    const details = checkHighRisk(impostor).details.join(" ");
+    assert.match(details, CAME_BACK_CLEAN, user.login);
+    assert.doesNotMatch(details, HAS_FINDINGS, user.login);
   }
 });
 

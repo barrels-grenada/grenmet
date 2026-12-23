@@ -31,7 +31,7 @@ Rules:
 - Leave wording reserved for the owner; report it.
 - Test interactions. Run `pnpm exec ultracite fix <touched files>`, type check and touched tests through `~/.local/bin/heavy`.
 
-With an `integrator`, hand over your branch; without one, open the PR yourself with `scripts/agents/pr-open.mjs`. Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`.
+With an `integrator`, hand over your branch; without one: test, commit, push, `node scripts/agents/pr-open.mjs --title "<title>" --body-file <file>`. Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`.
 
 Skills (invoke only these, never `release`, `commit` or `land`):
 - Before `apps/web/gaa-admin` → `gaa-admin-change`.

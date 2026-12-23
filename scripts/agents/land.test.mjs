@@ -38,7 +38,7 @@ import {
 } from "./land.mjs";
 import { verdictFor } from "./review-gate.mjs";
 
-const APP_STOPPED = /gh-as-app: stopped, gh was not run/u;
+const APP_STOPPED = /gh-as-app: stopped, no App token/u;
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
   "API Client Generation": "ci-api-client.yml",

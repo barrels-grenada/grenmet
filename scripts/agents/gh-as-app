@@ -7,8 +7,8 @@
 # It mints (or reuses a cached) installation token with app-token.mjs and runs
 # gh with it. When there is no App key, or GRENMET_FACTORY_APP=off, it warns on
 # stderr and runs plain gh, which uses the gh login or GH_TOKEN already in the
-# environment (the rollback path). When the key exists but no token can be made
-# (App suspended, refused, ids missing), it stops with exit 3 and gh never runs.
+# environment (the rollback path). On every other result (App suspended, refused,
+# ids missing, folder unreadable) it stops with exit 3 and gh never runs.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "${GRENMET_FACTORY_APP:-on}" = "off" ]; then
@@ -16,15 +16,15 @@ if [ "${GRENMET_FACTORY_APP:-on}" = "off" ]; then
   exec gh "$@"
 fi
 errfile="$(mktemp)"
-if token="$(node "$here/app-token.mjs" 2>"$errfile")" && [ -n "$token" ]; then
-  rm -f "$errfile"
-  GH_TOKEN="$token" exec gh "$@"
-fi
+token="$(node "$here/app-token.mjs" 2>"$errfile")"
+status=$?
 reason="$(cat "$errfile" 2>/dev/null)"
 rm -f "$errfile"
-key="${GRENMET_FACTORY_CONFIG_DIR:-$HOME/.config/grenmet-factory}/barrels-factory.pem"
-if [ -e "$key" ] || [ -L "$key" ]; then
-  echo "gh-as-app: stopped, gh was not run: the App key exists but no token could be made (${reason:-unknown reason})" >&2
+if [ "$status" -eq 0 ] && [ -n "$token" ]; then
+  GH_TOKEN="$token" exec gh "$@"
+fi
+if [ "$status" -ne 20 ]; then # 20: app-token.mjs is certain that there is no key
+  echo "gh-as-app: stopped, no App token, gh was not run; see docs/agents/workflow.md (Rollback): ${reason:-unknown reason}" >&2
   exit 3
 fi
 echo "gh-as-app: WARNING no App token, running gh with the owner's login (${reason:-unknown reason})" >&2

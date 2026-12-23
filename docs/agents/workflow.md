@@ -235,9 +235,8 @@ also works, but the hook refuses some shapes. Once the owner applies the `dev` r
 owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
 an App-authored PR that touches one cannot merge until the owner does.
 
-- **Rollback:** `export GRENMET_FACTORY_APP=off` (the wrapper then uses plain
-  `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
-  token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
+- **Rollback (the owner decides):** `export GRENMET_FACTORY_APP=off` (the
+  wrapper then uses plain `gh`), or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
   and every caller falls back to the owner's `gh` login. If the App is
   suspended, calls stop until one of these is done.
 - **Key rotation:** in the App settings (organisation, Developer settings) the

@@ -426,6 +426,7 @@ test("without the reviewed head a run stops before it reads or changes anything"
     NEEDS_HEAD
   );
   assert.throws(() => parseArgs(["7", "--head", "abc1234"]), FULL_HEAD);
+  assert.equal(parseArgs(["7", "--head", HEAD.toUpperCase()]).head, HEAD);
   assert.equal(calls.length, 0);
   assert.equal(landed, false);
 });
@@ -449,6 +450,22 @@ test("when the PR has another head than the reviewed one nothing is posted", () 
     assert.equal(h.code(["7", "--head", H1, ...flags]), EXIT.BLOCKED);
     assert.ok(has(h.out, `the PR head is ${HEAD}, not the reviewed ${H1}`));
     assert.deepEqual(h.posts, []);
+    assert.equal(
+      h.calls.some((call) => call[0] === "pr" && call[1] === "comment"),
+      false
+    );
+    assert.equal(h.landCalls.length, 0);
+  }
+});
+
+test("a head that changes just before a comment is posted stops the comment", () => {
+  for (const [state, flags] of [
+    [{ checks: [RED] }, []],
+    [{ files: [ORDINARY] }, ["--no-ui-check", "looked at it"]],
+  ]) {
+    const h = harness({ ...state, secondHead: H1 });
+    assert.equal(h.code(["7", ...flags]), EXIT.BLOCKED);
+    assert.ok(has(h.out, `the PR head is ${H1}, not the reviewed ${HEAD}`));
     assert.equal(
       h.calls.some((call) => call[0] === "pr" && call[1] === "comment"),
       false

@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { AppTokenError, getToken, signJwt } from "./app-token.mjs";
+import { AppTokenError, getToken, NO_KEY_CODE, signJwt } from "./app-token.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./app-token.mjs", import.meta.url));
 const WRAPPER = fileURLToPath(new URL("./gh-as-app", import.meta.url));
@@ -22,7 +22,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const NO_KEY = /no GitHub App key/u;
 const WARNING = /WARNING no App token/u;
-const STOPPED = /gh-as-app: stopped, gh was not run/u;
+const STOPPED =
+  /^gh-as-app: stopped, no App token, gh was not run; see docs\/agents\/workflow\.md/u;
 const REFUSED = /HTTP 401/u;
 const BEARER = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/u;
 const PLAIN_GH = /gh token=none args=pr list/u;
@@ -176,7 +177,7 @@ test("a refused mint throws code 3 and caches nothing", async () => {
   }
 });
 
-test("without a key the CLI exits 2 with a clear message", () => {
+test("without a key the CLI exits with its own code and a clear message", () => {
   const { root } = workspace();
   try {
     const empty = join(root, "empty");
@@ -189,7 +190,7 @@ test("without a key the CLI exits 2 with a clear message", () => {
         GRENMET_FACTORY_CONFIG_DIR: empty,
       },
     });
-    assert.equal(result.status, 2);
+    assert.equal(result.status, NO_KEY_CODE);
     assert.match(result.stderr, NO_KEY);
     assert.equal(result.stdout, "");
   } finally {
@@ -198,7 +199,7 @@ test("without a key the CLI exits 2 with a clear message", () => {
 });
 
 // gh-as-app, with a fake gh on PATH that reports which token it got.
-function runWrapper(env) {
+function runWrapper(env, after = () => undefined) {
   const { root } = workspace();
   const bin = join(root, "bin");
   mkdirSync(bin);
@@ -219,6 +220,7 @@ function runWrapper(env) {
       ...env(root),
     },
   });
+  after(root);
   rmSync(root, { force: true, recursive: true });
   return result;
 }
@@ -233,14 +235,50 @@ test("gh-as-app falls back to plain gh with a warning when no key exists", () =>
   assert.match(result.stderr, WARNING);
 });
 
+// Answers 401 instead of GitHub; `before` runs while the token is being made.
+const refusing = (before = "") =>
+  `--import=data:text/javascript,${encodeURIComponent(
+    `import{rmSync}from"node:fs";globalThis.fetch=async()=>{${before};return{ok:false,status:401}}`
+  )}`;
+
 test("gh-as-app stops when GitHub refuses a token for the key", () => {
-  const preload =
-    "data:text/javascript,globalThis.fetch=async()=>({ok:false,status:401})";
   const result = runWrapper((root) => ({
     GRENMET_FACTORY_CACHE_DIR: join(root, "cache"),
     GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
-    NODE_OPTIONS: `--import=${preload}`,
+    NODE_OPTIONS: refusing(),
   }));
+  assert.equal(result.status, 3);
+  assert.equal(result.stdout, "", "gh never ran");
+  assert.match(result.stderr, STOPPED);
+  assert.match(result.stderr, REFUSED);
+});
+
+test("gh-as-app stops when the key folder cannot be read", () => {
+  const result = runWrapper(
+    (root) => {
+      chmodSync(join(root, "config"), 0o000);
+      return {
+        GRENMET_FACTORY_CACHE_DIR: join(root, "cache"),
+        GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+        NODE_OPTIONS: refusing(),
+      };
+    },
+    (root) => chmodSync(join(root, "config"), 0o700)
+  );
+  assert.equal(result.status, 3);
+  assert.equal(result.stdout, "", "gh never ran");
+  assert.match(result.stderr, STOPPED);
+});
+
+test("gh-as-app stops when the key disappears while the token is made", () => {
+  const result = runWrapper((root) => {
+    const key = join(root, "config", "barrels-factory.pem");
+    return {
+      GRENMET_FACTORY_CACHE_DIR: join(root, "cache"),
+      GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+      NODE_OPTIONS: refusing(`rmSync(${JSON.stringify(key)})`),
+    };
+  });
   assert.equal(result.status, 3);
   assert.equal(result.stdout, "", "gh never ran");
   assert.match(result.stderr, STOPPED);

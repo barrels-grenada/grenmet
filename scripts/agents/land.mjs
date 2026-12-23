@@ -216,7 +216,7 @@ function ghJson(gh, args, what) {
 export function reviewedHead(value) {
   if (!FULL_SHA.test(value ?? ""))
     throw new Error("--head takes the full 40-character reviewed head sha");
-  return value;
+  return value.toLowerCase();
 }
 
 export function parseArgs(argv) {

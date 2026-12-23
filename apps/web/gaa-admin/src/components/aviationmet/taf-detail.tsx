@@ -22,6 +22,7 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
@@ -42,10 +43,18 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
+import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
 import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
+
+/** Why a press ended before anything was sent. */
+const NOTHING_SENT = {
+  late: "Nothing was sent: reading the TAFs again took too long. Press again.",
+  lost: "Nothing was sent: the signal went away. Press again when it is back.",
+  offline: NOT_SENT,
+} as const;
 
 interface Headers {
   "X-Barrels-Organisation": string;
@@ -520,6 +529,7 @@ export function TafPanel({
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState(false);
+  const readFirst = useReadBeforeSending();
   const taf = query.data;
   const panel = useInView(taf !== undefined);
   useFollowLists(taf, listed, headers, now);
@@ -559,9 +569,18 @@ export function TafPanel({
 
   /** Someone else may have issued a TAF since the lists were read. */
   async function send(rule: typeof amendRule, action: () => void) {
+    // What an earlier press was told is not said about this one.
+    setMessage(null);
+    setConflict(false);
     setReading(true);
-    const latest = await readAgain();
+    const read = await readFirst(readAgain);
+    if (read.end === "closed") return;
     setReading(false);
+    if (read.end !== "read") {
+      setMessage(NOTHING_SENT[read.end]);
+      return;
+    }
+    const latest = read.value;
     if (rule(shown, latest)) {
       action();
       return;

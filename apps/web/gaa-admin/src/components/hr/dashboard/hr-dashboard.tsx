@@ -140,7 +140,13 @@ function VacationLeave({ data }: { data: HrDashboardPublic }) {
   return (
     <GlanceCard title="Vacation leave">
       <p className="flex items-baseline gap-1.5">
-        <span className="text-4xl font-semibold tracking-tight tabular-nums">
+        <span
+          className={
+            hasBalance
+              ? "text-4xl font-semibold tracking-tight tabular-nums"
+              : "text-xl font-semibold"
+          }
+        >
           {hasBalance ? balance : "Not recorded"}
         </span>
         {hasBalance ? (

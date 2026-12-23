@@ -21,7 +21,6 @@ from typing import Any
 import sentry_sdk
 from sentry_sdk.crons import MonitorStatus, capture_checkin
 
-from src.exceptions import MissingDatabaseError
 from src.worker.config import worker_settings
 
 logger = logging.getLogger(__name__)
@@ -41,6 +40,8 @@ async def missing_database(
     context for the failure counter. Shared runners handle their own failures."""
     if _environment() in {"local", "test"}:
         return
+    from src.exceptions import MissingDatabaseError
+
     if (job, setting) not in _warned_databases:
         _warned_databases.add((job, setting))
         logger.warning("%s requires %s", job, setting, extra={"area": job})

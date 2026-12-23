@@ -1,7 +1,7 @@
 import logging
 import uuid
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -290,6 +290,30 @@ async def count_reachable(
     )
 
 
+# Room for the list inside the 1,000 character body, beside the template's words.
+_BATCH_LIST_MAX = 800
+
+
+@dataclass
+class NotificationBatch:
+    """One sweep of a grouped event. Collect only items new to each recipient."""
+
+    variable: str
+    created: dict[uuid.UUID, Notification] = field(default_factory=dict)
+    values: dict[uuid.UUID, list[str]] = field(default_factory=dict)
+
+    def add(self, user_id: uuid.UUID, value: str) -> str:
+        values = self.values.setdefault(user_id, [])
+        if value not in values:
+            values.append(value)
+        listed = ", ".join(values)
+        if len(listed) <= _BATCH_LIST_MAX:
+            return listed
+        # Name whole items only and count the rest; never cut one in half.
+        listed = listed[:_BATCH_LIST_MAX].rsplit(", ", 1)[0]
+        return f"{listed} and {len(values) - listed.count(', ') - 1} more"
+
+
 async def notify(
     session: AsyncSession,
     *,
@@ -305,6 +329,7 @@ async def notify(
     suppress_within: timedelta | None = None,
     exclude: Iterable[uuid.UUID] = (),
     group_key: str | None = None,
+    batch: NotificationBatch | None = None,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
 
@@ -316,6 +341,8 @@ async def notify(
     A grouped event folds into the recipient's unread notification of the same
     ``group_key`` (count up, newest text, no second email). Each person's bell
     and email choice applies; an urgent event always reaches the bell.
+    Pass a fresh batch per sweep to list the items together and fold email-only
+    rows within that sweep, even though those rows can never be marked read.
     Returns how many people were notified.
     """
     event = events.get(event_key)
@@ -377,6 +404,7 @@ async def notify(
     choices = await _choices(session, active, event_key)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
+    rendered: dict[str, tuple[str, str]] = {}
     folded: dict[uuid.UUID, Notification] = {}
     if event.grouped:
         open_rows = (
@@ -385,9 +413,7 @@ async def notify(
                     Notification.recipient_user_id.in_(active),
                     Notification.event_key == event_key,
                     Notification.read_at.is_(None),
-                    # A hidden (bell-off) row is never read, so folding into it
-                    # would silence every later email: those recipients get a
-                    # fresh row and an email each time.
+                    # Never reuse a hidden row from an earlier sweep.
                     Notification.in_bell.is_(True),
                     Notification.group_key.is_(None)
                     if group_key is None
@@ -412,6 +438,16 @@ async def notify(
             continue
         queued += 1
         existing = folded.get(user_id)
+        if event.grouped and batch is not None:
+            existing = batch.created.get(user_id, existing if in_bell else None)
+            summary = batch.add(user_id, str(context[batch.variable]))
+            if summary not in rendered:
+                fields = {**context, batch.variable: summary}
+                rendered[summary] = (
+                    events.render(setting.title, fields)[:200],
+                    events.render(setting.body, fields)[:1000],
+                )
+            title, body = rendered[summary]
         if existing is not None:
             # SQL expression: concurrent folds each add one instead of
             # overwriting each other's count.
@@ -440,6 +476,8 @@ async def notify(
             group_key=group_key if event.grouped else None,
         )
         session.add(notification)
+        if event.grouped and batch is not None:
+            batch.created[user_id] = notification
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:

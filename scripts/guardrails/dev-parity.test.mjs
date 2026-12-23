@@ -149,6 +149,7 @@ const DEPLOY_ONLY_ENV = new Set([
   "VISITOR_IP_PROXY_HOPS",
   "WEB_CONCURRENCY",
   "WXPRODUCTS_DB_NAME",
+  "WXWATCH_FEED_IGNORED_SOURCES",
 ]);
 
 // Env keys local sets for the API that production leaves at the app default.
@@ -386,6 +387,14 @@ test("deployed workers get the API runtime URLs for their databases", () => {
         `${service} must use the API runtime setting for ${name}`
       );
     }
+  }
+});
+
+test("API and worker accept the same optional list of paused collectors", () => {
+  const name = "WXWATCH_FEED_IGNORED_SOURCES";
+  for (const service of ["api", "worker"]) {
+    const lines = real.deploy.get(service).split("\n");
+    assert.ok(lines.includes(`      ${name}: \${${name}:-}`), service);
   }
 });
 

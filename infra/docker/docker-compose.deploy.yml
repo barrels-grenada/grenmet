@@ -170,6 +170,7 @@ services:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
@@ -477,6 +478,7 @@ services:
       # GMS sweeps, forecast scoring and draft cleanup use the API runtime login.
       WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
       WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
+      WXWATCH_FEED_IGNORED_SOURCES: ${WXWATCH_FEED_IGNORED_SOURCES:-}
       # Small weather pools: a few short jobs use them (docs/env.md connection budget).
       WXPRODUCTS_DATABASE_POOL_SIZE: "2"
       WXPRODUCTS_DATABASE_MAX_OVERFLOW: "2"

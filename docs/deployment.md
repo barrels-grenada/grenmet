@@ -87,9 +87,19 @@ Compose requires the existing rendered values in both environments.
 
 | Worker setting | Rendered value | Jobs |
 | --- | --- | --- |
-| `WXPRODUCTS_DATABASE_URL` | `WXPRODUCTS_RUNTIME_DB_URL` | Overdue forecasts, forecast scoring and aviation draft cleanup |
+| `WXPRODUCTS_DATABASE_URL` | `WXPRODUCTS_RUNTIME_DB_URL` | Overdue forecasts, forecast scoring, aviation draft cleanup and the public newsletter |
 | `WXWATCH_DATABASE_URL` | `WXWATCH_DB_URL` | New NHC products, failed NHC requests and stale image feeds |
 | `EREGISTER_DATABASE_URL` | `EREGISTER_DATABASE_URL` | Register alerts, forecast scoring, observation checks and WIS2 publishing |
+
+When the public newsletter is enabled, the worker can now include forecast
+lines in each issue. A forecast alone does not trigger an issue.
+
+The worker uses the API's existing WxWatch login because the archive has no
+restricted login yet. The first image feed check can send one notice for each
+collector that ran in the last 14 days and is now stale. Each recipient gets
+at most one notice per collector every 24 hours. To silence paused collectors,
+set `WXWATCH_FEED_IGNORED_SOURCES` to a comma-separated list of source names
+in `infra/docker/staging.env` or `production.env`. The default is empty.
 
 The worker is deliberately not given `JANITORIAL_DATABASE_URL`: the photo sweep
 it would start deletes uploads and has never run on the servers. Switching it on

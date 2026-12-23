@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications import gms, gms_sweeps
+from src.notifications import service as notification_service
 from src.worker import cron_monitor
 
 NHC_LOOKBACK = timedelta(hours=1)
@@ -46,6 +47,7 @@ async def nhc_products(
     if not rows:
         return 0
     staff = await gms.gms_staff(session)
+    batch = notification_service.NotificationBatch(variable="product")
     told = 0
     for row in rows:
         told += await gms.tell(
@@ -57,6 +59,7 @@ async def nhc_products(
             entity_type="nhc_event",
             entity_id=str(row["id"]),
             dedupe_key=f"{gms.NHC_PRODUCT}:{row['id']}",
+            batch=batch,
         )
     return told
 

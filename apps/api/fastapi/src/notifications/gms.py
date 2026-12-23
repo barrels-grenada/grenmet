@@ -169,8 +169,8 @@ def register() -> None:
             label="New National Hurricane Center product",
             description="A new National Hurricane Center product was collected into the archive.",
             audience=_AUDIENCE.format("All GMS staff"),
-            title="New National Hurricane Center product",
-            body="{{ product }} was collected.",
+            title="National Hurricane Center update",
+            body="{{ product }} {{ 'were' if ', ' in product else 'was' }} collected.",
             variables=("product",),
             receivers=GMS_RECEIVERS,
             grouped=True,
@@ -312,6 +312,7 @@ async def tell(
     dedupe_key: str | None = None,
     exclude: Collection[uuid.UUID] = (),
     group_key: str | None = None,
+    batch: notification_service.NotificationBatch | None = None,
 ) -> int:
     """Queue a GMS event in the caller's transaction (the caller commits)."""
     return await notification_service.notify(
@@ -326,4 +327,5 @@ async def tell(
         dedupe_key=dedupe_key,
         exclude=exclude,
         group_key=group_key,
+        batch=batch,
     )

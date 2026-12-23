@@ -35,7 +35,11 @@ from src.hr.roster.models import (
     ShiftCategory,
 )
 from src.notifications import gms, gms_sweeps
-from src.notifications.models import Notification
+from src.notifications.models import (
+    Notification,
+    NotificationDelivery,
+    NotificationPreference,
+)
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 from src.wxproducts import gms_sweeps as wxproducts_sweeps
@@ -782,6 +786,82 @@ async def test_new_nhc_product_tells_gms_staff_once(sources: AsyncSession) -> No
     assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
     (told,) = await _told(sources, staff, gms.NHC_PRODUCT)
     assert told.body == "tropical-outlook was collected."
+
+
+async def test_nhc_products_send_one_email_per_sweep_with_bell_off(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    sources.add(
+        NotificationPreference(
+            user_id=staff.id,
+            event_key=gms.NHC_PRODUCT,
+            bell_enabled=False,
+            email_enabled=True,
+        )
+    )
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :product, 'downloaded', :now)"
+    )
+    products = ["outlook", "discussion", "advisory", "track", "wind"]
+    await sources.execute(
+        download,
+        [
+            {"id": str(index), "product": product, "now": now}
+            for index, product in enumerate(products)
+        ],
+    )
+    await sources.commit()
+    emails = (
+        select(Notification)
+        .join(NotificationDelivery)
+        .where(
+            Notification.recipient_user_id == staff.id,
+            Notification.event_key == gms.NHC_PRODUCT,
+        )
+    )
+
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+    notice = (await sources.scalars(emails)).one()
+    assert not notice.in_bell
+    assert notice.repeat_count == 5
+    assert all(product in notice.body for product in products)
+    assert notice.link_path == "/wxproducts/nhc"
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
+
+    later = now + timedelta(minutes=5)
+    await sources.execute(download, {"id": "5", "product": "rainfall", "now": later})
+    await wxwatch_sweeps.nhc_products(sources, sources, later)
+    await sources.commit()
+    later_emails = emails.where(Notification.id != notice.id)
+    next_notice = (await sources.scalars(later_emails)).one()
+    assert next_notice.body == "rainfall was collected."
+
+
+async def test_a_long_nhc_list_counts_what_it_cannot_name(
+    sources: AsyncSession,
+) -> None:
+    staff = await _staff(sources)
+    now = datetime.now(UTC)
+    products = [f"al012026-forecastGraphics-product-{n:02}" for n in range(50)]
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events"
+            " VALUES (:product, :product, 'downloaded', :now)"
+        ),
+        [{"product": product, "now": now} for product in products],
+    )
+    await sources.commit()
+
+    await wxwatch_sweeps.nhc_products(sources, sources, now)
+    await sources.commit()
+
+    (told,) = await _told(sources, staff, gms.NHC_PRODUCT)
+    named = [product for product in products if product in told.body]
+    assert told.body.endswith(f" and {50 - len(named)} more were collected.")
+    assert told.repeat_count == 50
 
 
 # ── Runner ───────────────────────────────────────────────────────────────────

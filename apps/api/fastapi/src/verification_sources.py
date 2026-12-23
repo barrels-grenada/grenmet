@@ -10,9 +10,11 @@ way: the TAF desk (``aviationmet``) gives the TAFs it issued and
 supplies an optional native IFS temperature reference for MBIA (#2426).
 
 Plain data in, plain data out. Days are Grenada calendar days (UTC-4 all year).
-With no source registered (a module switched off, a database not configured)
-the answer is an empty list or ``None`` for a single day. A missing observation
-is not zero rainfall and a missing forecast is not a correct one.
+An unregistered source returns an empty list or ``None`` for a single day.
+If a registered forecast or observation source lacks its database address,
+the deployed worker fails the scoring job. Local and test runs return an
+empty list. A missing observation is not zero rainfall and a missing forecast
+is not a correct one.
 """
 
 from collections.abc import Awaitable, Callable

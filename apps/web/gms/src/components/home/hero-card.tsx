@@ -8,10 +8,11 @@ import {
   isOtherGrenadaDay,
   localDay,
   localTime,
+  localWeekday,
 } from "@/lib/current-conditions";
 import { feelsLike } from "@/lib/feels-like";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
-import { isStale, staleAgeWords, validityNote } from "@/lib/freshness";
+import { ageMs, isStale, staleAgeWords, validityNote } from "@/lib/freshness";
 import { isIssued, rainChance } from "@/lib/hero-readings";
 import type { Measure as MeasureValue } from "@/lib/units";
 import type { WeatherCondition } from "@/lib/weather-icons";
@@ -323,19 +324,45 @@ function shortDate(isoDate: string): string {
 }
 
 /**
- * A forecast day: the date, the low, the high and the chance of rain, the sky
- * as forecast, wind with gusts, then the forecaster's sentence for the day. A
- * forecast past its valid-to time keeps its words and says it has expired, with
- * the next issue's time (`validityNote`).
+ * When today's forecast was issued, always with its day, in Grenada time. An
+ * issue from another day, or one without a readable time, stands on the scrim
+ * in full white, so an older forecast never passes for today's.
+ */
+function IssueLine({ issuedAt, now }: { issuedAt: string | null; now: Date }) {
+  const mark =
+    "bg-gm-scrim text-gm-text-inverse mx-auto block w-fit rounded-full px-2 py-0.5";
+  if (issuedAt === null || ageMs(issuedAt, now) === null) {
+    return <span className={mark}>Issue time not supplied</span>;
+  }
+  return (
+    <time
+      className={isOtherGrenadaDay(issuedAt, now) ? mark : "block"}
+      dateTime={issuedAt}
+    >
+      Issued {localWeekday(issuedAt)} {localDay(issuedAt)},{" "}
+      {clock12(localTime(issuedAt))} AST
+    </time>
+  );
+}
+
+/**
+ * A forecast day: the date, on today the time of issue, the low, the high and
+ * the chance of rain, the sky as forecast, wind with gusts, then the
+ * forecaster's sentence for the day. A forecast past its valid-to time keeps
+ * its words and says it has expired, with the next issue's time
+ * (`validityNote`).
  */
 export function DayCard({
   condition,
   day,
-  now,
+  issuedAt,
+  now = new Date(),
   tonight = false,
 }: {
   condition: WeatherCondition;
   day: ForecastDayData;
+  /** Today's issue time, null when the feed gives none; omitted on other days. */
+  issuedAt?: string | null;
   /** Clock for the validity check; defaults to the render time. */
   now?: Date;
   /** Today after the evening forecast: "Tonight" with the low as the number. */
@@ -354,9 +381,7 @@ export function DayCard({
   const c = day.conditions;
   const direction = byLabel(c, WIND_DIRECTION)?.value;
   const rain = rainChance(day);
-  const expiry = validityNote(day.validTo, now ?? new Date(), {
-    forecast: true,
-  });
+  const expiry = validityNote(day.validTo, now, { forecast: true });
   return (
     <HeroCard
       footer={
@@ -369,7 +394,14 @@ export function DayCard({
           {expiry && <FreshnessNotice message={expiry} tone="sky" />}
         </>
       }
-      label={label}
+      label={
+        <>
+          {label}
+          {issuedAt !== undefined && (
+            <IssueLine issuedAt={issuedAt} now={now} />
+          )}
+        </>
+      }
       left={
         !tonight &&
         day.low !== null && (

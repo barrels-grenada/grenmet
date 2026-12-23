@@ -38,7 +38,7 @@ const rows = (s: ReturnType<typeof monthStats>) =>
 
 describe("monthStats", () => {
   it("maps the summary to four cards, one per weather parameter", () => {
-    expect(rows(monthStats(summary))).toEqual([
+    expect(rows(monthStats(summary, true))).toEqual([
       [
         "Rainfall",
         ["140.5", "28 of 30 days reported"],
@@ -48,10 +48,49 @@ describe("monthStats", () => {
       ["Wind", ["10", "Mostly from the east"], ["30", "on 17 September"]],
       [
         "Dry spells",
-        ["9", "12 September to 20 September"],
-        ["0", "It rained on the latest day"],
+        ["9", "12 September to 20 September; 28 of 30 days reported"],
+        ["0", "It rained on the latest day; 28 of 30 days reported"],
       ],
     ]);
+  });
+
+  it.each([
+    // [finished month, days so far, days with a report, spells shown]
+    [true, 30, 27, true],
+    [true, 30, 26, false],
+    [false, 22, 22, true],
+    [false, 22, 21, true],
+    [false, 22, 20, false],
+    [false, 5, 4, true],
+    [false, 5, 2, false],
+    [false, 1, 0, false],
+  ])(
+    "finished %s, %i days, %i reported: dry spells shown %s",
+    (final, elapsed, reported, shown) => {
+      const group = monthStats(
+        { ...summary, days_elapsed: elapsed, rain_report_days: reported },
+        final
+      ).groups.find((entry) => entry.key === "dry");
+      const words = `${reported} of ${elapsed} days reported`;
+      if (shown) {
+        expect(group?.stats.map((stat) => stat.value)).toEqual(["9", "0"]);
+        expect(group?.notice).toBeUndefined();
+        expect(group?.stats.map((stat) => stat.detail.includes(words))).toEqual(
+          [reported < elapsed, reported < elapsed]
+        );
+      } else {
+        expect(group?.stats).toEqual([]);
+        expect(group?.notice).toContain(words);
+      }
+    }
+  );
+
+  it("never counts more days than the month has", () => {
+    const [rain] = monthStats(
+      { ...summary, days_elapsed: 31, rain_report_days: 30 },
+      true
+    ).groups;
+    expect(rain?.stats[0]?.detail).toBe("30 of 30 days reported");
   });
 
   it("still reports whether the figures are provisional", () => {

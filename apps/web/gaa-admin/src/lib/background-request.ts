@@ -4,6 +4,10 @@
  * A caller may also send `x-background-request: 1`; that can only shorten a session,
  * because the server then leaves the idle clock where it was.
  */
+const BACKGROUND_HEADER = "x-background-request";
+/** Sent with a read that a timer makes and nobody asked for. */
+export const BACKGROUND_READ = { [BACKGROUND_HEADER]: "1" } as const;
+
 const TRAILING_SLASH = /\/$/u;
 const BACKGROUND_PATHS = ["/api/v1/notifications/unread-count"];
 
@@ -12,7 +16,7 @@ export function isBackgroundRequest(request: {
   method: string;
   nextUrl: { pathname: string };
 }): boolean {
-  if (request.headers.get("x-background-request") === "1") return true;
+  if (request.headers.get(BACKGROUND_HEADER) === "1") return true;
   return (
     request.method === "GET" &&
     BACKGROUND_PATHS.includes(

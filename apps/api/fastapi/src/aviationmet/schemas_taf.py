@@ -199,7 +199,7 @@ class TafCheck(BaseModel):
     revision: int = Field(ge=1)
 
 
-class TafAmend(BaseModel):
+class TafCancel(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
     @field_validator("reason")
@@ -208,8 +208,13 @@ class TafAmend(BaseModel):
         return aftn_text(value, "A reason") or ""
 
 
-class TafCancel(TafAmend):
-    pass
+class TafAmend(TafCancel):
+    amends_cancelled: bool = Field(
+        default=False,
+        description="True to amend a TAF that was cancelled: the amendment then takes "
+        "the place of the cancellation. Without it that is refused (409), because the "
+        "TAF may have been cancelled after it was read.",
+    )
 
 
 class TafPublic(BaseModel):

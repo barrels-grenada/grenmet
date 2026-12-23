@@ -576,6 +576,8 @@ def test_the_least_number_holds_for_each_element_and_start_hour() -> None:
         # Mist is scored as weather or not by the visibility beside it.
         ("TEMPO {day}12/{day}14 4000", 1, {"visibility", "flight", "weather"}),
         ("TEMPO {day}12/{day}14 BKN008", 1, {"ceiling", "flight"}),
+        # Weather that the coding rules forbid takes its hours out of the score.
+        ("TEMPO {day}12/{day}14 MIRA", 1, {"weather"}),
         (
             "TEMPO {day}12/{day}14 12025G40KT",
             1,
@@ -589,8 +591,9 @@ def test_a_score_without_groups_holds_back_what_few_groups_changed(
     group: str, with_it: int, held: set[str]
 ) -> None:
     gust = FAIR.replace("KT", "G25KT")
-    tafs = [*[f"{gust} {group}"] * with_it, *[gust] * (12 - with_it)]
-    hours = {(0, 12): gust.replace("9999", "4000 SHRA")}
+    # The first TAF has no report before its issue, so it is none of those with groups.
+    tafs = [*[gust] * (12 - with_it), *[f"{gust} {group}"] * with_it]
+    hours = {(11, 12): gust.replace("9999", "4000 SHRA")}
     # The afternoon alone has groups; the hours before 12 are no secret.
     before, during = (6, 12), (12, 18)
     everything = set(score.Tally().compared())
@@ -610,7 +613,7 @@ def test_a_score_without_groups_holds_back_what_few_groups_changed(
     }
     accuracy = {e for e, within in plain.accuracy.elements.items() if not within.slots}
     assert (AccuracyElement.VISIBILITY in accuracy) == ("visibility" in held)
-    rain = "weather" in held and "SHRA" in group
+    rain = "weather" in held and "RA" in group
     assert (AccuracyElement.PRECIPITATION in accuracy) == rain
     assert (AccuracyElement.WIND_SPEED in accuracy) == ("wind" in held)
     if "weather" in held:
@@ -619,6 +622,67 @@ def test_a_score_without_groups_holds_back_what_few_groups_changed(
     full = _month(tafs, seen, hours=hours)
     full.withhold(10)
     assert shown(full, during) == everything
+
+
+RAIN = "PROB30 {day}12/{day}14 4000 SHRA"
+WIND = "TEMPO {day}12/{day}14 12025G40KT"
+
+
+@pytest.mark.parametrize(
+    ("group", "unseen", "held"),
+    [
+        (RAIN, None, set()),
+        # The visibility of one day was not observed while the group ran.
+        (RAIN, "09010KT //// FEW018", {AccuracyElement.VISIBILITY}),
+        # Nor the wind: the visibility was.
+        (RAIN, "/////KT 9999 FEW018", set()),
+        (WIND, "/////KT 9999 FEW018", {AccuracyElement.WIND_SPEED}),
+        (WIND, "09010KT //// FEW018", set()),
+    ],
+)
+def test_a_group_without_a_report_of_its_element_does_not_count(
+    group: str, unseen: str | None, held: set[AccuracyElement]
+) -> None:
+    """Ten TAFs have the group. With nine of them compared, the difference between the
+    scores with and without groups would say what the nine groups did."""
+    tafs = [FAIR, FAIR, *[f"{FAIR} {group}"] * 10]
+    hours = {(5, hour): unseen for hour in (12, 13)} if unseen else {}
+    found = _month(tafs, hours=hours, use_groups=False)
+    found.withhold(10)
+    during = found.projections[(12, 18)].compared()
+    looked_at = {
+        AccuracyElement.VISIBILITY: "visibility",
+        AccuracyElement.WIND_SPEED: "speed",
+    }
+    for element, measure in looked_at.items():
+        shown = element not in held
+        assert bool(found.accuracy.elements[element].slots) == shown
+        assert bool(during[measure]) == shown
+    assert bool(found.skill["visibility"].slots) == (
+        AccuracyElement.VISIBILITY not in held
+    )
+    assert bool(found.skill["wind"].slots) == (AccuracyElement.WIND_SPEED not in held)
+
+
+def test_reports_of_one_category_are_each_looked_at() -> None:
+    """A cloud height is verified below 5000 ft only: of these two ceilings of one
+    category, the second."""
+    ceilings = {(0, 12): "09010KT 9999 BKN060", (0, 13): "09010KT 9999 BKN040"}
+    group = "TEMPO {day}12/{day}14 BKN060"
+    found = _month([f"{FAIR} {group}"], hours=ceilings, use_groups=False)
+    height = ("accuracy", AccuracyElement.CLOUD_HEIGHT)
+    assert found.groups_left_out[0][height] == 1
+
+
+def test_a_group_without_a_last_report_does_not_count_for_the_skill() -> None:
+    """The first of the ten TAFs with a group has no report before its issue."""
+    found = _month([*[f"{FAIR} {RAIN}"] * 10, FAIR, FAIR], use_groups=False)
+    found.withhold(10)
+    assert found.projections[(12, 18)].visibility.total()
+    assert found.accuracy.elements[AccuracyElement.VISIBILITY].slots
+    assert not found.skill["visibility"].slots
+    assert not found.skill["flight_category"].slots
+    assert found.skill["wind"].slots
 
 
 def test_few_groups_of_one_start_hour_are_held_back_for_every_start_hour() -> None:

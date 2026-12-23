@@ -293,7 +293,7 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
         "it as any draft. One open amendment per TAF (409); only an issued or "
         "cancelled TAF that has not ended and that no newer TAF for the same "
         "period or begun next TAF has replaced. The amendment of a cancelled TAF "
-        "replaces the cancellation."
+        "replaces the cancellation, and needs `amends_cancelled` (409 without it)."
     ),
     operation_id="aviationmetAmendTaf",
     responses=WRITE_ERRORS,
@@ -307,6 +307,7 @@ async def amend_taf(
         taf_id=taf_id,
         actor=org.user,
         reason=payload.reason,
+        amends_cancelled=payload.amends_cancelled,
     )
     await session.commit()
     return await _one(session, org, taf)

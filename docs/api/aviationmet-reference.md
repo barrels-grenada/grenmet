@@ -28,6 +28,12 @@ left, counted in whole hours as the text gives them:
 
 `changes_taken_in_at` on the open draft makes the desk say that the base forecast is another one.
 
+### A cancelled TAF
+
+`POST .../amend` of a cancelled TAF needs `amends_cancelled: true` and is a 409 without it. A page
+that was opened before a colleague cancelled the TAF does not know, and its amendment would undo the
+cancellation.
+
 ### Where a TAF stands (`place`)
 
 `taf_in_force._standing` reads, in one query, the messages that count: for each aerodrome one of the

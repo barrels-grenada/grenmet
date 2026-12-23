@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateCase } from "../clients/casesCreateCase.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseCreate } from "../models/CaseCreate.js";
 import type { CaseDetail } from "../models/CaseDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -46,7 +47,7 @@ export function casesCreateCaseMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
@@ -79,7 +80,7 @@ export function useCasesCreateCase<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesCreateCaseOptions,
@@ -113,7 +114,7 @@ export function useCasesCreateCase<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
@@ -127,7 +128,7 @@ export function useCasesCreateCase<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
@@ -146,7 +147,7 @@ export function useCasesCreateCase<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,

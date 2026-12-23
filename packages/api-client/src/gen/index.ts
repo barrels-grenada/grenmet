@@ -365,9 +365,12 @@ export { casesCreateContributingFactor } from "./clients/casesCreateContributing
 export { casesCreateRiskAssessment } from "./clients/casesCreateRiskAssessment.js";
 export { casesGetCase } from "./clients/casesGetCase.js";
 export { casesGetInvestigation } from "./clients/casesGetInvestigation.js";
+export { casesGetMyAccess } from "./clients/casesGetMyAccess.js";
+export { casesGetMyWork } from "./clients/casesGetMyWork.js";
 export { casesGetRiskGrid } from "./clients/casesGetRiskGrid.js";
 export { casesListCases } from "./clients/casesListCases.js";
 export { casesListContributingFactors } from "./clients/casesListContributingFactors.js";
+export { casesListMembers } from "./clients/casesListMembers.js";
 export { casesReturnInvestigation } from "./clients/casesReturnInvestigation.js";
 export { casesSetRiskGrid } from "./clients/casesSetRiskGrid.js";
 export { casesSubmitInvestigation } from "./clients/casesSubmitInvestigation.js";
@@ -3049,6 +3052,18 @@ export {
   casesGetInvestigationQueryOptions,
   useCasesGetInvestigation,
 } from "./hooks/useCasesGetInvestigation.js";
+export type { CasesGetMyAccessQueryKey } from "./hooks/useCasesGetMyAccess.js";
+export {
+  casesGetMyAccessQueryKey,
+  casesGetMyAccessQueryOptions,
+  useCasesGetMyAccess,
+} from "./hooks/useCasesGetMyAccess.js";
+export type { CasesGetMyWorkQueryKey } from "./hooks/useCasesGetMyWork.js";
+export {
+  casesGetMyWorkQueryKey,
+  casesGetMyWorkQueryOptions,
+  useCasesGetMyWork,
+} from "./hooks/useCasesGetMyWork.js";
 export type { CasesGetRiskGridQueryKey } from "./hooks/useCasesGetRiskGrid.js";
 export {
   casesGetRiskGridQueryKey,
@@ -3067,6 +3082,12 @@ export {
   casesListContributingFactorsQueryOptions,
   useCasesListContributingFactors,
 } from "./hooks/useCasesListContributingFactors.js";
+export type { CasesListMembersQueryKey } from "./hooks/useCasesListMembers.js";
+export {
+  casesListMembersQueryKey,
+  casesListMembersQueryOptions,
+  useCasesListMembers,
+} from "./hooks/useCasesListMembers.js";
 export {
   casesReturnInvestigationMutationKey,
   casesReturnInvestigationMutationOptions,
@@ -7784,14 +7805,21 @@ export type { CapWebhookPublic } from "./models/CapWebhookPublic.js";
 export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
+export type { CaseAccess } from "./models/CaseAccess.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
 export type { CaseActionStatus } from "./models/CaseActionStatus.js";
 export { caseActionStatus } from "./models/CaseActionStatus.js";
 export type { CaseActionStatusChange } from "./models/CaseActionStatusChange.js";
 export type { CaseActionUpdate } from "./models/CaseActionUpdate.js";
+export type { CaseConflictPublic } from "./models/CaseConflictPublic.js";
 export type { CaseCreate } from "./models/CaseCreate.js";
+export type { CaseCurrentRisk } from "./models/CaseCurrentRisk.js";
 export type { CaseDetail } from "./models/CaseDetail.js";
+export type { CaseMemberListPublic } from "./models/CaseMemberListPublic.js";
+export type { CaseMemberPublic } from "./models/CaseMemberPublic.js";
+export type { CaseOrder } from "./models/CaseOrder.js";
+export { caseOrder } from "./models/CaseOrder.js";
 export type { CasePage } from "./models/CasePage.js";
 export type { CasePublic } from "./models/CasePublic.js";
 export type { CaseRecordRef } from "./models/CaseRecordRef.js";
@@ -7800,6 +7828,8 @@ export type { CaseRiskAssessmentCreate } from "./models/CaseRiskAssessmentCreate
 export type { CaseRiskAssessmentPublic } from "./models/CaseRiskAssessmentPublic.js";
 export type { CaseRiskBand } from "./models/CaseRiskBand.js";
 export { caseRiskBand } from "./models/CaseRiskBand.js";
+export type { CaseRiskFilter } from "./models/CaseRiskFilter.js";
+export { caseRiskFilter } from "./models/CaseRiskFilter.js";
 export type { CaseRiskGridPublic } from "./models/CaseRiskGridPublic.js";
 export type { CaseRiskGridUpdate } from "./models/CaseRiskGridUpdate.js";
 export type { CaseRiskKind } from "./models/CaseRiskKind.js";
@@ -7811,6 +7841,12 @@ export type { CaseStatus } from "./models/CaseStatus.js";
 export { caseStatus } from "./models/CaseStatus.js";
 export type { CaseStatusChange } from "./models/CaseStatusChange.js";
 export type { CaseUpdate } from "./models/CaseUpdate.js";
+export type { CaseVersion } from "./models/CaseVersion.js";
+export type { CaseWaitingGroup } from "./models/CaseWaitingGroup.js";
+export type { CaseWaitingItem } from "./models/CaseWaitingItem.js";
+export type { CaseWaitingKind } from "./models/CaseWaitingKind.js";
+export { caseWaitingKind } from "./models/CaseWaitingKind.js";
+export type { CaseWorkPublic } from "./models/CaseWorkPublic.js";
 export type { CatalogueApply } from "./models/CatalogueApply.js";
 export type { CataloguePreview } from "./models/CataloguePreview.js";
 export type { ChallengeMetric } from "./models/ChallengeMetric.js";
@@ -13901,13 +13937,19 @@ export { capWebhookPublicSchema } from "./zod/capWebhookPublicSchema.js";
 export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
+export { caseAccessSchema } from "./zod/caseAccessSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";
 export { caseActionStatusChangeSchema } from "./zod/caseActionStatusChangeSchema.js";
 export { caseActionStatusSchema } from "./zod/caseActionStatusSchema.js";
 export { caseActionUpdateSchema } from "./zod/caseActionUpdateSchema.js";
+export { caseConflictPublicSchema } from "./zod/caseConflictPublicSchema.js";
 export { caseCreateSchema } from "./zod/caseCreateSchema.js";
+export { caseCurrentRiskSchema } from "./zod/caseCurrentRiskSchema.js";
 export { caseDetailSchema } from "./zod/caseDetailSchema.js";
+export { caseMemberListPublicSchema } from "./zod/caseMemberListPublicSchema.js";
+export { caseMemberPublicSchema } from "./zod/caseMemberPublicSchema.js";
+export { caseOrderSchema } from "./zod/caseOrderSchema.js";
 export { casePageSchema } from "./zod/casePageSchema.js";
 export { casePublicSchema } from "./zod/casePublicSchema.js";
 export { caseRecordRefSchema } from "./zod/caseRecordRefSchema.js";
@@ -13915,6 +13957,7 @@ export { caseRiskAcceptanceSchema } from "./zod/caseRiskAcceptanceSchema.js";
 export { caseRiskAssessmentCreateSchema } from "./zod/caseRiskAssessmentCreateSchema.js";
 export { caseRiskAssessmentPublicSchema } from "./zod/caseRiskAssessmentPublicSchema.js";
 export { caseRiskBandSchema } from "./zod/caseRiskBandSchema.js";
+export { caseRiskFilterSchema } from "./zod/caseRiskFilterSchema.js";
 export { caseRiskGridPublicSchema } from "./zod/caseRiskGridPublicSchema.js";
 export { caseRiskGridUpdateSchema } from "./zod/caseRiskGridUpdateSchema.js";
 export { caseRiskKindSchema } from "./zod/caseRiskKindSchema.js";
@@ -13942,6 +13985,7 @@ export {
   casesAcceptRiskStatus422Schema,
 } from "./zod/casesAcceptRiskSchema.js";
 export {
+  casesApproveInvestigationBodySchema,
   casesApproveInvestigationErrorSchema,
   casesApproveInvestigationHeadersSchema,
   casesApproveInvestigationHeaderXBarrelsOrganisationSchema,
@@ -14089,6 +14133,34 @@ export {
   casesGetInvestigationStatus422Schema,
 } from "./zod/casesGetInvestigationSchema.js";
 export {
+  casesGetMyAccessErrorSchema,
+  casesGetMyAccessHeadersSchema,
+  casesGetMyAccessHeaderXBarrelsOrganisationSchema,
+  casesGetMyAccessPathProgrammeSchema,
+  casesGetMyAccessPathSchema,
+  casesGetMyAccessResponseSchema,
+  casesGetMyAccessStatus200Schema,
+  casesGetMyAccessStatus400Schema,
+  casesGetMyAccessStatus401Schema,
+  casesGetMyAccessStatus403Schema,
+  casesGetMyAccessStatus404Schema,
+  casesGetMyAccessStatus422Schema,
+} from "./zod/casesGetMyAccessSchema.js";
+export {
+  casesGetMyWorkErrorSchema,
+  casesGetMyWorkHeadersSchema,
+  casesGetMyWorkHeaderXBarrelsOrganisationSchema,
+  casesGetMyWorkPathProgrammeSchema,
+  casesGetMyWorkPathSchema,
+  casesGetMyWorkResponseSchema,
+  casesGetMyWorkStatus200Schema,
+  casesGetMyWorkStatus400Schema,
+  casesGetMyWorkStatus401Schema,
+  casesGetMyWorkStatus403Schema,
+  casesGetMyWorkStatus404Schema,
+  casesGetMyWorkStatus422Schema,
+} from "./zod/casesGetMyWorkSchema.js";
+export {
   casesGetRiskGridErrorSchema,
   casesGetRiskGridHeadersSchema,
   casesGetRiskGridHeaderXBarrelsOrganisationSchema,
@@ -14108,10 +14180,15 @@ export {
   casesListCasesHeaderXBarrelsOrganisationSchema,
   casesListCasesPathProgrammeSchema,
   casesListCasesPathSchema,
+  casesListCasesQueryOpenOnlySchema,
+  casesListCasesQueryOrderSchema,
   casesListCasesQueryPageSchema,
   casesListCasesQueryQSchema,
+  casesListCasesQueryRiskSchema,
   casesListCasesQuerySchema,
   casesListCasesQuerySizeSchema,
+  casesListCasesQuerySourceIdSchema,
+  casesListCasesQuerySourceKindSchema,
   casesListCasesQueryStatusSchema,
   casesListCasesResponseSchema,
   casesListCasesStatus200Schema,
@@ -14135,6 +14212,24 @@ export {
   casesListContributingFactorsStatus404Schema,
   casesListContributingFactorsStatus422Schema,
 } from "./zod/casesListContributingFactorsSchema.js";
+export {
+  casesListMembersErrorSchema,
+  casesListMembersHeadersSchema,
+  casesListMembersHeaderXBarrelsOrganisationSchema,
+  casesListMembersPathProgrammeSchema,
+  casesListMembersPathSchema,
+  casesListMembersQueryPageSchema,
+  casesListMembersQueryQSchema,
+  casesListMembersQuerySchema,
+  casesListMembersQuerySizeSchema,
+  casesListMembersResponseSchema,
+  casesListMembersStatus200Schema,
+  casesListMembersStatus400Schema,
+  casesListMembersStatus401Schema,
+  casesListMembersStatus403Schema,
+  casesListMembersStatus404Schema,
+  casesListMembersStatus422Schema,
+} from "./zod/casesListMembersSchema.js";
 export {
   casesReturnInvestigationBodySchema,
   casesReturnInvestigationErrorSchema,
@@ -14169,6 +14264,7 @@ export {
   casesSetRiskGridStatus422Schema,
 } from "./zod/casesSetRiskGridSchema.js";
 export {
+  casesSubmitInvestigationBodySchema,
   casesSubmitInvestigationErrorSchema,
   casesSubmitInvestigationHeadersSchema,
   casesSubmitInvestigationHeaderXBarrelsOrganisationSchema,
@@ -14271,6 +14367,11 @@ export {
   casesWaiveInvestigationStatus422Schema,
 } from "./zod/casesWaiveInvestigationSchema.js";
 export { caseUpdateSchema } from "./zod/caseUpdateSchema.js";
+export { caseVersionSchema } from "./zod/caseVersionSchema.js";
+export { caseWaitingGroupSchema } from "./zod/caseWaitingGroupSchema.js";
+export { caseWaitingItemSchema } from "./zod/caseWaitingItemSchema.js";
+export { caseWaitingKindSchema } from "./zod/caseWaitingKindSchema.js";
+export { caseWorkPublicSchema } from "./zod/caseWorkPublicSchema.js";
 export { catalogueApplySchema } from "./zod/catalogueApplySchema.js";
 export { cataloguePreviewSchema } from "./zod/cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./zod/challengeMetricSchema.js";

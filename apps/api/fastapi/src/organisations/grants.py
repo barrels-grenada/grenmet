@@ -1,7 +1,8 @@
 """Membership grants and the organisation-permission resolver (ADR-0044, S1).
 
 ``effective_keys`` is the only place organisation-bound permission keys are
-resolved. The global checks (``has_permission`` and friends) deny those keys on
+resolved (``holds_key`` is the same rule as SQL, for a list of members; change both).
+The global checks (``has_permission`` and friends) deny those keys on
 purpose (``auth.policy.is_organisation_bound``); a member's keys come from:
 
 * the implicit bundle of their ``MembershipRole`` (owner and admin hold every
@@ -28,7 +29,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.permissions import ALL_PERMISSION_KEYS, ORGANISATION_BOUND_KEYS
+from src.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    DECLARED_PERMISSIONS,
+    ORGANISATION_BOUND_KEYS,
+)
 from src.exceptions import AppException
 from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
@@ -65,6 +70,9 @@ logger = logging.getLogger(__name__)
 _PRODUCT_KEYS: frozenset[str] = frozenset(
     ORGANISATION_BOUND_KEYS - set(api_key_scopes.declared_scopes())
 )
+
+
+_GRANT_ONLY = frozenset(p.key for p in DECLARED_PERMISSIONS if p.grant_only)
 
 
 def product_keys() -> frozenset[str]:
@@ -152,6 +160,48 @@ async def has_org_permission(
     if not is_product_key(permission_key):
         return False
     return permission_key in await effective_keys(session, membership=membership)
+
+
+def holds_key(*, organisation_id: str, permission_key: str) -> ColumnElement[bool]:
+    """``has_org_permission`` as a condition on ``Membership``: the same rule for a
+    whole list of members inside one query. A grant-only key is not held by being
+    owner or administrator."""
+    if not is_product_key(permission_key) or permission_key not in ALL_PERMISSION_KEYS:
+        return false()
+    role_keys = [
+        role
+        for role, keys in role_bundles.ROLE_BUNDLES.items()
+        if permission_key in keys
+    ]
+    implicit = (
+        false()
+        if permission_key in _GRANT_ONLY
+        else Membership.role.in_(
+            [MembershipRole.OWNER.value, MembershipRole.ADMIN.value]
+        )
+    )
+    return and_(
+        Membership.organisation_id == organisation_id,
+        Membership.status == MembershipStatus.ACTIVE.value,
+        select(OrganisationApp.app_key)
+        .where(
+            OrganisationApp.organisation_id == organisation_id,
+            OrganisationApp.app_key == role_bundles.product_of_key(permission_key),
+            OrganisationApp.enabled.is_(True),
+        )
+        .exists(),
+        or_(
+            implicit,
+            Membership.id.in_(
+                select(MembershipGrant.membership_id).where(
+                    MembershipGrant.organisation_id == organisation_id,
+                    MembershipGrant.role_key.in_(role_keys),
+                    *_live(utc_now()),
+                    _granter_is_active(organisation_id),
+                )
+            ),
+        ),
+    )
 
 
 def required_keys(bundle: frozenset[str]) -> set[str]:

@@ -352,9 +352,12 @@ export { casesCreateContributingFactor } from "./casesCreateContributingFactor.j
 export { casesCreateRiskAssessment } from "./casesCreateRiskAssessment.js";
 export { casesGetCase } from "./casesGetCase.js";
 export { casesGetInvestigation } from "./casesGetInvestigation.js";
+export { casesGetMyAccess } from "./casesGetMyAccess.js";
+export { casesGetMyWork } from "./casesGetMyWork.js";
 export { casesGetRiskGrid } from "./casesGetRiskGrid.js";
 export { casesListCases } from "./casesListCases.js";
 export { casesListContributingFactors } from "./casesListContributingFactors.js";
+export { casesListMembers } from "./casesListMembers.js";
 export { casesReturnInvestigation } from "./casesReturnInvestigation.js";
 export { casesSetRiskGrid } from "./casesSetRiskGrid.js";
 export { casesSubmitInvestigation } from "./casesSubmitInvestigation.js";

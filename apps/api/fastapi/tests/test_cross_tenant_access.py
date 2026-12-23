@@ -248,6 +248,9 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "same as the visit photo: the report is matched to the caller's own staff "
     "record in the query and another cleaner's report answers 404 "
     "(tests/janitorial/test_problems_api.py)",
+    ("GET", "/cases/org/{programme}/me"): PROGRAMME + "caller permissions",
+    ("GET", "/cases/org/{programme}/members"): PROGRAMME + "active members",
+    ("GET", "/cases/org/{programme}/work"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",

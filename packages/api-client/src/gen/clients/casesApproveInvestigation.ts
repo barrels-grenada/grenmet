@@ -11,6 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
+import type { CaseVersion } from "../models/CaseVersion.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -20,19 +22,19 @@ type CasesApproveInvestigationResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/approve`
- * @description Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
+ * @description Needs the investigation approval key. Refused to anyone who created, edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
  * @summary Approve the investigation
  */
 export function casesApproveInvestigation<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body?: CaseVersion;
       path: {
         case_id: string;
         programme: string;
@@ -56,6 +58,7 @@ export function casesApproveInvestigation<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/investigation/approve",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

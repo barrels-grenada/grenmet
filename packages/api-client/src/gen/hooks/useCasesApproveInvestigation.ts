@@ -12,11 +12,13 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesApproveInvestigation } from "../clients/casesApproveInvestigation.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
+import type { CaseVersion } from "../models/CaseVersion.js";
 import type { InvestigationPublic } from "../models/InvestigationPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesApproveInvestigationOptions = {
-  body?: never;
+  body?: CaseVersion;
   path: {
     case_id: string;
     programme: string;
@@ -50,17 +52,18 @@ export function casesApproveInvestigationMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesApproveInvestigationOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return casesApproveInvestigation({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -70,7 +73,7 @@ export function casesApproveInvestigationMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/approve`
- * @description Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
+ * @description Needs the investigation approval key. Refused to anyone who created, edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
  * @summary Approve the investigation
  */
 export function useCasesApproveInvestigation<TContext>(
@@ -82,7 +85,7 @@ export function useCasesApproveInvestigation<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesApproveInvestigationOptions,
@@ -116,7 +119,7 @@ export function useCasesApproveInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesApproveInvestigationOptions,
@@ -130,7 +133,7 @@ export function useCasesApproveInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesApproveInvestigationOptions,
@@ -149,7 +152,7 @@ export function useCasesApproveInvestigation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesApproveInvestigationOptions,

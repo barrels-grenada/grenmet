@@ -100139,6 +100139,382 @@
         }
       }
     },
+    "/api/v1/cases/org/{programme}/me": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "My programme keys",
+        "description": "The caller's effective keys for this programme in this organisation.",
+        "operationId": "casesGetMyAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/org/{programme}/members": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "List possible action owners",
+        "description": "Active members of this organisation, searched by display name with `q`. A member who cannot open cases can still own an action (`can_open_issues`).",
+        "operationId": "casesListMembers",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseMemberListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/org/{programme}/work": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Count open cases, late actions and what waits for me",
+        "description": "Over all open cases. What waits for the caller: their own open actions, their investigation sent back, and decisions that their keys allow and that are not on their own work. Each group shows its first 20.",
+        "operationId": "casesGetMyWork",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseWorkPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cases/org/{programme}/risk-grid": {
       "get": {
         "tags": [
@@ -100365,11 +100741,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -100383,7 +100759,7 @@
           "cases"
         ],
         "summary": "List cases",
-        "description": "Newest first. `q` searches the title and reference.",
+        "description": "Newest first, or `order=urgent`: late actions first, then the highest risk now, then the oldest. `open_only` leaves closed cases out, `risk` keeps one level (`none`: not rated). `q` searches the title and reference.",
         "operationId": "casesListCases",
         "security": [
           {
@@ -100403,6 +100779,42 @@
               "title": "Programme"
             },
             "description": "The programme: safety."
+          },
+          {
+            "name": "source_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60,
+                  "pattern": "^[a-z_]+\\.[a-z_]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Kind"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
           },
           {
             "name": "status",
@@ -100435,6 +100847,41 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "open_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Open Only"
+            }
+          },
+          {
+            "name": "risk",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CaseRiskFilter"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Risk"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CaseOrder",
+              "default": "newest"
             }
           },
           {
@@ -100664,11 +101111,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -100920,11 +101367,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101059,11 +101506,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101077,7 +101524,7 @@
           "cases"
         ],
         "summary": "Assess the risk of a case",
-        "description": "`initial` before controls, `residual` after them. The band comes from the programme's grid. Assessments are never changed; assess again instead.",
+        "description": "`initial` before controls, `residual` after them. The band comes from the programme's grid; `expected_band` refuses (409) when the grid changed since the page showed it. Assessments are never changed; assess again instead.",
         "operationId": "casesCreateRiskAssessment",
         "security": [
           {
@@ -101198,11 +101645,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101346,11 +101793,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101485,11 +101932,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101503,7 +101950,7 @@
           "cases"
         ],
         "summary": "Change a corrective action",
-        "description": "Only the fields sent change. A new owner is told.",
+        "description": "Only the fields sent change. A new owner is told. Once the action is done, its title, description, owner and due date are fixed until it is opened again (409).",
         "operationId": "casesUpdateAction",
         "security": [
           {
@@ -101633,11 +102080,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -101651,7 +102098,7 @@
           "cases"
         ],
         "summary": "Mark a corrective action done, verified or open again",
-        "description": "Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.",
+        "description": "Open, done, verified. Verifying needs the verify key and is done by someone who is not the owner and never marked the action done or owned it when it was, also before it was opened again (403).",
         "operationId": "casesChangeActionStatus",
         "security": [
           {
@@ -101781,11 +102228,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102023,11 +102470,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102166,11 +102613,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102422,11 +102869,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102489,6 +102936,15 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseVersion"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -102551,11 +103007,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102569,7 +103025,7 @@
           "cases"
         ],
         "summary": "Approve the investigation",
-        "description": "Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
+        "description": "Needs the investigation approval key. Refused to anyone who created, edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
         "operationId": "casesApproveInvestigation",
         "security": [
           {
@@ -102618,6 +103074,15 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseVersion"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -102680,11 +103145,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102819,11 +103284,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -102958,11 +103423,11 @@
             }
           },
           "409": {
-            "description": "Request conflicts with current state",
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/CaseConflictPublic"
                 }
               }
             }
@@ -128694,6 +129159,22 @@
         "type": "object",
         "title": "Captions"
       },
+      "CaseAccess": {
+        "properties": {
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission_keys"
+        ],
+        "title": "CaseAccess"
+      },
       "CaseActionCreate": {
         "properties": {
           "title": {
@@ -128809,6 +129290,29 @@
             ],
             "title": "Done At"
           },
+          "done_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done By"
+          },
+          "done_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done By Name"
+          },
           "verified_by": {
             "anyOf": [
               {
@@ -128821,6 +129325,17 @@
             ],
             "title": "Verified By"
           },
+          "verified_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By Name"
+          },
           "verified_at": {
             "anyOf": [
               {
@@ -128832,6 +129347,12 @@
               }
             ],
             "title": "Verified At"
+          },
+          "can_verify": {
+            "type": "boolean",
+            "title": "Can Verify",
+            "description": "Whether the caller may verify it now.",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -128875,6 +129396,19 @@
       },
       "CaseActionStatusChange": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "status": {
             "$ref": "#/components/schemas/CaseActionStatus"
           }
@@ -128887,6 +129421,19 @@
       },
       "CaseActionUpdate": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "title": {
             "anyOf": [
               {
@@ -128951,7 +129498,43 @@
         },
         "type": "object",
         "title": "CaseActionUpdate",
-        "description": "Only the fields sent change. A verified action must be sent back to open\nbefore it can change."
+        "description": "Only the fields sent change. The title, description, owner and due date change\nonly while the action is open; a verified action takes no change at all."
+      },
+      "CaseConflictPublic": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "current_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseRiskBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "CaseConflictPublic",
+        "description": "``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with\na stale ``expected_band``; other conflicts carry ``detail`` only."
       },
       "CaseCreate": {
         "properties": {
@@ -129014,8 +129597,63 @@
         ],
         "title": "CaseCreate"
       },
+      "CaseCurrentRisk": {
+        "properties": {
+          "band": {
+            "$ref": "#/components/schemas/CaseRiskBand"
+          },
+          "index": {
+            "type": "string",
+            "title": "Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "index"
+        ],
+        "title": "CaseCurrentRisk",
+        "description": "The newest assessment of either kind."
+      },
       "CaseDetail": {
         "properties": {
+          "current_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseCurrentRisk"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue_actions": {
+            "type": "integer",
+            "title": "Overdue Actions",
+            "default": 0
+          },
+          "next_due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due Date"
+          },
+          "investigation_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -129094,6 +129732,19 @@
               }
             ],
             "title": "Reported By Name"
+          },
+          "reopened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopened At",
+            "description": "When the case was last opened again. Closing needs a residual assessment made since."
           },
           "closed_at": {
             "anyOf": [
@@ -129194,6 +129845,78 @@
         "title": "CaseDetail",
         "description": "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
       },
+      "CaseMemberListPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CaseMemberPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "CaseMemberListPublic"
+      },
+      "CaseMemberPublic": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "can_open_issues": {
+            "type": "boolean",
+            "title": "Can Open Issues",
+            "description": "Whether this person may read this programme's cases now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "can_open_issues"
+        ],
+        "title": "CaseMemberPublic"
+      },
+      "CaseOrder": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "urgent"
+        ],
+        "title": "CaseOrder",
+        "description": "``urgent``: late actions first, then the highest risk now (not rated comes\nbefore acceptable), then the oldest."
+      },
       "CasePage": {
         "properties": {
           "data": {
@@ -129232,6 +129955,43 @@
       },
       "CasePublic": {
         "properties": {
+          "current_risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseCurrentRisk"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue_actions": {
+            "type": "integer",
+            "title": "Overdue Actions",
+            "default": 0
+          },
+          "next_due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due Date"
+          },
+          "investigation_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -129310,6 +130070,19 @@
               }
             ],
             "title": "Reported By Name"
+          },
+          "reopened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopened At",
+            "description": "When the case was last opened again. Closing needs a residual assessment made since."
           },
           "closed_at": {
             "anyOf": [
@@ -129409,6 +130182,19 @@
       },
       "CaseRiskAcceptance": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "note": {
             "type": "string",
             "maxLength": 1000,
@@ -129449,6 +130235,17 @@
               }
             ],
             "title": "Rationale"
+          },
+          "expected_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseRiskBand"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The band the page showed for this square. 409 when the grid gives another by now."
           }
         },
         "type": "object",
@@ -129507,6 +130304,17 @@
             "format": "uuid",
             "title": "Assessed By"
           },
+          "assessed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed By Name"
+          },
           "accepted_by": {
             "anyOf": [
               {
@@ -129518,6 +130326,17 @@
               }
             ],
             "title": "Accepted By"
+          },
+          "accepted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By Name"
           },
           "accepted_at": {
             "anyOf": [
@@ -129541,6 +130360,18 @@
               }
             ],
             "title": "Acceptance Note"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           },
           "created_at": {
             "type": "string",
@@ -129578,6 +130409,16 @@
         "title": "CaseRiskBand",
         "description": "What a cell of the grid means (ICAO Doc 9859). The order is fixed; an\norganisation chooses which cells fall in which band, never what a band means."
       },
+      "CaseRiskFilter": {
+        "type": "string",
+        "enum": [
+          "intolerable",
+          "tolerable",
+          "acceptable",
+          "none"
+        ],
+        "title": "CaseRiskFilter"
+      },
       "CaseRiskGridPublic": {
         "properties": {
           "likelihoods": {
@@ -129604,6 +130445,18 @@
           "custom": {
             "type": "boolean",
             "title": "Custom"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -129618,6 +130471,19 @@
       },
       "CaseRiskGridUpdate": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "likelihoods": {
             "items": {
               "$ref": "#/components/schemas/CaseRiskLikelihood"
@@ -129752,6 +130618,19 @@
       },
       "CaseStatusChange": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "status": {
             "$ref": "#/components/schemas/CaseStatus"
           },
@@ -129782,6 +130661,19 @@
       },
       "CaseUpdate": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "title": {
             "anyOf": [
               {
@@ -129835,6 +130727,154 @@
         "type": "object",
         "title": "CaseUpdate",
         "description": "Only the fields sent change."
+      },
+      "CaseVersion": {
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          }
+        },
+        "type": "object",
+        "title": "CaseVersion"
+      },
+      "CaseWaitingGroup": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CaseWaitingKind"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseWaitingItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count",
+          "items"
+        ],
+        "title": "CaseWaitingGroup"
+      },
+      "CaseWaitingItem": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "action_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Id"
+          },
+          "action_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Title"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "reference",
+          "title",
+          "action_id",
+          "action_title",
+          "due_date"
+        ],
+        "title": "CaseWaitingItem"
+      },
+      "CaseWaitingKind": {
+        "type": "string",
+        "enum": [
+          "own_action",
+          "returned",
+          "approve",
+          "accept",
+          "verify"
+        ],
+        "title": "CaseWaitingKind",
+        "description": "What waits for a person: their own open action, their investigation sent back,\nor a decision they may take on somebody else's work."
+      },
+      "CaseWorkPublic": {
+        "properties": {
+          "open_cases": {
+            "type": "integer",
+            "title": "Open Cases"
+          },
+          "late_actions": {
+            "type": "integer",
+            "title": "Late Actions"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "waiting_groups": {
+            "items": {
+              "$ref": "#/components/schemas/CaseWaitingGroup"
+            },
+            "type": "array",
+            "title": "Waiting Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_cases",
+          "late_actions",
+          "waiting",
+          "waiting_groups"
+        ],
+        "title": "CaseWorkPublic",
+        "description": "``waiting`` counts everything that waits for the caller. Each group that has\nsomething shows its first 20."
       },
       "CatalogueApply": {
         "properties": {
@@ -132203,6 +133243,19 @@
       },
       "ContributingFactorUpdate": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "category": {
             "anyOf": [
               {
@@ -141579,6 +142632,17 @@
             ],
             "title": "Returned By"
           },
+          "returned_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned By Name"
+          },
           "returned_at": {
             "anyOf": [
               {
@@ -141602,6 +142666,17 @@
               }
             ],
             "title": "Submitted By"
+          },
+          "submitted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By Name"
           },
           "submitted_at": {
             "anyOf": [
@@ -141627,6 +142702,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "decided_at": {
             "anyOf": [
               {
@@ -141638,6 +142724,12 @@
               }
             ],
             "title": "Decided At"
+          },
+          "can_decide": {
+            "type": "boolean",
+            "title": "Can Decide",
+            "description": "Whether the caller may approve or return it now.",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -141676,6 +142768,19 @@
       },
       "InvestigationReturn": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -141703,6 +142808,19 @@
       },
       "InvestigationUpdate": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "what_happened": {
             "anyOf": [
               {
@@ -141788,6 +142906,19 @@
       },
       "InvestigationWaiver": {
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,

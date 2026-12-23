@@ -13,6 +13,13 @@ import { caseStatusSchema } from "./caseStatusSchema.js";
  */
 export const caseStatusChangeSchema = z.object({
   /**
+   * Expected Updated At
+   * Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * CaseStatus
    */
   status: caseStatusSchema,

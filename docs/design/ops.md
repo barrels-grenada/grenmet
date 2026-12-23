@@ -81,9 +81,11 @@ at the foot of the sidebar. Colours stay the GMS palette.
    `cases` module, for safety staff on a laptop and for reporters and action
    owners on a phone. In the menu, on Now and on an incident only for a person
    who may read safety issues.
-   - *List:* "Needs you first" (investigations sent back, my actions, decisions
-     waiting for me), then the open issues with late actions on top and the
-     highest risk after them. Filters: step and risk now.
+   - *List:* "Needs you first" (investigations that came back, my actions, then
+     the decisions I may take), then the open issues: late actions on top, then
+     the highest risk, then the oldest. FastAPI counts, orders and filters. Row:
+     title, step, risk now, number of late actions with the first date.
+     Filters: step and risk now.
    - *Issue:* six steps, one box "What to do now", then report, risk,
      investigation, corrective actions and closing on one page.
    - *Risk grid:* a real table with one radio button per square. One Tab stop;
@@ -91,17 +93,23 @@ at the foot of the sidebar. Colours stay the GMS palette.
      (likelihood, severity, level). The meaning of each level is ours only for the
      example grid; an organisation's own grid shows its own names alone.
    - *Two people:* each form carries a print of what the person saw. If that
-     part changed, nothing is saved, the text stays, and a link shows the issue
-     as it is now. A small gap between check and write is left until FastAPI
-     takes the version itself. A risk is saved only at the level that was shown.
+     part changed, nothing is saved and the text stays. A form with text shows
+     beside it what the issue says now, and the next save replaces that. A
+     decision (approve, accept, close) has no such second save: a link opens the
+     issue as it is now. When the risk grid changed, the form shows the new grid
+     with the chosen square kept, because a risk is saved only at the level that
+     was shown.
      While a form saves, its fields are locked and the focus is on "Saving…".
    - *From an incident:* the link is made, but title, place and time are copied
      only with "Use this ...": readers of an issue may not be readers of incidents.
-   - *Unread issues:* each open issue is read on its own, 100 at most. When some
-     are not read the page says so and never claims "nothing" or "0 late".
-   - *Rights:* own work is never offered for one's own approval. Where FastAPI
-     cannot say which right the person holds, the action is shown with a line
-     saying who may do it.
+   - *Failed parts:* when only "what waits for me" or the list of people cannot
+     be read, the rest of the page stays and says what is missing; it never
+     claims "nothing" then.
+   - *Rights:* a button is there only for somebody who may press it. Where a
+     decision waits for somebody else, one line says who that is. A person who
+     only reads sees one line at the top instead of "What to do now".
+   - *Dates:* "Late, was due 3 Dec 2026" or "Due 3 Dec 2026". FastAPI says what
+     is late; the page does not count days.
    - Browser titles, addresses and logs carry no title, text or name of an issue.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.

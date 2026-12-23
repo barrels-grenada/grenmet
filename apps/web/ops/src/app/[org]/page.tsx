@@ -78,7 +78,7 @@ export default async function NowPage({
       )}
       {safety ? (
         <Suspense fallback={<SafetyCardWaiting org={org} />}>
-          <SafetyCard org={org} session={session} />
+          <SafetyCard accessToken={session.accessToken} org={org} />
         </Suspense>
       ) : null}
     </Shell>

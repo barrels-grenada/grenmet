@@ -1,4 +1,4 @@
-import type { CaseDetail, CasePage } from "@barrelsgd/api-client";
+import type { CaseDetail, CaseWorkPublic } from "@barrelsgd/api-client";
 import {
   cleanup,
   fireEvent,
@@ -15,6 +15,8 @@ import {
   anInvestigation,
   anIssue,
   aRisk,
+  EVERY_KEY,
+  LATER,
   ME,
   OTHER,
 } from "@/test/safety-fixtures";
@@ -48,22 +50,29 @@ import IssuePage, { metadata } from "./[programme]/[id]/page";
 import NewPage from "./new/page";
 import ListPage from "./page";
 
-let role: string;
+const PEOPLE = [
+  { can_open_issues: true, name: "Test Me", user_id: ME },
+  { can_open_issues: false, name: "Test Person", user_id: OTHER },
+  { can_open_issues: true, name: null, user_id: "x" },
+];
+const NO_WORK: CaseWorkPublic = {
+  late_actions: 0,
+  open_cases: 0,
+  waiting: 0,
+  waiting_groups: [],
+};
+
+const CHECKED = /^I checked it/u;
+
+let keys: string[];
 let issues: CaseDetail[];
-let broken: Set<string>;
-let gridAnswer: () => Response;
+let work: CaseWorkPublic;
+let accessAnswer: () => Response;
+let workAnswer: () => Response;
+let peopleAnswer: () => Response;
 let incidentAnswer: () => Response;
-
-/** FastAPI gives pages; small here, so that a few issues need several. */
-const PER_PAGE = 60;
-
-const page = (data: CaseDetail[]): CasePage => ({
-  count: data.length,
-  data,
-  page: 1,
-  size: 100,
-  total_pages: 1,
-});
+/** The list reads that reached FastAPI. */
+let asked: URLSearchParams[];
 
 /** The part of FastAPI these pages read, with the data of one test. */
 function api(address: string): Response {
@@ -81,37 +90,44 @@ function api(address: string): Response {
           slug: "gaa",
           status: "active",
         },
-        role,
+        role: "member",
         status: "active",
       },
     ]);
   }
-  if (path.endsWith("/risk-grid")) return gridAnswer();
+  if (path.endsWith("/me")) return accessAnswer();
+  if (path.endsWith("/work")) return workAnswer();
+  if (path.endsWith("/members")) return peopleAnswer();
+  if (path.endsWith("/risk-grid")) return Response.json(aGrid());
   if (path.startsWith("/incidents/")) return incidentAnswer();
   if (path.endsWith("/contributing-factors")) return Response.json([]);
   if (path.endsWith("/cases")) {
-    const status = url.searchParams.get("status");
-    const at = Number(url.searchParams.get("page") ?? 1);
-    const found = issues.filter((i) => i.status === status);
+    asked.push(url.searchParams);
+    const size = Number(url.searchParams.get("size"));
+    const page = Number(url.searchParams.get("page"));
     return Response.json({
-      ...page(found.slice((at - 1) * PER_PAGE, at * PER_PAGE)),
-      count: found.length,
-      page: at,
-      total_pages: Math.max(1, Math.ceil(found.length / PER_PAGE)),
+      count: issues.length,
+      data: issues.slice((page - 1) * size, page * size),
+      page,
+      size,
+      total_pages: Math.max(1, Math.ceil(issues.length / size)),
     });
   }
   const found = issues.find((i) => path === `/cases/org/safety/cases/${i.id}`);
-  if (!found) return Response.json({ detail: "x" }, { status: 404 });
-  return broken.has(found.id)
-    ? Response.json({ detail: "x" }, { status: 500 })
-    : Response.json(found);
+  return found
+    ? Response.json(found)
+    : Response.json({ detail: "x" }, { status: 404 });
 }
 
 beforeEach(() => {
-  role = "member";
+  keys = EVERY_KEY;
   issues = [];
-  broken = new Set();
-  gridAnswer = () => Response.json(aGrid());
+  work = NO_WORK;
+  asked = [];
+  accessAnswer = () => Response.json({ permission_keys: keys });
+  workAnswer = () => Response.json(work);
+  peopleAnswer = () =>
+    Response.json({ count: PEOPLE.length, data: PEOPLE, page: 1, size: 1000 });
   incidentAnswer = () => Response.json({ detail: "x" }, { status: 404 });
   vi.stubGlobal("fetch", (address: string) => Promise.resolve(api(address)));
 });
@@ -146,53 +162,98 @@ async function showIssue(issue: CaseDetail) {
 const button = (name: string) => screen.queryByRole("button", { name });
 
 describe("the list of issues", () => {
-  it("starts with my late action and links to it", async () => {
-    issues = [
-      anIssue({
-        actions: [
-          anAction({
-            due_date: "2020-01-01",
-            owner_user_id: ME,
-            title: "Paint",
-          }),
-        ],
-        status: "actions",
-      }),
-    ];
+  it("starts with what waits for me and links to the place", async () => {
+    const item = {
+      action_id: null,
+      action_title: null,
+      case_id: "cas_1",
+      due_date: null,
+      reference: "SAF-2026-0001",
+      title: "Faded stop line",
+    };
+    work = {
+      late_actions: 1,
+      open_cases: 1,
+      waiting: 23,
+      waiting_groups: [
+        {
+          count: 1,
+          items: [
+            {
+              ...item,
+              action_id: "caa_1",
+              action_title: "Paint",
+              due_date: "2026-12-01",
+            },
+          ],
+          kind: "own_action",
+        },
+        { count: 0, items: [], kind: "returned" },
+        { count: 22, items: [item], kind: "approve" },
+      ],
+    };
     await showList();
     const mine = screen.getByRole("region", { name: "Needs you first" });
-    expect(
-      within(mine).getByText("days late", { exact: false })
-    ).toBeInTheDocument();
     expect(within(mine).getByRole("link", { name: "Paint" })).toHaveAttribute(
       "href",
       "/gaa/safety/safety/cas_1#caa_1"
     );
+    expect(
+      within(mine).getByText("due 1 Dec 2026", { exact: false })
+    ).toBeVisible();
+    expect(
+      within(mine)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent)
+    ).toEqual([
+      "Your corrective actions (1)",
+      "Investigations to approve (22)",
+    ]);
+    expect(
+      within(mine).getByText("The first 1 are shown", { exact: false })
+    ).toBeVisible();
   });
 
-  it("says the risk in words and finds by it", async () => {
+  it("asks FastAPI for the order and the filter, and says the risk in words", async () => {
     issues = [
       anIssue({
-        id: "cas_1",
-        risk_assessments: [aRisk({ band: "intolerable" })],
-        title: "High one",
+        current_risk: { band: "intolerable", index: "4B" },
+        next_due_date: "2026-12-01",
+        overdue_actions: 2,
       }),
-      anIssue({ id: "cas_2", title: "Unrated one" }),
     ];
     await showList({ level: "intolerable" });
+    expect(Object.fromEntries(asked[0] ?? [])).toEqual({
+      open_only: "true",
+      order: "urgent",
+      page: "1",
+      risk: "intolerable",
+      size: "25",
+    });
     const list = screen.getByRole("list", { name: "Issues" });
-    expect(within(list).getByText("Intolerable")).toBeInTheDocument();
-    expect(within(list).queryByText("Unrated one")).toBeNull();
+    expect(within(list).getByText("Intolerable")).toBeVisible();
+    expect(within(list).getByText("2 actions late")).toBeVisible();
+    expect(within(list).getByText("First due 1 Dec 2026")).toBeVisible();
   });
 
-  it("keeps an issue it could not read, and says what is unknown", async () => {
+  it("still lists the issues when what waits for me cannot be read", async () => {
     issues = [anIssue()];
-    broken.add("cas_1");
+    workAnswer = () => Response.json({ detail: "x" }, { status: 500 });
     await showList();
     expect(screen.getByRole("link", { name: "Faded stop line" })).toBeVisible();
     expect(
-      screen.getByText("of 1 open issue could not be read", { exact: false })
+      screen.getByText("What waits for you could not be loaded", {
+        exact: false,
+      })
     ).toBeVisible();
+    expect(screen.queryByText("Nothing waits for you.")).toBeNull();
+  });
+
+  it("offers no report to somebody who only reads", async () => {
+    keys = ["safety.cases.read"];
+    await showList();
+    expect(screen.queryByText("Report an issue")).toBeNull();
+    expect(screen.getByText("No open safety issues.")).toBeVisible();
   });
 
   it.each([
@@ -208,7 +269,7 @@ describe("the list of issues", () => {
     },
     { detail: "x", status: 500, words: "This page could not be loaded" },
   ])("tells '$words' apart", async ({ detail, status, words }) => {
-    gridAnswer = () => Response.json({ detail }, { status });
+    accessAnswer = () => Response.json({ detail }, { status });
     await showList();
     expect(screen.getByRole("heading", { name: words })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveAttribute(
@@ -226,55 +287,45 @@ describe("the list of issues", () => {
   });
 });
 
-describe("more issues than are read in full", () => {
+describe("two hundred issues", () => {
   beforeEach(() => {
-    issues = Array.from({ length: 130 }, (_, i) =>
-      anIssue({
-        created_at: new Date(Date.UTC(2026, 10, 1, 0, 200 - i)).toISOString(),
-        id: `cas_${i}`,
-        title: `Issue ${i}`,
-      })
+    issues = Array.from({ length: 200 }, (_, i) =>
+      anIssue({ id: `cas_${i}`, title: `Issue ${i}` })
     );
   });
 
-  it("can still reach the last one, page by page", async () => {
-    await showList({ page: "6" });
-    expect(screen.getByRole("link", { name: "Issue 129" })).toBeVisible();
-    expect(screen.getByText("Page 6 of 6")).toBeVisible();
-    expect(
-      screen.getByText("of 30 open issues could not be read", { exact: false })
-    ).toBeVisible();
+  it("reads one page of them", async () => {
+    await showList({ page: "8" });
+    expect(screen.getByRole("link", { name: "Issue 199" })).toBeVisible();
+    expect(screen.getByText("Page 8 of 8")).toBeVisible();
+    expect(asked).toHaveLength(1);
   });
 
-  it("reads the issues with corrective actions before the new reports", async () => {
-    issues.push(
-      anIssue({
-        actions: [anAction({ due_date: "2020-01-01", owner_user_id: ME })],
-        id: "cas_late",
-        status: "actions",
-      })
-    );
-    await showList();
-    const mine = screen.getByRole("region", { name: "Needs you first" });
-    expect(within(mine).getByText("days late", { exact: false })).toBeVisible();
+  it("shows the last page when the asked one is gone", async () => {
+    await showList({ page: "50" });
+    expect(screen.getByRole("link", { name: "Issue 199" })).toBeVisible();
+    expect(screen.getByText("Page 8 of 8")).toBeVisible();
   });
 });
 
 describe("the Now card", () => {
-  it("never says that nothing is late when it could not read everything", async () => {
-    issues = [anIssue()];
-    broken.add("cas_1");
-    render(
-      await SafetyCard({
-        org: "gaa",
-        session: { accessToken: "tok", userId: ME },
+  const show = async () =>
+    render(await SafetyCard({ accessToken: "tok", org: "gaa" }));
+
+  it("counts what FastAPI counted", async () => {
+    work = { ...NO_WORK, late_actions: 1, open_cases: 12 };
+    await show();
+    expect(screen.getByText("12 open, 1 action late")).toBeVisible();
+    expect(screen.getByText("Nothing waits for you.")).toBeVisible();
+  });
+
+  it("never says that nothing waits when it could not read it", async () => {
+    workAnswer = () => Response.json({ detail: "x" }, { status: 500 });
+    await show();
+    expect(
+      screen.getByText("The safety issues could not be loaded", {
+        exact: false,
       })
-    );
-    expect(
-      screen.getByText("of 1 open issue could not be read", { exact: false })
-    ).toBeVisible();
-    expect(
-      screen.getByText("late actions not known", { exact: false })
     ).toBeVisible();
     expect(screen.queryByText("Nothing waits for you.")).toBeNull();
   });
@@ -306,12 +357,116 @@ describe("one issue", () => {
     ).toBeVisible();
   });
 
-  it("offers acceptance to somebody else, and says when the right is unknown", async () => {
+  it("offers acceptance only with the right to accept", async () => {
     await showIssue(anIssue({ risk_assessments: [aRisk()] }));
     expect(button("Accept the risk")).toBeVisible();
+    cleanup();
+    keys = EVERY_KEY.filter((k) => k !== "safety.risk.accept");
+    await showIssue(anIssue({ risk_assessments: [aRisk()] }));
+    expect(button("Accept the risk")).toBeNull();
     expect(
-      screen.getByText("right to accept risks", { exact: false })
+      screen.getByText("Somebody with the right to accept risks", {
+        exact: false,
+      })
     ).toBeVisible();
+  });
+
+  it("asks nobody to accept a risk from before the issue was opened again", async () => {
+    await showIssue(
+      anIssue({
+        reopened_at: LATER,
+        risk_assessments: [aRisk()],
+        status: "assessing",
+      })
+    );
+    expect(button("Accept the risk")).toBeNull();
+    expect(
+      screen.getByText("The issue was opened again after the last assessment", {
+        exact: false,
+      })
+    ).toBeVisible();
+  });
+
+  it("gives somebody who only reads no button at all", async () => {
+    keys = ["safety.cases.read"];
+    for (const status of [
+      "reported",
+      "assessing",
+      "investigating",
+      "actions",
+      "monitoring",
+      "closed",
+    ] as const) {
+      await showIssue(
+        anIssue({
+          actions: [anAction(), anAction({ id: "caa_2", status: "done" })],
+          investigation: anInvestigation(),
+          risk_assessments: [aRisk()],
+          status,
+        })
+      );
+      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(
+        screen.getByText("You can read this issue.", { exact: false })
+      ).toBeVisible();
+      cleanup();
+    }
+  });
+
+  it("offers the check of a done action only when FastAPI says so", async () => {
+    const done = (over: Parameters<typeof anAction>[0]) =>
+      anIssue({
+        actions: [anAction({ status: "done", ...over })],
+        status: "actions",
+      });
+    const check = () => screen.queryByRole("button", { name: CHECKED });
+    await showIssue(
+      done({ can_verify: true, done_by: OTHER, done_by_name: "Test Person" })
+    );
+    expect(check()).toBeVisible();
+    cleanup();
+    await showIssue(done({ done_by: ME }));
+    expect(check()).toBeNull();
+    expect(
+      screen.getByText("You did this action", { exact: false })
+    ).toBeVisible();
+    cleanup();
+    await showIssue(done({}));
+    expect(
+      screen.getByText("It is not recorded who marked", { exact: false })
+    ).toBeVisible();
+  });
+
+  it("says who can be chosen, and who cannot", async () => {
+    await showIssue(anIssue({ status: "actions" }));
+    const choice = screen.getByLabelText("Person responsible");
+    expect(
+      within(choice)
+        .getAllByRole("option")
+        .map((o) => o.textContent)
+    ).toEqual([
+      "Choose a person",
+      "Test Me",
+      "Test Person (cannot open safety issues)",
+    ]);
+    expect(
+      screen.getByText("1 member has no name", { exact: false })
+    ).toBeInTheDocument();
+  });
+
+  it("still lets an action be given when the people cannot be read", async () => {
+    peopleAnswer = () => Response.json({ detail: "x" }, { status: 500 });
+    await showIssue(anIssue({ status: "actions" }));
+    expect(
+      screen.getByText("The list of people could not be loaded", {
+        exact: false,
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Person responsible")).getByRole("option", {
+        name: "Test Me",
+      })
+    ).toBeInTheDocument();
   });
 
   it("offers no acceptance of an intolerable risk", async () => {
@@ -356,20 +511,29 @@ describe("one issue", () => {
     expect(field.closest("[inert]")).toBeNull();
   });
 
-  it("does not let the sender approve the investigation", async () => {
-    const sent = (by: string) =>
+  it("offers approval only to somebody FastAPI lets decide", async () => {
+    const sent = (over: Parameters<typeof anInvestigation>[0]) =>
       anIssue({
         investigation: anInvestigation({
           status: "submitted",
-          submitted_by: by,
+          submitted_by: OTHER,
+          ...over,
         }),
         status: "investigating",
       });
-    await showIssue(sent(ME));
-    expect(button("Approve the investigation")).toBeNull();
-    cleanup();
-    await showIssue(sent(OTHER));
+    await showIssue(sent({ can_decide: true }));
     expect(button("Approve the investigation")).toBeVisible();
+    cleanup();
+    await showIssue(sent({}));
+    expect(button("Approve the investigation")).toBeNull();
+    expect(
+      screen.getByText("You wrote or changed part", { exact: false })
+    ).toBeVisible();
+    cleanup();
+    await showIssue(sent({ submitted_by: ME }));
+    expect(
+      screen.getByText("You sent this investigation", { exact: false })
+    ).toBeVisible();
   });
 
   it("offers to send only a complete investigation", async () => {
@@ -426,9 +590,59 @@ describe("one issue", () => {
       what_happened: "My account",
     });
   });
+
+  it("shows their change beside mine, and the next save says it was seen", async () => {
+    await showIssue(anIssue({ status: "investigating" }));
+    const bodies: { seen: string }[] = [];
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Promise.resolve(
+        Response.json(
+          {
+            again: {
+              now: [{ label: "What happened", text: "Their words" }],
+              seen: "their-print",
+            },
+            kind: "conflict",
+            message: "Somebody else changed this",
+          },
+          { status: 409 }
+        )
+      );
+    });
+    const save = screen.getByRole("button", { name: "Save what happened" });
+    fireEvent.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Their words");
+    fireEvent.click(save);
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[0]?.seen).not.toBe("their-print");
+    expect(bodies[1]?.seen).toBe("their-print");
+  });
 });
 
 describe("the risk grid", () => {
+  it("becomes the new one when it changed, and keeps the square", async () => {
+    await showIssue(anIssue({ status: "assessing" }));
+    const square = () =>
+      screen.getByRole("radio", { name: (name) => name.startsWith("4B.") });
+    fireEvent.click(square());
+    const grid = aGrid();
+    grid.cells["4B"] = "acceptable";
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        Response.json(
+          { again: { grid }, kind: "conflict", message: "The grid changed" },
+          { status: 409 }
+        )
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Record the risk" }));
+    await screen.findByRole("alert");
+    expect(square()).toBeChecked();
+    expect(square()).toHaveAttribute("value", "4B.acceptable");
+    expect(screen.getByText("4B, acceptable.")).toBeVisible();
+  });
+
   it("leaves the picture out when the square has another level today", async () => {
     await showIssue(
       anIssue({ risk_assessments: [aRisk({ band: "acceptable" })] })
@@ -505,6 +719,22 @@ describe("a new issue", () => {
     expect(document.querySelector("#new-occurred")).toHaveValue(
       "2026-12-20T08:00"
     );
+  });
+
+  it("has no form for somebody who only reads", async () => {
+    keys = ["safety.cases.read"];
+    render(
+      await NewPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "You cannot report a safety issue here",
+      })
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Short title")).toBeNull();
   });
 
   it("warns that it is not private", async () => {

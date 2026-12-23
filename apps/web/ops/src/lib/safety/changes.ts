@@ -43,27 +43,40 @@ import {
 import { programmeAt } from "@/lib/safety/programmes";
 import {
   ACTION_LOCKED,
+  API_CHANGED,
+  API_GRID_CHANGED,
   CHANGED,
+  CHANGED_RISK,
+  CHANGED_TEXT,
+  CLOSED,
   GONE,
   GRID_CHANGED,
+  NOT_DRAFT,
   refusal,
   refused,
 } from "@/lib/safety/refusals";
 import type { Part } from "@/lib/safety/seen";
 import { seenPrint } from "@/lib/safety/seen";
+import { standing } from "@/lib/safety/standing";
 
 /** One kind of change: its form, the part it may overwrite, and the API call. */
 interface Change<S extends z.ZodType = z.ZodType> {
   /** Why this change is not possible now, read just before it is made. */
-  check?: (
-    scope: SafetyScope,
-    issue: CaseDetail,
-    input: z.output<S>
-  ) => Promise<string | undefined> | string | undefined;
+  check?: (issue: CaseDetail, input: z.output<S>) => string | undefined;
   form: FormKind;
   /** The part the person must have seen as it is now. Adding a row overwrites nothing. */
   part?: Part;
-  run: (scope: SafetyScope, id: string, input: z.output<S>) => Promise<unknown>;
+  /**
+   * What to say when that part changed, where the person may save again after
+   * they read the change. A decision has none: it needs the whole record.
+   */
+  retry?: string;
+  /** `issue` is a fresh read: its `updated_at` values go with the write. */
+  run: (
+    scope: SafetyScope,
+    issue: CaseDetail,
+    input: z.output<S>
+  ) => Promise<unknown>;
   schema: S;
 }
 
@@ -72,29 +85,44 @@ const change = <S extends z.ZodType>(c: Change<S>) => c;
 /** The second of two calls failed: say what was kept. */
 class HalfDone extends Error {}
 
+const actionIn = (issue: CaseDetail, id: string) =>
+  issue.actions.find((a) => a.id === id);
+
+/** The version of an action, as FastAPI wrote it. */
+const actionVersion = (issue: CaseDetail, id: string) => ({
+  expected_updated_at: actionIn(issue, id)?.updated_at ?? null,
+});
+const issueVersion = (issue: CaseDetail) => ({
+  expected_updated_at: issue.updated_at,
+});
+/** Null says that nobody has written an investigation yet. */
+const investigationVersion = (issue: CaseDetail) => ({
+  expected_updated_at: issue.investigation?.updated_at ?? null,
+});
+
 /** Once an action is done it says what its checker will check, so it stays as it is. */
-function mustBeOpen(
-  _: SafetyScope,
-  issue: CaseDetail,
-  { action }: { action: string }
-) {
-  return issue.actions.find((a) => a.id === action)?.status === "open"
-    ? undefined
-    : ACTION_LOCKED;
+function mustBeOpen(issue: CaseDetail, { action }: { action: string }) {
+  return actionIn(issue, action)?.status === "open" ? undefined : ACTION_LOCKED;
+}
+
+function mustBeDraft({ investigation }: CaseDetail) {
+  return (investigation?.status ?? "draft") === "draft" ? undefined : NOT_DRAFT;
 }
 
 export const CHANGES = {
   stage: change({
     form: "issue-stage",
     part: "stage",
-    run: (s, id, { to }) => changeCaseStatus(s, id, { status: to }),
+    run: (s, issue, { to }) =>
+      changeCaseStatus(s, issue.id, { ...issueVersion(issue), status: to }),
     schema: stageSchema,
   }),
   close: change({
     form: "issue-close",
     part: "stage",
-    run: (s, id, input) =>
-      changeCaseStatus(s, id, {
+    run: (s, issue, input) =>
+      changeCaseStatus(s, issue.id, {
+        ...issueVersion(issue),
         no_risk: input.no_risk === "yes",
         reason: input.reason,
         status: "closed",
@@ -104,15 +132,21 @@ export const CHANGES = {
   reopen: change({
     form: "issue-reopen",
     part: "stage",
-    run: (s, id, { reason }) =>
-      changeCaseStatus(s, id, { reason, status: "assessing" }),
+    run: (s, issue, { reason }) =>
+      changeCaseStatus(s, issue.id, {
+        ...issueVersion(issue),
+        reason,
+        status: "assessing",
+      }),
     schema: reopenSchema,
   }),
   details: change({
     form: "issue-details",
     part: "details",
-    run: (s, id, { description, location, occurred, title }) =>
-      updateCase(s, id, {
+    retry: CHANGED_TEXT,
+    run: (s, issue, { description, location, occurred, title }) =>
+      updateCase(s, issue.id, {
+        ...issueVersion(issue),
         description,
         location,
         occurred_at: occurred,
@@ -121,34 +155,39 @@ export const CHANGES = {
     schema: detailsSchema,
   }),
   risk: change({
-    // FastAPI records today's level of the square; it must be the one shown.
-    check: async (s, _, { risk }) => {
-      const [square = "", shown] = risk.split(".");
-      const grid = await getRiskGrid(s);
-      return grid.cells[square] === shown ? undefined : GRID_CHANGED;
-    },
     form: "issue-risk",
     part: "risk",
-    run: (s, id, { kind, rationale, risk }) =>
-      assessRisk(s, id, {
+    retry: CHANGED_RISK,
+    run: (s, issue, { kind, rationale, risk }) =>
+      assessRisk(s, issue.id, {
+        expected_band: risk.band,
         kind,
-        likelihood: Number(risk.slice(0, 1)),
+        likelihood: risk.likelihood,
         rationale,
-        severity: risk.slice(1, 2),
+        severity: risk.severity,
       }),
     schema: riskSchema,
   }),
   accept: change({
     form: "issue-accept",
     part: "risk",
-    run: (s, id, { assessment, note }) => acceptRisk(s, id, assessment, note),
+    run: (s, issue, { assessment, note }) =>
+      acceptRisk(s, issue.id, assessment, {
+        expected_updated_at:
+          issue.risk_assessments.find((a) => a.id === assessment)?.updated_at ??
+          null,
+        note,
+      }),
     schema: acceptSchema,
   }),
   happened: change({
+    check: mustBeDraft,
     form: "issue-investigation",
     part: "happened",
-    run: (s, id, { unsafe_acts, unsafe_conditions, what_happened }) =>
-      writeInvestigation(s, id, {
+    retry: CHANGED_TEXT,
+    run: (s, issue, { unsafe_acts, unsafe_conditions, what_happened }) =>
+      writeInvestigation(s, issue.id, {
+        ...investigationVersion(issue),
         unsafe_acts,
         unsafe_conditions,
         what_happened,
@@ -156,47 +195,68 @@ export const CHANGES = {
     schema: happenedSchema,
   }),
   whys: change({
+    check: mustBeDraft,
     form: "issue-investigation",
     part: "whys",
-    run: (s, id, { root_cause, why_steps }) =>
-      writeInvestigation(s, id, { root_cause, why_steps }),
+    retry: CHANGED_TEXT,
+    run: (s, issue, { root_cause, why_steps }) =>
+      writeInvestigation(s, issue.id, {
+        ...investigationVersion(issue),
+        root_cause,
+        why_steps,
+      }),
     schema: whysSchema,
   }),
   factors: change({
+    check: mustBeDraft,
     form: "issue-investigation",
     part: "factors",
-    run: (s, id, { factors }) =>
-      writeInvestigation(s, id, { contributing_factor_ids: factors }),
+    retry: CHANGED_TEXT,
+    run: (s, issue, { factors }) =>
+      writeInvestigation(s, issue.id, {
+        ...investigationVersion(issue),
+        contributing_factor_ids: factors,
+      }),
     schema: factorsSchema,
   }),
   submit: change({
     form: "issue-submit",
     part: "review",
-    run: (s, id) => decideInvestigation(s, id, "submit"),
+    run: (s, issue) =>
+      decideInvestigation(s, issue.id, "submit", investigationVersion(issue)),
     schema: seenSchema,
   }),
   approve: change({
     form: "issue-approve",
     part: "review",
-    run: (s, id) => decideInvestigation(s, id, "approve"),
+    run: (s, issue) =>
+      decideInvestigation(s, issue.id, "approve", investigationVersion(issue)),
     schema: seenSchema,
   }),
   return: change({
     form: "issue-return",
     part: "review",
-    run: (s, id, { reason }) => decideInvestigation(s, id, "return", reason),
+    run: (s, issue, { reason }) =>
+      decideInvestigation(s, issue.id, "return", {
+        ...investigationVersion(issue),
+        reason,
+      }),
     schema: returnSchema,
   }),
   waive: change({
     form: "issue-waive",
     part: "review",
-    run: (s, id, { reason }) => decideInvestigation(s, id, "waiver", reason),
+    run: (s, issue, { reason }) =>
+      decideInvestigation(s, issue.id, "waiver", {
+        ...investigationVersion(issue),
+        reason,
+      }),
     schema: waiveSchema,
   }),
   "action-new": change({
     form: "issue-action",
-    run: (s, id, { description, due, owner, title }) =>
-      createAction(s, id, {
+    run: (s, issue, { description, due, owner, title }) =>
+      createAction(s, issue.id, {
         description,
         due_date: due,
         owner_user_id: owner,
@@ -208,8 +268,10 @@ export const CHANGES = {
     check: mustBeOpen,
     form: "issue-action",
     part: "action",
-    run: (s, id, { action, description, due, owner, title }) =>
-      updateAction(s, id, action, {
+    retry: CHANGED_TEXT,
+    run: (s, issue, { action, description, due, owner, title }) =>
+      updateAction(s, issue.id, action, {
+        ...actionVersion(issue, action),
         description,
         due_date: due,
         owner_user_id: owner,
@@ -221,11 +283,18 @@ export const CHANGES = {
     check: mustBeOpen,
     form: "issue-action",
     part: "action",
-    run: async (s, id, { action, note, next }) => {
-      await updateAction(s, id, action, { progress_note: note });
+    retry: CHANGED_TEXT,
+    run: async (s, issue, { action, note, next }) => {
+      const saved = await updateAction(s, issue.id, action, {
+        ...actionVersion(issue, action),
+        progress_note: note,
+      });
       if (next !== "done") return;
       try {
-        await changeActionStatus(s, id, action, "done");
+        await changeActionStatus(s, issue.id, action, {
+          expected_updated_at: saved.updated_at,
+          status: "done",
+        });
       } catch (error) {
         throw new HalfDone(
           refused(error)
@@ -239,8 +308,11 @@ export const CHANGES = {
   "action-status": change({
     form: "issue-action",
     part: "action",
-    run: (s, id, { action, status }) =>
-      changeActionStatus(s, id, action, status),
+    run: (s, issue, { action, status }) =>
+      changeActionStatus(s, issue.id, action, {
+        ...actionVersion(issue, action),
+        status,
+      }),
     schema: actionStatusSchema,
   }),
 };
@@ -251,22 +323,65 @@ export function isChange(name: string): name is ChangeName {
   return Object.hasOwn(CHANGES, name);
 }
 
-function isStale(
+type Input = Record<string, unknown> & { action?: string; seen?: string };
+
+/** The part moved: say so, and where they may save again, show what it says now. */
+function moved(
+  { part, retry }: Change,
   issue: CaseDetail,
-  part: Part,
-  input: { action?: string; seen?: string }
-): boolean {
-  return seenPrint(issue, part, input.action) !== input.seen;
+  input: Input
+): ActionResult {
+  if (!(part && retry)) return { kind: "conflict", message: CHANGED };
+  return {
+    again: {
+      now: standing(issue, part, input),
+      seen: seenPrint(issue, part, input.action),
+    },
+    kind: "conflict",
+    message: retry,
+  };
 }
 
-/** Make one change to an issue, unless its part changed since the person saw it. */
+function whyNot(
+  { check, form }: Change,
+  issue: CaseDetail,
+  input: Input
+): string | undefined {
+  if (issue.status === "closed" && form !== "issue-reopen") return CLOSED;
+  return check?.(issue, input);
+}
+
+/** FastAPI refused because something moved between our read and the write. */
+async function overtaken(
+  error: unknown,
+  scope: SafetyScope,
+  wanted: Change,
+  id: string,
+  input: Input
+): Promise<ActionResult | undefined> {
+  if (!(error instanceof OpsApiError && error.status === 409)) return;
+  if (error.detail === API_GRID_CHANGED) {
+    const grid = await getRiskGrid(scope);
+    return { again: { grid }, kind: "conflict", message: GRID_CHANGED };
+  }
+  if (error.detail === API_CHANGED) {
+    return moved(wanted, await getCase(scope, id), input);
+  }
+}
+
+/**
+ * Make one change to an issue. The print says whether the part is still what
+ * the person saw, so two people can work on different parts. The version of the
+ * same fresh read goes with the write, so nothing can slip in between.
+ */
 export async function changeIssue(
   accessToken: string,
   slug: string,
   target: { change: ChangeName; id: string; programme: string },
-  input: unknown
+  posted: unknown
 ): Promise<ActionResult> {
-  const { check, part, run } = CHANGES[target.change] as Change;
+  const wanted = CHANGES[target.change] as Change;
+  const input = posted as Input;
   try {
     const orgId = await organisationId(accessToken, slug);
     if (!(orgId && programmeAt(target.programme)))
@@ -276,15 +391,29 @@ export async function changeIssue(
       organisationId: orgId,
       programme: target.programme,
     };
-    if (part) {
-      const issue = await getCase(scope, target.id);
-      if (isStale(issue, part, input as { action?: string; seen?: string })) {
-        return { kind: "conflict", message: CHANGED };
-      }
-      const why = await check?.(scope, issue, input);
-      if (why) return { kind: "conflict", message: why };
+    const issue = await getCase(scope, target.id);
+    const why = whyNot(wanted, issue, input);
+    if (why) return { kind: "conflict", message: why };
+    if (
+      wanted.part &&
+      seenPrint(issue, wanted.part, input.action) !== input.seen
+    ) {
+      return moved(wanted, issue, input);
     }
-    await run(scope, target.id, input);
+    try {
+      await wanted.run(scope, issue, input);
+    } catch (error) {
+      // Without the second read the plain refusal is still true.
+      const answer = await overtaken(
+        error,
+        scope,
+        wanted,
+        target.id,
+        input
+      ).catch(() => undefined);
+      if (answer) return answer;
+      throw error;
+    }
     return { kind: "ok", message: "Saved." };
   } catch (error) {
     if (error instanceof HalfDone) {

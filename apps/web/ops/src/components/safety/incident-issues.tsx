@@ -15,9 +15,6 @@ export function IncidentSafety({
   const base = `/${encodeURIComponent(org)}/safety`;
   let none = "No safety issue was raised from this incident.";
   if (result.failed) none = "The safety issues could not be checked now.";
-  else if (result.more)
-    none =
-      "None of the newest 100 safety issues was raised from this incident.";
   return (
     <section
       aria-label="Safety"
@@ -41,12 +38,14 @@ export function IncidentSafety({
       ) : (
         <p className="text-muted-foreground text-sm">{none}</p>
       )}
-      <a
-        className={QUIET_LINK}
-        href={`${base}/new?incident=${encodeURIComponent(incidentId)}`}
-      >
-        Raise a safety issue from this incident
-      </a>
+      {result.mayReport ? (
+        <a
+          className={QUIET_LINK}
+          href={`${base}/new?incident=${encodeURIComponent(incidentId)}`}
+        >
+          Raise a safety issue from this incident
+        </a>
+      ) : null}
     </section>
   );
 }

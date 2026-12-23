@@ -96,9 +96,9 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
 /**
  * A short print of what the person saw, sent back with their form. The write
  * compares it with a fresh read, so nobody replaces another person's words
- * without knowing. It covers the content, not `updated_at`: that does not move
- * when only the ticked factors change. A few milliseconds between that read and
- * the write stay open until the API takes the expected version itself.
+ * without knowing. It covers the content of one part, not `updated_at`: that is
+ * one for the whole investigation, and would stop two people who write different
+ * parts. The write itself carries the `updated_at` of the fresh read.
  */
 export function seenPrint(
   issue: CaseDetail,

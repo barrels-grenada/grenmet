@@ -14,7 +14,9 @@ import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { UseValue } from "@/components/safety/use-value";
 import { Shell } from "@/components/shell";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import type { SourceIncident } from "@/lib/safety/load";
 import { loadNewIssue } from "@/lib/safety/load";
+import type { Programme } from "@/lib/safety/programmes";
 import { localInput, when } from "@/lib/safety/words";
 import { requireSession } from "@/lib/session";
 
@@ -84,6 +86,94 @@ function FromIncident({ incident }: { incident: IncidentDetail }) {
   );
 }
 
+function ReadersOnly() {
+  return (
+    <div className="max-w-prose space-y-2">
+      <h1 className="text-2xl font-semibold">
+        You cannot report a safety issue here
+      </h1>
+      <p className="text-sm">
+        Your role lets you read safety issues only. If you saw something unsafe,
+        tell the safety manager now.
+      </p>
+    </div>
+  );
+}
+
+function NewIssue({
+  org,
+  programmes,
+  source,
+}: {
+  org: string;
+  programmes: readonly Programme[];
+  source: SourceIncident;
+}) {
+  if (programmes.length === 0) return <ReadersOnly />;
+  const incident = source?.kind === "ok" ? source.incident : null;
+  return (
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-2xl font-semibold">Report a safety issue</h1>
+      <p className="border-border border-l-4 pl-3 text-sm">
+        Everybody with access to safety issues in this organisation can read it,
+        and sees that you reported it. Private reports are not possible here
+        yet.
+      </p>
+      {incident ? <FromIncident incident={incident} /> : null}
+      {source?.kind === "unreadable" ? (
+        <p className="text-sm" role="alert">
+          The incident could not be opened, so this issue will not be linked to
+          it. Name the incident in the description.
+        </p>
+      ) : null}
+      <SafetyForm action={`/api/org/${encodeURIComponent(org)}/safety/new`}>
+        {incident ? (
+          <input name="incident" type="hidden" value={incident.id} />
+        ) : null}
+        {programmes.length > 1 ? (
+          <SelectField
+            id="new-programme"
+            label="Programme"
+            name="programme"
+            options={programmes.map((p) => ({
+              id: p.path,
+              name: p.name,
+            }))}
+            required
+            value={programmes[0]?.path}
+          />
+        ) : (
+          <input name="programme" type="hidden" value={programmes[0]?.path} />
+        )}
+        <TextField
+          hint="A few words, such as: fuel spill at stand 2."
+          id="new-title"
+          label="Short title"
+          max={200}
+          name="title"
+          required
+        />
+        <TextField
+          hint="What you saw, who or what was in danger, and what was done already."
+          id="new-description"
+          label="What happened, or what could happen"
+          max={20_000}
+          name="description"
+          rows={6}
+        />
+        <TextField id="new-location" label="Place" max={200} name="location" />
+        <DateField
+          id="new-occurred"
+          label="Date and time (Grenada)"
+          name="occurred"
+          type="datetime-local"
+        />
+        <SafetySubmit>Report the issue</SafetySubmit>
+      </SafetyForm>
+    </div>
+  );
+}
+
 export default async function NewSafetyIssuePage({
   params,
   searchParams,
@@ -132,74 +222,11 @@ export default async function NewSafetyIssuePage({
       </a>
       <FlashNotice notice={notice} />
       {result.kind === "ok" ? (
-        <div className="max-w-2xl space-y-6">
-          <h1 className="text-2xl font-semibold">Report a safety issue</h1>
-          <p className="border-border border-l-4 pl-3 text-sm">
-            Everybody with access to safety issues in this organisation can read
-            it, and sees that you reported it. Private reports are not possible
-            here yet.
-          </p>
-          {source ? <FromIncident incident={source} /> : null}
-          {ok?.source?.kind === "unreadable" ? (
-            <p className="text-sm" role="alert">
-              The incident could not be opened, so this issue will not be linked
-              to it. Name the incident in the description.
-            </p>
-          ) : null}
-          <SafetyForm action={`/api/org/${encodeURIComponent(org)}/safety/new`}>
-            {source ? (
-              <input name="incident" type="hidden" value={source.id} />
-            ) : null}
-            {result.programmes.length > 1 ? (
-              <SelectField
-                id="new-programme"
-                label="Programme"
-                name="programme"
-                options={result.programmes.map((p) => ({
-                  id: p.path,
-                  name: p.name,
-                }))}
-                required
-                value={result.programmes[0]?.path}
-              />
-            ) : (
-              <input
-                name="programme"
-                type="hidden"
-                value={result.programmes[0]?.path}
-              />
-            )}
-            <TextField
-              hint="A few words, such as: fuel spill at stand 2."
-              id="new-title"
-              label="Short title"
-              max={200}
-              name="title"
-              required
-            />
-            <TextField
-              hint="What you saw, who or what was in danger, and what was done already."
-              id="new-description"
-              label="What happened, or what could happen"
-              max={20_000}
-              name="description"
-              rows={6}
-            />
-            <TextField
-              id="new-location"
-              label="Place"
-              max={200}
-              name="location"
-            />
-            <DateField
-              id="new-occurred"
-              label="Date and time (Grenada)"
-              name="occurred"
-              type="datetime-local"
-            />
-            <SafetySubmit>Report the issue</SafetySubmit>
-          </SafetyForm>
-        </div>
+        <NewIssue
+          org={org}
+          programmes={result.programmes}
+          source={result.source}
+        />
       ) : (
         <RefusedNotice kind={result.kind} />
       )}

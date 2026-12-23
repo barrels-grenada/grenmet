@@ -41,9 +41,15 @@ export function messageOf(result: ActionResult): string {
 
 export interface Refusal {
   message: string;
+  /** What the record says now, when somebody else changed it. */
+  now?: { label: string; text: string }[];
   /** What was posted; null when it was too long to read. */
   raw: unknown;
   status: number;
+}
+
+function nowOf(result: ActionResult): Refusal["now"] {
+  return result.kind === "conflict" ? result.again?.now : undefined;
 }
 
 /** The session of a same-origin post by a signed-in person, or the refusal. */
@@ -92,6 +98,9 @@ function answerJson(
     {
       kind: result.kind,
       message: messageOf(result),
+      ...(result.kind === "conflict" && result.again
+        ? { again: result.again }
+        : {}),
       ...(next ? { to: next } : {}),
     },
     { headers: NO_STORE, status }
@@ -155,7 +164,12 @@ export async function handleAction<S extends z.ZodType>(
     return answerJson(request, form, result, status, to);
   }
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
-    return answerRefused({ message: messageOf(result), raw, status });
+    return answerRefused({
+      message: messageOf(result),
+      now: nowOf(result),
+      raw,
+      status,
+    });
   }
   const response = answerForm(
     request,

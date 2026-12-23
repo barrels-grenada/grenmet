@@ -5,176 +5,135 @@ import {
   anInvestigation,
   anIssue,
   aRisk,
+  EVERY_KEY,
+  LATER,
   ME,
-  OTHER,
 } from "@/test/safety-fixtures";
 import { seenPrint } from "./seen";
-import {
-  daysLeft,
-  dueWords,
-  grenadaToday,
-  likelihoodMeaning,
-  localInput,
-} from "./words";
+import { standing } from "./standing";
+import { lateWords, likelihoodMeaning, localInput, whoFor } from "./words";
 import {
   closeChecks,
-  matches,
   mayCloseAsNoRisk,
   missingBeforeApproval,
-  mostUrgentFirst,
-  myWork,
+  rightsFrom,
 } from "./work";
 
-const TODAY = "2026-12-23";
-
-describe("dates", () => {
-  it("counts in Grenada days: an action due today is not late at 8 pm", () => {
-    const evening = new Date("2026-12-24T00:30:00Z");
-    expect(grenadaToday(evening)).toBe(TODAY);
-    expect(daysLeft(TODAY, grenadaToday(evening))).toBe(0);
-  });
-
-  it("says how late or how soon in words", () => {
-    expect(dueWords("2026-12-20", TODAY)).toBe("3 days late");
-    expect(dueWords("2026-12-22", TODAY)).toBe("1 day late");
-    expect(dueWords(TODAY, TODAY)).toBe("Due today");
-    expect(dueWords("2026-12-24", TODAY)).toBe("Due tomorrow");
-    expect(dueWords("2027-01-02", TODAY)).toBe("Due in 10 days");
-    expect(dueWords("2027-03-02", TODAY)).toBe("Due 2 Mar 2027");
-  });
-
+describe("words", () => {
   it("fills a date field with Grenada time", () => {
     expect(localInput("2026-12-24T01:05:00Z")).toBe("2026-12-23T21:05");
     expect(localInput(null)).toBe("");
   });
-});
 
-describe("myWork", () => {
-  it("lists my open actions with the earliest date first, never a closed issue's", () => {
-    const later = anAction({
-      due_date: "2027-01-10",
-      id: "b",
-      owner_user_id: ME,
-    });
-    const late = anAction({
-      due_date: "2026-12-01",
-      id: "a",
-      owner_user_id: ME,
-    });
-    const { actions } = myWork(
-      [
-        anIssue({ actions: [later, anAction()], status: "actions" }),
-        anIssue({ actions: [late], status: "actions" }),
-        anIssue({ actions: [late], status: "closed" }),
-      ],
-      ME
-    );
-    expect(actions.map((a) => a.action.id)).toEqual(["a", "b"]);
+  it("names people, and never shows an id", () => {
+    const who = whoFor(ME);
+    expect(who(ME, "Test Me")).toBe("you");
+    expect(who("x", "Test Person")).toBe("Test Person");
+    expect(who("x", null)).toBe("a colleague");
   });
 
-  it("never offers a decision on the person's own work", () => {
-    const issue = (by: string) =>
-      anIssue({
-        actions: [anAction({ owner_user_id: by, status: "done" })],
-        investigation: anInvestigation({
-          status: "submitted",
-          submitted_by: by,
-        }),
-        risk_assessments: [aRisk({ assessed_by: by })],
-        status: "investigating",
-      });
-    expect(myWork([issue(ME)], ME).decisions).toEqual([]);
-    expect(myWork([issue(OTHER)], ME).decisions.map((d) => d.kind)).toEqual([
-      "approve",
-      "accept",
-      "verify",
+  it("counts late actions", () => {
+    expect(lateWords(0)).toBe("0 actions late");
+    expect(lateWords(1)).toBe("1 action late");
+  });
+});
+
+describe("rightsFrom", () => {
+  it("reads each right from its own key", () => {
+    expect(rightsFrom("safety", EVERY_KEY)).toEqual({
+      accept: true,
+      approve: true,
+      close: true,
+      write: true,
+    });
+    expect(rightsFrom("safety", ["safety.cases.read"])).toEqual({
+      accept: false,
+      approve: false,
+      close: false,
+      write: false,
+    });
+  });
+
+  it("takes no key of another programme, and no closing without writing", () => {
+    expect(rightsFrom("safety", ["other.cases.write"]).write).toBe(false);
+    expect(rightsFrom("safety", ["safety.cases.close"]).close).toBe(false);
+  });
+});
+
+describe("what the issue says now", () => {
+  it("names only what differs from what the person entered", () => {
+    const issue = anIssue({ location: "Stand 3", title: "Mine" });
+    expect(
+      standing(issue, "details", {
+        description: null,
+        location: "Stand 2",
+        occurred: null,
+        title: "Mine",
+      })
+    ).toEqual([
+      { label: "Place", text: "Stand 3" },
+      { label: "Step", text: "Reported" },
     ]);
   });
 
-  it("asks for acceptance only of the latest tolerable risk", () => {
-    const old = aRisk();
-    const now = aRisk({ band: "acceptable", id: "car_2" });
+  it("shows a why that somebody added, and one they emptied", () => {
+    const issue = anIssue({ investigation: anInvestigation() });
+    const labels = standing(issue, "whys", {
+      root_cause: "No repaint schedule",
+      why_steps: [],
+    }).map((n) => n.label);
+    expect(labels).toEqual(["Why 1: the question", "Why 1: the answer"]);
     expect(
-      myWork([anIssue({ risk_assessments: [old, now] })], ME).decisions
-    ).toEqual([]);
+      standing(anIssue(), "whys", { root_cause: "Mine", why_steps: [] })
+    ).toEqual([{ label: "Root cause", text: "Empty" }]);
   });
 
-  it("shows an investigation that came back to its sender", () => {
-    const back = anIssue({
-      investigation: anInvestigation({
-        return_reason: "Name the vehicle",
-        submitted_by: ME,
-      }),
-      status: "investigating",
-    });
-    expect(myWork([back], ME).returned).toEqual([back]);
-    expect(myWork([back], OTHER).returned).toEqual([]);
+  it("says so when both wrote the same", () => {
+    const issue = anIssue({ investigation: anInvestigation() });
+    expect(
+      standing(issue, "whys", {
+        root_cause: "No repaint schedule",
+        why_steps: [{ answer: "It was faded", question: "Why was it missed?" }],
+      })
+    ).toEqual([{ label: "Now", text: "The same as what you entered." }]);
+  });
+
+  it("shows a new date to somebody who only reports progress", () => {
+    const issue = anIssue({ actions: [anAction({ due_date: "2027-01-05" })] });
+    expect(
+      standing(issue, "action", { action: "caa_1", note: "Painted" })
+    ).toContainEqual({ label: "To be done by", text: "5 Jan 2027" });
   });
 });
 
-describe("the list", () => {
-  const item = (id: string, over: Parameters<typeof anIssue>[0]) => {
-    const detail = anIssue({ id, ...over });
-    return { detail, issue: detail };
-  };
-  const calm = item("calm", {
-    risk_assessments: [aRisk({ band: "acceptable" })],
-  });
-  const severe = item("severe", {
-    risk_assessments: [aRisk({ band: "intolerable", kind: "initial" })],
-  });
-  const late = item("late", {
-    actions: [anAction({ due_date: "2026-12-01" })],
-    risk_assessments: [aRisk({ band: "acceptable" })],
-  });
-  const unread = { detail: null, issue: anIssue({ id: "unread" }) };
+describe("a risk after the measures that does not count any more", () => {
+  const checks = (issue: Parameters<typeof closeChecks>[0]) =>
+    closeChecks(issue).map((c) => c.done);
+  const accepted = aRisk({ band: "acceptable" });
 
-  it("puts late actions first, then the highest risk", () => {
+  it("is one from before the issue was opened again", () => {
     expect(
-      mostUrgentFirst([calm, unread, severe, late], TODAY).map(
-        (i) => i.issue.id
+      checks(anIssue({ reopened_at: LATER, risk_assessments: [accepted] }))
+    ).toEqual([true, false]);
+    expect(
+      checks(
+        anIssue({
+          reopened_at: LATER,
+          risk_assessments: [
+            aRisk({ band: "acceptable", created_at: "2026-12-23T00:00:00Z" }),
+          ],
+        })
       )
-    ).toEqual(["late", "severe", "unread", "calm"]);
+    ).toEqual([true, true]);
   });
 
-  it("filters by risk now, and never guesses for an issue it could not read", () => {
-    expect(matches(severe, { level: "intolerable" })).toBe(true);
-    expect(matches(calm, { level: "intolerable" })).toBe(false);
-    expect(matches(item("x", {}), { level: "none" })).toBe(true);
-    expect(matches(unread, { level: "none" })).toBe(false);
-    expect(matches(unread, {})).toBe(true);
-  });
-});
-
-describe("an issue rated again after it was opened again", () => {
-  const again = anIssue({
-    risk_assessments: [
-      aRisk({ band: "acceptable" }),
-      aRisk({ band: "intolerable", id: "car_2", kind: "initial" }),
-    ],
-    status: "assessing",
-  });
-  const item = { detail: again, issue: again };
-
-  it("stands at its newest level, in the filter and in the order", () => {
-    const calm = anIssue({
-      created_at: "2026-12-22T12:00:00Z",
-      id: "calm",
-      risk_assessments: [aRisk({ band: "tolerable" })],
-    });
-    expect(matches(item, { level: "intolerable" })).toBe(true);
-    expect(matches(item, { level: "acceptable" })).toBe(false);
-    expect(
-      mostUrgentFirst([{ detail: calm, issue: calm }, item], TODAY)[0]
-    ).toBe(item);
-  });
-
-  it("does not call the older risk after the measures done, or ask to accept it", () => {
-    expect(closeChecks(again).map((c) => c.done)).toEqual([true, false]);
-    const older = anIssue({
-      risk_assessments: [aRisk(), aRisk({ id: "car_2", kind: "initial" })],
-    });
-    expect(myWork([older], ME).decisions).toEqual([]);
+  it("is one with a higher rating after it", () => {
+    const newer = (band: "acceptable" | "intolerable") =>
+      anIssue({
+        risk_assessments: [accepted, aRisk({ band, id: "b", kind: "initial" })],
+      });
+    expect(checks(newer("intolerable"))).toEqual([true, false]);
+    expect(checks(newer("acceptable"))).toEqual([true, true]);
   });
 });
 
@@ -237,7 +196,7 @@ describe("seenPrint", () => {
   const investigating = (over: Parameters<typeof anInvestigation>[0] = {}) =>
     anIssue({ investigation: anInvestigation(over), status: "investigating" });
 
-  it("changes when the factors change, which updated_at does not show", () => {
+  it("changes when the factors change", () => {
     const factor = {
       category: "training" as const,
       id: "cfa_0000000000000001",

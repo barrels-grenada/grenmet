@@ -39,7 +39,7 @@ const escaped = (text: string) =>
   text.replace(/[&<>"']/gu, (c) => ESCAPES[c] ?? "");
 
 const STYLE =
-  "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
+  "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}dd{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
 
 function headingFor(message: string, status: number): string {
   if (message === UNSURE) return "Check whether this was saved";
@@ -52,7 +52,7 @@ function headingFor(message: string, status: number): string {
  * leave safety details on a shared computer.
  */
 export function keptTextPage(back: string | ((raw: unknown) => string)) {
-  return ({ message, raw, status }: Refusal): NextResponse => {
+  return ({ message, now, raw, status }: Refusal): NextResponse => {
     const address = typeof back === "string" ? back : back(raw);
     const heading = headingFor(message, status);
     const typed = Object.entries((raw ?? {}) as Record<string, unknown>)
@@ -67,7 +67,13 @@ export function keptTextPage(back: string | ((raw: unknown) => string)) {
           `<label>${LABELS[name]}<textarea readonly rows="4">\n${escaped(value)}</textarea></label>`
       )
       .join("");
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>${STYLE}</style></head><body><main><h1>${heading}</h1><p>${escaped(message)}</p>${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p><a href="${escaped(address)}">Back to the page</a></p></main></body></html>`;
+    const current = (now ?? [])
+      .map(
+        ({ label, text }) =>
+          `<dt><strong>${escaped(label)}</strong></dt><dd>${escaped(text)}</dd>`
+      )
+      .join("");
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>${STYLE}</style></head><body><main><h1>${heading}</h1><p>${escaped(message)}</p>${current ? `<h2>What the issue says now</h2><dl>${current}</dl>` : ""}${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p><a href="${escaped(address)}">Back to the page</a></p></main></body></html>`;
     return new NextResponse(html, {
       headers: {
         "Cache-Control": "no-store",

@@ -6,11 +6,13 @@ vi.mock("@/lib/session", () => ({ getSession }));
 
 import { seenPrint } from "@/lib/safety/seen";
 import {
+  AT,
   aGrid,
   anAction,
   anInvestigation,
   anIssue,
   aRisk,
+  LATER,
   ME,
   OTHER,
 } from "@/test/safety-fixtures";
@@ -174,7 +176,7 @@ describe("a change", () => {
     });
     expect(writes).toEqual([
       {
-        body: { status: "assessing" },
+        body: { expected_updated_at: AT, status: "assessing" },
         call: "POST /cases/org/safety/cases/cas_1/status",
       },
     ]);
@@ -200,6 +202,7 @@ describe("a change", () => {
       seen: seenPrint(issue, "risk"),
     });
     expect(writes[0]?.body).toEqual({
+      expected_band: "intolerable",
       kind: "initial",
       likelihood: 4,
       rationale: null,
@@ -223,6 +226,7 @@ describe("a change", () => {
       why3: "Why was it faded?",
     });
     expect(writes[0]?.body).toEqual({
+      expected_updated_at: AT,
       root_cause: "No plan",
       why_steps: [
         { answer: "It was faded", question: "Why was it missed?" },
@@ -244,6 +248,7 @@ describe("a change", () => {
     });
     expect(writes[0]?.body).toEqual({
       contributing_factor_ids: ["cfa_00000000000000ff"],
+      expected_updated_at: AT,
     });
   });
 
@@ -309,9 +314,74 @@ describe("an action marked as done", () => {
   });
 });
 
+describe("the version of each change", () => {
+  const working = (over: Partial<CaseDetail>) =>
+    anIssue({ status: "investigating", updated_at: LATER, ...over });
+
+  it("is null while no investigation is stored", async () => {
+    issue = working({});
+    answer = () => Response.json(anInvestigation());
+    await send("happened", { seen: seenPrint(issue, "happened") });
+    expect(writes[0]?.body).toMatchObject({ expected_updated_at: null });
+  });
+
+  it("is the one of the record that changes, not of the issue", async () => {
+    issue = working({
+      actions: [anAction()],
+      investigation: anInvestigation(),
+      risk_assessments: [aRisk()],
+    });
+    const calls: [string, Record<string, string>][] = [
+      ["approve", { seen: seenPrint(issue, "review") }],
+      [
+        "accept",
+        { assessment: "car_1", note: "x", seen: seenPrint(issue, "risk") },
+      ],
+      [
+        "action-status",
+        {
+          action: "caa_1",
+          seen: seenPrint(issue, "action", "caa_1"),
+          status: "verified",
+        },
+      ],
+    ];
+    for (const [name, body] of calls) await send(name, body);
+    expect(
+      writes.map(
+        (w) => (w.body as { expected_updated_at: string }).expected_updated_at
+      )
+    ).toEqual([AT, AT, AT]);
+  });
+
+  it("follows the note when the action is then marked as done", async () => {
+    issue = working({ actions: [anAction()] });
+    answer = () => Response.json(anAction({ updated_at: LATER }));
+    await send("action-progress", {
+      action: "caa_1",
+      next: "done",
+      note: "Painted",
+      seen: seenPrint(issue, "action", "caa_1"),
+    });
+    expect(writes.map((w) => w.body)).toEqual([
+      { expected_updated_at: AT, progress_note: "Painted" },
+      { expected_updated_at: LATER, status: "done" },
+    ]);
+  });
+});
+
 describe("two people at once", () => {
-  it("records no level the person never saw when the grid was changed", async () => {
+  it("records no level the person never saw, and shows the new grid", async () => {
     grid.cells["4B"] = "acceptable";
+    answer = () =>
+      Response.json(
+        {
+          current_band: "acceptable",
+          detail:
+            "The risk grid has changed: this square has another level now",
+        },
+        { status: 409 }
+      );
     const response = await send(
       "risk",
       {
@@ -322,10 +392,10 @@ describe("two people at once", () => {
       true
     );
     expect(response.status).toBe(409);
-    expect((await response.json()).message).toContain(
-      "The risk grid was changed"
-    );
-    expect(writes).toEqual([]);
+    const body = await response.json();
+    expect(body.message).toContain("The risk grid was changed");
+    expect(body.again.grid.cells["4B"]).toBe("acceptable");
+    expect(writes[0]?.body).toMatchObject({ expected_band: "intolerable" });
   });
 
   const typed = "My <b>long</b> account of the event";
@@ -346,7 +416,50 @@ describe("two people at once", () => {
       true
     );
     expect(response.status).toBe(409);
-    expect((await response.json()).message).toContain("Somebody else changed");
+    const body = await response.json();
+    expect(body.message).toContain("Somebody else changed");
+    expect(body.again.now).toContainEqual({
+      label: "What happened",
+      text: "Their words",
+    });
+    expect(writes).toEqual([]);
+
+    answer = () => Response.json(anInvestigation());
+    const again = await send(
+      "happened",
+      { seen: body.again.seen, what_happened: typed },
+      true
+    );
+    expect(again.status).toBe(201);
+    expect(writes[0]?.body).toMatchObject({ what_happened: typed });
+  });
+
+  it("shows their change also when it came between our read and the write", async () => {
+    const seen = seenPrint(issue, "details");
+    answer = () => {
+      issue = anIssue({ title: "Theirs", updated_at: LATER });
+      return Response.json(
+        {
+          detail: "This record has changed. Read it again before saving.",
+          updated_at: LATER,
+        },
+        { status: 409 }
+      );
+    };
+    const response = await send("details", { seen, title: "Mine" }, true);
+    expect(response.status).toBe(409);
+    expect((await response.json()).again.now).toContainEqual({
+      label: "Short title",
+      text: "Theirs",
+    });
+    expect(writes[0]?.body).toMatchObject({ expected_updated_at: AT });
+  });
+
+  it("changes nothing in an issue that was closed meanwhile", async () => {
+    const seen = seenPrint(issue, "details");
+    issue = anIssue({ status: "closed" });
+    const response = await send("details", { seen, title: "Mine" }, true);
+    expect((await response.json()).message).toContain("This issue is closed");
     expect(writes).toEqual([]);
   });
 
@@ -365,6 +478,8 @@ describe("two people at once", () => {
     const html = await response.text();
     expect(html).toContain("My &lt;b&gt;long&lt;/b&gt; account of the event");
     expect(html).toContain(`href="${PAGE}"`);
+    expect(html).toContain("What the issue says now");
+    expect(html).toContain("Changed by them");
   });
 
   it("does not approve an investigation that is not the one on the screen", async () => {
@@ -384,7 +499,10 @@ describe("two people at once", () => {
       }),
       status: "investigating",
     });
-    expect((await send("approve", { seen }, true)).status).toBe(409);
+    const response = await send("approve", { seen }, true);
+    expect(response.status).toBe(409);
+    // A decision needs the whole record, so it cannot be repeated from here.
+    expect(await response.json()).not.toHaveProperty("again");
     expect(writes).toEqual([]);
   });
 });

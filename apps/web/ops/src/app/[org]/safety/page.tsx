@@ -1,11 +1,11 @@
-import type { CasePublic, CaseStatus } from "@barrelsgd/api-client";
+import type { CasePublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
-import { ActionState } from "@/components/safety/actions";
-import { NeedsMe, UnreadIssues } from "@/components/safety/my-work";
+import { LateBadge } from "@/components/safety/actions";
+import { NeedsMe } from "@/components/safety/my-work";
 import {
   LINK,
   QUIET_LINK,
@@ -15,41 +15,27 @@ import {
 import { BandBadge } from "@/components/safety/risk-table";
 import { Shell } from "@/components/shell";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
-import type { SafetyOverview } from "@/lib/safety/load";
-import { loadClosed, loadSafety, PAGE_SIZE } from "@/lib/safety/load";
+import type { IssueList, ListFilter } from "@/lib/safety/load";
+import { loadIssues } from "@/lib/safety/load";
 import type { Programme } from "@/lib/safety/programmes";
 import {
   BANDS,
-  currentRisk,
-  grenadaToday,
+  day,
+  lateWords,
   STEPS,
   stepName,
   when,
 } from "@/lib/safety/words";
-import type { Level, OpenIssue } from "@/lib/safety/work";
-import {
-  isLate,
-  LEVELS,
-  matches,
-  mostUrgentFirst,
-  myWork,
-} from "@/lib/safety/work";
+import { LEVELS } from "@/lib/safety/work";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Safety" };
 
-interface Filter {
-  level?: Level;
-  page: number;
-  programme?: string;
-  status?: CaseStatus;
-}
-
 type Query = Record<string, string | string[] | undefined>;
 
-function parseFilter(query: Query): Filter {
+function parseFilter(query: Query): ListFilter {
   const one = (name: string) => {
     const value = query[name];
     return typeof value === "string" ? value : undefined;
@@ -63,7 +49,7 @@ function parseFilter(query: Query): Filter {
   };
 }
 
-function address(base: string, filter: Filter, page: number) {
+function address(base: string, filter: ListFilter, page: number) {
   const query = new URLSearchParams();
   if (filter.programme) query.set("programme", filter.programme);
   if (filter.status) query.set("status", filter.status);
@@ -80,7 +66,7 @@ function Filters({
   programmes,
 }: {
   base: string;
-  filter: Filter;
+  filter: ListFilter;
   programme: Programme;
   programmes: readonly Programme[];
 }) {
@@ -163,52 +149,51 @@ function IssueRow({
   );
 }
 
-function OpenRow({
-  base,
-  item,
-  today,
-}: {
-  base: string;
-  item: OpenIssue;
-  today: string;
-}) {
-  const { detail, issue } = item;
-  const risk = detail && currentRisk(detail);
-  const open = detail?.actions.filter((a) => a.status === "open") ?? [];
-  const next = open[0];
-  const late = open.filter((a) => isLate(a, today)).length;
-  const noneOpen = detail?.actions.some((a) => a.status === "done")
-    ? "Waiting to be checked"
-    : "None open";
+/** The dates of its open actions, as FastAPI counted them. */
+function Deadline({ issue }: { issue: CasePublic }) {
+  const late = issue.overdue_actions ?? 0;
+  const next = issue.next_due_date;
+  if (late > 0) {
+    return (
+      <>
+        <LateBadge>{lateWords(late)}</LateBadge>
+        {next ? (
+          <span className="block pt-0.5">
+            {late > 1 ? "First due" : "Due"} {day(next)}
+          </span>
+        ) : null}
+      </>
+    );
+  }
+  return next ? `Next due ${day(next)}` : "None open";
+}
+
+function OpenRow({ base, issue }: { base: string; issue: CasePublic }) {
+  const risk = issue.current_risk;
   return (
     <IssueRow base={base} issue={issue}>
       <p className="text-sm">
         <span className="text-muted-foreground md:sr-only">Step: </span>
         {stepName(issue.status)}
+        {issue.investigation_status === "submitted" ? (
+          <span className="block">Waits for approval</span>
+        ) : null}
       </p>
-      {detail ? (
-        <>
-          <p className="text-sm">
-            <span className="text-muted-foreground md:sr-only">Risk: </span>
-            {risk ? <BandBadge band={risk.band} /> : "Not assessed"}
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground md:sr-only">Actions: </span>
-            {next ? (
-              <>
-                <ActionState action={next} today={today} />
-                {late > 1 ? ` and ${late - 1} more late` : ""}
-              </>
-            ) : (
-              noneOpen
-            )}
-          </p>
-        </>
-      ) : (
-        <p className="text-muted-foreground text-sm md:col-span-2">
-          Risk and dates not read. Open the issue to see them.
-        </p>
-      )}
+      <p className="text-sm">
+        <span className="text-muted-foreground md:sr-only">Risk: </span>
+        {risk ? (
+          <>
+            <BandBadge band={risk.band} />{" "}
+            <span className="tabular-nums">{risk.index}</span>
+          </>
+        ) : (
+          "Not assessed"
+        )}
+      </p>
+      <div className="text-sm">
+        <span className="text-muted-foreground md:sr-only">Actions: </span>
+        <Deadline issue={issue} />
+      </div>
     </IssueRow>
   );
 }
@@ -219,7 +204,7 @@ function Pages({
   last,
 }: {
   base: string;
-  filter: Filter;
+  filter: ListFilter;
   last: number;
 }) {
   if (last <= 1) return null;
@@ -243,92 +228,101 @@ function Pages({
   );
 }
 
-function OpenIssues({
+function NoIssues({
   base,
   filter,
-  overview,
+  mayReport,
 }: {
   base: string;
-  filter: Filter;
-  overview: SafetyOverview;
+  filter: ListFilter;
+  mayReport: boolean;
 }) {
-  const today = grenadaToday();
-  const { beyond, issues, unread } = overview;
-  const details = issues.flatMap((i) => (i.detail ? [i.detail] : []));
-  const found = mostUrgentFirst(
-    issues.filter((i) => matches(i, filter)),
-    today
-  );
-  const last = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
-  const page = Math.min(filter.page, last);
-  const at = `${base}/${overview.programme.path}`;
-  const unknown = beyond + unread;
-  const filtered = Boolean(filter.level || filter.status);
+  if (filter.status === "closed")
+    return <p className="text-sm">No closed issues here.</p>;
+  if (filter.level || filter.status) {
+    return (
+      <div className="space-y-2 text-sm">
+        <p>No open issue matches.</p>
+        <a
+          className={QUIET_LINK}
+          href={address(base, { page: 1, programme: filter.programme }, 1)}
+        >
+          Show all open issues
+        </a>
+      </div>
+    );
+  }
   return (
-    <>
-      <NeedsMe
-        base={at}
-        partly={unknown > 0}
-        rights={overview.rights}
-        today={today}
-        work={myWork(details, overview.me)}
+    <p className="text-sm">
+      No open safety issues.
+      {mayReport
+        ? " If you saw something unsafe, report it: also when nothing happened."
+        : ""}
+    </p>
+  );
+}
+
+function heading(filter: ListFilter) {
+  if (filter.status === "closed") return "Closed issues";
+  return filter.level || filter.status ? "Issues found" : "Open issues";
+}
+
+function Issues({
+  base,
+  filter,
+  result,
+}: {
+  base: string;
+  filter: ListFilter;
+  result: IssueList;
+}) {
+  const { list, programme, programmes, rights } = result;
+  const closed = filter.status === "closed";
+  const at = `${base}/${programme.path}`;
+  return (
+    <section aria-labelledby="issues" className="space-y-4">
+      <h2 className="text-lg font-semibold" id="issues">
+        {heading(filter)} ({list.count})
+      </h2>
+      <Filters
+        base={base}
+        filter={filter}
+        programme={programme}
+        programmes={programmes}
       />
-      <UnreadIssues overview={overview} />
-      <section aria-labelledby="issues" className="space-y-4">
-        <h2 className="text-lg font-semibold" id="issues">
-          {filtered ? "Issues found" : "Open issues"} ({found.length})
-        </h2>
-        <Filters
-          base={base}
-          filter={filter}
-          programme={overview.programme}
-          programmes={overview.programmes}
-        />
-        {found.length ? (
-          <>
-            <p className="text-muted-foreground text-sm">
-              Issues with a late action come first, then the highest risk.
-            </p>
-            <ul
-              aria-label="Issues"
-              className="divide-border border-border divide-y border-y"
-            >
-              {found
-                .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-                .map((item) => (
-                  <OpenRow
-                    base={at}
-                    item={item}
-                    key={item.issue.id}
-                    today={today}
-                  />
-                ))}
-            </ul>
-            <Pages base={base} filter={{ ...filter, page }} last={last} />
-          </>
-        ) : (
-          <div className="space-y-2 text-sm">
-            <p>
-              {filtered
-                ? "No open issue matches."
-                : "No open safety issues. If you saw something unsafe, report it: also when nothing happened."}
-            </p>
-            {filtered ? (
-              <a
-                className={QUIET_LINK}
-                href={address(
-                  base,
-                  { page: 1, programme: filter.programme },
-                  1
-                )}
-              >
-                Show all open issues
-              </a>
-            ) : null}
-          </div>
-        )}
-      </section>
-    </>
+      {list.data.length ? (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {closed
+              ? "The newest come first."
+              : "Issues with a late action come first, then the highest risk, then the oldest."}
+          </p>
+          <ul
+            aria-label="Issues"
+            className="divide-border border-border divide-y border-y"
+          >
+            {list.data.map((issue) =>
+              closed ? (
+                <IssueRow base={at} issue={issue} key={issue.id}>
+                  <p className="text-sm md:col-span-3">
+                    {issue.closed_no_risk ? "No risk found" : "Closed"}
+                  </p>
+                </IssueRow>
+              ) : (
+                <OpenRow base={at} issue={issue} key={issue.id} />
+              )
+            )}
+          </ul>
+        </>
+      ) : (
+        <NoIssues base={base} filter={filter} mayReport={rights.write} />
+      )}
+      <Pages
+        base={base}
+        filter={{ ...filter, page: list.page }}
+        last={list.total_pages}
+      />
+    </section>
   );
 }
 
@@ -344,10 +338,7 @@ export default async function SafetyPage({
   const here = `/${org}/safety`;
   const notice = noticeFromFlash(flashOn(await cookies(), here));
   const session = await requireSession(here);
-  const closed = filter.status === "closed";
-  const result = closed
-    ? await loadClosed(session.accessToken, org, filter.programme, filter.page)
-    : await loadSafety(session, org, filter.programme);
+  const result = await loadIssues(session.accessToken, org, filter);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -379,48 +370,18 @@ export default async function SafetyPage({
       <FlashNotice notice={notice} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{result.programme.name}</h1>
-        <Button
-          className="h-11"
-          nativeButton={false}
-          render={<a href={`${base}/new`}>Report an issue</a>}
-        />
-      </header>
-      {"closed" in result ? (
-        <section aria-labelledby="issues" className="space-y-4">
-          <h2 className="text-lg font-semibold" id="issues">
-            Closed issues ({result.closed.count})
-          </h2>
-          <Filters
-            base={base}
-            filter={filter}
-            programme={result.programme}
-            programmes={result.programmes}
+        {result.rights.write ? (
+          <Button
+            className="h-11"
+            nativeButton={false}
+            render={<a href={`${base}/new`}>Report an issue</a>}
           />
-          {result.closed.data.length ? (
-            <ul
-              aria-label="Issues"
-              className="divide-border border-border divide-y border-y"
-            >
-              {result.closed.data.map((issue) => (
-                <IssueRow
-                  base={`${base}/${result.programme.path}`}
-                  issue={issue}
-                  key={issue.id}
-                >
-                  <p className="text-sm md:col-span-3">
-                    {issue.closed_no_risk ? "No risk found" : "Closed"}
-                  </p>
-                </IssueRow>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm">No closed issues here.</p>
-          )}
-          <Pages base={base} filter={filter} last={result.closed.total_pages} />
-        </section>
-      ) : (
-        <OpenIssues base={base} filter={filter} overview={result} />
+        ) : null}
+      </header>
+      {filter.status === "closed" ? null : (
+        <NeedsMe base={`${base}/${result.programme.path}`} work={result.work} />
       )}
+      <Issues base={base} filter={filter} result={result} />
     </Shell>
   );
 }

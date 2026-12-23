@@ -1,5 +1,6 @@
 "use client";
 
+import type { CaseRiskGridPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { FormEvent, ReactNode } from "react";
 import {
@@ -11,13 +12,26 @@ import {
   useState,
 } from "react";
 
+type Now = { label: string; text: string }[];
+
+/** What the answer to a refused save brings to help the person decide. */
+interface Answer {
+  again?: { grid?: CaseRiskGridPublic; now?: Now; seen?: string };
+  message?: string;
+  to?: string;
+}
+
 type State =
   | { kind: "busy" }
   | { kind: "idle" }
-  | { kind: "kept"; next?: "look" | "sign-in"; text: string }
+  | { kind: "kept"; next?: "look" | "sign-in"; now?: Now; text: string }
   | { kind: "saved" };
 
 const FormState = createContext<State["kind"]>("idle");
+
+/** The risk grid as it is now, when a save was refused because it changed. */
+const NewGrid = createContext<CaseRiskGridPublic | undefined>(undefined);
+export const useNewGrid = () => useContext(NewGrid);
 
 /** Forms on this page with text that is not saved yet. */
 const unsaved = new Set<HTMLFormElement>();
@@ -49,6 +63,9 @@ export function SafetyForm({
   const progress = useRef<HTMLParagraphElement>(null);
   const problemId = useId();
   const [state, setState] = useState<State>({ kind: "idle" });
+  const [grid, setGrid] = useState<CaseRiskGridPublic>();
+  // After a refusal that showed what the issue says now, that is what was seen.
+  const [shown, setShown] = useState(seen);
 
   useEffect(() => {
     const own = form.current;
@@ -73,6 +90,17 @@ export function SafetyForm({
     else if (state.kind !== "idle") progress.current?.focus();
   }, [state]);
 
+  function refused({ again, message }: Answer, status: number) {
+    if (again?.grid) setGrid(again.grid);
+    if (again?.seen) setShown(again.seen);
+    setState({
+      kind: "kept",
+      next: seen && status === 409 ? "look" : undefined,
+      now: again?.now,
+      text: message ?? UNSURE,
+    });
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state.kind === "busy" || state.kind === "saved") return;
@@ -80,7 +108,7 @@ export function SafetyForm({
     const { submitter } = event.nativeEvent as SubmitEvent;
     const body = Object.fromEntries(new FormData(own, submitter));
     setState({ kind: "busy" });
-    const keep = (text: string, next?: "look" | "sign-in") =>
+    const keep = (text: string, next?: "sign-in") =>
       setState({ kind: "kept", next, text });
     try {
       const response = await fetch(action, {
@@ -95,15 +123,9 @@ export function SafetyForm({
         );
         return;
       }
-      const answer = (await response.json()) as {
-        message?: string;
-        to?: string;
-      };
+      const answer = (await response.json()) as Answer;
       if (!(response.status === 201 && answer.to)) {
-        keep(
-          answer.message ?? UNSURE,
-          seen && response.status === 409 ? "look" : undefined
-        );
+        refused(answer, response.status);
         return;
       }
       unsaved.delete(own);
@@ -128,12 +150,14 @@ export function SafetyForm({
       onSubmit={submit}
       ref={form}
     >
-      {seen ? <input name="seen" type="hidden" value={seen} /> : null}
+      {shown ? <input name="seen" type="hidden" value={shown} /> : null}
       <div
         className={className}
         inert={state.kind === "busy" || state.kind === "saved"}
       >
-        <FormState value={state.kind}>{children}</FormState>
+        <FormState value={state.kind}>
+          <NewGrid value={grid}>{children}</NewGrid>
+        </FormState>
       </div>
       {state.kind === "kept" ? (
         <div
@@ -143,7 +167,17 @@ export function SafetyForm({
           role="alert"
           tabIndex={-1}
         >
-          <p>{state.text}</p>
+          <p className="max-w-prose">{state.text}</p>
+          {state.now?.length ? (
+            <dl className="mt-2 max-w-prose space-y-2">
+              {state.now.map(({ label, text }) => (
+                <div key={label}>
+                  <dt className="font-semibold">{label}</dt>
+                  <dd className="wrap-anywhere whitespace-pre-wrap">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           {state.next === "sign-in" ? (
             <p className="mt-1">
               <a

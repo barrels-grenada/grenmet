@@ -4,6 +4,7 @@ import type { CaseRiskGridPublic } from "@barrelsgd/api-client";
 import type { KeyboardEvent } from "react";
 import { useId, useRef, useState } from "react";
 import { BAND_LOOK, RiskTable } from "@/components/safety/risk-table";
+import { useNewGrid } from "@/components/safety/safety-form";
 import { BANDS, likelihoodMeaning, severityMeaning } from "@/lib/safety/words";
 
 const MOVES: Record<string, readonly [number, number]> = {
@@ -18,7 +19,8 @@ const MOVES: Record<string, readonly [number, number]> = {
  * for the Tab key, and the arrows move the way they point. With scripts off the
  * arrows still walk through the squares in reading order.
  */
-export function RiskPicker({ grid }: { grid: CaseRiskGridPublic }) {
+export function RiskPicker({ grid: first }: { grid: CaseRiskGridPublic }) {
+  const grid = useNewGrid() ?? first;
   const [picked, setPicked] = useState<string>();
   const radios = useRef(new Map<string, HTMLInputElement>());
   const hint = useId();

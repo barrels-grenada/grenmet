@@ -22,8 +22,8 @@ import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { IssuePage } from "@/lib/safety/load";
 import { loadIssue } from "@/lib/safety/load";
 import { seenPrint } from "@/lib/safety/seen";
-import { grenadaToday, localInput, when } from "@/lib/safety/words";
-import { isLate } from "@/lib/safety/work";
+import { localInput, when, whoFor } from "@/lib/safety/words";
+import type { Rights } from "@/lib/safety/work";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -58,10 +58,12 @@ function Report({
   api,
   issue,
   org,
+  rights,
 }: {
   api: string;
   issue: IssuePage["issue"];
   org: string;
+  rights: Rights;
 }) {
   return (
     <Section id="report" title="What was reported">
@@ -88,7 +90,7 @@ function Report({
         </div>
       </dl>
       <Source issue={issue} org={org} />
-      {issue.status === "closed" ? null : (
+      {issue.status === "closed" || !rights.write ? null : (
         <Fold title="Change the report">
           <SafetyForm
             action={`${api}/details`}
@@ -164,13 +166,9 @@ export default async function SafetyIssuePage({
 
   const { factors, grid, issue, people, rights } = result;
   const me = session.userId;
-  const today = grenadaToday();
   const api = `/api/org/${encodeURIComponent(org)}/safety/${encodeURIComponent(programme)}/${encodeURIComponent(id)}`;
-  const known = new Map(people.list.map((p) => [p.id, p.name]));
-  // The API gives ids only for most of these people; an id helps nobody.
-  const who = (user: string) =>
-    user === me ? "you" : (known.get(user) ?? "a colleague");
-  const late = issue.actions.filter((a) => isLate(a, today)).length;
+  const who = whoFor(me);
+  const late = issue.overdue_actions ?? 0;
 
   return (
     <Shell
@@ -205,8 +203,8 @@ export default async function SafetyIssuePage({
         ) : null}
       </header>
       <Steps issue={issue} />
-      <NextStep api={api} issue={issue} />
-      <Report api={api} issue={issue} org={org} />
+      <NextStep api={api} issue={issue} rights={rights} />
+      <Report api={api} issue={issue} org={org} rights={rights} />
       <Risk
         api={api}
         grid={grid}
@@ -229,7 +227,7 @@ export default async function SafetyIssuePage({
         me={me}
         people={people}
         rights={rights}
-        today={today}
+        who={who}
       />
       <Closing api={api} issue={issue} rights={rights} />
     </Shell>

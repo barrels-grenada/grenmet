@@ -1,4 +1,4 @@
-import { caseRiskKindSchema } from "@barrelsgd/api-client";
+import { caseRiskBandSchema, caseRiskKindSchema } from "@barrelsgd/api-client";
 import { z } from "zod";
 
 /** Browsers post a line break as two characters; the API counts one. */
@@ -79,11 +79,18 @@ export const reopenSchema = z.object({
 export const riskSchema = z.object({
   kind: caseRiskKindSchema,
   rationale: optional(10_000, "The explanation"),
-  risk: z.string({ error: "Choose a square on the grid." }).regex(
-    // The square and the level the person saw on it.
-    /^[1-9][A-Z]\.(?:acceptable|tolerable|intolerable)$/u,
-    "Choose a square on the grid."
-  ),
+  risk: z
+    .string({ error: "Choose a square on the grid." })
+    .regex(
+      // The square and the level the person saw on it.
+      /^[1-9][A-Z]\.(?:acceptable|tolerable|intolerable)$/u,
+      "Choose a square on the grid."
+    )
+    .transform((v) => ({
+      band: caseRiskBandSchema.parse(v.slice(3)),
+      likelihood: Number(v.slice(0, 1)),
+      severity: v.slice(1, 2),
+    })),
   seen,
 });
 

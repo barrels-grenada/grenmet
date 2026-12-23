@@ -2,47 +2,35 @@ import "server-only";
 
 import type {
   CaseDetail,
+  CasePage,
   CasePublic,
   CaseRiskGridPublic,
   CaseStatus,
+  CaseWorkPublic,
   ContributingFactorPublic,
   IncidentDetail,
-  MyMembershipPublic,
 } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { loadFailure, membershipFor } from "@/lib/actions";
 import { getIncident, OpsApiError } from "@/lib/api";
 import type { SafetyScope } from "@/lib/safety/api";
 import {
+  getAccess,
   getCase,
   getRiskGrid,
+  getWork,
   listCases,
   listFactors,
-  listPeople,
+  listMembers,
 } from "@/lib/safety/api";
 import type { Programme } from "@/lib/safety/programmes";
 import { builtProgrammes, programmeAt } from "@/lib/safety/programmes";
-import type { OpenIssue, Rights } from "@/lib/safety/work";
+import type { Level, Rights } from "@/lib/safety/work";
+import { rightsFrom } from "@/lib/safety/work";
 
-/** Detail reads at once; more would only queue behind each other. */
-const AT_ONCE = 6;
-/**
- * The list has neither risk nor deadlines, so each open issue is read on its
- * own. This many at most; the page says when there are more.
- */
-export const DETAIL_LIMIT = 100;
-/** In the order they are read: where a late action or a decision can wait comes first. */
-const OPEN_STATUSES: readonly CaseStatus[] = [
-  "actions",
-  "monitoring",
-  "investigating",
-  "assessing",
-  "reported",
-];
-/** The most FastAPI gives at once. */
-const SUMMARIES = 1000;
-export const PAGE_SIZE = 25;
+const PAGE_SIZE = 25;
 const NOT_SWITCHED_ON = "This organisation is not entitled to this app";
+const INCIDENT = "incidents.incident";
 
 export type Refused =
   | { kind: "module-off" }
@@ -62,50 +50,83 @@ function refused(error: unknown): Refused {
   return loadFailure(error);
 }
 
-function rightsOf(membership: MyMembershipPublic): Rights {
-  return ["owner", "admin"].includes(membership.role) ? "all" : "unknown";
+/** A read the page can do without. A session that ended is never only a gap. */
+async function orNull<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof OpsApiError && error.status === 401) throw error;
+    return null;
+  }
 }
 
-async function inBatches<T, R>(
-  items: readonly T[],
-  run: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await run(items[index] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  return results;
+interface Readable {
+  programme: Programme;
+  rights: Rights;
 }
 
 /**
- * The built programmes this person may read in the organisation. Reading the
- * grid is the cheapest question that FastAPI answers with the entitlement and
- * the read key together. A failed answer throws: it is not a "no".
+ * The built programmes this person may read in the organisation, with their
+ * rights. A failed answer throws: it is not a "no". Asked once for each page.
  */
-async function readable(
-  scope: Omit<SafetyScope, "programme">
-): Promise<{ programmes: Programme[]; why?: Refused }> {
-  const answers = await Promise.all(
-    builtProgrammes().map(async (programme) => {
-      try {
-        await getRiskGrid({ ...scope, programme: programme.path });
-        return { programme };
-      } catch (error) {
-        const why = refused(error);
-        if (why.kind === "unavailable" || why.kind === "signed-out")
-          throw error;
-        return { why };
-      }
-    })
-  );
+const readable = cache(
+  async (
+    accessToken: string,
+    organisationId: string
+  ): Promise<{ found: Readable[]; why?: Refused }> => {
+    const answers = await Promise.all(
+      builtProgrammes().map(async (programme) => {
+        try {
+          const access = await getAccess({
+            accessToken,
+            organisationId,
+            programme: programme.path,
+          });
+          const rights = rightsFrom(programme.path, access.permission_keys);
+          return { found: { programme, rights } };
+        } catch (error) {
+          const why = refused(error);
+          if (why.kind === "unavailable" || why.kind === "signed-out")
+            throw error;
+          return { why };
+        }
+      })
+    );
+    return {
+      found: answers.flatMap((a) => (a.found ? [a.found] : [])),
+      why: answers.find((a) => a.why)?.why,
+    };
+  }
+);
+
+interface Opened {
+  kind: "ok";
+  organisationName: string;
+  readable: Readable[];
+  rights: Rights;
+  scope: SafetyScope;
+  /** The programme asked for, or the first the person may read. */
+  used: Programme;
+}
+
+async function open(
+  accessToken: string,
+  slug: string,
+  wanted?: string
+): Promise<Opened | Refused> {
+  const membership = await membershipFor(accessToken, slug);
+  if (!membership) return { kind: "not-found" };
+  const organisationId = membership.organisation.id;
+  const { found, why } = await readable(accessToken, organisationId);
+  const used = found.find((r) => r.programme.path === wanted) ?? found[0];
+  if (!used) return why ?? { kind: "no-access" };
   return {
-    programmes: answers.flatMap((a) => (a.programme ? [a.programme] : [])),
-    why: answers.find((a) => a.why)?.why,
+    kind: "ok",
+    organisationName: membership.organisation.name,
+    readable: found,
+    rights: used.rights,
+    scope: { accessToken, organisationId, programme: used.programme.path },
+    used: used.programme,
   };
 }
 
@@ -113,122 +134,80 @@ async function readable(
 export const hasSafety = cache(
   async (accessToken: string, slug: string): Promise<boolean> => {
     try {
-      const membership = await membershipFor(accessToken, slug);
-      if (!membership) return false;
-      const { programmes } = await readable({
-        accessToken,
-        organisationId: membership.organisation.id,
-      });
-      return programmes.length > 0;
+      return (await open(accessToken, slug)).kind === "ok";
     } catch {
       return false;
     }
   }
 );
 
-export interface SafetyOverview {
-  /** Open issues that exist beyond the ones whose detail was read. */
-  beyond: number;
-  issues: OpenIssue[];
+export interface ListFilter {
+  level?: Level;
+  page: number;
+  programme?: string;
+  status?: CaseStatus;
+}
+
+export interface IssueList {
   kind: "ok";
-  /** The user id of the person reading. */
-  me: string;
+  list: CasePage;
   organisationName: string;
   programme: Programme;
   programmes: Programme[];
   rights: Rights;
-  /** Issues whose detail could not be read: their risk and deadlines are unknown. */
-  unread: number;
+  /** What waits for the person; null when it could not be read. */
+  work: CaseWorkPublic | null;
 }
 
-/** Every issue at one step, also beyond the first page. */
-async function allAt(
-  scope: SafetyScope,
-  status: CaseStatus
-): Promise<CasePublic[]> {
-  const first = await listCases(scope, { size: SUMMARIES, status });
-  const others = await inBatches(
-    Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) => i + 2),
-    (page) => listCases(scope, { page, size: SUMMARIES, status })
-  );
-  return [first, ...others].flatMap((p) => p.data);
-}
-
-/** Every open issue of a programme, with risk, actions and investigation. */
-export async function loadSafety(
-  { accessToken, userId }: { accessToken: string; userId: string },
+/** One page of issues: open ones the most urgent first, closed ones the newest first. */
+export async function loadIssues(
+  accessToken: string,
   slug: string,
-  wanted?: string
-): Promise<Refused | SafetyOverview> {
+  filter: ListFilter
+): Promise<IssueList | Refused> {
   try {
-    const membership = await membershipFor(accessToken, slug);
-    if (!membership) return { kind: "not-found" };
-    const org = { accessToken, organisationId: membership.organisation.id };
-    const { programmes, why } = await readable(org);
-    const programme =
-      programmes.find((p) => p.path === wanted) ?? programmes[0];
-    if (!programme) return why ?? { kind: "no-access" };
-    const scope = { ...org, programme: programme.path };
-    const steps = await Promise.all(
-      OPEN_STATUSES.map((status) => allAt(scope, status))
-    );
-    const open = steps.flat();
-    const issues = await inBatches(
-      open.slice(0, DETAIL_LIMIT),
-      async (issue): Promise<OpenIssue> => {
-        try {
-          const detail = await getCase(scope, issue.id);
-          return { detail, issue: detail };
-        } catch (error) {
-          if (error instanceof OpsApiError && error.status === 401) throw error;
-          return { detail: null, issue };
-        }
-      }
-    );
-    const rest = open
-      .slice(DETAIL_LIMIT)
-      .map((issue): OpenIssue => ({ detail: null, issue }));
+    const opened = await open(accessToken, slug, filter.programme);
+    if (opened.kind !== "ok") return opened;
+    const { scope } = opened;
+    const closed = filter.status === "closed";
+    const read = (page: number) =>
+      listCases(scope, {
+        page,
+        size: PAGE_SIZE,
+        status: filter.status,
+        ...(closed
+          ? {}
+          : { openOnly: true, order: "urgent" as const, risk: filter.level }),
+      });
+    const [asked, work] = await Promise.all([
+      read(filter.page),
+      closed ? null : orNull(getWork(scope)),
+    ]);
+    // Issues close while somebody turns the pages: show the last page, not none.
+    const beyond = asked.data.length === 0 && asked.count > 0;
     return {
-      beyond: rest.length,
-      issues: [...issues, ...rest].filter((i) => i.issue.status !== "closed"),
       kind: "ok",
-      me: userId,
-      organisationName: membership.organisation.name,
-      programme,
-      programmes,
-      rights: rightsOf(membership),
-      unread: issues.filter((i) => !i.detail).length,
+      list: beyond ? await read(asked.total_pages) : asked,
+      organisationName: opened.organisationName,
+      programme: opened.used,
+      programmes: opened.readable.map((r) => r.programme),
+      rights: opened.rights,
+      work,
     };
   } catch (error) {
     return refused(error);
   }
 }
 
-/** One page of closed issues, newest first. */
-export async function loadClosed(
-  accessToken: string,
-  slug: string,
-  wanted: string | undefined,
-  page: number
-) {
+/** What waits for the person, for the Now page. */
+export async function loadWork(accessToken: string, slug: string) {
   try {
-    const membership = await membershipFor(accessToken, slug);
-    if (!membership) return { kind: "not-found" } as const;
-    const org = { accessToken, organisationId: membership.organisation.id };
-    const { programmes, why } = await readable(org);
-    const programme =
-      programmes.find((p) => p.path === wanted) ?? programmes[0];
-    if (!programme) return why ?? ({ kind: "no-access" } as const);
-    const closed = await listCases(
-      { ...org, programme: programme.path },
-      { page, size: PAGE_SIZE, status: "closed" }
-    );
+    const opened = await open(accessToken, slug);
+    if (opened.kind !== "ok") return opened;
     return {
-      closed,
       kind: "ok",
-      organisationName: membership.organisation.name,
-      programme,
-      programmes,
+      programme: opened.used,
+      work: await getWork(opened.scope),
     } as const;
   } catch (error) {
     return refused(error);
@@ -240,23 +219,34 @@ export interface Person {
   name: string;
 }
 
+/** Who can be made responsible for an action. */
+export interface People {
+  /** Who is missing: nobody, all but those named in the issue, or those after the first page. */
+  gap: "more" | "none" | "unread";
+  list: Person[];
+  /** Members left out, because without a name nobody can tell them apart. */
+  nameless: number;
+}
+
 export interface IssuePage {
   factors: ContributingFactorPublic[];
   grid: CaseRiskGridPublic;
   issue: CaseDetail;
   kind: "ok";
   organisationName: string;
-  /** Who can be made responsible; `all` is false when only the known people are listed. */
-  people: { all: boolean; list: Person[] };
+  people: People;
   programme: Programme;
   rights: Rights;
 }
 
-function knownPeople(
-  issue: CaseDetail,
-  me: { name: string; userId: string }
-): Person[] {
-  const found = new Map<string, string>([[me.userId, me.name]]);
+interface Me {
+  accessToken: string;
+  name: string;
+  userId: string;
+}
+
+function namedIn(issue: CaseDetail, me: Me): Person[] {
+  const found = new Map([[me.userId, me.name]]);
   const add = (id: string, name: string | null) => {
     if (name && !found.has(id)) found.set(id, name);
   };
@@ -265,41 +255,61 @@ function knownPeople(
   return [...found].map(([id, name]) => ({ id, name }));
 }
 
+async function peopleFor(
+  scope: SafetyScope,
+  issue: CaseDetail,
+  me: Me
+): Promise<People> {
+  const members = await orNull(listMembers(scope));
+  if (!members) return { gap: "unread", list: namedIn(issue, me), nameless: 0 };
+  const list = members.data.flatMap((m) => {
+    const name = m.name?.trim();
+    if (!name) return [];
+    const note = m.can_open_issues ? "" : " (cannot open safety issues)";
+    return [{ id: m.user_id, name: `${name}${note}` }];
+  });
+  return {
+    gap: members.count > members.data.length ? "more" : "none",
+    list,
+    nameless: members.data.length - list.length,
+  };
+}
+
 /** One issue with everything its forms offer. */
 export async function loadIssue(
-  me: { accessToken: string; name: string; userId: string },
+  me: Me,
   slug: string,
   target: { id: string; programme: string }
 ): Promise<IssuePage | Refused> {
   try {
-    const programme = programmeAt(target.programme);
-    const membership = await membershipFor(me.accessToken, slug);
-    if (!(membership && programme)) return { kind: "not-found" };
-    const scope = {
-      accessToken: me.accessToken,
-      organisationId: membership.organisation.id,
-      programme: programme.path,
-    };
-    const rights = rightsOf(membership);
-    const [issue, grid, everyone] = await Promise.all([
+    if (!programmeAt(target.programme)) return { kind: "not-found" };
+    const opened = await open(me.accessToken, slug, target.programme);
+    if (opened.kind !== "ok") return opened;
+    const { rights, scope, used } = opened;
+    if (used.path !== target.programme) return { kind: "no-access" };
+    const [issue, grid] = await Promise.all([
       getCase(scope, target.id),
       getRiskGrid(scope),
-      rights === "all" ? listPeople(scope).catch(() => null) : null,
     ]);
+    const working = rights.write && issue.status !== "closed";
     const writing =
+      working &&
       issue.status === "investigating" &&
       (issue.investigation?.status ?? "draft") === "draft";
+    const [people, factors] = await Promise.all([
+      working
+        ? peopleFor(scope, issue, me)
+        : { gap: "none" as const, list: [], nameless: 0 },
+      writing ? listFactors(scope) : [],
+    ]);
     return {
-      factors: writing ? await listFactors(scope) : [],
+      factors,
       grid,
       issue,
       kind: "ok",
-      organisationName: membership.organisation.name,
-      people: {
-        all: everyone !== null,
-        list: everyone ?? knownPeople(issue, me),
-      },
-      programme,
+      organisationName: opened.organisationName,
+      people,
+      programme: used,
       rights,
     };
   } catch (error) {
@@ -319,16 +329,16 @@ export async function loadNewIssue(
   incidentId?: string
 ) {
   try {
-    const membership = await membershipFor(accessToken, slug);
-    if (!membership) return { kind: "not-found" } as const;
-    const org = { accessToken, organisationId: membership.organisation.id };
-    const { programmes, why } = await readable(org);
-    if (programmes.length === 0) return why ?? ({ kind: "no-access" } as const);
+    const opened = await open(accessToken, slug);
+    if (opened.kind !== "ok") return opened;
+    const programmes = opened.readable
+      .filter((r) => r.rights.write)
+      .map((r) => r.programme);
     let source: SourceIncident = null;
-    if (incidentId) {
+    if (incidentId && programmes.length > 0) {
       source = await getIncident(
         accessToken,
-        org.organisationId,
+        opened.scope.organisationId,
         incidentId
       ).then(
         (incident) => ({ incident, kind: "ok" as const }),
@@ -337,7 +347,8 @@ export async function loadNewIssue(
     }
     return {
       kind: "ok",
-      organisationName: membership.organisation.name,
+      organisationName: opened.organisationName,
+      /** Those the person may report to; a reader has none. */
       programmes,
       source,
     } as const;
@@ -352,51 +363,44 @@ export interface IncidentIssues {
   issues: (Pick<CasePublic, "id" | "reference" | "status" | "title"> & {
     programme: string;
   })[];
-  /** True when older issues exist that were not looked at. */
-  more: boolean;
+  /** The person may raise a new one. */
+  mayReport: boolean;
 }
 
-/**
- * The safety issues raised from an incident; null when the person has no
- * Safety. The API cannot search by source, so only the newest 100 are checked.
- */
+/** The safety issues raised from an incident; null when the person has no Safety. */
 export async function loadIssuesOfIncident(
   accessToken: string,
   slug: string,
   incidentId: string
 ): Promise<IncidentIssues | null> {
   try {
-    const membership = await membershipFor(accessToken, slug);
-    if (!membership) return null;
-    const org = { accessToken, organisationId: membership.organisation.id };
-    const { programmes } = await readable(org);
-    if (programmes.length === 0) return null;
+    const opened = await open(accessToken, slug);
+    if (opened.kind !== "ok") return null;
+    const { readable: found, scope } = opened;
     const pages = await Promise.all(
-      programmes.map(async ({ path }) => ({
-        page: await listCases({ ...org, programme: path }, { size: 100 }),
+      found.map(async ({ programme: { path } }) => ({
+        page: await listCases(
+          { ...scope, programme: path },
+          { source: { id: incidentId, kind: INCIDENT } }
+        ),
         path,
       }))
     );
     return {
       failed: false,
       issues: pages.flatMap(({ page, path }) =>
-        page.data
-          .filter(
-            (c) =>
-              c.source?.kind === "incidents.incident" &&
-              c.source.id === incidentId
-          )
-          .map(({ id, reference, status, title }) => ({
-            id,
-            programme: path,
-            reference,
-            status,
-            title,
-          }))
+        page.data.map(({ id, reference, status, title }) => ({
+          id,
+          programme: path,
+          reference,
+          status,
+          title,
+        }))
       ),
-      more: pages.some(({ page }) => page.count > page.data.length),
+      mayReport: found.some((r) => r.rights.write),
     };
   } catch {
-    return { failed: true, issues: [], more: false };
+    // The form asks for the rights again, so an unknown right may still try.
+    return { failed: true, issues: [], mayReport: true };
   }
 }

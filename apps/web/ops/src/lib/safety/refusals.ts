@@ -8,19 +8,31 @@ const CONFLICT =
   "The issue cannot take this change now. Reload the page to see where it stands.";
 const INVALID = "The server did not accept this. Check the fields.";
 export const CHANGED =
-  "Somebody else changed this while you had it open, so nothing was saved. Open the issue again to see their change, then add yours.";
+  "Somebody else changed this while you had it open, so nothing was saved. Open the issue again and read it before you decide.";
+export const CHANGED_TEXT =
+  "Somebody else changed this while you had it open, so nothing was saved. What you entered is still here. Below is what the issue says now where it differs. Add what should stay, then save again: your version then replaces it.";
+export const CHANGED_RISK =
+  "Somebody else changed the risk or the step while you had this open, so nothing was saved. What you entered is still here. Below is the risk as it stands now. Record yours again if it is still right.";
+export const CLOSED = "This issue is closed. Open it again to change it.";
+export const NOT_DRAFT =
+  "The investigation was sent for approval or decided while you had it open, so it cannot be changed now and nothing was saved.";
+/** FastAPI's words when the record moved between our read and the write. */
+export const API_CHANGED =
+  "This record has changed. Read it again before saving.";
+export const API_GRID_CHANGED =
+  "The risk grid has changed: this square has another level now";
 export const ACTION_LOCKED =
   "This action is marked as done, so it cannot be changed. Open it again to change it.";
 export const GRID_CHANGED =
-  "The risk grid was changed while you had it open, so this square has another level now and nothing was saved. Open the issue again, look at the new grid and choose once more.";
+  "The risk grid was changed while you had it open, so this square has another level now and nothing was saved. Look at the grid as it is now and choose once more.";
 export const UNSURE =
   "We could not confirm whether this was saved. Open the issue again and check before you retry.";
 export const GONE = "This issue was not found. It may have been removed.";
 
 /** FastAPI's reasons in the words of these screens. An unknown one gets the general sentence. */
 const REASONS: Record<string, string> = {
-  "This case is closed; reopen it to change it":
-    "This issue is closed. Open it again to change it.",
+  [API_CHANGED]: CHANGED,
+  "This case is closed; reopen it to change it": CLOSED,
   "The case was reopened: assess the residual risk again before closing":
     "The issue was opened again, so assess the risk after the measures once more before you close it.",
   "Assess the residual risk first, or close the case as no risk found":
@@ -40,8 +52,11 @@ const REASONS: Record<string, string> = {
     "You assessed this risk, so somebody else must accept it.",
   "The owner must be an active member":
     "That person is not an active member of the organisation. Choose somebody else.",
-  "A verified action must be sent back to open first":
-    "This action is checked and locked. Open it again to change it.",
+  "This action is marked done or verified: open it again first": ACTION_LOCKED,
+  "It is not recorded who marked this action done: open it again first":
+    "Nobody recorded who marked this action as done, so it cannot be checked. Open it again first.",
+  "An action is verified by someone who never marked it done or owned it when it was":
+    "You did this action or were responsible for it, so somebody else must check it.",
   "An action is verified by someone other than its owner":
     "You are responsible for this action, so somebody else must check it.",
   "The investigation is awaiting approval and cannot change":

@@ -4,19 +4,9 @@ import type { ReactNode } from "react";
 import { Fold, Section, TextField } from "@/components/safety/parts";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { seenPrint } from "@/lib/safety/seen";
-import { latestRisk, STEPS, stepName } from "@/lib/safety/words";
+import { latestRisk, STEPS, stepName, when } from "@/lib/safety/words";
 import type { Rights } from "@/lib/safety/work";
 import { closeChecks, mayCloseAsNoRisk } from "@/lib/safety/work";
-
-/** Said where the API cannot tell the page whether the person holds the right. */
-export function RoleHint({ rights, what }: { rights: Rights; what: string }) {
-  return rights === "all" ? null : (
-    <p className="text-muted-foreground text-sm">
-      Only people with the right to {what} can do this. If your role does not
-      include it, the request is refused and nothing changes.
-    </p>
-  );
-}
 
 /** Where the issue stands: six steps in order, each with its state in words. */
 export function Steps({ issue }: { issue: CaseDetail }) {
@@ -92,8 +82,28 @@ function MoveOn({
 
 const JUMP = "font-medium underline underline-offset-4";
 
+/** For somebody who reads, and perhaps decides, but does not work on issues. */
+function ReadOnly({ rights }: { rights: Rights }) {
+  return (
+    <p className="border-border max-w-prose border-l-4 pl-3 text-sm">
+      {rights.accept || rights.approve
+        ? "You can read this issue and take the decisions below that wait for you. Your role does not let you change anything else."
+        : "You can read this issue. Your role does not let you change it."}
+    </p>
+  );
+}
+
 /** The one thing to do now, with the button that does it. */
-export function NextStep({ api, issue }: { api: string; issue: CaseDetail }) {
+export function NextStep({
+  api,
+  issue,
+  rights,
+}: {
+  api: string;
+  issue: CaseDetail;
+  rights: Rights;
+}) {
+  if (!rights.write) return <ReadOnly rights={rights} />;
   let text: ReactNode;
   let moves: ReactNode = null;
   const decided = ["approved", "not_needed"].includes(
@@ -228,28 +238,42 @@ export function Closing({
   const seen = seenPrint(issue, "stage");
   if (issue.status === "closed") {
     return (
-      <Section id="close" title="Open the issue again">
+      <Section
+        id="close"
+        title={rights.close ? "Open the issue again" : "Closed"}
+      >
+        <p className="text-sm wrap-anywhere">
+          {issue.closed_no_risk ? "Closed as no risk found" : "Closed"}
+          {issue.closed_at ? `, ${when(issue.closed_at)}` : ""}
+        </p>
         {issue.close_reason ? (
           <p className="max-w-prose text-sm wrap-anywhere">
             <strong>Reason for closing:</strong> {issue.close_reason}
           </p>
         ) : null}
-        <p className="max-w-prose text-sm">
-          The issue goes back to the risk assessment. Its investigation must be
-          decided again.
-        </p>
-        <RoleHint rights={rights} what="close and reopen issues" />
-        <SafetyForm action={`${api}/reopen`} seen={seen}>
-          <TextField
-            id="reopen-reason"
-            label="Why is it opened again?"
-            max={1000}
-            name="reason"
-            required
-            rows={3}
-          />
-          <SafetySubmit>Open the issue again</SafetySubmit>
-        </SafetyForm>
+        {rights.close ? (
+          <>
+            <p className="max-w-prose text-sm">
+              The issue goes back to the risk assessment. Its investigation and
+              the risk after the measures must be decided again.
+            </p>
+            <SafetyForm action={`${api}/reopen`} seen={seen}>
+              <TextField
+                id="reopen-reason"
+                label="Why is it opened again?"
+                max={1000}
+                name="reason"
+                required
+                rows={3}
+              />
+              <SafetySubmit>Open the issue again</SafetySubmit>
+            </SafetyForm>
+          </>
+        ) : (
+          <p className="max-w-prose text-sm">
+            Somebody with the right to close issues can open it again.
+          </p>
+        )}
       </Section>
     );
   }
@@ -274,8 +298,12 @@ export function Closing({
           </li>
         ))}
       </ul>
-      <RoleHint rights={rights} what="close issues" />
-      {ready ? (
+      {rights.close ? null : (
+        <p className="max-w-prose text-sm">
+          Somebody with the right to close issues can close it.
+        </p>
+      )}
+      {ready && rights.close ? (
         <SafetyForm action={`${api}/close`} seen={seen}>
           <TextField
             id="close-reason"
@@ -287,7 +315,7 @@ export function Closing({
           <SafetySubmit>Close the issue</SafetySubmit>
         </SafetyForm>
       ) : null}
-      {!ready && mayCloseAsNoRisk(issue) ? (
+      {!ready && rights.close && mayCloseAsNoRisk(issue) ? (
         <Fold title="No risk found? Close it with a reason">
           <SafetyForm action={`${api}/close`} seen={seen}>
             <input name="no_risk" type="hidden" value="yes" />

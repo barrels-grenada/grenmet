@@ -6,8 +6,8 @@ import type {
 import type { ReactNode } from "react";
 import { Fold, Prose, Section, TextField } from "@/components/safety/parts";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
-import { RoleHint } from "@/components/safety/stage";
 import { seenPrint } from "@/lib/safety/seen";
+import type { Who } from "@/lib/safety/words";
 import { FACTOR_CATEGORIES, when } from "@/lib/safety/words";
 import type { Rights } from "@/lib/safety/work";
 import { missingBeforeApproval } from "@/lib/safety/work";
@@ -18,7 +18,7 @@ interface Props {
   issue: CaseDetail;
   me: string;
   rights: Rights;
-  who: (id: string) => string;
+  who: Who;
 }
 
 const FOR_APPROVAL = "needed for approval";
@@ -283,21 +283,23 @@ function chosenAny(issue: CaseDetail) {
 
 function Decide({ api, issue, me, rights }: Omit<Props, "factors" | "who">) {
   const seen = seenPrint(issue, "review");
-  if (issue.investigation?.submitted_by === me) {
+  const { investigation } = issue;
+  if (!investigation?.can_decide) {
+    let why = "Somebody with the right to approve investigations must decide.";
+    if (investigation?.submitted_by === me)
+      why = "You sent this investigation, so somebody else must decide on it.";
+    else if (rights.approve && issue.status === "investigating")
+      why =
+        "You wrote or changed part of this investigation, so somebody else must decide on it.";
     return (
       <p className="max-w-prose text-sm">
-        <strong>Waiting for approval.</strong> You sent this investigation, so
-        somebody else must decide on it.
+        <strong>Waiting for approval.</strong> {why}
       </p>
     );
   }
   return (
     <div className="border-warning space-y-4 rounded-md border p-3 sm:p-4">
       <h3 className="font-semibold">Approve this investigation?</h3>
-      <p className="max-w-prose text-sm">
-        Somebody who wrote or changed any part of it cannot decide on it.
-      </p>
-      <RoleHint rights={rights} what="approve investigations" />
       <SafetyForm action={`${api}/approve`} seen={seen}>
         <SafetySubmit>Approve the investigation</SafetySubmit>
       </SafetyForm>
@@ -331,8 +333,13 @@ function isEmpty(investigation?: InvestigationPublic | null) {
 }
 
 /** " by Name, date", as far as FastAPI knows them. */
-function by(who: Props["who"], id?: string | null, at?: string | null) {
-  return `${id ? ` by ${who(id)}` : ""}${at ? `, ${when(at)}` : ""}`;
+function by(
+  who: Who,
+  id?: string | null,
+  name?: string | null,
+  at?: string | null
+) {
+  return `${id ? ` by ${who(id, name)}` : ""}${at ? `, ${when(at)}` : ""}`;
 }
 
 function SentBack({
@@ -343,11 +350,24 @@ function SentBack({
     <div className="border-warning bg-warning/10 max-w-prose space-y-1 rounded-md border p-3 text-sm">
       <p>
         <strong>Sent back</strong>
-        {by(who, investigation.returned_by, investigation.returned_at)}
+        {by(
+          who,
+          investigation.returned_by,
+          investigation.returned_by_name,
+          investigation.returned_at
+        )}
       </p>
       <Prose>{investigation.return_reason}</Prose>
     </div>
   ) : null;
+}
+
+function notSentWords(status: CaseDetail["status"]) {
+  if (status === "investigating")
+    return "It is being written and was not sent for approval yet.";
+  return status === "reported" || status === "assessing"
+    ? "Not started. It can be written once the issue is at the investigation step."
+    : "No investigation was finished.";
 }
 
 /** While nobody sent it: the form at its step, elsewhere what is there. */
@@ -357,7 +377,7 @@ function NotSent(props: Props) {
   const sentBack = investigation ? (
     <SentBack investigation={investigation} who={who} />
   ) : null;
-  if (issue.status === "investigating") {
+  if (issue.status === "investigating" && props.rights.write) {
     return (
       <>
         {sentBack}
@@ -365,13 +385,10 @@ function NotSent(props: Props) {
       </>
     );
   }
-  const early = issue.status === "reported" || issue.status === "assessing";
   return (
     <>
       <p className="text-muted-foreground max-w-prose text-sm">
-        {early
-          ? "Not started. It can be written once the issue is at the investigation step."
-          : "No investigation was finished."}
+        {notSentWords(issue.status)}
       </p>
       {sentBack}
       {investigation && !isEmpty(investigation) ? (
@@ -389,7 +406,12 @@ function Waived({
     <div className="space-y-1">
       <p className="text-sm">
         <strong>No investigation is needed.</strong> Decided
-        {by(who, investigation.decided_by, investigation.decided_at)}
+        {by(
+          who,
+          investigation.decided_by,
+          investigation.decided_by_name,
+          investigation.decided_at
+        )}
       </p>
       {investigation.no_investigation_reason ? (
         <Prose>{investigation.no_investigation_reason}</Prose>
@@ -406,8 +428,18 @@ function Sent(props: Props & { investigation: InvestigationPublic }) {
       <p className="text-sm">
         <strong>{approved ? "Approved" : "Sent for approval"}</strong>
         {approved
-          ? by(who, investigation.decided_by, investigation.decided_at)
-          : by(who, investigation.submitted_by, investigation.submitted_at)}
+          ? by(
+              who,
+              investigation.decided_by,
+              investigation.decided_by_name,
+              investigation.decided_at
+            )
+          : by(
+              who,
+              investigation.submitted_by,
+              investigation.submitted_by_name,
+              investigation.submitted_at
+            )}
       </p>
       <Report investigation={investigation} />
       {approved || issue.status === "closed" ? null : <Decide {...props} />}
@@ -415,15 +447,10 @@ function Sent(props: Props & { investigation: InvestigationPublic }) {
   );
 }
 
-function Waive({
-  api,
-  issue,
-  rights,
-}: Pick<Props, "api" | "issue" | "rights">) {
+function Waive({ api, issue }: Pick<Props, "api" | "issue">) {
   return (
     <Fold title="No investigation needed? Record why">
       <div className="space-y-3">
-        <RoleHint rights={rights} what="approve investigations" />
         <SafetyForm action={`${api}/waive`} seen={seenPrint(issue, "review")}>
           <TextField
             id="waive-reason"
@@ -455,13 +482,14 @@ function Standing(props: Props) {
 export function Investigation(props: Props) {
   const { api, issue, rights } = props;
   const mayWaive =
+    rights.approve &&
     ["assessing", "investigating"].includes(issue.status) &&
     (issue.investigation?.status ?? "draft") === "draft" &&
     isEmpty(issue.investigation);
   return (
     <Section id="investigation" title="Investigation">
       <Standing {...props} />
-      {mayWaive ? <Waive api={api} issue={issue} rights={rights} /> : null}
+      {mayWaive ? <Waive api={api} issue={issue} /> : null}
     </Section>
   );
 }

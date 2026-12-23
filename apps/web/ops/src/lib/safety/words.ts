@@ -89,18 +89,41 @@ export function currentRisk(issue: Pick<CaseDetail, "risk_assessments">) {
   return issue.risk_assessments.at(-1);
 }
 
-/** The risk after the measures, unless the issue was rated anew before measures since. */
-export function riskLeft(issue: Pick<CaseDetail, "risk_assessments">) {
+type Rated = Pick<CaseDetail, "reopened_at" | "risk_assessments">;
+
+const HEIGHT: Record<CaseRiskBand, number> = {
+  acceptable: 0,
+  tolerable: 1,
+  intolerable: 2,
+};
+
+/** Why the last rating after the measures does not count any more. */
+export function outdated(issue: Rated): "reopened" | "worse" | undefined {
+  const after = latestRisk(issue, "residual");
   const newest = currentRisk(issue);
-  return newest?.kind === "residual" ? newest : undefined;
+  if (!(after && newest)) return;
+  if (
+    issue.reopened_at &&
+    Date.parse(after.created_at) < Date.parse(issue.reopened_at)
+  ) {
+    return "reopened";
+  }
+  return HEIGHT[newest.band] > HEIGHT[after.band] ? "worse" : undefined;
+}
+
+/** The risk after the measures, while it still counts. */
+export function riskLeft(issue: Rated) {
+  return outdated(issue) ? undefined : latestRisk(issue, "residual");
+}
+
+/** A person in a sentence: "you", their name, or "a colleague". */
+export type Who = (id: string, name: string | null | undefined) => string;
+
+export function whoFor(me: string): Who {
+  return (id, name) => (id === me ? "you" : (name ?? "a colleague"));
 }
 
 const ZONE = "America/Grenada";
-
-/** Today's date in Grenada as `YYYY-MM-DD`. */
-export function grenadaToday(now = new Date()): string {
-  return now.toLocaleDateString("en-CA", { timeZone: ZONE });
-}
 
 export function when(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", {
@@ -130,19 +153,7 @@ export function localInput(iso: string | null): string {
     .replace(" ", "T");
 }
 
-const DAY_MS = 86_400_000;
-
-/** Whole days from `today` to `due`; negative once it is late. */
-export function daysLeft(due: string, today: string): number {
-  return Math.round((Date.parse(due) - Date.parse(today)) / DAY_MS);
-}
-
-export function dueWords(due: string, today: string): string {
-  const left = daysLeft(due, today);
-  if (left < -1) return `${-left} days late`;
-  if (left === -1) return "1 day late";
-  if (left === 0) return "Due today";
-  if (left === 1) return "Due tomorrow";
-  if (left <= 14) return `Due in ${left} days`;
-  return `Due ${day(due)}`;
+/** "1 action late", or "2 actions late". */
+export function lateWords(late: number): string {
+  return late === 1 ? "1 action late" : `${late} actions late`;
 }

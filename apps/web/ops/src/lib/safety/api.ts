@@ -2,24 +2,31 @@ import "server-only";
 
 import type {
   CaseActionCreate,
-  CaseActionStatus,
+  CaseActionStatusChange,
   CaseActionUpdate,
   CaseCreate,
+  CaseOrder,
+  CaseRiskAcceptance,
   CaseRiskAssessmentCreate,
+  CaseRiskFilter,
   CaseStatus,
   CaseStatusChange,
   CaseUpdate,
+  CaseVersion,
+  InvestigationReturn,
   InvestigationUpdate,
 } from "@barrelsgd/api-client";
 import {
+  caseAccessSchema,
   caseActionPublicSchema,
   caseDetailSchema,
+  caseMemberListPublicSchema,
   casePageSchema,
   caseRiskAssessmentPublicSchema,
   caseRiskGridPublicSchema,
+  caseWorkPublicSchema,
   contributingFactorPublicSchema,
   investigationPublicSchema,
-  memberListPublicSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { orgRequest, safeId } from "@/lib/api";
@@ -53,19 +60,57 @@ function call<T>(
 
 const at = (caseId: string) => `/cases/${safeId(caseId)}`;
 
+/** The keys the person holds; refused when they may not read the programme. */
+export function getAccess(scope: SafetyScope) {
+  return call(scope, "GET", "/me", caseAccessSchema);
+}
+
+/** What waits for the person, counted over all open issues. */
+export function getWork(scope: SafetyScope) {
+  return call(scope, "GET", "/work", caseWorkPublicSchema);
+}
+
+/** The most FastAPI gives at once. */
+const MEMBERS = 1000;
+
+/** The people an action can be given to. */
+export function listMembers(scope: SafetyScope) {
+  return call(
+    scope,
+    "GET",
+    `/members?size=${MEMBERS}`,
+    caseMemberListPublicSchema
+  );
+}
+
 export function getRiskGrid(scope: SafetyScope) {
   return call(scope, "GET", "/risk-grid", caseRiskGridPublicSchema);
 }
 
 export function listCases(
   scope: SafetyScope,
-  filter: { page?: number; size?: number; status?: CaseStatus }
+  filter: {
+    openOnly?: boolean;
+    order?: CaseOrder;
+    page?: number;
+    risk?: CaseRiskFilter;
+    size?: number;
+    source?: { id: string; kind: string };
+    status?: CaseStatus;
+  }
 ) {
   const query = new URLSearchParams({
     page: String(filter.page ?? 1),
     size: String(filter.size ?? 100),
   });
   if (filter.status) query.set("status", filter.status);
+  if (filter.openOnly) query.set("open_only", "true");
+  if (filter.order) query.set("order", filter.order);
+  if (filter.risk) query.set("risk", filter.risk);
+  if (filter.source) {
+    query.set("source_kind", filter.source.kind);
+    query.set("source_id", filter.source.id);
+  }
   return call(scope, "GET", `/cases?${query}`, casePageSchema);
 }
 
@@ -111,14 +156,14 @@ export function acceptRisk(
   scope: SafetyScope,
   caseId: string,
   assessmentId: string,
-  note: string
+  body: CaseRiskAcceptance
 ) {
   return call(
     scope,
     "POST",
     `${at(caseId)}/risk-assessments/${safeId(assessmentId)}/acceptance`,
     caseRiskAssessmentPublicSchema,
-    { note }
+    body
   );
 }
 
@@ -155,14 +200,14 @@ export function changeActionStatus(
   scope: SafetyScope,
   caseId: string,
   actionId: string,
-  status: CaseActionStatus
+  body: CaseActionStatusChange
 ) {
   return call(
     scope,
     "POST",
     `${at(caseId)}/actions/${safeId(actionId)}/status`,
     caseActionPublicSchema,
-    { status }
+    body
   );
 }
 
@@ -189,33 +234,18 @@ export function writeInvestigation(
   );
 }
 
-/** Submit and approve take no body; return and waiver take a reason. */
+/** Return and waiver need a reason; submit and approve only the version. */
 export function decideInvestigation(
   scope: SafetyScope,
   caseId: string,
   step: "approve" | "return" | "submit" | "waiver",
-  reason?: string
+  body: CaseVersion | InvestigationReturn
 ) {
   return call(
     scope,
     "POST",
     `${at(caseId)}/investigation/${step}`,
     investigationPublicSchema,
-    reason === undefined ? undefined : { reason }
+    body
   );
-}
-
-/** The active members with their user ids. FastAPI gives it to owners and admins only. */
-export async function listPeople(scope: SafetyScope) {
-  const page = await orgRequest(
-    "GET",
-    `/organisations/${safeId(scope.organisationId)}/members?size=1000`,
-    memberListPublicSchema,
-    scope.accessToken,
-    scope.organisationId
-  );
-  return page.data.map((m) => ({
-    id: m.user_id,
-    name: m.full_name.trim() || "Member without a name",
-  }));
 }

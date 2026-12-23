@@ -28,7 +28,6 @@ import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
 import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
 import { POST as reopen } from "@/app/api/org/[org]/incidents/[id]/reopen/route";
 import { signInAfterPost } from "@/lib/request-guards";
-import { aGrid } from "@/test/safety-fixtures";
 import IncidentPage from "./page";
 
 const at = "2026-12-22T12:00:00Z";
@@ -137,15 +136,20 @@ async function post(name: string, route: typeof check, code: string) {
 describe("the incident page", () => {
   it("offers a safety issue only to a person with the right", async () => {
     const name = "Raise a safety issue from this incident";
+    let keys = ["safety.cases.read"];
     await show();
     expect(screen.queryByRole("link", { name })).toBeNull();
     safety.mockImplementation((url) =>
       Response.json(
-        url.endsWith("/risk-grid")
-          ? aGrid()
+        url.endsWith("/me")
+          ? { permission_keys: keys }
           : { count: 0, data: [], page: 1, size: 100, total_pages: 1 }
       )
     );
+    await show();
+    expect(screen.queryByRole("link", { name })).toBeNull();
+    cleanup();
+    keys = ["safety.cases.read", "safety.cases.write"];
     await show();
     expect(screen.getByRole("link", { name })).toHaveAttribute(
       "href",

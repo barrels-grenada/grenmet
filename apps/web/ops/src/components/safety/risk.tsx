@@ -12,10 +12,23 @@ import {
   RiskTable,
 } from "@/components/safety/risk-table";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
-import { RoleHint } from "@/components/safety/stage";
 import { seenPrint } from "@/lib/safety/seen";
-import { BANDS, latestRisk, riskLeft, when } from "@/lib/safety/words";
+import type { Who } from "@/lib/safety/words";
+import {
+  BANDS,
+  latestRisk,
+  outdated,
+  riskLeft,
+  when,
+} from "@/lib/safety/words";
 import type { Rights } from "@/lib/safety/work";
+
+const OUTDATED = {
+  reopened:
+    "The issue was opened again after the last assessment. Assess the risk after the measures once more before it can close.",
+  worse:
+    "The risk was rated higher since. The assessment after the measures is older, so assess it once more.",
+} as const;
 
 const KINDS = {
   initial: "Before the measures",
@@ -29,7 +42,7 @@ function Assessment({
 }: {
   kind: keyof typeof KINDS;
   risk?: CaseRiskAssessmentPublic;
-  who: (id: string) => string;
+  who: Who;
 }) {
   return (
     <div className="min-w-0 space-y-2">
@@ -48,12 +61,14 @@ function Assessment({
           </p>
           {risk.rationale ? <Prose>{risk.rationale}</Prose> : null}
           <p className="text-muted-foreground text-sm">
-            Assessed by {who(risk.assessed_by)}, {when(risk.created_at)}
+            Assessed by {who(risk.assessed_by, risk.assessed_by_name)},{" "}
+            {when(risk.created_at)}
           </p>
           {risk.accepted_at && risk.accepted_by ? (
             <div className="border-border border-l-4 pl-3 text-sm">
               <p>
-                <strong>Accepted</strong> by {who(risk.accepted_by)},{" "}
+                <strong>Accepted</strong> by{" "}
+                {who(risk.accepted_by, risk.accepted_by_name)},{" "}
                 {when(risk.accepted_at)}
               </p>
               {risk.acceptance_note ? (
@@ -130,6 +145,14 @@ function Accept({
       </p>
     );
   }
+  if (!rights.accept) {
+    return (
+      <p className="max-w-prose text-sm">
+        <strong>Waiting for acceptance.</strong> Somebody with the right to
+        accept risks must decide on the risk that is left.
+      </p>
+    );
+  }
   return (
     <div className="border-warning space-y-3 rounded-md border p-3 sm:p-4">
       <h3 className="font-semibold">Accept the risk that is left?</h3>
@@ -137,7 +160,6 @@ function Accept({
         The risk after the measures is {risk.index}, tolerable. Accepting it
         means the organisation goes on with this risk, on your decision.
       </p>
-      <RoleHint rights={rights} what="accept risks" />
       <SafetyForm action={`${api}/accept`} seen={seenPrint(issue, "risk")}>
         <input name="assessment" type="hidden" value={risk.id} />
         <TextField
@@ -167,11 +189,12 @@ export function Risk({
   issue: CaseDetail;
   me: string;
   rights: Rights;
-  who: (id: string) => string;
+  who: Who;
 }) {
   const before = latestRisk(issue, "initial");
   const after = latestRisk(issue, "residual");
   const left = riskLeft(issue);
+  const old = outdated(issue);
   // The badges keep the level of their day; the grid may have changed since.
   const sameGrid = [before, after].every(
     (a) => !a || grid.cells[a.index] === a.band
@@ -207,10 +230,9 @@ export function Risk({
           are the ones of that day.
         </p>
       )}
-      {!locked && after && !left ? (
+      {!locked && old ? (
         <p className="border-warning max-w-prose border-l-4 pl-3 text-sm">
-          The risk before the measures was rated again since. The assessment
-          after the measures is older, so assess it once more.
+          {OUTDATED[old]}
         </p>
       ) : null}
       {!locked && left?.band === "tolerable" && !left.accepted_at ? (
@@ -222,7 +244,7 @@ export function Risk({
           measures and assess it again.
         </p>
       ) : null}
-      {locked ? null : (
+      {locked || !rights.write ? null : (
         <Fold
           open={issue.status === "assessing" && !before}
           title={before ? "Assess the risk again" : "Assess the risk"}
@@ -277,7 +299,7 @@ export function Risk({
                   <BandBadge band={a.band} /> {KINDS[a.kind]}
                 </p>
                 <p className="text-muted-foreground">
-                  {who(a.assessed_by)}, {when(a.created_at)}
+                  {who(a.assessed_by, a.assessed_by_name)}, {when(a.created_at)}
                 </p>
                 {a.rationale ? <Prose>{a.rationale}</Prose> : null}
               </li>

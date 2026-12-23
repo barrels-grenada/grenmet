@@ -1,42 +1,75 @@
-import type { ReactNode } from "react";
-import { ActionState } from "@/components/safety/actions";
+import type {
+  CaseWaitingGroup,
+  CaseWaitingItem,
+  CaseWaitingKind,
+  CaseWorkPublic,
+} from "@barrelsgd/api-client";
 import { LINK } from "@/components/safety/parts";
-import type { Decision, MyWork, Rights } from "@/lib/safety/work";
+import { day } from "@/lib/safety/words";
 
-const DECIDE: Record<Decision["kind"], string> = {
-  accept: "Decide whether to accept the risk",
-  approve: "Approve the investigation or send it back",
-  verify: "Check that the action is done",
+const GROUPS: Record<
+  CaseWaitingKind,
+  { part?: "investigation" | "risk"; title: string }
+> = {
+  returned: {
+    part: "investigation",
+    title: "Your investigations that came back",
+  },
+  own_action: { title: "Your corrective actions" },
+  approve: { part: "investigation", title: "Investigations to approve" },
+  accept: { part: "risk", title: "Risks to accept or not" },
+  verify: { title: "Done actions to check" },
 };
 const SHOWN = 5;
 
 function Row({
-  children,
-  href,
-  title,
+  base,
+  item,
+  part,
 }: {
-  children: ReactNode;
-  href: string;
-  title: string;
+  base: string;
+  item: CaseWaitingItem;
+  part?: string;
 }) {
+  const place = item.action_id ?? part;
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
       <div className="min-w-0 flex-1 basis-60">
-        <a className={`${LINK} wrap-anywhere`} href={href}>
-          {title}
+        <a
+          className={`${LINK} wrap-anywhere`}
+          href={`${base}/${encodeURIComponent(item.case_id)}${place ? `#${place}` : ""}`}
+        >
+          {item.action_title ?? item.title}
         </a>
+        {item.action_title ? (
+          <p className="text-muted-foreground text-sm wrap-anywhere">
+            {item.title}
+          </p>
+        ) : null}
       </div>
-      {children}
+      <span className="text-sm">
+        {item.reference}
+        {item.due_date ? `, due ${day(item.due_date)}` : ""}
+      </span>
     </li>
   );
 }
 
-function Rows({ rows, title }: { rows: ReactNode[]; title: string }) {
-  if (rows.length === 0) return null;
+function Group({ base, group }: { base: string; group: CaseWaitingGroup }) {
+  const { count, items, kind } = group;
+  const { part, title } = GROUPS[kind];
+  const rows = items.map((item) => (
+    <Row
+      base={base}
+      item={item}
+      key={item.action_id ?? item.case_id}
+      part={part}
+    />
+  ));
   return (
     <div>
       <h3 className="text-sm font-semibold">
-        {title} ({rows.length})
+        {title} ({count})
       </h3>
       <ul className="divide-border divide-y">{rows.slice(0, SHOWN)}</ul>
       {rows.length > SHOWN ? (
@@ -49,55 +82,27 @@ function Rows({ rows, title }: { rows: ReactNode[]; title: string }) {
           </ul>
         </details>
       ) : null}
+      {count > items.length ? (
+        <p className="text-muted-foreground text-sm">
+          The first {items.length} are shown. The next ones appear here when
+          these are done.
+        </p>
+      ) : null}
     </div>
   );
-}
-
-/** Says how many issues the lists on the page know nothing about. */
-export function UnreadIssues({
-  overview: { beyond, unread },
-}: {
-  overview: { beyond: number; unread: number };
-}) {
-  const unknown = beyond + unread;
-  return unknown > 0 ? (
-    <p
-      className="border-warning max-w-prose border-l-4 pl-3 text-sm"
-      role="status"
-    >
-      The risk and the dates of {unknown} open{" "}
-      {unknown === 1 ? "issue" : "issues"} could not be read, so{" "}
-      {unknown === 1 ? "it is" : "they are"} not counted under “Needs you first”
-      and not found by risk.
-    </p>
-  ) : null;
 }
 
 /** What waits for this person, before anything else on the page. */
 export function NeedsMe({
   base,
-  partly,
-  rights,
-  today,
   work,
 }: {
   /** The address of the programme's issues, without a slash at the end. */
   base: string;
-  /** Some issues could not be read, so "nothing" would be a guess. */
-  partly: boolean;
-  rights: Rights;
-  today: string;
-  work: MyWork;
+  /** Null when it could not be read: "nothing" would be a guess. */
+  work: CaseWorkPublic | null;
 }) {
-  const at = (id: string, part = "") =>
-    `${base}/${encodeURIComponent(id)}${part ? `#${part}` : ""}`;
-  const own = work.actions.length + work.returned.length;
-  const nothing =
-    own === 0 && (rights === "unknown" || work.decisions.length === 0);
-  let none = "Nothing waits for you.";
-  if (partly) none = "Nothing found so far. Not every issue could be read.";
-  else if (work.decisions.length > 0)
-    none = "No corrective action or investigation of yours is open.";
+  const groups = work?.waiting_groups.filter((g) => g.count > 0) ?? [];
   return (
     <section
       aria-labelledby="needs-me"
@@ -106,53 +111,17 @@ export function NeedsMe({
       <h2 className="font-semibold" id="needs-me">
         Needs you first
       </h2>
-      {nothing ? <p className="text-sm">{none}</p> : null}
-      <Rows
-        rows={work.returned.map((issue) => (
-          <Row
-            href={at(issue.id, "investigation")}
-            key={issue.id}
-            title={issue.title}
-          >
-            <span className="text-sm">{issue.reference}</span>
-          </Row>
-        ))}
-        title="Investigations sent back to you"
-      />
-      <Rows
-        rows={work.actions.map(({ action, issue }) => (
-          <Row
-            href={at(issue.id, action.id)}
-            key={action.id}
-            title={action.title}
-          >
-            <span className="flex items-center gap-3 text-sm">
-              {issue.reference} <ActionState action={action} today={today} />
-            </span>
-          </Row>
-        ))}
-        title="Your corrective actions"
-      />
-      <Rows
-        rows={work.decisions.map((d) => {
-          const action = d.kind === "verify" ? d.action : null;
-          const part = d.kind === "approve" ? "investigation" : "risk";
-          return (
-            <Row
-              href={at(d.issue.id, action?.id ?? part)}
-              key={`${d.kind}-${action?.id ?? d.issue.id}`}
-              title={`${DECIDE[d.kind]}: ${action?.title ?? d.issue.title}`}
-            >
-              <span className="text-sm">{d.issue.reference}</span>
-            </Row>
-          );
-        })}
-        title={
-          rights === "all"
-            ? "Waiting for your decision"
-            : "Waiting for a decision by somebody with the right to decide"
-        }
-      />
+      {work ? null : (
+        <p className="text-sm" role="status">
+          What waits for you could not be loaded. Reload the page to try again.
+        </p>
+      )}
+      {work && groups.length === 0 ? (
+        <p className="text-sm">Nothing waits for you.</p>
+      ) : null}
+      {groups.map((group) => (
+        <Group base={base} group={group} key={group.kind} />
+      ))}
     </section>
   );
 }

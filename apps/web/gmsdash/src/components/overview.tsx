@@ -64,9 +64,12 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
           const wind = h.windKt ?? 0;
           const extra = Math.max((h.gustKt ?? wind) - wind, 0);
           return (
-            <div className="flex flex-1 flex-col justify-end" key={h.time}>
+            <div
+              className="relative flex flex-1 flex-col justify-end"
+              key={h.time}
+            >
               {isMissing(h) ? (
-                <span className="text-muted-foreground text-center text-xs">
+                <span className="text-muted-foreground absolute inset-x-0 bottom-0 text-center text-xs">
                   –
                 </span>
               ) : null}

@@ -226,6 +226,11 @@ describe("WindBars picture", () => {
     );
   });
 
+  it("keeps the dash out of the bars' layout so a gust keeps its height", () => {
+    render(<WindBars hours={[{ ...missing, gustKt: 20 }]} />);
+    expect(screen.getByText("–")).toHaveClass("absolute");
+  });
+
   it("keeps a calm hour and a missing one apart side by side", () => {
     render(<WindBars hours={[calm, missing]} />);
     const [calmColumn, missingColumn] =

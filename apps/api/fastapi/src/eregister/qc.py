@@ -226,6 +226,7 @@ async def transition(
     user: User,
     action: QcAction,
     reason: str | None,
+    seen_updated_at: datetime | None = None,
 ) -> RegisterObservationRead:
     clean_reason = _reason(action, reason)
     if action == "reopen":
@@ -236,6 +237,7 @@ async def transition(
     target = transitions.fixed_target(action)
     previous: RegisterState = row["state"]
     try:
+        transitions.check_version(row["updated_at"], seen_updated_at)
         transitions.guard(
             previous,
             action,
@@ -479,11 +481,6 @@ async def _set_state(
     )
 
 
-def _whole_seconds(moment: datetime) -> datetime:
-    """The API shows ``updated_at`` to the second, so compare at that precision."""
-    return moment.replace(microsecond=0)
-
-
 async def review(
     *,
     register: AsyncSession,
@@ -497,9 +494,7 @@ async def review(
     """Record an optional review; the state and any sending are untouched.
 
     ``seen_updated_at`` is the version the reviewer opened; a record saved since
-    then is a 409, so the mark never lands on a reading nobody looked at. The
-    comparison is to the whole second, the precision the API returns, so a change
-    within the same second as the version the reviewer saw is not detected.
+    then is a 409, so the mark never lands on a reading nobody looked at.
     """
     clean = (note or "").strip() or None
     if outcome == "query" and (clean is None or len(clean) < MIN_REASON):
@@ -510,13 +505,7 @@ async def review(
             raise AuthorizationError(
                 "A different person from the observer records the review"
             )
-        if seen_updated_at is not None and _whole_seconds(
-            row["updated_at"]
-        ) != _whole_seconds(seen_updated_at):
-            raise AppException(
-                "The observation was saved or decided since you opened it; open it again",
-                409,
-            )
+        transitions.check_version(row["updated_at"], seen_updated_at, older_page=True)
         if row["state"] not in transitions.REVIEWABLE_STATES:
             raise AppException(
                 f"Cannot review an observation that is {row['state']}", 409
@@ -607,10 +596,9 @@ async def review_day(
     mark is audited like ``review``.
 
     ``seen`` maps record ids to the ``updated_at`` the reviewer loaded. When it is
-    given, a record that is not in it or whose version differs (to the whole
-    second, as in ``review``) was saved or created since, so it is skipped and
-    counted in ``skipped_changed``, never marked. ``None`` keeps the unguarded
-    behaviour for older clients.
+    given, a record that is not in it or whose version differs, as in ``review``,
+    was saved or created since, so it is skipped and counted in ``skipped_changed``,
+    never marked. ``None`` keeps the unguarded behaviour for older clients.
     """
     clean = (note or "").strip() or None
     if outcome == "query" and (clean is None or len(clean) < MIN_REASON):
@@ -636,8 +624,9 @@ async def review_day(
             row
             for row in fresh
             if str(row["id"]) in seen
-            and _whole_seconds(row["updated_at"])
-            == _whole_seconds(seen[str(row["id"])])
+            and not transitions.changed_since(
+                row["updated_at"], seen[str(row["id"])], older_page=True
+            )
         ]
     if todo:
         await register.execute(

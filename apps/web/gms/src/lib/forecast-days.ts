@@ -1,8 +1,8 @@
 import type { DayForecast } from "@/lib/forecast-data";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition } from "@/lib/weather-icons";
 
 export interface ForecastDay {
-  condition: WeatherCondition;
+  condition: ForecastCondition | null;
   date: number;
   dayName: string;
   high: number | null;

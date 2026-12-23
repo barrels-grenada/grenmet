@@ -293,6 +293,22 @@ describe("the short checklist is never shown unless everything was read and is e
     expect(nothingInEffect(drill, await statusOf(outlookOf({})))).toBe(false);
   });
 
+  it("is not shown while a warning starts later", async () => {
+    if (NO_WARNINGS.status !== "ok" || WARNING.status !== "ok")
+      throw new Error("setup");
+    const later = WARNING.groups.flatMap((group) =>
+      group.alerts.map((alert) => ({
+        ...alert,
+        group: group.name,
+        starts: "2026-10-18T22:00:00Z",
+      }))
+    );
+    expect(later).not.toEqual([]);
+    expect(
+      nothingInEffect({ ...NO_WARNINGS, later }, await statusOf(outlookOf({})))
+    ).toBe(false);
+  });
+
   it("is not shown while a warning is in effect", async () => {
     expect(nothingInEffect(WARNING, await statusOf(outlookOf({})))).toBe(false);
   });

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-22
 
 - When the user wants to inspect a file, return full contents — not a summary.
 - Before investigating a CI or build failure, list the top hypotheses with the
@@ -10,7 +10,7 @@
 - For multi-file changes, trace impact across types, config, and related files first.
 - When delegating to a sub-agent, include the Blast-Radius Gate and the relevant
   nested `AGENTS.md` paths in its brief — it starts cold.
-- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--gate] [--merge]` (`--merge` runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand. The whole routine (CI wait, failure lines, merge, dev run, cleanup, run summary): `node scripts/agents/land-flow.mjs <pr> [--dry-run]`.
+- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> --gate`, then `--merge --head <full reviewed sha>` (runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Never retype that pipeline by hand. The whole routine (CI wait, failure lines, merge, dev run, cleanup, run summary): `node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha>`.
 
 ## Browsers, MCP servers and plugins
 
@@ -54,7 +54,7 @@ claims and merges into `dev`, so GitHub sees the App, not the owner (ADR-0084).
 It runs `gh` with a cached one-hour installation token from
 `node scripts/agents/app-token.mjs` (key and ids in `~/.config/grenmet-factory/`,
 cache in `~/.cache/grenmet-factory/`, both mode 0600). With no key it warns and
-falls back to the owner's `gh` login. Rollback: `GRENMET_FACTORY_APP=off`, or
+uses the owner's `gh` login; with a key but no token it stops. Rollback: `GRENMET_FACTORY_APP=off`, or
 delete the cache or the key. Key rotation and the full rule:
 [workflow.md](workflow.md). Never print or copy the key or a token.
 
@@ -96,6 +96,7 @@ checks and their results, friction issues filed, outstanding decisions, and exac
 main checkout's `SESSION_LOG.md`. Read the latest file before appending; preserve
 other entries. Update durable knowledge in Bishop when it belongs there and the
 workspace is accessible; keep private context out of this public repository.
+Never write API keys, passwords or personal data into a handoff.
 Where the `bishop` MCP server is configured, agents may search Bishop read-only
 and use the results in conversation, never in commits. The pre-commit hook runs
 `pnpm guardrails:private`, which rejects staged Bishop vault content (Obsidian
@@ -115,24 +116,24 @@ forking. Runtime hook trust and client permissions remain separate checks.
 
 ## Heavy commands on the shared WSL machine
 
-Several agents share one WSL machine with limited memory, and parallel test runs or
-builds have restarted it before. The rule is the `heavy` wrapper's `HEAVY_SLOTS` limit,
-machine-wide. Two small scripts in `~/.local/bin` guard against that. The source
+Several agents share one machine with limited memory, and parallel test runs or
+builds have restarted it before. Two small scripts in `~/.local/bin` guard against that. The source
 of `heavy` is `scripts/agents/heavy` in the repository (#2411); install it on each
 machine with `scripts/agents/install-heavy.sh`, and check for drift with
 `scripts/agents/install-heavy.sh --check`. `memwatch` is set up per machine:
 
 - `heavy <command>` runs the command only when the slot is free and memory is
   available, otherwise it waits. Tests, builds, installs, type-checks, commits
-  and pushes go through it: `~/.local/bin/heavy pnpm verify:changed`. Heavy
-  commands run up to the `HEAVY_SLOTS` limit the wrapper sets, and it waits while available
-  memory is below `HEAVY_MIN_MB` (default 3000). Locks live in `HEAVY_LOCK_DIR`
+  and pushes go through it: `~/.local/bin/heavy pnpm verify:changed`. The
+  number of jobs at once is in `~/.config/heavy/slots` (1 to 4; anything else
+  = 1); `HEAVY_SLOTS` can lower it, and sets it only where there is no file. It waits while
+  available memory is below `HEAVY_MIN_MB` (default 3000). Locks live in `HEAVY_LOCK_DIR`
   (default `/tmp/heavy-slots`). Waiters are served first come, first served: each
   takes a numbered ticket in `queue/` and only the lowest live ticket tries the
   slots; tickets of dead processes are skipped. Waiting notes say how many are
   ahead and who holds each slot, and add a warning once a holder passes 10
-  minutes (`HEAVY_LONG_SECONDS`). Keep one invocation to one job: do not bundle
-  several suites and a build, because they hold the slot for everyone. The
+  minutes (`HEAVY_LONG_SECONDS`). Do not bundle several suites and a build:
+  they hold the slot for everyone. The
   limit stays `HEAVY_MAX_SECONDS` (3600). Tests: `node --test scripts/agents/heavy.test.mjs`.
 - `memwatch` is an emergency brake that runs in the background. When available memory
   falls under about 1200 MB it pauses the largest test or build process (vitest,

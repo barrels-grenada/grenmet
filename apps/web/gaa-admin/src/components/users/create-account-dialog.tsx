@@ -23,15 +23,17 @@ import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
 import { OneChangeAtATime } from "./one-change";
 
-export function CreateAccountDialog({
-  onCreated,
-}: {
+interface CreateAccountDialogProps {
   onCreated?: () => void;
-} = {}) {
-  const actor = useSessionUser();
-  return actor?.is_superuser ? <CreateAccount onCreated={onCreated} /> : null;
+  /** The size of the button that opens it, to fit the ones beside it. */
+  size?: "default" | "sm";
 }
-function CreateAccount({ onCreated }: { onCreated?: () => void }) {
+
+export function CreateAccountDialog(props: CreateAccountDialogProps) {
+  const actor = useSessionUser();
+  return actor?.is_superuser ? <CreateAccount {...props} /> : null;
+}
+function CreateAccount({ onCreated, size }: CreateAccountDialogProps) {
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserPublic | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,9 @@ function CreateAccount({ onCreated }: { onCreated?: () => void }) {
       }}
       open={open}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" />}>
+      <DialogTrigger
+        render={<Button size={size} type="button" variant="outline" />}
+      >
         New account without email
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">

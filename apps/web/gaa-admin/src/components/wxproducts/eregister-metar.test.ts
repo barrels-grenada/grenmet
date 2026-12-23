@@ -40,6 +40,12 @@ it("builds a complete METAR line with the UTC time group", () => {
   expect(metarFromCoded("2023-03-30T06:30:00.000Z", row)).toContain("300630Z");
 });
 
+it("marks the METAR of a corrected hour", () => {
+  expect(metarFromCoded("2023-03-30T12:00:00.000Z", row, true)).toBe(
+    "METAR COR TGPY 301200Z 07015KT 9999 FEW018 28/21 Q1016="
+  );
+});
+
 it("shows missing data as placeholders, never as calm or Q1000", () => {
   expect(windGroup({})).toBe("/////KT");
   expect(pressureGroup("")).toBe("Q////");

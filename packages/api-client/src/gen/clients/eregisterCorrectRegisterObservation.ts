@@ -27,7 +27,7 @@ type EregisterCorrectRegisterObservationResponses = {
 
 /**
  * `POST /api/v1/eregister/observations/{observation_id}/correct`
- * @description Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.
+ * @description Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.
  * @summary Correct a register observation
  */
 export function eregisterCorrectRegisterObservation<
@@ -39,7 +39,9 @@ export function eregisterCorrectRegisterObservation<
       path: {
         observation_id: string;
       };
-      query?: never;
+      query?: {
+        updated_at?: string | null;
+      };
       headers?: never;
     },
     ThrowOnError

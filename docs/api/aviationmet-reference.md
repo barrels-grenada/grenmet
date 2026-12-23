@@ -2,11 +2,64 @@
 
 **Status:** Active reference  
 **Owner:** GMS (data); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How features of `apps/api/fastapi/src/aviationmet/` work, moved out of its `AGENTS.md`
 so agents load them only when they work on that feature. The AGENTS.md keeps the
 invariants. Paths without a folder are files in `apps/api/fastapi/src/aviationmet/`.
+
+## TAF desk
+
+Routes `/aviationmet/org/tafs` (`taf_router.py`), logic in `service_taf.py`.
+
+### What an amendment takes over (`taf_remaining.py`)
+
+An amendment begins when it is drafted. Its copy holds the forecast for the hours that are
+left, counted in whole hours as the text gives them:
+
+- A TEMPO or PROB with no whole hour left is left out.
+- A BECMG with none left, or an FM that has begun, is complete and goes into the base forecast
+  in order of time: a BECMG changes what it names, an FM replaces everything.
+- Any other group begins with the amendment.
+- **All stays as typed** when a change has no safe place (an FM without wind or visibility, more
+  than three weather codes), or when an FM has begun and the groups are not in order of time: an
+  FM ends every group written before it, also one that is still to come. The coding check names
+  what is over (`change_outside`) or out of order (`group_order`).
+
+`changes_taken_in_at` on the open draft makes the desk say that the base forecast is another one.
+
+### A cancelled TAF
+
+`POST .../amend` of a cancelled TAF needs `amends_cancelled: true` and is a 409 without it. A page
+that was opened before a colleague cancelled the TAF does not know, and its amendment would undo the
+cancellation.
+
+### Where a TAF stands (`place`)
+
+`taf_in_force._standing` reads, in one query, the messages that count: for each aerodrome one of the
+TAFs that have begun and one version of each still to come. GMS Pro, the public page, the refusals
+below and the field `place` all come from it. `place` is `in_force`, `next`, `replaced`, `cancelled`
+(its cancellation counts, so it can be amended) or null, as of the time of the answer: a page reads
+again rather than working it out. `GET /aviationmet/org/tafs?current=true` gives every TAF that is in
+force, next or cancelled, whenever it was drafted; the other lists give the newest first.
+
+### When an older TAF no longer counts (`taf_in_force.stands`)
+
+Issuing an amendment, amending and cancelling answer 409 when, for the same aerodrome, a message
+with the same end of validity was issued later, or a TAF that ends later has begun. A cancellation
+of that TAF changes nothing: the older one does not come back. The next TAF, issued ahead, does not
+end the one in force before it begins.
+
+### Text form and IWXXM
+
+A period that ends at midnight ends at hour 24 (`1800/1824`). TEMPO, BECMG and PROB times are whole
+hours, checked on input only, so that a stored TAF stays readable. A cancellation reads
+`TAF AMD <icao> ... CNL`; rows issued before 23 December 2026 read `TAF CNL <icao> ...`.
+
+`GET /aviationmet/org/tafs/{id}/iwxxm` (key `aviationmet.tafs.read`) gives the IWXXM 2025-2 document
+of an issued TAF, AMD or CNL (`service_taf.iwxxm_record`). A draft or checked TAF is 409; an encoder
+failure is an invalid record, not a 500. `iwxxm_source_text` maps the older cancellation header.
+Tests: `tests/aviationmet/test_taf_iwxxm.py`.
 
 ## Public aerodrome weather and plain-language summary
 
@@ -23,11 +76,12 @@ Owner runbook, switches and cost: `docs/operations/aviation-plain-summary.md`.
 | Field | Meaning |
 | --- | --- |
 | `aerodrome` | Always `TGPY` today. |
-| `taf` | Current issued TAF or AMD, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.latest_issued_for_gmspro(aerodrome="TGPY")`: the same issuer organisation rule as GMS Pro. |
+| `taf` | TAF or AMD in force, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.in_force_for_gmspro(aerodrome="TGPY")`: the same rule and issuer organisation as GMS Pro. A TAF issued ahead appears when it begins. |
 | `metar` | Current METAR or SPECI, `{text, reported_at (observed), valid_until (observed + 90 min)}`, or null. Source `src.aerodrome_reports.nearest` (wxproducts provides it; no new fetch, no module import). |
 | `summary_status` | `off`, `pending`, `ready` or `unavailable`. |
 | `summary` | `{headline, now, next_hours[], hazards[], generated_at}` or null (only with `ready`). |
 
+The page `/services/aviation/metar-taf` always shows the official reports beside the summary.
 The reports are returned whatever the summary does. `summary` is null when the feature is
 off, either report is missing or expired, the daily cap is spent, Redis is unavailable,
 or the model's answer was refused, cut off or failed a check.
@@ -81,6 +135,10 @@ metres against the visibility, CAVOK counting as 10 km, hPa against the pressure
 of 180 does not allow "180 knots"; other numbers (day, hour, minute, probability) may be any time
 number in the reports. A converted or invented value rejects the whole summary. Advice wording (should, avoid, safe to, recommend, cleared) rejects it too. This is a
 light guard, not a decoder: a number written as a word is not seen, which the prompt forbids.
+
+`summary_phenomena.py` (#4492) rejects a hazard word the reports do not state, and a summary that
+omits a significant phenomenon they do state: TS, CB, SQ, GR, FC, VA, WS, `+` groups, visibility
+under 1000 m, a ceiling under 500 ft. A negated mention counts as neither.
 
 ### Tests and eval
 

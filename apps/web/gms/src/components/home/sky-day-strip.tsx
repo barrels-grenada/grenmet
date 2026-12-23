@@ -3,7 +3,7 @@ import { SkyGlyph } from "@/components/home/sky-glyph";
 import { Temperature } from "@/components/measure";
 import type { ForecastDay } from "@/lib/forecast-days";
 import { cn } from "@/lib/utils";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition, WeatherCondition } from "@/lib/weather-icons";
 import { WEATHER_CONDITION_LABEL } from "@/lib/weather-icons";
 
 export interface StripDay extends ForecastDay {
@@ -92,7 +92,8 @@ function IconRow({
   after: number | null;
   before: number | null;
   hidden?: boolean;
-  sky: WeatherCondition;
+  /** Null when the forecast names no sky: the line without a picture. */
+  sky: ForecastCondition | null;
   y: number | null;
 }) {
   const { left, right } = lineSegments(y, before, after);
@@ -114,7 +115,9 @@ function IconRow({
         className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
         style={{ top: `${((y ?? ICON_ROW / 2) / ICON_ROW) * 100}%` }}
       >
-        <SkyGlyph className={cn("size-7", hidden && "invisible")} sky={sky} />
+        {sky && (
+          <SkyGlyph className={cn("size-7", hidden && "invisible")} sky={sky} />
+        )}
       </span>
     </span>
   );
@@ -236,7 +239,7 @@ export function SkyDayStrip({
                 <span className={cn(small, "text-gm-text-inverse/85")}>
                   {day.date}
                   <span className="sr-only"> {day.month}</span>
-                  {!missing && (
+                  {!missing && day.condition && (
                     <span className="sr-only">
                       , {WEATHER_CONDITION_LABEL[day.condition]}
                     </span>

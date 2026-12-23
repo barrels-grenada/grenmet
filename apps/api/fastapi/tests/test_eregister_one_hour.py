@@ -24,7 +24,7 @@ light shower now,   80, 8 2               78082        not written     Light sho
  showers before                                         (note 2)
 8 oktas Cu and Sc,  8, 8, / and /         888//        see layers      Overcast
  higher cloud hidden
-highest 29.6        0 296                 10296 (S3)   not shown       29.6
+highest 29.6        0 296                 10296 (S3)   not shown       empty (note 6)
 lowest 24.1         0 241                 20241 (S3)   not shown       24.1
 24 h change -0.9    9 009 (note 5)        59009 (S3)   not shown       not shown
 3.6 mm in 24 hours  0036                  70036 (S3)   not shown       3.6 mm
@@ -60,6 +60,8 @@ Note 4: the BUFR kept with the correction carries update sequence 0, like the fi
 It is the record of the values; the correction number is added when a report is sent.
 Note 5: 78958 reports the change of 24 hours every third hour and never the one of three
 hours. The form asks for the first when it is empty, and not for the second.
+Note 6: at 12 UTC (08:00 in Grenada) the highest is still the one of the day before. The
+page shows today's from the report of 18 UTC.
 """
 
 import base64
@@ -73,7 +75,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.eregister import public
+from src.eregister import observation_date, public
 from src.eregister.dependencies import get_session
 from src.eregister.encoders import bufr
 from src.eregister.models import ERegisterSend
@@ -88,6 +90,8 @@ recipients = send_tests.recipients
 
 OBSERVATIONS = "/api/v1/eregister/observations"
 SENDING = "/api/v1/eregister/stations/78958/sending"
+# The hour of this test is long past, which a first entry is told and a correction not.
+LONG_PAST = ("day", observation_date.LONG_PAST, "warning")
 
 # The form sends every box, the empty ones as "".
 TYPED = {
@@ -172,7 +176,7 @@ PUBLIC = {
     "cloud_oktas": 8,
     "cloud": "Overcast",
     "visibility_km": 10.0,
-    "max_temperature_c": 29.6,
+    "max_temperature_c": None,
     "min_temperature_c": 24.1,
     "cloud_base_min_m": 300,
     "cloud_base_max_m": 600,
@@ -297,13 +301,15 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     off = await client.put(SENDING, json={"enabled": False})
     assert off.status_code == 200, off.text
 
-    # 1. The checks: no error and no advice. Without its 24-hour change there is one.
+    # 1. The checks: no error, and only the note that the hour is long past. Without its
+    # 24-hour change there is one more.
     checked = await check(client, TYPED)
     assert checked["valid"] is True
-    assert notes(checked) == []
+    assert notes(checked) == [LONG_PAST]
     incomplete = await check(client, {**TYPED, "s3_baro_change_24h": ""})
     assert notes(incomplete) == [
-        ("s3_baro_change_24h", "missing_pressure_change_24h", "warning")
+        ("s3_baro_change_24h", "missing_pressure_change_24h", "warning"),
+        LONG_PAST,
     ]
     worked_out = {
         "visibility": "60",

@@ -20,6 +20,7 @@ import { AdminAccountActions } from "./admin-account-actions";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -58,7 +59,8 @@ function ActivationDetails({
 }) {
   const fieldId = useId();
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
-  const issue = useAuthIssueActivation();
+  // The link stays in this panel only: the query library drops its answer at once.
+  const issue = useAuthIssueActivation({ mutation: { gcTime: 0 } });
   const revoke = useAuthRevokeActivation();
   const section = useRef<HTMLElement>(null);
   const stepUp = useStepUpRetry(section);
@@ -67,6 +69,10 @@ function ActivationDetails({
   const [error, setError] = useState<string | null>(null);
   // Locked while a link is made or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
+  function sayFailed(message: string) {
+    if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
+    else setError(message);
+  }
   async function generate(afterStepUp = false) {
     setError(null);
     try {
@@ -74,18 +80,21 @@ function ActivationDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
+      issue.reset();
       await status.refetch();
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
-        if (stepUp.isGone()) toast.info(notMadeMessage(user.email));
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) toast.info(notMade);
         else if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => generate(true));
+        else stepUp.ask(() => generate(true), { notMade });
         return;
       }
       reportError(caught, "account-activation");
-      setError("Unable to issue a link. Refresh the account and try again.");
+      sayFailed("Unable to issue a link. Refresh the account and try again.");
     }
   }
   async function cancel() {
@@ -96,7 +105,7 @@ function ActivationDetails({
       await status.refetch();
     } catch (caught) {
       reportError(caught, "account-activation");
-      setError("Unable to revoke the link. Try again.");
+      sayFailed("Unable to revoke the link. Try again.");
     }
   }
   return (

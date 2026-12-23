@@ -72,7 +72,7 @@ export function RiskPicker({ grid }: { grid: CaseRiskGridPublic }) {
                 }}
                 required
                 type="radio"
-                value={index}
+                value={`${index}.${here}`}
               />
               <span aria-hidden="true" className="tabular-nums">
                 {index}

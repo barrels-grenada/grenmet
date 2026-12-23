@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CaseDetail } from "@barrelsgd/api-client";
+import type { CaseDetail, InvestigationPublic } from "@barrelsgd/api-client";
 import { latestRisk } from "@/lib/safety/words";
 
 /** The parts of an issue two people can change at once, each on its own form. */
@@ -13,8 +13,20 @@ export type Part =
   | "stage"
   | "whys";
 
+const NO_INVESTIGATION = {
+  contributing_factors: [],
+  root_cause: null,
+  status: "draft",
+  unsafe_acts: null,
+  unsafe_conditions: null,
+  what_happened: null,
+  why_steps: [],
+} satisfies Partial<InvestigationPublic>;
+
 function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
-  const inv = issue.investigation ?? null;
+  // The first save creates the investigation. An empty draft must print the same,
+  // or that save would look like a colleague's change to the other forms.
+  const inv = issue.investigation ?? NO_INVESTIGATION;
   switch (part) {
     case "action": {
       const a = issue.actions.find((x) => x.id === actionId);
@@ -38,36 +50,30 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
         issue.status,
       ];
     case "factors":
-      return inv && [inv.status, inv.contributing_factors.map((f) => f.id)];
+      return [inv.status, inv.contributing_factors.map((f) => f.id)];
     case "happened":
-      return (
-        inv && [
-          inv.status,
-          inv.what_happened,
-          inv.unsafe_acts,
-          inv.unsafe_conditions,
-        ]
-      );
+      return [
+        inv.status,
+        inv.what_happened,
+        inv.unsafe_acts,
+        inv.unsafe_conditions,
+      ];
     case "whys":
-      return (
-        inv && [
-          inv.status,
-          inv.why_steps.map((s) => [s.question, s.answer]),
-          inv.root_cause,
-        ]
-      );
+      return [
+        inv.status,
+        inv.why_steps.map((s) => [s.question, s.answer]),
+        inv.root_cause,
+      ];
     case "review":
-      return (
-        inv && [
-          inv.status,
-          inv.what_happened,
-          inv.unsafe_acts,
-          inv.unsafe_conditions,
-          inv.why_steps.map((s) => [s.question, s.answer]),
-          inv.root_cause,
-          inv.contributing_factors.map((f) => [f.id, f.name]),
-        ]
-      );
+      return [
+        inv.status,
+        inv.what_happened,
+        inv.unsafe_acts,
+        inv.unsafe_conditions,
+        inv.why_steps.map((s) => [s.question, s.answer]),
+        inv.root_cause,
+        inv.contributing_factors.map((f) => [f.id, f.name]),
+      ];
     case "risk":
       return [
         latestRisk(issue, "initial")?.id,
@@ -78,8 +84,9 @@ function contents(issue: CaseDetail, part: Part, actionId?: string): unknown {
     default:
       return [
         issue.status,
-        inv?.status,
+        inv.status,
         issue.actions.map((a) => [a.id, a.status]),
+        latestRisk(issue, "initial")?.id,
         latestRisk(issue, "residual")?.id,
         latestRisk(issue, "residual")?.accepted_at,
       ];

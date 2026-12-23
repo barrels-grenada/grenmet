@@ -5,7 +5,12 @@ import type {
   CaseRiskBand,
   CaseStatus,
 } from "@barrelsgd/api-client";
-import { currentRisk, daysLeft, latestRisk } from "@/lib/safety/words";
+import {
+  currentRisk,
+  daysLeft,
+  latestRisk,
+  riskLeft,
+} from "@/lib/safety/words";
 
 /**
  * What the page knows about the person's rights. Owners and admins hold every
@@ -46,7 +51,7 @@ export function decisionsOn(issue: CaseDetail, me: string): Decision[] {
   ) {
     found.push({ issue, kind: "approve" });
   }
-  const residual = latestRisk(issue, "residual");
+  const residual = riskLeft(issue);
   if (
     residual?.band === "tolerable" &&
     !residual.accepted_at &&
@@ -134,7 +139,7 @@ export interface CloseCheck {
 /** FastAPI's rules for closing, shown before the person tries. */
 export function closeChecks(issue: CaseDetail): CloseCheck[] {
   const waiting = issue.actions.filter((a) => a.status !== "verified").length;
-  const residual = latestRisk(issue, "residual");
+  const residual = riskLeft(issue);
   const checks: CloseCheck[] = [
     {
       done: waiting === 0,
@@ -147,7 +152,9 @@ export function closeChecks(issue: CaseDetail): CloseCheck[] {
   if (!residual) {
     checks.push({
       done: false,
-      text: "The risk after the measures is not assessed yet",
+      text: latestRisk(issue, "residual")
+        ? "The risk was rated again since. Assess the risk after the measures once more"
+        : "The risk after the measures is not assessed yet",
     });
   } else if (residual.band === "intolerable") {
     checks.push({

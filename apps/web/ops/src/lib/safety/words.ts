@@ -84,9 +84,15 @@ export function latestRisk(
   return issue.risk_assessments.findLast((a) => a.kind === kind);
 }
 
-/** The risk as it stands: after controls when assessed, else before them. */
+/** The risk as it stands: the newest assessment of either kind. FastAPI sends the oldest first. */
 export function currentRisk(issue: Pick<CaseDetail, "risk_assessments">) {
-  return latestRisk(issue, "residual") ?? latestRisk(issue, "initial");
+  return issue.risk_assessments.at(-1);
+}
+
+/** The risk after the measures, unless the issue was rated anew before measures since. */
+export function riskLeft(issue: Pick<CaseDetail, "risk_assessments">) {
+  const newest = currentRisk(issue);
+  return newest?.kind === "residual" ? newest : undefined;
 }
 
 const ZONE = "America/Grenada";

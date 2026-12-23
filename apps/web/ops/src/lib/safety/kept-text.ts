@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Refusal } from "@/lib/action-route";
+import { UNSURE } from "@/lib/safety/refusals";
 
 /** The typed fields worth giving back, by the names of the forms. */
 const LABELS: Record<string, string> = {
@@ -40,13 +41,20 @@ const escaped = (text: string) =>
 const STYLE =
   "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
 
+function headingFor(message: string, status: number): string {
+  if (message === UNSURE) return "Check whether this was saved";
+  return status === 207 ? "Only a part was saved" : "This was not saved";
+}
+
 /**
  * The answer to a refused post when scripts are off: why, and every word the
  * person typed, to copy. A redirect would lose the text, and a cookie would
  * leave safety details on a shared computer.
  */
-export function keptTextPage(back: string) {
+export function keptTextPage(back: string | ((raw: unknown) => string)) {
   return ({ message, raw, status }: Refusal): NextResponse => {
+    const address = typeof back === "string" ? back : back(raw);
+    const heading = headingFor(message, status);
     const typed = Object.entries((raw ?? {}) as Record<string, unknown>)
       .filter(
         (field): field is [string, string] =>
@@ -59,7 +67,7 @@ export function keptTextPage(back: string) {
           `<label>${LABELS[name]}<textarea readonly rows="4">\n${escaped(value)}</textarea></label>`
       )
       .join("");
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not saved</title><style>${STYLE}</style></head><body><main><h1>This was not saved</h1><p>${escaped(message)}</p>${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p><a href="${escaped(back)}">Back to the page</a></p></main></body></html>`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>${STYLE}</style></head><body><main><h1>${heading}</h1><p>${escaped(message)}</p>${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p><a href="${escaped(address)}">Back to the page</a></p></main></body></html>`;
     return new NextResponse(html, {
       headers: {
         "Cache-Control": "no-store",

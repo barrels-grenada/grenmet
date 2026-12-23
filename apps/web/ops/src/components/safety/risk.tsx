@@ -14,7 +14,7 @@ import {
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { RoleHint } from "@/components/safety/stage";
 import { seenPrint } from "@/lib/safety/seen";
-import { BANDS, latestRisk, when } from "@/lib/safety/words";
+import { BANDS, latestRisk, riskLeft, when } from "@/lib/safety/words";
 import type { Rights } from "@/lib/safety/work";
 
 const KINDS = {
@@ -171,6 +171,12 @@ export function Risk({
 }) {
   const before = latestRisk(issue, "initial");
   const after = latestRisk(issue, "residual");
+  const left = riskLeft(issue);
+  // The badges keep the level of their day; the grid may have changed since.
+  const sameGrid = [before, after].every(
+    (a) => !a || grid.cells[a.index] === a.band
+  );
+  const map = Boolean(before || after) && sameGrid;
   const older = issue.risk_assessments.filter(
     (a) => a.id !== before?.id && a.id !== after?.id
   );
@@ -182,25 +188,35 @@ export function Risk({
       : "initial";
   return (
     <Section id="risk" title="Risk">
-      <div
-        className={`grid gap-6 ${before || after ? "lg:grid-cols-[1fr_32rem]" : ""}`}
-      >
+      <div className={`grid gap-6 ${map ? "lg:grid-cols-[1fr_32rem]" : ""}`}>
         <div
-          className={`grid content-start gap-6 sm:grid-cols-2 ${before || after ? "lg:grid-cols-1" : ""}`}
+          className={`grid content-start gap-6 sm:grid-cols-2 ${map ? "lg:grid-cols-1" : ""}`}
         >
           <Assessment kind="initial" risk={before} who={who} />
           <Assessment kind="residual" risk={after} who={who} />
         </div>
-        {before || after ? (
+        {map ? (
           <div>
             <RiskMap after={after?.index} before={before?.index} grid={grid} />
           </div>
         ) : null}
       </div>
-      {!locked && after?.band === "tolerable" && !after.accepted_at ? (
-        <Accept api={api} issue={issue} me={me} rights={rights} risk={after} />
+      {sameGrid ? null : (
+        <p className="max-w-prose text-sm">
+          The risk grid has changed since this was assessed. The levels above
+          are the ones of that day.
+        </p>
+      )}
+      {!locked && after && !left ? (
+        <p className="border-warning max-w-prose border-l-4 pl-3 text-sm">
+          The risk before the measures was rated again since. The assessment
+          after the measures is older, so assess it once more.
+        </p>
       ) : null}
-      {!locked && after?.band === "intolerable" ? (
+      {!locked && left?.band === "tolerable" && !left.accepted_at ? (
+        <Accept api={api} issue={issue} me={me} rights={rights} risk={left} />
+      ) : null}
+      {!locked && left?.band === "intolerable" ? (
         <p className="border-destructive max-w-prose border-l-4 pl-3 text-sm">
           <strong>Nobody can accept this risk.</strong> Lower it with more
           measures and assess it again.

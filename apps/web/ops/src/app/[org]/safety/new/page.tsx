@@ -1,3 +1,4 @@
+import type { IncidentDetail } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -10,15 +11,78 @@ import {
   TextField,
 } from "@/components/safety/parts";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
+import { UseValue } from "@/components/safety/use-value";
 import { Shell } from "@/components/shell";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { loadNewIssue } from "@/lib/safety/load";
-import { localInput } from "@/lib/safety/words";
+import { localInput, when } from "@/lib/safety/words";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Report a safety issue" };
+
+/** What the incident says. The person decides what the readers of the issue may know. */
+function FromIncident({ incident }: { incident: IncidentDetail }) {
+  const rows = [
+    {
+      button: "Use this title",
+      field: "new-title",
+      name: "Title",
+      shown: incident.title,
+      value: incident.title,
+    },
+    {
+      button: "Use this place",
+      field: "new-location",
+      name: "Place",
+      shown: incident.location,
+      value: incident.location,
+    },
+    {
+      button: "Use this time",
+      field: "new-occurred",
+      name: "Date and time",
+      shown: incident.occurred_at && when(incident.occurred_at),
+      value: localInput(incident.occurred_at),
+    },
+  ];
+  return (
+    <section
+      aria-labelledby="from-incident"
+      className="border-border space-y-3 rounded-md border p-4"
+    >
+      <h2 className="font-semibold" id="from-incident">
+        From the incident {incident.reference}
+      </h2>
+      <p className="text-sm">
+        The issue will be linked to this incident. People who read safety issues
+        may not be allowed to read incidents, so nothing is copied by itself.
+        Use only what they may know.
+      </p>
+      <dl className="divide-border divide-y text-sm">
+        {rows.map(({ button, field, name, shown, value }) =>
+          shown && value ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
+              key={field}
+            >
+              <div className="min-w-0 flex-1 basis-48">
+                <dt className="text-muted-foreground">{name}</dt>
+                <dd className="wrap-anywhere">{shown}</dd>
+              </div>
+              <dd>
+                <UseValue field={field} value={value}>
+                  {button}
+                </UseValue>
+              </dd>
+            </div>
+          ) : null
+        )}
+      </dl>
+    </section>
+  );
+}
 
 export default async function NewSafetyIssuePage({
   params,
@@ -75,16 +139,7 @@ export default async function NewSafetyIssuePage({
             it, and sees that you reported it. Private reports are not possible
             here yet.
           </p>
-          {source ? (
-            <p className="text-sm wrap-anywhere">
-              This issue will be linked to the incident{" "}
-              <strong>
-                {source.reference} {source.title}
-              </strong>
-              . Its title, place and time are filled in; change what is
-              different.
-            </p>
-          ) : null}
+          {source ? <FromIncident incident={source} /> : null}
           {ok?.source?.kind === "unreadable" ? (
             <p className="text-sm" role="alert">
               The incident could not be opened, so this issue will not be linked
@@ -121,7 +176,6 @@ export default async function NewSafetyIssuePage({
               max={200}
               name="title"
               required
-              value={source?.title}
             />
             <TextField
               hint="What you saw, who or what was in danger, and what was done already."
@@ -136,14 +190,12 @@ export default async function NewSafetyIssuePage({
               label="Place"
               max={200}
               name="location"
-              value={source?.location}
             />
             <DateField
               id="new-occurred"
               label="Date and time (Grenada)"
               name="occurred"
               type="datetime-local"
-              value={localInput(source?.occurred_at ?? null)}
             />
             <SafetySubmit>Report the issue</SafetySubmit>
           </SafetyForm>

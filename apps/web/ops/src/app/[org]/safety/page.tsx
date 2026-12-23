@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { ActionState } from "@/components/safety/actions";
-import { NeedsMe } from "@/components/safety/my-work";
+import { NeedsMe, UnreadIssues } from "@/components/safety/my-work";
 import {
   LINK,
   QUIET_LINK,
@@ -268,21 +268,12 @@ function OpenIssues({
     <>
       <NeedsMe
         base={at}
+        partly={unknown > 0}
         rights={overview.rights}
         today={today}
         work={myWork(details, overview.me)}
       />
-      {unknown > 0 ? (
-        <p
-          className="border-warning max-w-prose border-l-4 pl-3 text-sm"
-          role="status"
-        >
-          The risk and the dates of {unknown} open{" "}
-          {unknown === 1 ? "issue" : "issues"} could not be read, so{" "}
-          {unknown === 1 ? "it is" : "they are"} not counted under “Needs you
-          first” and not found by risk.
-        </p>
-      ) : null}
+      <UnreadIssues overview={overview} />
       <section aria-labelledby="issues" className="space-y-4">
         <h2 className="text-lg font-semibold" id="issues">
           {filtered ? "Issues found" : "Open issues"} ({found.length})

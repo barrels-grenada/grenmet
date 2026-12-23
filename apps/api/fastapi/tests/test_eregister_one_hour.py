@@ -73,7 +73,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.eregister import public
+from src.eregister import observation_date, public
 from src.eregister.dependencies import get_session
 from src.eregister.encoders import bufr
 from src.eregister.models import ERegisterSend
@@ -88,6 +88,8 @@ recipients = send_tests.recipients
 
 OBSERVATIONS = "/api/v1/eregister/observations"
 SENDING = "/api/v1/eregister/stations/78958/sending"
+# The hour of this test is long past, which a first entry is told and a correction not.
+LONG_PAST = ("day", observation_date.LONG_PAST, "warning")
 
 # The form sends every box, the empty ones as "".
 TYPED = {
@@ -297,13 +299,15 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     off = await client.put(SENDING, json={"enabled": False})
     assert off.status_code == 200, off.text
 
-    # 1. The checks: no error and no advice. Without its 24-hour change there is one.
+    # 1. The checks: no error, and only the note that the hour is long past. Without its
+    # 24-hour change there is one more.
     checked = await check(client, TYPED)
     assert checked["valid"] is True
-    assert notes(checked) == []
+    assert notes(checked) == [LONG_PAST]
     incomplete = await check(client, {**TYPED, "s3_baro_change_24h": ""})
     assert notes(incomplete) == [
-        ("s3_baro_change_24h", "missing_pressure_change_24h", "warning")
+        ("s3_baro_change_24h", "missing_pressure_change_24h", "warning"),
+        LONG_PAST,
     ]
     worked_out = {
         "visibility": "60",

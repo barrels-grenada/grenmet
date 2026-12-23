@@ -1,4 +1,4 @@
-import { TabLink } from "@/components/home/hero-selection";
+import { TabHighlight, TabLink } from "@/components/home/hero-selection";
 import { SkyGlyph } from "@/components/home/sky-glyph";
 import { Temperature } from "@/components/measure";
 import type { ForecastDay } from "@/lib/forecast-days";
@@ -38,11 +38,10 @@ const ICON_ROW_CLASS = "h-10";
 const LIFT = 7;
 
 const TAB =
-  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset";
+  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 active:bg-gm-text-inverse/15 focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset";
 
-/** The selected tab is a lighter column; there is no other marker. */
-const CURRENT = "bg-gm-text-inverse/20";
-const IDLE = "";
+/** The selected tab is a lighter column (`TabHighlight`); there is no other marker. */
+const HIGHLIGHT = "bg-gm-text-inverse/20";
 
 const LINE = {
   className: "fill-none stroke-gm-text-inverse/25",
@@ -149,7 +148,7 @@ export function SkyDayStrip({
   const small = "text-caption tabular-nums leading-caption";
 
   return (
-    <nav aria-label="Forecast days">
+    <nav aria-label="Forecast days" className="relative isolate">
       <ul
         className={`rounded-gm-card bg-gm-scrim grid overflow-hidden ${now ? "grid-cols-6" : "grid-cols-5"}`}
       >
@@ -157,11 +156,11 @@ export function SkyDayStrip({
           <li className="min-w-0">
             <TabLink
               className={TAB}
-              currentClassName={CURRENT}
+              currentClassName=""
               data-analytics-day="now"
               data-analytics-event="forecast_tab_selected"
               href={now.href}
-              idleClassName={IDLE}
+              idleClassName=""
               slug="now"
             >
               <span className="text-body-base leading-body-base font-bold tabular-nums">
@@ -199,11 +198,11 @@ export function SkyDayStrip({
             >
               <TabLink
                 className={TAB}
-                currentClassName={CURRENT}
+                currentClassName=""
                 data-analytics-day={day.isToday ? "today" : "next"}
                 data-analytics-event="forecast_tab_selected"
                 href={day.href}
-                idleClassName={IDLE}
+                idleClassName=""
                 slug={day.slug}
               >
                 <span className="text-body-base leading-body-base font-bold tabular-nums">
@@ -255,6 +254,10 @@ export function SkyDayStrip({
           );
         })}
       </ul>
+      <TabHighlight
+        className={cn("rounded-gm-card", HIGHLIGHT)}
+        slugs={[...(now ? ["now"] : []), ...days.map((day) => day.slug)]}
+      />
     </nav>
   );
 }

@@ -75,6 +75,37 @@ type TabLinkProps = Omit<
   slug: string;
 };
 
+/**
+ * The lighter column behind the selected tab. It slides to the next tab, so the
+ * eye follows the choice; the tabs are equal columns, so one step is its own
+ * width. Decorative: the tab itself carries `aria-current`.
+ */
+export function TabHighlight({
+  className,
+  slugs,
+}: {
+  className: string;
+  /** Every tab in order. */
+  slugs: string[];
+}) {
+  const { selected } = useHeroSelection();
+  const index = slugs.indexOf(selected);
+  if (index === -1) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "ease-gm-move pointer-events-none absolute inset-y-0 left-0 -z-10 transition-transform duration-200 motion-reduce:transition-none",
+        className
+      )}
+      style={{
+        transform: `translateX(${index * 100}%)`,
+        width: `${100 / slugs.length}%`,
+      }}
+    />
+  );
+}
+
 /** A tab link that selects its panel on a plain click and otherwise behaves as a link. */
 export function TabLink({
   children,

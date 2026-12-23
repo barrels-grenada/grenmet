@@ -416,6 +416,82 @@ html[data-units="imperial"] [data-units-only="metric"] {
 }
 
 /*
+ * One set of movement for the whole site: `ease-gm-out` for what appears or
+ * answers a tap, `ease-gm-move` for what travels on the screen. Nothing the
+ * reader is looking up moves on its own, and nothing repeats.
+ */
+@theme inline {
+  --ease-gm-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-gm-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* A control gives a little under the finger, at once. */
+@utility gm-press {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      scale 140ms cubic-bezier(0.23, 1, 0.32, 1),
+      background-color 140ms ease,
+      border-color 140ms ease;
+    &:active {
+      scale: 0.97;
+    }
+  }
+}
+
+/* A small text link keeps its size and gets a finger-sized area around it. */
+@utility gm-tap {
+  position: relative;
+  &::after {
+    position: absolute;
+    inset: -12px -8px;
+    content: "";
+  }
+}
+
+/* The small sky picture arrives once with its panel (home/sky-scene.tsx). */
+@keyframes gm-sky-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes gm-sky-drift {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes gm-sky-fall {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gm-sky-sun {
+    animation: gm-sky-rise 600ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .gm-sky-cloud {
+    animation: gm-sky-drift 600ms cubic-bezier(0.23, 1, 0.32, 1) 80ms both;
+  }
+
+  .gm-sky-rain {
+    animation: gm-sky-fall 400ms cubic-bezier(0.23, 1, 0.32, 1) 280ms both;
+  }
+
+  /* A panel that is not shown waits, so its picture arrives when it is. */
+  .invisible .gm-sky-sun,
+  .invisible .gm-sky-cloud,
+  .invisible .gm-sky-rain {
+    animation-name: none;
+  }
+}
+
+/*
  * The phone menu (components/nav-drawer.tsx) comes down from under the bar
  * like a drawer (0.28 s) and goes back up (0.2 s).
  * Only when the visitor has not asked for reduced motion: otherwise it
@@ -437,12 +513,6 @@ html[data-units="imperial"] [data-units-only="metric"] {
   }
 }
 
-@keyframes gm-menu-icon {
-  40% {
-    transform: translateY(-3px) scale(1.08);
-  }
-}
-
 @keyframes gm-menu-out {
   from {
     transform: none;
@@ -460,18 +530,22 @@ html[data-units="imperial"] [data-units-only="metric"] {
 
   /* Its rows follow, one just after the other. */
   .gm-menu-sheet[data-state="open"]:not([data-resumed]) .gm-menu-row {
-    animation: gm-menu-row 340ms cubic-bezier(0.23, 1, 0.32, 1) both;
-    animation-delay: calc(80ms + var(--row, 0) * 35ms);
+    animation: gm-menu-row 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(60ms + var(--row, 0) * 30ms);
   }
 
-  /* A section that opens brings its links in, and its symbol lifts once. */
+  /* A section that opens brings its links in, and its symbol grows a little. */
   .gm-menu-group {
-    animation: gm-menu-row 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
-    animation-delay: calc(var(--row, 0) * 35ms);
+    animation: gm-menu-row 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(var(--row, 0) * 30ms);
+  }
+
+  .gm-menu-icon {
+    transition: scale 200ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   [data-panel-open] .gm-menu-icon {
-    animation: gm-menu-icon 420ms cubic-bezier(0.23, 1, 0.32, 1);
+    scale: 1.12;
   }
 
   .gm-menu-sheet[data-state="closed"] {
@@ -482,26 +556,23 @@ html[data-units="imperial"] [data-units-only="metric"] {
 /*
  * A row of cards that swipes sideways (From the Desk): each card grows to full
  * size as it comes in and eases back as it leaves, tied to the finger, not to a
- * clock. Browsers without scroll-driven animation show the plain row.
+ * clock. Size only: a faded card made its small print hard to read. Browsers
+ * without scroll-driven animation show the plain row.
  */
 @keyframes gm-swipe-card {
   entry 0% {
-    opacity: 0.75;
     transform: scale(0.94);
     transform-origin: left center;
   }
   entry 100% {
-    opacity: 1;
     transform: none;
     transform-origin: left center;
   }
   exit 0% {
-    opacity: 1;
     transform: none;
     transform-origin: right center;
   }
   exit 100% {
-    opacity: 0.75;
     transform: scale(0.94);
     transform-origin: right center;
   }

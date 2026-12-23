@@ -134,7 +134,7 @@ describe("SkyDayStrip", () => {
     renderStrip([day({})]);
     const now = screen.getByRole("link", { name: NOW_TAB });
     expect(now).toHaveAttribute("aria-current", "page");
-    expect(now.className).toContain("bg-gm-text-inverse/20");
+    expect(now).toHaveAttribute("aria-current", "page");
     expect(now.className).not.toContain("border-b-4");
     expect(screen.getByRole("link", { name: FRIDAY })).not.toHaveAttribute(
       "aria-current"

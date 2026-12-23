@@ -77,7 +77,6 @@ export default async function SearchPage({
                 </Link>
                 <p className="text-body-sm text-gm-text-secondary leading-body-sm">
                   {entry.section}
-                  {entry.planned ? " · coming soon" : ""}
                   {" · "}
                   {entry.description}
                 </p>

@@ -120,7 +120,7 @@ export function SiteSearchDialog({
                     </span>
                     <span className="text-body-sm text-gm-text-secondary leading-body-sm truncate">
                       {entry.section}
-                      {entry.planned ? " · coming soon" : ""} ·{" "}
+                      {" · "}
                       {entry.description}
                     </span>
                   </span>

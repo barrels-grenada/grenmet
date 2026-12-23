@@ -3,6 +3,7 @@ import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
+import type { Viewport } from "next";
 import { Barlow_Condensed, Cabin, Noto_Sans } from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -53,6 +54,9 @@ const barlowCondensed = Barlow_Condensed({
 const THEME_DEFAULTS = { theme_mode: "light" } as const;
 
 export const metadata = SITE_METADATA;
+
+/** The phone's own bar takes the header's navy (`--gm-navy`), light and dark. */
+export const viewport: Viewport = { themeColor: "#150578" };
 
 export default function RootLayout({
   children,

@@ -124,11 +124,7 @@ it("switches the panel between tabs, each linking to its full page", async () =>
   // centred from `sm` up (owner, 8 Nov 2026).
   const tablist = screen.getByRole("tablist", { name: "Weather now" });
   expect(screen.getAllByRole("tab")).toHaveLength(5);
-  expect(tablist).toHaveClass(
-    "grid-flow-col",
-    "auto-cols-fr",
-    "sm:justify-center"
-  );
+  expect(tablist).toHaveClass("grid-flow-col", "auto-cols-fr", "sm:mx-auto");
   expect(tablist).not.toHaveClass("grid-cols-6");
   fireEvent.click(screen.getByRole("tab", { name: "Wind" }));
   expect(

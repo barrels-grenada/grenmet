@@ -157,7 +157,7 @@ export async function WeatherNow() {
           ) : (
             note?.alertUrl && (
               <a
-                className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
+                className="gm-tap text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
                 href={note.alertUrl}
               >
                 Read the alert

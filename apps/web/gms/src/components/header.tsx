@@ -116,7 +116,7 @@ export function Header({ alerts, green }: HeaderProps) {
           >
             <Logo
               className={cn(
-                "h-7 w-auto transition-[clip-path] duration-200 ease-out motion-reduce:transition-none min-[390px]:h-9 lg:h-8",
+                "ease-gm-out h-7 w-auto transition-[clip-path] duration-200 motion-reduce:transition-none min-[390px]:h-9 lg:h-8",
                 navOpen
                   ? "[clip-path:inset(0_76%_0_0)] lg:[clip-path:none]"
                   : "[clip-path:inset(0)]"
@@ -126,7 +126,7 @@ export function Header({ alerts, green }: HeaderProps) {
             <span
               aria-hidden="true"
               className={cn(
-                "font-gm-heading text-heading-sm leading-heading-sm absolute top-1/2 left-[30%] -translate-y-1/2 font-bold transition duration-200 ease-out motion-reduce:transition-none lg:hidden",
+                "font-gm-heading text-heading-sm leading-heading-sm ease-gm-out absolute top-1/2 left-[30%] -translate-y-1/2 font-bold transition duration-200 motion-reduce:transition-none lg:hidden",
                 navOpen ? "opacity-100" : "-translate-x-3 opacity-0"
               )}
             >
@@ -171,7 +171,7 @@ export function Header({ alerts, green }: HeaderProps) {
                 {["top-0", "top-1.5", "top-3"].map((position, bar) => (
                   <span
                     className={cn(
-                      "absolute left-0 h-0.5 w-6 rounded-full bg-current transition duration-200 ease-out motion-reduce:transition-none",
+                      "ease-gm-out absolute left-0 h-0.5 w-6 rounded-full bg-current transition duration-200 motion-reduce:transition-none",
                       position,
                       navOpen && bar === 0 && "translate-y-1.5 rotate-45",
                       navOpen && bar === 1 && "scale-x-0 opacity-0",

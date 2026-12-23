@@ -44,7 +44,7 @@ export function HomeSection({
             </h2>
             {link && (
               <Link
-                className="text-body-sm text-gm-blue-ink leading-body-sm sm:text-body sm:leading-body mb-1 flex shrink-0 items-center gap-1 font-semibold hover:underline"
+                className="gm-tap text-body-sm text-gm-blue-ink leading-body-sm sm:text-body sm:leading-body mb-1 flex shrink-0 items-center gap-1 font-semibold hover:underline"
                 href={link.href as Route}
               >
                 {link.label}

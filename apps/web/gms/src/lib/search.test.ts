@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isUnfinishedPath } from "@/lib/nav-sections";
 import type { SearchEntry } from "@/lib/search";
 import { buildSearchIndex, searchIndex } from "@/lib/search";
 
@@ -45,16 +46,20 @@ describe("searchIndex over the real menu", () => {
 });
 
 describe("searchIndex ranking", () => {
-  it("ranks title over description, and built over planned", () => {
+  it("ranks title over description", () => {
     const fixed = [
       entry({ href: "/desc", title: "Other", description: "Heat safety" }),
-      entry({ href: "/planned", title: "Heat index", planned: true }),
       entry({ href: "/title", title: "Heat index" }),
     ];
     expect(searchIndex(fixed, "heat").map((e) => e.href)).toEqual([
       "/title",
-      "/planned",
       "/desc",
     ]);
   });
+});
+
+it("finds finished pages only", () => {
+  const hrefs = buildSearchIndex().map((found) => found.href);
+  expect(hrefs).toContain("/weather/satellite");
+  expect(hrefs.filter(isUnfinishedPath)).toEqual([]);
 });

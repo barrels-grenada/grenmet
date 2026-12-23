@@ -131,17 +131,24 @@ export function WeatherNowPanel({
           or removed), centred as a row from `sm` up (owner, 8 Nov 2026). */}
       <div
         aria-label="Weather now"
-        className="grid auto-cols-fr grid-flow-col gap-0.5 p-1 sm:flex sm:justify-center sm:gap-1 sm:p-2"
+        className="relative isolate m-1 grid auto-cols-fr grid-flow-col sm:mx-auto sm:my-2 sm:w-[34rem] sm:max-w-full"
         role="tablist"
       >
+        {/* The marked tab slides to the one that is chosen. */}
+        <span
+          aria-hidden="true"
+          className="bg-gm-text-inverse/15 ring-gm-accent ease-gm-move absolute inset-y-0 left-0 -z-10 rounded-md ring-2 transition-transform duration-200 ring-inset motion-reduce:transition-none"
+          style={{
+            transform: `translateX(${TABS.indexOf(active) * 100}%)`,
+            width: `${100 / TABS.length}%`,
+          }}
+        />
         {TABS.map(({ key, label, Icon }) => (
           <button
             aria-controls={`${baseId}-panel`}
             aria-selected={tab === key}
             className={cn(
-              "text-caption leading-caption hover:bg-gm-text-inverse/10 sm:text-body sm:leading-body flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:whitespace-nowrap",
-              tab === key &&
-                "bg-gm-text-inverse/15 ring-gm-accent ring-2 ring-inset"
+              "text-caption leading-caption hover:bg-gm-text-inverse/10 sm:text-body sm:leading-body gm-press flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:whitespace-nowrap"
             )}
             id={`${baseId}-${key}`}
             key={key}
@@ -234,7 +241,7 @@ export function WeatherNowPanel({
                     <button
                       aria-current={item.id === current.id}
                       className={cn(
-                        "text-body leading-body hover:bg-gm-text-inverse/10 flex w-full items-baseline justify-between gap-3 px-1 py-2 text-left",
+                        "text-body leading-body hover:bg-gm-text-inverse/10 active:bg-gm-text-inverse/15 flex w-full items-baseline justify-between gap-3 px-1 py-2 text-left",
                         item.id === current.id && "font-bold"
                       )}
                       onClick={() => {
@@ -278,7 +285,7 @@ export function WeatherNowPanel({
         )}
 
         <Link
-          className="text-body text-gm-accent leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
+          className="gm-tap text-body text-gm-accent leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
           href={active.href as Route}
         >
           Open the full {active.label.toLowerCase()} page

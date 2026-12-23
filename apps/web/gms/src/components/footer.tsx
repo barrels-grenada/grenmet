@@ -123,7 +123,7 @@ export function Footer() {
             </div>
           </div>
           <Link
-            className="bg-gm-navy text-body text-gm-text-inverse leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
+            className="gm-press bg-gm-navy text-body text-gm-text-inverse leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
             href="/alerts/get-alerts"
           >
             Get alerts

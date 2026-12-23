@@ -263,7 +263,7 @@ export async function SectorDeskCard({
           })}
         </ul>
         <Link
-          className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
+          className="gm-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
           href={PLAN_YOUR_WEEK_HREF as Route}
         >
           See the whole week

@@ -163,7 +163,7 @@ function cmsCards(
 }
 
 const CARD =
-  "relative isolate flex h-full w-full flex-col gap-1 overflow-hidden rounded-gm-card bg-linear-to-br p-3 md:p-4 motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.98]";
+  "relative isolate flex h-full w-full flex-col gap-1 overflow-hidden rounded-gm-card bg-linear-to-br p-3 md:p-4 gm-press";
 
 const LINE = "border-t border-current/20 pt-2";
 

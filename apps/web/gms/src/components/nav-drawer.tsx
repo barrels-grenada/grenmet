@@ -176,7 +176,7 @@ function SectionRow({
         </Accordion.Trigger>
       </Accordion.Header>
       <Accordion.Panel
-        className="overflow-hidden transition-[height] duration-150 ease-out motion-reduce:transition-none"
+        className="ease-gm-out overflow-hidden transition-[height] duration-150 motion-reduce:transition-none"
         style={{ height: "var(--accordion-panel-height, 0)" }}
       >
         <div className="flex flex-col gap-3 pt-0.5 pb-4">
@@ -299,7 +299,7 @@ export function NavDrawer({
       <div className="from-gm-navy to-gm-navy-panel text-gm-text-inverse grid shrink-0 grid-cols-4 gap-2 bg-linear-to-b px-4 py-3 sm:px-6">
         {QUICK_LINKS.map(({ href, label, Icon }, row) => (
           <a
-            className="gm-menu-row bg-gm-text-inverse/10 active:bg-gm-text-inverse/25 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center font-semibold outline-none focus-visible:ring-2"
+            className="gm-menu-row gm-press bg-gm-text-inverse/10 active:bg-gm-text-inverse/25 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center font-semibold outline-none focus-visible:ring-2"
             href={href}
             key={href}
             onClick={onClose}
@@ -355,7 +355,7 @@ export function NavDrawer({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a
-            className="bg-gm-navy text-gm-text-inverse text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full font-bold outline-none focus-visible:ring-2"
+            className="gm-press bg-gm-navy text-gm-text-inverse text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full font-bold outline-none focus-visible:ring-2"
             href="/alerts/get-alerts"
             onClick={onClose}
           >
@@ -363,7 +363,7 @@ export function NavDrawer({
             Get alerts
           </a>
           <a
-            className="border-gm-border bg-background text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full border font-bold outline-none hover:underline focus-visible:ring-2"
+            className="gm-press border-gm-border bg-background text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full border font-bold outline-none hover:underline focus-visible:ring-2"
             href="/about/contact"
             onClick={onClose}
           >

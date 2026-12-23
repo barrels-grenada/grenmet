@@ -215,7 +215,7 @@ function DeskPostCard({
           </>
         )}
         <Link
-          className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
+          className="gm-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
           href={contentHref(item) as Route}
         >
           Read the article
@@ -254,7 +254,7 @@ function ShelfTile({
   return (
     <li className="flex">
       <Link
-        className="rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink flex w-full items-center gap-2.5 border px-3 py-2"
+        className="gm-press rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink flex w-full items-center gap-2.5 border px-3 py-2"
         href={href as Route}
       >
         <Icon aria-hidden="true" className="text-gm-sky-ink size-5 shrink-0" />
@@ -286,7 +286,7 @@ function OfficialShelf({ feed }: { feed: DeskFeed }) {
           Official products
         </h3>
         <Link
-          className="text-body-sm text-gm-blue-ink leading-body-sm flex min-h-11 items-center gap-1 font-semibold hover:underline"
+          className="gm-tap text-body-sm text-gm-blue-ink leading-body-sm flex min-h-11 items-center gap-1 font-semibold hover:underline"
           href={ALL_PRODUCTS as Route}
         >
           All products
@@ -611,7 +611,7 @@ export async function Explained() {
               Plain-language explainers from the forecast desk: trade winds,
               tropical waves, rain shadows and what a forecast really says.
             </span>
-            <span className="text-body text-gm-accent leading-body flex items-center gap-1 font-semibold group-hover:underline">
+            <span className="gm-tap text-body text-gm-accent leading-body flex items-center gap-1 font-semibold group-hover:underline">
               Read the explainers
               <ArrowRightIcon aria-hidden="true" className="size-4" />
             </span>
@@ -640,7 +640,7 @@ export async function Explained() {
                   key={item.id}
                 >
                   <Link
-                    className="text-body-base text-gm-heading leading-body-base flex min-h-11 items-center justify-between gap-3 py-2.5 font-semibold hover:underline sm:py-3.5"
+                    className="text-body-base text-gm-heading leading-body-base active:text-gm-blue-ink flex min-h-11 items-center justify-between gap-3 py-2.5 font-semibold hover:underline sm:py-3.5"
                     href={questionHref(item.slug) as Route}
                   >
                     {item.question}
@@ -654,7 +654,7 @@ export async function Explained() {
             </ul>
           </FeedState>
           <Link
-            className="rounded-gm-card bg-gm-surface-panel text-body-base text-gm-heading leading-body-base mt-3 flex items-center justify-between gap-3 px-4 py-3 font-semibold hover:underline sm:mt-4 sm:p-4"
+            className="gm-press rounded-gm-card bg-gm-surface-panel text-body-base text-gm-heading leading-body-base mt-3 flex items-center justify-between gap-3 px-4 py-3 font-semibold hover:underline sm:mt-4 sm:p-4"
             href="/explore/ask"
           >
             Have a question? Ask a meteorologist

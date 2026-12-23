@@ -101,15 +101,17 @@ function HeroCard({
       <p className="text-body-sm text-gm-text-inverse/80 leading-body-sm font-bold">
         {label}
       </p>
-      {/* Equal sides keep the big number in the middle on every tab. */}
-      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2.5 lg:gap-x-4">
-        <span className="text-body-base leading-body-base text-right font-bold tabular-nums">
+      {/* Equal sides keep the big number in the middle on every tab. A
+          narrow phone, and a tablet or desktop with its larger number, leave no
+          room beside it for "Medium": the two figures then stand under it. */}
+      <div className="flex w-full flex-wrap items-center justify-center gap-x-5 min-[390px]:max-sm:grid min-[390px]:max-sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[390px]:max-sm:gap-x-2.5">
+        <span className="text-body-base leading-body-base text-right font-bold tabular-nums empty:hidden min-[390px]:max-sm:empty:inline">
           {left}
         </span>
-        <p className="font-gm-display text-gm-numeral-hero font-semibold tabular-nums">
+        <p className="font-gm-display text-gm-numeral-hero order-first basis-full font-semibold tabular-nums min-[390px]:max-sm:order-none">
           {temperature}
         </p>
-        <span className="text-body-base leading-body-base text-left font-bold tabular-nums">
+        <span className="text-body-base leading-body-base text-left font-bold tabular-nums empty:hidden min-[390px]:max-sm:empty:inline">
           {right}
         </span>
       </div>
@@ -175,7 +177,7 @@ function ForecastLink({ today }: { today: TodayLink }) {
   const name = today.tonight ? "Tonight" : (today.dayName ?? "Today");
   return (
     <TabLink
-      className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent mt-1.5 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2 max-sm:hidden sm:mt-2"
+      className="gm-press bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent mt-1.5 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2 max-sm:hidden sm:mt-2"
       currentClassName=""
       data-analytics-day="today"
       data-analytics-event="forecast_tab_selected"

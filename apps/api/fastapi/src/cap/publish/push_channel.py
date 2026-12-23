@@ -125,15 +125,14 @@ async def publish_push(
         try:
             outcome = await push_service.send(subscription, build_payload(content))
         except Exception as exc:
-            raise PublishError(
-                {
-                    "delivered": delivered,
-                    "tried": sorted(tried),
-                    "removed": removed,
-                    "failures": failures,
-                    "error": type(exc).__name__,
-                }
-            ) from exc
+            # One browser must not hold up the others: a failed turn that does not
+            # count against it. The job still ends as failed and is tried again.
+            logger.warning(
+                "Push send raised for subscription %s: %s",
+                sub_id,
+                type(exc).__name__,
+            )
+            outcome = push_service.SendOutcome(ok=False, error=type(exc).__name__)
         if sub_id in tried:
             outcome = replace(outcome, counts=False)
         state = await push_service.record_outcome(

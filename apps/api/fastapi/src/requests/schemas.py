@@ -8,13 +8,14 @@ from pydantic import AfterValidator, EmailStr, Field, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
-from .kinds import FormModel, RequestDetails, Text, check_dates
+from .kinds import FormModel, Line, RequestDetails, Text, check_dates
 from .models import (
     MAX_RETENTION_DAYS,
     MIN_RETENTION_DAYS,
     FoundItemState,
     PropertyCategory,
     RequestAction,
+    RequestDecision,
     RequestKind,
     RequestState,
 )
@@ -35,13 +36,16 @@ class RequestFormsPublic(BaseModel):
 
 
 class SenderRequestCreate(FormModel):
-    name: Text = Field(min_length=2, max_length=120)
+    #: A random id the form makes for one request. Sending the same request again with
+    #: the same id answers the first reference and stores nothing.
+    request_key: uuid.UUID
+    name: Line = Field(min_length=2, max_length=120)
     email: EmailStr = Field(max_length=254)
     phone: str | None = Field(
         default=None, min_length=5, max_length=40, pattern=r"^[0-9+() .-]+$"
     )
     #: One of the airports the forms route lists; needed when it lists any.
-    airport: Text | None = Field(default=None, max_length=80)
+    airport: Line | None = Field(default=None, max_length=80)
     details: RequestDetails
     turnstile_token: Token | None = None
 
@@ -59,15 +63,17 @@ class SenderRequestReceived(BaseModel):
 
 
 class RequestStatusLookup(FormModel):
-    reference: Text = Field(min_length=4, max_length=30)
+    reference: Line = Field(min_length=4, max_length=30)
     email: EmailStr = Field(max_length=254)
     turnstile_token: Token | None = None
 
 
 class RequestStatusPublic(BaseModel):
-    """The state and its date, and nothing else about the request."""
+    """The state, the decision and the date, and nothing else about the request."""
 
     state: RequestState
+    #: How it ended; null while it is open.
+    decision: RequestDecision | None
     state_changed_at: UtcDateTime
 
 
@@ -81,7 +87,7 @@ def _distinct(values: list[str]) -> list[str]:
 
 
 Names = Annotated[
-    list[Annotated[Text, Field(min_length=2, max_length=80)]],
+    list[Annotated[Line, Field(min_length=2, max_length=80)]],
     Field(max_length=30),
     AfterValidator(_distinct),
 ]
@@ -119,6 +125,16 @@ class SenderRequestSummary(BaseModel):
 class SenderRequestPage(BaseModel):
     data: list[SenderRequestSummary]
     count: int
+
+
+class RequestAssignee(BaseModel):
+    user_id: uuid.UUID
+    #: Null when the account has no name of its own.
+    name: str | None
+
+
+class RequestAssignees(BaseModel):
+    data: list[RequestAssignee]
 
 
 class RequestHistoryEntry(BaseModel):
@@ -166,7 +182,7 @@ class RequestAssignment(FormModel):
     """A person, a team, both, or neither to clear the assignment."""
 
     assignee_user_id: uuid.UUID | None = None
-    team: Text | None = Field(default=None, max_length=80)
+    team: Line | None = Field(default=None, max_length=80)
 
 
 class FoundItemCreate(FormModel):
@@ -175,17 +191,17 @@ class FoundItemCreate(FormModel):
     category: PropertyCategory
     description: Text = Field(min_length=3, max_length=500)
     found_on: date
-    place_found: Text = Field(min_length=2, max_length=200)
-    airport: Text | None = Field(default=None, max_length=80)
-    storage_place: Text = Field(min_length=1, max_length=120)
+    place_found: Line = Field(min_length=2, max_length=200)
+    airport: Line | None = Field(default=None, max_length=80)
+    storage_place: Line = Field(min_length=1, max_length=120)
 
 
 class FoundItemUpdate(FormModel):
     """Only the fields sent are changed; none may be null."""
 
     description: Text = Field(default="", min_length=3, max_length=500)
-    place_found: Text = Field(default="", min_length=2, max_length=200)
-    storage_place: Text = Field(default="", min_length=1, max_length=120)
+    place_found: Line = Field(default="", min_length=2, max_length=200)
+    storage_place: Line = Field(default="", min_length=1, max_length=120)
 
 
 class FoundItemMatch(FormModel):
@@ -193,7 +209,7 @@ class FoundItemMatch(FormModel):
 
 
 class FoundItemHandOver(FormModel):
-    handed_over_to: Text = Field(min_length=2, max_length=120)
+    handed_over_to: Line = Field(min_length=2, max_length=120)
     #: Staff looked at a photo ID. The ID's number is never recorded.
     identity_checked: bool
 
@@ -212,7 +228,8 @@ class FoundItemPublic(BaseModel):
     id: str
     reference: str
     category: PropertyCategory
-    description: str
+    #: Null once removed, a retention period after the item left.
+    description: str | None
     found_on: date
     place_found: str
     airport: str | None
@@ -220,6 +237,7 @@ class FoundItemPublic(BaseModel):
     state: FoundItemState
     request_id: str | None
     handed_over_to: str | None
+    identity_checked: bool
     disposal_note: str | None
     released_at: UtcDateTime | None
     created_at: UtcDateTime
@@ -253,6 +271,8 @@ class RequestPersonRecord(BaseModel):
 
 class RequestPersonExport(BaseModel):
     requests: list[RequestPersonRecord]
+    #: Assistance requests of this person that the reader may not see.
+    assistance_left_out: int
 
 
 class RequestPersonErased(BaseModel):

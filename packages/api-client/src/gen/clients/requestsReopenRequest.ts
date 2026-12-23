@@ -27,7 +27,7 @@ type RequestsReopenRequestResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/reopen`
- * @description Needs a reason. Not possible once the contact details are removed.
+ * @description Needs a reason, which stays internal. Mails the sender that the request is looked at again. Not possible once the contact details are removed.
  * @summary Reopen a closed request
  */
 export function requestsReopenRequest<ThrowOnError extends boolean = true>(

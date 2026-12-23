@@ -24,6 +24,18 @@ class LookupFailedError(AppException):
         )
 
 
+class PublicBodyError(AppException):
+    """A public form's body of unknown (411), malformed (400) or too large size (413)."""
+
+
+class TooManyRequestsError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Too many requests. Please try again in an hour.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
 class FormNotOpenError(AppException):
     """The organisation does not take this kind of request from the public."""
 

@@ -27,7 +27,7 @@ type RequestsCompleteRequestResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/complete`
- * @description Mails the answer. 409 for a kind that needs an approval decision.
+ * @description Mails the answer. 409 for a kind that needs an approval decision. Once the contact details are removed, nothing is mailed and the answer is not kept.
  * @summary Complete a request
  */
 export function requestsCompleteRequest<ThrowOnError extends boolean = true>(

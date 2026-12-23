@@ -12915,7 +12915,10 @@ export { reportUpdateSchema } from "./reportUpdateSchema.js";
 export { requestActionSchema } from "./requestActionSchema.js";
 export { requestAnswerRequiredSchema } from "./requestAnswerRequiredSchema.js";
 export { requestAnswerSchema } from "./requestAnswerSchema.js";
+export { requestAssigneeSchema } from "./requestAssigneeSchema.js";
+export { requestAssigneesSchema } from "./requestAssigneesSchema.js";
 export { requestAssignmentSchema } from "./requestAssignmentSchema.js";
+export { requestDecisionSchema } from "./requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./requestKindSchema.js";
@@ -13145,6 +13148,20 @@ export {
   requestsListFoundItemsStatus422Schema,
 } from "./requestsListFoundItemsSchema.js";
 export {
+  requestsListRequestAssigneesErrorSchema,
+  requestsListRequestAssigneesHeadersSchema,
+  requestsListRequestAssigneesHeaderXBarrelsOrganisationSchema,
+  requestsListRequestAssigneesPathRequestIdSchema,
+  requestsListRequestAssigneesPathSchema,
+  requestsListRequestAssigneesResponseSchema,
+  requestsListRequestAssigneesStatus200Schema,
+  requestsListRequestAssigneesStatus400Schema,
+  requestsListRequestAssigneesStatus401Schema,
+  requestsListRequestAssigneesStatus403Schema,
+  requestsListRequestAssigneesStatus404Schema,
+  requestsListRequestAssigneesStatus422Schema,
+} from "./requestsListRequestAssigneesSchema.js";
+export {
   requestsListRequestsErrorSchema,
   requestsListRequestsHeadersSchema,
   requestsListRequestsHeaderXBarrelsOrganisationSchema,
@@ -13171,7 +13188,10 @@ export {
   requestsLookUpRequestStatusStatus200Schema,
   requestsLookUpRequestStatusStatus400Schema,
   requestsLookUpRequestStatusStatus404Schema,
+  requestsLookUpRequestStatusStatus411Schema,
+  requestsLookUpRequestStatusStatus413Schema,
   requestsLookUpRequestStatusStatus422Schema,
+  requestsLookUpRequestStatusStatus429Schema,
 } from "./requestsLookUpRequestStatusSchema.js";
 export {
   requestsMatchFoundItemBodySchema,
@@ -13242,7 +13262,11 @@ export {
   requestsSendRequestStatus201Schema,
   requestsSendRequestStatus400Schema,
   requestsSendRequestStatus404Schema,
+  requestsSendRequestStatus409Schema,
+  requestsSendRequestStatus411Schema,
+  requestsSendRequestStatus413Schema,
   requestsSendRequestStatus422Schema,
+  requestsSendRequestStatus429Schema,
 } from "./requestsSendRequestSchema.js";
 export {
   requestsStartRequestErrorSchema,

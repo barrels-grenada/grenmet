@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { requestsLookUpRequestStatus } from "../clients/requestsLookUpRequestStatus.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { RequestStatusLookup } from "../models/RequestStatusLookup.js";
 import type { RequestStatusPublic } from "../models/RequestStatusPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RequestsLookUpRequestStatusStatus429 = ApiError | ErrorMessage;
 
 type RequestsLookUpRequestStatusOptions = {
   body: RequestStatusLookup;
@@ -39,7 +42,14 @@ export function requestsLookUpRequestStatusMutationOptions<TContext = unknown>(
   const mutationKey = requestsLookUpRequestStatusMutationKey();
   return mutationOptions<
     RequestStatusPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsLookUpRequestStatusStatus429
+    >,
     RequestsLookUpRequestStatusOptions,
     TContext
   >({
@@ -57,14 +67,21 @@ export function requestsLookUpRequestStatusMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/public/{site_key}/status`
- * @description Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state and its date only. Every mismatch is the same 404.
+ * @description Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state, the decision and the date only. Every mismatch is the same 404.
  * @summary Look up the state of a request
  */
 export function useRequestsLookUpRequestStatus<TContext>(
   options: {
     mutation?: UseMutationOptions<
       RequestStatusPublic,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | RequestsLookUpRequestStatusStatus429
+      >,
       RequestsLookUpRequestStatusOptions,
       TContext
     > & { client?: QueryClient };
@@ -91,14 +108,28 @@ export function useRequestsLookUpRequestStatus<TContext>(
     config
   ) as UseMutationOptions<
     RequestStatusPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsLookUpRequestStatusStatus429
+    >,
     RequestsLookUpRequestStatusOptions,
     TContext
   >;
 
   return useMutation<
     RequestStatusPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsLookUpRequestStatusStatus429
+    >,
     RequestsLookUpRequestStatusOptions,
     TContext
   >(
@@ -110,7 +141,14 @@ export function useRequestsLookUpRequestStatus<TContext>(
     queryClient
   ) as UseMutationResult<
     RequestStatusPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsLookUpRequestStatusStatus429
+    >,
     RequestsLookUpRequestStatusOptions,
     TContext
   >;

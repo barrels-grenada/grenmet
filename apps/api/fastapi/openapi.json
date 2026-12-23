@@ -110423,7 +110423,7 @@
           "requests"
         ],
         "summary": "Send a request to a site",
-        "description": "Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. 404 when the site takes no requests or this kind is not open.",
+        "description": "Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open. At most 10 a minute, and 60 an hour that passed the bot check, per visitor.",
         "operationId": "requestsSendRequest",
         "parameters": [
           {
@@ -110487,6 +110487,54 @@
                 }
               }
             }
+          },
+          "411": {
+            "description": "The length of the request is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Requestssendrequest"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -110497,7 +110545,7 @@
           "requests"
         ],
         "summary": "Look up the state of a request",
-        "description": "Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state and its date only. Every mismatch is the same 404.",
+        "description": "Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state, the decision and the date only. Every mismatch is the same 404.",
         "operationId": "requestsLookUpRequestStatus",
         "parameters": [
           {
@@ -110558,6 +110606,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "411": {
+            "description": "The length of the request is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Requestslookuprequeststatus"
                 }
               }
             }
@@ -111275,6 +111361,114 @@
         }
       }
     },
+    "/api/v1/requests/org/requests/{request_id}/assignees": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "List who a request can be assigned to",
+        "description": "Members who may open this request: account id and name only.",
+        "operationId": "requestsListRequestAssignees",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^req_[0-9a-f]{16}$",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAssignees"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/requests/org/requests/{request_id}/assignment": {
       "put": {
         "tags": [
@@ -111537,7 +111731,7 @@
           "requests"
         ],
         "summary": "Complete a request",
-        "description": "Mails the answer. 409 for a kind that needs an approval decision.",
+        "description": "Mails the answer. 409 for a kind that needs an approval decision. Once the contact details are removed, nothing is mailed and the answer is not kept.",
         "operationId": "requestsCompleteRequest",
         "security": [
           {
@@ -111665,7 +111859,7 @@
           "requests"
         ],
         "summary": "Decline a request",
-        "description": "Mails the reason. 409 for a kind that needs an approval decision.",
+        "description": "Mails the reason. 409 for a kind that needs an approval decision. Once the contact details are removed, nothing is mailed and the reason is not kept.",
         "operationId": "requestsDeclineRequest",
         "security": [
           {
@@ -111793,7 +111987,7 @@
           "requests"
         ],
         "summary": "Approve a request",
-        "description": "Filming, late opening and cold storage only. Mails the answer.",
+        "description": "Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address.",
         "operationId": "requestsApproveRequest",
         "security": [
           {
@@ -111921,7 +112115,7 @@
           "requests"
         ],
         "summary": "Refuse a request that needs approval",
-        "description": "Filming, late opening and cold storage only. Mails the reason.",
+        "description": "Filming, late opening and cold storage only. Mails the reason. 409 for a request sent from your own email address.",
         "operationId": "requestsRejectRequest",
         "security": [
           {
@@ -112049,7 +112243,7 @@
           "requests"
         ],
         "summary": "Reopen a closed request",
-        "description": "Needs a reason. Not possible once the contact details are removed.",
+        "description": "Needs a reason, which stays internal. Mails the sender that the request is looked at again. Not possible once the contact details are removed.",
         "operationId": "requestsReopenRequest",
         "security": [
           {
@@ -113172,7 +113366,7 @@
           "requests"
         ],
         "summary": "Export what is held about a sender",
-        "description": "Every request sent with the email in the body, assistance included. Check that the person asking owns the address first. The export is audited.",
+        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. It is audited.",
         "operationId": "requestsExportRequestPerson",
         "security": [
           {
@@ -113269,7 +113463,7 @@
           "requests"
         ],
         "summary": "Erase a sender's details",
-        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, and the organisation's mail to it. Irreversible.",
+        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible.",
         "operationId": "requestsEraseRequestPerson",
         "security": [
           {
@@ -140690,7 +140884,14 @@
             "$ref": "#/components/schemas/PropertyCategory"
           },
           "description": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Description"
           },
           "found_on": {
@@ -140742,6 +140943,10 @@
             ],
             "title": "Handed Over To"
           },
+          "identity_checked": {
+            "type": "boolean",
+            "title": "Identity Checked"
+          },
           "disposal_note": {
             "anyOf": [
               {
@@ -140784,6 +140989,7 @@
           "state",
           "request_id",
           "handed_over_to",
+          "identity_checked",
           "disposal_note",
           "released_at",
           "created_at"
@@ -167006,6 +167212,48 @@
         "title": "RequestAnswerRequired",
         "description": "A question or a reason; it is mailed to the sender."
       },
+      "RequestAssignee": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "RequestAssignee"
+      },
+      "RequestAssignees": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RequestAssignee"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RequestAssignees"
+      },
       "RequestAssignment": {
         "properties": {
           "assignee_user_id": {
@@ -167037,6 +167285,16 @@
         "type": "object",
         "title": "RequestAssignment",
         "description": "A person, a team, both, or neither to clear the assignment."
+      },
+      "RequestDecision": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "declined",
+          "done"
+        ],
+        "title": "RequestDecision",
+        "description": "How a request ended, as the sender reads it."
       },
       "RequestFormsPublic": {
         "properties": {
@@ -167166,11 +167424,16 @@
             },
             "type": "array",
             "title": "Requests"
+          },
+          "assistance_left_out": {
+            "type": "integer",
+            "title": "Assistance Left Out"
           }
         },
         "type": "object",
         "required": [
-          "requests"
+          "requests",
+          "assistance_left_out"
         ],
         "title": "RequestPersonExport"
       },
@@ -167500,6 +167763,16 @@
           "state": {
             "$ref": "#/components/schemas/RequestState"
           },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state_changed_at": {
             "type": "string",
             "format": "date-time",
@@ -167509,10 +167782,11 @@
         "type": "object",
         "required": [
           "state",
+          "decision",
           "state_changed_at"
         ],
         "title": "RequestStatusPublic",
-        "description": "The state and its date, and nothing else about the request."
+        "description": "The state, the decision and the date, and nothing else about the request."
       },
       "RequisitionApprove": {
         "properties": {
@@ -173396,6 +173670,11 @@
       },
       "SenderRequestCreate": {
         "properties": {
+          "request_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Key"
+          },
           "name": {
             "type": "string",
             "maxLength": 120,
@@ -173484,6 +173763,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "request_key",
           "name",
           "email",
           "details"

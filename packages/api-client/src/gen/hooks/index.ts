@@ -5157,6 +5157,12 @@ export {
   requestsListFoundItemsQueryOptions,
   useRequestsListFoundItems,
 } from "./useRequestsListFoundItems.js";
+export type { RequestsListRequestAssigneesQueryKey } from "./useRequestsListRequestAssignees.js";
+export {
+  requestsListRequestAssigneesQueryKey,
+  requestsListRequestAssigneesQueryOptions,
+  useRequestsListRequestAssignees,
+} from "./useRequestsListRequestAssignees.js";
 export type { RequestsListRequestsQueryKey } from "./useRequestsListRequests.js";
 export {
   requestsListRequestsQueryKey,

@@ -16,6 +16,10 @@ import { lostPropertyDetailsSchema } from "./lostPropertyDetailsSchema.js";
  */
 export const senderRequestCreateSchema = z.strictObject({
   /**
+   * Request Key
+   */
+  request_key: z.uuid(),
+  /**
    * Name
    */
   name: z.string().min(2).max(120),

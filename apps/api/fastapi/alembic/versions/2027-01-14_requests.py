@@ -47,15 +47,19 @@ def upgrade() -> None:
         sa.Column("id", sa.String(40), nullable=False),
         sa.Column("organisation_id", sa.String(100), nullable=False),
         sa.Column("reference", sa.String(20), nullable=False),
+        sa.Column("site_key", sa.String(40), nullable=False),
+        sa.Column("request_key", sa.Uuid(), nullable=False),
         sa.Column("kind", sa.String(20), nullable=False),
         sa.Column("state", sa.String(20), nullable=False),
         sa.Column("airport", sa.String(80), nullable=True),
         sa.Column("name", sa.String(120), nullable=True),
         sa.Column("email", sa.String(320), nullable=True),
+        sa.Column("sender_hash", sa.String(64), nullable=True),
         sa.Column("phone", sa.String(40), nullable=True),
         sa.Column("details", postgresql.JSONB(), nullable=True),
         sa.Column("assignee_user_id", sa.Uuid(), nullable=True),
         sa.Column("team", sa.String(80), nullable=True),
+        sa.Column("promised_days", sa.Integer(), nullable=False),
         sa.Column("closed_at", sa.DateTime(), nullable=True),
         sa.Column("contact_removed_at", sa.DateTime(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -70,6 +74,7 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("reference", name="request_reference_key"),
         sa.UniqueConstraint("id", "organisation_id", name="request_id_key"),
+        sa.UniqueConstraint("site_key", "request_key", name="request_site_key_key"),
         sa.CheckConstraint(
             "kind IN ('lost_property', 'assistance', 'feedback', 'filming', "
             "'late_opening', 'cold_storage')",
@@ -92,7 +97,33 @@ def upgrade() -> None:
         schema=SCHEMA,
     )
     op.create_index(
-        "request_email_idx", "request", ["organisation_id", "email"], schema=SCHEMA
+        "request_email_idx", "request", ["email", "organisation_id"], schema=SCHEMA
+    )
+    op.create_index(
+        "request_sender_idx",
+        "request",
+        ["organisation_id", "sender_hash", "created_at"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "request_recent_idx",
+        "request",
+        ["organisation_id", "created_at"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        "request_closed_idx",
+        "request",
+        ["closed_at"],
+        schema=SCHEMA,
+        postgresql_where=sa.text("contact_removed_at IS NULL"),
+    )
+    op.create_index(
+        "request_untouched_idx",
+        "request",
+        ["updated_at"],
+        schema=SCHEMA,
+        postgresql_where=sa.text("contact_removed_at IS NULL"),
     )
     op.create_table(
         "request_event",
@@ -130,7 +161,7 @@ def upgrade() -> None:
         sa.Column("organisation_id", sa.String(100), nullable=False),
         sa.Column("reference", sa.String(20), nullable=False),
         sa.Column("category", sa.String(20), nullable=False),
-        sa.Column("description", sa.String(500), nullable=False),
+        sa.Column("description", sa.String(500), nullable=True),
         sa.Column("found_on", sa.Date(), nullable=False),
         sa.Column("place_found", sa.String(200), nullable=False),
         sa.Column("airport", sa.String(80), nullable=True),
@@ -139,6 +170,7 @@ def upgrade() -> None:
         sa.Column("request_id", sa.String(40), nullable=True),
         sa.Column("recorded_by", sa.Uuid(), nullable=False),
         sa.Column("handed_over_to", sa.String(120), nullable=True),
+        sa.Column("identity_checked", sa.Boolean(), nullable=False),
         sa.Column("disposal_note", sa.String(500), nullable=True),
         sa.Column("released_at", sa.DateTime(), nullable=True),
         sa.Column("released_by", sa.Uuid(), nullable=True),
@@ -183,6 +215,13 @@ def upgrade() -> None:
         "found_item",
         ["request_id", "organisation_id"],
         schema=SCHEMA,
+    )
+    op.create_index(
+        "found_item_removal_idx",
+        "found_item",
+        ["released_at"],
+        schema=SCHEMA,
+        postgresql_where=sa.text("description IS NOT NULL"),
     )
 
 

@@ -24,10 +24,24 @@ messages, or its organisation is suspended or has no `requests` entitlement.
 | Route | Limit per address | Answer |
 | --- | --- | --- |
 | `GET /public/{site_key}/forms` | 60 a minute | `kinds` open today, `airports` to choose from, `retention_days` |
-| `POST /public/{site_key}/requests` | 5 a minute | 201 `reference`, `kind`, `state`, `received_at`; 404 when the kind is closed |
-| `POST /public/{site_key}/status` | 10 a minute | body `reference`, `email`; answers `state`, `state_changed_at` only; every mismatch is the same 404 |
+| `POST /public/{site_key}/requests` | 10 a minute, and 60 an hour that passed the bot check | 201 `reference`, `kind`, `state`, `received_at`; 404 when the kind is closed |
+| `POST /public/{site_key}/status` | 10 a minute | body `reference`, `email`; answers `state`, `decision` (`approved`, `declined`, `done` or null) and `state_changed_at` only; every mismatch is the same 404 |
 
-Both POST routes apply the site's Turnstile policy (`turnstile_token`, 400 when refused).
+Both POST routes apply the site's Turnstile policy (`turnstile_token`, 400 when refused)
+and take at most 32 KiB (413; 411 without a length).
+
+`request_key` is a random UUID the form makes. The same request sent again with the same
+key on the same site answers the first reference and stores nothing; other answers with
+that key are a 409.
+
+Sending works in this order: size, fields, the limit a minute, the site and form, the bot
+check with no transaction open, the limit an hour, the site and form again, the write. The
+number of saved requests never closes a form. Past 30 an hour in one organisation its mails
+go out one request a minute and inbox readers get one notice an hour.
+
+One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
+and `+` tags. A suppressed address gets none.
+
 `details` in the request body is typed by `details.kind`. `airport` is needed when the
 forms route lists airports and refused when it lists none.
 
@@ -40,7 +54,7 @@ organisation is 404.
 | --- | --- |
 | `GET /org/requests` (`kind`, `state`, `team`, `mine`, `page`, `size`), `GET /org/requests/{id}` | `requests.requests.read`; assistance requests also need `requests.assistance.read` |
 | `POST /org/requests/{id}/start`, `/wait` (mails a question) | `requests.requests.progress` |
-| `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
+| `GET /org/requests/{id}/assignees` (id and name of members who may open it), `PUT /org/requests/{id}/assignment` (person, team, both or neither) | `requests.requests.assign` |
 | `POST /org/requests/{id}/notes` (never mailed) | `requests.notes.write` |
 | `POST /org/requests/{id}/complete`, `/decline` | `requests.requests.complete`, `.decline` |
 | `POST /org/requests/{id}/approve`, `/reject` | `requests.requests.approve` |
@@ -54,7 +68,13 @@ organisation is 404.
 | `POST /org/people/export`, `/org/people/erase` (email in the body, audited) | `requests.people.export`, `.erase` |
 
 A move the state refuses is 409. Answers of `wait`, `complete`, `decline`, `approve`
-and `reject` are mailed to the sender.
+and `reject` are mailed to the sender, and the subject names the decision. `reopen` mails
+that the request is looked at again, without the reason. After the contact details are
+removed a request can still be closed: nothing is mailed and the text is not stored.
+Nobody decides on a request sent from their own address (409).
+
+Notices to staff (the site's inbox, the bell) and the organisation's history never name the
+kind, because their readers may not have `requests.assistance.read`.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
 `requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
@@ -63,4 +83,12 @@ one; organisation owners and admins hold every key, as in every product.
 ## Settings
 
 `open_kinds`, `airports`, `teams`, `retention_days` (90 to 730, default 180). With no
-settings saved, no form is open.
+settings saved, no form is open. A request keeps the period its form showed, or
+today's setting if that is shorter.
+
+## One person's data
+
+The export holds everything stored under the address, internal notes and requests other
+people sent with it included. Without `requests.assistance.read` it leaves assistance
+requests out and gives their number in `assistance_left_out`. Erasing covers every kind and
+the request mail to the address; the organisation's other mail stays.

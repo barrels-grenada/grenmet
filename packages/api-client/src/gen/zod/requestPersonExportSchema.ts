@@ -14,4 +14,8 @@ export const requestPersonExportSchema = z.object({
    * Requests
    */
   requests: z.array(requestPersonRecordSchema),
+  /**
+   * Assistance Left Out
+   */
+  assistance_left_out: z.int(),
 });

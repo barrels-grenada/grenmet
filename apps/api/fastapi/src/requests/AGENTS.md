@@ -3,13 +3,15 @@
 **Owner:** Barrels platform; first organisation is the Grenada Airports Authority (#1892). Requests the public sends to an organisation's site, and the staff inbox that answers them. Contract: `docs/api/requests-reference.md`.
 
 - **Kinds are code, not data.** `kinds.py` holds the typed fields of each kind; `RequestKind` and the site's form (`apps/web/mbia/src/lib/request-kinds.ts`) list the same ones. There is no form builder. Filming, late opening and cold storage end with a decision (`APPROVAL_KINDS`) and need `requests.requests.approve`.
-- **Public routes reuse the contact form's parts**: site key, `accepts_contact`, Turnstile policy and inbox (`organisations.sites`), `require_turnstile`, `enqueue_email`. Do not write a second one. They answer 404 unless the organisation has the `requests` entitlement; a kind also has to be open in the settings. A new organisation has none open.
-- **Never confirm a reference or an email.** The lookup is one query on both and one refusal. It answers the state and its date only.
-- **Mail to a sender never repeats what the sender typed**: anybody can type a stranger's address. The staff notice holds the kind and reference only. At most 5 confirmations a day go to one address.
+- **Public routes reuse the contact form's parts**: site key, `accepts_contact`, Turnstile policy and inbox (`organisations.sites`), `require_turnstile`, `enqueue_email`. Do not write a second one. The order of work is in `public_router.py`; keep it. They answer 404 unless the organisation has the `requests` entitlement; a kind also has to be open in the settings. A new organisation has none open.
+- **Never confirm a reference or an email.** The lookup is one query on both and one refusal. It answers the state, the decision and the date only.
+- **A lost answer is not a second request**: `request_key` is unique per site and answers the first reference.
+- **A flood never closes a form.** `public._pace` slows the mails and rings staff.
+- **Mail to a sender never repeats what the sender typed**: anybody can type a stranger's address. At most 5 confirmations a day go to one mailbox (`sender_hash`, counted under a lock), none to a suppressed address. All mail goes through `mail.queue`: its key lets erasure find it.
 - **States** change only through `transitions.py`; each route names its own key. `start` refuses a closed request because reopening has another key.
-- **Assistance requests can say something about health.** They are missing from every list and are 404 without `requests.assistance.read` (`service.visible_kinds`). The form asks for the kind of help and never for a condition.
-- **Personal data** lives in `request` (name, email, phone, details), `request_event.text` and `found_item.handed_over_to`. `privacy._remove` is the one place that clears it. A new personal field goes there, in `export_person` and in the excluded columns of `audit.py`.
-- **Retention**: details go `retention_days` after closing (default 180, 90 to 730, per organisation), and from a request untouched for 730 days. Job `remove_expired_request_contacts`, daily 04:20 UTC.
+- **Assistance requests can say something about health.** They are missing from every list and are 404 without `requests.assistance.read` (`service.visible_kinds`). The form asks for the kind of help and never for a condition. The kind stays out of the audit history, the staff mail and the bell, for every kind: naming the others would give this one away.
+- **Personal data** lives in `request` (name, email, phone, details), `request_event.text`, and `found_item.description`, `disposal_note` and `handed_over_to`. After removal nothing about the sender is stored again. `privacy._remove` is the one place that clears it. A new personal field goes there, in `export_person` and in the excluded columns of `audit.py`.
+- **Retention**: details go `retention_days` after closing (default 180, 90 to 730, per organisation; never longer than `promised_days`, what the form showed), and from a request untouched for 730 days. Job `remove_expired_request_contacts`, daily 04:20 UTC.
 - **Account deletion** clears requests sent from the account's address only when that address was verified.
 - No API key reaches this product (`NO_API_KEY_PRODUCTS`).
 

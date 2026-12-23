@@ -4,17 +4,19 @@
  */
 
 import * as z from "zod";
+import { requestDecisionSchema } from "./requestDecisionSchema.js";
 import { requestStateSchema } from "./requestStateSchema.js";
 
 /**
  * RequestStatusPublic
- * The state and its date, and nothing else about the request.
+ * The state, the decision and the date, and nothing else about the request.
  */
 export const requestStatusPublicSchema = z.object({
   /**
    * RequestState
    */
   state: requestStateSchema,
+  decision: z.union([requestDecisionSchema, z.null().nullable()]),
   /**
    * State Changed At
    */

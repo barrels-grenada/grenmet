@@ -1128,13 +1128,14 @@ def enqueue_email(
     props: dict[str, Any] | None = None,
     html: str | None = None,
     organisation_id: str | None = None,
+    run_at: datetime | None = None,
 ) -> OutboundEmail:
     """Queue an email for the worker, inside the caller's transaction.
 
     The ``OutboundEmail`` row holds the content and is the delivery log; an
     ``email.deliver`` outbox row (same transaction) sends it and owns retry and
     backoff. Non-transactional mail is dropped at send time for suppressed
-    addresses.
+    addresses. ``run_at`` delays the send.
 
     Pass ``organisation_id`` whenever the mail may go to an organisation's contact.
     Contact erasure matches mail on the address AND this organisation, so a row
@@ -1154,7 +1155,7 @@ def enqueue_email(
         organisation_id=organisation_id,
     )
     session.add(row)
-    _queue_delivery(session, row.id)
+    _queue_delivery(session, row.id, run_at=run_at)
     return row
 
 

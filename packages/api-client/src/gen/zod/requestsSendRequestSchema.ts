@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { senderRequestCreateSchema } from "./senderRequestCreateSchema.js";
 import { senderRequestReceivedSchema } from "./senderRequestReceivedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -32,10 +33,36 @@ export const requestsSendRequestStatus400Schema = apiErrorSchema;
 export const requestsSendRequestStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsSendRequestStatus409Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsSendRequestStatus411Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsSendRequestStatus413Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
 export const requestsSendRequestStatus422Schema = validationErrorResponseSchema;
+
+/**
+ * Response 429 Requestssendrequest
+ */
+export const requestsSendRequestStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
 
 export const requestsSendRequestResponseSchema =
   requestsSendRequestStatus201Schema;
@@ -43,7 +70,11 @@ export const requestsSendRequestResponseSchema =
 export const requestsSendRequestErrorSchema = z.union([
   requestsSendRequestStatus400Schema,
   requestsSendRequestStatus404Schema,
+  requestsSendRequestStatus409Schema,
+  requestsSendRequestStatus411Schema,
+  requestsSendRequestStatus413Schema,
   requestsSendRequestStatus422Schema,
+  requestsSendRequestStatus429Schema,
 ]);
 
 /**

@@ -5,14 +5,20 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import service as auth_service
 from src.notifications.models import OutboundEmail
+from src.notifications.service import enqueue_email
 from src.requests import privacy
-from src.requests.models import FoundItem, RequestEvent, SenderRequest
+from src.requests.models import (
+    FoundItem,
+    RequestEvent,
+    RequestSettings,
+    SenderRequest,
+)
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 from tests.requests.support import API, PAST, Desk, open_desk
@@ -32,6 +38,12 @@ async def _assert_removed(db: AsyncSession, request_id: str) -> None:
         select(RequestEvent.text).where(RequestEvent.request_id == request_id)
     )
     assert set(texts.all()) == {None}
+
+
+async def _erase(desk: Desk, address: str) -> None:
+    keeper = await desk.member("requests-privacy")
+    erased = await desk.post("/people/erase", keeper, {"email": address})
+    assert erased.json() == {"requests": 1}, erased.text
 
 
 async def _remove_expired(db: AsyncSession) -> None:
@@ -89,13 +101,16 @@ async def test_export_then_erase_one_person(
     await _assert_removed(db_async, request_id)
     item = await db_async.get(FoundItem, item_id, populate_existing=True)
     assert item is not None
-    assert item.handed_over_to is None
+    assert (item.handed_over_to, item.description) == (None, None)
     assert (await _stored(db_async, bystander)).email is not None
     left = await db_async.scalars(
         select(OutboundEmail).where(OutboundEmail.to_email == address)
     )
     assert left.all() == []
-    assert (await desk.post("/people/export", keeper, body)).json() == {"requests": []}
+    assert (await desk.post("/people/export", keeper, body)).json() == {
+        "requests": [],
+        "assistance_left_out": 0,
+    }
 
     trail = await db_async.scalars(
         select(AuditEntry)
@@ -117,7 +132,7 @@ async def test_a_request_without_contact_details_can_only_be_closed(
     address = "gone@example.com"
     request_id = await desk.request_id("feedback", email=address)
     owner = desk.owner_headers
-    await desk.post("/people/erase", owner, {"email": address})
+    await _erase(desk, address)
     base = f"/requests/{request_id}"
     question = {"answer": "Are you there?"}
     assert (await desk.post(f"{base}/wait", owner, question)).status_code == 409
@@ -172,12 +187,44 @@ async def test_a_request_nobody_closed_and_a_collectors_name_go_too(
         .where(FoundItem.id == item_id)
         .values(released_at=utc_now() - timedelta(days=181))
     )
+    # Thrown away: a passport's description and the note carry a name as well.
+    made = await desk.post(
+        "/found-items",
+        desk.owner_headers,
+        {
+            "category": "document",
+            "description": "Passport of Jane Reader",
+            "found_on": PAST,
+            "place_found": "Gate 2",
+            "storage_place": "Safe",
+        },
+    )
+    passport_id = made.json()["id"]
+    await desk.post(
+        f"/found-items/{passport_id}/dispose",
+        desk.owner_headers,
+        {"note": "Sent to the office that issued it to Jane"},
+    )
+    await db_async.execute(
+        update(FoundItem)
+        .where(FoundItem.id == passport_id)
+        .values(released_at=utc_now() - timedelta(days=181))
+    )
+    kept = await _collected(desk, await desk.request_id())
     await db_async.commit()
     await _remove_expired(db_async)
     await _assert_removed(db_async, forgotten)
-    item = await db_async.get(FoundItem, item_id, populate_existing=True)
-    assert item is not None
-    assert item.handed_over_to is None
+    for gone in (item_id, passport_id):
+        item = await db_async.get(FoundItem, gone, populate_existing=True)
+        assert item is not None
+        assert (item.description, item.disposal_note, item.handed_over_to) == (
+            None,
+            None,
+            None,
+        )
+    recent = await db_async.get(FoundItem, kept, populate_existing=True)
+    assert recent is not None
+    assert recent.handed_over_to == "Jane Reader"
 
 
 @pytest.mark.parametrize("verified", [True, False])
@@ -201,9 +248,176 @@ async def test_the_lookup_stops_when_the_details_are_gone(
     desk = await open_desk(db_async, async_client)
     address = "lookup-gone@example.com"
     sent = await desk.send("feedback", email=address)
-    await desk.post("/people/erase", desk.owner_headers, {"email": address})
+    await _erase(desk, address)
     answer = await async_client.post(
         f"{API}/public/{desk.site_key}/status",
         json={"reference": sent.json()["reference"], "email": address},
     )
     assert answer.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("kind", "step"),
+    [
+        ("feedback", "complete"),
+        ("feedback", "decline"),
+        ("filming", "approve"),
+        ("filming", "reject"),
+    ],
+)
+async def test_an_answer_after_removal_is_not_stored(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, kind: str, step: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"after-{step}@example.com"
+    request_id = await desk.request_id(kind, email=address)
+    await _erase(desk, address)
+    answer = {"answer": "We phoned Jane Reader about it"}
+    closed = await desk.post(
+        f"/requests/{request_id}/{step}", desk.owner_headers, answer
+    )
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["closed_at"] is not None
+    await _assert_removed(db_async, request_id)
+
+
+async def test_a_name_does_not_come_back_through_a_hand_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = "matched-then-erased@example.com"
+    request_id = await desk.request_id(email=address)
+    owner = desk.owner_headers
+    made = await desk.post(
+        "/found-items",
+        owner,
+        {
+            "category": "bag",
+            "description": "Blue backpack",
+            "found_on": PAST,
+            "place_found": "Gate 2",
+            "storage_place": "Shelf 4",
+        },
+    )
+    item = f"/found-items/{made.json()['id']}"
+    await desk.post(f"{item}/match", owner, {"request_id": request_id})
+    await _erase(desk, address)
+    given = await desk.post(
+        f"{item}/hand-over",
+        owner,
+        {"handed_over_to": "Jane Reader", "identity_checked": True},
+    )
+    assert given.status_code == 200, given.text
+    assert given.json()["handed_over_to"] is None
+    # Still held when the details went, so staff could recognise it until now.
+    assert given.json()["description"] == "Blue backpack"
+
+
+async def test_the_promised_period_holds_when_the_setting_grows(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, retention_days=100)
+    promised = await desk.request_id("feedback")
+    await _set_retention(db_async, desk, 365)
+    later = await desk.request_id("feedback")
+    for request_id in (promised, later):
+        await desk.post(f"/requests/{request_id}/complete", desk.owner_headers, {})
+    await db_async.execute(
+        update(SenderRequest)
+        .where(SenderRequest.id.in_((promised, later)))
+        .values(closed_at=utc_now() - timedelta(days=110))
+    )
+    await db_async.commit()
+    await _remove_expired(db_async)
+    await _assert_removed(db_async, promised)
+    assert (await _stored(db_async, later)).email is not None
+    # A shorter setting of today counts for older requests as well.
+    await _set_retention(db_async, desk, 90)
+    await _remove_expired(db_async)
+    await _assert_removed(db_async, later)
+
+
+async def _set_retention(db: AsyncSession, desk: Desk, days: int) -> None:
+    await db.execute(
+        update(RequestSettings)
+        .where(RequestSettings.organisation_id == desk.org_id)
+        .values(retention_days=days)
+        .execution_options(synchronize_session="fetch")
+    )
+    await db.commit()
+
+
+async def test_a_note_counts_as_activity(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id("feedback")
+    await db_async.execute(
+        update(SenderRequest)
+        .where(SenderRequest.id == request_id)
+        .values(updated_at=utc_now() - timedelta(days=privacy.STALE_DAYS + 1))
+    )
+    await db_async.commit()
+    note = {"text": "Still waiting for the contractor"}
+    await desk.post(f"/requests/{request_id}/notes", desk.owner_headers, note)
+    await _remove_expired(db_async)
+    assert (await _stored(db_async, request_id)).email is not None
+
+
+async def test_erasing_leaves_the_organisations_other_mail_alone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = "two-mails@example.com"
+    await desk.request_id("feedback", email=address)
+    enqueue_email(
+        session=db_async,
+        to_email=address,
+        subject="Your newsletter",
+        transactional=False,
+        html="<p>News</p>",
+        organisation_id=desk.org_id,
+    )
+    await db_async.commit()
+    await _erase(desk, address)
+    left = await db_async.scalars(
+        select(OutboundEmail.subject).where(OutboundEmail.to_email == address)
+    )
+    assert left.all() == ["Your newsletter"]
+
+
+async def test_an_export_says_how_many_assistance_requests_it_leaves_out(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"both-{desk.site_key}@example.com"
+    await desk.request_id("feedback", email=address)
+    await desk.request_id("assistance", email=address)
+    body = {"email": address}
+    keeper = await desk.member("requests-privacy")
+    partly = (await desk.post("/people/export", keeper, body)).json()
+    assert [row["kind"] for row in partly["requests"]] == ["feedback"]
+    assert partly["assistance_left_out"] == 1
+    both = await desk.member("requests-privacy", "requests-assistance")
+    whole = (await desk.post("/people/export", both, body)).json()
+    assert {row["kind"] for row in whole["requests"]} == {"feedback", "assistance"}
+    assert whole["assistance_left_out"] == 0
+
+
+async def test_removal_and_the_search_by_email_have_an_index(
+    db_async: AsyncSession,
+) -> None:
+    rows = await db_async.execute(
+        text(
+            "SELECT indexname, indexdef FROM pg_indexes "
+            "WHERE schemaname = 'requests' AND tablename IN ('request', 'found_item')"
+        )
+    )
+    found = {row.indexname: row.indexdef for row in rows}
+    for name, column in (
+        ("request_closed_idx", "(closed_at) WHERE (contact_removed_at IS NULL)"),
+        ("request_untouched_idx", "(updated_at) WHERE (contact_removed_at IS NULL)"),
+        ("found_item_removal_idx", "(released_at) WHERE (description IS NOT NULL)"),
+        ("request_email_idx", "(email, organisation_id)"),
+    ):
+        assert found[name].endswith(column)

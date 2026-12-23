@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { requestStatusLookupSchema } from "./requestStatusLookupSchema.js";
 import { requestStatusPublicSchema } from "./requestStatusPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -16,7 +17,7 @@ export const requestsLookUpRequestStatusPathSiteKeySchema = z.string().max(40);
 
 /**
  * RequestStatusPublic
- * The state and its date, and nothing else about the request.
+ * The state, the decision and the date, and nothing else about the request.
  */
 export const requestsLookUpRequestStatusStatus200Schema =
   requestStatusPublicSchema;
@@ -34,11 +35,31 @@ export const requestsLookUpRequestStatusStatus400Schema = apiErrorSchema;
 export const requestsLookUpRequestStatusStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsLookUpRequestStatusStatus411Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsLookUpRequestStatusStatus413Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
 export const requestsLookUpRequestStatusStatus422Schema =
   validationErrorResponseSchema;
+
+/**
+ * Response 429 Requestslookuprequeststatus
+ */
+export const requestsLookUpRequestStatusStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
 
 export const requestsLookUpRequestStatusResponseSchema =
   requestsLookUpRequestStatusStatus200Schema;
@@ -46,7 +67,10 @@ export const requestsLookUpRequestStatusResponseSchema =
 export const requestsLookUpRequestStatusErrorSchema = z.union([
   requestsLookUpRequestStatusStatus400Schema,
   requestsLookUpRequestStatusStatus404Schema,
+  requestsLookUpRequestStatusStatus411Schema,
+  requestsLookUpRequestStatusStatus413Schema,
   requestsLookUpRequestStatusStatus422Schema,
+  requestsLookUpRequestStatusStatus429Schema,
 ]);
 
 /**

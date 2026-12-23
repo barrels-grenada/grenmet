@@ -141,6 +141,7 @@ class Desk:
 
 def form(kind: str = "lost_property", **overrides: Any) -> dict[str, Any]:
     return {
+        "request_key": str(uuid.uuid4()),
         "name": "Jane Reader",
         "email": f"jane-{uuid.uuid4().hex[:10]}@example.com",
         "phone": "+1 473 555 0100",

@@ -6,6 +6,7 @@
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
 import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { SenderRequestCreate } from "../models/SenderRequestCreate.js";
 import type { SenderRequestReceived } from "../models/SenderRequestReceived.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -14,12 +15,16 @@ type RequestsSendRequestResponses = {
   "201": SenderRequestReceived;
   "400": ApiError;
   "404": ApiError;
+  "409": ApiError;
+  "411": ApiError;
+  "413": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/requests/public/{site_key}/requests`
- * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. 404 when the site takes no requests or this kind is not open.
+ * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open. At most 10 a minute, and 60 an hour that passed the bot check, per visitor.
  * @summary Send a request to a site
  */
 export function requestsSendRequest<ThrowOnError extends boolean = true>(

@@ -12,7 +12,13 @@ from src.utils.timezones import local_today
 
 from . import service
 from .exceptions import RequestConflictError, RequestNotFoundError
-from .models import FoundItem, FoundItemState, PropertyCategory, RequestKind
+from .models import (
+    FoundItem,
+    FoundItemState,
+    PropertyCategory,
+    RequestKind,
+    SenderRequest,
+)
 from .schemas import FoundItemCreate, FoundItemPublic, FoundItemUpdate
 from .transitions import is_closed, move_found_item
 
@@ -28,7 +34,10 @@ async def find(
         FoundItem.id == item_id, FoundItem.organisation_id == organisation_id
     )
     if lock:
-        statement = statement.with_for_update()
+        # Read again under the lock: the row may have been loaded before it.
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
     item: FoundItem | None = await session.scalar(statement)
     if item is None:
         raise RequestNotFoundError("Found item")
@@ -134,9 +143,23 @@ async def unmatch(
 async def hand_over(
     session: AsyncSession, context: OrgContext, item_id: str, to: str
 ) -> FoundItem:
+    # Request first, then item: the order privacy.py takes its locks in.
+    matched_id = (await find(session, context.organisation_id, item_id)).request_id
+    removed_at = await session.scalar(
+        select(SenderRequest.contact_removed_at)
+        .where(
+            SenderRequest.id == matched_id,
+            SenderRequest.organisation_id == context.organisation_id,
+        )
+        .with_for_update()
+    )
     item = await find(session, context.organisation_id, item_id, lock=True)
+    if item.request_id != matched_id:
+        raise RequestConflictError("The match changed. Read the item again")
     move_found_item(item, FoundItemState.HANDED_OVER)
-    item.handed_over_to = to
+    # The sender's details were removed: their name must not come back here.
+    item.handed_over_to = to if removed_at is None else None
+    item.identity_checked = True
     item.released_at = utc_now()
     item.released_by = context.user.id
     await session.flush()

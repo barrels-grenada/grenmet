@@ -62,10 +62,12 @@ async def test_the_sender_gets_the_reference_and_nobody_mails_the_senders_words(
     for mail in (*to_sender, *to_staff):
         text = mail.subject + json.dumps(mail.props)
         assert reference in text
+        assert mail.dedupe_key is not None
         assert "Mallory" not in text
         assert "backpack" not in text
         assert mail.organisation_id == desk.org_id
     assert payload["email"] not in json.dumps(to_staff[0].props)
+    assert "Lost property" not in to_staff[0].subject + json.dumps(to_staff[0].props)
     # The outbox names the mail by id and holds nothing of the sender.
     queued = await db_async.scalars(
         select(Outbox).where(
@@ -155,6 +157,8 @@ async def test_the_airport_is_asked_only_where_there_is_a_choice(
         ("late_opening", {"expected_time": "25:00"}),
         ("cold_storage", {"min_temperature_c": 10}),
         ("cold_storage", {"goods": "x" * 301}),
+        # Invisible padding does not make an answer long enough.
+        ("lost_property", {"description": "ab" + "\u200b" * 10}),
     ],
 )
 async def test_a_wrong_answer_is_refused_and_not_stored(
@@ -187,6 +191,7 @@ async def test_lookup_answers_state_and_date_only(
     assert found.status_code == 200
     assert found.json() == {
         "state": "new",
+        "decision": None,
         "state_changed_at": sent.json()["received_at"],
     }
 

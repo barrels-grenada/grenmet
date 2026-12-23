@@ -10,7 +10,7 @@ export type FoundItemPublic = {
   id: string;
   reference: string;
   category: PropertyCategory;
-  description: string;
+  description: string | null;
   /**
    * Format: `date`
    */
@@ -21,6 +21,7 @@ export type FoundItemPublic = {
   state: FoundItemState;
   request_id: string | null;
   handed_over_to: string | null;
+  identity_checked: boolean;
   disposal_note: string | null;
   released_at: string | null;
   /**

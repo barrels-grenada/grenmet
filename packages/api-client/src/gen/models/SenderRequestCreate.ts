@@ -12,6 +12,10 @@ import type { LostPropertyDetails } from "./LostPropertyDetails.js";
 
 export type SenderRequestCreate = {
   /**
+   * Format: `uuid`
+   */
+  request_key: string;
+  /**
    * @minLength 2
    * @maxLength 120
    */

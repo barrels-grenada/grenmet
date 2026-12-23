@@ -27,7 +27,7 @@ type RequestsDeclineRequestResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/decline`
- * @description Mails the reason. 409 for a kind that needs an approval decision.
+ * @description Mails the reason. 409 for a kind that needs an approval decision. Once the contact details are removed, nothing is mailed and the reason is not kept.
  * @summary Decline a request
  */
 export function requestsDeclineRequest<ThrowOnError extends boolean = true>(

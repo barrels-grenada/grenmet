@@ -1420,6 +1420,9 @@ async def _request_of_a(w: World, kind: str, details: dict[str, Any]) -> str:
     """A request of A, stored as the public form stores it."""
     row = SenderRequest(
         organisation_id=w.a.org_id,
+        site_key="matrix",
+        request_key=uuid.uuid4(),
+        promised_days=180,
         kind=kind,
         name="Matrix",
         email="matrix@example.com",
@@ -1494,6 +1497,7 @@ CASES: list[Case] = [
     Case("GET", RQ, requests_lost),
     Case("POST", f"{RQ}/start", requests_lost),
     Case("POST", f"{RQ}/wait", requests_lost, ANSWER),
+    Case("GET", f"{RQ}/assignees", requests_lost),
     Case("PUT", f"{RQ}/assignment", requests_lost, {}),
     Case("POST", f"{RQ}/notes", requests_lost, {"text": "Matrix probe"}),
     Case("POST", f"{RQ}/complete", requests_lost, ANSWER),

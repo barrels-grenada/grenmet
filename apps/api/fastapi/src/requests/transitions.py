@@ -7,7 +7,15 @@ A request that needs approval ends only through ``approve`` or ``reject`` in
 from src.utils.datetime import utc_now
 
 from .exceptions import RequestConflictError
-from .models import FoundItem, FoundItemState, RequestState, SenderRequest
+from .models import (
+    APPROVAL_KINDS,
+    FoundItem,
+    FoundItemState,
+    RequestDecision,
+    RequestKind,
+    RequestState,
+    SenderRequest,
+)
 
 _CLOSING = frozenset({RequestState.DONE.value, RequestState.DECLINED.value})
 
@@ -43,6 +51,17 @@ FOUND_ITEM_TRANSITIONS: dict[str, frozenset[str]] = {
 
 def is_closed(request: SenderRequest) -> bool:
     return request.state in _CLOSING
+
+
+def decision_of(request: SenderRequest) -> RequestDecision | None:
+    if request.state == RequestState.DECLINED.value:
+        return RequestDecision.DECLINED
+    if request.state != RequestState.DONE.value:
+        return None
+    # An approval kind reaches ``done`` only through ``approve``.
+    if RequestKind(request.kind) in APPROVAL_KINDS:
+        return RequestDecision.APPROVED
+    return RequestDecision.DONE
 
 
 def move_request(request: SenderRequest, target: RequestState) -> None:

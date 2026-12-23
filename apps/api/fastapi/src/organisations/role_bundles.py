@@ -186,6 +186,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "requests.requests.read",
                 "requests.assistance.read",
                 "requests.requests.progress",
+                "requests.requests.assign",
                 "requests.requests.complete",
                 "requests.requests.decline",
                 "requests.notes.write",
@@ -551,7 +552,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "requests-assistance": (
             "Passenger assistance",
-            "See and handle passenger assistance requests.",
+            "See, assign and handle passenger assistance requests.",
         ),
         "requests-approver": (
             "Requests approver",

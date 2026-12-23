@@ -59,7 +59,7 @@ export function requestsExportRequestPersonMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/people/export`
- * @description Every request sent with the email in the body, assistance included. Check that the person asking owns the address first. The export is audited.
+ * @description Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. It is audited.
  * @summary Export what is held about a sender
  */
 export function useRequestsExportRequestPerson<TContext>(

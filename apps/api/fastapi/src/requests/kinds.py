@@ -7,11 +7,12 @@ kind of help and never for a condition or a diagnosis.
 
 from datetime import date, timedelta
 from enum import Enum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, ConfigDict, Field, model_validator
+from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from src.models import BaseModel
+from src.utils.text import clean_reason, refuse_nul
 from src.utils.timezones import local_today
 
 from .models import PropertyCategory, RequestKind
@@ -20,14 +21,21 @@ MAX_DAYS_AHEAD = 400
 MAX_DAYS_BACK = 400
 
 
-def _storable(value: str) -> str:
-    # PostgreSQL stores no NUL character; without this it would be a 500.
-    if "\x00" in value:
-        raise ValueError("Text must not contain NUL characters")
-    return value
+def _plain(value: Any) -> Any:
+    """Take out control, direction and invisible characters; NUL is refused.
+
+    Before the length rules, so padding cannot stand in for an answer."""
+    return clean_reason(refuse_nul(value)) if isinstance(value, str) else value
 
 
-Text = Annotated[str, AfterValidator(_storable)]
+def _one_line(value: Any) -> Any:
+    clean = _plain(value)
+    return " ".join(clean.splitlines()) if isinstance(clean, str) else clean
+
+
+Text = Annotated[str, BeforeValidator(_plain)]
+#: A name or a place: a line break in it could pass for another line of a record.
+Line = Annotated[str, BeforeValidator(_one_line)]
 
 
 #: Checked when a form is sent, not on the models: a stored answer stays readable
@@ -81,7 +89,7 @@ class LostPropertyDetails(FormModel):
     category: PropertyCategory
     description: Text = Field(min_length=5, max_length=500)
     lost_on: date
-    lost_where: Text = Field(min_length=2, max_length=200)
+    lost_where: Line = Field(min_length=2, max_length=200)
     flight_number: FlightNumber | None = None
 
 
@@ -104,7 +112,7 @@ class FeedbackDetails(FormModel):
 
 class FilmingDetails(FormModel):
     kind: Literal[RequestKind.FILMING]
-    organisation: Text | None = Field(default=None, max_length=200)
+    organisation: Line | None = Field(default=None, max_length=200)
     project: Text = Field(min_length=10, max_length=1000)
     places: Text = Field(min_length=2, max_length=300)
     start_date: date
@@ -121,7 +129,7 @@ class FilmingDetails(FormModel):
 
 class LateOpeningDetails(FormModel):
     kind: Literal[RequestKind.LATE_OPENING]
-    airline: Text = Field(min_length=2, max_length=120)
+    airline: Line = Field(min_length=2, max_length=120)
     flight_number: FlightNumber
     direction: TravelDirection
     flight_date: date
@@ -131,7 +139,7 @@ class LateOpeningDetails(FormModel):
 
 class ColdStorageDetails(FormModel):
     kind: Literal[RequestKind.COLD_STORAGE]
-    company: Text = Field(min_length=2, max_length=200)
+    company: Line = Field(min_length=2, max_length=200)
     goods: Text = Field(min_length=3, max_length=300)
     pieces: int = Field(ge=1, le=100_000)
     weight_kg: int = Field(ge=1, le=200_000)
@@ -139,7 +147,7 @@ class ColdStorageDetails(FormModel):
     max_temperature_c: int = Field(ge=-80, le=40)
     start_date: date
     end_date: date
-    waybill: Text | None = Field(default=None, max_length=40)
+    waybill: Line | None = Field(default=None, max_length=40)
 
     @model_validator(mode="after")
     def _in_order(self) -> Self:

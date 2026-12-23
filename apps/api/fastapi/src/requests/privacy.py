@@ -1,7 +1,7 @@
 """A sender's own data: export, erasure and removal after the retention period (#1892).
 
 ``_remove`` is the one place that clears a request: name, email, phone, the typed
-answers, every history text and the name of whoever collected a matched item. The
+answers, every history text and what was written about a matched item that left. The
 reference, kind, state and dates stay, so counts keep working.
 
 Functions flush and never commit, and log counts only.
@@ -12,19 +12,21 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.notifications import address_log
+from src.organisations.dependencies import OrgContext
 from src.utils.datetime import utc_now
 from src.utils.email_hash import normalise_email
 
-from . import service
+from . import mail, service
 from .models import (
     DEFAULT_RETENTION_DAYS,
+    MIN_RETENTION_DAYS,
     FoundItem,
     RequestAction,
     RequestEvent,
@@ -50,6 +52,7 @@ async def _remove(
     for request in requests:
         request.name = None
         request.email = None
+        request.sender_hash = None
         request.phone = None
         request.details = None
         request.contact_removed_at = now
@@ -58,8 +61,8 @@ async def _remove(
     )
     await session.execute(
         update(FoundItem)
-        .where(FoundItem.request_id.in_(ids))
-        .values(handed_over_to=None)
+        .where(FoundItem.request_id.in_(ids), FoundItem.released_at.is_not(None))
+        .values(description=None, disposal_note=None, handed_over_to=None)
     )
     session.add_all(
         RequestEvent(
@@ -74,18 +77,25 @@ async def _remove(
 
 
 async def export_person(
-    session: AsyncSession, organisation_id: str, email: str
+    session: AsyncSession, context: OrgContext, email: str
 ) -> RequestPersonExport:
-    rows = await session.scalars(
-        select(SenderRequest)
-        .where(
-            SenderRequest.organisation_id == organisation_id,
-            SenderRequest.email == normalise_email(email),
+    """Everything held, but an assistance request only for a holder of its own key:
+    this export must not be a way around it. It says how many it left out."""
+    organisation_id = context.organisation_id
+    rows = (
+        await session.scalars(
+            select(SenderRequest)
+            .where(
+                SenderRequest.organisation_id == organisation_id,
+                SenderRequest.email == normalise_email(email),
+            )
+            .order_by(SenderRequest.created_at, SenderRequest.id)
         )
-        .order_by(SenderRequest.created_at, SenderRequest.id)
-    )
+    ).all()
+    kinds = await service.visible_kinds(session, context.membership)
+    shown = [request for request in rows if request.kind in kinds]
     records = []
-    for request in rows.all():
+    for request in shown:
         items = await session.scalars(
             select(FoundItem.description).where(
                 FoundItem.request_id == request.id,
@@ -111,11 +121,13 @@ async def export_person(
                         for event in await service.events_of(session, request.id)
                         if event.text
                     ],
-                    "collected_items": list(items),
+                    "collected_items": [item for item in items if item],
                 }
             )
         )
-    return RequestPersonExport(requests=records)
+    return RequestPersonExport(
+        requests=records, assistance_left_out=len(rows) - len(shown)
+    )
 
 
 def record_privacy_action(
@@ -156,13 +168,16 @@ async def _requests_of(
 
 
 async def erase_person(session: AsyncSession, organisation_id: str, email: str) -> int:
-    """Remove one person's details and this organisation's mail to the address."""
+    """Remove one person's details and the request mail this organisation sent them."""
     removed = await _remove(
         session, await _requests_of(session, email, organisation_id), utc_now()
     )
     if removed:
         await address_log.clear_contact_mail(
-            session, organisation_id=organisation_id, email=email
+            session,
+            organisation_id=organisation_id,
+            email=email,
+            key_prefix=mail.KEY_PREFIX,
         )
     return removed
 
@@ -186,9 +201,11 @@ async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -
 
 
 async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
-    """One batch past its organisation's retention period; 0 when none is left."""
-    days = func.coalesce(RequestSettings.retention_days, DEFAULT_RETENTION_DAYS)
-    period = func.make_interval(0, 0, 0, days)
+    """One batch past its retention period; 0 when none is left.
+
+    A request keeps the period its form promised, or today's setting if shorter."""
+    setting = func.coalesce(RequestSettings.retention_days, DEFAULT_RETENTION_DAYS)
+    promised = func.least(SenderRequest.promised_days, setting)
     requests = (
         await session.scalars(
             select(SenderRequest)
@@ -199,7 +216,13 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
             .where(
                 SenderRequest.contact_removed_at.is_(None),
                 or_(
-                    SenderRequest.closed_at + period < now,
+                    and_(
+                        # No period is shorter; this bound can use the index.
+                        SenderRequest.closed_at
+                        < now - timedelta(days=MIN_RETENTION_DAYS),
+                        SenderRequest.closed_at + func.make_interval(0, 0, 0, promised)
+                        < now,
+                    ),
                     SenderRequest.updated_at < now - timedelta(days=STALE_DAYS),
                 ),
             )
@@ -209,7 +232,7 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
         )
     ).all()
     removed = await _remove(session, requests, now)
-    # Items handed over without a matched request keep a name of their own.
+    # What was written about an item goes with the item: a passport carries a name.
     items = (
         await session.scalars(
             select(FoundItem)
@@ -218,8 +241,9 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
                 RequestSettings.organisation_id == FoundItem.organisation_id,
             )
             .where(
-                FoundItem.handed_over_to.is_not(None),
-                FoundItem.released_at + period < now,
+                FoundItem.description.is_not(None),
+                FoundItem.released_at < now - timedelta(days=MIN_RETENTION_DAYS),
+                FoundItem.released_at + func.make_interval(0, 0, 0, setting) < now,
             )
             .order_by(FoundItem.id)
             .limit(BATCH_SIZE)
@@ -227,6 +251,8 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
         )
     ).all()
     for item in items:
+        item.description = None
+        item.disposal_note = None
         item.handed_over_to = None
     await session.flush()
     return removed + len(items)

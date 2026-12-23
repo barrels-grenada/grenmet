@@ -3,13 +3,15 @@
  * Do not edit manually.
  */
 
+import type { RequestDecision } from "./RequestDecision.js";
 import type { RequestState } from "./RequestState.js";
 
 /**
- * @description The state and its date, and nothing else about the request.
+ * @description The state, the decision and the date, and nothing else about the request.
  */
 export type RequestStatusPublic = {
   state: RequestState;
+  decision: RequestDecision | null;
   /**
    * Format: `date-time`
    */

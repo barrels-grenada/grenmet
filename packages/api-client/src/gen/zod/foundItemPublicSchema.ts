@@ -26,7 +26,7 @@ export const foundItemPublicSchema = z.object({
   /**
    * Description
    */
-  description: z.string(),
+  description: z.union([z.string(), z.null().nullable()]),
   /**
    * Found On
    */
@@ -55,6 +55,10 @@ export const foundItemPublicSchema = z.object({
    * Handed Over To
    */
   handed_over_to: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Identity Checked
+   */
+  identity_checked: z.boolean(),
   /**
    * Disposal Note
    */

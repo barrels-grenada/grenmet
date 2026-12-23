@@ -952,6 +952,7 @@ export { requestsGetRequestForms } from "./requestsGetRequestForms.js";
 export { requestsGetRequestSettings } from "./requestsGetRequestSettings.js";
 export { requestsHandOverFoundItem } from "./requestsHandOverFoundItem.js";
 export { requestsListFoundItems } from "./requestsListFoundItems.js";
+export { requestsListRequestAssignees } from "./requestsListRequestAssignees.js";
 export { requestsListRequests } from "./requestsListRequests.js";
 export { requestsLookUpRequestStatus } from "./requestsLookUpRequestStatus.js";
 export { requestsMatchFoundItem } from "./requestsMatchFoundItem.js";

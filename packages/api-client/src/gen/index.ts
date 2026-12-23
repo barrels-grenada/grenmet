@@ -965,6 +965,7 @@ export { requestsGetRequestForms } from "./clients/requestsGetRequestForms.js";
 export { requestsGetRequestSettings } from "./clients/requestsGetRequestSettings.js";
 export { requestsHandOverFoundItem } from "./clients/requestsHandOverFoundItem.js";
 export { requestsListFoundItems } from "./clients/requestsListFoundItems.js";
+export { requestsListRequestAssignees } from "./clients/requestsListRequestAssignees.js";
 export { requestsListRequests } from "./clients/requestsListRequests.js";
 export { requestsLookUpRequestStatus } from "./clients/requestsLookUpRequestStatus.js";
 export { requestsMatchFoundItem } from "./clients/requestsMatchFoundItem.js";
@@ -6331,6 +6332,12 @@ export {
   requestsListFoundItemsQueryOptions,
   useRequestsListFoundItems,
 } from "./hooks/useRequestsListFoundItems.js";
+export type { RequestsListRequestAssigneesQueryKey } from "./hooks/useRequestsListRequestAssignees.js";
+export {
+  requestsListRequestAssigneesQueryKey,
+  requestsListRequestAssigneesQueryOptions,
+  useRequestsListRequestAssignees,
+} from "./hooks/useRequestsListRequestAssignees.js";
 export type { RequestsListRequestsQueryKey } from "./hooks/useRequestsListRequests.js";
 export {
   requestsListRequestsQueryKey,
@@ -8948,7 +8955,11 @@ export type { RequestAction } from "./models/RequestAction.js";
 export { requestAction } from "./models/RequestAction.js";
 export type { RequestAnswer } from "./models/RequestAnswer.js";
 export type { RequestAnswerRequired } from "./models/RequestAnswerRequired.js";
+export type { RequestAssignee } from "./models/RequestAssignee.js";
+export type { RequestAssignees } from "./models/RequestAssignees.js";
 export type { RequestAssignment } from "./models/RequestAssignment.js";
+export type { RequestDecision } from "./models/RequestDecision.js";
+export { requestDecision } from "./models/RequestDecision.js";
 export type { RequestFormsPublic } from "./models/RequestFormsPublic.js";
 export type { RequestHistoryEntry } from "./models/RequestHistoryEntry.js";
 export type { RequestKind } from "./models/RequestKind.js";
@@ -22548,7 +22559,10 @@ export { reportUpdateSchema } from "./zod/reportUpdateSchema.js";
 export { requestActionSchema } from "./zod/requestActionSchema.js";
 export { requestAnswerRequiredSchema } from "./zod/requestAnswerRequiredSchema.js";
 export { requestAnswerSchema } from "./zod/requestAnswerSchema.js";
+export { requestAssigneeSchema } from "./zod/requestAssigneeSchema.js";
+export { requestAssigneesSchema } from "./zod/requestAssigneesSchema.js";
 export { requestAssignmentSchema } from "./zod/requestAssignmentSchema.js";
+export { requestDecisionSchema } from "./zod/requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./zod/requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./zod/requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./zod/requestKindSchema.js";
@@ -22778,6 +22792,20 @@ export {
   requestsListFoundItemsStatus422Schema,
 } from "./zod/requestsListFoundItemsSchema.js";
 export {
+  requestsListRequestAssigneesErrorSchema,
+  requestsListRequestAssigneesHeadersSchema,
+  requestsListRequestAssigneesHeaderXBarrelsOrganisationSchema,
+  requestsListRequestAssigneesPathRequestIdSchema,
+  requestsListRequestAssigneesPathSchema,
+  requestsListRequestAssigneesResponseSchema,
+  requestsListRequestAssigneesStatus200Schema,
+  requestsListRequestAssigneesStatus400Schema,
+  requestsListRequestAssigneesStatus401Schema,
+  requestsListRequestAssigneesStatus403Schema,
+  requestsListRequestAssigneesStatus404Schema,
+  requestsListRequestAssigneesStatus422Schema,
+} from "./zod/requestsListRequestAssigneesSchema.js";
+export {
   requestsListRequestsErrorSchema,
   requestsListRequestsHeadersSchema,
   requestsListRequestsHeaderXBarrelsOrganisationSchema,
@@ -22804,7 +22832,10 @@ export {
   requestsLookUpRequestStatusStatus200Schema,
   requestsLookUpRequestStatusStatus400Schema,
   requestsLookUpRequestStatusStatus404Schema,
+  requestsLookUpRequestStatusStatus411Schema,
+  requestsLookUpRequestStatusStatus413Schema,
   requestsLookUpRequestStatusStatus422Schema,
+  requestsLookUpRequestStatusStatus429Schema,
 } from "./zod/requestsLookUpRequestStatusSchema.js";
 export {
   requestsMatchFoundItemBodySchema,
@@ -22875,7 +22906,11 @@ export {
   requestsSendRequestStatus201Schema,
   requestsSendRequestStatus400Schema,
   requestsSendRequestStatus404Schema,
+  requestsSendRequestStatus409Schema,
+  requestsSendRequestStatus411Schema,
+  requestsSendRequestStatus413Schema,
   requestsSendRequestStatus422Schema,
+  requestsSendRequestStatus429Schema,
 } from "./zod/requestsSendRequestSchema.js";
 export {
   requestsStartRequestErrorSchema,

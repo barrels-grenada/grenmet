@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { requestsSendRequest } from "../clients/requestsSendRequest.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { SenderRequestCreate } from "../models/SenderRequestCreate.js";
 import type { SenderRequestReceived } from "../models/SenderRequestReceived.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RequestsSendRequestStatus429 = ApiError | ErrorMessage;
 
 type RequestsSendRequestOptions = {
   body: SenderRequestCreate;
@@ -39,7 +42,15 @@ export function requestsSendRequestMutationOptions<TContext = unknown>(
   const mutationKey = requestsSendRequestMutationKey();
   return mutationOptions<
     SenderRequestReceived,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsSendRequestStatus429
+    >,
     RequestsSendRequestOptions,
     TContext
   >({
@@ -57,14 +68,22 @@ export function requestsSendRequestMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/public/{site_key}/requests`
- * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. 404 when the site takes no requests or this kind is not open.
+ * @description Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open. At most 10 a minute, and 60 an hour that passed the bot check, per visitor.
  * @summary Send a request to a site
  */
 export function useRequestsSendRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
       SenderRequestReceived,
-      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+      ResponseErrorConfig<
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | RequestsSendRequestStatus429
+      >,
       RequestsSendRequestOptions,
       TContext
     > & { client?: QueryClient };
@@ -91,14 +110,30 @@ export function useRequestsSendRequest<TContext>(
     config
   ) as UseMutationOptions<
     SenderRequestReceived,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsSendRequestStatus429
+    >,
     RequestsSendRequestOptions,
     TContext
   >;
 
   return useMutation<
     SenderRequestReceived,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsSendRequestStatus429
+    >,
     RequestsSendRequestOptions,
     TContext
   >(
@@ -110,7 +145,15 @@ export function useRequestsSendRequest<TContext>(
     queryClient
   ) as UseMutationResult<
     SenderRequestReceived,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | RequestsSendRequestStatus429
+    >,
     RequestsSendRequestOptions,
     TContext
   >;

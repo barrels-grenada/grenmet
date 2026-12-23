@@ -8,16 +8,24 @@ request can say something about a person's health, so it needs a key of its own.
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
+from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
-from src.organisations import grants
+from src.organisations import grants, role_bundles
 from src.organisations.dependencies import OrgContext
-from src.organisations.models import Membership, MembershipStatus
+from src.organisations.models import (
+    Membership,
+    MembershipGrant,
+    MembershipRole,
+    MembershipStatus,
+)
 from src.utils.datetime import utc_now
+from src.utils.email_hash import hash_email_variant
 
 from . import email_cards, mail, notifications
 from .exceptions import RequestConflictError, RequestNotFoundError
@@ -33,6 +41,7 @@ from .models import (
     SenderRequest,
 )
 from .schemas import (
+    RequestAssignee,
     RequestAssignment,
     RequestHistoryEntry,
     RequestSettingsPublic,
@@ -226,6 +235,8 @@ def _record(
     *,
     sent: bool = False,
 ) -> None:
+    # Every step counts as activity, a note too: removal looks at the last one.
+    request.updated_at = utc_now()
     session.add(
         RequestEvent(
             request_id=request.id,
@@ -238,20 +249,24 @@ def _record(
     )
 
 
-def _mail_answer(
-    session: AsyncSession, request: SenderRequest, context: OrgContext, text: str | None
+def _mail_sender(
+    session: AsyncSession,
+    request: SenderRequest,
+    context: OrgContext,
+    action: RequestAction,
+    text: str | None = None,
 ) -> bool:
     if request.email is None:
         return False
     mail.queue(
         session,
-        organisation_id=request.organisation_id,
+        request=request,
         to=request.email,
         card=email_cards.answer(
             organisation_name=context.organisation.name,
             kind=request.kind,
             reference=request.reference,
-            state=request.state,
+            action=action,
             text=text,
         ),
     )
@@ -275,7 +290,7 @@ async def wait_for_sender(
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
     move_request(request, RequestState.WAITING_FOR_SENDER)
-    sent = _mail_answer(session, request, context, question)
+    sent = _mail_sender(session, request, context, RequestAction.WAITING, question)
     _record(session, request, context, RequestAction.WAITING, question, sent=sent)
     await session.flush()
 
@@ -297,10 +312,14 @@ async def finish(
             if decides
             else "This request needs an approval decision"
         )
+    if decides and request.sender_hash == hash_email_variant(context.user.email):
+        raise RequestConflictError("Somebody else must decide on your own request")
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
-    sent = _mail_answer(session, request, context, answer)
-    _record(session, request, context, action, answer, sent=sent)
+    sent = _mail_sender(session, request, context, action, answer)
+    # After removal an answer could bring back what was removed, so it is not kept.
+    kept = answer if request.contact_removed_at is None else None
+    _record(session, request, context, action, kept, sent=sent)
     await session.flush()
 
 
@@ -313,6 +332,8 @@ async def reopen(
     if not is_closed(request):
         raise RequestConflictError("Only a closed request can be reopened")
     move_request(request, RequestState.IN_PROGRESS)
+    # The reason is for staff: the mail says only that it is looked at again.
+    _mail_sender(session, request, context, RequestAction.REOPENED)
     _record(session, request, context, RequestAction.REOPENED, reason)
     await session.flush()
 
@@ -328,6 +349,57 @@ async def write_note(
     await session.flush()
 
 
+def _reader_keys(kind: str) -> frozenset[str]:
+    if kind == RequestKind.ASSISTANCE.value:
+        return frozenset({READ_KEY, ASSISTANCE_KEY})
+    return frozenset({READ_KEY})
+
+
+async def readers(
+    session: AsyncSession, organisation_id: str, needed: frozenset[str]
+) -> list[User]:
+    """Active members who hold every key in ``needed``, by name.
+
+    The query narrows it to people who could hold one; ``effective_keys`` decides."""
+    giving = [key for key, held in role_bundles.ROLE_BUNDLES.items() if held & needed]
+    rows = await session.execute(
+        select(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            or_(
+                Membership.role.in_(
+                    (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
+                ),
+                Membership.id.in_(
+                    select(MembershipGrant.membership_id).where(
+                        MembershipGrant.organisation_id == organisation_id,
+                        MembershipGrant.role_key.in_(giving),
+                    )
+                ),
+            ),
+        )
+        .order_by(User.first_name, User.last_name, User.id)
+    )
+    return [
+        user
+        for membership, user in rows.all()
+        if needed <= await grants.effective_keys(session, membership=membership)
+    ]
+
+
+async def assignees(
+    session: AsyncSession, context: OrgContext, request_id: str
+) -> list[RequestAssignee]:
+    request = await find(session, context, request_id)
+    people = await readers(session, context.organisation_id, _reader_keys(request.kind))
+    return [
+        RequestAssignee(user_id=person.id, name=shown_names.name_of(person))
+        for person in people
+    ]
+
+
 async def _require_reader(
     session: AsyncSession, request: SenderRequest, user_id: uuid.UUID
 ) -> None:
@@ -339,12 +411,9 @@ async def _require_reader(
             Membership.status == MembershipStatus.ACTIVE.value,
         )
     )
-    needed = {READ_KEY}
-    if request.kind == RequestKind.ASSISTANCE.value:
-        needed.add(ASSISTANCE_KEY)
-    if membership is None or not needed <= await grants.effective_keys(
-        session, membership=membership
-    ):
+    if membership is None or not _reader_keys(
+        request.kind
+    ) <= await grants.effective_keys(session, membership=membership):
         raise AppValidationError("This person cannot open the request")
 
 
@@ -373,10 +442,7 @@ async def assign(
             event_key=notifications.ASSIGNED,
             organisation_id=request.organisation_id,
             recipients=[body.assignee_user_id],
-            context={
-                "reference": request.reference,
-                "kind": email_cards.KIND_LABELS[request.kind],
-            },
+            context={"reference": request.reference},
             entity_type="request",
             entity_id=request.id,
             exclude=[context.user.id],

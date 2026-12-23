@@ -7,4 +7,5 @@ import type { RequestPersonRecord } from "./RequestPersonRecord.js";
 
 export type RequestPersonExport = {
   requests: RequestPersonRecord[];
+  assistance_left_out: number;
 };

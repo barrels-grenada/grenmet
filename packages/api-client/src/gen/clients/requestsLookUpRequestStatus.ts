@@ -6,6 +6,7 @@
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
 import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { RequestStatusLookup } from "../models/RequestStatusLookup.js";
 import type { RequestStatusPublic } from "../models/RequestStatusPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -14,12 +15,15 @@ type RequestsLookUpRequestStatusResponses = {
   "200": RequestStatusPublic;
   "400": ApiError;
   "404": ApiError;
+  "411": ApiError;
+  "413": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/requests/public/{site_key}/status`
- * @description Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state and its date only. Every mismatch is the same 404.
+ * @description Needs the reference and the email the request was sent with; both travel in the body, never in the address. Answers the state, the decision and the date only. Every mismatch is the same 404.
  * @summary Look up the state of a request
  */
 export function requestsLookUpRequestStatus<

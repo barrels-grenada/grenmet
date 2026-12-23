@@ -5,21 +5,22 @@ the delivery log. Functions flush; the router commits.
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
+from src.notifications import service as notification_service
 from src.organisations import service as organisation_service
 from src.organisations import sites
 from src.organisations.exceptions import PublicSiteNotFoundError
 from src.organisations.sites import ResolvedSite
 from src.utils.datetime import utc_now
-from src.utils.email_hash import normalise_email
+from src.utils.email_hash import hash_email_variant, normalise_email
 
-from . import email_cards, mail
-from .exceptions import FormNotOpenError, LookupFailedError
+from . import email_cards, mail, notifications, service
+from .exceptions import FormNotOpenError, LookupFailedError, RequestConflictError
 from .models import (
     DEFAULT_RETENTION_DAYS,
     RequestAction,
@@ -34,6 +35,8 @@ logger = logging.getLogger(__name__)
 PRODUCT = "requests"
 #: Confirmations one address gets in a day: a stranger can type any address.
 MAX_CONFIRMATIONS_A_DAY = 5
+#: Requests one organisation gets in an hour before its mails slow down.
+BUSY_AN_HOUR = 30
 
 
 async def require_site(session: AsyncSession, site_key: str) -> ResolvedSite:
@@ -68,36 +71,122 @@ def _check_airport(airport: str | None, airports: list[str]) -> None:
         raise AppValidationError("This form does not ask for an airport")
 
 
-async def _may_confirm(session: AsyncSession, request: SenderRequest) -> bool:
-    sent_today = await session.scalar(
-        select(func.count())
-        .select_from(SenderRequest)
-        .where(
-            SenderRequest.organisation_id == request.organisation_id,
-            SenderRequest.email == request.email,
-            SenderRequest.created_at > utc_now() - timedelta(days=1),
+async def require_target(
+    session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
+) -> RequestFormsPublic:
+    """The form is open and the airport is one it offers; answers today's forms."""
+    open_forms = await forms(session, site)
+    if body.details.kind not in open_forms.kinds:
+        raise FormNotOpenError()
+    _check_airport(body.airport, open_forms.airports)
+    return open_forms
+
+
+async def _lock(session: AsyncSession, name: str) -> None:
+    """Hold ``name`` until the caller's transaction ends."""
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(name, 0)))
+    )
+
+
+async def _already_stored(
+    session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
+) -> SenderRequest | None:
+    """The request a first try stored, when its answer was lost on the way back."""
+    request: SenderRequest | None = await session.scalar(
+        select(SenderRequest).where(
+            SenderRequest.site_key == site.key,
+            SenderRequest.request_key == body.request_key,
         )
     )
-    return (sent_today or 0) <= MAX_CONFIRMATIONS_A_DAY
+    if request is None:
+        return None
+    if (
+        request.organisation_id != site.organisation_id
+        or request.email != normalise_email(str(body.email))
+        or request.details != body.details.model_dump(mode="json")
+    ):
+        raise RequestConflictError("This form was already sent with other answers")
+    return request
+
+
+async def _saved_since(
+    session: AsyncSession, request: SenderRequest, age: timedelta, *, same_sender: bool
+) -> int:
+    where = [
+        SenderRequest.organisation_id == request.organisation_id,
+        SenderRequest.created_at > utc_now() - age,
+    ]
+    if same_sender:
+        where.append(SenderRequest.sender_hash == request.sender_hash)
+    count = await session.scalar(
+        select(func.count()).select_from(SenderRequest).where(*where)
+    )
+    return count or 0
+
+
+async def _may_confirm(session: AsyncSession, request: SenderRequest) -> bool:
+    """Two requests at once must not both be the last one allowed, so the count is
+    taken under a lock. ``sender_hash`` counts spellings of one mailbox together."""
+    assert request.email is not None
+    await _lock(
+        session, f"requests-confirm:{request.organisation_id}:{request.sender_hash}"
+    )
+    if await notification_service.is_suppressed(session=session, email=request.email):
+        return False
+    today = await _saved_since(session, request, timedelta(days=1), same_sender=True)
+    return today <= MAX_CONFIRMATIONS_A_DAY
+
+
+async def _pace(session: AsyncSession, request: SenderRequest) -> datetime | None:
+    """When this request's mails go out: now (None), or later in a flood.
+
+    A flood never closes a form: past ``BUSY_AN_HOUR`` the mails go one request a
+    minute and staff hear of it once in each clock hour."""
+    now = utc_now()
+    over = (
+        await _saved_since(session, request, timedelta(hours=1), same_sender=False)
+        - BUSY_AN_HOUR
+    )
+    if over <= 0:
+        return None
+    people = await service.readers(
+        session, request.organisation_id, frozenset({service.READ_KEY})
+    )
+    await notification_service.notify(
+        session,
+        event_key=notifications.MANY_RECEIVED,
+        organisation_id=request.organisation_id,
+        recipients=[person.id for person in people],
+        context={"count": BUSY_AN_HOUR},
+        dedupe_key=f"requests-many:{request.organisation_id}:{now:%Y%m%d%H}",
+        recipients_only=True,
+    )
+    return now + timedelta(minutes=over)
 
 
 async def submit(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> SenderRequest:
     """Store the request, tell the site's inbox and confirm to the sender."""
-    open_forms = await forms(session, site)
-    kind = body.details.kind
-    if kind not in open_forms.kinds:
-        raise FormNotOpenError()
-    _check_airport(body.airport, open_forms.airports)
+    await _lock(session, f"requests-send:{site.key}:{body.request_key}")
+    stored = await _already_stored(session, site, body)
+    if stored is not None:
+        return stored
+    open_forms = await require_target(session, site, body)
+    email = normalise_email(str(body.email))
     request = SenderRequest(
         organisation_id=site.organisation_id,
-        kind=kind.value,
+        site_key=site.key,
+        request_key=body.request_key,
+        kind=body.details.kind.value,
         airport=body.airport,
         name=body.name,
-        email=normalise_email(str(body.email)),
+        email=email,
+        sender_hash=hash_email_variant(email),
         phone=body.phone,
         details=body.details.model_dump(mode="json"),
+        promised_days=open_forms.retention_days,
     )
     session.add(request)
     await session.flush()
@@ -108,21 +197,29 @@ async def submit(
             action=RequestAction.RECEIVED.value,
         )
     )
+    run_at = await _pace(session, request)
     if site.contact_recipient:
         mail.queue(
             session,
-            organisation_id=site.organisation_id,
+            request=request,
             to=site.contact_recipient,
-            card=email_cards.for_staff(kind=request.kind, reference=request.reference),
+            card=email_cards.for_staff(reference=request.reference),
+            run_at=run_at,
         )
-    if request.email and await _may_confirm(session, request):
+    else:
+        logger.warning(
+            "Public request received, but the site has no inbox to tell",
+            extra={"organisation_id": site.organisation_id, "subject_id": request.id},
+        )
+    if await _may_confirm(session, request):
         mail.queue(
             session,
-            organisation_id=site.organisation_id,
-            to=request.email,
+            request=request,
+            to=email,
             card=email_cards.received(
                 site_name=site.name, kind=request.kind, reference=request.reference
             ),
+            run_at=run_at,
         )
     logger.info(
         "Public request received",

@@ -1,22 +1,19 @@
 """Request routes (#1892, ADR-0025 zones ``public`` and ``org``).
 
-Routers commit; services flush. The public routes take the contact form's guards: the
-site key, a limit per visitor address and the site's Turnstile policy.
+Routers commit; services flush. The public routes are in ``public_router.py``.
 """
 
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, Request, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
-from src.rate_limit import limiter
-from src.turnstile import require_turnstile
 
-from . import found_items, privacy, public, service
+from . import found_items, privacy, service
 from .models import (
     FoundItemState,
     PropertyCategory,
@@ -24,6 +21,7 @@ from .models import (
     RequestKind,
     RequestState,
 )
+from .public_router import router as public_router
 from .schemas import (
     FoundItemCreate,
     FoundItemDispose,
@@ -34,8 +32,8 @@ from .schemas import (
     FoundItemUpdate,
     RequestAnswer,
     RequestAnswerRequired,
+    RequestAssignees,
     RequestAssignment,
-    RequestFormsPublic,
     RequestNoteCreate,
     RequestPersonErased,
     RequestPersonExport,
@@ -43,15 +41,12 @@ from .schemas import (
     RequestReopen,
     RequestSettingsPublic,
     RequestSettingsUpdate,
-    RequestStatusLookup,
-    RequestStatusPublic,
-    SenderRequestCreate,
     SenderRequestDetail,
     SenderRequestPage,
-    SenderRequestReceived,
 )
 
 router = APIRouter(prefix="/requests", tags=["requests"])
+router.include_router(public_router)
 
 Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
 Progresser = Annotated[
@@ -103,102 +98,12 @@ PersonEraser = Annotated[
     OrgContext, Depends(require_org_permission("requests.people.erase"))
 ]
 
-SiteKey = Annotated[str, Path(max_length=40)]
 RequestId = Annotated[str, Path(max_length=40, pattern=r"^req_[0-9a-f]{16}$")]
 ItemId = Annotated[str, Path(max_length=40, pattern=r"^fnd_[0-9a-f]{16}$")]
 
 READ_ERRORS: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **BAD_REQUEST}
 ITEM_ERRORS: dict[int | str, dict[str, Any]] = {**READ_ERRORS, **NOT_FOUND}
 WRITE_ERRORS: dict[int | str, dict[str, Any]] = {**ITEM_ERRORS, **CONFLICT}
-
-
-# The public site
-
-
-@router.get(
-    "/public/{site_key}/forms",
-    response_model=RequestFormsPublic,
-    status_code=status.HTTP_200_OK,
-    summary="Which request forms a site offers",
-    description=(
-        "The kinds the organisation has opened, the airports to choose from and how "
-        "long details are kept. 404 when the site takes no requests."
-    ),
-    responses={**NOT_FOUND},
-)
-@limiter.limit("60/minute")
-async def read_request_forms(
-    *, request: Request, session: SessionDep, site_key: SiteKey
-) -> RequestFormsPublic:
-    del request  # slowapi reads it from the signature to key the limit
-    site = await public.require_site(session, site_key)
-    return await public.forms(session, site)
-
-
-@router.post(
-    "/public/{site_key}/requests",
-    response_model=SenderRequestReceived,
-    status_code=status.HTTP_201_CREATED,
-    summary="Send a request to a site",
-    description=(
-        "Stores the request, tells the site's inbox and mails the sender the "
-        "reference. Applies the site's Turnstile policy. 404 when the site takes no "
-        "requests or this kind is not open."
-    ),
-    responses={**BAD_REQUEST, **NOT_FOUND},
-)
-@limiter.limit("5/minute")
-async def send_request(
-    *,
-    request: Request,
-    session: SessionDep,
-    site_key: SiteKey,
-    body: SenderRequestCreate,
-) -> SenderRequestReceived:
-    site = await public.require_site(session, site_key)
-    await require_turnstile(
-        request, body.turnstile_token, site.turnstile, session=session
-    )
-    stored = await public.submit(session, site, body)
-    await session.commit()
-    return SenderRequestReceived(
-        reference=stored.reference,
-        kind=RequestKind(stored.kind),
-        state=RequestState(stored.state),
-        received_at=stored.created_at,
-    )
-
-
-@router.post(
-    "/public/{site_key}/status",
-    response_model=RequestStatusPublic,
-    status_code=status.HTTP_200_OK,
-    summary="Look up the state of a request",
-    description=(
-        "Needs the reference and the email the request was sent with; both travel in "
-        "the body, never in the address. Answers the state and its date only. Every "
-        "mismatch is the same 404."
-    ),
-    responses={**BAD_REQUEST, **NOT_FOUND},
-)
-@limiter.limit("10/minute")
-async def look_up_request_status(
-    *,
-    request: Request,
-    session: SessionDep,
-    site_key: SiteKey,
-    body: RequestStatusLookup,
-) -> RequestStatusPublic:
-    site = await public.require_site(session, site_key)
-    await require_turnstile(
-        request, body.turnstile_token, site.turnstile, session=session
-    )
-    found = await public.look_up(
-        session, site, reference=body.reference, email=str(body.email)
-    )
-    return RequestStatusPublic(
-        state=RequestState(found.state), state_changed_at=found.state_changed_at
-    )
 
 
 # Settings
@@ -321,6 +226,20 @@ async def wait_for_request_sender(
     return await service.detail(session, context, request_id)
 
 
+@router.get(
+    "/org/requests/{request_id}/assignees",
+    response_model=RequestAssignees,
+    status_code=status.HTTP_200_OK,
+    summary="List who a request can be assigned to",
+    description="Members who may open this request: account id and name only.",
+    responses=ITEM_ERRORS,
+)
+async def list_request_assignees(
+    *, session: SessionDep, context: Assigner, request_id: RequestId
+) -> RequestAssignees:
+    return RequestAssignees(data=await service.assignees(session, context, request_id))
+
+
 @router.put(
     "/org/requests/{request_id}/assignment",
     response_model=SenderRequestDetail,
@@ -369,7 +288,10 @@ async def create_request_note(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Complete a request",
-    description="Mails the answer. 409 for a kind that needs an approval decision.",
+    description=(
+        "Mails the answer. 409 for a kind that needs an approval decision. Once the "
+        "contact details are removed, nothing is mailed and the answer is not kept."
+    ),
     responses=WRITE_ERRORS,
 )
 async def complete_request(
@@ -395,7 +317,10 @@ async def complete_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Decline a request",
-    description="Mails the reason. 409 for a kind that needs an approval decision.",
+    description=(
+        "Mails the reason. 409 for a kind that needs an approval decision. Once the "
+        "contact details are removed, nothing is mailed and the reason is not kept."
+    ),
     responses=WRITE_ERRORS,
 )
 async def decline_request(
@@ -417,7 +342,10 @@ async def decline_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Approve a request",
-    description="Filming, late opening and cold storage only. Mails the answer.",
+    description=(
+        "Filming, late opening and cold storage only. Mails the answer. 409 for a "
+        "request sent from your own email address."
+    ),
     responses=WRITE_ERRORS,
 )
 async def approve_request(
@@ -439,7 +367,10 @@ async def approve_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Refuse a request that needs approval",
-    description="Filming, late opening and cold storage only. Mails the reason.",
+    description=(
+        "Filming, late opening and cold storage only. Mails the reason. 409 for a "
+        "request sent from your own email address."
+    ),
     responses=WRITE_ERRORS,
 )
 async def reject_request(
@@ -461,7 +392,10 @@ async def reject_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Reopen a closed request",
-    description="Needs a reason. Not possible once the contact details are removed.",
+    description=(
+        "Needs a reason, which stays internal. Mails the sender that the request is "
+        "looked at again. Not possible once the contact details are removed."
+    ),
     responses=WRITE_ERRORS,
 )
 async def reopen_request(
@@ -644,17 +578,17 @@ async def dispose_found_item(
     status_code=status.HTTP_200_OK,
     summary="Export what is held about a sender",
     description=(
-        "Every request sent with the email in the body, assistance included. Check "
-        "that the person asking owns the address first. The export is audited."
+        "Every request sent with the email in the body, internal notes included. "
+        "Without `requests.assistance.read` it leaves assistance requests out and says "
+        "how many. Anybody can type an address, so requests others sent with it are in "
+        "it too. Check that the person asking owns the address first. It is audited."
     ),
     responses=READ_ERRORS,
 )
 async def export_request_person(
     *, session: SessionDep, context: PersonExporter, body: RequestPersonLookup
 ) -> RequestPersonExport:
-    found = await privacy.export_person(
-        session, context.organisation_id, str(body.email)
-    )
+    found = await privacy.export_person(session, context, str(body.email))
     privacy.record_privacy_action(
         session,
         organisation_id=context.organisation_id,
@@ -673,7 +607,8 @@ async def export_request_person(
     summary="Erase a sender's details",
     description=(
         "Removes the contact details, answers and texts of every request sent with "
-        "the email in the body, and the organisation's mail to it. Irreversible."
+        "the email in the body, assistance included, and the request mail sent to it. "
+        "Irreversible."
     ),
     responses=READ_ERRORS,
 )

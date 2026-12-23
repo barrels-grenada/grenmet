@@ -27,7 +27,7 @@ type RequestsRejectRequestResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/reject`
- * @description Filming, late opening and cold storage only. Mails the reason.
+ * @description Filming, late opening and cold storage only. Mails the reason. 409 for a request sent from your own email address.
  * @summary Refuse a request that needs approval
  */
 export function requestsRejectRequest<ThrowOnError extends boolean = true>(

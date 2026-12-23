@@ -3880,6 +3880,7 @@ export {
 } from "./capDeletePredefinedAreaSchema.js";
 export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
 export { capDeliveryChannelPublicSchema } from "./capDeliveryChannelPublicSchema.js";
+export { capDeliveryRecipientsPublicSchema } from "./capDeliveryRecipientsPublicSchema.js";
 export { capDeliveryViewPublicSchema } from "./capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./capDisseminationCreateSchema.js";

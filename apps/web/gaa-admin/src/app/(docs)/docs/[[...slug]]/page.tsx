@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocsMdxContent } from "@/components/docs/docs-mdx-content";
-import { DocsPageList } from "@/components/docs/docs-page-list";
+import { DocsPager, OnThisPage } from "@/components/docs/docs-page-aside";
 import { docsPages, findDocsPage } from "@/lib/docs/pages";
+import { docsHeadings } from "@/lib/docs/search-index";
 
 // GMS and GAA staff documentation (#2908). Owner: GAA/GMS. The sign-in gate is
-// (admin)/layout.tsx: no per-page auth code.
+// (docs)/layout.tsx: no per-page auth code.
 
 interface PageProps {
   params: Promise<{ slug?: string[] }>;
@@ -26,7 +27,9 @@ export async function generateMetadata({
   if (!page) {
     return {};
   }
-  return { title: page.title, description: page.description };
+  // The front page is named after the area itself; no suffix twice.
+  const title = page.path === "index" ? { absolute: page.title } : page.title;
+  return { title, description: page.description };
 }
 
 export default async function DocsPage({ params }: PageProps) {
@@ -36,9 +39,12 @@ export default async function DocsPage({ params }: PageProps) {
     notFound();
   }
   return (
-    <div className="p-4 md:p-6">
-      <DocsMdxContent path={page.path} />
-      {page.path === "index" && <DocsPageList />}
+    <div className="flex items-start gap-10">
+      <div className="max-w-[68ch] min-w-0 flex-1">
+        <DocsMdxContent path={page.path} />
+        <DocsPager path={page.path} />
+      </div>
+      <OnThisPage headings={docsHeadings(page.path)} />
     </div>
   );
 }

@@ -227,8 +227,9 @@ app in `apps/web`. Follow the Rules of Hooks and avoid adding
 Use this existing feature to trace one request across the repository:
 
 1. **Page and auth boundary.** The browser requests `/hr` in GMS Admin. Its
-   `src/app/(admin)/layout.tsx` reads and exchanges the session cookie, redirects
-   unauthenticated users to `/signin`, and renders the shared application shell.
+   `src/app/(admin)/layout.tsx` runs the staff gate (`src/lib/admit-staff.tsx`:
+   session cookie exchange, staff check, redirect to `/signin`) and renders the
+   shared application shell.
 2. **Server-side data loading.** `src/app/(admin)/hr/page.tsx` calls
    [`loadDashboard()`](../apps/web/gaa-admin/src/components/hr/dashboard/load-dashboard.ts).
    The loader gets the access token and calls generated `hrGetHrDashboard()`

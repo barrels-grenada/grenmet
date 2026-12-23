@@ -9,33 +9,34 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 ## What exists
 
 - **Sign in** (`use-session.ts`, `session.ts`, `sign-in.ts`): Janitor's rules
-  (ADR-0086), app key `bus`. **The API does not know this app yet**, and the
-  `/transport` routes take the browser cookie only, so nobody can sign in until
-  that lands. One difference from Janitor: `bus.owner` (the opaque user id) lets a
-  phone that holds a session open without signal on that person's saved data. An
-  ended session keeps waiting marks; the same person's next sign-in sends them.
-- **Roles** (`bus-app.tsx`): a 403 from `GET /me/runs` means no driver, a 403 from
-  next-bus means no rider (`mayRide` probes with a stop number; the API checks the
-  permission first). The last answer is kept for a start without signal.
+  (ADR-0086), app key `bus`. Its token works on `/me/*`, the catalogue and the
+  current timetable, not on the office's routes. One difference from Janitor:
+  `bus.owner` (the opaque user id) lets a phone that holds a session open without
+  signal on that person's saved data. An ended session keeps waiting marks; the
+  same person's next sign-in sends them.
+- **Roles** (`use-access.ts`): `GET /me/access`, asked at the start and at every
+  return to the app. A 403 from the runs or the next bus takes that part away at
+  once. The last answer is kept for a start without signal.
 - **Driver** (`use-driver.ts`, `run-state.ts`, `driver-today.tsx`,
   `run-screen.tsx`): every press goes through the outbox (`work-queue.ts`), online
-  too, and is laid over the server's run (`withMarks`). The server records the time
-  a mark arrives, so this phone's own times are kept (`marks`) and shown to the
-  driver. A second press within 1.5 s is a double tap.
+  too, and is laid over the server's run (`withMarks`). A stop keeps the time it was
+  pressed; a start and an end get the time they arrive, so for those this phone's
+  own times are kept (`marks`). A second press within 1.5 s is a double tap.
+- **Taking back**: `undo` (the last stop) and `reopen` (an ended run) are run steps
+  and also go through the outbox. The server allows them until `undoStopUntil` and
+  `reopenUntil`, counted from the arrival, so a mark that still waits can always be
+  taken back. A check-in goes to `/me/check-in-undos` until its `undoUntil`.
 - **Rider** (`use-rider.ts`, `rider-answer.ts`, `timetable.ts`, `next-bus.tsx`):
-  `answerRider` joins the next-bus answer (fresh for 3 minutes) with the saved
-  timetable (`GET /timetable/current` and `/catalogue`). The answer holds at most
-  three buses of both directions, so what it cut off comes from the timetable.
-  "Home" needs no second stop: it is the outbound bus that calls at my stop.
+  `answerRider` joins the next-bus answer of one direction (fresh for 3 minutes)
+  with the saved timetable (`GET /timetable/current` and `/catalogue`), which also
+  gives what comes after the three buses of the answer. A cancelled bus never comes
+  back from the timetable. "Home" needs no second stop: it is the outbound bus that
+  calls at my stop.
+- **My stop** (`use-my-stop.ts`): the choice counts on the phone at once and goes to
+  `/me/saved-stop` as soon as it can. Without a new choice the account's stop wins.
 - **Without signal** (`public/sw.js`): the service worker keeps the page and its
   files, never an API answer. On in production builds only. The page is asked from
   the network first, so a new version shows at the next opening.
-
-## Waiting for the API
-
-Properties exist and stay unset, so no button shows: undo of a mark or check-in
-(`Recorded.onUndo`), opening an ended run again (`EndedEarly.onReopen`), cancelled
-by Transport (`CancelledRun`). My stop is kept on the phone only.
 
 ## Rules
 

@@ -313,23 +313,24 @@ export function WaySwitch({
   );
 }
 
-/**
- * Says what was just recorded. `onUndo` stays unset until the API can take a
- * mark or a check-in back (#2894 leaves it out): no button that cannot work.
- */
+/** Says what was just recorded. `onUndo` is set while it can be taken back. */
 export function Recorded({
   onUndo,
   text,
+  undoLabel,
 }: {
   readonly onUndo?: () => void;
   readonly text: string;
+  /** What a screen reader hears; it starts with the word on the button. */
+  readonly undoLabel?: string;
 }) {
   return (
     <div className="bg-pwa-text text-pwa-background flex min-h-12 items-center justify-between gap-2 rounded-xl px-4 py-1 font-semibold">
       <span role="status">{text}</span>
       {onUndo ? (
         <button
-          className="focus-visible:outline-pwa-accent min-h-12 rounded-lg px-3 font-bold underline underline-offset-4 focus-visible:outline-3"
+          aria-label={undoLabel}
+          className="min-h-12 shrink-0 rounded-lg px-3 font-bold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-current"
           onClick={onUndo}
           type="button"
         >

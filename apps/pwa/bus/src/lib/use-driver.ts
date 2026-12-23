@@ -1,4 +1,9 @@
-import type { DriverRuns, RunStepKind, RunView } from "@barrelsgd/api-client";
+import type {
+  CheckInView,
+  DriverRuns,
+  RunStepKind,
+  RunView,
+} from "@barrelsgd/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadMyRuns } from "@/lib/bus-api";
 import { dayOf, timeNow, timeText } from "@/lib/clock";
@@ -33,10 +38,24 @@ export interface Driver {
   readonly savedAt: string | null;
 }
 
+/** What a press is called while it waits or when it was refused; a time follows. */
+function markLabel(run: RunView, step: RunStepKind, stopName: string): string {
+  const name = `the ${timeText(run.departsAt)} run,`;
+  const labels: Record<RunStepKind, string> = {
+    end: `End of ${name}`,
+    reopen: `Opening again of ${name}`,
+    start: `Start of ${name}`,
+    stop: stopName,
+    undo: `Undo of ${stopName},`,
+  };
+  return labels[step];
+}
+
 /** Holds what the server said about marks; made before the outbox, which calls it. */
 export function useSentMarks(ownerId: string | null) {
   const [base, setBase] = useState<Kept<DriverRuns> | null>(null);
   const [sent, setSent] = useState<readonly Mark[]>([]);
+  const [checkIn, setCheckIn] = useState<CheckInView | null>(null);
   /** Counts answered marks, so an older list never overwrites a newer run. */
   const answered = useRef(0);
 
@@ -52,6 +71,18 @@ export function useSentMarks(ownerId: string | null) {
 
   const listener = useMemo<SentListener>(
     () => ({
+      onCheckIn(view) {
+        const kept = ownerId && readKept("check-in", ownerId);
+        if (
+          kept &&
+          kept.value.tripId === view.tripId &&
+          kept.value.day === view.serviceDate
+        ) {
+          const value = { ...kept.value, undoUntil: view.undoUntil };
+          keep("check-in", ownerId, value, kept.savedAt);
+        }
+        setCheckIn(view);
+      },
       onMark(mark, run, applied) {
         if (ownerId === null) {
           return;
@@ -68,7 +99,8 @@ export function useSentMarks(ownerId: string | null) {
           keep("runs", ownerId, value, kept.savedAt);
           setBase({ savedAt: kept.savedAt, value });
         }
-        if (applied) {
+        // The server keeps the press time of a stop itself.
+        if (applied && (mark.step === "start" || mark.step === "end")) {
           const marks = [
             ...(readKept("marks", ownerId)?.value ?? []),
             mark,
@@ -80,7 +112,7 @@ export function useSentMarks(ownerId: string | null) {
     }),
     [ownerId]
   );
-  return { answered, base, listener, sent, setBase };
+  return { answered, base, checkIn, listener, sent, setBase };
 }
 
 export type SentMarks = ReturnType<typeof useSentMarks>;
@@ -88,20 +120,23 @@ export type SentMarks = ReturnType<typeof useSentMarks>;
 /** The driver's day: today's runs with the driver's own marks laid over them. */
 export function useDriver(options: {
   readonly active: boolean;
-  readonly onRole: (drives: boolean) => void;
+  /** The runs are asked only for somebody who drives. */
+  readonly drives: boolean;
+  readonly onRefused: () => void;
   readonly ownerId: string | null;
   readonly sentMarks: SentMarks;
   readonly session: BusSession | null;
   readonly work: Work;
 }): Driver {
-  const { active, onRole, ownerId, sentMarks, session, work } = options;
+  const { active, drives, onRefused, ownerId, sentMarks, session, work } =
+    options;
   const { answered, base, sent, setBase } = sentMarks;
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<Problem | null>(null);
   const latest = useRef(0);
 
   const reload = useCallback(async () => {
-    if (session === null || ownerId === null) {
+    if (session === null || ownerId === null || !drives) {
       return;
     }
     latest.current += 1;
@@ -115,12 +150,11 @@ export function useDriver(options: {
     setLoading(false);
     if (!outcome.ok) {
       if (outcome.problem.kind === "forbidden") {
-        onRole(false);
+        onRefused();
       }
       setProblem(outcome.problem);
       return;
     }
-    onRole(true);
     setProblem(null);
     if (answeredBefore !== answered.current) {
       // A mark was answered meanwhile: this list may be older than that run.
@@ -130,7 +164,7 @@ export function useDriver(options: {
     const savedAt = timeNow().toISOString();
     keep("runs", ownerId, outcome.value, savedAt);
     setBase({ savedAt, value: outcome.value });
-  }, [answered, onRole, ownerId, session, setBase]);
+  }, [answered, drives, onRefused, ownerId, session, setBase]);
 
   useEffect(() => {
     void reload();
@@ -168,12 +202,9 @@ export function useDriver(options: {
       return;
     }
     const stop = run.stops.find((item) => item.sequence === stopSequence);
-    const label =
-      stop?.stopName ??
-      `${step === "start" ? "Start" : "End"} of the ${timeText(run.departsAt)} run,`;
     void work.outbox.enqueue("mark", {
       type: "mark",
-      label,
+      label: markLabel(run, step, stop?.stopName ?? ""),
       mark: {
         madeAt: timeNow().toISOString(),
         runId: run.runId,

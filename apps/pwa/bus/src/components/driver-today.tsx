@@ -102,20 +102,34 @@ export function DriverToday({
                   <span className="block text-lg leading-snug font-bold wrap-break-word">
                     Route {run.routeNumber}, {run.routeName}
                   </span>
-                  <span className="text-pwa-muted block">
-                    {run.status === "ended" && run.endedAt
-                      ? `Ended at ${timeText(run.endedAt)}`
-                      : toOrFrom(run)}
-                  </span>
+                  <RunState run={run} />
                 </span>
               </button>
             </li>
           )
         )}
       </ul>
-      {next === null ? <p>Every run of today has ended.</p> : null}
+      {next === null ? <p>No more runs for you today.</p> : null}
       {hint}
     </Body>
+  );
+}
+
+function RunState({ run }: { readonly run: RunView }) {
+  if (run.status === "cancelled") {
+    return (
+      <span className="text-pwa-bad flex items-center gap-1.5 font-semibold">
+        <Icon name="cross" small />
+        Cancelled, do not drive
+      </span>
+    );
+  }
+  return (
+    <span className="text-pwa-muted block">
+      {run.status === "ended" && run.endedAt
+        ? `Ended at ${timeText(run.endedAt)}`
+        : toOrFrom(run)}
+    </span>
   );
 }
 

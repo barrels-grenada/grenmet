@@ -1,4 +1,5 @@
 import type {
+  CancelledBus,
   DriverRuns,
   NextBus,
   NextBusBoard,
@@ -36,9 +37,11 @@ export function run(over: Partial<RunView> = {}): RunView {
   return {
     arrivesAt: at("05:20", day),
     busLabel: "Bus 4",
+    cancelReason: null,
     departsAt: at("04:10", day),
     direction: "inbound",
     endedAt: null,
+    reopenUntil: null,
     routeId: 2,
     routeName: "North coast",
     routeNumber: 2,
@@ -49,6 +52,7 @@ export function run(over: Partial<RunView> = {}): RunView {
     status: "scheduled",
     stops: STOPS.map((stop, index) => ({
       reachedAt: null,
+      reachedLate: false,
       scheduledAt: at(stop.time, day),
       sequence: index + 1,
       stopId: stop.id,
@@ -57,6 +61,8 @@ export function run(over: Partial<RunView> = {}): RunView {
     })),
     timetableStatus: "confirmed",
     tripId: 101,
+    undoStopSequence: null,
+    undoStopUntil: null,
     ...over,
   };
 }
@@ -286,6 +292,7 @@ export function liveBus(over: Partial<NextBus> = {}): NextBus {
     direction: "inbound",
     lastStopName: null,
     lastStopReachedAt: null,
+    lastStopReportedLate: false,
     minutesLateAtLastStop: null,
     minutesLateToStart: null,
     routeName: "North coast",
@@ -311,9 +318,25 @@ export const SEEN_BUS = liveBus({
   underWay: true,
 });
 
+/** Transport took the 4:38 out of today's service. */
+export function cancelledBus(over: Partial<CancelledBus> = {}): CancelledBus {
+  return {
+    direction: "inbound",
+    reason: "The bus has broken down.",
+    routeName: "North coast",
+    routeNumber: 2,
+    scheduledAt: at("04:38"),
+    serviceDate: TUESDAY,
+    shiftName: "6:00 am",
+    tripId: 101,
+    ...over,
+  };
+}
+
 export function board(over: Partial<NextBusBoard> = {}): NextBusBoard {
   return {
     buses: [liveBus()],
+    cancelled: [],
     checkedAt: at("04:05"),
     firstBusTomorrow: null,
     message: null,

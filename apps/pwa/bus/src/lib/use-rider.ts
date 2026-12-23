@@ -1,6 +1,6 @@
-import type { NextBusBoard } from "@barrelsgd/api-client";
+import type { CheckInView, NextBusBoard } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadNextBuses, loadTimetable, mayRide } from "@/lib/bus-api";
+import { loadNextBuses, loadTimetable } from "@/lib/bus-api";
 import { DAY_MS, dayOf, timeNow } from "@/lib/clock";
 import { onReturn } from "@/lib/hooks";
 import type { Kept, KeptCheckIn, MyStop } from "@/lib/phone-store";
@@ -9,6 +9,8 @@ import type { Problem } from "@/lib/problems";
 import type { ShownBus } from "@/lib/rider-answer";
 import type { BusSession } from "@/lib/session";
 import type { Timetable, Way } from "@/lib/timetable";
+import { directionOf } from "@/lib/timetable";
+import { useMyStop } from "@/lib/use-my-stop";
 import type { Work } from "@/lib/use-work";
 
 /** How often the next bus is asked while it is on screen. */
@@ -19,19 +21,29 @@ const HOME_AFTER_MS = 16 * 60 * 60 * 1000;
 const RIDE_AFTER_ARRIVAL_MS = 15 * 60_000;
 const RIDE_WITHOUT_ARRIVAL_MS = 90 * 60_000;
 
+/** The last answer for each way. */
+type Boards = Readonly<Record<Way, NextBusBoard | null>>;
+
 export interface Rider {
+  /** The account is asked for the stop; the picker would be too early. */
+  readonly askingStop: boolean;
   readonly board: NextBusBoard | null;
   readonly checkIn: KeptCheckIn | null;
   readonly checkInAt: (bus: ShownBus, way: Way) => void;
-  readonly choose: (stop: MyStop) => void;
+  readonly choose: (stop: Pick<MyStop, "id" | "name">) => void;
   readonly forgetCheckIn: () => void;
   readonly loading: boolean;
   readonly officePhone: string | null;
+  /** The answer for the other way: a public holiday holds for both. */
+  readonly otherBoard: NextBusBoard | null;
   readonly problem: Problem | null;
   readonly reload: () => void;
   readonly stop: MyStop | null;
   readonly timetable: Kept<Timetable> | null;
   readonly timetableProblem: Problem | null;
+  /** Takes the check-in on screen back. */
+  readonly undoCheckIn: () => void;
+  readonly way: Way;
 }
 
 /** Whether the ride of a check-in is still going on. */
@@ -48,25 +60,41 @@ export function isRiding(checkIn: KeptCheckIn | null, now: Date): boolean {
 }
 
 /** The way the app opens on: home after a ride to work, otherwise to work. */
-export function openingWay(checkIn: KeptCheckIn | null, now: Date): Way {
+function openingWay(checkIn: KeptCheckIn | null, now: Date): Way {
   return checkIn?.way === "work" &&
     now.getTime() - Date.parse(checkIn.madeAt) < HOME_AFTER_MS
     ? "home"
     : "work";
 }
 
+/** The check-in on screen, with the undo time the server just gave for it. */
+function withUndoTime(
+  checkIn: KeptCheckIn | null,
+  confirmed: CheckInView | null
+): KeptCheckIn | null {
+  return checkIn &&
+    confirmed &&
+    confirmed.tripId === checkIn.tripId &&
+    confirmed.serviceDate === checkIn.day
+    ? { ...checkIn, undoUntil: confirmed.undoUntil }
+    : checkIn;
+}
+
 export function useRider(options: {
   readonly active: boolean;
-  readonly onRole: (rides: boolean) => void;
+  /** The way the person chose, or null to open on the likely one. */
+  readonly chosenWay: Way | null;
+  /** The last check-in the server took. */
+  readonly confirmed: CheckInView | null;
+  readonly onRefused: () => void;
   readonly ownerId: string | null;
   readonly rides: boolean;
   readonly session: BusSession | null;
   readonly work: Work;
 }): Rider {
-  const { active, onRole, ownerId, rides, session, work } = options;
-  const [stop, setStop] = useState<MyStop | null>(null);
+  const { active, onRefused, ownerId, rides, session, work } = options;
   const [checkIn, setCheckIn] = useState<KeptCheckIn | null>(null);
-  const [board, setBoard] = useState<NextBusBoard | null>(null);
+  const [boards, setBoards] = useState<Boards>({ home: null, work: null });
   const [timetable, setTimetable] = useState<Kept<Timetable> | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -75,82 +103,52 @@ export function useRider(options: {
     null
   );
   const latest = useRef(0);
+  const myStop = useMyStop(session, ownerId, rides);
+  const { drop, stop, upload } = myStop;
   const stopId = stop?.id ?? null;
+  const way = options.chosenWay ?? openingWay(checkIn, timeNow());
 
   useEffect(() => {
-    setBoard(null);
     if (ownerId === null) {
-      setStop(null);
       setCheckIn(null);
       setTimetable(null);
       return;
     }
-    setStop(readKept("stop", ownerId)?.value ?? null);
     setCheckIn(readKept("check-in", ownerId)?.value ?? null);
     setTimetable(readKept("timetable", ownerId));
     setPhone(readKept("phone", ownerId)?.value ?? null);
   }, [ownerId]);
 
-  /** Without a stop there is nothing to ask but whether this person rides. */
-  const askRole = useCallback(
-    async (current: BusSession, id: number) => {
-      const role = await mayRide(current);
-      if (id !== latest.current) {
-        return;
-      }
-      setLoading(false);
-      setProblem(role.ok ? null : role.problem);
-      if (role.ok) {
-        onRole(role.value);
-      }
-    },
-    [onRole]
-  );
-
-  const takeBoard = useCallback(
-    (owner: string, next: NextBusBoard) => {
-      onRole(true);
-      setProblem(null);
-      setBoard(next);
-      if (next.officePhone) {
-        setPhone(next.officePhone);
-        keep("phone", owner, next.officePhone, next.checkedAt);
-      }
-    },
-    [onRole]
-  );
-
   const reload = useCallback(async () => {
-    if (session === null || ownerId === null) {
+    if (session === null || ownerId === null || !rides || stopId === null) {
       return;
     }
     latest.current += 1;
     const id = latest.current;
-    // At the first opening the kept stop is not in the state yet.
-    const asked = stopId ?? readKept("stop", ownerId)?.value.id ?? null;
     setLoading(true);
-    if (asked === null) {
-      await askRole(session, id);
-      return;
-    }
-    const outcome = await loadNextBuses(session, asked);
+    const outcome = await loadNextBuses(session, stopId, directionOf(way));
     if (id !== latest.current || session.ownerId() !== ownerId) {
       return;
     }
     setLoading(false);
     if (outcome.ok) {
-      takeBoard(ownerId, outcome.value);
+      const next = outcome.value;
+      setProblem(null);
+      setBoards((old) => ({ ...old, [way]: next }));
+      if (next.officePhone) {
+        setPhone(next.officePhone);
+        keep("phone", ownerId, next.officePhone, next.checkedAt);
+      }
       return;
     }
     setProblem(outcome.problem);
     if (outcome.problem.kind === "forbidden") {
-      onRole(false);
+      onRefused();
     } else if (outcome.problem.kind === "not-found") {
       // Transport removed the stop: ask again instead of showing its old times.
-      forget("stop", ownerId);
-      setStop(null);
+      drop();
     }
-  }, [askRole, onRole, ownerId, session, stopId, takeBoard]);
+  }, [drop, onRefused, ownerId, rides, session, stopId, way]);
 
   const refreshTimetable = useCallback(async () => {
     if (session === null || ownerId === null) {
@@ -183,7 +181,7 @@ export function useRider(options: {
     }
   }, [ownerId, session]);
 
-  // `reload` changes with the stop, so a new stop asks for its own buses.
+  // `reload` changes with the stop and the way, so each asks for its own buses.
   useEffect(() => {
     void reload();
     return () => {
@@ -204,6 +202,7 @@ export function useRider(options: {
     const run = () => {
       void reload();
       void refreshTimetable();
+      void upload();
     };
     const timer = window.setInterval(run, BOARD_MS);
     const stopReturn = onReturn(run);
@@ -211,31 +210,22 @@ export function useRider(options: {
       window.clearInterval(timer);
       stopReturn();
     };
-  }, [active, refreshTimetable, reload]);
+  }, [active, refreshTimetable, reload, upload]);
 
-  function choose(next: MyStop) {
-    if (ownerId === null) {
-      return;
-    }
-    keep("stop", ownerId, next, timeNow().toISOString());
-    setBoard(null);
-    setProblem(null);
-    setStop(next);
-  }
-
-  function checkInAt(bus: ShownBus, way: Way) {
+  function checkInAt(bus: ShownBus, onWay: Way) {
     if (ownerId === null || !work.outbox) {
       return;
     }
     const madeAt = timeNow().toISOString();
-    const end = way === "work" ? bus.arrivesAt : bus.mineAt;
+    const end = onWay === "work" ? bus.arrivesAt : bus.mineAt;
     const next: KeptCheckIn = {
       arrivesAt: end?.toISOString() ?? null,
       day: bus.day,
       madeAt,
       routeNumber: bus.routeNumber,
       tripId: bus.tripId,
-      way,
+      undoUntil: null,
+      way: onWay,
     };
     keep("check-in", ownerId, next, madeAt);
     setCheckIn(next);
@@ -256,14 +246,37 @@ export function useRider(options: {
     setCheckIn(null);
   }
 
+  function undoCheckIn() {
+    if (checkIn === null || !work.outbox) {
+      return;
+    }
+    void work.outbox.enqueue("check-in-undo", {
+      type: "check-in-undo",
+      day: checkIn.day,
+      label: `Undo of the check-in on Route ${checkIn.routeNumber},`,
+      madeAt: timeNow().toISOString(),
+      tripId: checkIn.tripId,
+    });
+    forgetCheckIn();
+  }
+
+  // An answer belongs to one stop: after a change the old one is not shown.
+  const boardFor = (direction: Way) =>
+    boards[direction]?.stopId === stopId ? boards[direction] : null;
+
   return {
-    board,
-    checkIn,
+    askingStop: myStop.asking,
+    board: boardFor(way),
+    checkIn: withUndoTime(checkIn, options.confirmed),
     checkInAt,
-    choose,
+    choose(next) {
+      setProblem(null);
+      myStop.choose(next);
+    },
     forgetCheckIn,
     loading,
     officePhone: phone,
+    otherBoard: boardFor(way === "work" ? "home" : "work"),
     problem,
     reload: () => {
       void reload();
@@ -272,5 +285,7 @@ export function useRider(options: {
     stop,
     timetable,
     timetableProblem,
+    undoCheckIn,
+    way,
   };
 }

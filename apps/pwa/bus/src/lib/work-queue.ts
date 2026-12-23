@@ -3,17 +3,18 @@
 // person). They go out once each, in the order they were made. The job's key is
 // the mark's Idempotency-Key, so a repeat after a lost answer changes nothing.
 
-import type { RunView } from "@barrelsgd/api-client";
+import type { CheckInView, RunView } from "@barrelsgd/api-client";
 import type { WorkJob, WorkResult } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   isWorkJobExpired,
   webStorageWorkStore,
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
-import { sendCheckIn, sendRunStep } from "@/lib/bus-api";
+import { sendCheckIn, sendRunStep, undoCheckIn } from "@/lib/bus-api";
 import { timeText } from "@/lib/clock";
 import { wipe } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
 import type { Mark } from "@/lib/run-state";
+import { isStep } from "@/lib/run-state";
 import type { BusSession } from "@/lib/session";
 
 export type WorkPayload =
@@ -29,6 +30,14 @@ export type WorkPayload =
       readonly label: string;
       readonly madeAt: string;
       readonly stopId: number;
+      readonly tripId: number;
+    }
+  | {
+      /** Takes back the check-in on this bus. */
+      readonly type: "check-in-undo";
+      readonly day: string;
+      readonly label: string;
+      readonly madeAt: string;
       readonly tripId: number;
     };
 
@@ -51,13 +60,13 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
       mark !== null &&
       typeof mark.runId === "number" &&
       typeof mark.madeAt === "string" &&
-      (mark.step === "start" || mark.step === "stop" || mark.step === "end")
+      isStep(mark.step)
     );
   }
   return (
-    v.type === "check-in" &&
+    (v.type === "check-in-undo" ||
+      (v.type === "check-in" && typeof v.stopId === "number")) &&
     typeof v.tripId === "number" &&
-    typeof v.stopId === "number" &&
     typeof v.day === "string" &&
     typeof v.madeAt === "string"
   );
@@ -122,6 +131,8 @@ function decide(problem: Problem): WorkResult<WorkPayload> {
 }
 
 export interface SentListener {
+  /** The server has the check-in and says until when it can be taken back. */
+  onCheckIn: (view: CheckInView) => void;
   /** The server has the mark. `applied` is false when the run had passed it. */
   onMark: (mark: Mark, run: RunView, applied: boolean) => void;
 }
@@ -137,6 +148,17 @@ export function workSender(session: BusSession, listener: SentListener) {
       const outcome = await sendCheckIn(session, {
         serviceDate: payload.day,
         stopId: payload.stopId,
+        tripId: payload.tripId,
+      });
+      if (!outcome.ok) {
+        return decide(outcome.problem);
+      }
+      listener.onCheckIn(outcome.value);
+      return { outcome: "sent" };
+    }
+    if (payload.type === "check-in-undo") {
+      const outcome = await undoCheckIn(session, {
+        serviceDate: payload.day,
         tripId: payload.tripId,
       });
       return outcome.ok ? { outcome: "sent" } : decide(outcome.problem);
@@ -169,9 +191,21 @@ export function jobText(job: BusJob): string {
   return `${job.payload.label} ${timeText(madeAt(job.payload))}`;
 }
 
+/** A press that takes something back; the server allows it for some minutes. */
+function takesBack({ payload }: BusJob): boolean {
+  return (
+    payload.type === "check-in-undo" ||
+    (payload.type === "mark" &&
+      (payload.mark.step === "undo" || payload.mark.step === "reopen"))
+  );
+}
+
 /** Why the server refused it, and what follows. */
 export function refusalText(job: BusJob): string {
-  if (job.payload.type === "check-in") {
+  if (job.rejectCode === "conflict" && takesBack(job)) {
+    return "It was too late for that. Nothing changed.";
+  }
+  if (job.payload.type !== "mark") {
     return job.rejectCode === "conflict"
       ? "This bus was not open for check-in."
       : "The check-in was not accepted.";

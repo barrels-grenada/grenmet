@@ -6,6 +6,7 @@ import { dayGroups } from "@/lib/timetable";
 import {
   at,
   board,
+  cancelledBus,
   liveBus,
   PALM_ROW,
   SEEN_BUS,
@@ -45,17 +46,25 @@ describe("with signal", () => {
     expect(answer.bus?.live).toBeNull();
   });
 
-  it("leaves out buses of the other direction and reads on in the timetable when the answer was cut off", () => {
-    const other = (scheduledAt: string, tripId: number) =>
-      liveBus({ direction: "outbound", scheduledAt: at(scheduledAt), tripId });
-    const answer = ask("05:20", {
+  it("leaves out buses home that have left and reads on in the timetable when the answer was cut off", () => {
+    const left = (scheduledAt: string, tripId: number) =>
+      liveBus({
+        departsAt: at("06:20"),
+        direction: "outbound",
+        lastStopReachedAt: at("06:25"),
+        scheduledAt: at(scheduledAt),
+        tripId,
+        underWay: true,
+      });
+    const answer = ask("07:00", {
       board: board({
-        buses: [other("07:02", 102), other("08:00", 201), other("09:00", 202)],
-        checkedAt: at("05:20"),
+        buses: [left("07:02", 102), left("07:10", 201), left("07:20", 202)],
+        checkedAt: at("07:00"),
       }),
+      way: "home",
     });
-    // Not "no more buses today": the answer had no room for the 12:38.
-    expect(time(answer.bus?.mineAt)).toBe(at("12:38"));
+    // Not "no more buses today": the answer had no room for the 2:20 pm.
+    expect(time(answer.bus?.departsAt)).toBe(at("14:20"));
     expect(answer.bus?.live).toBeNull();
   });
 
@@ -65,6 +74,50 @@ describe("with signal", () => {
     });
     expect(answer.bus).toBeNull();
     expect(answer.tomorrow).not.toBeNull();
+  });
+});
+
+describe("a cancelled bus", () => {
+  const cancelled = board({
+    buses: [liveBus({ scheduledAt: at("05:15"), tripId: 103 })],
+    cancelled: [cancelledBus()],
+    checkedAt: at("04:20"),
+  });
+
+  it("is named with its reason, and the one after it is next", () => {
+    const answer = ask("04:20", { board: cancelled });
+    expect(answer.cancelled).toMatchObject([
+      { atMyStop: false, reason: "The bus has broken down." },
+    ]);
+    expect(time(answer.cancelled[0]?.at)).toBe(at("04:38"));
+    expect(answer.bus?.tripId).toBe(103);
+  });
+
+  it("does not come back from the timetable when the signal goes", () => {
+    const answer = ask("04:30", { board: cancelled });
+    expect(answer.source).toBe("saved");
+    expect(answer.bus?.tripId).toBe(103);
+    expect(answer.cancelled).toHaveLength(1);
+    expect(ask("05:00", { board: cancelled }).cancelled).toEqual([]);
+  });
+
+  it("home is named by when it leaves the airport, if that is known", () => {
+    const home = board({
+      buses: [],
+      cancelled: [
+        cancelledBus({
+          direction: "outbound",
+          scheduledAt: at("15:02"),
+          tripId: 107,
+        }),
+      ],
+      checkedAt: at("14:00"),
+    });
+    const known = ask("14:00", { board: home, way: "home" }).cancelled[0];
+    expect(time(known?.at)).toBe(at("14:20"));
+    const unknown = ask("14:00", { board: home, timetable: null, way: "home" });
+    expect(unknown.cancelled[0]?.atMyStop).toBe(true);
+    expect(time(unknown.cancelled[0]?.at)).toBe(at("15:02"));
   });
 });
 
@@ -122,6 +175,11 @@ describe("holiday", () => {
     const answer = ask("04:50", { board: holiday });
     expect(answer.source).toBe("saved");
     expect(time(answer.bus?.mineAt)).toBe(at("05:45"));
+  });
+
+  it("holds for the way home while that is still being asked", () => {
+    const answer = ask("04:20", { otherBoard: holiday, way: "home" });
+    expect(answer.holiday).toBe(true);
   });
 
   it("is not guessed without an answer from the server", () => {

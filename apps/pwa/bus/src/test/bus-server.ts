@@ -1,28 +1,45 @@
-import type { DriverRuns, NextBusBoard, RunView } from "@barrelsgd/api-client";
-import { momentOn } from "@/lib/clock";
+import type {
+  DriverRuns,
+  NextBusBoard,
+  RunStepKind,
+  RunView,
+  SavedStop,
+  TransportDirection,
+} from "@barrelsgd/api-client";
+import { MINUTE_MS } from "@/lib/clock";
 import type { Timetable } from "@/lib/timetable";
+import { PALM_ROW } from "@/test/bus-data";
 import { json, loginBody, routeFetch } from "@/test/bus-fetch";
 
 const API = "/api/v1/transport";
+/** The API takes a mark back for this long after it arrived. */
+const UNDO_MS = 5 * MINUTE_MS;
 
 export interface SentMark {
   readonly body: {
     readonly deviceTime: string;
     readonly runId: number;
-    readonly step: string;
+    readonly step: RunStepKind;
     readonly stopSequence: number | null;
   };
   readonly key: string | null;
 }
 
 interface World {
-  board: (() => NextBusBoard) | "forbidden";
+  board: ((direction: string | null) => NextBusBoard) | "forbidden";
   /** Answers one mark, or null to accept it. */
   onMark: (mark: SentMark) => Response | null;
   runs: (() => DriverRuns) | "forbidden" | "down";
+  savedStop: SavedStop;
   serverTime: () => Date;
   timetable: Timetable;
 }
+
+export const NO_STOP: SavedStop = {
+  direction: null,
+  stopId: null,
+  stopName: null,
+};
 
 const FORBIDDEN = () => json(403, { detail: "Not allowed" });
 
@@ -30,10 +47,12 @@ const FORBIDDEN = () => json(403, { detail: "Not allowed" });
 export function busServer(over: Partial<World> & Pick<World, "timetable">) {
   const marks: SentMark[] = [];
   const checkIns: unknown[] = [];
+  const checkInUndos: unknown[] = [];
   const world: World = {
     board: "forbidden",
     onMark: () => null,
     runs: "forbidden",
+    savedStop: NO_STOP,
     serverTime: () => new Date(),
     ...over,
   };
@@ -54,12 +73,20 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
     const answer = world.runs();
     return { ...answer, runs: runs ?? answer.runs };
   };
+  const undoUntil = () =>
+    new Date(world.serverTime().getTime() + UNDO_MS).toISOString();
 
   const spy = routeFetch({
     "GET /api/cap/warnings": () => json(503, {}),
     "GET /api/v1/notifications": () => json(503, {}),
     "GET /api/v1/transport/catalogue": () =>
       json(200, world.timetable.catalogue),
+    [`GET ${API}/me/access`]: () =>
+      json(200, {
+        canDrive: world.runs !== "forbidden",
+        canRide: world.board !== "forbidden",
+        canUseOffice: false,
+      }),
     [`GET ${API}/me/runs`]: () => {
       const answer = current();
       if (answer) {
@@ -67,17 +94,27 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       }
       return world.runs === "down" ? json(503, {}) : FORBIDDEN();
     },
-    [`GET ${API}/me/stops/1/next-bus`]: () =>
-      typeof world.board === "string" ? FORBIDDEN() : json(200, world.board()),
-    [`GET ${API}/me/stops/4/next-bus`]: () =>
-      typeof world.board === "string" ? FORBIDDEN() : json(200, world.board()),
+    [`GET ${API}/me/saved-stop`]: () => json(200, world.savedStop),
+    [`GET ${API}/me/stops/4/next-bus`]: (request) =>
+      typeof world.board === "string"
+        ? FORBIDDEN()
+        : json(
+            200,
+            world.board(new URL(request.url).searchParams.get("direction"))
+          ),
     [`GET ${API}/timetable/current`]: () => json(200, world.timetable.detail),
+    [`POST ${API}/me/check-in-undos`]: async (request) => {
+      const body = await request.json();
+      checkInUndos.push(body);
+      return json(200, { ...body, removed: true });
+    },
     [`POST ${API}/me/check-ins`]: async (request) => {
       const body = await request.json();
       checkIns.push(body);
       return json(200, {
         ...body,
         checkedInAt: world.serverTime().toISOString(),
+        undoUntil: undoUntil(),
       });
     },
     [`POST ${API}/me/run-steps`]: async (request) => {
@@ -94,34 +131,65 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       const all = current()?.runs ?? [];
       const arrived = world.serverTime().toISOString();
       runs = all.map((run) =>
-        run.runId === mark.body.runId ? moved(run, mark, arrived) : run
+        run.runId === mark.body.runId
+          ? moved(run, mark, arrived, undoUntil())
+          : run
       );
       return json(200, {
         applied,
         run: runs.find((run) => run.runId === mark.body.runId),
       });
     },
+    [`PUT ${API}/me/saved-stop`]: async (request) => {
+      const body: { direction: TransportDirection; stopId: number } =
+        await request.json();
+      world.savedStop = { ...body, stopName: PALM_ROW.name };
+      return json(200, world.savedStop);
+    },
     "POST /api/v1/auth/sessions/logout": () => json(200, {}),
     "POST /api/v1/auth/sessions/refresh": login,
   });
-  return { checkIns, marks, spy, world };
+  return { checkIns, checkInUndos, marks, spy, world };
 }
 
-/** Like the API: the time a mark arrives is the record. */
-function moved(run: RunView, { body }: SentMark, arrived: string): RunView {
-  if (body.step === "end") {
-    return { ...run, endedAt: arrived, status: "ended" };
+/**
+ * Like the API: a stop keeps the time it was pressed, a start and an end the
+ * time they arrived, and the time to take one back counts from the arrival.
+ */
+function moved(
+  run: RunView,
+  { body }: SentMark,
+  arrived: string,
+  until: string
+): RunView {
+  switch (body.step) {
+    case "end":
+      return { ...run, endedAt: arrived, reopenUntil: until, status: "ended" };
+    case "reopen":
+      return { ...run, endedAt: null, reopenUntil: null, status: "under_way" };
+    case "undo":
+      return {
+        ...run,
+        stops: run.stops.map((stop) =>
+          stop.sequence === body.stopSequence
+            ? { ...stop, reachedAt: null }
+            : stop
+        ),
+        undoStopSequence: null,
+        undoStopUntil: null,
+      };
+    default:
+      return {
+        ...run,
+        startedAt: run.startedAt ?? arrived,
+        status: "under_way",
+        stops: run.stops.map((stop) =>
+          stop.sequence === body.stopSequence
+            ? { ...stop, reachedAt: stop.reachedAt ?? body.deviceTime }
+            : stop
+        ),
+        undoStopSequence: body.stopSequence,
+        undoStopUntil: body.stopSequence === null ? null : until,
+      };
   }
-  return {
-    ...run,
-    startedAt: run.startedAt ?? arrived,
-    status: "under_way",
-    stops: run.stops.map((stop) =>
-      stop.sequence === body.stopSequence
-        ? { ...stop, reachedAt: stop.reachedAt ?? arrived }
-        : stop
-    ),
-  };
 }
-
-export const clockAt = (day: string, time: string) => momentOn(day, time);

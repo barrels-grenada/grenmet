@@ -9,7 +9,7 @@ import { boardingTime, directionOf, plannedBuses } from "@/lib/timetable";
 
 /** An answer older than this says nothing about where the bus is now. */
 export const BOARD_FRESH_MS = 3 * MINUTE_MS;
-/** The API gives at most this many buses, both directions together. */
+/** The API gives at most this many buses. */
 const BOARD_LIMIT = 3;
 /** A planned bus stays on screen this long after its time: it may be late. */
 const PLAN_GRACE_MS = 10 * MINUTE_MS;
@@ -23,10 +23,22 @@ export interface ShownBus extends PlannedBus {
   readonly live: NextBus | null;
 }
 
+/** A bus Transport took out of today's service. */
+export interface CancelledShown {
+  /** When the rider would have got on; at the own stop when `atMyStop`. */
+  readonly at: Date;
+  /** Only the time at the own stop is known, not when the bus home leaves. */
+  readonly atMyStop: boolean;
+  readonly key: string;
+  readonly reason: string;
+  readonly routeNumber: number;
+}
+
 export interface RiderAnswer {
   /** Up to two more buses today. */
   readonly after: readonly ShownBus[];
   readonly bus: ShownBus | null;
+  readonly cancelled: readonly CancelledShown[];
   /** True or false when the server said so today; null when nobody has. */
   readonly holiday: boolean | null;
   /** The last bus of today that has gone. */
@@ -40,6 +52,8 @@ export interface RiderAnswer {
 export interface RiderQuestion {
   readonly board: NextBusBoard | null;
   readonly now: Date;
+  /** The answer for the other way: a public holiday holds for both. */
+  readonly otherBoard?: NextBusBoard | null;
   readonly stopId: number;
   readonly timetable: Timetable | null;
   readonly way: Way;
@@ -136,18 +150,51 @@ function firstTomorrow(
   return planned[0] ? own(planned[0]) : null;
 }
 
+const tripKey = (tripId: number, day: string) => `${tripId}:${day}`;
+
+/** The cancelled buses the server named, in time order. */
+function cancelledBuses(
+  board: NextBusBoard | null,
+  plans: readonly PlannedBus[],
+  way: Way
+): CancelledShown[] {
+  return (board?.cancelled ?? [])
+    .map((bus) => {
+      const plan = plans.find(
+        (item) => item.tripId === bus.tripId && item.day === bus.serviceDate
+      );
+      return {
+        at: plan ? boardingTime(plan, way) : new Date(bus.scheduledAt),
+        atMyStop: way === "home" && plan === undefined,
+        key: tripKey(bus.tripId, bus.serviceDate),
+        reason: bus.reason,
+        routeNumber: bus.routeNumber,
+      };
+    })
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** True or false when the server said so today, in the answer for either way. */
+function holidayToday(
+  boards: readonly (NextBusBoard | null | undefined)[],
+  today: string
+): boolean | null {
+  const said = boards.find(
+    (board) => board && dayOf(new Date(board.checkedAt)) === today
+  );
+  return said?.publicHoliday ?? null;
+}
+
 export function answerRider(question: RiderQuestion): RiderAnswer {
   const { board, now, stopId, timetable, way } = question;
   const live = isFresh(board, now) ? board : null;
   const today = dayOf(now);
   // A holiday the server named holds for that whole day, also without signal.
-  const holiday =
-    board !== null && dayOf(new Date(board.checkedAt)) === today
-      ? board.publicHoliday
-      : null;
+  const holiday = holidayToday([board, question.otherBoard], today);
   const nothing: RiderAnswer = {
     after: [],
     bus: null,
+    cancelled: [],
     holiday,
     lastLeft: null,
     notToday: null,
@@ -162,7 +209,12 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
   const stillDue = (bus: PlannedBus) =>
     timeOf(bus, way) + PLAN_GRACE_MS >= now.getTime();
   const todays = plansOn(today, holiday ?? false);
-  const plans = [...plansOn(addDays(today, -1), false), ...todays];
+  const planned = [...plansOn(addDays(today, -1), false), ...todays];
+  // Without signal the last answer still counts: a cancelled bus stays cancelled.
+  const cancelled = cancelledBuses(board, planned, way);
+  const gone = new Set(cancelled.map((bus) => bus.key));
+  const runs = (bus: PlannedBus) => !gone.has(tripKey(bus.tripId, bus.day));
+  const plans = planned.filter(runs);
   const coming = (
     live ? comingLive(live, plans, question) : plans.filter(stillDue).map(own)
   ).sort((a, b) => timeOf(a, way) - timeOf(b, way));
@@ -177,6 +229,11 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
     ...nothing,
     after: coming.slice(1, BOARD_LIMIT),
     bus: coming[0] ?? null,
+    cancelled: live
+      ? cancelled
+      : cancelled.filter(
+          (bus) => bus.at.getTime() + PLAN_GRACE_MS >= now.getTime()
+        ),
     notToday: everyday ? boardingTime(everyday, way) : null,
     source: live ? "live" : "saved",
   };
@@ -187,7 +244,11 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
   return {
     ...answer,
     lastLeft: last ? boardingTime(last, way) : null,
-    tomorrow: firstTomorrow(live, plansOn(addDays(today, 1), false), question),
+    tomorrow: firstTomorrow(
+      live,
+      plansOn(addDays(today, 1), false).filter(runs),
+      question
+    ),
   };
 }
 

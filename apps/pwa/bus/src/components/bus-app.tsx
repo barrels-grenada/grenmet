@@ -3,7 +3,7 @@
 import type { RunView } from "@barrelsgd/api-client";
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DriverToday } from "@/components/driver-today";
 import { MeTab } from "@/components/me-tab";
 import { NextBusTab } from "@/components/next-bus";
@@ -20,16 +20,16 @@ import {
   Middle,
   Title,
 } from "@/components/ui";
-import { timeNow } from "@/lib/clock";
 import { useOnline } from "@/lib/hooks";
-import { keep, readKept } from "@/lib/phone-store";
 import { nextRun, sameRun } from "@/lib/run-state";
 import type { BusSession, Person } from "@/lib/session";
 import type { Way } from "@/lib/timetable";
+import type { Access, Roles } from "@/lib/use-access";
+import { useAccess } from "@/lib/use-access";
 import type { Driver } from "@/lib/use-driver";
 import { useDriver, useSentMarks } from "@/lib/use-driver";
 import type { Rider } from "@/lib/use-rider";
-import { openingWay, useRider } from "@/lib/use-rider";
+import { useRider } from "@/lib/use-rider";
 import type { Gate } from "@/lib/use-session";
 import { useSession } from "@/lib/use-session";
 import type { Work } from "@/lib/use-work";
@@ -197,41 +197,6 @@ function Tabs({
   );
 }
 
-interface Roles {
-  readonly drives: boolean | null;
-  readonly rides: boolean | null;
-}
-
-/** Which parts this account may use. The last answer is kept for a start without signal. */
-function useRoles(ownerId: string) {
-  const [roles, setRoles] = useState<Roles>(
-    () =>
-      readKept("roles", ownerId)?.value ?? {
-        drives: null,
-        rides: null,
-      }
-  );
-  const drives = useCallback(
-    (value: boolean) => setRoles((old) => ({ ...old, drives: value })),
-    []
-  );
-  const rides = useCallback(
-    (value: boolean) => setRoles((old) => ({ ...old, rides: value })),
-    []
-  );
-  useEffect(() => {
-    if (roles.drives !== null && roles.rides !== null) {
-      keep(
-        "roles",
-        ownerId,
-        { drives: roles.drives, rides: roles.rides },
-        timeNow().toISOString()
-      );
-    }
-  }, [ownerId, roles]);
-  return { drives, rides, roles };
-}
-
 function tabsOf({ drives, rides }: Roles): readonly Tab[] {
   return [
     ...(drives ? (["today"] as const) : []),
@@ -298,8 +263,8 @@ function SignedIn({
   readonly signingOut: boolean;
 }) {
   const online = useOnline();
-  const role = useRoles(ownerId);
-  const { roles } = role;
+  const access = useAccess(session, ownerId);
+  const { roles } = access;
   const [chosenWay, setWay] = useState<Way | null>(null);
   const [changingStop, setChangingStop] = useState(false);
   const openRun = useOpenRun();
@@ -308,34 +273,35 @@ function SignedIn({
   const sentMarks = useSentMarks(ownerId);
   const work = useWork(session, ownerId, sentMarks.listener);
   const driver = useDriver({
-    active: roles.drives !== false && tab === "today",
-    onRole: role.drives,
+    active: roles.drives === true && tab === "today",
+    drives: roles.drives === true,
+    onRefused: access.noDriver,
     ownerId,
     sentMarks,
     session,
     work,
   });
   const rider = useRider({
-    active: roles.rides !== false && (tab === "next" || tab === "times"),
-    onRole: role.rides,
+    active: roles.rides === true && (tab === "next" || tab === "times"),
+    chosenWay,
+    confirmed: sentMarks.checkIn,
+    onRefused: access.noRider,
     ownerId,
     rides: roles.rides === true,
     session,
     work,
   });
-  const way = chosenWay ?? openingWay(rider.checkIn, timeNow());
   const officePhone = driver.officePhone ?? rider.officePhone;
-  const { run, screen } = openRunOf(driver, openRun.open);
+  const { run, screen } = useShownRun(driver, openRun.open);
 
   if (!(roles.drives || roles.rides)) {
     return (
       <WithoutPart
-        driver={driver}
+        access={access}
         known={hasNoPart(roles)}
         officePhone={officePhone}
         online={online}
         onSignOut={() => onSignOut(() => work.outbox?.clear())}
-        rider={rider}
         signingOut={signingOut}
       />
     );
@@ -370,7 +336,8 @@ function SignedIn({
   }
 
   const riderTab = riderTabOf(tab);
-  const picking = riderTab && (changingStop || rider.stop === null);
+  const noStop = rider.stop === null && !rider.askingStop;
+  const picking = riderTab && (changingStop || noStop);
   return (
     <Frame offline={offline} screen={picking ? "stop" : tab}>
       <OfflineShell />
@@ -390,7 +357,6 @@ function SignedIn({
           picking={changingStop}
           rider={rider}
           tab={riderTab}
-          way={way}
           work={work}
         />
       ) : null}
@@ -417,11 +383,34 @@ function SignedIn({
   );
 }
 
-/** The open run in the driver's list, and the name of its screen. */
-function openRunOf(driver: Driver, open: RunKey | null) {
-  const run =
-    open && driver.runs.find((item) => sameRun(item, open.tripId, open.day));
-  return { run: run ?? null, screen: `run-${run?.status ?? "gone"}` };
+/**
+ * The open run in the driver's list, and the name of its screen. A run of last
+ * night leaves the list some minutes after it ended: it stays on screen, because
+ * nobody took it away.
+ */
+function useShownRun(driver: Driver, open: RunKey | null) {
+  const [ended, setEnded] = useState<RunView | null>(null);
+  const isOpen = (item: RunView) =>
+    open !== null && sameRun(item, open.tripId, open.day);
+  const listed = driver.runs.find(isOpen);
+  useEffect(() => {
+    if (!listed) {
+      return;
+    }
+    // The list is made new on every render: only a real change is kept.
+    setEnded((old) => {
+      if (listed.status !== "ended") {
+        return null;
+      }
+      const same =
+        old?.endedAt === listed.endedAt &&
+        old.reopenUntil === listed.reopenUntil &&
+        sameRun(old, listed.tripId, listed.serviceDate);
+      return same ? old : listed;
+    });
+  }, [listed]);
+  const run = listed ?? (ended && isOpen(ended) ? ended : null);
+  return { run, screen: `run-${run?.status ?? "gone"}` };
 }
 
 /** The rider's part: the next bus or all times, or first which stop is theirs. */
@@ -432,7 +421,6 @@ function RiderTab({
   picking,
   rider,
   tab,
-  way,
   work,
 }: {
   readonly hint: ReactNode;
@@ -441,9 +429,20 @@ function RiderTab({
   readonly picking: boolean;
   readonly rider: Rider;
   readonly tab: "next" | "times";
-  readonly way: Way;
   readonly work: Work;
 }) {
+  const { way } = rider;
+  if (rider.stop === null && rider.askingStop) {
+    return (
+      <Body>
+        <Middle>
+          <p className="text-pwa-muted text-lg" role="status">
+            Looking for your stop…
+          </p>
+        </Middle>
+      </Body>
+    );
+  }
   if (picking || rider.stop === null) {
     return (
       <StopPicker
@@ -472,24 +471,20 @@ function RiderTab({
 
 /** Nobody knows yet what this account may do, or it may do nothing here. */
 function WithoutPart({
-  driver,
+  access,
   known,
   officePhone,
   onSignOut,
   online,
-  rider,
   signingOut,
 }: {
-  readonly driver: Driver;
+  readonly access: Access;
   readonly known: boolean;
   readonly officePhone: string | null;
   readonly onSignOut: () => void;
   readonly online: boolean;
-  readonly rider: Rider;
   readonly signingOut: boolean;
 }) {
-  const problem = driver.problem ?? rider.problem;
-  const failed = problem !== null && problem.kind !== "forbidden";
   return (
     <Frame offline={online ? null : "No connection."} screen="no-role">
       <OfflineShell />
@@ -499,11 +494,8 @@ function WithoutPart({
             <NoRole officePhone={officePhone} />
           ) : (
             <Checking
-              failed={failed && !(driver.loading || rider.loading)}
-              onRetry={() => {
-                driver.reload();
-                rider.reload();
-              }}
+              failed={access.problem !== null && !access.loading}
+              onRetry={access.reload}
             />
           )}
         </Middle>

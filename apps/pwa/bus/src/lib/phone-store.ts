@@ -10,6 +10,7 @@ import {
   transportCatalogueSchema,
 } from "@barrelsgd/api-client";
 import type { Mark } from "@/lib/run-state";
+import { isStep } from "@/lib/run-state";
 import type { Timetable, Way } from "@/lib/timetable";
 
 const PREFIX = "bus.kept.";
@@ -22,6 +23,8 @@ export interface Kept<T> {
 export interface MyStop {
   readonly id: number;
   readonly name: string;
+  /** The account has this choice too, so another phone opens on it. */
+  readonly saved: boolean;
 }
 
 export interface KeptCheckIn {
@@ -32,6 +35,8 @@ export interface KeptCheckIn {
   readonly madeAt: string;
   readonly routeNumber: number;
   readonly tripId: number;
+  /** Until when the server takes it back; null before it has answered. */
+  readonly undoUntil: string | null;
   readonly way: Way;
 }
 
@@ -62,7 +67,7 @@ function isMark(value: unknown): value is Mark {
     mark !== null &&
     typeof mark.madeAt === "string" &&
     typeof mark.runId === "number" &&
-    (mark.step === "start" || mark.step === "stop" || mark.step === "end") &&
+    isStep(mark.step) &&
     (mark.stopSequence === null || typeof mark.stopSequence === "number")
   );
 }
@@ -76,6 +81,7 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
       typeof v.routeNumber === "number" &&
       typeof v.tripId === "number" &&
       (v.arrivesAt === null || typeof v.arrivesAt === "string") &&
+      (v.undoUntil === null || typeof v.undoUntil === "string") &&
       (v.way === "work" || v.way === "home")
       ? (value as KeptCheckIn)
       : null;
@@ -92,7 +98,7 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
   stop: (value) => {
     const v = fields(value);
     return typeof v?.id === "number" && typeof v.name === "string"
-      ? { id: v.id, name: v.name }
+      ? { id: v.id, name: v.name, saved: v.saved === true }
       : null;
   },
   timetable: (value) => {

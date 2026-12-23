@@ -2,7 +2,13 @@
 // answer and the driver's own marks. Pure: no clock, no storage, no network.
 
 import type { RunStepKind, RunStopView, RunView } from "@barrelsgd/api-client";
-import { minutesBetween } from "@/lib/clock";
+import { MINUTE_MS, minutesBetween } from "@/lib/clock";
+
+const STEPS: readonly unknown[] = ["start", "stop", "end", "undo", "reopen"];
+
+export function isStep(value: unknown): value is RunStepKind {
+  return STEPS.includes(value);
+}
 
 /** One press of the driver, with the time it was made. */
 export interface Mark {
@@ -13,9 +19,20 @@ export interface Mark {
 }
 
 /**
+ * A mark that still waits on the phone can be taken back for as long as it may
+ * wait there (12 hours): the server counts its own minutes from the arrival, and
+ * the two then arrive together.
+ */
+const WAITING_UNDO_MS = 12 * 60 * MINUTE_MS;
+
+const waitingUndo = (mark: Mark): string =>
+  new Date(Date.parse(mark.madeAt) + WAITING_UNDO_MS).toISOString();
+
+/**
  * The run as the driver knows it. `waiting` are marks the server has not
- * answered yet: they move the run on. `sent` are this phone's marks it has: the
- * server keeps the time a mark arrived, so the driver's own times are put back.
+ * answered yet: they move the run on. `sent` are this phone's starts and ends it
+ * has: the server keeps the time those arrived, so the driver's own times are put
+ * back. For a stop the server keeps the time it was pressed.
  */
 export function withMarks(
   run: RunView,
@@ -37,28 +54,62 @@ export function withMarks(
 }
 
 function ownTime(run: RunView, mark: Mark): RunView {
-  if (mark.step === "stop") {
-    return {
-      ...run,
-      stops: run.stops.map((stop) =>
-        stop.sequence === mark.stopSequence && stop.reachedAt !== null
-          ? { ...stop, reachedAt: mark.madeAt }
-          : stop
-      ),
-    };
+  if (mark.step === "start" && run.startedAt !== null) {
+    return { ...run, startedAt: mark.madeAt };
   }
-  if (mark.step === "start") {
-    return run.startedAt === null ? run : { ...run, startedAt: mark.madeAt };
+  if (mark.step === "end" && run.endedAt !== null) {
+    return { ...run, endedAt: mark.madeAt };
   }
-  return run.endedAt === null ? run : { ...run, endedAt: mark.madeAt };
+  return run;
 }
 
 function moved(run: RunView, mark: Mark): RunView {
-  if (mark.step === "end") {
-    return run.status === "ended"
-      ? run
-      : { ...run, status: "ended", endedAt: mark.madeAt };
+  // Transport's word is final: no mark moves a cancelled run.
+  if (run.status === "cancelled") {
+    return run;
   }
+  switch (mark.step) {
+    case "end":
+      return run.status === "ended"
+        ? run
+        : {
+            ...run,
+            status: "ended",
+            endedAt: mark.madeAt,
+            reopenUntil: waitingUndo(mark),
+          };
+    case "reopen":
+      return reopened(run);
+    case "undo":
+      return {
+        ...run,
+        stops: run.stops.map((stop) =>
+          stop.sequence === mark.stopSequence
+            ? { ...stop, reachedAt: null, reachedLate: false }
+            : stop
+        ),
+        undoStopSequence: null,
+        undoStopUntil: null,
+      };
+    default:
+      return drivenOn(run, mark);
+  }
+}
+
+function reopened(run: RunView): RunView {
+  if (run.status !== "ended") {
+    return run;
+  }
+  const started = run.startedAt !== null || lastMarked(run) !== null;
+  return {
+    ...run,
+    endedAt: null,
+    reopenUntil: null,
+    status: started ? "under_way" : "scheduled",
+  };
+}
+
+function drivenOn(run: RunView, mark: Mark): RunView {
   const started: RunView =
     run.status === "scheduled"
       ? { ...run, status: "under_way", startedAt: mark.madeAt }
@@ -73,7 +124,31 @@ function moved(run: RunView, mark: Mark): RunView {
         ? { ...stop, reachedAt: mark.madeAt }
         : stop
     ),
+    undoStopSequence: mark.stopSequence,
+    undoStopUntil: waitingUndo(mark),
   };
+}
+
+/** The stop mark that can still be taken back, or null. */
+export function undoableStop(run: RunView, now: Date): RunStopView | null {
+  if (run.undoStopUntil === null || now > new Date(run.undoStopUntil)) {
+    return null;
+  }
+  return (
+    run.stops.find(
+      (stop) =>
+        stop.sequence === run.undoStopSequence && stop.reachedAt !== null
+    ) ?? null
+  );
+}
+
+/** Whether this ended run can still be opened again. */
+export function canReopen(run: RunView, now: Date): boolean {
+  return (
+    run.status === "ended" &&
+    run.reopenUntil !== null &&
+    now <= new Date(run.reopenUntil)
+  );
 }
 
 /** The furthest stop marked. */
@@ -87,11 +162,16 @@ export function stopsAhead(run: RunView): RunStopView[] {
   return run.stops.filter((stop) => stop.sequence > last);
 }
 
-export type RunStage = "before-start" | "driving" | "last-stop" | "ended";
+export type RunStage =
+  | "before-start"
+  | "driving"
+  | "last-stop"
+  | "ended"
+  | "cancelled";
 
 export function stageOf(run: RunView): RunStage {
-  if (run.status === "ended") {
-    return "ended";
+  if (run.status === "ended" || run.status === "cancelled") {
+    return run.status;
   }
   if (run.status === "scheduled") {
     return "before-start";

@@ -1,7 +1,7 @@
 // Planned times worked out on the phone from the published timetable
 // (`GET /transport/timetable/current`). They serve when there is no signal, for
-// the Times tab, and where the next-bus answer (at most three buses, both
-// directions) does not reach. A planned time is always called planned.
+// the Times tab, and where the next-bus answer (at most three buses) does not
+// reach. A planned time is always called planned.
 
 import type {
   ServiceCalendarView,

@@ -26,7 +26,7 @@ import {
   timeText,
 } from "@/lib/clock";
 import { useNow } from "@/lib/hooks";
-import type { RiderAnswer, ShownBus } from "@/lib/rider-answer";
+import type { CancelledShown, RiderAnswer, ShownBus } from "@/lib/rider-answer";
 import {
   answerRider,
   canCheckIn,
@@ -64,6 +64,7 @@ export function NextBusTab(props: NextBusProps) {
   const answer = answerRider({
     board: rider.board,
     now,
+    otherBoard: rider.otherBoard,
     stopId: stop.id,
     timetable,
     way,
@@ -81,7 +82,12 @@ export function NextBusTab(props: NextBusProps) {
 
   if (riding) {
     return (
-      <OnTheBus rider={rider} waiting={riding === "waiting"} work={work} />
+      <OnTheBus
+        now={now}
+        rider={rider}
+        waiting={riding === "waiting"}
+        work={work}
+      />
     );
   }
 
@@ -127,6 +133,7 @@ export function NextBusTab(props: NextBusProps) {
           <NoTimes rider={rider} />
         ) : (
           <>
+            <CancelledBuses buses={answer.cancelled} />
             {bus ? (
               <Coming
                 answer={answer}
@@ -151,6 +158,31 @@ export function NextBusTab(props: NextBusProps) {
         </Foot>
       ) : null}
     </>
+  );
+}
+
+/** Above the time: somebody may be on the way to a bus that does not come. */
+function CancelledBuses({
+  buses,
+}: {
+  readonly buses: readonly CancelledShown[];
+}) {
+  return (
+    <div className="flex flex-col gap-3 empty:hidden" role="status">
+      {buses.map((bus) => (
+        <Source
+          key={bus.key}
+          kind="warn"
+          title={
+            bus.atMyStop
+              ? `Cancelled: the bus due at your stop at ${timeText(bus.at)}`
+              : `The ${timeText(bus.at)} bus is cancelled`
+          }
+        >
+          Route {bus.routeNumber}. {bus.reason}
+        </Source>
+      ))}
+    </div>
   );
 }
 
@@ -282,7 +314,7 @@ function Coming({
       ) : (
         <p className="text-pwa-muted">This is the last bus today.</p>
       )}
-      {lateStart || !bus.confirmed ? (
+      {lateStart || !bus.confirmed || answer.cancelled.length > 0 ? (
         <CallTransport
           look={bus.confirmed ? "secondary" : "primary"}
           phone={rider.officePhone}
@@ -306,7 +338,11 @@ function planText(
       : "";
     const holiday =
       answer.holiday === null ? " On a public holiday other times run." : "";
-    return `${saved}We cannot see the bus now.${holiday}`;
+    const live =
+      rider.loading && rider.problem === null
+        ? "Looking for the bus now."
+        : "We cannot see the bus now.";
+    return `${saved}${live}${holiday}`;
   }
   if (bus.live?.underWay) {
     return "The bus has started. No stop is marked yet.";
@@ -348,6 +384,9 @@ function Seen({ bus }: { readonly bus: ShownBus }) {
       {before === 0
         ? "Your stop is next."
         : `${plural(before, "more stop")} before yours.`}
+      {live.lastStopReportedLate
+        ? " This was sent late, so the bus may be further on."
+        : ""}
     </Source>
   );
 }
@@ -473,10 +512,12 @@ function NoTimes({ rider }: { readonly rider: Rider }) {
 }
 
 function OnTheBus({
+  now,
   rider,
   waiting,
   work,
 }: {
+  readonly now: Date;
   readonly rider: Rider;
   readonly waiting: boolean;
   readonly work: Work;
@@ -486,6 +527,9 @@ function OnTheBus({
     return null;
   }
   const home = checkIn.way === "home";
+  // The server gives the time with its answer; until then both wait here.
+  const undoable =
+    checkIn.undoUntil === null ? waiting : now <= new Date(checkIn.undoUntil);
   return (
     <>
       <Body>
@@ -512,6 +556,9 @@ function OnTheBus({
       </Body>
       <Foot>
         <Button onPress={rider.forgetCheckIn}>Show the next bus</Button>
+        {undoable ? (
+          <Button onPress={rider.undoCheckIn}>I am not on this bus</Button>
+        ) : null}
       </Foot>
     </>
   );

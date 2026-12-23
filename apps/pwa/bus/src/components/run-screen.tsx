@@ -1,8 +1,8 @@
-import type { RunStopView, RunView } from "@barrelsgd/api-client";
+import type { RunStepKind, RunStopView, RunView } from "@barrelsgd/api-client";
 import { Sheet } from "@barrelsgd/pwa-kit/components/sheet";
 import { useEffect, useRef, useState } from "react";
 import { toOrFrom } from "@/components/driver-today";
-import { EndedEarly } from "@/components/run-notices";
+import { CancelledRun, EndedEarly } from "@/components/run-notices";
 import { StopHere, StopLine, StopRow } from "@/components/stop-line";
 import {
   BackButton,
@@ -20,11 +20,13 @@ import { WaitingWork } from "@/components/waiting-work";
 import { minutesBetween, plural, timeText } from "@/lib/clock";
 import { useNow, useOnline } from "@/lib/hooks";
 import {
+  canReopen,
   earlyWait,
   lastMarked,
   nextRun,
   stageOf,
   stopsAhead,
+  undoableStop,
 } from "@/lib/run-state";
 import { shiftText } from "@/lib/timetable";
 import type { Driver } from "@/lib/use-driver";
@@ -54,9 +56,10 @@ interface RunScreenProps {
 /** One run from start to end. One button, always in the same place. */
 export function RunScreen({ driver, onBack, run, work }: RunScreenProps) {
   const pressedAt = useRef(Number.NEGATIVE_INFINITY);
+  const now = useNow();
   const stage = stageOf(run);
 
-  function mark(step: "start" | "stop" | "end", sequence?: number) {
+  function mark(step: RunStepKind, sequence?: number) {
     const at = performance.now();
     if (at - pressedAt.current < DOUBLE_TAP_MS) {
       return;
@@ -76,11 +79,32 @@ export function RunScreen({ driver, onBack, run, work }: RunScreenProps) {
       />
     );
   }
+  if (stage === "cancelled") {
+    return (
+      <CancelledRun officePhone={driver.officePhone} onBack={onBack} run={run}>
+        <WaitingWork work={work} />
+      </CancelledRun>
+    );
+  }
   if (stage === "ended") {
+    const onReopen = canReopen(run, now) ? () => mark("reopen") : undefined;
     return stopsAhead(run).length > 0 ? (
-      <EndedEarly officePhone={driver.officePhone} onDone={onBack} run={run} />
+      <EndedEarly
+        officePhone={driver.officePhone}
+        onDone={onBack}
+        onReopen={onReopen}
+        run={run}
+      >
+        <WaitingWork work={work} />
+      </EndedEarly>
     ) : (
-      <Ended driver={driver} onBack={onBack} run={run} work={work} />
+      <Ended
+        driver={driver}
+        onBack={onBack}
+        onReopen={onReopen}
+        run={run}
+        work={work}
+      />
     );
   }
   return (
@@ -88,6 +112,7 @@ export function RunScreen({ driver, onBack, run, work }: RunScreenProps) {
       onBack={onBack}
       onEnd={() => mark("end")}
       onStop={(stop) => mark("stop", stop.sequence)}
+      onUndo={(stop) => mark("undo", stop.sequence)}
       run={run}
       work={work}
     />
@@ -186,12 +211,14 @@ function UnderWay({
   onBack,
   onEnd,
   onStop,
+  onUndo,
   run,
   work,
 }: {
   readonly onBack: () => void;
   readonly onEnd: () => void;
   readonly onStop: (stop: RunStopView) => void;
+  readonly onUndo: (stop: RunStopView) => void;
   readonly run: RunView;
   readonly work: Work;
 }) {
@@ -206,11 +233,22 @@ function UnderWay({
   const wait = early && early.stop.sequence !== goneOn ? early : null;
   const count = run.stops.length;
   const position = next ? run.stops.indexOf(next) + 1 : count;
-  const lastText =
-    last?.reachedAt && minutesBetween(last.reachedAt, now) <= RECORDED_MINUTES
-      ? `${last.stopName}, ${timeText(last.reachedAt)}`
-      : null;
-  const recorded = lastText ? <Recorded text={lastText} /> : null;
+  const undoable = undoableStop(run, now);
+  const recorded = (
+    <LastMark
+      now={now}
+      onUndo={
+        undoable
+          ? () => {
+              // Marked again, this stop may have to wait for its time again.
+              setGoneOn(null);
+              onUndo(undoable);
+            }
+          : undefined
+      }
+      stop={undoable ?? last}
+    />
+  );
   // With signal a mark is on its way for a moment only; that is no news.
   const waits = (
     <WaitingWork quiet={online && work.jobs.length < 2} work={work} />
@@ -305,6 +343,33 @@ function UnderWay({
   );
 }
 
+/** Repeats the last mark: for a minute, or for as long as it can be taken back. */
+function LastMark({
+  now,
+  onUndo,
+  stop,
+}: {
+  readonly now: Date;
+  readonly onUndo?: () => void;
+  readonly stop: RunStopView | null;
+}) {
+  if (
+    !(
+      stop?.reachedAt &&
+      (onUndo || minutesBetween(stop.reachedAt, now) <= RECORDED_MINUTES)
+    )
+  ) {
+    return null;
+  }
+  return (
+    <Recorded
+      onUndo={onUndo}
+      text={`${stop.stopName}, ${timeText(stop.reachedAt)}`}
+      undoLabel={`Undo ${stop.stopName}`}
+    />
+  );
+}
+
 /** The last stop marked, the stop that matters now, and the two after it. */
 function WhereNow({
   ahead,
@@ -386,7 +451,7 @@ function LaterStopSheet({
   );
 }
 
-/** Asks once, because an ended run cannot be opened again from the app yet. */
+/** Asks once: riders at the stops ahead lose sight of the bus at that moment. */
 function EndHereSheet({
   left,
   onClose,
@@ -402,7 +467,7 @@ function EndHereSheet({
     <Sheet onClose={onClose} open={open} title="End this run here?">
       <p>
         {plural(left, "stop is", "stops are")} not marked. Riders will no longer
-        see this bus, and the run cannot be opened again here.
+        see this bus. You can open the run again for a few minutes only.
       </p>
       <Button
         onPress={() => {
@@ -419,7 +484,13 @@ function EndHereSheet({
   );
 }
 
-function Ended({ driver, onBack, run, work }: RunScreenProps) {
+function Ended({
+  driver,
+  onBack,
+  onReopen,
+  run,
+  work,
+}: RunScreenProps & { readonly onReopen?: () => void }) {
   const next = nextRun(driver.runs);
   return (
     <>
@@ -443,6 +514,9 @@ function Ended({ driver, onBack, run, work }: RunScreenProps) {
         <Button look="primary" onPress={onBack}>
           Show today's runs
         </Button>
+        {onReopen ? (
+          <Button onPress={onReopen}>Open the run again</Button>
+        ) : null}
       </Foot>
     </>
   );

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { momentOn } from "@/lib/clock";
 import type { Mark } from "@/lib/run-state";
 import {
+  canReopen,
   earlyWait,
   nextRun,
   stageOf,
   stillToday,
   stopsAhead,
+  undoableStop,
   withMarks,
 } from "@/lib/run-state";
 import { at, driving, run, SECOND_RUN, TUESDAY } from "@/test/bus-data";
@@ -26,10 +28,54 @@ describe("a run with the driver's own marks", () => {
     expect(stopsAhead(shown)[0]?.stopName).toBe("Old Mill Junction");
   });
 
-  it("keeps the time a mark was made, not the time it arrived", () => {
-    const fromServer = driving({ 3: "04:55" });
-    const shown = withMarks(fromServer, [], [mark("stop", "04:32", 3)]);
-    expect(shown.stops[2]?.reachedAt).toBe(at("04:32"));
+  it("keeps the time a run was ended, not the time that arrived", () => {
+    const fromServer = driving(
+      { 6: "05:21" },
+      { endedAt: at("05:40"), status: "ended" }
+    );
+    const shown = withMarks(fromServer, [], [mark("end", "05:23")]);
+    expect(shown.endedAt).toBe(at("05:23"));
+  });
+
+  it("takes a waiting mark back, however long it has waited", () => {
+    const stop = mark("stop", "04:25", 2);
+    const marked = withMarks(driving({ 1: "04:11" }), [stop]);
+    const later = momentOn(TUESDAY, "06:00");
+    expect(undoableStop(marked, later)?.sequence).toBe(2);
+    const back = withMarks(driving({ 1: "04:11" }), [
+      stop,
+      mark("undo", "04:26", 2),
+    ]);
+    expect(stopsAhead(back)[0]?.sequence).toBe(2);
+    expect(undoableStop(back, later)).toBeNull();
+  });
+
+  it("takes a mark the server has back only until the server's time", () => {
+    const marked = driving(
+      { 1: "04:11" },
+      { undoStopSequence: 1, undoStopUntil: at("04:16") }
+    );
+    expect(undoableStop(marked, momentOn(TUESDAY, "04:16"))?.sequence).toBe(1);
+    expect(undoableStop(marked, momentOn(TUESDAY, "04:17"))).toBeNull();
+  });
+
+  it("opens an ended run again where it was", () => {
+    const ended = driving(
+      { 4: "04:39" },
+      { endedAt: at("04:40"), reopenUntil: at("04:45"), status: "ended" }
+    );
+    expect(canReopen(ended, momentOn(TUESDAY, "04:44"))).toBe(true);
+    expect(canReopen(ended, momentOn(TUESDAY, "04:46"))).toBe(false);
+    const open = withMarks(ended, [mark("reopen", "04:41")]);
+    expect(stageOf(open)).toBe("driving");
+    expect(stopsAhead(open)[0]?.sequence).toBe(5);
+  });
+
+  it("never moves a run Transport has cancelled", () => {
+    const cancelled = run({ cancelReason: "No bus.", status: "cancelled" });
+    expect(withMarks(cancelled, [mark("start", "04:10")])).toEqual(cancelled);
+    expect(stageOf(cancelled)).toBe("cancelled");
+    expect(nextRun([cancelled, SECOND_RUN])?.tripId).toBe(102);
   });
 
   it("leaves stops driven past without a time", () => {

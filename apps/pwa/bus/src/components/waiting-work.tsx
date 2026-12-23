@@ -13,7 +13,7 @@ function what(jobs: readonly BusJob[]): string {
       ? plural(marks, "stop")
       : plural(marks, "mark");
   }
-  return marks === 0
+  return jobs.every((job) => job.payload.type === "check-in")
     ? plural(jobs.length, "check-in")
     : plural(jobs.length, "item");
 }

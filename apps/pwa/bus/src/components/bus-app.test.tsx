@@ -14,14 +14,17 @@ import { momentOn, noteServerTime } from "@/lib/clock";
 import {
   at,
   board,
+  cancelledBus,
   driverRuns,
+  driving,
   liveBus,
   run,
+  SECOND_RUN,
   SEEN_BUS,
   TUESDAY,
   timetable,
 } from "@/test/bus-data";
-import { json } from "@/test/bus-fetch";
+import { countCalls, json } from "@/test/bus-fetch";
 import { busServer } from "@/test/bus-server";
 
 const env = vi.hoisted(() => ({
@@ -94,6 +97,14 @@ const RE_LEAVES = /leaves Fern Valley at 4:10/u;
 const RE_NOT_TODAY = /The 4:38\sam bus does not/u;
 const RE_SAVED = /Saved on this phone yesterday at 6:10/u;
 const RE_NOT_SEEN = /We cannot see the bus now/u;
+const RE_UNDO = /^Undo/u;
+const RE_TOO_LATE = /It was too late for that/u;
+const RE_ENDED_ROW = /Ended at 5:22/u;
+const RE_CANCELLED = /Cancelled, do not drive/u;
+const RE_BROKEN_DOWN = /The bus has broken down/u;
+const RE_SENT_LATE = /This was sent late/u;
+const RUNS_CALL = "GET /api/v1/transport/me/runs";
+const NEXT_CALL = "GET /api/v1/transport/me/stops/4/next-bus";
 
 describe("a driver", () => {
   it("drives a run: start, each stop, and the next one is the big one", async () => {
@@ -316,6 +327,156 @@ describe("a driver", () => {
   });
 });
 
+describe("a driver's mistake", () => {
+  const open = async () =>
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Go on with this run" })
+    );
+  const underWay = (over: Parameters<typeof driving>[1] = {}) =>
+    driving({ 1: "04:11" }, over);
+
+  it("takes the last stop back and marks it again", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    pressLater(RE_AT_THIS_STOP);
+    await waitFor(() => expect(server.marks).toHaveLength(1));
+    pressLater("Undo Old Mill Junction");
+    expect(
+      screen.getByRole("heading", { name: "Old Mill Junction" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RE_UNDO })).toBeNull();
+    pressLater(RE_AT_THIS_STOP);
+    await waitFor(() => expect(server.marks).toHaveLength(3));
+    expect(
+      server.marks.map(({ body }) => [body.step, body.stopSequence])
+    ).toEqual([
+      ["stop", 2],
+      ["undo", 2],
+      ["stop", 2],
+    ]);
+  });
+
+  it("takes a stop back without signal, and says when that came too late", async () => {
+    setTime("04:23");
+    busServer({
+      onMark: ({ body }) =>
+        body.step === "undo" ? json(409, { detail: "Too late" }) : null,
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    setOnline(false);
+    pressLater(RE_AT_THIS_STOP);
+    pressLater("Undo Old Mill Junction");
+    expect(
+      screen.getByRole("heading", { name: "Old Mill Junction" })
+    ).toBeInTheDocument();
+    setOnline(true);
+    expect(await screen.findByText(RE_TOO_LATE)).toBeInTheDocument();
+    // The server still has the stop, so the run goes on from there.
+    expect(
+      screen.getByRole("heading", { name: "Saltbox Bridge" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers no undo after the server's time for it", async () => {
+    setTime("04:20");
+    busServer({
+      runs: () =>
+        driverRuns([
+          underWay({ undoStopSequence: 1, undoStopUntil: at("04:16") }),
+        ]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    expect(screen.queryByRole("button", { name: RE_UNDO })).toBeNull();
+  });
+
+  it("opens a run again that was ended too early", async () => {
+    setTime("04:23");
+    const server = busServer({
+      runs: () => driverRuns([underWay()]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    await open();
+    press("The bus cannot go on");
+    const dialog = await screen.findByRole("dialog");
+    pressClock += 5000;
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "End the run here" })
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Run ended at 4:23\u00A0am" })
+    ).toBeInTheDocument();
+    pressLater("Open the run again");
+    expect(
+      screen.getByRole("heading", { name: "Old Mill Junction" })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(server.marks.map(({ body }) => body.step)).toEqual([
+        "end",
+        "reopen",
+      ])
+    );
+  });
+
+  it("keeps an ended run on screen when it leaves the list", async () => {
+    setTime("05:30");
+    const ended = driving(
+      { 6: "05:21" },
+      { endedAt: at("05:22"), reopenUntil: at("05:27"), status: "ended" }
+    );
+    const server = busServer({
+      runs: () => driverRuns([ended]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(await screen.findByRole("button", { name: RE_ENDED_ROW }));
+    server.world.runs = () => driverRuns([]);
+    const before = countCalls(server.spy, RUNS_CALL);
+    setOnline(true);
+    await waitFor(() =>
+      expect(countCalls(server.spy, RUNS_CALL)).toBeGreaterThan(before)
+    );
+    await waitFor(() =>
+      expect(
+        window.localStorage.getItem(`bus.kept.${OWNER}.runs`)
+      ).not.toContain("North coast")
+    );
+    expect(
+      screen.getByRole("heading", { name: "Run ended at 5:22\u00A0am" })
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a run Transport has cancelled", () => {
+  it("is not the next run, and opens on the reason", async () => {
+    const cancelled = run({
+      cancelReason: "The bus has broken down.",
+      status: "cancelled",
+    });
+    busServer({
+      runs: () => driverRuns([cancelled, SECOND_RUN]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(await screen.findByRole("button", { name: RE_CANCELLED }));
+    expect(
+      screen.getByRole("heading", { name: "Do not drive the 4:10\u00A0am run" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(RE_BROKEN_DOWN)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RE_START })).toBeNull();
+  });
+});
+
 describe("who sees what", () => {
   it("gives a person with both roles both parts", async () => {
     busServer({
@@ -406,6 +567,139 @@ describe("a rider", () => {
     expect(server.checkIns).toEqual([
       { serviceDate: TUESDAY, stopId: 4, tripId: 101 },
     ]);
+    press("I am not on this bus");
+    expect(
+      await screen.findByRole("button", { name: "I am on the bus" })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(server.checkInUndos).toEqual([
+        { serviceDate: TUESDAY, tripId: 101 },
+      ])
+    );
+  });
+
+  it("keeps a check-in once the time to take it back is over", async () => {
+    setTime("04:27");
+    chooseStop();
+    busServer({
+      board: () => board({ buses: [SEEN_BUS], checkedAt: at("04:27") }),
+      timetable: timetable(),
+    });
+    const first = render(<BusApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "I am on the bus" })
+    );
+    await screen.findByText("Checked in at 4:27 am");
+    await screen.findByRole("button", { name: "I am not on this bus" });
+    first.unmount();
+    setTime("04:33");
+    render(<BusApp />);
+    expect(
+      await screen.findByText("Checked in at 4:27 am")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "I am not on this bus" })
+    ).toBeNull();
+  });
+
+  it("asks for the way on screen only", async () => {
+    setTime("14:00");
+    chooseStop();
+    const server = busServer({
+      board: () => board({ buses: [], checkedAt: at("14:00") }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Home" }));
+    await waitFor(() => expect(countCalls(server.spy, NEXT_CALL)).toBe(2));
+    const asked = server.spy.mock.calls
+      .map(([request]) => new URL(request.url).searchParams.get("direction"))
+      .filter((direction) => direction !== null);
+    expect(asked).toEqual(["inbound", "outbound"]);
+  });
+
+  it("says that a bus is cancelled and why, above the next one", async () => {
+    setTime("04:20");
+    chooseStop();
+    busServer({
+      board: () =>
+        board({
+          buses: [
+            liveBus({
+              departsAt: at("04:47"),
+              scheduledAt: at("05:15"),
+              tripId: 103,
+            }),
+          ],
+          cancelled: [cancelledBus()],
+          checkedAt: at("04:20"),
+        }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByText("The 4:38 am bus is cancelled")
+    ).toBeInTheDocument();
+    expect(screen.getByText(RE_BROKEN_DOWN)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Call Transport" })
+    ).toBeInTheDocument();
+  });
+
+  it("says that a stop was sent late", async () => {
+    setTime("04:35");
+    chooseStop();
+    busServer({
+      board: () =>
+        board({
+          buses: [{ ...SEEN_BUS, lastStopReportedLate: true }],
+          checkedAt: at("04:35"),
+        }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(await screen.findByText(RE_SENT_LATE)).toBeInTheDocument();
+  });
+
+  it("opens a new phone on the stop the account has", async () => {
+    busServer({
+      board: () => board(),
+      savedStop: { direction: "inbound", stopId: 4, stopName: "Palm Row" },
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByRole("heading", { name: "Palm Row" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Where do you get on?" })
+    ).toBeNull();
+  });
+
+  it("sends a stop chosen without signal when the signal is back", async () => {
+    chooseStop();
+    const server = busServer({ board: () => board(), timetable: timetable() });
+    window.localStorage.setItem(
+      `bus.kept.${OWNER}.roles`,
+      JSON.stringify({
+        savedAt: at("04:00"),
+        value: { drives: false, rides: true },
+      })
+    );
+    setOnline(false);
+    render(<BusApp />);
+    await screen.findByRole("heading", { name: "Palm Row" });
+    expect(server.world.savedStop.stopId).toBeNull();
+    setOnline(true);
+    await waitFor(() =>
+      expect(server.world.savedStop).toMatchObject({
+        direction: "inbound",
+        stopId: 4,
+      })
+    );
+    await waitFor(() =>
+      expect(window.localStorage.getItem(STOP_KEY)).toContain('"saved":true')
+    );
   });
 
   it("warns about a bus that has not started", async () => {
@@ -471,7 +765,7 @@ describe("a rider", () => {
     setOnline(false);
     render(<BusApp />);
     expect(await screen.findByText(RE_SAVED)).toBeInTheDocument();
-    expect(screen.getByText(RE_NOT_SEEN)).toBeInTheDocument();
+    expect(await screen.findByText(RE_NOT_SEEN)).toBeInTheDocument();
     press("I am on the bus");
     expect(
       await screen.findByText("Saved at 4:35 am, waiting to send")

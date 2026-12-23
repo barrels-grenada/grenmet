@@ -12,6 +12,8 @@ import type { MyStop } from "@/lib/phone-store";
 import type { Timetable } from "@/lib/timetable";
 import type { Rider } from "@/lib/use-rider";
 
+type Choice = Pick<MyStop, "id" | "name">;
+
 const MARKS = /\p{Diacritic}/gu;
 
 function plain(text: string): string {
@@ -42,12 +44,12 @@ export function StopPicker({
   rider,
 }: {
   readonly onCancel?: () => void;
-  readonly onChoose: (stop: MyStop) => void;
+  readonly onChoose: (stop: Choice) => void;
   readonly rider: Rider;
 }) {
   const searchId = useId();
   const [search, setSearch] = useState("");
-  const [picked, setPicked] = useState<MyStop | null>(rider.stop);
+  const [picked, setPicked] = useState<Choice | null>(rider.stop);
   const timetable = rider.timetable?.value;
   const groups = useMemo(
     () => (timetable ? stopsByRoute(timetable, search) : []),

@@ -3,25 +3,37 @@
 
 import type {
   CheckInInput,
+  CheckInUndoInput,
+  CheckInUndoView,
   CheckInView,
   DriverRuns,
+  MyAccess,
   NextBusBoard,
   RunStepInput,
   RunStepResult,
+  SavedStop,
+  TransportDirection,
 } from "@barrelsgd/api-client";
 import {
+  checkInUndoViewSchema,
   checkInViewSchema,
   driverRunsSchema,
+  myAccessSchema,
   nextBusBoardSchema,
   runStepResultSchema,
+  savedStopSchema,
   timetableVersionDetailSchema,
   transportAddCheckIn,
   transportAddRunStep,
   transportCatalogueSchema,
   transportGetCatalogue,
   transportGetCurrentTimetable,
+  transportGetMyAccess,
+  transportGetSavedStop,
   transportListMyRuns,
   transportListNextBuses,
+  transportSetCheckInOff,
+  transportSetSavedStop,
 } from "@barrelsgd/api-client";
 import { noteServerTime } from "@/lib/clock";
 import type { Outcome } from "@/lib/problems";
@@ -89,11 +101,16 @@ export function sendRunStep(
 
 export function loadNextBuses(
   session: BusSession,
-  stopId: number
+  stopId: number,
+  direction: TransportDirection
 ): Promise<Outcome<NextBusBoard>> {
   return attempt("bus-next", async () => {
     const board = await ask(session, nextBusBoardSchema, () =>
-      transportListNextBuses({ path: { stop_id: stopId }, signal: signal() })
+      transportListNextBuses({
+        path: { stop_id: stopId },
+        query: { direction },
+        signal: signal(),
+      })
     );
     noteServerTime(board.checkedAt);
     return board;
@@ -127,19 +144,47 @@ export function loadTimetable(
   });
 }
 
-/** Any stop number: the API checks the permission before it looks for the stop. */
-const PROBE_STOP_ID = 1;
+/** What this person may do here. Every route still checks it for itself. */
+export function loadAccess(session: BusSession): Promise<Outcome<MyAccess>> {
+  return attempt("bus-access", () =>
+    ask(session, myAccessSchema, () =>
+      transportGetMyAccess({ signal: signal() })
+    )
+  );
+}
 
-/**
- * Whether this person may ride. The API has no field for it, so a next-bus
- * question is asked: refused means no, a bus or an unknown stop means yes.
- */
-export async function mayRide(session: BusSession): Promise<Outcome<boolean>> {
-  const outcome = await loadNextBuses(session, PROBE_STOP_ID);
-  if (outcome.ok || outcome.problem.kind === "not-found") {
-    return { ok: true, value: true };
-  }
-  return outcome.problem.kind === "forbidden"
-    ? { ok: true, value: false }
-    : outcome;
+export function loadSavedStop(
+  session: BusSession
+): Promise<Outcome<SavedStop>> {
+  return attempt("bus-saved-stop", () =>
+    ask(session, savedStopSchema, () =>
+      transportGetSavedStop({ signal: signal() })
+    )
+  );
+}
+
+/** The app asks where somebody gets on for work, so the way saved is that one. */
+export function saveStop(
+  session: BusSession,
+  stopId: number
+): Promise<Outcome<SavedStop>> {
+  return attempt("bus-save-stop", () =>
+    ask(session, savedStopSchema, () =>
+      transportSetSavedStop({
+        body: { direction: "inbound", stopId },
+        signal: signal(),
+      })
+    )
+  );
+}
+
+export function undoCheckIn(
+  session: BusSession,
+  body: CheckInUndoInput
+): Promise<Outcome<CheckInUndoView>> {
+  return attempt("bus-check-in-undo", () =>
+    ask(session, checkInUndoViewSchema, () =>
+      transportSetCheckInOff({ body, signal: signal() })
+    )
+  );
 }

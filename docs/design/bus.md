@@ -50,14 +50,19 @@ the figure itself. "about" marks a stop with no fixed time.
   refused and what became too old to send is said in words.
 - A bus that is early at a stop with a fixed time waits: the big button is away
   until that time.
-- A button that cannot work yet is not shown. Undo, opening an ended run again and
-  "cancelled by Transport" wait for the API (`Recorded`, `EndedEarly`,
-  `CancelledRun` take them as properties).
-- Without undo, ending a run before its last stop asks once. Nothing else asks.
+- A button that cannot work is not shown. The last stop, an ended run and a
+  check-in can be taken back for as long as the server allows it; then the button
+  goes. A press that came too late says so and that nothing changed.
+- Ending a run before its last stop asks once, because riders lose sight of the bus
+  at that moment. Nothing else asks.
+- A cancelled bus stands above the next one, with the reason Transport gave. For a
+  driver it is never the next run and has no start button.
+- A stop that was sent late says so: the bus may be further on.
 
 ## Screens
 
 Driver: Today, before the start, under way, early at a stop, last stop, ended,
-ended early, run taken away. Rider: my stop, next bus (planned, seen, not started,
-not confirmed, last bus gone, holiday, saved times), on the bus, times. Both: Me,
+ended early, cancelled, run taken away. Rider: my stop, next bus (planned, seen, not
+started, not confirmed, cancelled, last bus gone, holiday, saved times), on the bus,
+times. Both: Me,
 sign-in, no role.

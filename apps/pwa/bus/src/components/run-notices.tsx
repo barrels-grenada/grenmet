@@ -1,4 +1,5 @@
 import type { RunView } from "@barrelsgd/api-client";
+import type { ReactNode } from "react";
 import {
   BackButton,
   Body,
@@ -12,16 +13,15 @@ import {
 import { plural, timeText } from "@/lib/clock";
 import { stopsAhead } from "@/lib/run-state";
 
-/**
- * A run that ended before its last stop. `onReopen` stays unset until the API
- * can open an ended run again (#2894 leaves it out): the way back is a call.
- */
+/** A run that ended before its last stop. `onReopen` is set while it can open again. */
 export function EndedEarly({
+  children,
   officePhone,
   onDone,
   onReopen,
   run,
 }: {
+  readonly children?: ReactNode;
   readonly officePhone: string | null;
   readonly onDone: () => void;
   readonly onReopen?: () => void;
@@ -51,11 +51,12 @@ export function EndedEarly({
           </p>
           {onReopen ? null : (
             <p className="mt-2">
-              If this is a mistake, call Transport. The run cannot be opened
-              again here.
+              It is too late to open the run again here. If this is a mistake,
+              call Transport.
             </p>
           )}
         </Panel>
+        {children}
       </Body>
       <Foot last>
         {onReopen ? (
@@ -71,23 +72,16 @@ export function EndedEarly({
   );
 }
 
-/**
- * A run Transport has cancelled. Nothing shows it yet: the API has no such
- * state (#2894). Pass the time and the reason when it does.
- */
+/** A run Transport has cancelled, with the reason Transport gave. */
 export function CancelledRun({
-  cancelledAt,
-  message,
+  children,
   officePhone,
   onBack,
-  onNext,
   run,
 }: {
-  readonly cancelledAt: string;
-  readonly message: string | null;
+  readonly children?: ReactNode;
   readonly officePhone: string | null;
   readonly onBack: () => void;
-  readonly onNext?: () => void;
   readonly run: RunView;
 }) {
   return (
@@ -97,7 +91,7 @@ export function CancelledRun({
         <Panel bad>
           <p className="text-pwa-bad flex items-center gap-1.5 font-semibold">
             <Icon name="cross" small />
-            Cancelled at {timeText(cancelledAt)}
+            Cancelled by Transport
           </p>
           <h1
             className="mt-2 text-[1.75rem] leading-tight font-bold tracking-tight outline-none"
@@ -106,16 +100,15 @@ export function CancelledRun({
             Do not drive the {timeText(run.departsAt)} run
           </h1>
           <p className="mt-2">
-            Route {run.routeNumber}, {run.routeName}. {message}
+            Route {run.routeNumber}, {run.routeName}. {run.cancelReason}
           </p>
         </Panel>
+        {children}
       </Body>
       <Foot last>
-        {onNext ? (
-          <Button look="primary" onPress={onNext}>
-            Show my next run
-          </Button>
-        ) : null}
+        <Button look="primary" onPress={onBack}>
+          Show today's runs
+        </Button>
         <CallTransport phone={officePhone} />
       </Foot>
     </>

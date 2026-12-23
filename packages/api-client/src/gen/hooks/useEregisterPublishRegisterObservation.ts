@@ -14,6 +14,7 @@ import { eregisterPublishRegisterObservation } from "../clients/eregisterPublish
 import type { ApiError } from "../models/ApiError.js";
 import type { ObservationSend } from "../models/ObservationSend.js";
 import type { SendObservationBody } from "../models/SendObservationBody.js";
+import type { SendRefusedBody } from "../models/SendRefusedBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterPublishRegisterObservationStatus422 =
@@ -49,7 +50,7 @@ export function eregisterPublishRegisterObservationMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -69,7 +70,7 @@ export function eregisterPublishRegisterObservationMutationOptions<
 
 /**
  * `POST /api/v1/eregister/observations/{observation_id}/publish`
- * @description Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored). An observation older than 31 days is refused with 422.
+ * @description Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored). An observation older than 31 days is refused with 422. An hour from before the station's sending was last switched on is refused with 409 unless it was published from here before, or the person states `old_system_did_not_send: true`; the statement is audited.
  * @summary Queue a register observation for WIS2
  */
 export function useEregisterPublishRegisterObservation<TContext>(
@@ -80,7 +81,7 @@ export function useEregisterPublishRegisterObservation<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | SendRefusedBody
         | EregisterPublishRegisterObservationStatus422
       >,
       EregisterPublishRegisterObservationOptions,
@@ -114,7 +115,7 @@ export function useEregisterPublishRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -127,7 +128,7 @@ export function useEregisterPublishRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -145,7 +146,7 @@ export function useEregisterPublishRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,

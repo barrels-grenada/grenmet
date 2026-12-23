@@ -61,16 +61,24 @@ it("says so when the change is refused or fails", async () => {
   expect(alert.textContent).toContain("not allowed");
 });
 
-it("asks to check the state when a change could not be confirmed", async () => {
-  const onSet = vi.fn().mockResolvedValue("error");
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+it.each([
+  ["on", "Turn sending off", "Turn off sending", "Turn it off again"],
+  ["off", "Turn sending on", "Turn on sending", "Reload the page to check"],
+] as const)(
+  "says what to do when a change from %s could not be confirmed",
+  async (sending, open, confirm, advice) => {
+    const onSet = vi.fn().mockResolvedValue("error");
+    render(
+      <SendingSwitchCard onSet={onSet} sending={sending} station="78958" />
+    );
 
-  fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
-  fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    fireEvent.click(screen.getByRole("button", { name: confirm }));
 
-  const alert = await screen.findByTestId("sending-result");
-  expect(alert.textContent).toContain("Check the state above");
-});
+    const alert = await screen.findByTestId("sending-result");
+    expect(alert.textContent).toContain(advice);
+  }
+);
 
 it("does what the open dialog says, also when the switch is read meanwhile", async () => {
   const onSet = vi.fn().mockResolvedValue("saved");
@@ -91,7 +99,7 @@ it("never says on or off for a switch it could not read, and offers only off", (
   );
 
   const state = screen.getByTestId("sending-state");
-  expect(state.textContent).toContain("could not be read");
+  expect(state.textContent).toContain("is not known");
   expect(state.querySelector("strong")).toBeNull();
   expect(screen.getByRole("button", { name: "Turn sending off" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Turn sending on" })).toBeNull();

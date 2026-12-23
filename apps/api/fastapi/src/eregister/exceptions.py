@@ -37,3 +37,15 @@ class SendRefusedByPolicyError(AppException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_409_CONFLICT)
+
+
+class BeforeSendingOnError(SendRefusedByPolicyError):
+    """The hour is from before sending was switched on: the old system may have sent it."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Not sent: this hour is from before sending was switched on, so the old "
+            "system may have reported it. It can only be sent by hand, by someone "
+            "who confirms that the old system did not send it."
+        )
+        self.extra = {"before_sending_on": True}

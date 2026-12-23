@@ -7,6 +7,7 @@ off so the register does not duplicate reports the existing route still sends.
 from collections.abc import AsyncGenerator
 from datetime import UTC
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -20,7 +21,7 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
-from src.eregister import publisher, sends, stations
+from src.eregister import publisher, recorded_only, sends, stations
 from src.eregister.models import ERegisterSend
 from src.eregister.register import DOMAIN
 from src.main import app
@@ -84,9 +85,13 @@ async def test_approving_with_sending_off_records_without_queuing(
 
 @pytest.mark.usefixtures("incoming", "recipients")
 async def test_switching_back_on_queues_the_next_approval(
-    send_client: tuple[httpx.AsyncClient, User],
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, _ = send_client
+    # These tests save an old hour; here it stands for the next one after the switch.
+    monkeypatch.setattr(
+        recorded_only, "switched_on_at", AsyncMock(return_value=send_tests.OBSERVED)
+    )
     await client.put(URL, json={"enabled": False})
     on = await client.put(URL, json={"enabled": True})
     assert on.json()["sends_enabled"] is True
@@ -144,7 +149,11 @@ async def test_a_hand_email_send_is_refused_with_the_switch_off(
     ).all()
     assert len(rows) == 1
     await client.put(URL, json={"enabled": True})
-    again = await client.post(f"/api/v1/eregister/observations/{observation}/email")
+    # The hour is from before the switch-on, so a person has to state this.
+    again = await client.post(
+        f"/api/v1/eregister/observations/{observation}/email",
+        json={"old_system_did_not_send": True},
+    )
     assert again.status_code in (200, 201, 202), again.text
 
 
@@ -157,7 +166,9 @@ async def test_a_hand_wis2_send_works_again_when_the_switch_is_back_on(
     observation = await send_tests.save(client, accepted=True)
     assert (await client.post(send_tests.publish_url(observation))).status_code == 409
     await client.put(URL, json={"enabled": True})
-    queued = await client.post(send_tests.publish_url(observation))
+    queued = await client.post(
+        send_tests.publish_url(observation), json={"old_system_did_not_send": True}
+    )
     assert queued.status_code in (200, 201, 202), queued.text
 
 
@@ -343,6 +354,32 @@ async def test_an_outbox_email_is_not_delivered_after_the_switch_goes_off(
     row = (await db_async.scalars(select(ERegisterSend))).one()
     await db_async.refresh(row)
     assert (row.status, row.refused_by_policy) == ("failed", True)
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_turning_off_again_cancels_mail_the_first_time_left_waiting(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def cut_off(*_args: object, **_kwargs: object) -> int:
+        return 0
+
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    url = f"/api/v1/eregister/observations/{observation}/email"
+    assert (await client.post(url)).status_code == 202
+    with monkeypatch.context() as patch:
+        patch.setattr(sends, "retire_for_switch_off", cut_off)
+        assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    mail = (await db_async.scalars(select(OutboundEmail))).first()
+    assert mail is not None
+    await db_async.refresh(mail)
+    assert mail.status != "skipped"
+
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+    await db_async.refresh(mail)
+    assert mail.status == "skipped"
 
 
 @pytest.mark.usefixtures("recipients")

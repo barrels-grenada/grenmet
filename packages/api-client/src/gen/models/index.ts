@@ -1619,6 +1619,7 @@ export type { SecurityProof } from "./SecurityProof.js";
 export type { SecuritySessionPublic } from "./SecuritySessionPublic.js";
 export type { SendObservationBody } from "./SendObservationBody.js";
 export type { SendObservationRequest } from "./SendObservationRequest.js";
+export type { SendRefusedBody } from "./SendRefusedBody.js";
 export type { ServiceCalendarView } from "./ServiceCalendarView.js";
 export type { SessionAccessTokenResponse } from "./SessionAccessTokenResponse.js";
 export type { SessionLoginRequest } from "./SessionLoginRequest.js";

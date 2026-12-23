@@ -92,6 +92,7 @@ from .schemas import (
     ReviewDayResult,
     ReviewRequest,
     SendObservationBody,
+    SendRefusedBody,
     StationCreate,
     StationRecord,
     StationRecordList,
@@ -476,8 +477,9 @@ SEND_RESPONSES = {
     **AUTHENTICATED,
     404: {"model": ApiError, "description": "Observation not found"},
     409: {
-        "model": ApiError,
-        "description": "Not configured, not sendable, or already sent (use resend)",
+        "model": SendRefusedBody,
+        "description": "Not configured, not sendable, already sent (use resend), or "
+        "from before sending was switched on (`before_sending_on`)",
     },
     422: {
         "model": DecisionRefusedBody,
@@ -495,7 +497,9 @@ SEND_RESPONSES = {
         "Queues the SYNOP text and a decoded summary for every address in "
         "EREGISTER_OBS_RECIPIENTS through the email outbox. Requires "
         "`eregister.observations.email`. 409 when no recipients are configured or the "
-        "observation was already emailed (send `resend: true` to repeat)."
+        "observation was already emailed (send `resend: true` to repeat). An hour "
+        "from before sending was last switched on also needs "
+        "`old_system_did_not_send: true`, unless it was emailed from here before."
     ),
     responses=SEND_RESPONSES,
 )
@@ -515,6 +519,7 @@ async def email_register_observation(
         observation_id=observation_id,
         user=user,
         resend=bool(body.root and body.root.resend),
+        old_system_did_not_send=bool(body.root and body.root.old_system_did_not_send),
     )
 
 
@@ -532,7 +537,9 @@ async def email_register_observation(
         "schedule gives it to the automatic source, when another observation "
         "holds the hour, or when this one is already queued (WIS2 is never "
         "repeated; `resend` is ignored). An observation older than 31 days is refused "
-        "with 422."
+        "with 422. An hour from before the station's sending was last switched on is "
+        "refused with 409 unless it was published from here before, or the person "
+        "states `old_system_did_not_send: true`; the statement is audited."
     ),
     responses=SEND_RESPONSES,
 )
@@ -555,6 +562,7 @@ async def publish_register_observation(
         observation_id=observation_id,
         user=user,
         resend=bool(body.root and body.root.resend),
+        old_system_did_not_send=bool(body.root and body.root.old_system_did_not_send),
     )
 
 
@@ -1438,7 +1446,10 @@ async def put_station_settings(
     description=(
         "`enabled: false` makes approving an observation record it without "
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
-        "`true` is the default and queues them as before. While off, a hand WIS2 "
+        "`true` is the default and queues them as before, except for hours from before "
+        "it was last switched on that were never sent from here: those stay unsent, "
+        "and so do their corrections. "
+        "While off, a hand WIS2 "
         "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
         "and an audit entry. Audited (entity "
         "`eregister_station_settings`). Requires `eregister.stations.sending`."

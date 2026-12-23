@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ObservationSend } from "../models/ObservationSend.js";
 import type { SendObservationBody } from "../models/SendObservationBody.js";
+import type { SendRefusedBody } from "../models/SendRefusedBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterEmailRegisterObservationResponses = {
@@ -20,13 +21,13 @@ type EregisterEmailRegisterObservationResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": SendRefusedBody;
   "422": ApiError | ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/eregister/observations/{observation_id}/email`
- * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).
+ * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat). An hour from before sending was last switched on also needs `old_system_did_not_send: true`, unless it was emailed from here before.
  * @summary Email a register observation
  */
 export function eregisterEmailRegisterObservation<

@@ -14,6 +14,7 @@ import { eregisterEmailRegisterObservation } from "../clients/eregisterEmailRegi
 import type { ApiError } from "../models/ApiError.js";
 import type { ObservationSend } from "../models/ObservationSend.js";
 import type { SendObservationBody } from "../models/SendObservationBody.js";
+import type { SendRefusedBody } from "../models/SendRefusedBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterEmailRegisterObservationStatus422 =
@@ -49,7 +50,7 @@ export function eregisterEmailRegisterObservationMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -69,7 +70,7 @@ export function eregisterEmailRegisterObservationMutationOptions<
 
 /**
  * `POST /api/v1/eregister/observations/{observation_id}/email`
- * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).
+ * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat). An hour from before sending was last switched on also needs `old_system_did_not_send: true`, unless it was emailed from here before.
  * @summary Email a register observation
  */
 export function useEregisterEmailRegisterObservation<TContext>(
@@ -80,7 +81,7 @@ export function useEregisterEmailRegisterObservation<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | SendRefusedBody
         | EregisterEmailRegisterObservationStatus422
       >,
       EregisterEmailRegisterObservationOptions,
@@ -114,7 +115,7 @@ export function useEregisterEmailRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -127,7 +128,7 @@ export function useEregisterEmailRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -145,7 +146,7 @@ export function useEregisterEmailRegisterObservation<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | SendRefusedBody
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,

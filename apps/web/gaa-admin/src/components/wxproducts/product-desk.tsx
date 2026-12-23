@@ -125,6 +125,9 @@ const BULLETIN_COMPUTED_FIELDS = ["validity", "reference"];
 const WAVE_MIN = /^(day\d)?[Ww]aveHeightMin$/u;
 const WAVE_MAX = /^(day\d)?[Ww]aveHeightMax$/u;
 const WEATHER_TYPE = /^(day\d)?[Ww]eatherType$/u;
+/** Tides, sun, moon and the midday reading are true only of their own date. */
+const DATED_VALUE =
+  /^(day\d)?([Tt]ide\d(Type|Time|Height)|[Ss]unrise|[Ss]unset|sunsetToday|sunriseTomorrow|moonrise|moonset|moonPhase|moonPhaseDate|observedTemperature)$/u;
 /** Forecasts always cover the whole state and are issued by the signed-in forecaster; FastAPI enforces the same on save. */
 function withIssuer(
   kind: ProductKind,
@@ -407,9 +410,9 @@ function ProductEditor({
   }
   /**
    * Forecast wording usually changes little between issues, so a new forecast
-   * can start from the last published one. Issue time, validity, area and
-   * forecaster are never carried over, and the usual review still gates
-   * publication. Hazard bulletins and outlooks are not offered this: each
+   * can start from the last published one. Issue time, validity, area,
+   * forecaster and the values of one date are never carried over, and the
+   * usual review still gates publication. Hazard bulletins and outlooks are not offered this: each
    * must be assessed afresh.
    */
   function startFromLastIssued(last: StoredProduct) {
@@ -420,14 +423,15 @@ function ProductEditor({
     );
     const carried = Object.fromEntries(
       Object.entries(last.values).filter(
-        ([key]) => key in fresh && !isComputedField(kind, key)
+        ([key]) =>
+          key in fresh && !isComputedField(kind, key) && !DATED_VALUE.test(key)
       )
     );
     replaceValues({ ...fresh, ...carried });
     setReviewed(false);
     setPreview(null);
     setMessage(
-      `Copied from the last issued ${PRODUCT_KINDS[kind]} (saved ${format(parseISO(last.updatedAt), "d MMM yyyy, HH:mm")}). Issue time, validity, area and forecaster are set for today. Check every section against current conditions before publishing.`
+      `Copied from the last issued ${PRODUCT_KINDS[kind]} (saved ${format(parseISO(last.updatedAt), "d MMM yyyy, HH:mm")}). Issue time, validity, area and forecaster are set for today. Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac, or type those with no button.${kind === "midday" ? " The midday temperature was left out too." : ""} Check every section against current conditions before publishing.`
     );
   }
   const fields = visibleProductFields(kind).filter(

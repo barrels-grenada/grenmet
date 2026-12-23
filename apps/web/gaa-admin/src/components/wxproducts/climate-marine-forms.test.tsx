@@ -1,5 +1,6 @@
 import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
+import { emptyProduct } from "@barrelsgd/gms/products";
 import {
   act,
   render as baseRender,
@@ -41,6 +42,7 @@ const REGISTER_DOWN = /The register is unavailable/u;
 const NO_READINGS = /No register readings for this month/u;
 const ENTER_MONTH = /Enter the month reviewed as YYYY-MM\./u;
 const NHC_FILL = /Fill empty fields from NHC/u;
+const LEFT_OUT = /Tide, sun and moon times were left out/u;
 
 interface SentProduct {
   action: string;
@@ -148,7 +150,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-type Kind = "climate-bulletin" | "marine" | "marine-forecast";
+type Kind =
+  | "climate-bulletin"
+  | "evening"
+  | "marine"
+  | "marine-forecast"
+  | "midday"
+  | "morning";
 
 async function open(kind: Kind) {
   render(<ProductDesk description="Test desk." kinds={[kind]} title="Desk" />);
@@ -670,3 +678,93 @@ it("lists each problem of a refused climate draft against its own field", async 
     "Normal maximum temperature (°C), from: enter a value from 10 to 45"
   );
 });
+
+/** Values true only of the day of an issue: a copy must not carry them over. */
+const DATED_VALUES: [
+  kind: Kind,
+  text: string,
+  dated: Record<string, string>,
+][] = [
+  [
+    "marine-forecast",
+    "synopsis",
+    {
+      tide1Type: "High",
+      tide1Time: "05:12",
+      tide1Height: "0.61",
+      tide4Time: "23:40",
+      sunrise: "06:20",
+      sunset: "17:38",
+      moonrise: "11:02",
+      moonset: "22:47",
+      moonPhase: "First quarter",
+      moonPhaseDate: "2026-11-09",
+    },
+  ],
+  [
+    "morning",
+    "summary",
+    {
+      sunsetToday: "17:38",
+      sunriseTomorrow: "06:21",
+      sunrise: "6:20 am",
+      tide1Time: "05:12",
+    },
+  ],
+  [
+    "midday",
+    "summary",
+    {
+      sunrise: "6:20 am",
+      sunset: "5:38 pm",
+      observedTemperature: "29.4",
+      tide2Height: "0.12",
+    },
+  ],
+  [
+    "evening",
+    "summary",
+    {
+      day1Sunrise: "6:21 am",
+      day4Sunset: "5:37 pm",
+      day1Tide1Type: "Low",
+      day4Tide2Time: "18:05",
+    },
+  ],
+];
+
+it.each(DATED_VALUES)(
+  "leaves tide, sun and moon values out of a %s started from the last issue",
+  async (kind, text, dated) => {
+    stored = [
+      {
+        id: "9a517fe0-a25b-4f12-a2b4-eaaed8116020",
+        kind,
+        values: {
+          ...emptyProduct(kind, "2026-11-08"),
+          ...dated,
+          [text]: "Wording of the earlier issue.",
+          windDirFrom: "E",
+        },
+        revision: 2,
+        publishedRevision: 2,
+        updatedAt: "2026-11-08T11:00:00Z",
+      },
+    ];
+    await open(kind);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start from last issued" })
+    );
+    // Read before the save replaces the message.
+    const told = screen.queryByText(LEFT_OUT) !== null;
+    const { values } = await saveDraft();
+
+    expect(values).toMatchObject({
+      ...Object.fromEntries(Object.keys(dated).map((key) => [key, ""])),
+      [text]: "Wording of the earlier issue.",
+      windDirFrom: "E",
+    });
+    expect(told).toBe(true);
+  }
+);

@@ -853,26 +853,43 @@ export { notificationsSendNotificationNotice } from "./clients/notificationsSend
 export { notificationsUpdateNotificationPreferences } from "./clients/notificationsUpdateNotificationPreferences.js";
 export { notificationsUpdateNotificationSetting } from "./clients/notificationsUpdateNotificationSetting.js";
 export { opslogAcknowledgeHandover } from "./clients/opslogAcknowledgeHandover.js";
+export { opslogCreateAction } from "./clients/opslogCreateAction.js";
 export { opslogCreateAttachment } from "./clients/opslogCreateAttachment.js";
 export { opslogCreateCategory } from "./clients/opslogCreateCategory.js";
 export { opslogCreateComment } from "./clients/opslogCreateComment.js";
+export { opslogCreateDailyReport } from "./clients/opslogCreateDailyReport.js";
 export { opslogCreateEntry } from "./clients/opslogCreateEntry.js";
 export { opslogCreateHandover } from "./clients/opslogCreateHandover.js";
 export { opslogCreateLog } from "./clients/opslogCreateLog.js";
+export { opslogCreateProject } from "./clients/opslogCreateProject.js";
+export { opslogCreateProjectNote } from "./clients/opslogCreateProjectNote.js";
+export { opslogDropAction } from "./clients/opslogDropAction.js";
+export { opslogGetDailyReport } from "./clients/opslogGetDailyReport.js";
+export { opslogGetDailyReportDraft } from "./clients/opslogGetDailyReportDraft.js";
+export { opslogGetDailyReportPdf } from "./clients/opslogGetDailyReportPdf.js";
 export { opslogGetEntry } from "./clients/opslogGetEntry.js";
 export { opslogGetHandover } from "./clients/opslogGetHandover.js";
 export { opslogGetHandoverPdf } from "./clients/opslogGetHandoverPdf.js";
 export { opslogGetSummarySubscription } from "./clients/opslogGetSummarySubscription.js";
+export { opslogListActions } from "./clients/opslogListActions.js";
 export { opslogListCategories } from "./clients/opslogListCategories.js";
+export { opslogListDailyReports } from "./clients/opslogListDailyReports.js";
 export { opslogListEntries } from "./clients/opslogListEntries.js";
 export { opslogListHandovers } from "./clients/opslogListHandovers.js";
 export { opslogListLogs } from "./clients/opslogListLogs.js";
+export { opslogListPeople } from "./clients/opslogListPeople.js";
+export { opslogListProjects } from "./clients/opslogListProjects.js";
 export { opslogSetEntryFollowUp } from "./clients/opslogSetEntryFollowUp.js";
 export { opslogSetSummarySubscription } from "./clients/opslogSetSummarySubscription.js";
+export { opslogStartAction } from "./clients/opslogStartAction.js";
+export { opslogSubmitDailyReport } from "./clients/opslogSubmitDailyReport.js";
 export { opslogTakeBackHandover } from "./clients/opslogTakeBackHandover.js";
+export { opslogUpdateAction } from "./clients/opslogUpdateAction.js";
 export { opslogUpdateCategory } from "./clients/opslogUpdateCategory.js";
+export { opslogUpdateDailyReport } from "./clients/opslogUpdateDailyReport.js";
 export { opslogUpdateEntry } from "./clients/opslogUpdateEntry.js";
 export { opslogUpdateLog } from "./clients/opslogUpdateLog.js";
+export { opslogUpdateProject } from "./clients/opslogUpdateProject.js";
 export { opspictureGetPicture } from "./clients/opspictureGetPicture.js";
 export { organisationsAcceptInvitation } from "./clients/organisationsAcceptInvitation.js";
 export { organisationsAddMemberAdmin } from "./clients/organisationsAddMemberAdmin.js";
@@ -5696,6 +5713,11 @@ export {
   useOpslogAcknowledgeHandover,
 } from "./hooks/useOpslogAcknowledgeHandover.js";
 export {
+  opslogCreateActionMutationKey,
+  opslogCreateActionMutationOptions,
+  useOpslogCreateAction,
+} from "./hooks/useOpslogCreateAction.js";
+export {
   opslogCreateAttachmentMutationKey,
   opslogCreateAttachmentMutationOptions,
   useOpslogCreateAttachment,
@@ -5711,6 +5733,11 @@ export {
   useOpslogCreateComment,
 } from "./hooks/useOpslogCreateComment.js";
 export {
+  opslogCreateDailyReportMutationKey,
+  opslogCreateDailyReportMutationOptions,
+  useOpslogCreateDailyReport,
+} from "./hooks/useOpslogCreateDailyReport.js";
+export {
   opslogCreateEntryMutationKey,
   opslogCreateEntryMutationOptions,
   useOpslogCreateEntry,
@@ -5725,6 +5752,39 @@ export {
   opslogCreateLogMutationOptions,
   useOpslogCreateLog,
 } from "./hooks/useOpslogCreateLog.js";
+export {
+  opslogCreateProjectMutationKey,
+  opslogCreateProjectMutationOptions,
+  useOpslogCreateProject,
+} from "./hooks/useOpslogCreateProject.js";
+export {
+  opslogCreateProjectNoteMutationKey,
+  opslogCreateProjectNoteMutationOptions,
+  useOpslogCreateProjectNote,
+} from "./hooks/useOpslogCreateProjectNote.js";
+export {
+  opslogDropActionMutationKey,
+  opslogDropActionMutationOptions,
+  useOpslogDropAction,
+} from "./hooks/useOpslogDropAction.js";
+export type { OpslogGetDailyReportQueryKey } from "./hooks/useOpslogGetDailyReport.js";
+export {
+  opslogGetDailyReportQueryKey,
+  opslogGetDailyReportQueryOptions,
+  useOpslogGetDailyReport,
+} from "./hooks/useOpslogGetDailyReport.js";
+export type { OpslogGetDailyReportDraftQueryKey } from "./hooks/useOpslogGetDailyReportDraft.js";
+export {
+  opslogGetDailyReportDraftQueryKey,
+  opslogGetDailyReportDraftQueryOptions,
+  useOpslogGetDailyReportDraft,
+} from "./hooks/useOpslogGetDailyReportDraft.js";
+export type { OpslogGetDailyReportPdfQueryKey } from "./hooks/useOpslogGetDailyReportPdf.js";
+export {
+  opslogGetDailyReportPdfQueryKey,
+  opslogGetDailyReportPdfQueryOptions,
+  useOpslogGetDailyReportPdf,
+} from "./hooks/useOpslogGetDailyReportPdf.js";
 export type { OpslogGetEntryQueryKey } from "./hooks/useOpslogGetEntry.js";
 export {
   opslogGetEntryQueryKey,
@@ -5749,12 +5809,24 @@ export {
   opslogGetSummarySubscriptionQueryOptions,
   useOpslogGetSummarySubscription,
 } from "./hooks/useOpslogGetSummarySubscription.js";
+export type { OpslogListActionsQueryKey } from "./hooks/useOpslogListActions.js";
+export {
+  opslogListActionsQueryKey,
+  opslogListActionsQueryOptions,
+  useOpslogListActions,
+} from "./hooks/useOpslogListActions.js";
 export type { OpslogListCategoriesQueryKey } from "./hooks/useOpslogListCategories.js";
 export {
   opslogListCategoriesQueryKey,
   opslogListCategoriesQueryOptions,
   useOpslogListCategories,
 } from "./hooks/useOpslogListCategories.js";
+export type { OpslogListDailyReportsQueryKey } from "./hooks/useOpslogListDailyReports.js";
+export {
+  opslogListDailyReportsQueryKey,
+  opslogListDailyReportsQueryOptions,
+  useOpslogListDailyReports,
+} from "./hooks/useOpslogListDailyReports.js";
 export type { OpslogListEntriesQueryKey } from "./hooks/useOpslogListEntries.js";
 export {
   opslogListEntriesQueryKey,
@@ -5773,6 +5845,18 @@ export {
   opslogListLogsQueryOptions,
   useOpslogListLogs,
 } from "./hooks/useOpslogListLogs.js";
+export type { OpslogListPeopleQueryKey } from "./hooks/useOpslogListPeople.js";
+export {
+  opslogListPeopleQueryKey,
+  opslogListPeopleQueryOptions,
+  useOpslogListPeople,
+} from "./hooks/useOpslogListPeople.js";
+export type { OpslogListProjectsQueryKey } from "./hooks/useOpslogListProjects.js";
+export {
+  opslogListProjectsQueryKey,
+  opslogListProjectsQueryOptions,
+  useOpslogListProjects,
+} from "./hooks/useOpslogListProjects.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,
@@ -5784,15 +5868,35 @@ export {
   useOpslogSetSummarySubscription,
 } from "./hooks/useOpslogSetSummarySubscription.js";
 export {
+  opslogStartActionMutationKey,
+  opslogStartActionMutationOptions,
+  useOpslogStartAction,
+} from "./hooks/useOpslogStartAction.js";
+export {
+  opslogSubmitDailyReportMutationKey,
+  opslogSubmitDailyReportMutationOptions,
+  useOpslogSubmitDailyReport,
+} from "./hooks/useOpslogSubmitDailyReport.js";
+export {
   opslogTakeBackHandoverMutationKey,
   opslogTakeBackHandoverMutationOptions,
   useOpslogTakeBackHandover,
 } from "./hooks/useOpslogTakeBackHandover.js";
 export {
+  opslogUpdateActionMutationKey,
+  opslogUpdateActionMutationOptions,
+  useOpslogUpdateAction,
+} from "./hooks/useOpslogUpdateAction.js";
+export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,
   useOpslogUpdateCategory,
 } from "./hooks/useOpslogUpdateCategory.js";
+export {
+  opslogUpdateDailyReportMutationKey,
+  opslogUpdateDailyReportMutationOptions,
+  useOpslogUpdateDailyReport,
+} from "./hooks/useOpslogUpdateDailyReport.js";
 export {
   opslogUpdateEntryMutationKey,
   opslogUpdateEntryMutationOptions,
@@ -5803,6 +5907,11 @@ export {
   opslogUpdateLogMutationOptions,
   useOpslogUpdateLog,
 } from "./hooks/useOpslogUpdateLog.js";
+export {
+  opslogUpdateProjectMutationKey,
+  opslogUpdateProjectMutationOptions,
+  useOpslogUpdateProject,
+} from "./hooks/useOpslogUpdateProject.js";
 export type { OpspictureGetPictureQueryKey } from "./hooks/useOpspictureGetPicture.js";
 export {
   opspictureGetPictureQueryKey,
@@ -7330,6 +7439,10 @@ export type { AccountSecurityPublic } from "./models/AccountSecurityPublic.js";
 export type { AccountSessionRequest } from "./models/AccountSessionRequest.js";
 export type { AchievementRule } from "./models/AchievementRule.js";
 export { achievementRule } from "./models/AchievementRule.js";
+export type { ActionFilter } from "./models/ActionFilter.js";
+export { actionFilter } from "./models/ActionFilter.js";
+export type { ActionState } from "./models/ActionState.js";
+export { actionState } from "./models/ActionState.js";
 export type { ActivationAccountCreate } from "./models/ActivationAccountCreate.js";
 export type { ActivationConfirm } from "./models/ActivationConfirm.js";
 export type { ActivationIssue } from "./models/ActivationIssue.js";
@@ -8385,6 +8498,12 @@ export { observationSendPropertiesStatusEnum } from "./models/ObservationSendPro
 export type { ObservationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
 export { observationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
+export type { OpsLogActionCreate } from "./models/OpsLogActionCreate.js";
+export type { OpsLogActionDrop } from "./models/OpsLogActionDrop.js";
+export type { OpsLogActionPage } from "./models/OpsLogActionPage.js";
+export type { OpsLogActionPublic } from "./models/OpsLogActionPublic.js";
+export type { OpsLogActionSource } from "./models/OpsLogActionSource.js";
+export type { OpsLogActionUpdate } from "./models/OpsLogActionUpdate.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
 export type { OpsLogCategoryCreate } from "./models/OpsLogCategoryCreate.js";
@@ -8411,8 +8530,28 @@ export type { OpsLogHandoverPublic } from "./models/OpsLogHandoverPublic.js";
 export type { OpsLogHandoverSummary } from "./models/OpsLogHandoverSummary.js";
 export type { OpsLogHandoverUpdateLine } from "./models/OpsLogHandoverUpdateLine.js";
 export type { OpsLogList } from "./models/OpsLogList.js";
+export type { OpsLogPeople } from "./models/OpsLogPeople.js";
+export type { OpsLogPerson } from "./models/OpsLogPerson.js";
+export type { OpsLogProjectCreate } from "./models/OpsLogProjectCreate.js";
+export type { OpsLogProjectList } from "./models/OpsLogProjectList.js";
+export type { OpsLogProjectNoteCreate } from "./models/OpsLogProjectNoteCreate.js";
+export type { OpsLogProjectNotePublic } from "./models/OpsLogProjectNotePublic.js";
+export type { OpsLogProjectPublic } from "./models/OpsLogProjectPublic.js";
+export type { OpsLogProjectUpdate } from "./models/OpsLogProjectUpdate.js";
 export type { OpsLogPublic } from "./models/OpsLogPublic.js";
 export type { OpsLogRecordRef } from "./models/OpsLogRecordRef.js";
+export type { OpsLogReportContent } from "./models/OpsLogReportContent.js";
+export type { OpsLogReportCreate } from "./models/OpsLogReportCreate.js";
+export type { OpsLogReportDraft } from "./models/OpsLogReportDraft.js";
+export type { OpsLogReportLine } from "./models/OpsLogReportLine.js";
+export type { OpsLogReportList } from "./models/OpsLogReportList.js";
+export type { OpsLogReportOwn } from "./models/OpsLogReportOwn.js";
+export type { OpsLogReportPart } from "./models/OpsLogReportPart.js";
+export type { OpsLogReportPublic } from "./models/OpsLogReportPublic.js";
+export type { OpsLogReportSubmit } from "./models/OpsLogReportSubmit.js";
+export type { OpsLogReportSummary } from "./models/OpsLogReportSummary.js";
+export type { OpsLogReportUpdate } from "./models/OpsLogReportUpdate.js";
+export type { OpsLogReportVersionSummary } from "./models/OpsLogReportVersionSummary.js";
 export type { OpsLogSummarySubscription } from "./models/OpsLogSummarySubscription.js";
 export type { OpsLogUpdate } from "./models/OpsLogUpdate.js";
 export type { OpsPicture } from "./models/OpsPicture.js";
@@ -8658,6 +8797,8 @@ export type { ProgramPublic } from "./models/ProgramPublic.js";
 export type { ProgramStatus } from "./models/ProgramStatus.js";
 export { programStatus } from "./models/ProgramStatus.js";
 export type { ProgramUpdate } from "./models/ProgramUpdate.js";
+export type { ProjectState } from "./models/ProjectState.js";
+export { projectState } from "./models/ProjectState.js";
 export type { ProofPhoto } from "./models/ProofPhoto.js";
 export type { Provenance } from "./models/Provenance.js";
 export type { ProviderKey } from "./models/ProviderKey.js";
@@ -8755,6 +8896,8 @@ export { registerObservationReadPropertiesStateEnum } from "./models/RegisterObs
 export type { ReportCreate } from "./models/ReportCreate.js";
 export type { ReportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
 export { reportCreatePropertiesSubjectTypeEnum } from "./models/ReportCreatePropertiesSubjectTypeEnum.js";
+export type { ReportPartState } from "./models/ReportPartState.js";
+export { reportPartState } from "./models/ReportPartState.js";
 export type { ReportPublic } from "./models/ReportPublic.js";
 export type { ReportPublicPropertiesStatusEnum } from "./models/ReportPublicPropertiesStatusEnum.js";
 export { reportPublicPropertiesStatusEnum } from "./models/ReportPublicPropertiesStatusEnum.js";
@@ -9441,6 +9584,8 @@ export { accountProfileUpdateSchema } from "./zod/accountProfileUpdateSchema.js"
 export { accountSecurityPublicSchema } from "./zod/accountSecurityPublicSchema.js";
 export { accountSessionRequestSchema } from "./zod/accountSessionRequestSchema.js";
 export { achievementRuleSchema } from "./zod/achievementRuleSchema.js";
+export { actionFilterSchema } from "./zod/actionFilterSchema.js";
+export { actionStateSchema } from "./zod/actionStateSchema.js";
 export { activationAccountCreateSchema } from "./zod/activationAccountCreateSchema.js";
 export { activationConfirmSchema } from "./zod/activationConfirmSchema.js";
 export { activationIssueSchema } from "./zod/activationIssueSchema.js";
@@ -20674,6 +20819,12 @@ export { observationSendPropertiesStatusEnumSchema } from "./zod/observationSend
 export { observationSendPropertiesTargetEnumSchema } from "./zod/observationSendPropertiesTargetEnumSchema.js";
 export { observationSendSchema } from "./zod/observationSendSchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
+export { opsLogActionCreateSchema } from "./zod/opsLogActionCreateSchema.js";
+export { opsLogActionDropSchema } from "./zod/opsLogActionDropSchema.js";
+export { opsLogActionPageSchema } from "./zod/opsLogActionPageSchema.js";
+export { opsLogActionPublicSchema } from "./zod/opsLogActionPublicSchema.js";
+export { opsLogActionSourceSchema } from "./zod/opsLogActionSourceSchema.js";
+export { opsLogActionUpdateSchema } from "./zod/opsLogActionUpdateSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
 export { opsLogCategoryCreateSchema } from "./zod/opsLogCategoryCreateSchema.js";
@@ -20698,8 +20849,28 @@ export { opsLogHandoverPublicSchema } from "./zod/opsLogHandoverPublicSchema.js"
 export { opsLogHandoverSummarySchema } from "./zod/opsLogHandoverSummarySchema.js";
 export { opsLogHandoverUpdateLineSchema } from "./zod/opsLogHandoverUpdateLineSchema.js";
 export { opsLogListSchema } from "./zod/opsLogListSchema.js";
+export { opsLogPeopleSchema } from "./zod/opsLogPeopleSchema.js";
+export { opsLogPersonSchema } from "./zod/opsLogPersonSchema.js";
+export { opsLogProjectCreateSchema } from "./zod/opsLogProjectCreateSchema.js";
+export { opsLogProjectListSchema } from "./zod/opsLogProjectListSchema.js";
+export { opsLogProjectNoteCreateSchema } from "./zod/opsLogProjectNoteCreateSchema.js";
+export { opsLogProjectNotePublicSchema } from "./zod/opsLogProjectNotePublicSchema.js";
+export { opsLogProjectPublicSchema } from "./zod/opsLogProjectPublicSchema.js";
+export { opsLogProjectUpdateSchema } from "./zod/opsLogProjectUpdateSchema.js";
 export { opsLogPublicSchema } from "./zod/opsLogPublicSchema.js";
 export { opsLogRecordRefSchema } from "./zod/opsLogRecordRefSchema.js";
+export { opsLogReportContentSchema } from "./zod/opsLogReportContentSchema.js";
+export { opsLogReportCreateSchema } from "./zod/opsLogReportCreateSchema.js";
+export { opsLogReportDraftSchema } from "./zod/opsLogReportDraftSchema.js";
+export { opsLogReportLineSchema } from "./zod/opsLogReportLineSchema.js";
+export { opsLogReportListSchema } from "./zod/opsLogReportListSchema.js";
+export { opsLogReportOwnSchema } from "./zod/opsLogReportOwnSchema.js";
+export { opsLogReportPartSchema } from "./zod/opsLogReportPartSchema.js";
+export { opsLogReportPublicSchema } from "./zod/opsLogReportPublicSchema.js";
+export { opsLogReportSubmitSchema } from "./zod/opsLogReportSubmitSchema.js";
+export { opsLogReportSummarySchema } from "./zod/opsLogReportSummarySchema.js";
+export { opsLogReportUpdateSchema } from "./zod/opsLogReportUpdateSchema.js";
+export { opsLogReportVersionSummarySchema } from "./zod/opsLogReportVersionSummarySchema.js";
 export { opsLogSummarySubscriptionSchema } from "./zod/opsLogSummarySubscriptionSchema.js";
 export { opsLogUpdateSchema } from "./zod/opsLogUpdateSchema.js";
 export {
@@ -20717,6 +20888,22 @@ export {
   opslogAcknowledgeHandoverStatus409Schema,
   opslogAcknowledgeHandoverStatus422Schema,
 } from "./zod/opslogAcknowledgeHandoverSchema.js";
+export {
+  opslogCreateActionBodySchema,
+  opslogCreateActionErrorSchema,
+  opslogCreateActionHeadersSchema,
+  opslogCreateActionHeaderXBarrelsOrganisationSchema,
+  opslogCreateActionPathLogIdSchema,
+  opslogCreateActionPathSchema,
+  opslogCreateActionResponseSchema,
+  opslogCreateActionStatus201Schema,
+  opslogCreateActionStatus400Schema,
+  opslogCreateActionStatus401Schema,
+  opslogCreateActionStatus403Schema,
+  opslogCreateActionStatus404Schema,
+  opslogCreateActionStatus409Schema,
+  opslogCreateActionStatus422Schema,
+} from "./zod/opslogCreateActionSchema.js";
 export {
   opslogCreateAttachmentBodySchema,
   opslogCreateAttachmentErrorSchema,
@@ -20766,6 +20953,20 @@ export {
   opslogCreateCommentStatus422Schema,
 } from "./zod/opslogCreateCommentSchema.js";
 export {
+  opslogCreateDailyReportBodySchema,
+  opslogCreateDailyReportErrorSchema,
+  opslogCreateDailyReportHeadersSchema,
+  opslogCreateDailyReportHeaderXBarrelsOrganisationSchema,
+  opslogCreateDailyReportResponseSchema,
+  opslogCreateDailyReportStatus200Schema,
+  opslogCreateDailyReportStatus400Schema,
+  opslogCreateDailyReportStatus401Schema,
+  opslogCreateDailyReportStatus403Schema,
+  opslogCreateDailyReportStatus404Schema,
+  opslogCreateDailyReportStatus409Schema,
+  opslogCreateDailyReportStatus422Schema,
+} from "./zod/opslogCreateDailyReportSchema.js";
+export {
   opslogCreateEntryBodySchema,
   opslogCreateEntryErrorSchema,
   opslogCreateEntryHeadersSchema,
@@ -20811,6 +21012,99 @@ export {
   opslogCreateLogStatus409Schema,
   opslogCreateLogStatus422Schema,
 } from "./zod/opslogCreateLogSchema.js";
+export {
+  opslogCreateProjectNoteBodySchema,
+  opslogCreateProjectNoteErrorSchema,
+  opslogCreateProjectNoteHeadersSchema,
+  opslogCreateProjectNoteHeaderXBarrelsOrganisationSchema,
+  opslogCreateProjectNotePathProjectIdSchema,
+  opslogCreateProjectNotePathSchema,
+  opslogCreateProjectNoteResponseSchema,
+  opslogCreateProjectNoteStatus201Schema,
+  opslogCreateProjectNoteStatus400Schema,
+  opslogCreateProjectNoteStatus401Schema,
+  opslogCreateProjectNoteStatus403Schema,
+  opslogCreateProjectNoteStatus404Schema,
+  opslogCreateProjectNoteStatus409Schema,
+  opslogCreateProjectNoteStatus422Schema,
+} from "./zod/opslogCreateProjectNoteSchema.js";
+export {
+  opslogCreateProjectBodySchema,
+  opslogCreateProjectErrorSchema,
+  opslogCreateProjectHeadersSchema,
+  opslogCreateProjectHeaderXBarrelsOrganisationSchema,
+  opslogCreateProjectResponseSchema,
+  opslogCreateProjectStatus201Schema,
+  opslogCreateProjectStatus400Schema,
+  opslogCreateProjectStatus401Schema,
+  opslogCreateProjectStatus403Schema,
+  opslogCreateProjectStatus404Schema,
+  opslogCreateProjectStatus409Schema,
+  opslogCreateProjectStatus422Schema,
+} from "./zod/opslogCreateProjectSchema.js";
+export {
+  opslogDropActionBodySchema,
+  opslogDropActionErrorSchema,
+  opslogDropActionHeadersSchema,
+  opslogDropActionHeaderXBarrelsOrganisationSchema,
+  opslogDropActionPathEntryIdSchema,
+  opslogDropActionPathSchema,
+  opslogDropActionResponseSchema,
+  opslogDropActionStatus200Schema,
+  opslogDropActionStatus400Schema,
+  opslogDropActionStatus401Schema,
+  opslogDropActionStatus403Schema,
+  opslogDropActionStatus404Schema,
+  opslogDropActionStatus409Schema,
+  opslogDropActionStatus422Schema,
+} from "./zod/opslogDropActionSchema.js";
+export {
+  opslogGetDailyReportDraftErrorSchema,
+  opslogGetDailyReportDraftHeadersSchema,
+  opslogGetDailyReportDraftHeaderXBarrelsOrganisationSchema,
+  opslogGetDailyReportDraftPathReportIdSchema,
+  opslogGetDailyReportDraftPathSchema,
+  opslogGetDailyReportDraftResponseSchema,
+  opslogGetDailyReportDraftStatus200Schema,
+  opslogGetDailyReportDraftStatus400Schema,
+  opslogGetDailyReportDraftStatus401Schema,
+  opslogGetDailyReportDraftStatus403Schema,
+  opslogGetDailyReportDraftStatus404Schema,
+  opslogGetDailyReportDraftStatus422Schema,
+} from "./zod/opslogGetDailyReportDraftSchema.js";
+export {
+  opslogGetDailyReportPdfErrorSchema,
+  opslogGetDailyReportPdfHeadersSchema,
+  opslogGetDailyReportPdfHeaderXBarrelsOrganisationSchema,
+  opslogGetDailyReportPdfPathReportIdSchema,
+  opslogGetDailyReportPdfPathSchema,
+  opslogGetDailyReportPdfQuerySchema,
+  opslogGetDailyReportPdfQueryVersionSchema,
+  opslogGetDailyReportPdfResponseSchema,
+  opslogGetDailyReportPdfStatus200Schema,
+  opslogGetDailyReportPdfStatus400Schema,
+  opslogGetDailyReportPdfStatus401Schema,
+  opslogGetDailyReportPdfStatus403Schema,
+  opslogGetDailyReportPdfStatus404Schema,
+  opslogGetDailyReportPdfStatus409Schema,
+  opslogGetDailyReportPdfStatus422Schema,
+} from "./zod/opslogGetDailyReportPdfSchema.js";
+export {
+  opslogGetDailyReportErrorSchema,
+  opslogGetDailyReportHeadersSchema,
+  opslogGetDailyReportHeaderXBarrelsOrganisationSchema,
+  opslogGetDailyReportPathReportIdSchema,
+  opslogGetDailyReportPathSchema,
+  opslogGetDailyReportQuerySchema,
+  opslogGetDailyReportQueryVersionSchema,
+  opslogGetDailyReportResponseSchema,
+  opslogGetDailyReportStatus200Schema,
+  opslogGetDailyReportStatus400Schema,
+  opslogGetDailyReportStatus401Schema,
+  opslogGetDailyReportStatus403Schema,
+  opslogGetDailyReportStatus404Schema,
+  opslogGetDailyReportStatus422Schema,
+} from "./zod/opslogGetDailyReportSchema.js";
 export {
   opslogGetEntryErrorSchema,
   opslogGetEntryHeadersSchema,
@@ -20868,6 +21162,24 @@ export {
   opslogGetSummarySubscriptionStatus422Schema,
 } from "./zod/opslogGetSummarySubscriptionSchema.js";
 export {
+  opslogListActionsErrorSchema,
+  opslogListActionsHeadersSchema,
+  opslogListActionsHeaderXBarrelsOrganisationSchema,
+  opslogListActionsQueryAirportSchema,
+  opslogListActionsQueryLimitSchema,
+  opslogListActionsQueryMineSchema,
+  opslogListActionsQuerySchema,
+  opslogListActionsQueryShowSchema,
+  opslogListActionsQuerySkipSchema,
+  opslogListActionsResponseSchema,
+  opslogListActionsStatus200Schema,
+  opslogListActionsStatus400Schema,
+  opslogListActionsStatus401Schema,
+  opslogListActionsStatus403Schema,
+  opslogListActionsStatus404Schema,
+  opslogListActionsStatus422Schema,
+} from "./zod/opslogListActionsSchema.js";
+export {
   opslogListCategoriesErrorSchema,
   opslogListCategoriesHeadersSchema,
   opslogListCategoriesHeaderXBarrelsOrganisationSchema,
@@ -20883,6 +21195,22 @@ export {
   opslogListCategoriesStatus404Schema,
   opslogListCategoriesStatus422Schema,
 } from "./zod/opslogListCategoriesSchema.js";
+export {
+  opslogListDailyReportsErrorSchema,
+  opslogListDailyReportsHeadersSchema,
+  opslogListDailyReportsHeaderXBarrelsOrganisationSchema,
+  opslogListDailyReportsQueryAirportSchema,
+  opslogListDailyReportsQueryLimitSchema,
+  opslogListDailyReportsQuerySchema,
+  opslogListDailyReportsQuerySkipSchema,
+  opslogListDailyReportsResponseSchema,
+  opslogListDailyReportsStatus200Schema,
+  opslogListDailyReportsStatus400Schema,
+  opslogListDailyReportsStatus401Schema,
+  opslogListDailyReportsStatus403Schema,
+  opslogListDailyReportsStatus404Schema,
+  opslogListDailyReportsStatus422Schema,
+} from "./zod/opslogListDailyReportsSchema.js";
 export {
   opslogListEntriesErrorSchema,
   opslogListEntriesHeadersSchema,
@@ -20938,6 +21266,30 @@ export {
   opslogListLogsStatus422Schema,
 } from "./zod/opslogListLogsSchema.js";
 export {
+  opslogListPeopleErrorSchema,
+  opslogListPeopleHeadersSchema,
+  opslogListPeopleHeaderXBarrelsOrganisationSchema,
+  opslogListPeopleResponseSchema,
+  opslogListPeopleStatus200Schema,
+  opslogListPeopleStatus400Schema,
+  opslogListPeopleStatus401Schema,
+  opslogListPeopleStatus403Schema,
+  opslogListPeopleStatus404Schema,
+  opslogListPeopleStatus422Schema,
+} from "./zod/opslogListPeopleSchema.js";
+export {
+  opslogListProjectsErrorSchema,
+  opslogListProjectsHeadersSchema,
+  opslogListProjectsHeaderXBarrelsOrganisationSchema,
+  opslogListProjectsResponseSchema,
+  opslogListProjectsStatus200Schema,
+  opslogListProjectsStatus400Schema,
+  opslogListProjectsStatus401Schema,
+  opslogListProjectsStatus403Schema,
+  opslogListProjectsStatus404Schema,
+  opslogListProjectsStatus422Schema,
+} from "./zod/opslogListProjectsSchema.js";
+export {
   opslogSetEntryFollowUpBodySchema,
   opslogSetEntryFollowUpErrorSchema,
   opslogSetEntryFollowUpHeadersSchema,
@@ -20970,6 +21322,37 @@ export {
   opslogSetSummarySubscriptionStatus422Schema,
 } from "./zod/opslogSetSummarySubscriptionSchema.js";
 export {
+  opslogStartActionErrorSchema,
+  opslogStartActionHeadersSchema,
+  opslogStartActionHeaderXBarrelsOrganisationSchema,
+  opslogStartActionPathEntryIdSchema,
+  opslogStartActionPathSchema,
+  opslogStartActionResponseSchema,
+  opslogStartActionStatus200Schema,
+  opslogStartActionStatus400Schema,
+  opslogStartActionStatus401Schema,
+  opslogStartActionStatus403Schema,
+  opslogStartActionStatus404Schema,
+  opslogStartActionStatus409Schema,
+  opslogStartActionStatus422Schema,
+} from "./zod/opslogStartActionSchema.js";
+export {
+  opslogSubmitDailyReportBodySchema,
+  opslogSubmitDailyReportErrorSchema,
+  opslogSubmitDailyReportHeadersSchema,
+  opslogSubmitDailyReportHeaderXBarrelsOrganisationSchema,
+  opslogSubmitDailyReportPathReportIdSchema,
+  opslogSubmitDailyReportPathSchema,
+  opslogSubmitDailyReportResponseSchema,
+  opslogSubmitDailyReportStatus200Schema,
+  opslogSubmitDailyReportStatus400Schema,
+  opslogSubmitDailyReportStatus401Schema,
+  opslogSubmitDailyReportStatus403Schema,
+  opslogSubmitDailyReportStatus404Schema,
+  opslogSubmitDailyReportStatus409Schema,
+  opslogSubmitDailyReportStatus422Schema,
+} from "./zod/opslogSubmitDailyReportSchema.js";
+export {
   opslogTakeBackHandoverErrorSchema,
   opslogTakeBackHandoverHeadersSchema,
   opslogTakeBackHandoverHeaderXBarrelsOrganisationSchema,
@@ -20984,6 +21367,22 @@ export {
   opslogTakeBackHandoverStatus409Schema,
   opslogTakeBackHandoverStatus422Schema,
 } from "./zod/opslogTakeBackHandoverSchema.js";
+export {
+  opslogUpdateActionBodySchema,
+  opslogUpdateActionErrorSchema,
+  opslogUpdateActionHeadersSchema,
+  opslogUpdateActionHeaderXBarrelsOrganisationSchema,
+  opslogUpdateActionPathEntryIdSchema,
+  opslogUpdateActionPathSchema,
+  opslogUpdateActionResponseSchema,
+  opslogUpdateActionStatus200Schema,
+  opslogUpdateActionStatus400Schema,
+  opslogUpdateActionStatus401Schema,
+  opslogUpdateActionStatus403Schema,
+  opslogUpdateActionStatus404Schema,
+  opslogUpdateActionStatus409Schema,
+  opslogUpdateActionStatus422Schema,
+} from "./zod/opslogUpdateActionSchema.js";
 export {
   opslogUpdateCategoryBodySchema,
   opslogUpdateCategoryErrorSchema,
@@ -21000,6 +21399,22 @@ export {
   opslogUpdateCategoryStatus409Schema,
   opslogUpdateCategoryStatus422Schema,
 } from "./zod/opslogUpdateCategorySchema.js";
+export {
+  opslogUpdateDailyReportBodySchema,
+  opslogUpdateDailyReportErrorSchema,
+  opslogUpdateDailyReportHeadersSchema,
+  opslogUpdateDailyReportHeaderXBarrelsOrganisationSchema,
+  opslogUpdateDailyReportPathReportIdSchema,
+  opslogUpdateDailyReportPathSchema,
+  opslogUpdateDailyReportResponseSchema,
+  opslogUpdateDailyReportStatus200Schema,
+  opslogUpdateDailyReportStatus400Schema,
+  opslogUpdateDailyReportStatus401Schema,
+  opslogUpdateDailyReportStatus403Schema,
+  opslogUpdateDailyReportStatus404Schema,
+  opslogUpdateDailyReportStatus409Schema,
+  opslogUpdateDailyReportStatus422Schema,
+} from "./zod/opslogUpdateDailyReportSchema.js";
 export {
   opslogUpdateEntryBodySchema,
   opslogUpdateEntryErrorSchema,
@@ -21032,6 +21447,22 @@ export {
   opslogUpdateLogStatus409Schema,
   opslogUpdateLogStatus422Schema,
 } from "./zod/opslogUpdateLogSchema.js";
+export {
+  opslogUpdateProjectBodySchema,
+  opslogUpdateProjectErrorSchema,
+  opslogUpdateProjectHeadersSchema,
+  opslogUpdateProjectHeaderXBarrelsOrganisationSchema,
+  opslogUpdateProjectPathProjectIdSchema,
+  opslogUpdateProjectPathSchema,
+  opslogUpdateProjectResponseSchema,
+  opslogUpdateProjectStatus200Schema,
+  opslogUpdateProjectStatus400Schema,
+  opslogUpdateProjectStatus401Schema,
+  opslogUpdateProjectStatus403Schema,
+  opslogUpdateProjectStatus404Schema,
+  opslogUpdateProjectStatus409Schema,
+  opslogUpdateProjectStatus422Schema,
+} from "./zod/opslogUpdateProjectSchema.js";
 export { opsPictureSchema } from "./zod/opsPictureSchema.js";
 export {
   opspictureGetPictureErrorSchema,
@@ -22207,6 +22638,7 @@ export { programKindSchema } from "./zod/programKindSchema.js";
 export { programPublicSchema } from "./zod/programPublicSchema.js";
 export { programStatusSchema } from "./zod/programStatusSchema.js";
 export { programUpdateSchema } from "./zod/programUpdateSchema.js";
+export { projectStateSchema } from "./zod/projectStateSchema.js";
 export { proofPhotoSchema } from "./zod/proofPhotoSchema.js";
 export { provenanceSchema } from "./zod/provenanceSchema.js";
 export { providerKeySchema } from "./zod/providerKeySchema.js";
@@ -22313,6 +22745,7 @@ export { registerObservationReadPropertiesStateEnumSchema } from "./zod/register
 export { registerObservationReadSchema } from "./zod/registerObservationReadSchema.js";
 export { reportCreatePropertiesSubjectTypeEnumSchema } from "./zod/reportCreatePropertiesSubjectTypeEnumSchema.js";
 export { reportCreateSchema } from "./zod/reportCreateSchema.js";
+export { reportPartStateSchema } from "./zod/reportPartStateSchema.js";
 export { reportPublicPropertiesStatusEnumSchema } from "./zod/reportPublicPropertiesStatusEnumSchema.js";
 export { reportPublicSchema } from "./zod/reportPublicSchema.js";
 export { reportUpdatePropertiesStatusEnumSchema } from "./zod/reportUpdatePropertiesStatusEnumSchema.js";

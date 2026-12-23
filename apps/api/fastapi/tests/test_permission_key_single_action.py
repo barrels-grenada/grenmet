@@ -133,6 +133,8 @@ POST_VERBS: dict[str, str] = {
     "payouts": "refund",
     "discard": "write",
     "acknowledge": "write",  # records receipt of a handover; approves nothing (#1875)
+    # A log action that will not be done: its own key, and opening it again undoes it.
+    "drop": "write",
     "take-back": "write",  # the maker's own unacknowledged handover (#1875)
     # Real verbs that used to fall through to ``write`` (reviewed, #4500):
     "complete": "close",  # finish a booking: a lifecycle step
@@ -1633,6 +1635,8 @@ UNCLASSIFIED: dict[Call, str] = {
         "take_back_handover",
         "opslog.entries.private",
     ): "the maker marks their own unacknowledged handover as withdrawn",
+    ("src/opslog/record_links.py", "_read_handovers", "opslog.entries.read"): READ_ONLY,
+    ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
     ("src/opslog/summary.py", "_readers", "opslog.entries.read"): GUARD,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,

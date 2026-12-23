@@ -2,6 +2,7 @@
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
+import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -51,6 +52,7 @@ const SUBJECT = {
   reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
+  ...REPORT_SUBJECT,
 };
 
 export type FormKind = keyof typeof SUBJECT;
@@ -76,6 +78,7 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "note",
   "reopen",
   "comment",
+  ...REPORT_TYPED,
 ]);
 const NOT_KEPT = " The text you typed was not kept.";
 

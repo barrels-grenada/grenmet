@@ -1,0 +1,280 @@
+"""Request and response bodies of actions, projects and the daily report (#1873)."""
+
+import uuid
+from datetime import date
+from enum import Enum
+from typing import Annotated
+
+from pydantic import Field, StringConstraints
+
+from src.models import BaseModel, UtcDateTime
+
+from .models import ProjectState
+from .schemas import OpsLogRecordRef
+
+Airport = Annotated[
+    str,
+    Field(pattern=r"^[A-Z]{4}$", description="ICAO location indicator, e.g. TGPY."),
+]
+
+
+def _words(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+
+
+# --- actions ------------------------------------------------------------------------
+
+
+class ActionState(str, Enum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+    DROPPED = "dropped"
+
+
+class ActionFilter(str, Enum):
+    #: Open and in progress: what still has to be done.
+    UNFINISHED = "unfinished"
+    #: Done and dropped, the latest first.
+    FINISHED = "finished"
+
+
+class OpsLogActionSource(BaseModel):
+    kind: str = Field(min_length=1, max_length=60, pattern=r"^[a-z_]+\.[a-z_]+$")
+    id: str = Field(min_length=1, max_length=100)
+
+
+class OpsLogActionCreate(BaseModel):
+    text: Annotated[str, _words(2000)]
+    #: An active member who may read the log (``GET /opslog/org/people``).
+    owner_id: uuid.UUID | None = None
+    #: A department or company that does it, never a person's name.
+    team: Annotated[str, _words(80)] | None = None
+    #: The last Grenada day to finish it.
+    due_on: date | None = None
+    #: The record it comes from: an incident, a handover or a daily report.
+    source: OpsLogActionSource | None = None
+
+
+class OpsLogActionUpdate(BaseModel):
+    """Only the fields sent change; ``null`` clears one."""
+
+    owner_id: uuid.UUID | None = None
+    team: Annotated[str, _words(80)] | None = None
+    due_on: date | None = None
+
+
+class OpsLogActionDrop(BaseModel):
+    reason: Annotated[str, _words(500)]
+
+
+class OpsLogActionPublic(BaseModel):
+    """An open item of the log with who does it and by when. ``id`` is the entry's."""
+
+    id: str
+    log_id: str
+    log_name: str
+    airport: str | None
+    text: str
+    location: str | None
+    private: bool
+    state: ActionState
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+    team: str | None
+    due_on: date | None
+    #: Unfinished and past its last day.
+    late: bool
+    #: The record it comes from; null when it comes from the log itself.
+    record: OpsLogRecordRef | None
+    opened_at: UtcDateTime
+    started_at: UtcDateTime | None
+    closed_at: UtcDateTime | None
+    closed_by_name: str | None
+    dropped_reason: str | None
+
+
+class OpsLogActionPage(BaseModel):
+    data: list[OpsLogActionPublic]
+    count: int
+    #: Unfinished and late actions of the same airport and person.
+    unfinished: int
+    late: int
+    skip: int
+    limit: int
+
+
+class OpsLogPerson(BaseModel):
+    id: uuid.UUID
+    #: Null when the account has no name to show.
+    name: str | None
+
+
+class OpsLogPeople(BaseModel):
+    data: list[OpsLogPerson]
+
+
+# --- projects -----------------------------------------------------------------------
+
+
+class OpsLogProjectCreate(BaseModel):
+    name: Annotated[str, _words(120)]
+    airport: Airport | None = None
+
+
+class OpsLogProjectUpdate(BaseModel):
+    """Only the fields sent change. An archived project leaves the report."""
+
+    name: Annotated[str, _words(120)] | None = None
+    archived: bool | None = None
+
+
+class OpsLogProjectNoteCreate(BaseModel):
+    """How the project stands in one week. A second note for a week replaces the
+    first in the report; both stay on record."""
+
+    #: Any day of the week; this week when left out.
+    week_of: date | None = None
+    state: ProjectState
+    percent: int = Field(ge=0, le=100)
+    next_step: Annotated[str, _words(500)]
+    risk: Annotated[str, _words(500)] | None = None
+
+
+class OpsLogProjectNotePublic(BaseModel):
+    #: The Monday of the week.
+    week_of: date
+    state: ProjectState
+    percent: int
+    next_step: str
+    risk: str | None
+    created_at: UtcDateTime
+
+
+class OpsLogProjectPublic(BaseModel):
+    id: str
+    name: str
+    airport: str | None
+    archived_at: UtcDateTime | None
+    latest: OpsLogProjectNotePublic | None
+
+
+class OpsLogProjectList(BaseModel):
+    data: list[OpsLogProjectPublic]
+
+
+# --- the daily report ---------------------------------------------------------------
+
+
+class ReportPartState(str, Enum):
+    REPORTED = "reported"
+    NOT_REPORTED = "not_reported"
+    #: It is in the report, but you may not read it.
+    HIDDEN = "hidden"
+
+
+class OpsLogReportLine(BaseModel):
+    at: UtcDateTime | None
+    text: str
+    details: list[str]
+    #: The heading the line stands under, for example a log category.
+    group: str | None
+    person_name: str | None
+    late: bool
+    #: The record behind the line, as ``(kind, id)``.
+    kind: str | None
+    id: str | None
+
+
+class OpsLogReportPart(BaseModel):
+    key: str
+    title: str
+    state: ReportPartState
+    #: Why it is not reported or not shown.
+    note: str | None
+    #: Everything there was; ``lines`` is capped.
+    total: int
+    lines: list[OpsLogReportLine]
+
+
+class OpsLogReportOwn(BaseModel):
+    """What the duty manager writes. An empty field reads "not reported"."""
+
+    staffing: str | None = Field(default=None, max_length=2000)
+    equipment: str | None = Field(default=None, max_length=2000)
+    works: str | None = Field(default=None, max_length=2000)
+    remark: str | None = Field(default=None, max_length=2000)
+
+
+class OpsLogReportUpdate(OpsLogReportOwn):
+    """Only the fields sent change. ``revision`` is the one you read; another
+    person's edit in between is refused with 409."""
+
+    revision: int = Field(ge=1, le=1_000_000)
+
+
+class OpsLogReportCreate(BaseModel):
+    #: The Grenada calendar day.
+    day: date
+    airport: Airport | None = None
+
+
+class OpsLogReportSubmit(BaseModel):
+    revision: int = Field(ge=1, le=1_000_000)
+    #: Required once the report was sent: why it changes.
+    reason: Annotated[str, _words(500)] | None = None
+
+
+class OpsLogReportVersionSummary(BaseModel):
+    number: int
+    submitted_at: UtcDateTime
+    submitted_by_name: str | None
+    reason: str | None
+
+
+class OpsLogReportSummary(BaseModel):
+    id: str
+    day: date
+    airport: str | None
+    #: The newest version; null while the report is not sent.
+    latest: OpsLogReportVersionSummary | None
+
+
+class OpsLogReportList(BaseModel):
+    """The latest day first."""
+
+    data: list[OpsLogReportSummary]
+    #: The airports named on logs and projects; null stands for "none named".
+    airports: list[str | None]
+    #: Today in Grenada.
+    today: date
+    skip: int
+    limit: int
+    has_more: bool
+
+
+class OpsLogReportContent(BaseModel):
+    parts: list[OpsLogReportPart]
+    own: OpsLogReportOwn
+    #: What was logged after this moment is not in it.
+    covers_until: UtcDateTime
+    #: False when it was gathered before the day was over.
+    whole_day: bool
+
+
+class OpsLogReportPublic(OpsLogReportSummary):
+    #: The version read, the newest by default; null while nothing was sent.
+    version: OpsLogReportVersionSummary | None
+    content: OpsLogReportContent | None
+    versions: list[OpsLogReportVersionSummary]
+    #: Entries of the day written or changed after this version was sent.
+    entries_since: int
+
+
+class OpsLogReportDraft(OpsLogReportSummary):
+    """The report as it would be sent now."""
+
+    revision: int
+    updated_at: UtcDateTime
+    updated_by_name: str | None
+    content: OpsLogReportContent

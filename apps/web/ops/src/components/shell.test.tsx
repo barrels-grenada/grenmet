@@ -52,8 +52,15 @@ describe("ops shell", () => {
     expect(ids()).toEqual(["organisations"]);
   });
 
-  it("offers the three views for an organisation, never the list", () => {
-    expect(ids("gaa")).toEqual(["now", "incidents", "log"]);
+  it("offers the views for an organisation, never the list", () => {
+    expect(ids("gaa")).toEqual([
+      "now",
+      "incidents",
+      "log",
+      "actions",
+      "daily",
+      "projects",
+    ]);
   });
 
   it("draws the admin shell with its main, user and sign-out", () => {

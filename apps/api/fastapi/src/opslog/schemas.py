@@ -1,6 +1,7 @@
 """Request and response bodies of the operations log (ADR-0025 schema names)."""
 
 import uuid
+from datetime import date
 
 from pydantic import Field
 
@@ -17,6 +18,11 @@ class OpsLogCreate(BaseModel):
         default=None, ge=1, le=MAX_EDIT_WINDOW_MINUTES
     )
     automatic_entries: bool = True
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport the log is about.",
+    )
 
 
 class OpsLogUpdate(BaseModel):
@@ -29,6 +35,11 @@ class OpsLogUpdate(BaseModel):
         default=None, ge=1, le=MAX_EDIT_WINDOW_MINUTES
     )
     automatic_entries: bool | None = None
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator; null clears it.",
+    )
     archived: bool | None = None
 
 
@@ -39,6 +50,7 @@ class OpsLogPublic(BaseModel):
     edit_rule: OpsLogEditRule
     edit_window_minutes: int | None
     automatic_entries: bool
+    airport: str | None = None
     archived_at: UtcDateTime | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
@@ -214,6 +226,16 @@ class OpsLogHandoverItem(BaseModel):
     updates_omitted: int
     #: The entry was corrected after the handover was made.
     edited_since: bool
+    #: Who does it and by which Grenada day, when the action list says so (#1873).
+    owner_name: str | None = None
+    #: A department or company that does it.
+    team: str | None = None
+    due_on: date | None = None
+    #: Still open and past its last day when the handover was made.
+    late: bool = False
+    started: bool = False
+    #: Set when it was dropped instead of done.
+    dropped_reason: str | None = None
 
 
 class OpsLogHandoverSummary(BaseModel):

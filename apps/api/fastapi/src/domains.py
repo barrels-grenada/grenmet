@@ -259,6 +259,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "ticketing.me",
     "monitoring.admin",
     "opslog.org",
+    "opslog.reports_org",
     "analytics.org",
     "incidents.org",
     "cases.org",

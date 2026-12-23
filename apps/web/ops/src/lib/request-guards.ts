@@ -2,6 +2,7 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { reportFormPage } from "@/lib/report-pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -43,7 +44,7 @@ function formPage(pathname: string): string {
   const handover = HANDOVER_POST.exec(route);
   if (handover) return `/${org}/log/handovers/${handover[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
-  return "/";
+  return reportFormPage(org, route) ?? "/";
 }
 
 export function signInAfterPost(request: Request) {

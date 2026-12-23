@@ -4548,6 +4548,11 @@ export {
   useOpslogAcknowledgeHandover,
 } from "./useOpslogAcknowledgeHandover.js";
 export {
+  opslogCreateActionMutationKey,
+  opslogCreateActionMutationOptions,
+  useOpslogCreateAction,
+} from "./useOpslogCreateAction.js";
+export {
   opslogCreateAttachmentMutationKey,
   opslogCreateAttachmentMutationOptions,
   useOpslogCreateAttachment,
@@ -4563,6 +4568,11 @@ export {
   useOpslogCreateComment,
 } from "./useOpslogCreateComment.js";
 export {
+  opslogCreateDailyReportMutationKey,
+  opslogCreateDailyReportMutationOptions,
+  useOpslogCreateDailyReport,
+} from "./useOpslogCreateDailyReport.js";
+export {
   opslogCreateEntryMutationKey,
   opslogCreateEntryMutationOptions,
   useOpslogCreateEntry,
@@ -4577,6 +4587,39 @@ export {
   opslogCreateLogMutationOptions,
   useOpslogCreateLog,
 } from "./useOpslogCreateLog.js";
+export {
+  opslogCreateProjectMutationKey,
+  opslogCreateProjectMutationOptions,
+  useOpslogCreateProject,
+} from "./useOpslogCreateProject.js";
+export {
+  opslogCreateProjectNoteMutationKey,
+  opslogCreateProjectNoteMutationOptions,
+  useOpslogCreateProjectNote,
+} from "./useOpslogCreateProjectNote.js";
+export {
+  opslogDropActionMutationKey,
+  opslogDropActionMutationOptions,
+  useOpslogDropAction,
+} from "./useOpslogDropAction.js";
+export type { OpslogGetDailyReportQueryKey } from "./useOpslogGetDailyReport.js";
+export {
+  opslogGetDailyReportQueryKey,
+  opslogGetDailyReportQueryOptions,
+  useOpslogGetDailyReport,
+} from "./useOpslogGetDailyReport.js";
+export type { OpslogGetDailyReportDraftQueryKey } from "./useOpslogGetDailyReportDraft.js";
+export {
+  opslogGetDailyReportDraftQueryKey,
+  opslogGetDailyReportDraftQueryOptions,
+  useOpslogGetDailyReportDraft,
+} from "./useOpslogGetDailyReportDraft.js";
+export type { OpslogGetDailyReportPdfQueryKey } from "./useOpslogGetDailyReportPdf.js";
+export {
+  opslogGetDailyReportPdfQueryKey,
+  opslogGetDailyReportPdfQueryOptions,
+  useOpslogGetDailyReportPdf,
+} from "./useOpslogGetDailyReportPdf.js";
 export type { OpslogGetEntryQueryKey } from "./useOpslogGetEntry.js";
 export {
   opslogGetEntryQueryKey,
@@ -4601,12 +4644,24 @@ export {
   opslogGetSummarySubscriptionQueryOptions,
   useOpslogGetSummarySubscription,
 } from "./useOpslogGetSummarySubscription.js";
+export type { OpslogListActionsQueryKey } from "./useOpslogListActions.js";
+export {
+  opslogListActionsQueryKey,
+  opslogListActionsQueryOptions,
+  useOpslogListActions,
+} from "./useOpslogListActions.js";
 export type { OpslogListCategoriesQueryKey } from "./useOpslogListCategories.js";
 export {
   opslogListCategoriesQueryKey,
   opslogListCategoriesQueryOptions,
   useOpslogListCategories,
 } from "./useOpslogListCategories.js";
+export type { OpslogListDailyReportsQueryKey } from "./useOpslogListDailyReports.js";
+export {
+  opslogListDailyReportsQueryKey,
+  opslogListDailyReportsQueryOptions,
+  useOpslogListDailyReports,
+} from "./useOpslogListDailyReports.js";
 export type { OpslogListEntriesQueryKey } from "./useOpslogListEntries.js";
 export {
   opslogListEntriesQueryKey,
@@ -4625,6 +4680,18 @@ export {
   opslogListLogsQueryOptions,
   useOpslogListLogs,
 } from "./useOpslogListLogs.js";
+export type { OpslogListPeopleQueryKey } from "./useOpslogListPeople.js";
+export {
+  opslogListPeopleQueryKey,
+  opslogListPeopleQueryOptions,
+  useOpslogListPeople,
+} from "./useOpslogListPeople.js";
+export type { OpslogListProjectsQueryKey } from "./useOpslogListProjects.js";
+export {
+  opslogListProjectsQueryKey,
+  opslogListProjectsQueryOptions,
+  useOpslogListProjects,
+} from "./useOpslogListProjects.js";
 export {
   opslogSetEntryFollowUpMutationKey,
   opslogSetEntryFollowUpMutationOptions,
@@ -4636,15 +4703,35 @@ export {
   useOpslogSetSummarySubscription,
 } from "./useOpslogSetSummarySubscription.js";
 export {
+  opslogStartActionMutationKey,
+  opslogStartActionMutationOptions,
+  useOpslogStartAction,
+} from "./useOpslogStartAction.js";
+export {
+  opslogSubmitDailyReportMutationKey,
+  opslogSubmitDailyReportMutationOptions,
+  useOpslogSubmitDailyReport,
+} from "./useOpslogSubmitDailyReport.js";
+export {
   opslogTakeBackHandoverMutationKey,
   opslogTakeBackHandoverMutationOptions,
   useOpslogTakeBackHandover,
 } from "./useOpslogTakeBackHandover.js";
 export {
+  opslogUpdateActionMutationKey,
+  opslogUpdateActionMutationOptions,
+  useOpslogUpdateAction,
+} from "./useOpslogUpdateAction.js";
+export {
   opslogUpdateCategoryMutationKey,
   opslogUpdateCategoryMutationOptions,
   useOpslogUpdateCategory,
 } from "./useOpslogUpdateCategory.js";
+export {
+  opslogUpdateDailyReportMutationKey,
+  opslogUpdateDailyReportMutationOptions,
+  useOpslogUpdateDailyReport,
+} from "./useOpslogUpdateDailyReport.js";
 export {
   opslogUpdateEntryMutationKey,
   opslogUpdateEntryMutationOptions,
@@ -4655,6 +4742,11 @@ export {
   opslogUpdateLogMutationOptions,
   useOpslogUpdateLog,
 } from "./useOpslogUpdateLog.js";
+export {
+  opslogUpdateProjectMutationKey,
+  opslogUpdateProjectMutationOptions,
+  useOpslogUpdateProject,
+} from "./useOpslogUpdateProject.js";
 export type { OpspictureGetPictureQueryKey } from "./useOpspictureGetPicture.js";
 export {
   opspictureGetPictureQueryKey,

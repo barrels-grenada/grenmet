@@ -1,0 +1,93 @@
+import { z } from "zod";
+
+/** The forms of the daily report, the actions and the projects (#1873). */
+
+// Browsers post a line break as two characters; the API counts one.
+const words = z.string().transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+const optionalWords = (max: number) =>
+  words
+    .pipe(z.string().max(max, `Keep it to ${max} characters`))
+    .optional()
+    .transform((v) => (v ? v : null));
+const requiredWords = (max: number, message: string) =>
+  words.pipe(
+    z.string().min(1, message).max(max, `Keep it to ${max} characters`)
+  );
+
+const day = z.iso.date("Give the day");
+const optionalDay = z
+  .union([z.literal(""), day])
+  .optional()
+  .transform((v) => (v ? v : null));
+const airport = z
+  .union([z.literal(""), z.string().regex(/^[A-Z]{4}$/u, "Choose an airport")])
+  .optional()
+  .transform((v) => (v ? v : null));
+const optionalPerson = z
+  .union([z.literal(""), z.uuid("Choose a person")])
+  .optional()
+  .transform((v) => (v ? v : null));
+const OWN_MAX = 2000;
+
+export const startReportSchema = z.object({ day, airport });
+
+/** One form with two buttons, so what was typed is never left behind on a send. */
+export const saveReportSchema = z.object({
+  intent: z.enum(["save", "send"]),
+  revision: z.coerce.number().int().min(1),
+  staffing: optionalWords(OWN_MAX),
+  equipment: optionalWords(OWN_MAX),
+  works: optionalWords(OWN_MAX),
+  remark: optionalWords(OWN_MAX),
+  reason: optionalWords(500),
+});
+export type SaveReport = z.output<typeof saveReportSchema>;
+
+export const newActionSchema = z.object({
+  log_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u, "Choose a log"),
+  text: requiredWords(2000, "Write what has to be done"),
+  owner_id: optionalPerson,
+  team: optionalWords(80),
+  due_on: optionalDay,
+  source_kind: z.string().max(60).optional(),
+  source_id: z.string().max(100).optional(),
+});
+export type NewAction = z.output<typeof newActionSchema>;
+
+export const changeActionSchema = z.discriminatedUnion("change", [
+  z.object({ change: z.literal("start") }),
+  z.object({ change: z.literal("done") }),
+  z.object({ change: z.literal("reopen") }),
+  z.object({
+    change: z.literal("drop"),
+    reason: requiredWords(500, "Say why it will not be done"),
+  }),
+  z.object({
+    change: z.literal("assign"),
+    owner_id: optionalPerson,
+    team: optionalWords(80),
+    due_on: optionalDay,
+  }),
+]);
+export type ChangeAction = z.output<typeof changeActionSchema>;
+
+export const newProjectSchema = z.object({
+  name: requiredWords(120, "Give the project a name"),
+  airport,
+});
+
+export const changeProjectSchema = z.discriminatedUnion("change", [
+  z.object({ change: z.literal("archive") }),
+  z.object({
+    change: z.literal("note"),
+    state: z.enum(["on_track", "at_risk", "delayed", "finished"]),
+    percent: z.coerce
+      .number("Give a number from 0 to 100")
+      .int("Give a whole number")
+      .min(0, "Give a number from 0 to 100")
+      .max(100, "Give a number from 0 to 100"),
+    next_step: requiredWords(500, "Write the next step"),
+    risk: optionalWords(500),
+  }),
+]);
+export type ChangeProject = z.output<typeof changeProjectSchema>;

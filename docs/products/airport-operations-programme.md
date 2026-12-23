@@ -58,6 +58,7 @@ airport authority is simply the first organisation switched on.
 | Capability | What exists | Module and phase | GAA plan |
 | --- | --- | --- | --- |
 | Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
+| Daily operations report, action list | `opslog` API and `apps/web/ops`: report of an airport and a day with versions and PDF, open items with an owner and a last day, weekly project notes (#1873) | `opslog`, phase 1 | |
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
 | Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
 | Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |

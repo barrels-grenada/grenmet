@@ -135,7 +135,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "ticketing-gate-lead": frozenset({"ticketing.gates.manage"}),
         # Operations log (ADR-0067). Writers keep the log; supervisors also see
-        # private entries and set up logs and categories.
+        # private entries, set up logs and categories, assign actions and send the
+        # daily report (#1873).
         "opslog-writer": frozenset(
             {"opslog.entries.read", "opslog.entries.write", "opslog.entries.edit"}
         ),
@@ -146,7 +147,19 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.entries.edit",
                 "opslog.entries.private",
                 "opslog.settings.manage",
+                "opslog.people.read",
+                "opslog.actions.assign",
+                "opslog.actions.drop",
+                "opslog.reports.read",
+                "opslog.reports.write",
+                "opslog.reports.submit",
+                "opslog.projects.manage",
+                "opslog.projects.write",
             }
+        ),
+        # Management reads the daily report and the actions behind it, no more.
+        "opslog-report-reader": frozenset(
+            {"opslog.entries.read", "opslog.reports.read"}
         ),
         # Incidents (ADR-0067). Responders report and work an incident; managers
         # also close, reopen, read private notes and set up categories.
@@ -485,7 +498,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "opslog-supervisor": (
             "Log supervisor",
-            "Keep the logs, see private entries and set up logs and categories.",
+            "Keep and set up the logs, see private entries, assign actions, send the daily report and keep its projects.",
+        ),
+        "opslog-report-reader": (
+            "Daily report reader",
+            "Read the sent daily reports, the projects, the actions and the logs (not private entries).",
         ),
         "incidents-responder": (
             "Responder",

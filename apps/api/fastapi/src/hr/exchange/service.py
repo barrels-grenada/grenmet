@@ -106,10 +106,16 @@ async def preview_shift_swap_pdf(
 async def list_my_shift_swap_requests(
     *, session: AsyncSession, current_user: User, skip: int = 0, limit: int = 100
 ) -> tuple[list[ShiftSwapRequest], int]:
-    """Shift swaps the current user filed or is the counterpart of."""
+    """Shift swaps the current user filed, and those sent to them as the colleague.
+
+    A form its author is still writing (a draft, or returned for changes) is not
+    shown to the colleague it names: it may never be sent, or not to them."""
     base = select(ShiftSwapRequest).where(
         (ShiftSwapRequest.requesting_user_id == current_user.id)
-        | (ShiftSwapRequest.counterpart_user_id == current_user.id)
+        | (
+            (ShiftSwapRequest.counterpart_user_id == current_user.id)
+            & ShiftSwapRequest.status.not_in(EDITABLE_STATUSES)
+        )
     )
     total = await session.scalar(select(func.count()).select_from(base.subquery()))
     result = await session.execute(

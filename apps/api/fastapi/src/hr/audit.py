@@ -32,6 +32,7 @@ from .documents.models import EmployeeDocument
 from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
 from .models import (
+    EDITABLE_STATUSES,
     Department,
     EmploymentRecord,
     Grade,
@@ -87,12 +88,20 @@ async def _scoped_to_any(
 
 
 async def _on_approval_chain(
-    session: AsyncSession, actor: User, entity_id: uuid.UUID
+    session: AsyncSession,
+    actor: User,
+    entity_id: uuid.UUID,
+    *,
+    instance_id: uuid.UUID | None = None,
 ) -> bool:
-    step = await session.scalar(
-        select(WorkflowStepInstance.id)
+    """On the record's approval chain (or only that of ``instance_id``) and still able
+    to open that approval: a name on it is not a grant (``workflow/service.py``)."""
+    from .workflow.service import read_workflow_instance_details
+
+    named = (
+        select(WorkflowInstance.id)
         .join(
-            WorkflowInstance,
+            WorkflowStepInstance,
             WorkflowInstance.id == WorkflowStepInstance.workflow_instance_id,
         )
         .where(
@@ -102,9 +111,21 @@ async def _on_approval_chain(
                 WorkflowStepInstance.required_user_id == actor.id,
             ),
         )
-        .limit(1)
+        .distinct()
     )
-    return step is not None
+    if instance_id is not None:
+        named = named.where(WorkflowInstance.id == instance_id)
+    for workflow_instance_id in (await session.scalars(named)).all():
+        try:
+            await read_workflow_instance_details(
+                session=session,
+                workflow_instance_id=workflow_instance_id,
+                current_user=actor,
+            )
+        except AppException:
+            continue
+        return True
+    return False
 
 
 def _owned(
@@ -238,6 +259,65 @@ _OTHER_USER_COLUMNS = tuple(
 )
 
 
+def _filed(
+    model: type[AttendanceRecord | StatusReport | Timesheet],
+    owner_attr: str,
+    keys: tuple[str, ...],
+) -> registry.ReadCheck:
+    """A form read by its owner, by those who hold a key over the department it was
+    filed in (not the one its owner works in now), and by its approval chain."""
+
+    async def check(session: AsyncSession, actor: User, entity_id: str) -> bool:
+        record_id = parse_uuid(entity_id)
+        if record_id is None:
+            return False
+        record: AttendanceRecord | StatusReport | Timesheet | None = await session.get(
+            model, record_id
+        )
+        if record is None:
+            return False
+        if getattr(record, owner_attr) == actor.id:
+            return True
+        department = await session.get(Department, record.department_id)
+        if department is not None:
+            for key in keys:
+                if department.id in await permitted_departments(
+                    session, actor, department.organisation_id, key
+                ):
+                    return True
+        return await _on_approval_chain(session, actor, record_id)
+
+    return check
+
+
+async def _may_read_exchange(
+    session: AsyncSession, actor: User, entity_id: str
+) -> bool:
+    """As the exchange itself is read: its author, those who decide exchanges, the
+    colleague it names, and the approval chain of the version in progress. While it
+    is being written (a draft, or returned for changes) only the first two."""
+    record_id = parse_uuid(entity_id)
+    exchange = await session.get(ShiftSwapRequest, record_id) if record_id else None
+    if exchange is None:
+        return False
+    if await _scoped_to_any(
+        session,
+        actor,
+        [exchange.requesting_user_id],
+        ("shift_swap.request.action",),
+    ):
+        return True
+    if exchange.status in EDITABLE_STATUSES:
+        return False
+    if exchange.counterpart_user_id == actor.id:
+        return True
+    if exchange.workflow_instance_id is None:
+        return False
+    return await _on_approval_chain(
+        session, actor, exchange.id, instance_id=exchange.workflow_instance_id
+    )
+
+
 def register() -> None:
     # Employee record: profile, address and employment all
     # read as one history under the person's user id.
@@ -281,7 +361,9 @@ def register() -> None:
         entity_type="employee",
         entity_id_attr="user_id",
         label="Employment",
-        sensitive=("service_details_source",),
+        # Union coverage is read with ``roster.rules.manage``, not with the right to
+        # manage employment.
+        sensitive=("service_details_source", "union_covered", "rule_worker_type"),
     )
 
     registry.register_entity(
@@ -306,19 +388,17 @@ def register() -> None:
         sensitive=("reason", "notes"),
     )
 
-    registry.register_entity(
-        "shift_swap",
-        _owned(
-            ShiftSwapRequest,
-            ("requesting_user_id", "counterpart_user_id"),
-            ("shift_swap.request.action",),
-        ),
+    registry.register_entity("shift_swap", _may_read_exchange)
+    registry.track(
+        ShiftSwapRequest,
+        record_type="shift_swap",
+        label="Shift exchange",
+        sensitive=("reason",),
     )
-    registry.track(ShiftSwapRequest, record_type="shift_swap", label="Shift exchange")
 
     registry.register_entity(
         "status_report",
-        _owned(StatusReport, ("submitted_by_user_id",), ("status.report.read",)),
+        _filed(StatusReport, "submitted_by_user_id", ("status.report.read",)),
     )
     registry.track(
         StatusReport, record_type="status_report", label="Daily status report"
@@ -334,12 +414,12 @@ def register() -> None:
 
     registry.register_entity(
         "timesheet",
-        _owned(Timesheet, ("user_id",), ("timesheet.read.department",)),
+        _filed(Timesheet, "user_id", ("timesheet.read.department",)),
     )
     registry.track(Timesheet, record_type="timesheet", label="Timesheet")
-    attendance_check = _owned(
+    attendance_check = _filed(
         AttendanceRecord,
-        ("user_id",),
+        "user_id",
         ("timesheet.read.department", "timesheet.approve"),
     )
     registry.register_entity("attendance", attendance_check)

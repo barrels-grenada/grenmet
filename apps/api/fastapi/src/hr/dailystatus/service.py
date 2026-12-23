@@ -491,6 +491,12 @@ async def staffing_for_shift(
     availability = await roster_service.assignment_availability(
         session, [assignment.id for assignment, _, _ in rows]
     )
+    # Recorded times follow the attendance rule, not the report's: the department's
+    # attendance readers see them, anyone else only their own.
+    department = await department_for(session, department_id)
+    reads_attendance = department_id in await permitted_departments(
+        session, actor, department.organisation_id, "timesheet.read.department"
+    )
     actual_rows = (
         await session.execute(
             select(AttendanceRecord, WorkflowInstance.status)
@@ -500,7 +506,11 @@ async def staffing_for_shift(
             )
             .where(
                 AttendanceRecord.roster_assignment_id.in_(
-                    [assignment.id for assignment, _, _ in rows]
+                    [
+                        assignment.id
+                        for assignment, _, _ in rows
+                        if reads_attendance or assignment.user_id == actor.id
+                    ]
                 )
             )
         )

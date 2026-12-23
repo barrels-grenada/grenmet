@@ -1,4 +1,3 @@
-import type { TrainingMatrixPerson } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -42,6 +41,15 @@ export default async function MyTrainingPage({
   });
   const me = load.ok ? load.value.data[0] : undefined;
 
+  const records = me
+    ? await loadTrainingRecords(
+        accessToken,
+        organisation.id,
+        me.user_id,
+        false,
+        { page, size: TRAINING_PAGE_SIZE }
+      )
+    : null;
   return (
     <OrganisationPage>
       <MyScreenHeader
@@ -66,7 +74,7 @@ export default async function MyTrainingPage({
           You have no current employment record in this organisation.
         </p>
       ) : null}
-      {load.ok && me ? (
+      {load.ok && me && records ? (
         <>
           <section aria-labelledby="needed-heading" className="space-y-3">
             <h2 className="text-lg font-semibold" id="needed-heading">
@@ -75,11 +83,9 @@ export default async function MyTrainingPage({
             <PersonTraining cells={me.cells} courses={load.value.courses} />
           </section>
           <History
-            accessToken={accessToken}
-            organisationId={organisation.id}
             page={page}
             path={`/${organisation.slug}/me/training`}
-            person={me}
+            records={records}
           />
         </>
       ) : null}
@@ -87,26 +93,15 @@ export default async function MyTrainingPage({
   );
 }
 
-async function History({
-  accessToken,
-  organisationId,
+function History({
   page,
   path,
-  person,
+  records,
 }: {
-  accessToken: string;
-  organisationId: string;
   page: number;
   path: string;
-  person: TrainingMatrixPerson;
+  records: Awaited<ReturnType<typeof loadTrainingRecords>>;
 }) {
-  const records = await loadTrainingRecords(
-    accessToken,
-    organisationId,
-    person.user_id,
-    false,
-    { page, size: TRAINING_PAGE_SIZE }
-  );
   return (
     <section aria-labelledby="history-heading" className="space-y-3">
       <h2 className="text-lg font-semibold" id="history-heading">

@@ -27,7 +27,7 @@ type AviationmetListTafsResponses = {
 
 /**
  * `GET /api/v1/aviationmet/org/tafs`
- * @description Newest first, every message (TAF, AMD, CNL) of the archive.
+ * @description Newest first, every message (TAF, AMD, CNL) of the archive, each with its `place` among the TAFs of its aerodrome.
  * @summary List TAFs
  */
 export function aviationmetListTafs<ThrowOnError extends boolean = true>(
@@ -39,6 +39,7 @@ export function aviationmetListTafs<ThrowOnError extends boolean = true>(
         status?: TafStatus | null;
         message_type?: TafMessageType | null;
         aerodrome?: string | null;
+        current?: boolean;
         page?: number;
         size?: number;
       };

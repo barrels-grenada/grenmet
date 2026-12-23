@@ -10,7 +10,15 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { WarningsDesk } from "./warnings-desk";
 
 const RE_1 = /access needed/u;
@@ -288,6 +296,52 @@ describe("WarningsDesk states", () => {
     expect((await screen.findAllByText(RE_TGZZ)).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(RE_4)).toHaveLength(0);
     expect(orgs).toContain("org2");
+  });
+
+  it("opens in the GAA for a person who belongs to several", async () => {
+    const club = { ...ORG.organisation, id: "club", name: "A", slug: "a" };
+    const gaa = { ...ORG.organisation, id: "gaa", name: "GAA", slug: "gaa" };
+    const asked = new Set<string | null>();
+    server.use(
+      http.get("http://localhost/api/v1/organisations/mine", () =>
+        HttpResponse.json([
+          { ...ORG, organisation: club },
+          { ...ORG, organisation: gaa },
+        ])
+      ),
+      serve([], (org) => asked.add(org))
+    );
+    renderDesk();
+    expect(await screen.findByLabelText("Organisation")).toHaveValue("gaa");
+    expect(await screen.findByText("No warnings in force")).toBeInTheDocument();
+    expect(asked).toEqual(new Set(["gaa"]));
+  });
+
+  it("brings an opened warning into view when it stands below the screen", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    server.use(
+      serve([warning()]),
+      http.get(`${LIST}/w1`, () => HttpResponse.json(warning()))
+    );
+    try {
+      for (const [top, times] of [
+        [1256, 1],
+        [181, 0],
+      ] as const) {
+        scroll.mockClear();
+        place.mockReturnValue({ top } as DOMRect);
+        renderDesk();
+        fireEvent.click(await screen.findByRole("button", { name: RE_4 }));
+        await screen.findByRole("region", { name: "Warning detail" });
+        expect(scroll).toHaveBeenCalledTimes(times);
+        cleanup();
+      }
+    } finally {
+      place.mockRestore();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("lets a user whose first organisation refuses them switch to one that allows them", async () => {

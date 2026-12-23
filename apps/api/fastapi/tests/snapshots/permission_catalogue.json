@@ -3512,8 +3512,6 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
-        "hr.training_requirements.remove",
-        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -3567,8 +3565,6 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
-        "hr.training_requirements.remove",
-        "hr.training_requirements.set",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -4158,8 +4154,6 @@
     "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage",
-    "hr.training_requirements.set",
-    "hr.training_requirements.remove",
     "hr.read_sign.remind"
   ]
 }

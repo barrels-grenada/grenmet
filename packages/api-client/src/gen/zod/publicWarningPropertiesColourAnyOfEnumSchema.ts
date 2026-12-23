@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 
-export const publicLaterWarningPropertiesColourAnyOfEnumSchema = z.enum([
+export const publicWarningPropertiesColourAnyOfEnumSchema = z.enum([
   "green",
   "yellow",
   "orange",

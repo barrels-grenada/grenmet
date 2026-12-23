@@ -6,9 +6,9 @@
 import type { CapProfileDraftRequestPropertiesLevelEnum } from "./CapProfileDraftRequestPropertiesLevelEnum.js";
 import type { CapSeverity } from "./CapSeverity.js";
 import type { CapStatus } from "./CapStatus.js";
-import type { PublicLaterWarningPropertiesColourAnyOfEnum } from "./PublicLaterWarningPropertiesColourAnyOfEnum.js";
+import type { PublicWarningPropertiesColourAnyOfEnum } from "./PublicWarningPropertiesColourAnyOfEnum.js";
 
-export type PublicLaterWarning = {
+export type PublicWarningLater = {
   identifier: string;
   event: string;
   headline: string;
@@ -17,7 +17,7 @@ export type PublicLaterWarning = {
   severity: CapSeverity;
   status: CapStatus;
   product?: CapProfileDraftRequestPropertiesLevelEnum | null;
-  colour?: PublicLaterWarningPropertiesColourAnyOfEnum | null;
+  colour?: PublicWarningPropertiesColourAnyOfEnum | null;
   /**
    * @description Name of its hazard group
    */

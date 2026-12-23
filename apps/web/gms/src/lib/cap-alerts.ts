@@ -1,9 +1,9 @@
 import type {
   CapSeverity,
   CapStatus,
-  PublicLaterWarning,
   PublicWarning,
   PublicWarningGroup,
+  PublicWarningLater,
 } from "@barrelsgd/api-client";
 import {
   severityLevel as issuedLevel,
@@ -21,7 +21,7 @@ export function severityLevel(severity: CapSeverity): WarningLevel {
 }
 export type PublicAlert = PublicWarning;
 export type HazardGroup = PublicWarningGroup;
-export type LaterWarning = PublicLaterWarning;
+export type LaterWarning = PublicWarningLater;
 
 /**
  * What the GMS outlook says is in effect beyond the CAP warnings, as the

@@ -4,8 +4,8 @@
  */
 
 import * as z from "zod";
-import { publicLaterWarningSchema } from "./publicLaterWarningSchema.js";
 import { publicWarningGroupSchema } from "./publicWarningGroupSchema.js";
+import { publicWarningLaterSchema } from "./publicWarningLaterSchema.js";
 
 /**
  * PublicWarnings
@@ -27,5 +27,5 @@ export const publicWarningsSchema = z.object({
    * Later
    * Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.
    */
-  later: z.array(publicLaterWarningSchema).optional().default([]),
+  later: z.array(publicWarningLaterSchema).optional().default([]),
 });

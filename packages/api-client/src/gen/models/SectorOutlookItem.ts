@@ -3,7 +3,7 @@
  * Do not edit manually.
  */
 
-import type { PublicLaterWarningPropertiesColourAnyOfEnum } from "./PublicLaterWarningPropertiesColourAnyOfEnum.js";
+import type { PublicWarningPropertiesColourAnyOfEnum } from "./PublicWarningPropertiesColourAnyOfEnum.js";
 import type { SectorOutlookItemPropertiesNoticeTypeAnyOfEnum } from "./SectorOutlookItemPropertiesNoticeTypeAnyOfEnum.js";
 import type { SectorOutlookItemPropertiesSourceEnum } from "./SectorOutlookItemPropertiesSourceEnum.js";
 
@@ -14,7 +14,7 @@ export type SectorOutlookItem = {
   source: SectorOutlookItemPropertiesSourceEnum;
   title: string;
   product: string;
-  colour?: PublicLaterWarningPropertiesColourAnyOfEnum | null;
+  colour?: PublicWarningPropertiesColourAnyOfEnum | null;
   likelihood?: string | null;
   impact?: string | null;
   impacts: string;

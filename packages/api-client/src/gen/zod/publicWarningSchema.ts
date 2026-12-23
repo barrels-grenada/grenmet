@@ -7,7 +7,7 @@ import * as z from "zod";
 import { capProfileDraftRequestPropertiesLevelEnumSchema } from "./capProfileDraftRequestPropertiesLevelEnumSchema.js";
 import { capSeveritySchema } from "./capSeveritySchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
-import { publicLaterWarningPropertiesColourAnyOfEnumSchema } from "./publicLaterWarningPropertiesColourAnyOfEnumSchema.js";
+import { publicWarningPropertiesColourAnyOfEnumSchema } from "./publicWarningPropertiesColourAnyOfEnumSchema.js";
 
 /**
  * PublicWarning
@@ -54,9 +54,6 @@ export const publicWarningSchema = z.object({
    * Colour
    */
   colour: z
-    .union([
-      publicLaterWarningPropertiesColourAnyOfEnumSchema,
-      z.null().nullable(),
-    ])
+    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null().nullable()])
     .optional(),
 });

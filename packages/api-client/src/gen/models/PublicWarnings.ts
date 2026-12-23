@@ -3,8 +3,8 @@
  * Do not edit manually.
  */
 
-import type { PublicLaterWarning } from "./PublicLaterWarning.js";
 import type { PublicWarningGroup } from "./PublicWarningGroup.js";
+import type { PublicWarningLater } from "./PublicWarningLater.js";
 
 export type PublicWarnings = {
   /**
@@ -20,5 +20,5 @@ export type PublicWarnings = {
    * @description Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.
    * @default []
    */
-  later?: PublicLaterWarning[];
+  later?: PublicWarningLater[];
 };

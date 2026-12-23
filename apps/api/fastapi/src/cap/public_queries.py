@@ -40,9 +40,9 @@ from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
     CapInfoPublic,
-    PublicLaterWarning,
     PublicWarning,
     PublicWarningGroup,
+    PublicWarningLater,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -323,7 +323,7 @@ def select_public_warnings(
         name: PublicWarningGroup(name=name, alerts=[])
         for name in (*(name for name, _ in PUBLIC_HAZARD_GROUPS), OTHER_GROUP)
     }
-    later: list[PublicLaterWarning] = []
+    later: list[PublicWarningLater] = []
     for alert in alerts:
         if (
             alert.scope != CapScope.PUBLIC
@@ -347,7 +347,7 @@ def select_public_warnings(
         if coming and coming.effective and not is_all_clear(coming):
             name, warning = _display(alert, coming)
             later.append(
-                PublicLaterWarning(
+                PublicWarningLater(
                     **warning.model_dump(), group=name, starts=coming.effective
                 )
             )

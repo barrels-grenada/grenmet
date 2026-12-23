@@ -858,7 +858,7 @@ class PublicWarningGroup(BaseModel):
     alerts: list[PublicWarning]
 
 
-class PublicLaterWarning(PublicWarning):
+class PublicWarningLater(PublicWarning):
     group: str = Field(description="Name of its hazard group")
     starts: UtcDateTime
 
@@ -867,7 +867,7 @@ class PublicWarnings(BaseModel):
     as_of: UtcDateTime
     groups: list[PublicWarningGroup]
     activeCount: int = Field(ge=0)
-    later: list[PublicLaterWarning] = Field(
+    later: list[PublicWarningLater] = Field(
         default=[],
         description=(
             "Warnings with a part that starts later, the next one to start first; that "

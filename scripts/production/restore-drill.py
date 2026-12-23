@@ -111,6 +111,9 @@ ENCRYPTED_SINCE = datetime.datetime(2026, 12, 14, tzinfo=datetime.UTC)
 PICKS = ("newest", "oldest")
 # Optional API check (--api-check, ADR-0021 step 4).
 DEFAULT_API_TIMEOUT = 300
+DEFAULT_MAX_REVISION_SECONDS = 30
+REHEARSAL_IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+REHEARSAL_MEMORY = "768m"
 API_PORT = 8000
 API_PYTHON = "/app/.venv/bin/python"
 DEFAULT_MAIN_DATABASE = "app_prod"
@@ -145,6 +148,78 @@ API_DATABASE_VARIABLES = {
     "JANITORIAL_DATABASE_URL": "janitorial",
     "TRANSPORT_DATABASE_URL": "transport",
 }
+# In prestart.sh order. The main database takes its name from --main-database.
+HISTORIES = {
+    "main": (None, "alembic.ini", "alembic_version"),
+    **{
+        name: (name, f"src/{name}/alembic.ini", f"{name}_alembic_version")
+        for name in API_DATABASE_VARIABLES.values()
+    },
+}
+
+REHEARSAL_PLAN_SCRIPT = """
+import json, os
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from alembic.util import CommandError
+
+plan = {}
+for name, (ini, start) in json.loads(os.environ["DRILL_HISTORIES"]).items():
+    scripts = ScriptDirectory.from_config(Config(ini))
+    heads = scripts.get_heads()
+    try:
+        revision = scripts.get_revision(start)
+        known = revision is not None and revision.revision == start
+    except CommandError:
+        known = False
+    pending = []
+    if known and len(heads) == 1:
+        # Like Alembic upgrade, include branches that meet above the start.
+        steps = scripts.iterate_revisions(heads[0], start, implicit_base=True)
+        pending = [step.revision for step in steps]
+        pending.reverse()
+    plan[name] = dict(heads=heads, known=known, pending=pending)
+print(json.dumps(plan))
+"""
+
+REHEARSAL_RUN_SCRIPT = """
+import json, sys, time
+from alembic import command
+from alembic.config import Config
+from alembic.runtime.environment import EnvironmentContext
+from sqlalchemy.exc import DBAPIError
+
+applied = []
+configure = EnvironmentContext.configure
+
+def timed_configure(self, *args, **kwargs):
+    global last
+    last = time.monotonic()
+
+    def record(*, step, **kw):
+        global last
+        now = time.monotonic()
+        applied.append([step.up_revision_id, now - last])
+        last = now
+
+    callbacks = kwargs.get("on_version_apply") or ()
+    if callable(callbacks):
+        callbacks = (callbacks,)
+    kwargs["on_version_apply"] = (*callbacks, record)
+    return configure(self, *args, **kwargs)
+
+EnvironmentContext.configure = timed_configure
+error = None
+try:
+    command.upgrade(Config(sys.argv[1]), "head")
+    if applied:
+        applied[-1][1] += time.monotonic() - last
+except Exception as exc:
+    cause = exc.orig if isinstance(exc, DBAPIError) else exc
+    error = dict(kind=type(cause).__name__, sqlstate=getattr(cause, "sqlstate", None))
+print(json.dumps(dict(applied=applied, error=error)))
+"""
+
 # Read-only GET endpoints from apps/api/fastapi/openapi.json: the current user (main
 # database) and one list from each of the events, eregister and wxwatch databases.
 # Each asks for one row. Events staff routes need an Events role that a superuser
@@ -710,6 +785,7 @@ def render_summary(
     problems,
     api_checks=None,
     backup=None,
+    rehearsal=None,
 ):
     """``api_checks`` is None when --api-check was off, else a list of
     ``{"name", "status": "pass"|"fail"|"skipped", "detail"}`` (paths and codes only).
@@ -757,6 +833,8 @@ def render_summary(
         lines.append(
             f"| {name} | {info['tables']} | {info['rows']} | {info['revision'] or 'none'} |"
         )
+    if rehearsal is not None:
+        lines += rehearsal_lines(rehearsal)
     if total > max_seconds:
         problems = [*problems, f"total time {total:.0f}s exceeded {max_seconds}s"]
     if problems:
@@ -1177,7 +1255,7 @@ class ThrowawayPostgres:
                 + (": the data is over --tmpfs-size" if full else "")
             )
 
-    def inspect(self, database):
+    def inspect(self, database, *, single=False):
         self.psql(database, "ANALYZE")
         version_tables = self.psql(
             database,
@@ -1200,10 +1278,11 @@ class ThrowawayPostgres:
         version_table = version_table_of(version_tables)
         revision = None
         if version_table:
-            revision = (
-                self.psql(database, f"SELECT version_num FROM public.{version_table}")
-                or [None]
-            )[0]
+            sql = f"SELECT version_num FROM public.{version_table}"
+            revisions = self.psql(database, sql)
+            if single and len(revisions) != 1:
+                raise ValueError(f"{database}: expected one migration revision")
+            revision = (revisions or [None])[0]
         if revision and not REVISION.fullmatch(revision):
             raise ValueError(
                 f"{database} has a migration revision that is not a plain name"
@@ -1221,9 +1300,13 @@ class ApiUnderTest:
     uses in-memory rate limiting and no lockout store. Every secret is random and
     exists only for this run."""
 
+    prefix = "restore-drill-api-"
+    memory = API_MEMORY
+    cpus = API_CPUS
+
     def __init__(self, image, postgres, databases, main_database):
         suffix = secrets.token_hex(4)
-        self.name = f"restore-drill-api-{suffix}"
+        self.name = f"{self.prefix}{suffix}"
         self.network = f"restore-drill-net-{suffix}"
         self.image = image
         self.postgres = postgres
@@ -1336,11 +1419,11 @@ class ApiUnderTest:
             "--network",
             self.network,
             "--memory",
-            API_MEMORY,
+            self.memory,
             "--memory-swap",  # the same value: no swap on top
-            API_MEMORY,
+            self.memory,
             "--cpus",
-            API_CPUS,
+            self.cpus,
             "--pids-limit",
             API_PIDS,
             "--cap-drop",
@@ -1404,22 +1487,13 @@ class ApiUnderTest:
         why = [f"exit {code}" if code.isdigit() else "exit code unknown"]
         # 137: killed. Docker does not always say that it was for the memory.
         if out_of_memory == "true" or code == "137":
-            why.append(f"probably over its {API_MEMORY} memory limit")
+            why.append(f"probably over its {self.memory} memory limit")
         logs = run(
             ["docker", "logs", "--tail", "200", self.name],
             capture_output=True,
             check=False,
         )
-        text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
-        public = set(SETTING.findall(DEPLOY_FILE.read_text()))
-        # The log is JSON, so a line break inside a message is written as "\\n".
-        words = dict.fromkeys(re.findall(r"\w+", text.replace("\\n", " ")))
-        kinds = [word for word in words if word in ERROR_KINDS]
-        settings = [word for word in words if word in public]
-        for label, found in (("errors", kinds), ("settings named", settings)):
-            if found:
-                why.append(f"{label}: {', '.join(found[-10:])}")
-        return "; ".join(why)
+        return log_details(why, logs)
 
     def explain(self, error):
         """``describe``, and why the container stopped or its command was killed."""
@@ -1433,7 +1507,7 @@ class ApiUnderTest:
             return said
         # The database has a limit of its own, so only for a command in this container.
         if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
-            return f"{said} (probably over its {API_MEMORY} memory limit)"
+            return f"{said} (probably over its {self.memory} memory limit)"
         return said
 
     def wait_healthy(self, timeout):
@@ -1532,6 +1606,272 @@ class ApiUnderTest:
         return remove(["network", "rm"], ["network", "ls"], self.network)
 
 
+def log_details(why, logs):
+    """``why``, and what the output says that cannot be restored data."""
+    text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
+    public = set(SETTING.findall(DEPLOY_FILE.read_text()))
+    # The log is JSON, so a line break inside a message is written as "\\n".
+    words = dict.fromkeys(re.findall(r"\w+", text.replace("\\n", " ")))
+    kinds = [word for word in words if word in ERROR_KINDS]
+    settings = [word for word in words if word in public]
+    for label, found in (("errors", kinds), ("settings named", settings)):
+        if found:
+            why.append(f"{label}: {', '.join(found[-10:])}")
+    return "; ".join(why)
+
+
+class Rehearsal(ApiUnderTest):
+    """The next release's image beside the restored copy. It only waits; every step is a
+    command in it, so each has its own exit code and its own output."""
+
+    prefix = "restore-drill-rehearsal-"
+    memory = REHEARSAL_MEMORY
+    cpus = "1"
+
+    def image_command(self):
+        return ["sleep", "infinity"]
+
+    def script(self, step, script, *args, **settings):
+        """The JSON object on the script's last line; ``step`` names it in an error."""
+        command = ["docker", "exec"]
+        for key in settings:
+            command += ["-e", key]
+        try:
+            result = run(
+                [*command, self.name, API_PYTHON, "-c", script, *args],
+                capture_output=True,
+                env={**os.environ, **settings},
+            )
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f"{step}: {self.explain(error)}") from None
+        # Earlier lines and even decoding errors can quote data.
+        try:
+            return json.loads(result.stdout.rstrip().rpartition(b"\n")[2])
+        except (ValueError, RecursionError):
+            raise ValueError(f"{step}: no readable result") from None
+
+    def prestart(self):
+        result = run(
+            ["docker", "exec", self.name, "bash", "scripts/prestart.sh"],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode:
+            why = log_details([f"exit {result.returncode}"], result)
+            return [f"prestart failed ({why})"]
+        return []
+
+
+def revision_list(items):
+    return (
+        isinstance(items, list)
+        and all(isinstance(item, str) and REVISION.fullmatch(item) for item in items)
+        and len(set(items)) == len(items)
+    )
+
+
+def check_plan(plan, histories):
+    """Check every history before changing the first one."""
+    if not isinstance(plan, dict) or plan.keys() != HISTORIES.keys():
+        raise ValueError("Invalid rehearsal plan")
+    problems = []
+    for name, history in histories.items():
+        item = plan[name]
+        start = history["start"]
+        if not (
+            isinstance(item, dict)
+            and item.keys() == {"heads", "known", "pending"}
+            and isinstance(item["known"], bool)
+            and revision_list(item["heads"])
+            and revision_list(item["pending"])
+        ):
+            raise ValueError(f"{name}: invalid rehearsal plan")
+        heads, pending = item["heads"], item["pending"]
+        if len(heads) != 1:
+            problems.append(
+                f"{name}: expected one image head, found {', '.join(heads) or 'none'}"
+            )
+        else:
+            history["head"] = heads[0]
+        if not item["known"]:
+            problems.append(f"{name}: image does not know {start}")
+        elif len(heads) == 1:
+            if start in pending or (pending or [start])[-1] != heads[0]:
+                raise ValueError(f"{name}: invalid pending revisions")
+            history["pending"] = pending
+    return problems
+
+
+def check_run(result, pending):
+    """Only a prefix of the plan can have run, even on a failed upgrade."""
+    invalid = ValueError("Invalid migration result")
+    if not isinstance(result, dict) or result.keys() != {"applied", "error"}:
+        raise invalid
+    applied, error = result["applied"], result["error"]
+    if not isinstance(applied, list) or len(applied) > len(pending):
+        raise invalid
+    for index, pair in enumerate(applied):
+        if not (
+            isinstance(pair, list)
+            and len(pair) == 2
+            and pair[0] == pending[index]
+            and type(pair[1]) in (int, float)
+            and 0 <= pair[1] <= CONTAINER_SECONDS
+        ):
+            raise invalid
+    if error is None:
+        if len(applied) != len(pending):
+            raise invalid
+        return applied, None
+    if not isinstance(error, dict) or error.keys() != {"kind", "sqlstate"}:
+        raise invalid
+    kind, state = error["kind"], error["sqlstate"]
+    if not isinstance(kind, str) or not re.fullmatch(
+        r"[A-Za-z_][A-Za-z0-9_]{0,127}", kind
+    ):
+        raise invalid
+    if state is not None:
+        if not isinstance(state, str) or not re.fullmatch(r"[0-9A-Z]{5}", state):
+            raise invalid
+        kind += f" ({state})"
+    # A callback does not prove a commit. The transaction may have rolled back.
+    if len(applied) == len(pending):
+        return [], f"finishing after {pending[-1]} failed: {kind}"
+    return [], f"{pending[len(applied)]} failed: {kind}"
+
+
+def compare_tables(report, name, before, after):
+    report["tables"][name] = {
+        table: [count, after.get(table, "gone")]
+        for table, count in sorted(before.items())
+        if table not in after or after[table] < count
+    }
+    report["new_tables"][name] = len(after.keys() - before.keys())
+
+
+def rehearse(api, results, versions, report, limit):
+    """Run the image's new migrations on the restored copy, fill ``report``, and return
+    the problems. A migration that fails ends it; a slow one does not."""
+    histories = report["histories"]
+    databases = {}
+    configs = {}
+    problems = []
+    for name, (database, ini, table) in HISTORIES.items():
+        database = database or api.main_database
+        databases[name] = database
+        if database not in results:
+            problems.append(f"{name}: not restored")
+            continue
+        start = results[database]["revision"]
+        if versions[database] != table or not start:
+            problems.append(f"{name}: expected a revision in {table}")
+            continue
+        configs[name] = [ini, start]
+        histories[name] = {
+            "start": start,
+            "head": None,
+            "pending": [],
+            "applied": [],
+            "result": "not run",
+        }
+    if problems:
+        return problems
+
+    api.databases = set(results)
+    api.start()
+    plan = api.script(
+        "rehearsal plan", REHEARSAL_PLAN_SCRIPT, DRILL_HISTORIES=json.dumps(configs)
+    )
+    problems = check_plan(plan, histories)
+    if problems:
+        return problems
+    for name, history in histories.items():
+        if not history["pending"]:
+            history["result"] = "nothing new"
+            continue
+        history["result"] = "stopped"  # until its result is known
+        result = api.script(name, REHEARSAL_RUN_SCRIPT, configs[name][0])
+        applied, error = check_run(result, history["pending"])
+        if error:
+            history["result"] = error
+            problems.append(f"{name}: {error}")
+            return problems
+        history["applied"] = applied
+        history["result"] = "passed"
+        for revision, seconds in applied:
+            if seconds > limit:
+                history["result"] = "too slow"
+                problems.append(
+                    f"{name}: {revision} took {seconds:.2f}s, over {limit}s"
+                )
+
+    problems += api.prestart()
+    for name, database in databases.items():
+        counts, table, revision = api.postgres.inspect(database, single=True)
+        history = histories[name]
+        if table != HISTORIES[name][2] or revision != history["head"]:
+            history["result"] = "wrong revision"
+            problems.append(
+                f"{name}: expected {history['head']}, found {revision or 'none'}"
+            )
+        compare_tables(report, name, results[database]["counts"], counts)
+    return problems
+
+
+def rehearsal_lines(report):
+    lines = [
+        "",
+        "### Migration rehearsal",
+        "",
+        f"Image: `{report['image']}`",
+        "",
+        "| History | From | To | New revisions | Seconds | Result |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    histories = report["histories"]
+    slow = []
+    for name, history in histories.items():
+        total = sum(seconds for _, seconds in history["applied"])
+        lines.append(
+            f"| {name} | {history['start']} | {history['head'] or '-'} | "
+            f"{len(history['pending'])} | {total:.2f} | {history['result']} |"
+        )
+        slow.extend(
+            f"| {name} | {revision} | {seconds:.2f} |"
+            for revision, seconds in history["applied"]
+            if seconds > 1
+        )
+    if report.get("skipped"):
+        lines += ["", report["skipped"]]
+    elif histories and all(h["result"] == "nothing new" for h in histories.values()):
+        lines += ["", "This image has no new migrations: nothing was rehearsed"]
+    if slow:
+        lines += [
+            "",
+            "Revisions over one second",
+            "",
+            "| History | Revision | Seconds |",
+            "| --- | --- | --- |",
+            *slow,
+        ]
+    changes = [
+        f"| {name} | {table} | {before} | {after} |"
+        for name, tables in report["tables"].items()
+        for table, (before, after) in tables.items()
+    ]
+    if changes:
+        lines += [
+            "",
+            "| History | Table | Before | After |",
+            "| --- | --- | --- | --- |",
+            *changes,
+        ]
+    if report["new_tables"]:
+        counts = report["new_tables"].items()
+        lines += ["", "New tables: " + ", ".join(f"{n} {c}" for n, c in counts)]
+    return lines
+
+
 def run_api_check(api, postgres, main_database, timings, timeout):
     """Return (checks, problems). Never raises; details are paths and codes only."""
     checks, problems = [], []
@@ -1605,11 +1945,20 @@ def drill(args):
     work = Path(tempfile.mkdtemp(prefix="restore-drill-"))
     work.chmod(0o700)
     postgres = ThrowawayPostgres(args.image, args.tmpfs_size, args.memory)
-    api = (
-        ApiUnderTest(args.api_image, postgres, [], args.main_database)
-        if args.api_check
-        else None
-    )
+    api = None
+    rehearsal = None
+    versions = {}
+    if args.api_check:
+        api = ApiUnderTest(args.api_image, postgres, [], args.main_database)
+    elif args.rehearse_image:
+        api = Rehearsal(args.rehearse_image, postgres, [], args.main_database)
+        rehearsal = {
+            "image": args.rehearse_image,
+            "histories": {},
+            "tables": {},
+            "new_tables": {},
+            "skipped": "Rehearsal not run: restore or migration checks failed first",
+        }
     api_checks = None
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
@@ -1719,7 +2068,11 @@ def drill(args):
             encrypted.unlink()
         if sealed:
             backup["encrypted_only"] = sorted(sealed)
-            if api:
+            if rehearsal:
+                problems.append(
+                    "the rehearsal needs --age-identity: encrypted backups cannot be restored without the private key"
+                )
+            elif api:
                 problems.append(
                     "the API check needs --age-identity: encrypted backups cannot be restored without the private key"
                 )
@@ -1744,7 +2097,10 @@ def drill(args):
 
         started = time.monotonic()
         for name in dumps:
-            counts, version_table, revision = postgres.inspect(name)
+            counts, version_table, revision = postgres.inspect(
+                name, single=rehearsal is not None
+            )
+            versions[name] = version_table
             results[name] = {
                 "tables": len(counts),
                 "rows": sum(counts.values()),
@@ -1763,7 +2119,13 @@ def drill(args):
             )
         timings["verify"] = time.monotonic() - started
 
-        if api:
+        if rehearsal:
+            if not problems and sum(timings.values()) <= args.max_seconds:
+                rehearsal.pop("skipped")
+                problems += rehearse(
+                    api, results, versions, rehearsal, args.max_revision_seconds
+                )
+        elif api:
             api.databases = set(dumps)
             if problems:
                 api_checks = [
@@ -1792,7 +2154,14 @@ def drill(args):
     finally:
         problems += clean_up(work, postgres, api)
     summary, passed = render_summary(
-        environment, results, timings, args.max_seconds, problems, api_checks, backup
+        environment,
+        results,
+        timings,
+        args.max_seconds,
+        problems,
+        api_checks,
+        backup,
+        rehearsal,
     )
     print(summary)
     target = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -1808,6 +2177,8 @@ def drill(args):
         }
         if api_checks is not None:
             report["api_checks"] = api_checks
+        if rehearsal is not None:
+            report["rehearsal"] = rehearsal
         Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if passed else 1
 
@@ -1862,6 +2233,12 @@ def main(argv=None):
         "--api-image", help="API image to start; required with --api-check"
     )
     parser.add_argument("--api-timeout", type=int, default=DEFAULT_API_TIMEOUT)
+    parser.add_argument(
+        "--rehearse-image", help="Rehearse the next API image's migrations by digest"
+    )
+    parser.add_argument(
+        "--max-revision-seconds", type=int, default=DEFAULT_MAX_REVISION_SECONDS
+    )
     parser.add_argument("--main-database", default=DEFAULT_MAIN_DATABASE)
     parser.add_argument(
         "--age-identity",
@@ -1876,6 +2253,15 @@ def main(argv=None):
             "--image must be one of the pinned PostgreSQL images: "
             + ", ".join(sorted(ALLOWED_POSTGRES_IMAGES))
         )
+    if args.max_revision_seconds <= 0:
+        parser.error("--max-revision-seconds must be a positive whole number")
+    if args.rehearse_image is not None:
+        if not REHEARSAL_IMAGE.fullmatch(args.rehearse_image):
+            parser.error("--rehearse-image needs an image by sha256 digest")
+        if args.api_check or args.pick != "newest" or args.environment != "production":
+            parser.error(
+                "--rehearse-image needs production and --pick newest without --api-check"
+            )
     if args.api_check and not args.api_image:
         parser.error("--api-check requires --api-image")
     if args.api_check and args.pick == "oldest":

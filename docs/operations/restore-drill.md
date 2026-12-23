@@ -316,7 +316,7 @@ A drill that you started by hand and that was killed outright (`kill -9`) cannot
 - The database container ends and removes itself after 35 minutes, and the restored data
   goes with it.
 - The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
-- With the API check, its container and network stay. Find them with
+- With the API check or a rehearsal, its container and network stay. Find them with
   `docker ps --all --filter label=gd.barrels.restore-drill=local` and
   `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them soon: the
   API's log can quote restored data.
@@ -397,6 +397,8 @@ The API container has limits of its own, on top of the [database's](#database-li
 database does. Measured on 22 December 2026 with a development image and empty databases, on a
 laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
 until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
+A [rehearsal's](#rehearse-the-next-releases-migrations) container has the same limits, but 768 MB, as
+the deploy gives `prestart.sh`, and one CPU.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
 `packages: read` for the pull), the machine needs Docker and about 1 GB of extra disk
@@ -406,6 +408,49 @@ as the throwaway `postgres` user, so the production runtime role and its grants 
 exercised.
 
 A failed scheduled run opens or updates an issue (see "Schedule" below).
+
+## Rehearse the next release's migrations
+
+Answers one question before a release: do its migrations finish on last night's data, and how
+long does each one take? The test suite migrates an empty database, so it cannot find a row that
+breaks a new constraint, or a step that is slow on real tables
+([#1147](https://github.com/barrels-grenada/grenmet/issues/1147)).
+
+**When:** before a release whose migrations do more than add empty tables and columns: a
+`CONTRACT` marker, a change to existing rows, or a new constraint or index on a table with rows.
+
+**Where:** only on the machine that may hold the key and the data, like the full drill
+([Encrypted backups](#encrypted-backups)). Never in GitHub Actions or on the production host.
+
+```bash
+python3 scripts/production/restore-drill.py production --heads heads.json \
+  --age-identity /path/on/the/medium/age-key.txt --rehearse-image <image by digest>
+```
+
+`heads.json` is of the release that runs in production now, as for every drill. The image is the
+one that staging runs, `ghcr.io/barrels-grenada/grenmet:staging-sha-<commit of the staging branch>`.
+Check it and take its digest as under [Optional API check](#optional-api-check), with that commit
+in place of the release. The script refuses a tag.
+
+After the restore and its checks pass, the drill:
+
+1. Starts the image on the closed network that the API check uses, and asks it which migrations are
+   new for each of the six histories. If the image does not know the copy's revision, nothing runs.
+2. Runs them, one history after the other, and takes the time of each revision.
+3. Runs `scripts/prestart.sh`, the step that a deploy runs before the API starts.
+4. Compares every database with the copy as it was restored.
+
+It fails when a migration or `prestart.sh` fails, when a database does not end at the image's
+newest revision, or when one revision takes more than 30 seconds (`--max-revision-seconds`). A
+failure names the revision and the kind of error, never its text, because a database error can
+quote data. The report also lists each table that is gone or has fewer rows, with both counts. That
+is no failure: read the list, and compare it with what the release is meant to remove.
+
+**What it does not show:** waiting for a lock behind live traffic, because the copy has none
+([Migration lock timeouts](release-runbook.md#migration-lock-timeouts)); the CMS database, which has
+migrations of its own; and production's speed, because the times are those of the machine it runs on.
+
+Keep only the date and PASSED in the repository or the release notes. Row counts stay private.
 
 ## One-time setup
 

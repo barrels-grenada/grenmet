@@ -709,6 +709,7 @@ it.each([
     visit(<UsersManager />);
     await screen.findAllByText("Grove Example07");
     expect(kept()).toHaveLength(3);
+    const remember = rememberUser(client);
     refused = true;
     await act(() => client.invalidateQueries());
     await waitFor(() =>
@@ -717,7 +718,7 @@ it.each([
     expect(screen.queryByText("Grove Example07")).toBeNull();
     await waitFor(() => expect(kept()).toEqual([]));
     // A change that ends only now does not bring them back either.
-    act(() => rememberUser(client, USERS.data[0] as unknown as UserPublic));
+    act(() => remember(USERS.data[0] as unknown as UserPublic, "is_active"));
     expect(kept()).toEqual([]);
   }
 );
@@ -755,12 +756,29 @@ it("reads the lists anew on every visit, whatever was refused in between", async
   people = 503;
   visit(<UsersManager />);
   expect(screen.queryByText("Grove Example07")).toBeNull();
-  await waitFor(
-    () =>
-      expect(screen.queryByRole("alert")).toHaveTextContent(
-        "Unable to load user management."
-      ),
-    { timeout: 3000 }
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).toHaveTextContent(
+      "Unable to load user management."
+    )
+  );
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+});
+
+it("reads the lists anew also when the page comes back in the same moment", async () => {
+  let refused = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json(USERS, { status: refused ? 403 : 200 })
+    )
+  );
+  const { visit } = portal();
+  const first = visit(<UsersManager />);
+  await screen.findByRole("table");
+  refused = true;
+  first.unmount();
+  visit(<UsersManager />);
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
   );
   expect(screen.queryByText("Grove Example07")).toBeNull();
 });
@@ -854,7 +872,7 @@ it("shows the saved CMS access again although the list could not be read since",
     { target: { value: "writer" } }
   );
   fireEvent.click(manage.getByRole("button", { name: "Save CMS access" }));
-  await manage.findByText(OUT_OF_DATE, undefined, { timeout: 3000 });
+  await manage.findByText(OUT_OF_DATE);
   fireEvent.click(manage.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const again = await openManageDialog(table);

@@ -40,7 +40,7 @@ export function onceMoreUnlessRefused(
  * nobody comes back to rows that they may not see any more, whatever happened in between.
  * A closed Manage still uses the roles of its person, until another one is opened.
  */
-export const ONLY_ON_SCREEN = { gcTime: 0 } as const;
+export const ONLY_ON_SCREEN = { gcTime: 0, staleTime: 0 } as const;
 
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 const ALL_ROLES = [...authGetRolesQueryKey({}), "all-pages"];
@@ -77,19 +77,29 @@ export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
 }
 
 /**
- * Puts a person as the API returned them after a change into the list, also when the last
- * reading did not bring them. The list is read again after a change too, but that can fail,
- * and then the old state would stay in the table and in Manage.
+ * To call before a change. What it returns puts into the list what the change was about,
+ * as the API answered, and the person when the last reading did not bring them. The list is
+ * read again after a change too, but that can fail, and then the old state would stay in the
+ * table and in Manage. An answer can come late. So it writes nothing else about the person,
+ * and nothing on the next visit, which has a list of its own.
  */
-export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
-  queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
-    if (!list) return;
-    const items = list.items.map((user) =>
-      user.id === changed.id ? changed : user
-    );
-    if (!items.includes(changed)) items.push(changed);
-    return { ...list, items, total: Math.max(list.total, items.length) };
-  });
+export function rememberUser(queryClient: QueryClient) {
+  const find = () =>
+    queryClient.getQueryCache().find({ exact: true, queryKey: ALL_USERS });
+  const visit = find();
+  return (changed: UserPublic, about: "cms_access" | "is_active") => {
+    if (find() !== visit) return;
+    queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
+      if (!list) return;
+      const known = list.items.some((user) => user.id === changed.id);
+      const items = known
+        ? list.items.map((user) =>
+            user.id === changed.id ? { ...user, [about]: changed[about] } : user
+          )
+        : [...list.items, changed];
+      return { ...list, items, total: Math.max(list.total, items.length) };
+    });
+  };
 }
 
 export function useAllUsers() {

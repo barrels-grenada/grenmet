@@ -466,7 +466,6 @@ function ManageUser({
         ...ONLY_ON_SCREEN,
         enabled: open,
         retry: onceMoreUnlessRefused,
-        staleTime: 0,
       },
     }
   );
@@ -764,12 +763,13 @@ function ManageUser({
   async function toggleActive(afterStepUp = false) {
     const session = sessionRef.current;
     const done = user.is_active ? "deactivated" : "reactivated";
+    const remember = rememberUser(queryClient);
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { is_active: !user.is_active },
       });
-      rememberUser(queryClient, changed);
+      remember(changed, "is_active");
     } catch (error) {
       if (isStepUpRequired(error)) {
         // A second refusal after a good code is the console-only case (#3453).

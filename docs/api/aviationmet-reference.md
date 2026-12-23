@@ -48,7 +48,8 @@ TAFs that have begun and one version of each still to come. GMS Pro, the public 
 below and the field `place` all come from it. `place` is `in_force`, `next`, `replaced`, `cancelled`
 (its cancellation counts, so it can be amended) or null, as of the time of the answer: a page reads
 again rather than working it out. `GET /aviationmet/org/tafs?current=true` gives every TAF that is in
-force, next or cancelled, whenever it was drafted; the other lists give the newest first.
+force, next or cancelled, whenever it was drafted; the other lists give the newest first. An
+amendment replaces the TAF it amends from its issue, not from its own start.
 
 ### When an older TAF no longer counts (`taf_in_force.stands`)
 

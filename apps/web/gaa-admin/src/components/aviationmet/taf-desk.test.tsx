@@ -421,6 +421,14 @@ describe("TafDesk check and issue", () => {
     await openRow(RE_ROW);
     expect(await screen.findByText("Timeline")).toBeTruthy();
     expect(screen.queryByText("Against the latest report")).toBeNull();
+    cleanup();
+    // It was in force when it was read, and the lists say since that it is not.
+    const check = { differences: [], observed_at: null, report: null };
+    rows = [{ ...issuedTaf(check), place: "replaced" }];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText("Timeline")).toBeTruthy();
+    expect(screen.queryByText("Against the latest report")).toBeNull();
   });
 
   it("another forecaster checks, sending the revision they read", async () => {
@@ -1048,6 +1056,43 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
       fireEvent.click(button("Read this TAF again"));
       await waitFor(() => expect(screen.queryByText(note)).toBeNull());
       expect(reads).toContainEqual({ background: false, path: "tafs/t1" });
+    });
+  });
+
+  it("says that an amendment is too late while it is edited, and keeps the text", async () => {
+    me = "bob";
+    await onClock(async (wait) => {
+      const w = routineWindow();
+      const draft = {
+        drafted_by: "bob",
+        message_type: "AMD",
+        supersedes_id: "t0",
+        valid_from: w.from,
+        valid_to: w.to,
+      };
+      const old = taf({ id: "t0", place: "in_force", status: "issued" });
+      rows = [taf({ ...draft, overtaken: false }), old];
+      renderDesk();
+      await openRow(RE_AMENDMENT);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Edit draft" })
+      );
+      const field = { selector: "#base-vis" };
+      const visibility = () => screen.getByLabelText("Visibility (m)", field);
+      await screen.findByLabelText("Visibility (m)", field);
+      fireEvent.change(visibility(), { target: { value: "4000" } });
+      rows = [
+        taf({ ...draft, overtaken: true }),
+        { ...old, place: "replaced" },
+      ];
+      await wait(30);
+      expect(await screen.findByText(RE_OVERTAKEN)).toBeInTheDocument();
+      expect(visibility()).toHaveValue("4000");
+      // It would take the text in the editor away.
+      const discard = { name: "Discard amendment" };
+      expect(screen.queryByRole("button", discard)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.getByRole("button", discard)).toBeEnabled();
     });
   });
 

@@ -18,10 +18,12 @@ TAF = (
 )
 
 
-def _found(hour: int, body: str, *, taf: str = TAF, day: int = 18) -> dict[str, str]:
-    read = taf_reader.parse(taf, ISSUED)
+def _found(
+    hour: int, body: str, *, taf: str = TAF, day: int = 18, station: str = "TGPY"
+) -> dict[str, str]:
+    read = taf_reader.parse(taf, ISSUED, any_weather=True)
     at = datetime(2026, 12, day, hour, tzinfo=UTC)
-    report = f"METAR TGPY {at:%d%H%M}Z {body} 28/24 Q1013 NOSIG="
+    report = f"METAR {station} {at:%d%H%M}Z {body} 28/24 Q1013 NOSIG="
     return {
         d.element: f"{d.forecast} | {d.observed}"
         for d in taf_watch.differences(read, report, at)
@@ -128,6 +130,51 @@ def test_what_a_report_leaves_out_is_unknown(body: str) -> None:
     assert set(found) <= {"visibility", "cloud"}
     if "BKN///" in body:
         assert found == {}
+
+
+RAIN = {"weather": "moderate precipitation | no significant weather"}
+
+
+@pytest.mark.parametrize("weather", ["MIRA", "VCRA", "-FG", "MIRA RA"])
+def test_weather_that_the_rules_forbid_is_unknown(weather: str) -> None:
+    """Nobody can tell what it means, so it makes no difference, in a report or in a TAF."""
+    head = "TAF TGPY 180400Z 1806/1906 09012KT 9999"
+    rainy, dry = f"{head} RA FEW018=", f"{head} FEW018="
+    assert _found(7, "09012KT 9999 FEW018", taf=rainy) == RAIN
+    assert _found(7, f"09012KT 9999 {weather} FEW018", taf=rainy) == {}
+    assert _found(7, "09012KT 9999 RA FEW018", taf=dry) != {}
+    assert _found(7, "09012KT 9999 RA FEW018", taf=f"{head} {weather} FEW018=") == {}
+    # The rest of the group and of the report is compared all the same.
+    windy = _found(7, f"09030KT 9999 {weather} FEW018", taf=rainy)
+    assert set(windy) == {"wind"}
+
+
+@pytest.mark.parametrize(
+    ("groups", "hour", "found"),
+    [
+        ("TEMPO 1808/1812 VCRA", 9, {}),  # it may say why the rain is missing
+        ("TEMPO 1808/1812 VCRA", 13, RAIN),
+        ("BECMG 1808/1810 MIRA", 9, {}),
+        ("BECMG 1808/1810 MIRA", 11, {}),
+        ("BECMG 1808/1810 MIRA BECMG 1812/1814 RA", 15, RAIN),
+        ("BECMG 1808/1810 MIRA TEMPO 1812/1816 SHRA", 13, {}),
+        ("FM181000 09012KT 9999 MIRA FEW018", 11, {}),
+        ("FM181000 09012KT 9999 MIRA FEW018 FM181200 09012KT 9999 RA FEW018", 13, RAIN),
+    ],
+)
+def test_forbidden_weather_is_unknown_for_as_long_as_it_holds(
+    groups: str, hour: int, found: dict[str, str]
+) -> None:
+    taf = f"TAF TGPY 180400Z 1806/1906 09012KT 9999 RA FEW018 {groups}="
+    assert _found(hour, "09012KT 9999 FEW018", taf=taf) == found
+
+
+def test_the_name_of_a_station_is_no_weather() -> None:
+    """FZRA can be an aerodrome (FZ is the Congo), and it is freezing rain."""
+    dry = "TAF FZRA 180400Z 1806/1906 09012KT 9999 FEW018="
+    assert _found(7, "09012KT 9999 FEW018", taf=dry, station="FZRA") == {}
+    rainy = dry.replace("9999", "9999 RA")
+    assert _found(7, "09012KT 9999 FEW018", taf=rainy, station="FZRA") == RAIN
 
 
 def test_a_missing_report_and_a_cancellation_compare_with_nothing() -> None:

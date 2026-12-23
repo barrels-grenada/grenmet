@@ -116,6 +116,8 @@ def _structured(token: str, kinds: Kinds) -> bool:
 _ENDS_AT_24 = re.compile(r"^\d{4}/(\d{2})24$")
 #: The end of a text up to a number that is named as a day: "until 00:00 UTC on day ".
 _DAY_BEFORE = re.compile(r"\bday ?$", re.IGNORECASE)
+#: What makes the number after "day" an hour: "the next day 20:00 UTC".
+_HOUR_AFTER = re.compile(r"^(?::\d{2}| ?(?:UTC|Z)\b)", re.IGNORECASE)
 #: A TAF covers at most 30 hours, so any of its periods ends within this many days.
 _DAYS_COVERED = 3
 
@@ -192,7 +194,11 @@ def _invented(text: str, kinds: Kinds, days: set[Decimal]) -> bool:
         value = _num(match.group("n"))
         kind = _unit_kind(match)
         if kind is None:
-            named = value in days and _DAY_BEFORE.search(cleaned[: match.start()])
+            named = (
+                value in days
+                and _DAY_BEFORE.search(cleaned[: match.start()])
+                and not _HOUR_AFTER.match(cleaned[match.end() :])
+            )
             if value not in everything and not named:
                 return True
         elif kind == "temp":

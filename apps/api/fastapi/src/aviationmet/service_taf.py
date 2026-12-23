@@ -402,11 +402,7 @@ async def overtaken(session: AsyncSession, taf: Taf) -> bool:
     if taf.message_type != TafMessageType.AMENDMENT.value or taf.status not in _OPEN:
         return False
     old = await session.get(Taf, taf.supersedes_id)
-    return (
-        old is None
-        or old.status != TafStatus.ISSUED.value
-        or not await taf_in_force.stands(session, old)
-    )
+    return old is None or not await taf_in_force.stands(session, old)
 
 
 async def changes_taken_in_at(session: AsyncSession, taf: Taf) -> datetime | None:

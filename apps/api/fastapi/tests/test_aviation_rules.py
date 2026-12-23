@@ -550,9 +550,9 @@ FM = "12018KT 9999 SCT020"
         (f"TEMPO 1810/1813 3000 SHRA FM181230 {FM}", None, ""),
         # The first FM ended it already, and the second does not name it again.
         (
-            f"TEMPO 1810/1812 3000 SHRA FM181200 {FM} FM181500 {FM}",
-            None,
-            "",
+            f"TEMPO 1810/1818 3000 SHRA FM181200 {FM} FM181500 {FM}",
+            "fm_ends_group",
+            "FM181200 ends",
         ),
     ],
 )

@@ -19,10 +19,11 @@ from typing import Literal
 from . import aviation_changes as changes
 from . import taf as taf_reader
 from .aviation_changes import ChangeState
-from .aviation_rules import report_state
+from .aviation_rules import WEATHER, is_allowed_weather, report_state
 
 WatchElement = Literal["wind", "visibility", "weather", "cloud"]
 
+_TIME = re.compile(r"^\d{6}Z$")
 _UNKNOWN_WEATHER = "//"
 _UNKNOWN_CLOUD = re.compile(r"^(BKN|OVC|VV|///)///")
 _TREND = ("NOSIG", "BECMG", "TEMPO", "RMK")
@@ -74,9 +75,17 @@ def _merge(before: ChangeState, new: ChangeState) -> ChangeState:
     )
 
 
-def _complete(state: ChangeState) -> ChangeState:
-    """A base forecast or an FM group without weather says there is none."""
-    return state if state.weather is not None else replace(state, weather=frozenset())
+def _forbidden_weather(group: taf_reader.Forecast) -> bool:
+    """MIRA or VCRA: what such a group means nobody can tell, so its weather is unknown,
+    as in the scores. Unknown weather never makes a difference."""
+    return not all(map(is_allowed_weather, group.weather))
+
+
+def _in_full(group: taf_reader.Forecast) -> ChangeState:
+    """A base forecast or an FM group: without weather it says there is none."""
+    state = _group_state(group)
+    weather = None if _forbidden_weather(group) else state.weather or frozenset()
+    return replace(state, weather=weather)
 
 
 def _only_near_by(group: taf_reader.Forecast) -> bool:
@@ -84,6 +93,15 @@ def _only_near_by(group: taf_reader.Forecast) -> bool:
     aerodrome, so it does not explain why the prevailing rain is missing. The scores
     have the same rule (``taf_group`` in ``src/forecast_verification/taf``)."""
     return bool(group.weather) and all(w.startswith("VC") for w in group.weather)
+
+
+def _changed_by(before: ChangeState, group: taf_reader.Forecast) -> ChangeState:
+    """A TEMPO, PROB or BECMG group: only what it states changes."""
+    state = _group_state(group)
+    if group.indicator != "BECOMING" and _only_near_by(group):
+        state = replace(state, weather=None)
+    after = _merge(before, state)
+    return replace(after, weather=None) if _forbidden_weather(group) else after
 
 
 def forecast_at(taf: taf_reader.Taf, at: datetime) -> list[ChangeState]:
@@ -96,34 +114,37 @@ def forecast_at(taf: taf_reader.Taf, at: datetime) -> list[ChangeState]:
         or not taf.valid_from <= at < taf.valid_to
     ):
         return []
-    prevailing = _complete(_group_state(taf.base))
-    beside: list[ChangeState] = []
+    prevailing = _in_full(taf.base)
+    beside: list[taf_reader.Forecast] = []
     for group in taf.changes:
-        state = _group_state(group)
         if group.start > at:
             continue
         if group.indicator == "FROM":
-            prevailing = _complete(state)
+            prevailing = _in_full(group)
         elif group.indicator == "BECOMING" and group.end <= at:
-            prevailing = _merge(prevailing, state)
+            prevailing = _changed_by(prevailing, group)
         elif at < group.end:
-            if group.indicator != "BECOMING" and _only_near_by(group):
-                state = replace(state, weather=None)
-            beside.append(state)
-    return [prevailing, *(_merge(prevailing, state) for state in beside)]
+            beside.append(group)
+    return [prevailing, *(_changed_by(prevailing, group) for group in beside)]
 
 
 def _observed(report: str) -> ChangeState:
     """What the report says. What it leaves out is not known, never fair weather."""
-    state, _ = report_state(report)
+    tokens = report.upper().rstrip("= ").split()
+    # A station can be called like a weather group: FZ is the Congo, so FZRA can be one.
+    begin = next((i + 1 for i, token in enumerate(tokens) if _TIME.match(token)), 0)
+    body = tokens[begin:]
+    state, _ = report_state(" ".join(body))
     if state.wind is None and state.visibility_m is None and state.cloud is None:
         return ChangeState()
     if state.cloud is not None:
         state = replace(state, cloud=changes.Cloud(state.cloud.ceiling_ft))
-    for token in report.upper().rstrip("= ").split():
+    for token in body:
         if token in _TREND:
             break
-        if token == _UNKNOWN_WEATHER:
+        if token == _UNKNOWN_WEATHER or (
+            WEATHER.match(token) and not is_allowed_weather(token)
+        ):
             state = replace(state, weather=None)
         elif _UNKNOWN_CLOUD.match(token):
             state = replace(state, cloud=None)

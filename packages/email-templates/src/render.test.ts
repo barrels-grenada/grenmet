@@ -616,15 +616,16 @@ describe("cap-alert template", () => {
     urgency: "Past",
   };
 
-  it("says that other areas have their own level only when they have", async () => {
-    const more = "Other areas have their own level. Read the full warning.";
+  it("says that there are other parts only when there are", async () => {
+    const more =
+      "Other parts have their own area, level or time. Read the full warning.";
     const several = await renderTemplate("cap-alert", {
       ...cancellation,
       otherParts: more,
     });
     expect(several.html).toContain(more);
     const one = await renderTemplate("cap-alert", cancellation);
-    expect(one.html).not.toContain("Other areas");
+    expect(one.html).not.toContain("Other parts");
   });
 
   it("keeps the reason of a cancellation apart from what to do now", async () => {

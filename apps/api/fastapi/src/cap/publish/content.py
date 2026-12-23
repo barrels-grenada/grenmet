@@ -16,6 +16,7 @@ from src.cap.common import _as_naive
 from src.cap.leading import (
     has_ended,
     has_started,
+    is_all_clear,
     note_on_other_parts,
     part_to_tell,
     part_withdrawn,
@@ -23,6 +24,7 @@ from src.cap.leading import (
 from src.cap.models import (
     CapAlert,
     CapInfo,
+    CapLifecycleState,
     CapMessageType,
     CapReference,
     CapScope,
@@ -124,10 +126,15 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
     return warning
 
 
-def _advice(info: CapInfo, now: datetime, *, cancelled: bool) -> str:
-    """An email can go out late, so advice that is over is told as past. A Cancel gives
-    no other times, so its advice carries them."""
-    if has_ended(info, now):
+def _advice(alert: CapAlert, info: CapInfo, now: datetime) -> str:
+    """An email can go out late, so advice that is over is told as past: by its time, or
+    because the desk ended the message. A Cancel gives no other times, so its advice
+    carries them."""
+    cancelled = alert.msg_type == CapMessageType.CANCEL
+    if has_ended(info, now) or alert.lifecycle_state in (
+        CapLifecycleState.CANCELLED,
+        CapLifecycleState.EXPIRED,
+    ):
         return f"What the {'message' if cancelled else 'warning'} said to do"
     words = "What to do"
     if cancelled and not has_started(info, now):
@@ -171,7 +178,8 @@ async def load_content(
         label=_LABELS.get(alert.msg_type, "Weather alert"),
         headline=info.headline,
         event=info.event,
-        severity=info.severity.value,
+        # Whatever severity it was written with, an All Clear warns of nothing.
+        severity="All clear" if is_all_clear(info) else info.severity.value,
         urgency=info.urgency.value,
         certainty=info.certainty.value,
         areas="; ".join(area.area_desc for area in areas),
@@ -180,7 +188,7 @@ async def load_content(
         expires=None if cancelled else format_time(info.expires),
         other_parts=note_on_other_parts(infos, info, now, cancelled=cancelled),
         instruction=None if warning else info.instruction,
-        advice=_advice(info, now, cancelled=cancelled),
+        advice=_advice(alert, info, now),
         reason=alert.note if cancelled else None,
         alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),

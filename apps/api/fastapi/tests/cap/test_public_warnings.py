@@ -831,7 +831,7 @@ async def test_a_later_part_is_not_on_the_list_or_the_map_yet(
 
 
 @pytest.mark.usefixtures("no_cache")
-async def test_an_all_clear_colours_no_area(
+async def test_an_all_clear_is_no_warning_in_effect_and_colours_no_area(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     warning = await message(db_async)
@@ -839,7 +839,7 @@ async def test_an_all_clear_colours_no_area(
         db_async, warning, "North", CapSeverity.EXTREME, -1, 6, all_clear=True
     )
 
-    assert await _listed(async_client) == [("Extreme rain in the North", ["North"])]
+    assert await _listed(async_client) == []
     assert await _map(async_client) == {}
 
     await add_part(db_async, warning, "South", CapSeverity.MODERATE, -1, 6)

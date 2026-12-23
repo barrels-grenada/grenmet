@@ -2,6 +2,7 @@ import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import type { AlertView } from "@/lib/alerts";
 import {
+  bannerLevel,
   formatClock,
   formatUpdated,
   freshness,
@@ -187,6 +188,55 @@ describe("a warning that starts later", () => {
     expect(view?.severity).toBe("Moderate");
     expect(view?.others.map((part) => part.level)).toEqual(["take-action"]);
   });
+
+  /** One warning: this part now, the red one tonight. */
+  const nowAndTonight = (info: Record<string, unknown>) => ({
+    ...tonight,
+    info: [...(alert("a", info).info ?? []), ...(tonight.info ?? [])],
+  });
+
+  it("is named when another part of the same alert is in effect, and counts once", () => {
+    const split = splitActive([nowAndTonight({})], NOW);
+    expect(split.actual.map((view) => view.level)).toEqual(["be-aware"]);
+    expect(
+      split.later.map((view) => [view.level, view.effective, view.startsLater])
+    ).toEqual([["take-action", "2026-10-18T22:00:00Z", true]]);
+    expect(statusLine(split)).toBe("Be aware · 1 active");
+    expect(bannerLevel(split)).toBe("be-aware");
+  });
+
+  it("is never hidden by an All Clear that is in effect", () => {
+    const clear = { response_types: ["AllClear"], severity: "Extreme" };
+    for (const alerts of [
+      [nowAndTonight(clear)],
+      [alert("clear", clear), tonight],
+    ]) {
+      const split = splitActive(alerts, NOW);
+      expect(split.later).toHaveLength(1);
+      expect(statusLine(split)).toBe("1 alert starts later");
+      expect(bannerLevel(split)).toBe("unknown");
+    }
+  });
+
+  it("is not named beside a warning in effect when it is only an All Clear", () => {
+    const split = splitActive(
+      [
+        {
+          ...tonight,
+          info: [
+            ...(alert("a").info ?? []),
+            ...(alert("a", {
+              effective: "2026-10-18T22:00:00Z",
+              response_types: ["AllClear"],
+            }).info ?? []),
+          ],
+        },
+      ],
+      NOW
+    );
+    expect(split.actual).toHaveLength(1);
+    expect(split.later).toEqual([]);
+  });
 });
 
 describe("severity ordering", () => {
@@ -300,5 +350,9 @@ describe("an All Clear with a high severity", () => {
     );
     expect(actual.map((view) => view.identifier)).toEqual(["warning", "clear"]);
     expect(overallLevel(actual)).toBe("be-aware");
+    expect(statusLine({ actual, later: [] })).toBe("Be aware · 1 active");
+    const alone = splitActive([clear], NOW);
+    expect(statusLine(alone)).toBe("All clear");
+    expect(bannerLevel(alone)).toBe("all-clear");
   });
 });

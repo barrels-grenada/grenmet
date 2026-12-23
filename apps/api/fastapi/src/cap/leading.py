@@ -10,9 +10,10 @@ areas with their own level and times. Three questions, three answers:
   also when it starts later.
 * :func:`part_withdrawn`: what did a Cancel end? What was in effect at that moment.
 
-An All Clear for one place never stands in front of a part that still warns. The web
-apps ask the same questions in ``packages/gms/src/warning-parts.ts``; both are tested
-with the table ``packages/gms/src/warning-parts.cases.json``. Every ``instant`` is naive
+An All Clear for one place never stands in front of a part that still warns, and alone
+it is no warning in effect. The web apps ask the same questions in
+``packages/gms/src/warning-parts.ts``; both are tested with the table
+``packages/gms/src/warning-parts.cases.json``. Every ``instant`` is naive
 UTC.
 """
 
@@ -32,7 +33,7 @@ SEVERITY_ORDER = {
     CapSeverity.UNKNOWN: 4,
 }
 
-OTHER_AREAS = "Other areas have their own level. Read the full warning."
+OTHER_PARTS = "Other parts have their own area, level or time. Read the full warning."
 ALL_AREAS_CANCELLED = "The warning is cancelled for all its areas."
 
 
@@ -127,7 +128,7 @@ def note_on_other_parts[Info: (CapInfo, CapInfoPublic)](
     """What a text with room for one part says about the others, if there are any."""
     if not other_parts(infos, shown, instant):
         return None
-    return ALL_AREAS_CANCELLED if cancelled else OTHER_AREAS
+    return ALL_AREAS_CANCELLED if cancelled else OTHER_PARTS
 
 
 def _translates(info: CapInfo | CapInfoPublic, other: CapInfo | CapInfoPublic) -> bool:

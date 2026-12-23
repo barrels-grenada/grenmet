@@ -13,6 +13,7 @@ from src.cap.exceptions import (
 )
 from src.cap.leading import (
     SEVERITY_ORDER,
+    is_all_clear,
     part_in_effect,
 )
 from src.cap.levels import read_level
@@ -300,7 +301,8 @@ def select_public_warnings(
         ):
             continue
         info = part_in_effect(alert.info, instant)
-        if info is None:
+        # An All Clear comes last, so then no part that warns is in effect.
+        if info is None or is_all_clear(info):
             continue
         product, colour = read_level(info.parameters)
         warning = PublicWarning(

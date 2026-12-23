@@ -3003,7 +3003,7 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An active English block
 is preferred, then the most severe one, then sequence/ID order, with one displayed
 warning per alert. An All Clear block for one area comes after the blocks that still
-warn. In the GeoJSON every area carries the text and severity of its own block; blocks
+warn; a warning with only an All Clear in effect is not listed. In the GeoJSON every area carries the text and severity of its own block; blocks
 that are over or still to start, and areas with only an All Clear, are left out. Texts
 that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
 snapshot, the CAP integration events) take the strongest block that is not over, also

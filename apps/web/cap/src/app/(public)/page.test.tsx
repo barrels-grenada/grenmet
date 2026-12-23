@@ -108,6 +108,33 @@ describe("the start page and the text list", () => {
     expect(screen.getByRole("link", { name: "Wind active" })).toBeVisible();
   });
 
+  it("name the later part of an alert in effect, never All clear before it", async () => {
+    const clear = {
+      ...active,
+      info: [
+        ...(active.info ?? []).map((part) => ({
+          ...part,
+          response_types: ["AllClear"],
+        })),
+        ...(later.info ?? []),
+      ],
+    } as unknown as CapAlertPublicView;
+    list(clear);
+    render(await HomePage());
+    expect(screen.getByText("1 alert starts later")).toBeVisible();
+    expect(screen.queryByText(ACTIVE)).toBeNull();
+    const section = screen.getByRole("region", {
+      name: "Alerts that start later",
+    });
+    expect(section).toHaveTextContent("Red · Take action now · High wind");
+    expect(
+      within(section).getByRole("link", { name: "Wind later" })
+    ).toHaveAttribute("href", "/alerts/active");
+    const text = await llms();
+    expect(text).toContain("## Alerts that start later");
+    expect(text).toContain("Starts 2099-10-18T18:00:00Z");
+  });
+
   it("name an Update that starts later from the moment it is out", async () => {
     // It ended the warning before it, so the list holds nothing else.
     list(

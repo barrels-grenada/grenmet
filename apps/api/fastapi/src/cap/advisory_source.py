@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import advisory_sources
 from src.advisory_sources import ActiveWarning
 from src.cap.common import _as_naive
-from src.cap.leading import part_to_tell
+from src.cap.leading import has_ended, is_all_clear, part_to_tell
 from src.cap.schemas import CapInfoPublic
 from src.utils.datetime import utc_now
 
@@ -26,13 +26,21 @@ async def active_warnings(
 ) -> list[ActiveWarning]:
     from . import public_queries
 
+    now = utc_now()
     alerts = await public_queries.public_latest_active(session=session)
     warnings = []
     for alert in alerts.data:
         # Copied into a product that is read later; each item carries its start. A part
-        # beyond the days asked for must not stand in front of one within them.
-        within = [info for info in alert.info if _begins_by(info, until)]
-        info = part_to_tell(within, utc_now())
+        # that is over, an All Clear or one beyond the days asked for never stands for
+        # the warning.
+        warns = [
+            info
+            for info in alert.info
+            if _begins_by(info, until)
+            and not has_ended(info, now)
+            and not is_all_clear(info)
+        ]
+        info = part_to_tell(warns, now)
         if info is None:
             continue
         parameters: dict[str, str] = {}

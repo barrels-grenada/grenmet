@@ -5,6 +5,7 @@ import {
   WARNING_SEVERITY_RANK,
 } from "@barrelsgd/gms/warning-levels";
 import {
+  hasEnded,
   hasStarted,
   otherParts,
   otherPartsOnPage,
@@ -210,7 +211,10 @@ export function endedTime(view: AlertView): string | null {
 export interface ActiveSplit {
   /** Real warnings (status Actual) in effect, most severe first. */
   actual: AlertView[];
-  /** Real warnings of which nothing is in effect yet, the next one to start first. */
+  /**
+   * Real warnings with a part that still has to start, the next one first. A warning
+   * that is in effect stands here too when another part of it starts later.
+   */
   later: AlertView[];
 }
 
@@ -227,15 +231,26 @@ export function splitActive(
 ): ActiveSplit {
   const actual: AlertView[] = [];
   const later: AlertView[] = [];
-  for (const alert of alerts) {
+  const add = (list: AlertView[], alert: CapAlertPublicView, info: Info) => {
+    const view = viewOf(alert, info, otherParts(alert.info, info, now), now);
+    if (isInForce(view, now)) {
+      list.push(view);
+    }
+  };
+  for (const alert of alerts.filter(({ status }) => status === "Actual")) {
     const current = partInEffect(alert.info, now);
-    const info = current ?? partToTell(alert.info, now);
-    if (info && alert.status === "Actual") {
-      const others = otherParts(alert.info, info, now);
-      const view = viewOf(alert, info, others, now);
-      if (isInForce(view, now)) {
-        (current ? actual : later).push(view);
-      }
+    const coming = partToTell(
+      alert.info?.filter(
+        (part) => !(hasStarted(part, now) || hasEnded(part, now))
+      ),
+      now
+    );
+    if (current) {
+      add(actual, alert, current);
+    }
+    // That an area is safe again later is no news beside a warning in effect.
+    if (coming && !(current && partLevel(coming) === "all-clear")) {
+      add(later, alert, coming);
     }
   }
   const start = (view: AlertView) => Date.parse(view.effective ?? view.sent);
@@ -251,17 +266,34 @@ export function overallLevel(actual: AlertView[]): WarningLevel {
   return first ? first.level : "none";
 }
 
-/** Status line of the home banner. "No active alerts" only when none is to come. */
-export function statusLine({ actual, later }: ActiveSplit): string {
-  if (actual.length > 0) {
-    return `${WARNING_LEVEL_LABEL[overallLevel(actual)]} · ${actual.length} active`;
+/** The alerts that count: an All Clear warns of nothing. */
+const countActive = ({ actual }: ActiveSplit) =>
+  actual.filter((view) => view.level !== "all-clear").length;
+
+/** The colour of the home banner: grey, not green, while alerts only start later. */
+export function bannerLevel(split: ActiveSplit): WarningLevel {
+  return countActive(split) === 0 && split.later.length > 0
+    ? "unknown"
+    : overallLevel(split.actual);
+}
+
+/**
+ * Status line of the home banner. "No active alerts" and "All clear" only when none is
+ * to come.
+ */
+export function statusLine(split: ActiveSplit): string {
+  const { actual, later } = split;
+  const label = WARNING_LEVEL_LABEL[overallLevel(actual)];
+  const active = countActive(split);
+  if (active > 0) {
+    return `${label} · ${active} active`;
   }
   if (later.length > 0) {
     return later.length === 1
       ? "1 alert starts later"
       : `${later.length} alerts start later`;
   }
-  return WARNING_LEVEL_LABEL.none;
+  return label;
 }
 
 // ---------------------------------------------------------------- freshness

@@ -100,7 +100,7 @@ def test_rss_item_says_when_it_starts_and_that_other_areas_have_their_own_level(
         assert channel is not None
         return channel.findtext("item/description") or ""
 
-    more = "Other areas have their own level. Read the full warning."
+    more = "Other parts have their own area, level or time. Read the full warning."
     # What is in effect now comes first; the evening is one of the other parts.
     assert text(_info(severity="Moderate"), later) == f"Rain bands.\n\n{more}"
     assert text(later).startswith("Starts ")

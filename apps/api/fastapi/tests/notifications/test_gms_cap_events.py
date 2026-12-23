@@ -129,7 +129,7 @@ async def test_staff_hear_of_the_strongest_part_also_before_its_start(
     # A long title is cut; this must not be lost with it.
     assert told.body == (
         f"{identifier} was issued. It starts {format_time(start)}. "
-        "Other areas have their own level. Read the full warning."
+        "Other parts have their own area, level or time. Read the full warning."
     )
 
 

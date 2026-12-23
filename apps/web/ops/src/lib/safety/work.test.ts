@@ -146,6 +146,38 @@ describe("the list", () => {
   });
 });
 
+describe("an issue rated again after it was opened again", () => {
+  const again = anIssue({
+    risk_assessments: [
+      aRisk({ band: "acceptable" }),
+      aRisk({ band: "intolerable", id: "car_2", kind: "initial" }),
+    ],
+    status: "assessing",
+  });
+  const item = { detail: again, issue: again };
+
+  it("stands at its newest level, in the filter and in the order", () => {
+    const calm = anIssue({
+      created_at: "2026-12-22T12:00:00Z",
+      id: "calm",
+      risk_assessments: [aRisk({ band: "tolerable" })],
+    });
+    expect(matches(item, { level: "intolerable" })).toBe(true);
+    expect(matches(item, { level: "acceptable" })).toBe(false);
+    expect(
+      mostUrgentFirst([{ detail: calm, issue: calm }, item], TODAY)[0]
+    ).toBe(item);
+  });
+
+  it("does not call the older risk after the measures done, or ask to accept it", () => {
+    expect(closeChecks(again).map((c) => c.done)).toEqual([true, false]);
+    const older = anIssue({
+      risk_assessments: [aRisk(), aRisk({ id: "car_2", kind: "initial" })],
+    });
+    expect(myWork([older], ME).decisions).toEqual([]);
+  });
+});
+
 describe("closing", () => {
   const states = (issue: Parameters<typeof closeChecks>[0]) =>
     closeChecks(issue).map((c) => c.done);
@@ -224,6 +256,14 @@ describe("seenPrint", () => {
     expect(seenPrint(investigating(), "review")).not.toBe(
       seenPrint(investigating({ root_cause: "Something else" }), "review")
     );
+  });
+
+  it("does not take the first save of an investigation for a colleague's change", () => {
+    const none = anIssue({ status: "investigating" });
+    const first = investigating({ root_cause: null, why_steps: [] });
+    expect(seenPrint(none, "whys")).toBe(seenPrint(first, "whys"));
+    expect(seenPrint(none, "factors")).toBe(seenPrint(first, "factors"));
+    expect(seenPrint(none, "happened")).not.toBe(seenPrint(first, "happened"));
   });
 
   it("follows one action, not its neighbours", () => {

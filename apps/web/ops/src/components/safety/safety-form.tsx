@@ -46,6 +46,7 @@ export function SafetyForm({
 }) {
   const form = useRef<HTMLFormElement>(null);
   const problem = useRef<HTMLDivElement>(null);
+  const progress = useRef<HTMLParagraphElement>(null);
   const problemId = useId();
   const [state, setState] = useState<State>({ kind: "idle" });
 
@@ -67,7 +68,9 @@ export function SafetyForm({
   }, []);
 
   useEffect(() => {
+    // The fields are locked while the form saves, so the focus moves to what is said.
     if (state.kind === "kept") problem.current?.focus();
+    else if (state.kind !== "idle") progress.current?.focus();
   }, [state]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,7 +129,10 @@ export function SafetyForm({
       ref={form}
     >
       {seen ? <input name="seen" type="hidden" value={seen} /> : null}
-      <div className={className}>
+      <div
+        className={className}
+        inert={state.kind === "busy" || state.kind === "saved"}
+      >
         <FormState value={state.kind}>{children}</FormState>
       </div>
       {state.kind === "kept" ? (
@@ -166,10 +172,15 @@ export function SafetyForm({
         </div>
       ) : null}
       <div role="status">
-        {state.kind === "saved" ? (
-          <p className="border-primary mt-4 rounded-md border px-4 py-3 text-sm">
-            Saved. Another form on this page has text that is not saved yet, so
-            the page was not refreshed. Save that text too.
+        {state.kind === "busy" || state.kind === "saved" ? (
+          <p
+            className="border-primary mt-4 rounded-md border px-4 py-3 text-sm outline-none"
+            ref={progress}
+            tabIndex={-1}
+          >
+            {state.kind === "busy"
+              ? "Saving…"
+              : "Saved. Another form on this page has text that is not saved yet, so the page was not refreshed. Save that text too."}
           </p>
         ) : null}
       </div>

@@ -31,13 +31,16 @@ const AT_ONCE = 6;
  * own. This many at most; the page says when there are more.
  */
 export const DETAIL_LIMIT = 100;
+/** In the order they are read: where a late action or a decision can wait comes first. */
 const OPEN_STATUSES: readonly CaseStatus[] = [
-  "reported",
-  "assessing",
-  "investigating",
   "actions",
   "monitoring",
+  "investigating",
+  "assessing",
+  "reported",
 ];
+/** The most FastAPI gives at once. */
+const SUMMARIES = 1000;
 export const PAGE_SIZE = 25;
 const NOT_SWITCHED_ON = "This organisation is not entitled to this app";
 
@@ -138,6 +141,19 @@ export interface SafetyOverview {
   unread: number;
 }
 
+/** Every issue at one step, also beyond the first page. */
+async function allAt(
+  scope: SafetyScope,
+  status: CaseStatus
+): Promise<CasePublic[]> {
+  const first = await listCases(scope, { size: SUMMARIES, status });
+  const others = await inBatches(
+    Array.from({ length: Math.max(0, first.total_pages - 1) }, (_, i) => i + 2),
+    (page) => listCases(scope, { page, size: SUMMARIES, status })
+  );
+  return [first, ...others].flatMap((p) => p.data);
+}
+
 /** Every open issue of a programme, with risk, actions and investigation. */
 export async function loadSafety(
   { accessToken, userId }: { accessToken: string; userId: string },
@@ -153,13 +169,10 @@ export async function loadSafety(
       programmes.find((p) => p.path === wanted) ?? programmes[0];
     if (!programme) return why ?? { kind: "no-access" };
     const scope = { ...org, programme: programme.path };
-    const pages = await Promise.all(
-      OPEN_STATUSES.map((status) =>
-        listCases(scope, { size: DETAIL_LIMIT, status })
-      )
+    const steps = await Promise.all(
+      OPEN_STATUSES.map((status) => allAt(scope, status))
     );
-    const open = pages.flatMap((p) => p.data);
-    const total = pages.reduce((sum, p) => sum + p.count, 0);
+    const open = steps.flat();
     const issues = await inBatches(
       open.slice(0, DETAIL_LIMIT),
       async (issue): Promise<OpenIssue> => {
@@ -176,7 +189,7 @@ export async function loadSafety(
       .slice(DETAIL_LIMIT)
       .map((issue): OpenIssue => ({ detail: null, issue }));
     return {
-      beyond: Math.max(0, total - issues.length),
+      beyond: rest.length,
       issues: [...issues, ...rest].filter((i) => i.issue.status !== "closed"),
       kind: "ok",
       me: userId,

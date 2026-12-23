@@ -20,6 +20,11 @@ export async function POST(
     reportIssue,
     back,
     undefined,
-    keptTextPage(back)
+    keptTextPage((raw) => {
+      const { incident } = (raw ?? {}) as { incident?: unknown };
+      return typeof incident === "string" && incident
+        ? `${back}?incident=${encodeURIComponent(incident)}`
+        : back;
+    })
   );
 }

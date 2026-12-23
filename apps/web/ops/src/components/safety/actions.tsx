@@ -199,7 +199,7 @@ function Action({
           </SafetyForm>
         </div>
       )}
-      {locked || action.status === "verified" ? null : (
+      {locked || action.status !== "open" ? null : (
         <Fold title="Change the action, the person or the date">
           <SafetyForm action={`${api}/action-edit`} seen={seen}>
             {id}

@@ -53,15 +53,38 @@ function Rows({ rows, title }: { rows: ReactNode[]; title: string }) {
   );
 }
 
+/** Says how many issues the lists on the page know nothing about. */
+export function UnreadIssues({
+  overview: { beyond, unread },
+}: {
+  overview: { beyond: number; unread: number };
+}) {
+  const unknown = beyond + unread;
+  return unknown > 0 ? (
+    <p
+      className="border-warning max-w-prose border-l-4 pl-3 text-sm"
+      role="status"
+    >
+      The risk and the dates of {unknown} open{" "}
+      {unknown === 1 ? "issue" : "issues"} could not be read, so{" "}
+      {unknown === 1 ? "it is" : "they are"} not counted under “Needs you first”
+      and not found by risk.
+    </p>
+  ) : null;
+}
+
 /** What waits for this person, before anything else on the page. */
 export function NeedsMe({
   base,
+  partly,
   rights,
   today,
   work,
 }: {
   /** The address of the programme's issues, without a slash at the end. */
   base: string;
+  /** Some issues could not be read, so "nothing" would be a guess. */
+  partly: boolean;
   rights: Rights;
   today: string;
   work: MyWork;
@@ -71,6 +94,10 @@ export function NeedsMe({
   const own = work.actions.length + work.returned.length;
   const nothing =
     own === 0 && (rights === "unknown" || work.decisions.length === 0);
+  let none = "Nothing waits for you.";
+  if (partly) none = "Nothing found so far. Not every issue could be read.";
+  else if (work.decisions.length > 0)
+    none = "No corrective action or investigation of yours is open.";
   return (
     <section
       aria-labelledby="needs-me"
@@ -79,7 +106,7 @@ export function NeedsMe({
       <h2 className="font-semibold" id="needs-me">
         Needs you first
       </h2>
-      {nothing ? <p className="text-sm">Nothing waits for you.</p> : null}
+      {nothing ? <p className="text-sm">{none}</p> : null}
       <Rows
         rows={work.returned.map((issue) => (
           <Row

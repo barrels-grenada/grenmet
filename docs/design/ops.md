@@ -93,7 +93,12 @@ at the foot of the sidebar. Colours stay the GMS palette.
    - *Two people:* each form carries a print of what the person saw. If that
      part changed, nothing is saved, the text stays, and a link shows the issue
      as it is now. A small gap between check and write is left until FastAPI
-     takes the version itself.
+     takes the version itself. A risk is saved only at the level that was shown.
+     While a form saves, its fields are locked and the focus is on "Saving…".
+   - *From an incident:* the link is made, but title, place and time are copied
+     only with "Use this ...": readers of an issue may not be readers of incidents.
+   - *Unread issues:* each open issue is read on its own, 100 at most. When some
+     are not read the page says so and never claims "nothing" or "0 late".
    - *Rights:* own work is never offered for one's own approval. Where FastAPI
      cannot say which right the person holds, the action is shown with a line
      saying who may do it.

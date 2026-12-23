@@ -16,6 +16,7 @@ import {
   createCase,
   decideInvestigation,
   getCase,
+  getRiskGrid,
   updateAction,
   updateCase,
   writeInvestigation,
@@ -40,12 +41,25 @@ import {
   whysSchema,
 } from "@/lib/safety/inputs";
 import { programmeAt } from "@/lib/safety/programmes";
-import { CHANGED, GONE, refusal } from "@/lib/safety/refusals";
+import {
+  ACTION_LOCKED,
+  CHANGED,
+  GONE,
+  GRID_CHANGED,
+  refusal,
+  refused,
+} from "@/lib/safety/refusals";
 import type { Part } from "@/lib/safety/seen";
 import { seenPrint } from "@/lib/safety/seen";
 
 /** One kind of change: its form, the part it may overwrite, and the API call. */
 interface Change<S extends z.ZodType = z.ZodType> {
+  /** Why this change is not possible now, read just before it is made. */
+  check?: (
+    scope: SafetyScope,
+    issue: CaseDetail,
+    input: z.output<S>
+  ) => Promise<string | undefined> | string | undefined;
   form: FormKind;
   /** The part the person must have seen as it is now. Adding a row overwrites nothing. */
   part?: Part;
@@ -57,6 +71,17 @@ const change = <S extends z.ZodType>(c: Change<S>) => c;
 
 /** The second of two calls failed: say what was kept. */
 class HalfDone extends Error {}
+
+/** Once an action is done it says what its checker will check, so it stays as it is. */
+function mustBeOpen(
+  _: SafetyScope,
+  issue: CaseDetail,
+  { action }: { action: string }
+) {
+  return issue.actions.find((a) => a.id === action)?.status === "open"
+    ? undefined
+    : ACTION_LOCKED;
+}
 
 export const CHANGES = {
   stage: change({
@@ -96,6 +121,12 @@ export const CHANGES = {
     schema: detailsSchema,
   }),
   risk: change({
+    // FastAPI records today's level of the square; it must be the one shown.
+    check: async (s, _, { risk }) => {
+      const [square = "", shown] = risk.split(".");
+      const grid = await getRiskGrid(s);
+      return grid.cells[square] === shown ? undefined : GRID_CHANGED;
+    },
     form: "issue-risk",
     part: "risk",
     run: (s, id, { kind, rationale, risk }) =>
@@ -103,7 +134,7 @@ export const CHANGES = {
         kind,
         likelihood: Number(risk.slice(0, 1)),
         rationale,
-        severity: risk.slice(1),
+        severity: risk.slice(1, 2),
       }),
     schema: riskSchema,
   }),
@@ -174,6 +205,7 @@ export const CHANGES = {
     schema: newActionSchema,
   }),
   "action-edit": change({
+    check: mustBeOpen,
     form: "issue-action",
     part: "action",
     run: (s, id, { action, description, due, owner, title }) =>
@@ -186,6 +218,7 @@ export const CHANGES = {
     schema: editActionSchema,
   }),
   "action-progress": change({
+    check: mustBeOpen,
     form: "issue-action",
     part: "action",
     run: async (s, id, { action, note, next }) => {
@@ -193,8 +226,12 @@ export const CHANGES = {
       if (next !== "done") return;
       try {
         await changeActionStatus(s, id, action, "done");
-      } catch {
-        throw new HalfDone();
+      } catch (error) {
+        throw new HalfDone(
+          refused(error)
+            ? "Your note is saved, but the action is not marked as done. Open the issue again and try once more."
+            : "Your note is saved. We could not confirm whether the action is marked as done. Open the issue again and check."
+        );
       }
     },
     schema: progressSchema,
@@ -229,7 +266,7 @@ export async function changeIssue(
   target: { change: ChangeName; id: string; programme: string },
   input: unknown
 ): Promise<ActionResult> {
-  const { part, run } = CHANGES[target.change] as Change;
+  const { check, part, run } = CHANGES[target.change] as Change;
   try {
     const orgId = await organisationId(accessToken, slug);
     if (!(orgId && programmeAt(target.programme)))
@@ -244,16 +281,14 @@ export async function changeIssue(
       if (isStale(issue, part, input as { action?: string; seen?: string })) {
         return { kind: "conflict", message: CHANGED };
       }
+      const why = await check?.(scope, issue, input);
+      if (why) return { kind: "conflict", message: why };
     }
     await run(scope, target.id, input);
     return { kind: "ok", message: "Saved." };
   } catch (error) {
     if (error instanceof HalfDone) {
-      return {
-        kind: "partial",
-        message:
-          "Your note is saved, but the action is not marked as done. Open the issue again and try once more.",
-      };
+      return { kind: "partial", message: error.message };
     }
     return refusal(error);
   }

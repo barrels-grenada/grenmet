@@ -6,6 +6,7 @@ vi.mock("@/lib/session", () => ({ getSession }));
 
 import { seenPrint } from "@/lib/safety/seen";
 import {
+  aGrid,
   anAction,
   anInvestigation,
   anIssue,
@@ -41,12 +42,14 @@ const incident = {
   notes: [],
 };
 
+let grid: ReturnType<typeof aGrid>;
 let issue: CaseDetail;
 /** The writes that reached FastAPI: method, path and body. */
 let writes: { body: unknown; call: string }[];
 let answer: (call: string) => Response;
 
 beforeEach(() => {
+  grid = aGrid();
   issue = anIssue();
   writes = [];
   answer = () => Response.json(issue);
@@ -71,6 +74,7 @@ beforeEach(() => {
       ]);
     }
     if (path.startsWith("/incidents/")) return Response.json(incident);
+    if (path.endsWith("/risk-grid")) return Response.json(grid);
     if (init.method === "GET") return Response.json(issue);
     const call = `${init.method} ${path}`;
     writes.push({
@@ -192,7 +196,7 @@ describe("a change", () => {
     await send("risk", {
       kind: "initial",
       rationale: "",
-      risk: "4B",
+      risk: "4B.intolerable",
       seen: seenPrint(issue, "risk"),
     });
     expect(writes[0]?.body).toEqual({
@@ -264,7 +268,66 @@ describe("a change", () => {
   });
 });
 
+describe("an action marked as done", () => {
+  it.each(["action-edit", "action-progress"])(
+    "takes no %s until it is open again",
+    async (name) => {
+      issue = anIssue({
+        actions: [anAction({ status: "done" })],
+        status: "actions",
+      });
+      const body = {
+        action: "caa_1",
+        due: "2027-01-05",
+        note: "x",
+        owner: ME,
+        seen: seenPrint(issue, "action", "caa_1"),
+        title: "Another",
+      };
+      const response = await send(name, body, true);
+      expect(response.status).toBe(409);
+      expect((await response.json()).message).toContain("marked as done");
+      expect(writes).toEqual([]);
+    }
+  );
+
+  it("does not say that marking failed when the answer never came", async () => {
+    issue = anIssue({ actions: [anAction()], status: "actions" });
+    answer = (call) => {
+      if (call.startsWith("PATCH")) return Response.json(anAction());
+      throw new TypeError("network");
+    };
+    const response = await send("action-progress", {
+      action: "caa_1",
+      next: "done",
+      note: "Painted",
+      seen: seenPrint(issue, "action", "caa_1"),
+    });
+    const html = await response.text();
+    expect(html).toContain("Only a part was saved");
+    expect(html).toContain("could not confirm whether the action");
+  });
+});
+
 describe("two people at once", () => {
+  it("records no level the person never saw when the grid was changed", async () => {
+    grid.cells["4B"] = "acceptable";
+    const response = await send(
+      "risk",
+      {
+        kind: "initial",
+        risk: "4B.intolerable",
+        seen: seenPrint(issue, "risk"),
+      },
+      true
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain(
+      "The risk grid was changed"
+    );
+    expect(writes).toEqual([]);
+  });
+
   const typed = "My <b>long</b> account of the event";
 
   it("writes nothing when the part changed since it was opened", async () => {
@@ -402,10 +465,15 @@ describe("a new issue", () => {
   });
 
   it("asks for a title and keeps the description", async () => {
-    const response = await post({ description: "Long text", title: " " });
+    const response = await post({
+      description: "Long text",
+      incident: "inc_1",
+      title: " ",
+    });
     expect(response.status).toBe(422);
     const html = await response.text();
     expect(html).toContain("Give the issue a short title.");
+    expect(html).toContain('href="/gaa/safety/new?incident=inc_1"');
     expect(html).toContain("Long text");
     expect(writes).toEqual([]);
   });

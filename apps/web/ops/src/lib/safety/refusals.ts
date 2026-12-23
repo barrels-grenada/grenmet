@@ -9,7 +9,11 @@ const CONFLICT =
 const INVALID = "The server did not accept this. Check the fields.";
 export const CHANGED =
   "Somebody else changed this while you had it open, so nothing was saved. Open the issue again to see their change, then add yours.";
-const UNSURE =
+export const ACTION_LOCKED =
+  "This action is marked as done, so it cannot be changed. Open it again to change it.";
+export const GRID_CHANGED =
+  "The risk grid was changed while you had it open, so this square has another level now and nothing was saved. Open the issue again, look at the new grid and choose once more.";
+export const UNSURE =
   "We could not confirm whether this was saved. Open the issue again and check before you retry.";
 export const GONE = "This issue was not found. It may have been removed.";
 
@@ -65,6 +69,15 @@ function reason(detail: string | undefined): string | undefined {
   if (UNCHECKED.test(detail))
     return "Some corrective actions are not checked yet.";
   return Object.hasOwn(REASONS, detail) ? REASONS[detail] : undefined;
+}
+
+/** True when FastAPI answered with a refusal, so nothing was written. */
+export function refused(error: unknown): boolean {
+  return (
+    (error instanceof OpsApiError || error instanceof ResponseError) &&
+    error.status >= 400 &&
+    error.status < 500
+  );
 }
 
 /** A failed write in plain words; never claims "not saved" when that is unknown. */

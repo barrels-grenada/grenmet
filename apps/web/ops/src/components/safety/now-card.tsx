@@ -1,4 +1,4 @@
-import { NeedsMe } from "@/components/safety/my-work";
+import { NeedsMe, UnreadIssues } from "@/components/safety/my-work";
 import { LINK } from "@/components/safety/parts";
 import { loadSafety } from "@/lib/safety/load";
 import { grenadaToday } from "@/lib/safety/words";
@@ -19,6 +19,13 @@ export function SafetyCardWaiting({ org }: { org: string }) {
       </p>
     </section>
   );
+}
+
+/** "0 late" is only true when every issue was read. */
+function lateWords(late: number, partly: boolean): string {
+  if (partly && late === 0) return "late actions not known";
+  const words = late === 1 ? "1 action late" : `${late} actions late`;
+  return partly ? `at least ${words}` : words;
 }
 
 /** The safety issues in short on the Now page. It is read when the page opens, not with the picture. */
@@ -52,6 +59,7 @@ export async function SafetyCard({
   const late = details
     .flatMap((d) => d.actions)
     .filter((a) => isLate(a, today)).length;
+  const partly = overview.beyond + overview.unread > 0;
   return (
     <section
       aria-label="Safety"
@@ -60,16 +68,17 @@ export async function SafetyCard({
       <h2 className="flex flex-wrap items-baseline justify-between gap-2 font-semibold">
         Safety
         <span className="text-muted-foreground text-xs font-normal">
-          {overview.issues.length} open,{" "}
-          {late === 1 ? "1 action late" : `${late} actions late`}
+          {overview.issues.length} open, {lateWords(late, partly)}
         </span>
       </h2>
       <NeedsMe
         base={`${base}/${overview.programme.path}`}
+        partly={partly}
         rights={overview.rights}
         today={today}
         work={myWork(details, session.userId)}
       />
+      <UnreadIssues overview={overview} />
       <p className="text-sm">
         <a className={LINK} href={base}>
           Open the safety issues

@@ -5,6 +5,8 @@ import {
   eregisterListObservationSends,
   eregisterPublishRegisterObservation,
 } from "@barrelsgd/api-client";
+import { isOffline, NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SendTarget = "email" | "wis2";
@@ -43,6 +45,11 @@ backgroundClient.interceptors.request.use((request) => ({
   headers: { ...request.headers, "x-background-request": "1" },
 }));
 const RESEND_HINT = "resend=true";
+/** The API queues no WIS2 file twice (ADR-0032), so asking again would have no yes. */
+const WIS2_ONCE =
+  "Nothing was sent: this hour was already sent or queued. WIS2 takes an hour only once; a change goes out as a correction.";
+const NO_ANSWER =
+  "No answer came, so this may or may not have been sent. You can press again: nothing goes out twice unless you confirm it.";
 
 export function utcClock(iso: string): string {
   const stamp = iso.endsWith("Z") ? iso : `${iso}Z`;
@@ -101,12 +108,15 @@ function isBeforeSendingOn(error: unknown): boolean {
   );
 }
 
-function errorDetail(error: unknown, status: number | undefined): string {
+/** Why the API refused a send; null when no clear answer came, so it may have arrived. */
+function refusal(error: unknown, status: number | undefined): string | null {
+  if (status !== undefined && status >= 500) return null;
   if (error && typeof error === "object" && "detail" in error) {
     const { detail } = error as { detail: unknown };
     if (typeof detail === "string") return detail;
   }
   if (status === 403) return "You do not have permission to send observations.";
+  if (status === undefined) return null;
   return "The observation could not be sent. Try again.";
 }
 
@@ -202,57 +212,79 @@ export function useObservationSends(
     cancel();
   };
 
+  /** The register's own list says whether a send without an answer arrived. */
+  const arrived = async (id: string, target: SendTarget) => {
+    const known = new Set(history.map((send) => send.id));
+    const sends = await refresh(id).catch(() => null);
+    return Boolean(
+      sends?.some((send) => send.target === target && !known.has(send.id))
+    );
+  };
+
+  const sendApproved = async (id: string, target: SendTarget) => {
+    const send =
+      target === "email"
+        ? eregisterEmailRegisterObservation
+        : eregisterPublishRegisterObservation;
+    const result = await send({
+      body: { old_system_did_not_send: stated, resend: repeat },
+      path: { observation_id: id },
+      throwOnError: false,
+    }).catch(() => null);
+    if (result?.data) {
+      const made = result.data;
+      cancel();
+      const sends = await refresh(id).catch(() => null);
+      if (!sends) setFound({ id, sends: [made, ...history] });
+      return;
+    }
+    if (isBeforeSendingOn(result?.error)) {
+      setStatement({ hour, stated: false });
+      return;
+    }
+    const reason = refusal(result?.error, result?.response?.status);
+    if (reason === null) {
+      const sent = await arrived(id, target);
+      cancel();
+      if (!sent) setError(NO_ANSWER);
+      return;
+    }
+    if (!reason.includes(RESEND_HINT)) {
+      cancel();
+      setError(reason);
+      return;
+    }
+    // The earlier send stands beside the question, and is known when a repeat gets lost.
+    await refresh(id).catch(() => null);
+    if (target === "email") {
+      setRepeat(true);
+      return;
+    }
+    cancel();
+    setError(WIS2_ONCE);
+  };
+
   const confirm = () => {
     if (!confirming || pending || (needsStatement && !stated)) return;
-    const target = confirming;
-    const run = async () => {
-      setPending(target);
-      setError(null);
-      try {
-        const id = approvedId();
-        if (!id) {
-          setConfirming(null);
-          setError(
-            "Nothing was sent: these values are not approved for this hour. Save and approve them first."
-          );
-          return;
-        }
-        setObservationId(id);
-        const send =
-          target === "email"
-            ? eregisterEmailRegisterObservation
-            : eregisterPublishRegisterObservation;
-        const result = await send({
-          body: { old_system_did_not_send: stated, resend: repeat },
-          path: { observation_id: id },
-          throwOnError: false,
-        });
-        if (result.error || !result.data) {
-          if (isBeforeSendingOn(result.error)) {
-            setStatement({ hour, stated: false });
-            return;
-          }
-          const message = errorDetail(result.error, result.response?.status);
-          if (message.includes(RESEND_HINT)) {
-            setRepeat(true);
-            return;
-          }
-          setConfirming(null);
-          setError(message);
-          return;
-        }
-        setConfirming(null);
-        setRepeat(false);
-        setStatement(null);
-        await refresh(id);
-      } catch {
-        setConfirming(null);
-        setError("The observation could not be sent. Try again.");
-      } finally {
-        setPending(null);
-      }
-    };
-    run().catch(() => undefined);
+    // The question stays, so that a new press sends it when the signal is back.
+    if (isOffline(onlineManager.isOnline())) {
+      setError(NOT_SENT);
+      return;
+    }
+    setError(null);
+    const id = approvedId();
+    if (!id) {
+      setConfirming(null);
+      setError(
+        "Nothing was sent: these values are not approved for this hour. Save and approve them first."
+      );
+      return;
+    }
+    setObservationId(id);
+    setPending(confirming);
+    sendApproved(id, confirming)
+      .catch(() => setError(NO_ANSWER))
+      .finally(() => setPending(null));
   };
 
   return {

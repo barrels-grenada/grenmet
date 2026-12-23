@@ -1,4 +1,6 @@
 import type { ObservationSend } from "@barrelsgd/api-client";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -46,6 +48,8 @@ const EMAIL_PROMPT = /Email this observation/u;
 const WIS2_PROMPT = /through wis2box/u;
 const STATEMENT = "The old system did not send this hour";
 const REPEAT_PROMPT = /already sent to this target/u;
+const WIS2_ONCE = /WIS2 takes an hour only once/u;
+const NO_ANSWER = /No answer came, so this may or may not have been sent/u;
 const OBSERVATION = "11111111-1111-4111-8111-111111111111";
 
 function send(overrides: Partial<ObservationSend>): ObservationSend {
@@ -270,6 +274,123 @@ describe("send actions", () => {
     await waitFor(() => expect(mocks.email).toHaveBeenCalledTimes(2));
     expect(mocks.email.mock.calls[1]?.[0]).toMatchObject({
       body: { resend: true },
+    });
+  });
+
+  // The API queues no WIS2 file twice (ADR-0032), so a question would have no yes.
+  it("says that WIS2 takes an hour once instead of asking to send it again", async () => {
+    mocks.publish.mockResolvedValue({
+      data: undefined,
+      error: {
+        detail:
+          "This observation was already queued for WIS2. Send again with resend=true.",
+      },
+      response: { status: 409 },
+    });
+    mocks.list.mockResolvedValue({
+      data: { sends: [send({ target: "wis2" })] },
+    });
+    render(<Harness approvedId={() => OBSERVATION} />);
+    fireEvent.click(screen.getByRole("button", { name: WIS2_BUTTON }));
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText(WIS2_ONCE)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+    expect(await screen.findByText("Queued for WIS2 12:03Z")).toBeTruthy();
+    expect(mocks.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a send that went out when its list cannot be read", async () => {
+    mocks.email.mockResolvedValue(ok({ recipients: 2 }));
+    mocks.list.mockRejectedValue(new TypeError("x"));
+    render(<Harness approvedId={() => OBSERVATION} />);
+    fireEvent.click(emailButton());
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText("Email queued 12:03Z to 2")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends nothing without signal, and keeps the question for a new press", async () => {
+    mocks.email.mockResolvedValue(ok({ recipients: 2 }));
+    render(<Harness approvedId={() => OBSERVATION} />);
+    fireEvent.click(emailButton());
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(confirmButton());
+      expect(await screen.findByText(NOT_SENT)).toBeTruthy();
+    } finally {
+      signal.mockRestore();
+      onlineManager.setOnline(true);
+    }
+    expect(mocks.email).not.toHaveBeenCalled();
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(mocks.email).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(NOT_SENT)).toBeNull());
+  });
+
+  describe("a send that got no clear answer", () => {
+    const LOST: [string, () => void][] = [
+      ["was cut off", () => mocks.email.mockRejectedValue(new TypeError("x"))],
+      [
+        "ended in a server error",
+        () =>
+          mocks.email.mockResolvedValue({
+            data: undefined,
+            error: { detail: "Service unavailable" },
+            response: { status: 503 },
+          }),
+      ],
+    ];
+
+    it.each(LOST)("that %s is not called unsent", async (_name, lose) => {
+      lose();
+      render(<Harness approvedId={() => OBSERVATION} />);
+      fireEvent.click(emailButton());
+      fireEvent.click(confirmButton());
+      expect(await screen.findByText(NO_ANSWER)).toBeTruthy();
+      expect(document.body.textContent).not.toContain("could not be sent");
+      expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    });
+
+    it.each(LOST)(
+      "that %s shows the send when the register holds it",
+      async (_name, lose) => {
+        lose();
+        mocks.list.mockResolvedValue({ data: { sends: [send({})] } });
+        render(<Harness approvedId={() => OBSERVATION} />);
+        fireEvent.click(emailButton());
+        fireEvent.click(confirmButton());
+        expect(
+          await screen.findByText("Email queued 12:03Z to 0")
+        ).toBeTruthy();
+        expect(screen.queryByText(NO_ANSWER)).toBeNull();
+        expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+      }
+    );
+
+    it("does not take the earlier email for the repeat that got lost", async () => {
+      mocks.email
+        .mockResolvedValueOnce({
+          data: undefined,
+          error: {
+            detail:
+              "This observation was already emailed. Send again with resend=true.",
+          },
+          response: { status: 409 },
+        })
+        .mockRejectedValueOnce(new TypeError("x"));
+      const sent = send({ sent_at: "2026-10-18T12:03:30", status: "sent" });
+      mocks.list.mockResolvedValue({ data: { sends: [sent] } });
+      render(<Harness approvedId={() => OBSERVATION} />);
+      fireEvent.click(emailButton());
+      fireEvent.click(confirmButton());
+      const again = await screen.findByRole("button", { name: "Send again" });
+      expect(screen.getByText("Emailed 12:03Z to 0")).toBeTruthy();
+      await waitFor(() =>
+        expect((again as HTMLButtonElement).disabled).toBe(false)
+      );
+      fireEvent.click(again);
+      expect(await screen.findByText(NO_ANSWER)).toBeTruthy();
     });
   });
 

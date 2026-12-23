@@ -40,6 +40,15 @@ PITR_ALREADY_ARCHIVED=/var/lib/postgresql/pitr-already-archived
 # what is removed, but a restore compares its base backup with them (pitr-fetch.sh).
 PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
 PITR_BASE_BACKUPS=/var/lib/postgresql/pitr-base-backups
+# The oldest base backup that has to be in the bucket, as "<name> <generation>/<system
+# identifier>". When it is gone a restore cannot go back as far as it should, and nothing
+# in the bucket says so. It stays reported until someone deletes this file.
+PITR_BASE_BACKUP_OLDEST=/var/lib/postgresql/pitr-base-backup-oldest
+# Prints that name, or nothing when none is remembered for this generation and cluster.
+pitr_oldest() {
+  [ ! -f "$PITR_BASE_BACKUP_OLDEST" ] ||
+    awk -v here="$gen/$sysid" '$2 == here && $1 ~ /^base_[0-9A-F]+$/ {print $1}' "$PITR_BASE_BACKUP_OLDEST"
+}
 # Reads `wal-g backup-list --json`; prints "<time> <name>" per base backup, oldest first.
 # The time is the bucket's: when it stored the file that finishes the backup.
 # It leaves out every name and time that WAL-G would not write itself.

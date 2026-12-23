@@ -49,8 +49,8 @@ printf '%s\n' "$name" | grep -Eqx 'base_[0-9A-F]{24}' || stop "not the name of a
 # The backup's own record grows with the number of files in the database. This is room for
 # about 100,000 of them, which take 85 MB of memory to read.
 most="${MAX_RECORD_BYTES:-16777216}"
-# Four questions per check. The weekly base backup has to end before a deploy gives up on
-# the lock, so there each one gets less time.
+# For each of the four questions of a check, and for each time that it reads the answers. The
+# weekly base backup has to end before a deploy gives up on the lock, so there it is less.
 limit=120
 if [ "$dir" = --check ]; then
   limit=20
@@ -102,7 +102,8 @@ check_again() {
 }
 # compare: what the listings say, and once they are there, the backup's marker and record.
 compare() {
-  perl -MJSON::PP -e '
+  status=0
+  timeout -k 5 "$limit" perl -MJSON::PP -e '
     use strict;
     use warnings;
     my ($work, $name, $earliest, $latest, $most) = @ARGV;
@@ -115,6 +116,8 @@ compare() {
     # sort as text.
     my $entry = qr/^obj +(\d+) +(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) \+0000 UTC +([\w.\/-]+) *$/a;
     sub lines {
+      my $bytes = -s "$work/$_[0]" // 0;
+      unclear("the store\x27s listing has $bytes bytes, more than the $most that this check reads (MAX_RECORD_BYTES)") if $bytes > $most;
       my ($head, @lines) = split /\n/, text($_[0]);
       ($head // "") =~ /^type +size +last modified +name *$/ or unclear("the store gave no listing of its $_[0]");
       return @lines;
@@ -187,7 +190,9 @@ compare() {
     }
     print "$name: ", scalar(@data), " data files, $total bytes, finished $finished UTC: ",
       $latest ne "" ? "as the backup left them\n" : "they match the backup\x27s own record. NOT compared with the server\x27s list\n";
-  ' "$work" "$name" "$earliest" "$latest" "$most"
+  ' "$work" "$name" "$earliest" "$latest" "$most" || status=$?
+  case $status in 124 | 137) echo "$name: the answers were not compared within $limit seconds" >&2 ;; esac
+  return "$status"
 }
 
 check

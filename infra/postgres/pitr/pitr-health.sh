@@ -60,8 +60,15 @@ else
   [ "$since" -ge 0 ] || fail "the last base backup is dated in the future"
   case "$state" in
     done)
-      [ "$unknown" != 0 ] || [ "$made" = "$newest" ] ||
+      if [ "$unknown" != 0 ]; then
+        : # said above
+      elif [ "$made" != "$newest" ]; then
         fail "the newest base backup in the bucket is not the last one this server made"
+      # A list that was lost and written again holds no good one, and a restore starts only
+      # from a good one.
+      elif ! grep -q " $newest good\$" "$PITR_BASE_BACKUPS"; then
+        fail "the newest base backup is not marked good on this server's list: take a new one"
+      fi
       [ "$base_age" -gt "$max_base" ] || [ "$since" -le $((max_base * 60)) ] ||
         fail "this server made its last base backup $((since / 60))h ago (limit ${max_base}h)"
       ;;
@@ -69,6 +76,12 @@ else
     failed) fail "the last base backup failed" ;;
     *) fail "this server has no record of a base backup: start grenmet-base-backup@.service" ;;
   esac
+  # Every finished run leaves the name of the oldest one that has to stay.
+  oldest=$(pitr_oldest)
+  if [ -n "$oldest" ] || [ "$state" = done ]; then
+    printf '%s\n' "$listing" | pitr_backups | grep -q " $oldest\$" ||
+      fail "the oldest base backup that has to be in the bucket is not there: a restore cannot go back as far as it should"
+  fi
   # Every check above also passes when older WAL was never stored, and a restore from
   # before such a gap stops at it. Segments still waiting here are late, not missing.
   waiting=$(psql -Atc "select count(*) from pg_ls_archive_statusdir() where name like '%.ready'")

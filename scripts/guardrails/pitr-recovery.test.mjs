@@ -96,6 +96,10 @@ exit 64
   sleep: `#!/bin/sh
 printf 'sleep %s|\\n' "$*" >>"$STUB_LOG"
 `,
+  perl: `#!/bin/sh
+[ -z "\${STUB_PERL_STUCK:-}" ] || exec /usr/bin/sleep 8
+exec /usr/bin/perl "$@"
+`,
   psql: `#!/bin/sh
 [ "\${STUB_PSQL_EXIT:-0}" = 0 ] || exit "$STUB_PSQL_EXIT"
 case "$*" in
@@ -181,6 +185,7 @@ function sandbox(t) {
     record: join(root, "record"),
     baseResult: join(root, "base-result"),
     baseList: join(root, "base-results"),
+    baseOldest: join(root, "base-result-oldest"),
     run,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
   };
@@ -459,14 +464,24 @@ const ownList = (listing, states = ["made", "good"]) =>
     )
     .join("");
 
+/** What this server remembers: the oldest one that has to be in the bucket. */
+const oldestIs = (name, generation = "g1") =>
+  `${name} ${generation}/${SYSTEM_ID}\n`;
+const ownOldest = (listing) => {
+  const first = listing ? JSON.parse(listing)[0] : undefined;
+  return first ? oldestIs(first.backup_name) : null;
+};
+
 function health(
   t,
   overrides = {},
   record = null,
   result = ownResult(overrides.STUB_BACKUPS ?? backups(900, 24)),
-  list = ownList(overrides.STUB_BACKUPS ?? backups(900, 24))
+  list = ownList(overrides.STUB_BACKUPS ?? backups(900, 24)),
+  oldest = ownOldest(overrides.STUB_BACKUPS ?? backups(900, 24))
 ) {
   const box = sandbox(t);
+  if (oldest !== null) writeFileSync(box.baseOldest, oldest);
   if (list !== null) writeFileSync(box.baseList, list);
   if (record !== null) writeFileSync(box.record, record);
   if (result !== null) writeFileSync(box.baseResult, result);
@@ -619,6 +634,57 @@ test("health: reports a base backup that this server did not make", (t) => {
   assert.ok(lost.stdout.includes("lists 2 base backups that"), lost.stdout);
 });
 
+const problems = ({ stdout }) =>
+  stdout.split("\n").filter((line) => UNHEALTHY.test(line));
+
+test("health: reports a newest base backup that is not good on the list", (t) => {
+  const listing = backups(900, 24);
+  const [older, newest] = listing.slice(1, -1).split("},");
+  for (const list of [
+    // The list was lost, and the runbook's steps wrote every name on a new one.
+    ownList(listing, ["made"]),
+    // Only an older one is good.
+    ownList(`[${older}}]`) + ownList(`[${newest}]`, ["made"]),
+    // A name that only ends like it.
+    `${ownList(listing, ["made"])}${hoursAgo(1)} ${baseName(24)} goods\n`,
+  ]) {
+    const checked = health(t, {}, null, undefined, list);
+    assert.notEqual(checked.status, 0);
+    assert.deepEqual(problems(checked), [
+      "PITR UNHEALTHY: the newest base backup is not marked good on this server's list: take a new one",
+    ]);
+  }
+  // While a new one is made it can be on the list already, and is not good yet.
+  const running = `started ${hoursAgo(0.1)} now\n`;
+  const during = health(t, {}, null, running, ownList(listing, ["made"]));
+  assert.equal(during.status, 0, during.stdout);
+});
+
+test("health: reports that the oldest base backup that has to exist is gone", (t) => {
+  const gone = [
+    "PITR UNHEALTHY: the oldest base backup that has to be in the bucket is not there: a restore cannot go back as far as it should",
+  ];
+  const done = undefined;
+  const running = `started ${hoursAgo(0.1)} now\n`;
+  for (const [result, oldest, expected] of [
+    [done, oldestIs(baseName(950)), gone],
+    [running, oldestIs(baseName(950)), gone],
+    [done, oldestIs(baseName(24)), []],
+    // Every finished run leaves one, so without it nobody knows.
+    [done, null, gone],
+    [done, "", gone],
+    [done, "hunter2\n", gone],
+    [done, oldestIs(baseName(900), "g0"), gone],
+    // The first run is still going on, here or in this generation.
+    [running, null, []],
+    [running, oldestIs(baseName(950), "g0"), []],
+  ]) {
+    const checked = health(t, {}, null, result, done, oldest);
+    assert.deepEqual(problems(checked), expected, oldest);
+    assert.equal(checked.status === 0, expected.length === 0, oldest);
+  }
+});
+
 // pitr-base-backup.sh: what it asks WAL-G to do, and the result it leaves for the health check.
 
 const DAY = 24;
@@ -723,12 +789,14 @@ function baseBackup(
     ages = [48, 24],
     listing = backups(...ages),
     list = ownList(listing),
+    oldest = null,
     limit,
     ...overrides
   } = {}
 ) {
   const { STUB_BACKUPS_AFTER: after = withNew(listing) } = overrides;
   const box = sandbox(t);
+  if (oldest !== null) writeFileSync(box.baseOldest, oldest);
   if (list !== null) writeFileSync(box.baseList, list);
   if (limit) {
     const path = join(box.scripts, "pitr-base-backup.sh");
@@ -758,6 +826,8 @@ function baseBackup(
     status,
     said: stdout + stderr,
     pushes: calls.filter((call) => call.startsWith("backup-push ")).length,
+    read: calls.filter((call) => call.startsWith("st cat ")).length,
+    oldest: left("base-result-oldest"),
     deletes: calls.filter((call) => call.startsWith("delete ")),
     during: left("during-push"),
     result: left("base-result"),
@@ -939,6 +1009,69 @@ test("base backup: removes nothing when a restore would refuse the one that it k
   }
 });
 
+test("base backup: remembers the oldest one that has to stay", (t) => {
+  const ages = [50 * DAY, 43 * DAY, 36 * DAY, 7 * DAY];
+  const made = ["made"];
+  for (const [overrides, expected] of [
+    [{ ages: [], list: null }, NEW],
+    // Nothing is old enough to go: the first one still has to be there.
+    [{ ages: [48, 24] }, baseName(48)],
+    [{ ages: [48, 24], oldest: oldestIs(baseName(48)) }, baseName(48)],
+    [{ ages }, baseName(36 * DAY)],
+    [{ ages, oldest: oldestIs(baseName(50 * DAY)) }, baseName(36 * DAY)],
+    // Known before anything is removed, so a run that is cut off there raises no false alarm.
+    [{ ages, STUB_DELETE_EXIT: "1" }, baseName(36 * DAY)],
+    // After the list was lost only the new one is good. The older one still has to be there.
+    [
+      {
+        ages: [48, 24],
+        list: ownList(backups(48, 24), made),
+        oldest: oldestIs(baseName(48)),
+      },
+      baseName(48),
+    ],
+    [{ ages: [48, 24], list: ownList(backups(48, 24), made) }, NEW],
+    // Another generation has its own folder in the bucket. Neither is a broken record kept.
+    [{ ages: [], list: null, oldest: oldestIs(baseName(48), "g0") }, NEW],
+    [{ ages: [48, 24], oldest: "hunter2\n" }, baseName(48)],
+  ]) {
+    const run = baseBackup(t, overrides);
+    assert.equal(run.status === 0, !overrides.STUB_DELETE_EXIT, run.said);
+    assert.equal(run.oldest, oldestIs(expected), run.said);
+  }
+});
+
+test("base backup: fails and removes nothing when the oldest one is gone", (t) => {
+  const oldest = oldestIs(baseName(45 * DAY));
+  for (const ages of [[50 * DAY, 36 * DAY, 7 * DAY], [7 * DAY]]) {
+    const run = baseBackup(t, { ages, oldest });
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes("FAILED, step: oldest"), run.said);
+    assert.ok(run.said.includes(`${baseName(45 * DAY)} is not`), run.said);
+    assert.ok(run.result.endsWith(" oldest\n"), run.result);
+    assert.deepEqual(run.deletes, []);
+    // The new one is good all the same, and the alarm stays until somebody has looked.
+    assert.match(run.added, LIST_GOOD);
+    assert.equal(run.oldest, oldest);
+    const dry = baseBackup(t, { args: [], ages, oldest });
+    assert.notEqual(dry.status, 0, dry.said);
+    assert.ok(dry.said.includes("FAILED, step: oldest"), dry.said);
+    assert.deepEqual(dry.deletes, []);
+    assert.equal(dry.result, null);
+  }
+  // A dry run leaves no record of its own either.
+  assert.equal(baseBackup(t, { args: [] }).oldest, null);
+});
+
+test("base backup: does not read a record that is too large", (t) => {
+  const run = baseBackup(t, {
+    STUB_FOLDER: folder({ [FILE_LIST]: [16_777_217, "13:22:07.4"] }),
+  });
+  assert.ok(run.said.includes("FAILED, step: folder"), run.said);
+  assert.ok(run.said.includes("more than the 16777216 that"), run.said);
+  assert.equal(run.read, 0);
+});
+
 test("base backup: with a window of no days the one before it still stays", (t) => {
   const run = baseBackup(t, { KEEP_DAYS: "0" });
   assert.equal(run.status, 0, run.said);
@@ -1053,8 +1186,10 @@ const BASE_FAILURES = {
   "a page is damaged": [
     "pages",
     {
-      STUB_FILES:
-        '{"Files":{"/base/1/2":{"CorruptBlocks":{"CorruptBlocksCount":1}}}}',
+      STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst").replace(
+        '"/PG_VERSION":{}',
+        '"/base/1/2":{"CorruptBlocks":{"CorruptBlocksCount":1}}'
+      ),
     },
   ],
   "a page has a damaged header": [
@@ -1063,7 +1198,7 @@ const BASE_FAILURES = {
       STUB_BASE_SAYS: `WARNING: Invalid page header encountered: blockNo 1, path /x\nINFO: Wrote backup with name ${NEW}`,
     },
   ],
-  "the file list cannot be read": ["pages", { STUB_FILES: "" }],
+  "the file list cannot be read": ["folder", { STUB_FILES: "" }],
   "a restore would refuse its folder": [
     "folder",
     { STUB_FOLDER: folder({ "metadata.json": null }) },
@@ -1114,6 +1249,8 @@ const ASKED = /(?:wal-g|psql) /gu;
 const FOLDER_LIMIT = /[=] --check \]; then\n\s+limit=(\d+)\n/u;
 const FOLDER_ASK = /^ {2}TZ=UTC timeout -k (\d+) "\$limit" wal-g st "\$@"/mu;
 const FOLDER_ASKED = /^\s+ask /gmu;
+const FOLDER_READ = /^ {2}timeout -k (\d+) "\$limit" perl /mu;
+const FOLDER_COMPARED = /^\s+compare(?: &&)?$/gmu;
 const FOLDER_CHECKS = /pitr-fetch\.sh --check /gu;
 
 test("base backup: ends before a waiting deploy gives up on the lock", () => {
@@ -1132,11 +1269,15 @@ test("base backup: ends before a waiting deploy gives up on the lock", () => {
     repoFile("infra/postgres/pitr/pitr-fetch.sh"),
     "utf8"
   );
-  const each =
-    Number(FOLDER_LIMIT.exec(check)[1]) + Number(FOLDER_ASK.exec(check)[1]);
-  limits.push(
-    each * check.match(FOLDER_ASKED).length * script.match(FOLDER_CHECKS).length
-  );
+  const limit = Number(FOLDER_LIMIT.exec(check)[1]);
+  const once =
+    (limit + Number(FOLDER_ASK.exec(check)[1])) *
+      check.match(FOLDER_ASKED).length +
+    (limit + Number(FOLDER_READ.exec(check)[1])) *
+      check.match(FOLDER_COMPARED).length;
+  assert.equal(check.match(FOLDER_COMPARED).length, 2);
+  assert.equal(check.split(" perl ").length, 2);
+  limits.push(once * script.match(FOLDER_CHECKS).length);
   const core = readFileSync(repoFile("scripts/production/core.sh"), "utf8");
   const [, wait] = CORE_LOCK.exec(core);
   assert.ok(limits.reduce((sum, limit) => sum + limit, 0) < Number(wait));
@@ -1290,7 +1431,12 @@ const CHANGED = {
   ],
   // What was seen counts more than what cannot be read.
   "a file was added and the record is too large": [
-    { ...part("part_001.tar.zst x", [0, "13:22:06"]), MAX_RECORD_BYTES: "99" },
+    {
+      STUB_FOLDER: folder({
+        [`${PARTS}part_001.tar.zst x`]: [0, "13:22:06"],
+        [FILE_LIST]: [16_777_217, "13:22:07.4"],
+      }),
+    },
     "a file with an unusual name",
   ],
   "the listing has a line of another form": [
@@ -1409,6 +1555,21 @@ const NOT_CHECKED = {
     { STUB_LS_STUCK: "1", limit: "\nlimit=1\n" },
     `${NEW}: the store did not answer "wal-g st ls basebackups_005/": nothing came in 1 seconds`,
   ],
+  "reading the answers takes too long": [
+    { STUB_PERL_STUCK: "1", limit: "\nlimit=1\n" },
+    `${NEW}: the answers were not compared within 1 seconds`,
+  ],
+  "the store's listing is too large to read": [
+    { MAX_RECORD_BYTES: "99" },
+    `${NEW}: the store's listing has `,
+  ],
+  "the record is too large for the default limit only": [
+    {
+      STUB_FOLDER: folder({ [FILE_LIST]: [16_777_217, "13:22:07.4"] }),
+      MAX_RECORD_BYTES: "16777217",
+    },
+    `${FILE_LIST} is not the 16777217 bytes that the store lists`,
+  ],
   "the store gives another record than it lists": [
     { STUB_FOLDER: folder({ [FILE_LIST]: [RECORD_SIZE + 1, "13:22:07.4"] }) },
     `${FILE_LIST} is not the ${RECORD_SIZE + 1} bytes that the store lists`,
@@ -1453,15 +1614,13 @@ for (const [label, overrides, expected, last] of STOPS) {
 }
 
 test("fetch: does not read a record that was replaced or is too large", (t) => {
-  for (const [record, last, said, overrides] of [
+  for (const [record, last, said] of [
     [[RECORD_SIZE, "15:00:00"], DIFFERS, "is newer than the finish marker"],
     [null, DIFFERS, "is missing"],
     [[16_777_217, "13:22:07.4"], UNCLEAR, "more than the 16777216 that"],
-    [undefined, UNCLEAR, "more than the 99 that", { MAX_RECORD_BYTES: "99" }],
   ]) {
     const run = fetchBase(t, {
-      STUB_FOLDER: folder(record === undefined ? {} : { [FILE_LIST]: record }),
-      ...overrides,
+      STUB_FOLDER: folder({ [FILE_LIST]: record }),
     });
     assert.notEqual(run.status, 0, run.said);
     assert.ok(run.said.includes(`${NEW}: ${FILE_LIST} `), run.said);
@@ -1605,8 +1764,15 @@ const instructions = (text) =>
 const FROM = /^FROM\s/u;
 const PINNED_FROM =
   /^FROM\s+(?:--\S+\s+)*\S+@sha256:[0-9a-f]{64}(?:\s+AS\s+\S+)?\s*$/iu;
-const WALG_DOWNLOAD = /github\.com\/wal-g\/wal-g\/releases\/download\//u;
-const CHECKSUMMED_ADD = /^ADD\s.*--checksum=sha256:[0-9a-f]{64}\s/u;
+const WALG_SOURCE =
+  /^ADD https:\/\/github\.com\/wal-g\/wal-g\.git#[0-9a-f]{40} \/src$/u;
+const FETCHES = /^(?:ADD|RUN)\s.*(?:https?:|\b(?:curl|wget|git)\s)/u;
+const SOURCE_SUM =
+  /^RUN sum=\$\(find \/src -type f -print0 \| LC_ALL=C sort -z \| xargs -0 sha256sum \| sha256sum\) +&& \{ \[ "\$sum" = "[0-9a-f]{64} {2}-" \] \|\| \{ [^}]*exit 1; \}; \} +&& go build /u;
+// Each of these lets a build use a module that go.sum does not name, or not check it.
+const UNCHECKED_MODULES =
+  /-mod[= ]|\bGO(?:FLAGS|SUMDB|NOSUMDB|NOSUMCHECK|PRIVATE|INSECURE|PROXY)\b/u;
+const WALG_VERSION = /\bwalgVersion=(\S+) .* main\.version=([^\s"]+)"/u;
 
 const dockerfile = () =>
   instructions(
@@ -1621,12 +1787,19 @@ test("image: every base image is pinned by digest", () => {
   }
 });
 
-test("image: the WAL-G download is checked against a sha256", () => {
-  const downloads = dockerfile().filter((line) => WALG_DOWNLOAD.test(line));
-  assert.ok(downloads.length > 0, "no WAL-G download found");
-  for (const download of downloads) {
-    assert.match(download, CHECKSUMMED_ADD);
-  }
+test("image: WAL-G is built from one commit, with modules that have a checksum", () => {
+  const lines = dockerfile().map((line) => line.trim());
+  const [source, ...others] = lines.filter((line) => FETCHES.test(line));
+  assert.match(source, WALG_SOURCE);
+  assert.deepEqual(others, []);
+  const builds = lines.filter((line) => line.includes("go build"));
+  assert.equal(builds.length, 1);
+  assert.match(builds[0], SOURCE_SUM);
+  assert.doesNotMatch(lines.join("\n"), UNCHECKED_MODULES);
+  // What WAL-G says, what the image scan reads and what the build checks are one version.
+  const [, says, scanned] = WALG_VERSION.exec(builds[0]) ?? [];
+  assert.equal(says, scanned);
+  assert.ok(lines.at(-1).includes(`wal-g --version | grep -F '${says}'`));
 });
 
 const COPIED = /^COPY\s+--chmod=0755\s+(.+)\s+\/opt\/grenmet\/pitr\/$/u;
@@ -1684,13 +1857,11 @@ test("image: the start script's gosu is ours, which hands over to setpriv", (t) 
 
 test("image: its label names the base image it is built on", () => {
   // scripts/production/core.sh refuses the image unless this equals CORE_POSTGRES_IMAGE.
-  const bases = dockerfile().filter((line) => FROM.test(line));
-  assert.equal(bases.length, 1);
+  const base = dockerfile().findLast((line) => FROM.test(line));
   const labels = dockerfile().filter((line) => line.startsWith("LABEL "));
-  assert.equal(
-    BASE_LABEL.exec(labels.join(" "))?.[1],
-    BASE_DIGEST.exec(bases[0].trim())?.[1]
-  );
+  const digest = BASE_DIGEST.exec(base.trim())?.[1];
+  assert.ok(digest);
+  assert.equal(BASE_LABEL.exec(labels.join(" "))?.[1], digest);
 });
 
 const ARCHIVE_COMMAND =

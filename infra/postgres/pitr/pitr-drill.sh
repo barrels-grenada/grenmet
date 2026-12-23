@@ -215,8 +215,9 @@ grep -q "FAILED, step: unknown" "$work/base.log" || { tail -8 "$work/base.log" >
 # The runbook's line for one that somebody here made by hand.
 docker exec -u postgres "$db" sh -c 'echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1 made" >>/var/lib/postgresql/pitr-base-backups' sh "$foreign"
 # A damaged page: WAL-G only notes it, the script must not. In its rows, then in its header.
+# Without autovacuum: when it reads the table, PostgreSQL writes its good pages back over the damage.
 for place in 12000 8204; do
-  sql "create table damaged as select generate_series(1, 5000) n; checkpoint" >/dev/null
+  sql "create table damaged with (autovacuum_enabled = off) as select generate_series(1, 5000) n; checkpoint" >/dev/null
   docker exec -u postgres "$db" sh -c 'printf "damage" | dd of="$PGDATA/$1" bs=1 seek="$2" conv=notrunc 2>/dev/null' sh "$(sql "select pg_relation_filepath('damaged')")" "$place"
   ! base_backup "$db" || die "a base backup with a page damaged at $place passed"
   grep -q "FAILED, step: pages" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the page damaged at $place was not what failed"; }
@@ -391,6 +392,21 @@ expected=$({ tail -1 <<<"$had"; base_names | tail -1; } | sort -u)
 verify=$(walg "$db" sh -c "$in_env"'wal-g wal-verify integrity 2>/dev/null') || die "wal-verify"
 grep -q 'integrity check status: OK' <<<"$verify" || { printf '%s\n' "$verify" >&2; die "WAL is missing after the oldest backup was deleted"; }
 ok "backup-list, delete and wal-verify work without the private key, and no WAL is missing"
+# The server's list was lost, and the runbook's steps wrote every name on a new one: none is good.
+list=/var/lib/postgresql/pitr-base-backups
+docker exec -u postgres "$db" sh -c 'cp "$1" "$1.kept" && sed -i "s/ good\$/ made/" "$1"' sh "$list"
+unhealthy "is not marked good on this server's list"
+docker exec -u postgres "$db" mv "$list.kept" "$list"
+# The oldest one that has to stay is gone. WAL-G lists the other one as if nothing was missing.
+docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "basebackups_005/$(head -1 <<<"$expected")_backup_stop_sentinel.json" >"$work/put.log" 2>&1 || die "st rm of the oldest finish marker"
+unhealthy "the oldest base backup that has to be in the bucket is not there"
+! base_backup -e KEEP_DAYS=0 "$db" || die "the weekly run passed although the oldest base backup is gone"
+grep -q "FAILED, step: oldest" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the missing oldest base backup was not what failed"; }
+# As the runbook says, once somebody has looked.
+docker exec -u postgres "$db" rm /var/lib/postgresql/pitr-base-backup-oldest
+take_base_backup
+docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the oldest one was named again"
+ok "a list without a good one and a missing oldest base backup are reported"
 
 step "Recovery switched off and on again"
 write_wal() { # write_wal <segments>

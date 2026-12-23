@@ -7,7 +7,8 @@
 #   sh /opt/grenmet/pitr/pitr-base-backup.sh --confirm   takes the backup
 # It leaves its result in $PITR_BASE_BACKUP. pitr-health.sh reports every result but a
 # finished one, so a failure shows in the same alert as every other problem. It also lists
-# the base backups that it made in $PITR_BASE_BACKUPS, and trusts no other.
+# the base backups that it made in $PITR_BASE_BACKUPS, and trusts no other. It remembers the
+# oldest one that has to stay in $PITR_BASE_BACKUP_OLDEST, and fails when that one is gone.
 # KEEP_DAYS: a restore can go back at least this far (default 35). It must stay longer than
 # the bucket lock (28 days), which refuses to delete anything younger.
 set -eu
@@ -84,6 +85,16 @@ only_ours() {
   unknown=$(printf '%s\n' "$listing" | pitr_unknown)
   [ "$unknown" = 0 ] || refuse "the bucket lists $unknown base backups that this server did not make: nothing is removed"
 }
+# Without this a run would take the next one for the oldest, and call that a success.
+oldest_there() {
+  oldest=$(pitr_oldest)
+  [ -z "$oldest" ] || printf '%s\n' "$listing" | pitr_backups | grep -q " $oldest\$" ||
+    refuse "$oldest is not in the bucket, but has to be: a restore cannot go back as far as it should. Nothing is removed"
+}
+both_lists() {
+  sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
+  printf '%s\n' "$listing" | pitr_backups | sed 's/^/bucket /'
+}
 # The newest good one from before the window stays, because a restore to the window's first
 # days starts from it. WAL-G's own "retain" counts backups instead: a few extra ones on one
 # day would push out the older ones that the window still needs.
@@ -95,10 +106,7 @@ only_ours() {
 # Prints that name, then the name of the one that is kept.
 oldest_needed() { # oldest_needed <time now> [<name of the new one, which is not an old one>]
   window=$(date -u -d "$1 $keep_days days ago" +%Y-%m-%dT%H:%M:%SZ)
-  {
-    sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
-    printf '%s\n' "$listing" | pitr_backups | sed 's/^/bucket /'
-  } | awk -v window="$window" -v new="${2:-}" '
+  both_lists | awk -v window="$window" -v new="${2:-}" '
     $1 == "own" && $4 == "good" {good[$3] = 1}
     $1 == "bucket" {at[$3] = $2}
     END {
@@ -113,6 +121,8 @@ if [ "$confirm" = no ]; then
   echo "DRY RUN, nothing changes. --confirm would back up $size, next to $(printf '%s\n' "$listing" | pitr_backups | grep -c . || true) base backups."
   step=unknown
   only_ours
+  step=oldest
+  oldest_there
   # There is no new one to take the bucket's time from, and nothing is removed here.
   keep=$(oldest_needed "$(now)")
   keep=${keep% *}
@@ -152,22 +162,25 @@ stored=$(printf '%s\n' "$listing" | pitr_backups | sed -n "s/ $new\$//p")
 
 step=pages
 ! grep -q 'Invalid page header' "$log" || refuse "$new holds a page with a damaged header: nothing older is removed"
-files=$(timeout -k 10 40 wal-g st cat "basebackups_005/$new/files_metadata.json" 2>/dev/null)
-case "$files" in
-  *'"CorruptBlocks":{'*) refuse "$new holds damaged pages: nothing older is removed" ;;
-  *'"Files":{'*) ;;
-  *) refuse "cannot read the file list of $new" ;;
-esac
 
 step=folder
-# What a restore asks of it, asked now, while there is time to take another one.
-sh /opt/grenmet/pitr/pitr-fetch.sh --check "$new" "$made"
+# What a restore asks of it, asked now, while there is time to take another one. It ends with
+# 4 when the backup's own record names damaged pages.
+status=0
+sh /opt/grenmet/pitr/pitr-fetch.sh --check "$new" "$made" || status=$?
+[ "$status" != 4 ] || step=pages
+[ "$status" = 0 ] || refuse "nothing older than $new is removed"
 echo "$(now) $new good" >>"$PITR_BASE_BACKUPS"
 
 step=unknown
 only_ours
 
 step=oldest
+oldest_there
+remember() { # remember <name of the oldest one that has to stay>
+  printf '%s %s\n' "$1" "$gen/$sysid" >"$PITR_BASE_BACKUP_OLDEST.new"
+  mv "$PITR_BASE_BACKUP_OLDEST.new" "$PITR_BASE_BACKUP_OLDEST"
+}
 keep=$(oldest_needed "$stored" "$new")
 if [ -n "$keep" ]; then
   # Once the older ones are gone, a restore to the window's first days has only this one.
@@ -175,8 +188,15 @@ if [ -n "$keep" ]; then
   kept=${keep#* }
   listed=$(awk -v name="$kept" '$2 == name && $3 == "good" {time = $1} END {print time}' "$PITR_BASE_BACKUPS")
   sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "$listed"
+  # Before the removal: cut off after it, the health check would miss one that had to go.
+  remember "$kept"
   step=retention
-  timeout -k 10 180 wal-g delete before "${keep% *}" --confirm
+  timeout -k 10 150 wal-g delete before "${keep% *}" --confirm
+elif [ -z "$oldest" ]; then
+  # Nothing is old enough to go, so the first good one still has to be there.
+  remember "$(both_lists | awk '
+    $1 == "own" && $4 == "good" {good[$3] = 1}
+    $1 == "bucket" && ($3 in good) {print $3; exit}')"
 fi
 record done "$new"
 echo "Base backup $new finished"

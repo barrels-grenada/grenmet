@@ -20,10 +20,14 @@ from src.cap.models import (
     CapInfo,
     CapJobEvent,
     CapJobStatus,
+    CapLifecycleState,
     CapMessageType,
     CapReference,
+    CapScope,
+    CapStatus,
     CapUrgency,
 )
+from src.cap.publish.content import format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.email_config import email_settings
@@ -37,6 +41,7 @@ from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
+from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.cap.test_dispatch import _add_published_alert
 
 _LIST = "gms-alerts"
@@ -362,6 +367,163 @@ async def test_only_a_cancellation_has_a_reason(db_async: AsyncSession) -> None:
 
     (mail,) = await _mails(db_async, identifier)
     assert mail.props["reason"] is None
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_message_sent_once_tells_the_strongest_part_also_before_its_start(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Moderate in the north now, Extreme in the south this evening: nobody writes again
+    when the evening comes."""
+    warning, start = await now_and_later(db_async)
+    identifier = warning.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+    await _run(db_async, warning, "publish.email")
+
+    more = "Other areas have their own level. Read the full warning."
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.subject == "Weather alert: Extreme rain in the South"
+    assert mail.props["severity"] == "Extreme"
+    assert mail.props["areas"] == "South"
+    assert mail.props["effective"] == format_time(start)
+    assert mail.props["otherParts"] == more
+    pushed = json.loads(sent[0]["data"])
+    assert pushed["title"] == "Extreme rain in the South"
+    assert pushed["body"] == f"Extreme from {format_time(start)}: South. {more}"
+
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert more in html
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_long_list_of_areas_never_hides_that_there_are_other_parts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warning = await message(db_async)
+    names = ", ".join(f"Made-up place {number}" for number in range(12))
+    await add_part(db_async, warning, names, CapSeverity.EXTREME, 4, 9)
+    await add_part(db_async, warning, "North", CapSeverity.MODERATE, -1, 6)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    assert len(body) <= 140
+    assert body.startswith("Extreme from ")
+    assert body.endswith("Other areas have their own level. Read the full warning.")
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_an_all_clear_for_one_area_does_not_hide_a_later_warning(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.MINOR, -1, 6, all_clear=True)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, 4, 9)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+
+    assert json.loads(sent[0]["data"])["title"] == "Severe rain in the South"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_late_cancellation_names_what_was_in_effect_when_it_was_cancelled(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cancelled two hours ago, while the north had its warning; that of the south would
+    have started since."""
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.SEVERE, -4, -1)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    await refer(db_async, cancel, warning, hours_ago=2)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["headline"] == "Severe rain in the North"
+    assert mail.props["areas"] == "North"
+    assert mail.props["effective"] is None
+    whole = "The warning is cancelled for all its areas."
+    assert mail.props["otherParts"] == whole
+    assert json.loads(sent[0]["data"])["body"] == f"Cancelled. North. {whole}"
+
+
+NOT_PUBLIC = [
+    pytest.param({"scope": CapScope.RESTRICTED}, id="restricted"),
+    pytest.param({"scope": CapScope.PRIVATE}, id="private"),
+    pytest.param({"status": CapStatus.EXERCISE}, id="practice"),
+    pytest.param({"lifecycle_state": CapLifecycleState.APPROVED}, id="not published"),
+]
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("kind", ["publish.email", "publish.push"])
+@pytest.mark.parametrize("hidden", NOT_PUBLIC)
+async def test_a_cancel_never_borrows_a_text_that_the_public_could_not_read(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    hidden: dict[str, object],
+) -> None:
+    secret = await message(db_async)
+    await add_part(db_async, secret, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    await refer(db_async, cancel, secret, hours_ago=0)
+    for name, value in hidden.items():
+        setattr(secret, name, value)
+    identifier = cancel.identifier
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, kind)
+
+    assert sent == []
+    assert await _mails(db_async, identifier) == []
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("kind", ["publish.email", "publish.push"])
+@pytest.mark.parametrize("msg_type", [CapMessageType.ACK, CapMessageType.ERROR])
+@pytest.mark.parametrize("scope", [CapScope.PUBLIC, CapScope.RESTRICTED])
+async def test_an_ack_or_error_without_a_text_tells_the_public_nothing(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    msg_type: CapMessageType,
+    scope: CapScope,
+) -> None:
+    """Its reference is not checked when it is published, and it warns nobody."""
+    named = await message(db_async, scope=scope)
+    await add_part(db_async, named, "South", CapSeverity.SEVERE, -1, 6)
+    answer = await message(db_async, msg_type)
+    await refer(db_async, answer, named, hours_ago=0, state=CapLifecycleState.PUBLISHED)
+    identifier = answer.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    job = await _run(db_async, answer, kind)
+
+    assert sent == []
+    assert await _mails(db_async, identifier) == []
+    # Not a failed delivery either: nobody is called for it.
+    assert job.status == CapJobStatus.SKIPPED
 
 
 @pytest.mark.usefixtures("push_on")

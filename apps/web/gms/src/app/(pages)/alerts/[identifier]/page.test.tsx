@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ORANGE_ACTIVE = /Orange · Be prepared/u;
+const FROM_THEN = /^From .* AST · Severe severity/u;
 const CANCELLED_AT = /Cancelled · .*AST/u;
 const ENDED_AT = /Ended · .*AST/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
@@ -182,6 +183,81 @@ describe("weather site warning page", () => {
     await renderPage();
     expect(screen.getByText("Tie up the boats.")).toBeVisible();
     expect(screen.queryByText("Leave the shore.")).toBeNull();
+  });
+
+  it("never says that an ended warning is in effect now", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        expired_at: "2026-10-18T13:00:00Z",
+        lifecycle_state: "CANCELLED",
+      }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(screen.queryByText("In effect now")).toBeNull();
+    expect(screen.queryByText("Starts")).toBeNull();
+    expect(screen.queryByText("How likely")).toBeNull();
+    expect(screen.getByText("Until")).toBeVisible();
+  });
+
+  it("never keeps the advice of a Cancel message whose text is over", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert(
+        { msg_type: "Cancel" },
+        {
+          expires: "2026-10-18T13:00:00Z",
+          instruction: "Boats can return until 1 pm.",
+        }
+      ),
+      status: "ok",
+    });
+    await renderPage();
+    expect(
+      screen.getByRole("heading", { name: "What the message said to do" })
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+    expect(screen.getByText("Advice valid until")).toBeVisible();
+  });
+
+  it("shows every other area with its own level, times and advice", async () => {
+    const [part] = alert().info ?? [];
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        info: [
+          { ...part, id: "north", severity: "Moderate" },
+          {
+            ...part,
+            areas: [{ area_desc: "South" }],
+            effective: "2099-10-18T16:00:00Z",
+            headline: "Violent wind in the South",
+            id: "south",
+            instruction: "Leave the shore by noon.",
+            severity: "Extreme",
+          },
+        ],
+      }),
+      status: "ok",
+    });
+    const { container } = await renderPageReturn();
+    expect(
+      screen.getByRole("link", { name: "Other areas have their own level" })
+    ).toHaveAttribute("href", "#other-areas");
+    const others = container.querySelector("#other-areas");
+    expect(others).toHaveTextContent("Red · Take action now");
+    expect(others).toHaveTextContent("Violent wind in the South");
+    expect(others).toHaveTextContent("South · from");
+    expect(others).toHaveTextContent("What to do: Leave the shore by noon.");
+  });
+
+  it("names the start beside the level of a warning that is still to come", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({}, { effective: "2099-10-18T16:00:00Z" }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(screen.getByText(ORANGE_ACTIVE)).toBeVisible();
+    expect(screen.getByText(FROM_THEN)).toBeVisible();
+    expect(screen.queryByText("In effect now")).toBeNull();
   });
 
   it("shows an unstated severity in grey words", async () => {

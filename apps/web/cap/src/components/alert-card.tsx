@@ -110,6 +110,7 @@ export function LevelStrip({
         <span aria-hidden="true">! </span>
       )}
       {warningLevelHeading(view.level)} · {view.event}
+      {view.startsLater ? ` · from ${formatWhen(view.effective)}` : ""}
     </p>
   );
 }
@@ -148,6 +149,11 @@ export function AlertCard({
           <span className="text-gm-text-muted">Areas: </span>
           {view.areas.length > 0 ? view.areas.join("; ") : "Not specified"}
         </p>
+        {view.others.length > 0 ? (
+          <p className="text-body-sm font-semibold">
+            Other areas have their own level: read the full alert.
+          </p>
+        ) : null}
         <AlertTimes view={view} />
         <p className="text-body text-gm-text-secondary line-clamp-3">
           {view.description}

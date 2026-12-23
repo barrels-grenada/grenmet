@@ -3,7 +3,12 @@ import type {
   CapCertainty,
   CapInfoPublic,
 } from "@barrelsgd/api-client";
-import { leadingInfo } from "@barrelsgd/gms/warning-levels";
+import {
+  hasEnded,
+  hasStarted,
+  otherPartsOnPage,
+  partOnPage,
+} from "@barrelsgd/gms/warning-parts";
 
 const GRENADA_TIME = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -70,6 +75,8 @@ export function hasWarningPage(status: string): boolean {
  * where, when, and how likely.
  */
 export interface WarningDetail {
+  /** What it says to do counts now: until it ends, or until a Cancel's text is over. */
+  adviceForNow: boolean;
   areas: string[];
   cancellationReason: string | null;
   /** Set only for a Cancel message with a text of its own: what it withdrew. */
@@ -84,11 +91,43 @@ export interface WarningDetail {
   identifier: string;
   instruction: string | null;
   issued: string | null;
+  /** The other parts that are not over: other areas with their own level. */
+  others: WarningPartDetail[];
   sender: string;
   severity: NonNullable<CapInfoPublic["severity"]>;
   starts: string | null;
+  /** The part shown is still to start. */
+  startsLater: boolean;
   status: CapAlertPublicView["status"];
   whatToExpect: string;
+}
+
+/** What one part of a warning says. */
+export interface WarningPartDetail
+  extends Pick<
+    WarningDetail,
+    | "areas"
+    | "expires"
+    | "headline"
+    | "instruction"
+    | "severity"
+    | "starts"
+    | "whatToExpect"
+  > {
+  id: string;
+}
+
+function toPartDetail(info: CapInfoPublic): WarningPartDetail {
+  return {
+    areas: (info.areas ?? []).map((area) => area.area_desc),
+    expires: formatWarningTime(info.expires),
+    headline: info.headline,
+    id: info.id,
+    instruction: info.instruction?.trim() || null,
+    severity: info.severity ?? "Unknown",
+    starts: formatWarningTime(info.onset ?? info.effective),
+    whatToExpect: info.description,
+  };
 }
 
 function naturalEndAt(alert: CapAlertPublicView, now: Date): string | null {
@@ -148,29 +187,30 @@ export function toWarningDetail(
   alert: CapAlertPublicView,
   now = new Date()
 ): WarningDetail | null {
-  const info = leadingInfo(alert.info, now, alert.expired_at);
+  const info = partOnPage(alert, now);
   if (!info) {
     return null;
   }
   const ended = endedHow(alert, now);
+  const { id: _id, ...part } = toPartDetail(info);
   return {
-    areas: (info.areas ?? []).map((area) => area.area_desc),
+    ...part,
+    adviceForNow:
+      alert.msg_type === "Cancel"
+        ? alert.lifecycle_state !== "EXPIRED" && !hasEnded(info, now)
+        : ended === null,
     cancels: alert.msg_type === "Cancel" ? cancelledWarnings(alert) : null,
     cancellationReason: ended === "cancelled" ? whyCancelled(alert) : null,
     certainty: CERTAINTY_LABEL[info.certainty ?? "Unknown"],
     ended,
     endedAt: ended ? formatWarningTime(endedAt(alert, now)) : null,
     event: info.event,
-    expires: formatWarningTime(info.expires),
-    headline: info.headline,
     identifier: alert.identifier,
-    instruction: info.instruction?.trim() || null,
     issued: formatWarningTime(alert.sent),
+    others: otherPartsOnPage(alert, now).map(toPartDetail),
     sender: info.sender_name || "Grenada Meteorological Service",
-    severity: info.severity ?? "Unknown",
-    starts: formatWarningTime(info.onset ?? info.effective),
+    startsLater: !hasStarted(info, now),
     status: alert.status,
-    whatToExpect: info.description,
   };
 }
 
@@ -201,7 +241,7 @@ export function recentlyEnded(
       if (alert.replaced_by_identifier || alert.msg_type === "Cancel") {
         return [];
       }
-      const info = leadingInfo(alert.info, now, alert.expired_at);
+      const info = partOnPage(alert, now);
       const end =
         alert.expired_at ??
         naturalEndAt(alert, now) ??

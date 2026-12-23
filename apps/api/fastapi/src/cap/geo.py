@@ -1,9 +1,10 @@
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from src.cap.leading import has_ended
+from src.cap.leading import is_all_clear, parts_in_effect
 from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
-from src.utils.datetime import utc_now
 
 
 def circle_values(
@@ -22,14 +23,21 @@ def circle_values(
 
 
 def alerts_to_feature_collection(
-    alerts: list[CapAlertPublic], *, now: datetime | None = None
+    alerts: list[CapAlertPublic],
+    *,
+    now: datetime,
+    standing_in: Collection[UUID] = frozenset(),
 ) -> dict[str, Any]:
-    """Every area with the text and level of its own block; ended blocks are left out."""
-    instant = now or utc_now()
+    """Every area under a warning at ``now``, with the text and level of its own part.
+
+    A part that is over or has not started colours nothing, and neither does an All
+    Clear: its area is no longer under a warning. ``standing_in`` holds the parts that
+    show before their own start (``public_queries.parts_standing_in``).
+    """
     features: list[dict[str, Any]] = []
     for alert in alerts:
-        for info in alert.info:
-            if has_ended(info, instant):
+        for info in parts_in_effect(alert.info, now, standing_in):
+            if is_all_clear(info):
                 continue
             for area in info.areas:
                 features.extend(_area_features(alert, info, area))

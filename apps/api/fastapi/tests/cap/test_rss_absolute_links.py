@@ -1,6 +1,6 @@
 """RSS channel and item links must be absolute URLs (feed readers, WMO Alert Hub)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -80,3 +80,28 @@ def test_rss_item_has_the_title_of_the_most_severe_block() -> None:
     channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
     assert channel is not None
     assert channel.findtext("item/title") == "Red heavy rain warning"
+
+
+def test_rss_item_says_when_it_starts_and_that_other_areas_have_their_own_level() -> (
+    None
+):
+    now = datetime.now(UTC)
+    later = _info(
+        1,
+        severity="Extreme",
+        description="Dangerous rain tonight.",
+        effective=(now + timedelta(hours=4)).isoformat(),
+    )
+    alert = _alert("CAP-5", None)
+
+    def text(*infos: CapInfoPublic) -> str:
+        alert.info = list(infos)
+        channel = DefusedET.fromstring(router._rss_xml([alert])).find("channel")
+        assert channel is not None
+        return channel.findtext("item/description") or ""
+
+    more = "Other areas have their own level. Read the full warning."
+    # What is in effect now comes first; the evening is one of the other parts.
+    assert text(_info(severity="Moderate"), later) == f"Rain bands.\n\n{more}"
+    assert text(later).startswith("Starts ")
+    assert text(later).endswith("AST.\n\nDangerous rain tonight.")

@@ -81,6 +81,60 @@ describe("a warning with two areas that end at different times", () => {
   it("is over when the last one has ended", () => {
     expect(splitActive([both()], new Date(ends(18))).actual).toEqual([]);
   });
+
+  it("names the other one, so nobody takes one level for all areas", () => {
+    const [view] = splitActive([both()], NOW).actual;
+    expect(view?.others.map((part) => [part.level, part.areas])).toEqual([
+      ["be-aware", ["Grenada"]],
+    ]);
+  });
+});
+
+describe("a warning that starts later", () => {
+  const tonight = alert("a", {
+    effective: "2026-10-18T22:00:00Z",
+    expires: "2026-10-19T04:00:00Z",
+    id: "tonight",
+    severity: "Extreme",
+  });
+
+  it("is not active and gives no level before its start", () => {
+    const { actual } = splitActive([tonight], NOW);
+    expect(actual).toEqual([]);
+    expect(overallLevel(actual)).toBe("none");
+    const begun = splitActive([tonight], new Date("2026-10-18T22:00:00Z"));
+    expect(begun.actual).toHaveLength(1);
+  });
+
+  it("is active when it stands in for the warning that it replaced", () => {
+    const { actual } = splitActive([tonight], NOW, new Set(["tonight"]));
+    expect(actual.map((view) => [view.severity, view.startsLater])).toEqual([
+      ["Extreme", true],
+    ]);
+  });
+
+  it("has a page that says so", () => {
+    expect(toAlertView(tonight, NOW)).toMatchObject({
+      severity: "Extreme",
+      startsLater: true,
+    });
+  });
+
+  it("does not raise the level of a part that is in effect", () => {
+    const both = alert(
+      "a",
+      {},
+      {
+        info: [
+          ...(alert("a", { expires: "2026-10-18T20:00:00Z" }).info ?? []),
+          ...(tonight.info ?? []),
+        ],
+      }
+    );
+    const [view] = splitActive([both], NOW).actual;
+    expect(view?.severity).toBe("Moderate");
+    expect(view?.others.map((part) => part.level)).toEqual(["take-action"]);
+  });
 });
 
 describe("severity ordering", () => {

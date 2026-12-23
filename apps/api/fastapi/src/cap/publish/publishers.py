@@ -47,7 +47,7 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
-from src.cap.publish.content import referenced_alert
+from src.cap.publish.content import cancelled_warning
 from src.cap.publish.pictures import state_of
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
@@ -476,11 +476,9 @@ async def _picture_source(
 
     infos = await blocks(alert.id)
     source = alert.id
-    if not infos and alert.msg_type == CapMessageType.CANCEL:
-        referenced = await referenced_alert(session, alert)
-        if referenced is not None:
-            source = referenced.id
-            infos = await blocks(source)
+    if not infos and (warning := await cancelled_warning(session, alert)):
+        source = warning.id
+        infos = await blocks(source)
     return infos, await _alert_areas(session=session, alert_id=source)
 
 

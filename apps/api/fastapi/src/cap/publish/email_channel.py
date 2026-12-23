@@ -15,7 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent
-from src.cap.publish.content import load_content
+from src.cap.publish.content import load_content, nothing_to_tell
 from src.cap.publish.publishers import PublishError, _resolve_alert
 from src.email_config import email_settings
 from src.notifications import service as notification_service
@@ -36,6 +36,8 @@ async def publish_email(
     alert = await _resolve_alert(session=session, job=job)
     content = await load_content(session=session, alert=alert)
     if content is None:
+        if nothing_to_tell(alert):
+            return {"skipped": True, "reason": "no text for people", "kind": job.kind}
         raise PublishError({"error": "alert has no info block to email"})
 
     subscribers = (
@@ -82,6 +84,7 @@ async def publish_email(
                 "areas": content.areas,
                 "effective": content.effective,
                 "expires": content.expires,
+                "otherParts": content.other_parts,
                 "instruction": content.instruction,
                 "reason": content.reason,
                 "alertLink": content.alert_link,

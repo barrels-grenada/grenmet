@@ -157,7 +157,8 @@ def test_source_bulletin_link_requires_an_exact_revision() -> None:
 def test_geojson_contains_alert_area_features() -> None:
     alert = _alert()
 
-    feature_collection = alerts_to_feature_collection([alert])
+    now = datetime.now(UTC).replace(tzinfo=None)
+    feature_collection = alerts_to_feature_collection([alert], now=now)
 
     assert feature_collection["type"] == "FeatureCollection"
     assert len(feature_collection["features"]) == 1

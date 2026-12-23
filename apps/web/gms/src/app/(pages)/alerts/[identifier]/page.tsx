@@ -78,6 +78,9 @@ function WarningStrip({
       )}
       {!detail.ended && (
         <span className="text-body-sm leading-body-sm">
+          {detail.startsLater && detail.starts
+            ? `From ${detail.starts} · `
+            : ""}
           {detail.severity === "Unknown"
             ? detail.certainty
             : `${detail.severity} severity · ${detail.certainty}`}
@@ -108,14 +111,98 @@ function CancelledWarnings({ identifiers }: { identifiers: string[] }) {
   );
 }
 
-/** The words above the text: what an ended warning said is not advice for now. */
+/**
+ * The words above the text: what an ended warning said is not advice for now, and
+ * neither is a Cancel message whose own text is over.
+ */
 function headings(detail: NonNullable<ReturnType<typeof toWarningDetail>>) {
-  return detail.ended && !detail.cancels
-    ? { advice: "What the warning said to do", expect: "What was expected" }
-    : { advice: "What to do", expect: "What to expect" };
+  return detail.adviceForNow
+    ? { advice: "What to do", expect: "What to expect" }
+    : {
+        advice: `What the ${detail.cancels ? "message" : "warning"} said to do`,
+        expect: "What was expected",
+      };
 }
 
-/** Where, when and how likely. A Cancel message calls the hazard off: no times. */
+/**
+ * When it counts. A Cancel message calls the hazard off, so its own end is only that
+ * of its advice. An ended warning gives its times and claims nothing about now.
+ */
+function whenItCounts(
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>
+): [string, string | null][] {
+  if (detail.cancels) {
+    return [["Advice valid until", detail.expires]];
+  }
+  if (detail.ended) {
+    return [
+      ["From", detail.starts],
+      ["Until", detail.expires],
+    ];
+  }
+  return [
+    ["Starts", detail.starts ?? "In effect now"],
+    ["Until", detail.expires ?? "Until further notice"],
+    ["How likely", detail.certainty],
+  ];
+}
+
+/** The other parts of the warning, each with its own level, times and advice. */
+function OtherAreas({
+  detail,
+}: {
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
+}) {
+  if (detail.others.length === 0) return null;
+  return (
+    <div className="scroll-mt-24" id="other-areas">
+      <PageSection heading="Other areas">
+        <ul className="flex flex-col gap-4">
+          {detail.others.map((part) => {
+            const level = severityLevel(part.severity);
+            return (
+              <li
+                className="border-gm-border bg-gm-surface flex flex-col gap-2 rounded border p-4 lg:p-5"
+                key={part.id}
+              >
+                <span
+                  className={cn(
+                    "text-label leading-label self-start rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+                    WARNING_LEVEL_SURFACE[level]
+                  )}
+                >
+                  {detail.ended ? "Was " : ""}
+                  {warningLevelHeading(level)}
+                </span>
+                <h3 className="text-body-base text-gm-heading leading-body-base font-bold">
+                  {part.headline}
+                </h3>
+                <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+                  {part.areas.length > 0
+                    ? part.areas.join(", ")
+                    : "Areas not stated"}
+                  {part.starts ? ` · from ${part.starts}` : ""}
+                  {part.expires ? ` · until ${part.expires}` : ""}
+                </p>
+                <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
+                  {part.whatToExpect}
+                </p>
+                {part.instruction && (
+                  <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
+                    <strong>{headings(detail).advice}:</strong>{" "}
+                    {part.instruction}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </PageSection>
+    </div>
+  );
+}
+
+/** Where, when and how likely. */
 function WarningFacts({
   detail,
 }: {
@@ -128,13 +215,7 @@ function WarningFacts({
           "Where",
           detail.areas.length > 0 ? detail.areas.join(", ") : "Not stated",
         ],
-        ...(detail.cancels
-          ? []
-          : [
-              ["Starts", detail.starts ?? "In effect now"],
-              ["Until", detail.expires ?? "Until further notice"],
-              ["How likely", detail.certainty],
-            ]),
+        ...whenItCounts(detail),
         ["Issued", detail.issued],
         ["Issued by", detail.sender],
       ].map(([term, value]) =>
@@ -238,6 +319,17 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
       <WarningStrip detail={detail} />
 
+      {detail.others.length > 0 && (
+        <p className="text-body-base leading-body-base -mt-4 mb-6">
+          <a
+            className="text-gm-blue-ink inline-flex min-h-11 items-center font-semibold underline"
+            href="#other-areas"
+          >
+            Other areas have their own level
+          </a>
+        </p>
+      )}
+
       {detail.cancellationReason && (
         <p className="border-gm-border bg-gm-surface text-body-base text-gm-text-primary leading-body-base mb-6 rounded border p-4 lg:p-5">
           Reason: {detail.cancellationReason}
@@ -259,6 +351,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
                 `No specific actions were issued with this ${detail.cancels ? "message" : "warning"}. Follow updates from the Grenada Meteorological Service and advice from NaDMA.`}
             </p>
           </PageSection>
+          <OtherAreas detail={detail} />
         </div>
 
         <aside>

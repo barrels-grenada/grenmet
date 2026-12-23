@@ -144,8 +144,10 @@ src/app/
   text of its own has a page: grey, "Cancelled", its own instructions, the reason and
   a link to the warning; without a text its address opens the warning it cancels
   (`cancelledWarnings`). The text of a warning is chosen as the feed chooses it
-  (`leadingInfo` of `packages/gms`): the most severe part in effect, and a part that is
-  over never stands for one still to come. A page that leaves the
+  (`partOnPage` of `packages/gms/src/warning-parts.ts`): the most severe part in effect,
+  else the one to come, with its start. Every other part that is not over has its own
+  level, times and advice under "Other areas". An ended warning gives its times and never
+  says "In effect now"; the advice of a Cancel message counts until its text is over. A page that leaves the
   menu but still redirects goes into `RETIRED_MENU_PAGES` in
   `packages/gms/src/link-recognition.ts`, so a stored CMS link stays a page and
   not a warning identifier.

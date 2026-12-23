@@ -11,7 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.notifications import gms
+from src.utils.datetime import utc_now
 
+from .common import _as_naive
+from .leading import has_started, other_parts, part_to_tell, part_withdrawn
 from .models import (
     CapAlert,
     CapInfo,
@@ -19,6 +22,7 @@ from .models import (
     CapScope,
     CapStatus,
 )
+from .publish.content import format_time
 from .transitions import EVER_PUBLISHED_STATES
 
 ACTIONS = {
@@ -37,14 +41,39 @@ def is_public(alert: CapAlert) -> bool:
 
 
 async def headline(session: AsyncSession, alert: CapAlert) -> str:
-    """The first information block's headline, or the identifier when there is none."""
-    found = await session.scalar(
-        select(CapInfo.headline)
-        .where(CapInfo.alert_id == alert.id)
-        .order_by(CapInfo.sequence)
-        .limit(1)
-    )
-    return found or alert.identifier
+    """The headline to tell once, or the identifier when there is none."""
+    info = part_to_tell(await _infos_of(session, alert), utc_now())
+    return info.headline if info else alert.identifier
+
+
+async def _infos_of(session: AsyncSession, alert: CapAlert) -> list[CapInfo]:
+    infos = await session.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    return list(infos.all())
+
+
+async def _what_changed(
+    session: AsyncSession, alert: CapAlert, about: CapAlert | None
+) -> str:
+    """The headline of a changed warning, with its start when that is still to come and
+    a word on its other parts. Of ``about``, the warning a Cancel ended, what was in
+    effect at that moment."""
+    infos = await _infos_of(session, about or alert)
+    if about is None:
+        now = utc_now()
+        info = part_to_tell(infos, now)
+    else:
+        now = _as_naive(about.expired_at or alert.sent)
+        info = part_withdrawn(infos, now)
+    if info is None:
+        return (about or alert).identifier
+    more = []
+    if about is None and not has_started(info, now):
+        more.append(f"from {format_time(info.effective)}")
+    if other_parts(infos, info, now):
+        more.append(
+            "and its other areas" if about else "other areas have their own level"
+        )
+    return f"{info.headline} ({'; '.join(more)})" if more else info.headline
 
 
 async def notify_schema_mismatch(
@@ -102,7 +131,7 @@ async def notify_warning_changed(
         staff,
         {
             "action": action,
-            "headline": await headline(session, about or alert),
+            "headline": await _what_changed(session, alert, about),
             "identifier": alert.identifier,
         },
         link_path=gms.alert_link(alert.identifier, alert.id, public=is_public(alert)),

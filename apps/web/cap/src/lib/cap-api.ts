@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
 import type { FeedResult } from "@/lib/feed-client";
 import { createFeedClient } from "@/lib/feed-client";
 import { reportError } from "@/lib/report-error";
+import { findStandingIn } from "@/lib/standing-in";
 
 export type { FeedResult } from "@/lib/feed-client";
 
@@ -58,7 +59,7 @@ const featureCollectionSchema = z.object({
 export type AlertFeature = z.infer<typeof alertFeatureSchema>;
 export type AlertFeatures = z.infer<typeof featureCollectionSchema>;
 
-/** Active public alerts (all statuses; only Actual alerts are served). */
+/** Published alerts that are not over, also those that start later; Actual only. */
 export const fetchActive = cache(
   (): Promise<FeedResult<CapAlertPublicView[]>> =>
     client
@@ -80,6 +81,12 @@ export const fetchAlert = cache(
       capAlertPublicViewSchema
     )
 );
+
+/** The parts of the listed alerts that show before their own start. */
+export const fetchStandingIn = (
+  alerts: readonly CapAlertPublicView[],
+  now: Date
+) => findStandingIn(alerts, now, fetchAlert);
 
 /** Active Actual alerts as map features. */
 export const fetchActiveFeatures = cache(

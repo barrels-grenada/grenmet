@@ -1,11 +1,17 @@
 import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import type { WarningLevel } from "@barrelsgd/gms/warning-levels";
 import {
-  leadingInfo,
   severityLevel,
   WARNING_LEVEL_LABEL,
   WARNING_SEVERITY_RANK,
 } from "@barrelsgd/gms/warning-levels";
+import {
+  hasStarted,
+  otherParts,
+  otherPartsOnPage,
+  partInEffect,
+  partOnPage,
+} from "@barrelsgd/gms/warning-parts";
 
 // Pure mapping helpers for the public alert hub. Safe in Server and Client
 // Components; fetching and the last-known-good store live in cap-api.ts.
@@ -34,6 +40,20 @@ export {
   warningLevelHeading,
 } from "@barrelsgd/gms/warning-levels";
 
+type Info = NonNullable<CapAlertPublicView["info"]>[number];
+
+/** What one part of an alert says: its level, areas, times and text. */
+export interface PartView {
+  areas: string[];
+  description: string;
+  effective: string | null;
+  expires: string | null;
+  headline: string;
+  id: string;
+  instruction: string | null;
+  level: WarningLevel;
+}
+
 /** What one alert looks like on a card, flattened from CAP's nested shape. */
 export interface AlertView {
   areas: string[];
@@ -51,10 +71,14 @@ export interface AlertView {
   lifecycle: string;
   msgType: string;
   onset: string | null;
+  /** The other parts that are not over: other areas with their own level. */
+  others: PartView[];
   /** Identifier of the warning that replaced this one, if any. */
   replacedBy: string | null;
   sent: string;
   severity: Severity;
+  /** The part shown is still to start. */
+  startsLater: boolean;
   status: string;
   urgency: Urgency;
 }
@@ -77,40 +101,53 @@ function endedAtOf(
   return null;
 }
 
+function toPartView(info: Info): PartView {
+  const areas = (info.areas ?? []).map((area) => area.area_desc.trim());
+  return {
+    areas: [...new Set(areas)].filter(Boolean),
+    description: info.description,
+    effective: info.effective ?? info.onset ?? null,
+    expires: info.expires ?? null,
+    headline: info.headline,
+    id: info.id,
+    instruction: info.instruction ?? null,
+    level: severityLevel(info.severity ?? "Unknown"),
+  };
+}
+
 /**
- * Flattens a CAP alert to what a card shows: the block that `leadingInfo`
- * takes at `now`. Returns null for an alert with no info block, which has
- * nothing to display.
+ * Flattens a CAP alert to what its own page shows at `now` (`partOnPage`). Returns
+ * null for an alert with no info block, which has nothing to display.
  */
 export function toAlertView(
   alert: CapAlertPublicView,
   now = new Date()
 ): AlertView | null {
-  const info = leadingInfo(alert.info, now, alert.expired_at);
-  if (!info) {
-    return null;
-  }
-  const areas = [
-    ...new Set((info.areas ?? []).map((area) => area.area_desc.trim())),
-  ].filter(Boolean);
+  const info = partOnPage(alert, now);
+  return info ? viewOf(alert, info, otherPartsOnPage(alert, now), now) : null;
+}
+
+function viewOf(
+  alert: CapAlertPublicView,
+  info: Info,
+  others: Info[],
+  now: Date
+): AlertView {
+  const { id: _id, ...part } = toPartView(info);
   return {
-    areas,
+    ...part,
     certainty: info.certainty ?? "Unknown",
-    description: info.description,
-    effective: info.effective ?? info.onset ?? null,
     event: info.event,
-    expires: info.expires ?? null,
-    headline: info.headline,
     identifier: alert.identifier,
-    instruction: info.instruction ?? null,
-    endedAt: endedAtOf(alert, info.expires ?? null),
-    level: severityLevel(info.severity ?? "Unknown"),
+    endedAt: endedAtOf(alert, part.expires),
     lifecycle: alert.lifecycle_state,
     msgType: alert.msg_type,
     replacedBy: alert.replaced_by_identifier ?? null,
     onset: info.onset ?? null,
+    others: others.map(toPartView),
     sent: alert.sent,
     severity: info.severity ?? "Unknown",
+    startsLater: !hasStarted(info, now),
     status: alert.status,
     urgency: info.urgency ?? "Unknown",
   };
@@ -135,8 +172,8 @@ export function sortNewestFirst(views: AlertView[]): AlertView[] {
 }
 
 /**
- * True when the alert is in force at `now`. Cancel messages are never active
- * warnings, and an alert past its expiry is dropped even if the API still
+ * True while the alert has not ended: it may still have to start. Cancel messages are
+ * never active warnings, and an alert past its expiry is dropped even if the API still
  * lists it: last-known-good data must not resurrect an ended warning.
  */
 export function isInForce(view: AlertView, now: Date): boolean {
@@ -152,6 +189,17 @@ export function isInForce(view: AlertView, now: Date): boolean {
   return true;
 }
 
+/**
+ * True while what the alert says to do counts. A Cancel message warns of nothing, but
+ * its own advice ("boats can return") counts until its text is over.
+ */
+export function isAdviceForNow(view: AlertView, now: Date): boolean {
+  return view.msgType === "Cancel"
+    ? view.lifecycle !== "EXPIRED" &&
+        !(view.expires && Date.parse(view.expires) <= now.getTime())
+    : isInForce(view, now);
+}
+
 /** The time to show beside "Ended": the recorded end, else the expiry. */
 export function endedTime(view: AlertView): string | null {
   return view.endedAt ?? view.expires;
@@ -165,15 +213,22 @@ export interface ActiveSplit {
 /**
  * The public API serves only Actual alerts on its alert feeds (#4299), so the
  * hub never shows drills; any other status that slips through is dropped here
- * rather than presented as a live warning.
+ * rather than presented as a live warning. The feed also holds warnings that start
+ * later: those are not active yet, except the parts in `standingIn`
+ * (`fetchStandingIn`).
  */
 export function splitActive(
   alerts: CapAlertPublicView[],
-  now: Date
+  now: Date,
+  standingIn?: ReadonlySet<string>
 ): ActiveSplit {
   const views = alerts
-    .map((alert) => toAlertView(alert, now))
-    .filter((view): view is AlertView => view !== null)
+    .flatMap((alert) => {
+      const info = partInEffect(alert.info, now, standingIn);
+      return info
+        ? [viewOf(alert, info, otherParts(alert.info, info, now), now)]
+        : [];
+    })
     .filter((view) => view.status === "Actual" && isInForce(view, now));
   return { actual: sortBySeverity(views) };
 }

@@ -4,6 +4,8 @@ import {
   isProductKind,
   productTitle,
 } from "@barrelsgd/gms/products";
+import type { WarningPart } from "@barrelsgd/gms/warning-parts";
+import { partOnPage } from "@barrelsgd/gms/warning-parts";
 import type { EditorialLink, LinkCategory } from "./editorial-links";
 
 type Fetcher = typeof fetch;
@@ -112,9 +114,14 @@ async function warningCheck(
   if (reply?.status === 404) return { label: fallback, state: "gone" };
   if (!reply?.ok) return { label: fallback, state: "unknown" };
   const body = reply.body as {
-    info?: { headline?: string | null; event?: string | null }[];
+    expired_at?: string | null;
+    info?: (WarningPart & {
+      headline?: string | null;
+      event?: string | null;
+    })[];
   } | null;
-  const info = body?.info?.[0];
+  // The headline that its page opens with.
+  const info = body ? partOnPage(body, new Date()) : null;
   const title = info?.headline || info?.event;
   return {
     label: title ? { title, category: "cap" } : fallback,

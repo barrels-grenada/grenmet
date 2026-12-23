@@ -2995,16 +2995,17 @@ owns eligibility, selection of the information block, hazard grouping and
 severity ordering. It selects Public-scope, PUBLISHED Alert/Update records
 whose sent time is not in the future. Information blocks must be effective
 and not expired at the selection clock; an onset in the future does not hide
-an already-effective warning. An Update that takes effect later is selected from
-the moment it is published when it replaced a warning that was in effect, because
-publishing it ended that warning; an Update of a warning that had not started waits
-for its own start. An active English block is preferred, then the most severe one,
-then sequence/ID order, with one displayed warning per alert. An All Clear block for
-one area comes after the blocks that still warn. Email, browser alerts,
-the RSS feed, the newsletter, the advisory snapshot and the CAP integration events take
-the same block (`src/cap/leading.py`). In the
-GeoJSON every area carries the text and severity of its own block, and an ended block
-is left out. `expired_at` of a warning that ended by time is the end of its last
+an already-effective warning. A block of an Update that starts later is selected from
+the moment the Update is published when one of its places had the warning that the
+Update replaced and has no earlier block of the Update, because publishing it ended that
+warning; it is not selected again in a gap between two periods. An active English block
+is preferred, then the most severe one, then sequence/ID order, with one displayed
+warning per alert. An All Clear block for one area comes after the blocks that still
+warn. In the GeoJSON every area carries the text and severity of its own block; blocks
+that are over or still to start, and areas with only an All Clear, are left out. Texts
+that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
+snapshot, the CAP integration events) take the strongest block that is not over, also
+before its start, and give that start (`src/cap/leading.py`). `expired_at` of a warning that ended by time is the end of its last
 block. Existing display hazard groups are retained, with unmatched events under Other warnings.
 These event-name groups are presentation categories, not CAP event codes. The first
 group whose words the event holds is taken, Tsunami first. Short words such as "sea",

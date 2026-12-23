@@ -25,6 +25,7 @@ from src.cap.models import (
 from src.cap.schemas import CapAlertPublic, CapInfoPublic
 from src.hazard_library.cap_codes import CapCategory, CapSeverity
 from src.utils.datetime import utc_now
+from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.factories import make_user
 
 NOW = datetime(2026, 9, 17, 12, tzinfo=UTC)
@@ -310,17 +311,16 @@ def test_an_update_shows_the_block_that_has_started_before_a_later_one():
     )
     now = info(sequence=1, headline="Now", effective=NOW - timedelta(hours=1))
 
-    def shown(*blocks, taking_over=True):
+    def shown(*blocks, early=()):
         update = alert(msg_type="Update", info=list(blocks))
-        result = service.select_public_warnings(
-            [update], NOW, taking_over={update.id} if taking_over else set()
-        )
+        result = service.select_public_warnings([update], NOW, standing_in=early)
         return [a.headline for group in result.groups for a in group.alerts]
 
     assert shown(later, now) == ["Now"]
-    assert shown(later) == ["From this evening"]
     # It replaced nothing in effect, so it waits for its own start.
-    assert shown(later, taking_over=False) == []
+    assert shown(later) == []
+    # It stands in for a warning that it replaced.
+    assert shown(later, early={later.id}) == ["From this evening"]
 
 
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
@@ -529,6 +529,8 @@ async def _seed_alert(
         lifecycle_state=(
             CapLifecycleState.EXPIRED if replaced_at else CapLifecycleState.PUBLISHED
         ),
+        # Publishing a message ends the one it replaces: one instant in both rows.
+        published_at=replaces.expired_at if replaces else None,
         expired_at=replaced_at,
         created_by_user_id=creator_id,
     )
@@ -784,13 +786,20 @@ async def test_the_search_ends_when_two_updates_name_each_other(
         replaced_at=NOW_NAIVE - HOUR,
     )
     db_async.add(_reference(first, second))
+    first.published_at = second.expired_at
     await db_async.commit()
-
-    found = await public_queries._updates_taking_over(
-        session=db_async, update_ids=[first.id, second.id]
+    await _seed_alert(
+        db_async,
+        creator_id=creator.id,
+        identifier=f"third-{uuid4()}",
+        infos=[NOT_STARTED],
+        msg_type=CapMessageType.UPDATE,
+        replaces=second,
     )
 
-    assert found == frozenset()
+    result = await service.public_warnings(session=db_async)
+
+    assert _shown(result) == []
 
 
 async def test_cancel_and_publish_invalidate_the_cached_warnings(
@@ -902,3 +911,116 @@ async def test_cached_public_feeds_serve_a_hit_like_a_miss_and_cancel_clears_the
     rss = await async_client.get("/api/cap/rss.xml")
     assert rss.status_code == 200
     assert cancel_message.identifier in rss.text
+
+
+async def _map(client: httpx.AsyncClient) -> dict[str, str]:
+    """The level of every area that the public map colours."""
+    answer = await client.get("/api/cap/alerts.geojson")
+    assert answer.status_code == 200
+    return {
+        item["properties"]["areaDesc"]: item["properties"]["severity"]
+        for item in answer.json()["features"]
+    }
+
+
+async def _listed(client: httpx.AsyncClient) -> list[tuple[str, list[str]]]:
+    answer = await client.get("/api/cap/warnings")
+    assert answer.status_code == 200
+    return [
+        (warning["headline"], warning["areas"])
+        for group in answer.json()["groups"]
+        for warning in group["alerts"]
+    ]
+
+
+@pytest.fixture
+def no_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+
+    async def forget(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(fake, "get", forget)
+    monkeypatch.setattr(cache, "_get_client", lambda: fake)
+
+
+@pytest.mark.usefixtures("no_cache")
+async def test_a_later_part_is_not_on_the_list_or_the_map_yet(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    await now_and_later(db_async)
+
+    assert await _listed(async_client) == [("Moderate rain in the North", ["North"])]
+    assert await _map(async_client) == {"North": "Moderate"}
+
+
+@pytest.mark.usefixtures("no_cache")
+async def test_an_all_clear_colours_no_area(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    warning = await message(db_async)
+    await add_part(
+        db_async, warning, "North", CapSeverity.EXTREME, -1, 6, all_clear=True
+    )
+
+    assert await _listed(async_client) == [("Extreme rain in the North", ["North"])]
+    assert await _map(async_client) == {}
+
+    await add_part(db_async, warning, "South", CapSeverity.MODERATE, -1, 6)
+
+    assert await _listed(async_client) == [("Moderate rain in the South", ["South"])]
+    assert await _map(async_client) == {"South": "Moderate"}
+
+
+@pytest.mark.usefixtures("no_cache")
+async def test_an_update_leaves_no_area_without_the_warning_it_had(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The replaced warning was in effect for two areas. Its Update lowers the level of
+    one at once, and has a part for the other that starts later."""
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North, South", CapSeverity.SEVERE, -4, 6)
+    update = await message(db_async, CapMessageType.UPDATE)
+    await add_part(db_async, update, "North", CapSeverity.MODERATE, -2, 6)
+    await add_part(db_async, update, "South", CapSeverity.SEVERE, 4, 9)
+    await refer(db_async, update, warning, hours_ago=1)
+
+    assert await _listed(async_client) == [("Severe rain in the South", ["South"])]
+    assert await _map(async_client) == {"North": "Moderate", "South": "Severe"}
+
+
+@pytest.mark.usefixtures("no_cache")
+async def test_an_update_does_not_come_back_between_its_two_periods(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.SEVERE, -6, 6)
+    update = await message(db_async, CapMessageType.UPDATE)
+    await add_part(db_async, update, "North", CapSeverity.SEVERE, -4, -2)
+    await add_part(db_async, update, "North", CapSeverity.SEVERE, 4, 6)
+    await refer(db_async, update, warning, hours_ago=4)
+
+    assert await _listed(async_client) == []
+    assert await _map(async_client) == {}
+
+
+@pytest.mark.usefixtures("no_cache")
+async def test_an_update_brings_back_no_area_that_an_earlier_update_had_let_go(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The last Update names every earlier message (#913). The first warning was for the
+    south as well, but the south had no warning any more when the last one came."""
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North, South", CapSeverity.SEVERE, -6, 6)
+    first = await message(db_async, CapMessageType.UPDATE)
+    await add_part(db_async, first, "North", CapSeverity.SEVERE, -4, 6)
+    await refer(db_async, first, warning, hours_ago=4)
+    last = await message(db_async, CapMessageType.UPDATE)
+    await add_part(db_async, last, "North", CapSeverity.MODERATE, -2, 6)
+    await add_part(db_async, last, "South", CapSeverity.SEVERE, 4, 9)
+    await refer(db_async, last, first, hours_ago=1)
+    db_async.add(_reference(last, warning))
+    await db_async.commit()
+
+    assert await _listed(async_client) == [("Moderate rain in the North", ["North"])]
+    assert await _map(async_client) == {"North": "Moderate"}

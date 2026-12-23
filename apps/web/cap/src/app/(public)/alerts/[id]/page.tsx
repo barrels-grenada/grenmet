@@ -6,7 +6,15 @@ import { AlertFacts, AlertTimes, LevelStrip } from "@/components/alert-card";
 import { FeedStatus, Unreachable } from "@/components/feed-status";
 import { PrintButton } from "@/components/print-button";
 import { ShareAlertButton } from "@/components/share-alert-button";
-import { formatWhen, isInForce, toAlertView } from "@/lib/alerts";
+import type { PartView } from "@/lib/alerts";
+import {
+  formatWhen,
+  isAdviceForNow,
+  isInForce,
+  toAlertView,
+  WARNING_LEVEL_SURFACE,
+  warningLevelHeading,
+} from "@/lib/alerts";
 import { fetchAlert } from "@/lib/cap-api";
 import { fetchEventIcons } from "@/lib/event-icons";
 
@@ -83,6 +91,7 @@ export default async function AlertPage({
 
   const icons = await iconsRequest;
   const ended = !isInForce(view, now);
+  const heading = headings(isAdviceForNow(view, now), view.msgType);
   const xmlHref = `/feeds/alerts/${encodeURIComponent(view.identifier)}.xml`;
 
   return (
@@ -129,11 +138,18 @@ export default async function AlertPage({
             <span className="text-gm-text-muted">Areas: </span>
             {view.areas.length > 0 ? view.areas.join("; ") : "Not specified"}
           </p>
-          <AlertText
-            description={view.description}
-            forNow={!ended || view.msgType === "Cancel"}
-            instruction={view.instruction}
-          />
+          {view.others.length > 0 ? (
+            <p className="text-body-sm">
+              <a
+                className="text-gm-blue-ink inline-flex min-h-11 items-center font-semibold underline"
+                href="#other-areas"
+              >
+                Other areas have their own level
+              </a>
+            </p>
+          ) : null}
+          <AlertText heading={heading} view={view} />
+          <OtherAreas ended={ended} heading={heading} parts={view.others} />
           <p className="text-body-sm text-gm-text-secondary">
             Issued by the Grenada Meteorological Service,{" "}
             {formatWhen(view.sent)} (Grenada time). Reference {view.identifier}.
@@ -164,36 +180,102 @@ export default async function AlertPage({
   );
 }
 
+interface Headings {
+  advice: string;
+  expect: string;
+}
+
 /**
- * What the alert says. The text of an ended warning is told as past, so nobody
- * follows old instructions; a Cancel message's own text is for now.
+ * The words above the text. What an ended warning said is told as past, so nobody
+ * follows old instructions; the same goes for a Cancel message whose text is over.
  */
+function headings(forNow: boolean, msgType: string): Headings {
+  return forNow
+    ? { advice: "What to do", expect: "What is happening" }
+    : {
+        advice: `What the ${msgType === "Cancel" ? "message" : "warning"} said to do`,
+        expect: "What was expected",
+      };
+}
+
 function AlertText({
-  description,
-  forNow,
-  instruction,
+  heading,
+  view,
 }: {
-  description: string;
-  forNow: boolean;
-  instruction: string | null;
+  heading: Headings;
+  view: Pick<PartView, "description" | "instruction">;
 }) {
   return (
     <>
       <section aria-labelledby="what">
         <h2 className="text-gm-heading text-heading-sm font-semibold" id="what">
-          {forNow ? "What is happening" : "What was expected"}
+          {heading.expect}
         </h2>
-        <p className="text-body mt-1 whitespace-pre-line">{description}</p>
+        <p className="text-body mt-1 whitespace-pre-line">{view.description}</p>
       </section>
-      {instruction ? (
+      {view.instruction ? (
         <section aria-labelledby="do">
           <h2 className="text-gm-heading text-heading-sm font-semibold" id="do">
-            {forNow ? "What to do" : "What the warning said to do"}
+            {heading.advice}
           </h2>
-          <p className="text-body mt-1 whitespace-pre-line">{instruction}</p>
+          <p className="text-body mt-1 whitespace-pre-line">
+            {view.instruction}
+          </p>
         </section>
       ) : null}
     </>
+  );
+}
+
+/** The other parts of the alert, each with its own level, times and advice. */
+function OtherAreas({
+  ended,
+  heading,
+  parts,
+}: {
+  ended: boolean;
+  heading: Headings;
+  parts: PartView[];
+}) {
+  if (parts.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="other-areas">
+      <h2
+        className="text-gm-heading text-heading-sm scroll-mt-24 font-semibold"
+        id="other-areas"
+      >
+        Other areas
+      </h2>
+      <ul className="mt-2 space-y-3">
+        {parts.map((part) => (
+          <li
+            className="rounded-gm-card border-gm-border space-y-2 border p-3"
+            key={part.id}
+          >
+            <span
+              className={`text-label inline-block rounded px-2 py-0.5 font-bold tracking-wide uppercase ${WARNING_LEVEL_SURFACE[part.level]}`}
+            >
+              {ended ? "Was " : ""}
+              {warningLevelHeading(part.level)}
+            </span>
+            <h3 className="text-body font-semibold">{part.headline}</h3>
+            <p className="text-body-sm">
+              {part.areas.length > 0 ? part.areas.join("; ") : "Not specified"}
+              {part.effective ? ` · from ${formatWhen(part.effective)}` : ""}
+              {part.expires ? ` · until ${formatWhen(part.expires)}` : ""}
+            </p>
+            <p className="text-body whitespace-pre-line">{part.description}</p>
+            {part.instruction ? (
+              <p className="text-body whitespace-pre-line">
+                <strong>{heading.advice}:</strong> {part.instruction}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

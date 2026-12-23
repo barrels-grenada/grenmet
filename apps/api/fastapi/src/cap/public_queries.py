@@ -1,20 +1,27 @@
 """Read-only queries behind the public CAP feeds and warnings."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
+from src.cap import leading
 from src.cap.common import _as_naive
 from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapSnapshotNotFoundError,
 )
-from src.cap.leading import SEVERITY_ORDER, has_ended, has_started, leading_info
+from src.cap.leading import (
+    SEVERITY_ORDER,
+    has_ended,
+    has_started,
+    part_in_effect,
+    parts_in_effect,
+)
 from src.cap.levels import read_level
 from src.cap.mapping import (
     _alert_selectinload_options,
@@ -34,6 +41,7 @@ from src.cap.models import (
 from src.cap.schemas import (
     CapAlertListPublic,
     CapAlertPublic,
+    CapInfoPublic,
     PublicWarnings,
 )
 from src.cap.transitions import ENDED_STATES, EVER_PUBLISHED_STATES
@@ -273,63 +281,80 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
-async def _updates_taking_over(
-    *, session: AsyncSession, update_ids: Collection[UUID]
+async def parts_standing_in(
+    *, session: AsyncSession, alerts: Iterable[CapAlertPublic], now: datetime
 ) -> frozenset[UUID]:
-    """The Updates that replaced a warning while it was shown as in effect.
+    """Ids of the parts that show before their own start (``leading.parts_standing_in``).
 
-    Publishing an Update ends the warning it replaces at once. If that warning was in
-    effect, the Update must show at once too, or there is a time without any warning.
-    An Update of a warning that had not started takes nothing away, so it waits for its
-    own start. The replaced warning can itself be an Update that showed early, so the
-    walk goes back until a warning that had started, or had ended, when it was replaced.
+    Publishing an Update retires the warning it replaces at once, so an Update that
+    starts later would leave its places without a warning until then. What people saw at
+    that moment can itself be an Update that showed early, so the chain is read back.
+    An Update also names messages that were replaced before (#913): only the one that
+    ended when this Update was published counts, both rows hold that instant.
     """
-    taking_over: set[UUID] = set()
-    steps = {(update_id, update_id) for update_id in update_ids}
-    seen = set(steps)
-    while steps:
+    updates = {
+        alert.id: alert.info
+        for alert in alerts
+        if alert.msg_type == CapMessageType.UPDATE
+        and any(not (has_started(i, now) or has_ended(i, now)) for i in alert.info)
+    }
+    replaced: dict[UUID, list[CapAlert]] = {}
+    unread = set(updates)
+    update = aliased(CapAlert)
+    while unread:
         rows = await session.execute(
             select(CapReference.alert_id, CapAlert)
+            .join(update, update.id == CapReference.alert_id)
             .join(
                 CapAlert,
                 sa.and_(
                     CapAlert.identifier == CapReference.identifier,
                     CapAlert.sender == CapReference.sender,
                     CapAlert.sent == CapReference.sent,
+                    CapAlert.expired_at == update.published_at,
                 ),
             )
-            .where(CapReference.alert_id.in_({message for _, message in steps}))
-            .options(selectinload(CapAlert.info_blocks))
+            .where(CapReference.alert_id.in_(unread))
+            .options(selectinload(CapAlert.info_blocks).selectinload(CapInfo.areas))
         )
-        replaced: dict[UUID, list[CapAlert]] = {}
+        replaced |= {message: [] for message in unread}
+        unread = set()
         for message, earlier in rows.all():
-            replaced.setdefault(message, []).append(earlier)
-        further: set[tuple[UUID, UUID]] = set()
-        for update_id, message in steps:
-            for earlier in replaced.get(message, []):
-                if earlier.expired_at is None:
-                    continue
-                at = _as_naive(earlier.expired_at)
-                blocks = [b for b in earlier.info_blocks if not has_ended(b, at)]
-                if any(has_started(block, at) for block in blocks):
-                    taking_over.add(update_id)
-                elif blocks and earlier.msg_type == CapMessageType.UPDATE:
-                    further.add((update_id, earlier.id))
-        steps = {step for step in further - seen if step[0] not in taking_over}
-        seen |= steps
-    return frozenset(taking_over)
+            replaced[message].append(earlier)
+            if earlier.msg_type == CapMessageType.UPDATE:
+                unread.add(earlier.id)
+        unread -= replaced.keys()
+
+    def early[Info: (CapInfo, CapInfoPublic)](
+        message: UUID, infos: Sequence[Info], later: frozenset[UUID]
+    ) -> set[UUID]:
+        found: set[UUID] = set()
+        for earlier in replaced.get(message, []):
+            if earlier.expired_at is None or earlier.id in later:
+                continue
+            at = _as_naive(earlier.expired_at)
+            before = early(earlier.id, earlier.info_blocks, later | {earlier.id})
+            seen = parts_in_effect(earlier.info_blocks, at, before)
+            found |= {info.id for info in leading.parts_standing_in(infos, seen, at)}
+        return found
+
+    return frozenset(
+        part
+        for message, infos in updates.items()
+        for part in early(message, infos, frozenset({message}))
+    )
 
 
 def select_public_warnings(
     alerts: list[CapAlertPublic],
     now: datetime,
     *,
-    taking_over: Collection[UUID] = frozenset(),
+    standing_in: Collection[UUID] = frozenset(),
 ) -> PublicWarnings:
     """The warnings in effect at ``now``, by hazard.
 
-    ``taking_over`` names the Updates that show before their own start
-    (:func:`_updates_taking_over`).
+    ``standing_in`` holds the parts that show before their own start
+    (:func:`parts_standing_in`).
     """
     import re
 
@@ -351,13 +376,7 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        candidates = [
-            info
-            for info in alert.info
-            if (alert.id in taking_over or has_started(info, instant))
-            and not has_ended(info, instant)
-        ]
-        info = leading_info(candidates, instant)
+        info = part_in_effect(alert.info, instant, standing_in)
         if info is None:
             continue
         product, colour = read_level(info.parameters)
@@ -406,7 +425,8 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     # Published alerts are never moved to EXPIRED by time, so every alert ever
     # published stays PUBLISHED. Filter to those with an information block in
     # effect now in SQL; loading the rest (with their areas) made this slow.
-    # An Update that starts later is loaded too: it can show before its start.
+    # An Update with a part that starts later is loaded too: that part can show
+    # before its start.
     # select_public_warnings applies the rules and is the authority.
     in_effect = (
         select(CapInfo.id)
@@ -435,16 +455,8 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     )
     rows = (await session.execute(statement)).scalars().all()
     alerts = [_to_public_from_loaded(row, redact_internal=True) for row in rows]
-    waiting = [
-        alert.id
-        for alert in alerts
-        if alert.msg_type == CapMessageType.UPDATE
-        and not any(
-            has_started(info, now) and not has_ended(info, now) for info in alert.info
-        )
-    ]
     return select_public_warnings(
         alerts,
         clock,
-        taking_over=await _updates_taking_over(session=session, update_ids=waiting),
+        standing_in=await parts_standing_in(session=session, alerts=alerts, now=now),
     )

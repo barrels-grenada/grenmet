@@ -153,6 +153,18 @@ describe("which text of a warning the public reads", () => {
     expect(detail?.headline).toBe("Soir");
   });
 
+  it("says that a block is still to start, and keeps the other ones beside it", () => {
+    expect(read("2026-09-24T12:00:00Z")).toMatchObject({
+      others: [],
+      startsLater: true,
+    });
+    const now = read("2026-09-24T08:00:00Z");
+    expect(now?.startsLater).toBe(false);
+    expect(
+      now?.others.map((part) => [part.headline, part.instruction])
+    ).toEqual([["Evening", "Stay inside."]]);
+  });
+
   it("stays the text that was in effect when the warning was withdrawn", () => {
     const withdrawn = {
       expired_at: "2026-09-24T20:00:00Z",

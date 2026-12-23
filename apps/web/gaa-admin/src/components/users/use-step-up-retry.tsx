@@ -15,8 +15,6 @@ import {
 type Retry = () => unknown;
 
 interface CancelOptions {
-  /** Said instead of the usual line when cancelling means more than that. */
-  cancelled?: string;
   /** Said when the screen goes away before the code: for whom, and what, was not made. */
   notMade?: string;
   /** Clears what the refused change left on the screen, also when the screen goes away. */
@@ -64,8 +62,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   );
   const ask = useCallback(
     (retry: Retry, options?: CancelOptions) => {
-      const words =
-        options?.notMade ?? options?.cancelled ?? STEP_UP_NOT_MADE_MESSAGE;
+      const words = options?.notMade ?? STEP_UP_NOT_MADE_MESSAGE;
       if (gone.current) {
         toast.info(words);
         return;
@@ -117,7 +114,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   function dismiss() {
     if (!pending) return;
     cancel();
-    toast.info(pending.cancelled ?? STEP_UP_CANCELLED_MESSAGE);
+    toast.info(STEP_UP_CANCELLED_MESSAGE);
     pending.onCancel?.();
   }
   const prompt = pending ? (

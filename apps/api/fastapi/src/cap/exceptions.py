@@ -23,6 +23,20 @@ class CapStateError(AppException):
         super().__init__(message, 409)
 
 
+class CapAlertChangedError(AppException):
+    """The saved warning no longer says what the person read (409, #4753)."""
+
+    CODE = "CAP_ALERT_CHANGED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This warning was changed after you opened it. Read it again before you "
+            "go on.",
+            409,
+        )
+        self.extra["code"] = self.CODE
+
+
 class CapDisseminationTimeError(AppException):
     """A dissemination log time that cannot be right (422). The desk shows this text.
 

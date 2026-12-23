@@ -178,7 +178,9 @@ src/app/
   also names the real warnings that it does not list ("Other warnings in effect",
   `AlertGroups` with `only`), with or without a list of its own. While another real
   warning is in effect an empty list says only "No warnings are listed under this
-  category", never that there is no warning for the hazard. A Cancel message with a
+  category", never that there is no warning for the hazard. A warning that starts later
+  (`later`) has its own list with its start, turns the calm colour grey and gives no level
+  or number: "1 alert starts later" stands in place of "No active alerts". A Cancel message with a
   text of its own has a page: grey, "Cancelled", its own instructions, the reason and
   a link to the warning; without a text its address opens the warning it cancels
   (`cancelledWarning`: the first it names, since it also names replaced messages). The text of a warning is chosen as the feed chooses it
@@ -223,8 +225,8 @@ src/app/
   stack card, tabs, panel and keep one height on every tab (`ByTab` stacks the
   panels); wider screens put the card on the left and the tabs over the panel
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
-  station" (or "Last observed …" past two hours), temperature with today's
-  lowest and highest so far either side, sky (observer's words, else cloud),
+  station" (or "Last observed …" past two hours), temperature with the day's
+  lowest and highest so far either side (from the 08:00 and the 14:00 reading on; an older reading names its day), sky (observer's words, else cloud),
   feels like and wind with gusts, and a link to today's forecast. Day card:
   date, on today the time of issue (day, date and time; marked when it is from
   another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
@@ -364,6 +366,8 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 
 ## Special conventions
 
+- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
+- A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.
 - Interactive components use Base UI primitives (`@base-ui/react`, via `@barrelsgd/ui` where wrapped): the mega menu, drawer accordion.

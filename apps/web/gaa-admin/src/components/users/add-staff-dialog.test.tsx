@@ -332,6 +332,95 @@ it("says in a toast who was not added when the dialog was closed before the answ
   expect(words).toContain("This grade is not in use");
 });
 
+const NOT_KNOWN =
+  "It is not known whether this was saved: something went wrong. Check the list of staff before you try again.";
+
+it("says that the result is not known, and reads the lists again, when no answer came", async () => {
+  const lists = vi.fn();
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () => {
+      lists();
+      return HttpResponse.json({ data: [], count: 0 });
+    }),
+    http.post(
+      `${BASE}/api/v1/hr/org/staff`,
+      () => new HttpResponse(null, { status: 502 })
+    )
+  );
+  await fillStaffForm();
+  await waitFor(() => expect(lists).toHaveBeenCalledOnce());
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  expect(await screen.findByText(NOT_KNOWN)).toHaveAttribute("role", "alert");
+  await waitFor(() => expect(lists).toHaveBeenCalledTimes(2));
+  expect(screen.getByLabelText("Email address")).toHaveValue("new@example.com");
+});
+
+it("starts a first reading anew that is still under way when somebody is added", async () => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const lists = vi.fn();
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, async () => {
+      lists();
+      if (lists.mock.calls.length === 1) await held;
+      return HttpResponse.json({ data: [], count: 0 });
+    })
+  );
+  await fillStaffForm();
+  await waitFor(() => expect(lists).toHaveBeenCalledOnce());
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(lists).toHaveBeenCalledTimes(2));
+  release();
+});
+
+it("says in a toast for whom the result is not known when the dialog was closed", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+      asked();
+      await held;
+      return HttpResponse.error();
+    })
+  );
+  await fillStaffForm();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  vi.mocked(toast.error).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  answer();
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      `new@example.com: ${NOT_KNOWN}`
+    )
+  );
+});
+
+it("says what is wrong with the address, and sends nothing", async () => {
+  added.length = 0;
+  await fillStaffForm();
+  fireEvent.change(screen.getByLabelText("Email address"), {
+    target: { value: "new@example" },
+  });
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  const said = await screen.findByRole("alert");
+  expect(said.textContent).toBe("email: Invalid email address");
+  expect(added).toHaveLength(0);
+});
+
 it("says in a toast who was added when the dialog was closed before the answer", async () => {
   let answer: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {

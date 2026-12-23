@@ -6,6 +6,7 @@ reports, so it needs the same decision as a change to the CSV itself.
 """
 
 import os
+import re
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -16,14 +17,18 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.cap import tasks as cap_tasks
+from src.cap.config import Wis2boxCapConfig
 from src.eregister import publisher, sends
 from src.eregister.config import Wis2boxConfig
 from src.storage.service import StorageService
+from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 from tests import test_eregister_send as send_tests
 
 send_client = send_tests.send_client
 incoming = send_tests.incoming
 
+REPOSITORY = Path(__file__).resolve().parents[4]
 FOLDER = (
     "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"
 )
@@ -40,6 +45,77 @@ TEXTS = [
     "a,b\r\nc,d\n\n",
     "Point Salines °C é \u2028 😀\n",
 ]
+
+
+def test_an_empty_value_in_the_environment_means_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The deployment passes a variable nobody set as an empty text. With an empty topic
+    the file would lie where wis2box looks for nothing, and the look at the network
+    would find no report of ours."""
+    for name in ("WIS2BOX_TOPIC_HIERARCHY", "WIS2BOX_S3_BUCKET", "WIS2BOX_WIGOS_ID"):
+        monkeypatch.setenv(name, "")
+    config = Wis2boxConfig(_env_file=None)
+    assert config.WIS2BOX_TOPIC_HIERARCHY == FOLDER
+    assert config.WIS2BOX_S3_BUCKET == "wis2box-incoming"
+    assert config.WIS2BOX_WIGOS_ID == "0-20000-0-78958"
+
+
+def test_an_empty_value_switches_nothing_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settings that switch something on have no default: empty stays off. The others
+    say where a file goes and what it says, and are read only once a target is set. A new
+    setting that is not off when empty has to be put on this list on purpose."""
+    empty_is_off = {
+        "WIS2BOX_INCOMING_DIR",
+        "WIS2BOX_S3_ENDPOINT_URL",
+        "WIS2BOX_S3_ACCESS_KEY_ID",
+        "WIS2BOX_S3_SECRET_ACCESS_KEY",
+        "WIS2BOX_CAP_TOPIC_HIERARCHY",
+    }
+    empty_is_the_default = {
+        "WIS2BOX_S3_BUCKET",
+        "WIS2BOX_TOPIC_HIERARCHY",
+        "WIS2BOX_MAX_ATTEMPTS",
+        "WIS2BOX_WIGOS_ID",
+        "WIS2BOX_STATION_LATITUDE",
+        "WIS2BOX_STATION_LONGITUDE",
+        "WIS2BOX_STATION_HEIGHT_M",
+        "WIS2BOX_BAROMETER_HEIGHT_M",
+        "WIS2BOX_THERMOMETER_HEIGHT_M",
+        "WIS2BOX_ANEMOMETER_HEIGHT_M",
+    }
+    for name in (*Wis2boxConfig.model_fields, *Wis2boxCapConfig.model_fields):
+        monkeypatch.setenv(name, "")
+    observations = Wis2boxConfig(_env_file=None)
+    warnings = Wis2boxCapConfig(_env_file=None)
+    values = observations.model_dump() | warnings.model_dump()
+    assert {name for name, value in values.items() if value is None} == empty_is_off
+    assert set(values) - empty_is_off == empty_is_the_default
+
+    # No target: nothing is sent, nothing is looked for.
+    assert observations.sink is None
+    assert publisher.default_sink(observations) is None
+    # Warnings stay off with an empty topic, also where a target is set for observations.
+    monkeypatch.setattr(cap_tasks, "wis2box_cap_config", warnings)
+    monkeypatch.setattr(
+        cap_tasks,
+        "wis2box_incoming_config",
+        Wis2boxIncomingConfig(_env_file=None, WIS2BOX_INCOMING_DIR="/somewhere"),
+    )
+    assert cap_tasks.wis2box_enabled() is False
+
+
+def test_the_deployment_hands_over_five_of_them() -> None:
+    """These arrive as an empty text where nobody filled them in. Two of them have a
+    default: with a target set, an empty one now means that default."""
+    compose = (REPOSITORY / "infra/docker/docker-compose.deploy.yml").read_text()
+    assert set(re.findall(r"^ +(WIS2BOX_\w+): \$\{\1:-\}$", compose, re.M)) == {
+        "WIS2BOX_S3_ENDPOINT_URL",
+        "WIS2BOX_S3_ACCESS_KEY_ID",
+        "WIS2BOX_S3_SECRET_ACCESS_KEY",
+        "WIS2BOX_S3_BUCKET",
+        "WIS2BOX_TOPIC_HIERARCHY",
+    }
 
 
 def _writer_from_before(root: Path) -> Callable[[str, str], None]:

@@ -98,7 +98,7 @@ A nightly job (`score_forecasts`, 02:20 Grenada) now matches each day's publishe
 forecast to the approved eRegister record at MBIA and stores the errors; the org
 route `GET /forecast-verification/org/mbia` returns the days and a summary
 (mean absolute error of maximum and minimum temperature, rain hit rate, false
-alarm ratio and critical success index). The gaa-admin screen is a later slice.
+alarm ratio and critical success index). GMS Admin shows them at `/forecast-verification`.
 Provisional choices, pending GMS approval of the definitions above:
 
 - Forecast matched: the evening outlook of the day before (`day1Max`, `day1Min`,

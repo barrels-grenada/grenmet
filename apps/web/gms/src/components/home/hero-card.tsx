@@ -224,8 +224,8 @@ function OutOfDateBadge({ age }: { age: string | null }) {
 }
 
 /**
- * Now: what is measured at the station. The temperature with today's lowest
- * and highest so far either side, the sky (observer's words, else the cloud
+ * Now: what is measured at the station. The temperature with the day's lowest
+ * and highest so far either side (once they have been read), the sky (observer's words, else the cloud
  * amount), feels like and wind with gusts, and a link to today's forecast.
  */
 export function NowCard({
@@ -248,6 +248,11 @@ export function NowCard({
   const temperature = current?.temperature ?? fallbackTemperature;
   const sky = current?.weather ?? byLabel(tiles, CLOUD)?.value ?? undefined;
   const wind = byLabel(tiles, WIND);
+  // The day of the lowest and highest: today only for a reading of today.
+  const readingDay =
+    current && isOtherGrenadaDay(current.observedAt, now)
+      ? `on ${localDay(current.observedAt)}`
+      : "today";
   const feels =
     current?.temperature == null
       ? null
@@ -276,7 +281,7 @@ export function NowCard({
         <Extreme
           arrow="▼"
           measure={byLabel(tiles, LOWEST)?.measure}
-          spoken="lowest so far today"
+          spoken={`lowest so far ${readingDay}`}
         />
       }
       line={
@@ -296,7 +301,7 @@ export function NowCard({
         <Extreme
           arrow="▲"
           measure={byLabel(tiles, HIGHEST)?.measure}
-          spoken="highest so far today"
+          spoken={`highest so far ${readingDay}`}
         />
       }
       sky={sky}

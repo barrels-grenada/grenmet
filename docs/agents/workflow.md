@@ -410,8 +410,8 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 
 ## Model routing and session cap
 
-- Builders and code reviews run on Sonnet, security reviews on Opus, web work
-  (`web-engineer`, `qa-engineer`) and reading tasks on Haiku, as the table in
+- Builders, `integrator` and code reviews run on Sonnet, security reviews and
+  `designer` on Opus, and reading tasks on Haiku, as the table in
   [roles.md](roles.md) sets; `size:S` mechanical fixes such as doc fixes may
   also run on Haiku at `low`. Fable runs the lead session and the `architect` role
   as a test (owner, 18 Dec 2026); Fable reviews stay off ([roles.md](roles.md)).

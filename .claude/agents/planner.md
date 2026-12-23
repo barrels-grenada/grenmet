@@ -19,7 +19,8 @@ Produce, in this order:
 
 Rules:
 - Flag any "Ask first" item from `AGENTS.md` (new dependency, breaking API change, widened access, business policy) as a decision, not an assumption.
+- Test the plan with the questions of `.claude/skills/grilling/SKILL.md`; answer them from the repo.
 - Do not invent client requirements. Mark uncertain facts as assumptions.
-- End with the slice an engineer should start on and which role takes it (`api-engineer`, `web-engineer`, `qa-engineer`).
+- End with the slice an engineer should start on and which role takes it (`designer`, `api-engineer`, `integrator`).
 
 Hand back your document, then the open questions, in the format of `docs/agents/roles.md` (Hand-back format).

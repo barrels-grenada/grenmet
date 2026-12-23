@@ -51,12 +51,22 @@ const APPROVAL_FIRST = /Needs approval first/u;
 const COLLEAGUE_MUST = /a colleague must approve it/u;
 const COLLEAGUE_LATER = /colleague reviews it afterwards/u;
 const REASON = /Why it cannot wait/u;
+const CHANGED_STOPS = /it does not go out and you can read the new text/u;
 const MAY_SKIP =
-  /cannot read the saved warning within 3 seconds, it publishes without/u;
+  /within 3 seconds, or cannot compare it, only the warning service checks/u;
+const NOBODY =
+  /within 3 seconds, or cannot compare it, nobody checks this: read the warning once more/u;
+const EMERGENCY_OUT = /Published without approval/u;
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
+const REASON_AS_TYPED = /Issued in error No rain fell/u;
 const AUTHOR = "author-id";
+const GAP_FROM_API =
+  "The warning it replaces ends when this Update is published. Until 2026-11-01T22:00Z neither of them is in effect.";
+const GAP =
+  "The warning it replaces ends when you publish. Until 1 Nov 2026, 18:00 AST neither of them is in effect.";
+const NEITHER = /neither of them is in effect/u;
 
 const ALL: DeskPermissions = {
   approve: true,
@@ -189,6 +199,19 @@ describe("the check", () => {
     expect(document.body).not.toHaveTextContent("info[");
   });
 
+  it("says before publishing that an Update leaves a time without a warning, and holds nothing back", async () => {
+    acceptAll();
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [], is_valid: true, warnings: [GAP_FROM_API] })
+    );
+    show(own({ lifecycle_state: "APPROVED" }), ALL, AUTHOR);
+    expect(await screen.findByText(`Warning: ${GAP}`)).toBeVisible();
+    const dialog = await open("Publish");
+    expect(dialog.getByText(GAP)).toBeVisible();
+    fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
+    expect(dialog.getByRole("button", { name: "Publish now" })).toBeEnabled();
+  });
+
   it("runs again after the state changes", async () => {
     const { rerender } = show(deskAlert());
     await screen.findByText("Validation passed.");
@@ -280,15 +303,19 @@ describe("the author publishes their own warning", () => {
     expect(await screen.findByText("Published.")).toBeVisible();
     const path = { alert_id: deskAlert().id };
     expect(api.capSubmitAlert).toHaveBeenCalledExactlyOnceWith({
-      body: { note: null },
+      body: { expected_content_version: "version-1", note: null },
       path,
     });
     expect(api.capApproveAlert).toHaveBeenCalledExactlyOnceWith({
-      body: { note: null },
+      body: { expected_content_version: "version-1", note: null },
       path,
     });
     expect(api.capPublishAlert).toHaveBeenCalledExactlyOnceWith({
-      body: { confirm_imported: false, note: null },
+      body: {
+        confirm_imported: false,
+        expected_content_version: "version-1",
+        note: null,
+      },
       path,
     });
     const order = [
@@ -447,18 +474,98 @@ describe("a warning changed after the page was opened", () => {
     nothingSent();
   });
 
-  it("clears a tick when the page gets a newer version under the dialog", async () => {
+  it.each([
+    ["clears a tick when the page gets another text", "version-2", false],
+    ["keeps a tick when only the state was saved anew", "version-1", true],
+  ])("%s under the dialog", async (_what, content_version, stays) => {
     const { rerender } = show(own(), ALL, AUTHOR);
     const dialog = await open("Approve and publish");
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
     rerender(
       <AlertActions
-        alert={own({ updated_at: "2026-11-01T12:30:00Z" })}
+        alert={own({ content_version, updated_at: "2026-11-01T12:30:00Z" })}
         permissions={ALL}
         userId={AUTHOR}
       />
     );
-    expect(dialog.getByRole("checkbox", { name: CHECKED })).not.toBeChecked();
+    const tick = dialog.getByRole<HTMLInputElement>("checkbox", {
+      name: CHECKED,
+    });
+    expect(tick.checked).toBe(stays);
+  });
+});
+
+describe("the version that goes with a call", () => {
+  const refusal = () => refused(409, "Changed.", "CAP_ALERT_CHANGED");
+  const sent = (call: { mock: { calls: unknown[][] } }) => {
+    const [options] = call.mock.calls[0] ?? [];
+    return (
+      options as
+        | { body: { expected_content_version: string | null } }
+        | undefined
+    )?.body.expected_content_version;
+  };
+
+  it("is the one compared last, for each of the three steps", async () => {
+    acceptAll();
+    // The same words under a new number: the API was updated in between.
+    api.capApproveAlert.mockReturnValue(
+      ok(own({ content_version: "version-2", lifecycle_state: "APPROVED" }))
+    );
+    show(own(), ALL, AUTHOR);
+    await take("Approve and publish", "Approve and publish now");
+    expect(await screen.findByText("Published.")).toBeVisible();
+    expect(sent(api.capSubmitAlert)).toBe("version-1");
+    expect(sent(api.capApproveAlert)).toBe("version-1");
+    expect(sent(api.capPublishAlert)).toBe("version-2");
+  });
+
+  it.each([
+    ["DRAFT", "Request review", "Send for review", "capSubmitAlert"],
+    ["SUBMITTED", "Approve only", "Approve now", "capApproveAlert"],
+    ["APPROVED", "Publish", "Publish now", "capPublishAlert"],
+  ] as const)(
+    "%s: %s says what happened when the API finds an edit after the desk's read",
+    async (lifecycle_state, button, go, call) => {
+      api[call].mockReturnValue(refusal());
+      show(own({ lifecycle_state }), ALL, AUTHOR);
+      await take(button, go);
+      expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
+      expect(router.refresh).toHaveBeenCalled();
+    }
+  );
+
+  it("stops an emergency publish of the older text, and lets the new text out", async () => {
+    api.capEmergencyPublishAlert.mockReturnValueOnce(refusal());
+    api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
+    const { rerender } = show(own());
+    const publish = async (reason: string) => {
+      fireEvent.click(screen.getByText("Emergency publish"));
+      const field = await screen.findByLabelText(REASON);
+      expect(field).toHaveValue("");
+      fireEvent.change(field, { target: { value: reason } });
+      await confirm("Confirm emergency publish");
+    };
+    await publish("Storm surge now");
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
+    expect(router.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    const now = own({
+      content_version: "version-2",
+      info: [deskInfo({ headline: "Changed by a colleague" })],
+    });
+    api.capGetAlert.mockReturnValue(ok(now));
+    rerender(
+      <AlertActions alert={now} permissions={ALL} userId="someone-else" />
+    );
+    await publish("The new text is right");
+    expect(await screen.findByText(EMERGENCY_OUT)).toBeVisible();
+    expect(
+      api.capEmergencyPublishAlert.mock.calls.map(
+        ([call]) => call.body.expected_content_version
+      )
+    ).toEqual(["version-1", "version-2"]);
   });
 });
 
@@ -701,7 +808,23 @@ describe("the dialog", () => {
     expect(value("Who will get it")).toHaveTextContent("public website");
     expect(dialog.getByText(COLLEAGUE_LATER)).toBeVisible();
     expect(dialog.getByText("Check affected areas.")).toBeVisible();
+    expect(dialog.queryByText("Public note")).toBeNull();
   });
+
+  it.each(["Approve and publish", "Emergency publish"])(
+    "%s shows the note that goes out with the warning",
+    async (button) => {
+      show(own({ note: "Copied from an earlier warning" }), ALL, AUTHOR);
+      await waitFor(() =>
+        expect(screen.getByText(button).closest("button")).toBeEnabled()
+      );
+      fireEvent.click(screen.getByText(button));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(
+        dialog.getByText("Public note").nextElementSibling
+      ).toHaveTextContent("Copied from an earlier warning");
+    }
+  );
 
   it.each([
     ["Update", "Update: replaces"],
@@ -841,7 +964,11 @@ describe("approval and publishing by a colleague", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Publish now" }));
     await screen.findByText("Published.");
     expect(api.capPublishAlert).toHaveBeenCalledWith({
-      body: { confirm_imported: false, note: null },
+      body: {
+        confirm_imported: false,
+        expected_content_version: "version-1",
+        note: null,
+      },
       path: { alert_id: deskAlert().id },
     });
   });
@@ -883,6 +1010,47 @@ describe("emergency publish", () => {
     );
   });
 
+  it.each([
+    ["an Update that leaves a time without a warning", [GAP_FROM_API], 1],
+    ["any other answer of the check", ["Check affected areas."], 0],
+  ])("tells the forecaster about %s", async (_what, warnings, times) => {
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [], is_valid: true, warnings })
+    );
+    show(deskAlert());
+    await screen.findByText("Validation passed.");
+    fireEvent.click(screen.getByText("Emergency"));
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.queryAllByText(NEITHER)).toHaveLength(times);
+    if (times > 0) expect(dialog.getByText(GAP)).toBeVisible();
+    fireEvent.change(dialog.getByLabelText(REASON), {
+      target: { value: "Storm already over the island" },
+    });
+    expect(
+      dialog.getByRole("button", { name: "Confirm emergency publish" })
+    ).toBeEnabled();
+  });
+
+  it.each([
+    ["the warning service checks too", "version-1", MAY_SKIP],
+    ["nobody else checks when the warning has no version", null, NOBODY],
+  ])(
+    "says before the confirmation that %s",
+    async (_who, content_version, words) => {
+      show(deskAlert({ content_version }));
+      fireEvent.click(screen.getByText("Emergency publish"));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText(words)).toBeVisible();
+      fireEvent.change(dialog.getByLabelText(REASON), {
+        target: { value: "Storm already over the island" },
+      });
+      expect(
+        dialog.getByRole("button", { name: "Confirm emergency publish" })
+      ).toBeEnabled();
+    }
+  );
+
   it("is two clicks away even when the check does not answer", async () => {
     api.capValidateAlert.mockReturnValue(noAnswer());
     api.capEmergencyPublishAlert.mockReturnValue(
@@ -913,6 +1081,7 @@ describe("emergency publish", () => {
     expect(api.capEmergencyPublishAlert).toHaveBeenCalledWith({
       body: {
         confirm_imported: false,
+        expected_content_version: "version-1",
         reason: "Storm already over the island",
       },
       path: { alert_id: deskAlert().id },
@@ -923,12 +1092,12 @@ describe("emergency publish", () => {
     ["fails", () => noAnswer()],
     ["never answers", () => ({ unwrap: () => new Promise(() => undefined) })],
   ])(
-    "goes out with a warning when the read before it %s",
+    "goes out with a warning when the read before it %s and the page has no version",
     async (_how, read) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
         api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
-        show(deskAlert());
+        show(deskAlert({ content_version: null }));
         api.capGetAlert.mockReset();
         api.capGetAlert.mockReturnValue(read());
         fireEvent.click(screen.getByText("Emergency publish"));
@@ -976,15 +1145,22 @@ describe("emergency publish", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(await screen.findByText(COULD_NOT_CHECK)).toBeVisible();
+    // The API compared the page's version, so there is nothing left to warn of.
+    expect(await screen.findByText(EMERGENCY_OUT)).toBeVisible();
+    expect(screen.queryByText(COULD_NOT_CHECK)).toBeNull();
     expect(screen.queryByText(CHANGED_AFTER)).toBeNull();
     expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+    expect(
+      api.capEmergencyPublishAlert.mock.calls[0]?.[0].body
+        .expected_content_version
+    ).toBe("version-1");
   });
 
-  it("says before the button that the comparison may be skipped", async () => {
+  it("says before the button what happens after a change, and who checks when the desk cannot", async () => {
     show(deskAlert());
     fireEvent.click(screen.getByText("Emergency publish"));
     const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(CHANGED_STOPS)).toBeVisible();
     expect(dialog.getByText(MAY_SKIP)).toBeVisible();
   });
 
@@ -1057,7 +1233,11 @@ describe("an imported partner alert", () => {
     fireEvent.click(go);
     await waitFor(() =>
       expect(api.capPublishAlert).toHaveBeenCalledWith({
-        body: { confirm_imported: true, note: null },
+        body: {
+          confirm_imported: true,
+          expected_content_version: "version-1",
+          note: null,
+        },
         path: { alert_id: imported.id },
       })
     );
@@ -1127,6 +1307,39 @@ describe("a published alert", () => {
       body: { note: "Issued in error" },
       path: { alert_id: published.id },
     });
+  });
+
+  it("shows the reason that goes out before the cancellation is confirmed", async () => {
+    show(published);
+    fireEvent.change(screen.getByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error\nNo rain fell" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel alert" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Public reason")).toBeVisible();
+    expect(dialog.getByText(REASON_AS_TYPED)).toHaveClass(
+      "whitespace-pre-line"
+    );
+  });
+
+  it("never fills the public reason with the note for the audit history", async () => {
+    api.capSubmitAlert.mockReturnValue(refused(409, "Wrong state"));
+    const { rerender } = show(own(), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Ask the radar team" },
+    });
+    await take("Approve and publish", "Approve and publish now");
+    await screen.findByRole("alert");
+    // A colleague had published it meanwhile, and the page gets that state.
+    rerender(
+      <AlertActions
+        alert={own({ lifecycle_state: "PUBLISHED" })}
+        permissions={ALL}
+        userId={AUTHOR}
+      />
+    );
+    expect(screen.getByLabelText("Cancellation reason")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Cancel alert" })).toBeDisabled();
   });
 
   it("marks it expired without a public message", async () => {

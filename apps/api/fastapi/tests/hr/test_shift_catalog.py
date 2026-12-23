@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleLink
+from src.auth.permissions import ROSTER_SHARED_SPLIT_KEYS
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user
 from src.exceptions import AuthorizationError, NotFoundError
@@ -49,7 +50,7 @@ async def _superuser(db_async: AsyncSession) -> User:
     )
 
 
-async def test_create_shift_requires_roster_manage(db_async: AsyncSession) -> None:
+async def test_create_shift_requires_a_permission(db_async: AsyncSession) -> None:
     user = await make_user(db_async)
     with pytest.raises(AuthorizationError):
         await create_shift(
@@ -61,11 +62,11 @@ async def test_create_shift_requires_roster_manage(db_async: AsyncSession) -> No
         )
 
 
-async def test_create_shift_with_roster_manage_permission(
+async def test_create_shift_with_the_shift_types_permission(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "roster.manage")
+    role, _ = await make_role_with_permission(db_async, "roster.shift_types.manage")
     db_async.add(UserRoleLink(user_id=user.id, role_id=role.id))
     await db_async.commit()
     await db_async.refresh(user, attribute_names=["roles"])
@@ -192,7 +193,10 @@ async def test_scoped_managers_cannot_mutate_shared_roster_definitions(
     role = await db_async.scalar(select(Role).where(Role.name == role_name))
     if role is None:
         role, _ = await make_role_with_permission(
-            db_async, "roster.manage", role_name=role_name
+            db_async,
+            "roster.manage",
+            *ROSTER_SHARED_SPLIT_KEYS,
+            role_name=role_name,
         )
     await assign_role(
         db_async,
@@ -259,7 +263,7 @@ async def test_preserved_legacy_global_authority_can_update_shared_definitions(
     db_async,
 ):
     actor = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "roster.manage")
+    role, _ = await make_role_with_permission(db_async, *ROSTER_SHARED_SPLIT_KEYS)
     db_async.add(UserRoleLink(user_id=actor.id, role_id=role.id))
     await db_async.commit()
     await db_async.refresh(actor, attribute_names=["roles"])

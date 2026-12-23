@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WarningStatusPill } from "@/components/warning-status-pill";
-import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus, LaterWarning } from "@/lib/cap-alerts";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const ONE_ACTIVE = /· 1 active$/u;
@@ -121,5 +121,61 @@ it.each([
     );
     const { classList } = screen.getByRole("link", { name: words });
     expect(classList.contains("xl:max-w-60")).toBe(wraps);
+  }
+);
+
+it("shows the red level on two lines, at the size of the milder levels", () => {
+  const [group] = ACTIVE.status === "ok" ? ACTIVE.groups : [];
+  const [alert] = group?.alerts ?? [];
+  if (!(group && alert)) throw new Error("no alert to work with");
+  const red: AlertsResult = {
+    activeCount: 1,
+    groups: [{ ...group, alerts: [{ ...alert, severity: "Extreme" }] }],
+    status: "ok",
+  };
+  render(<WarningStatusPill alerts={red} wordsFrom="xl" />);
+  const { classList } = screen.getByRole("link", {
+    name: "Take action now · 1 active",
+  });
+  expect(classList.contains("xl:max-w-60")).toBe(true);
+  // No text size of its own: it keeps the size of the short words.
+  expect([...classList].filter((name) => name.startsWith("xl:text-"))).toEqual([
+    "xl:text-balance",
+  ]);
+});
+
+const LATER: LaterWarning = {
+  areas: ["South"],
+  event: "Gale Warning",
+  expires: "2026-10-19T04:00:00Z",
+  group: "Wind",
+  headline: "Gales tonight",
+  identifier: "GD-LATER",
+  severity: "Extreme",
+  starts: "2026-10-18T22:00:00Z",
+  status: "Actual",
+};
+
+// Phones show the sign alone, so an outlook that could not be read keeps its own.
+it.each([
+  [
+    "information",
+    "an outlook that was not asked for",
+    undefined,
+    "lucide-info",
+  ],
+  ["information", "a Green alert in effect", COUNT_1, "lucide-info"],
+  ["question", "an unread outlook", UNREADABLE, "lucide-circle-question-mark"],
+  ["question", "an incomplete one", INCOMPLETE, "lucide-circle-question-mark"],
+] as const)(
+  "shows the %s sign for a warning that starts later beside %s",
+  (_sign, _outlook, green, sign) => {
+    const { container } = render(
+      <WarningStatusPill
+        alerts={{ ...NO_WARNINGS, later: [LATER] }}
+        green={green}
+      />
+    );
+    expect(container.querySelector("svg")).toHaveClass(sign);
   }
 );

@@ -1,6 +1,10 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
+import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 
@@ -31,7 +35,12 @@ const PATTERN_2 = /^Description/u;
 const PATTERN_3 = /^Status/u;
 const PATTERN_4 = /Saving a change sends it back to Draft/u;
 const PATTERN_5 = /replaces urn:original when published/u;
+const NOTE_IS_PUBLIC = /people outside the service can read it/u;
 const PATTERN_6 = /no longer in a state that allows this/u;
+const CANNOT_BE_PUBLISHED =
+  /cannot be published: a new warning cannot refer to an earlier one, and it refers to urn:original.*Duplicate as draft/u;
+const KEPT_AS_WRITTEN = /refers to urn:original\. The reference is kept/u;
+const MISSING_LEVEL = /This warning has no/u;
 
 function clickSave() {
   const [button] = screen.getAllByRole("button", { name: "Save draft" });
@@ -79,9 +88,75 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe.each(["Europe/London", "Pacific/Auckland"])(
+  "the times on a computer that is set to %s",
+  (zone) => {
+    // July: in December a clock in London shows the same as the server.
+    const saved = deskAlert({
+      info: [
+        deskInfo({
+          effective: "2026-07-01T18:00:00Z",
+          expires: "2026-07-01T22:00:00Z",
+          onset: "2026-07-01T19:30:00Z",
+        }),
+      ],
+    });
+    const container = document.createElement("div");
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      container.remove();
+    });
+
+    it("are Grenada times, and each field says so", async () => {
+      vi.stubEnv("TZ", zone);
+      api.capUpdateAlert.mockReturnValue(ok(saved));
+      render(<AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />);
+      expect(screen.getByLabelText("Effective (Grenada time)")).toHaveValue(
+        "2026-07-01T14:00"
+      );
+      expect(screen.getByLabelText("Onset (Grenada time)")).toHaveValue(
+        "2026-07-01T15:30"
+      );
+      const expires = screen.getByLabelText("Expires (Grenada time)*");
+      expect(expires).toHaveValue("2026-07-01T18:00");
+      fireEvent.change(expires, { target: { value: "2026-07-01T20:00" } });
+      clickSave();
+      await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      expect(body.info?.[0]).toMatchObject({
+        effective: "2026-07-01T18:00:00.000Z",
+        expires: "2026-07-02T00:00:00.000Z",
+        onset: "2026-07-01T19:30:00.000Z",
+      });
+    });
+
+    it("are the same in the page from the server, which runs in UTC", async () => {
+      const page = (
+        <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+          <AlertEditor alert={saved} catalogs={CATALOGS} mode="edit" />
+        </GmsCatalogueProvider>
+      );
+      vi.stubEnv("TZ", "UTC");
+      container.innerHTML = renderToString(page);
+      document.body.append(container);
+      vi.stubEnv("TZ", zone);
+      const onRecoverableError = vi.fn();
+      const root = await act(async () =>
+        hydrateRoot(container, page, { onRecoverableError })
+      );
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container).toHaveTextContent("2026-07-01T18:00");
+      act(() => root.unmount());
+    });
+  }
+);
+
 describe("creating a warning", () => {
   it("says what is missing instead of saving", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
     clickSave();
     expect(
       screen.getByText("Headline, event, and description are required.")
@@ -125,6 +200,13 @@ describe("creating a warning", () => {
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${deskAlert().id}`);
   });
 
+  it("says that the note goes out with the warning", () => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    expect(
+      screen.getByRole("textbox", { name: "Public note (optional)" })
+    ).toHaveAccessibleDescription(NOTE_IS_PUBLIC);
+  });
+
   it("warns that a non-Actual status is not a live warning", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
     fireEvent.change(screen.getByLabelText(PATTERN_3), {
@@ -148,6 +230,85 @@ describe("creating a warning", () => {
 });
 
 describe("editing a saved draft", () => {
+  it("explains the missing choices at the field that needs them", () => {
+    const alert = deskAlert({ info: [deskInfo({ parameters: [] })] });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByRole("group", { name: "Product *" })
+    ).toHaveAccessibleDescription(
+      "This warning has no product or colour yet. Choose them before you save."
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: "Warning" }));
+    expect(
+      screen.getByRole("group", { name: "Colour *" })
+    ).toHaveAccessibleDescription(
+      "This warning has no colour yet. Choose it before you save."
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["product", { value: "3; orange; Severe", value_name: "awareness_level" }],
+    ["colour", { value: "Watch", value_name: "GMS:product" }],
+  ] as const)("names only the missing %s", (missing, saved) => {
+    const alert = deskAlert({ info: [deskInfo({ parameters: [saved] })] });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(
+      screen.getByText(
+        `This warning has no ${missing} yet. Choose it before you save.`
+      )
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Outlook" }));
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
+  });
+
+  it("opens and saves a copied Exercise with the same product, colour and polygon", async () => {
+    const area = {
+      area_desc: "Grenada",
+      kind: "POLYGON" as const,
+      polygons: [
+        [
+          [-61.8, 12.0],
+          [-61.7, 12.2],
+          [-61.6, 12.1],
+          [-61.8, 12.0],
+        ],
+      ],
+    };
+    const info = deskInfo({
+      areas: [{ ...area, id: "a1", sequence: 0 }],
+      headline: "Copy of E2E exercise",
+      parameters: [
+        { value: "Warning", value_name: "GMS:product" },
+        { value: "3; orange; Severe", value_name: "awareness_level" },
+      ],
+    });
+    const copy = deskAlert({ info: [info], status: "Exercise" });
+    api.capUpdateAlert.mockReturnValue(ok(copy));
+    render(<AlertEditor alert={copy} catalogs={CATALOGS} mode="edit" />);
+    expect(screen.getByRole("radio", { name: "Warning" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Orange" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Polygon" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByText("4 points")).toBeInTheDocument();
+    expect(screen.getByLabelText("areaDesc")).toHaveValue(area.area_desc);
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
+    clickSave();
+
+    await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+    const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+      api.capUpdateAlert.mock.calls
+    );
+    expect(body.status).toBe("Exercise");
+    expect(body.info?.[0]?.parameters).toEqual(info.parameters);
+    expect(body.info?.[0]?.severity).toBe("Severe");
+    expect(body.info?.[0]?.areas).toEqual([area]);
+  });
+
   it("sends a PATCH with the edited content, keeping the saved level and areas", async () => {
     const alert = deskAlert();
     api.capUpdateAlert.mockReturnValue(ok(alert));
@@ -196,6 +357,21 @@ describe("editing a saved draft", () => {
     ).toBeVisible();
   });
 
+  it("explains a retired Advisory separately from a missing product", () => {
+    const alert = deskAlert({
+      info: [
+        deskInfo({
+          parameters: [{ value: "Advisory", value_name: "GMS:product" }],
+        }),
+      ],
+    });
+    render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("This draft had Advisory, which is no longer offered.")
+    ).toBeVisible();
+  });
+
   it("says why no product is chosen on an imported Advisory draft", () => {
     const alert = deskAlert({
       import_source: "partner-feed",
@@ -206,6 +382,7 @@ describe("editing a saved draft", () => {
       ],
     });
     render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+    expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
     expect(
       screen.getByText(
         "Imported with Advisory. It keeps that unless you choose another product."
@@ -244,6 +421,35 @@ describe("editing a saved draft", () => {
     );
     expect(screen.getByText(PATTERN_5)).toBeVisible();
   });
+
+  it.each([
+    [null, CANNOT_BE_PUBLISHED],
+    ["feed", KEPT_AS_WRITTEN],
+  ])(
+    "says what a reference means for an Alert (imported: %s)",
+    (source, text) => {
+      render(
+        <AlertEditor
+          alert={deskAlert({
+            import_source: source,
+            msg_type: "Alert",
+            references: [
+              {
+                id: "r1",
+                identifier: "urn:original",
+                sender: "meteorology@gaa.gd",
+                sent: "2026-10-31T10:00:00Z",
+              },
+            ] as never,
+          })}
+          catalogs={CATALOGS}
+          mode="edit"
+        />
+      );
+      expect(screen.getByText(text)).toBeVisible();
+      expect(screen.queryByText(PATTERN_5)).toBeNull();
+    }
+  );
 
   it("lists each field the API refused with 422", async () => {
     api.capUpdateAlert.mockReturnValue(

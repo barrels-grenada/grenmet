@@ -11,6 +11,7 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 // Both faces are preloaded because both are in the first screen on every
@@ -21,6 +22,7 @@ const displayFont = localFont({
   src: "../fonts/commit-display.var.woff2",
   display: "swap",
   variable: "--font-commit-display",
+  fallback: ["system-ui", "sans-serif"],
   weight: "200 900",
 });
 

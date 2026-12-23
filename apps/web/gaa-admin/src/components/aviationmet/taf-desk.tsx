@@ -2,6 +2,12 @@
 
 import type { TafPublic } from "@barrelsgd/api-client";
 import {
+  aviationmetGetMyAccessQueryKey,
+  aviationmetListTafs,
+  aviationmetListTafsQueryKey,
+  aviationmetListTafsQueryOptions,
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
   useAuthGetUserMe,
   useAviationmetGetMyAccess,
   useAviationmetGetTaf,
@@ -10,34 +16,106 @@ import {
   useOrganisationsListMine,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
-import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
+import type { TafAccess, TafPlaces, TafSection } from "@/lib/aviationmet/taf";
+import {
+  placesIn,
+  sectionOf,
+  statusLabel,
+  tafAccess,
+} from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { BACKGROUND_READ } from "@/lib/background-request";
+import { organisationKey } from "@/lib/organisation-key";
+import { startOrganisation } from "@/lib/start-organisation";
 import { TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
 
 const TICK_MS = 30_000;
 const PAGE_SIZE = 50;
+const ACCESS_NEEDED =
+  "TAF access needed. Ask a GMS administrator for an aviation met role.";
+/** A person who comes back to the page sees what is true now. */
+const ON_RETURN = { refetchOnWindowFocus: "always", retry: false } as const;
 
 type ListQuery = NonNullable<
-  Parameters<typeof useAviationmetListTafs>[0]
+  Parameters<typeof aviationmetListTafsQueryKey>[0]
 >["query"];
+
+const LISTS = {
+  checked: { size: PAGE_SIZE, status: "checked" },
+  current: { current: true, size: PAGE_SIZE },
+  drafts: { size: PAGE_SIZE, status: "draft" },
+  recent: { size: PAGE_SIZE },
+} as const satisfies Record<string, ListQuery>;
+
+function listKey(organisationId: string, query: ListQuery) {
+  return organisationKey(
+    aviationmetListTafsQueryKey({ query }),
+    organisationId
+  );
+}
+
+function nextWindowKey(organisationId: string) {
+  return organisationKey(aviationmetNextTafWindowQueryKey(), organisationId);
+}
 
 function useTafList(organisationId: string, query: ListQuery) {
   return useAviationmetListTafs(
     { headers: { "X-Barrels-Organisation": organisationId }, query },
-    { query: { retry: false } }
+    { query: { ...ON_RETURN, queryKey: listKey(organisationId, query) } }
   );
+}
+
+function useNextWindow(organisationId: string) {
+  return useAviationmetNextTafWindow(
+    { headers: { "X-Barrels-Organisation": organisationId } },
+    { query: { ...ON_RETURN, queryKey: nextWindowKey(organisationId) } }
+  );
+}
+
+/**
+ * A TAF comes into force and ends by the clock, and other people issue TAFs too. These
+ * reads say that nobody asked for them, or an unattended page would keep its session
+ * alive (#2915); `refetchInterval` cannot say it.
+ */
+function useTimedReads(organisationId: string) {
+  const client = useQueryClient();
+  useEffect(() => {
+    const headers = {
+      ...BACKGROUND_READ,
+      "X-Barrels-Organisation": organisationId,
+    };
+    const now = { retry: false, staleTime: 0 } as const;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      for (const query of Object.values(LISTS)) {
+        client.prefetchQuery({
+          ...aviationmetListTafsQueryOptions({ headers, query }),
+          ...now,
+          queryKey: listKey(organisationId, query),
+        });
+      }
+      client.prefetchQuery({
+        ...aviationmetNextTafWindowQueryOptions({ headers }),
+        ...now,
+        queryKey: nextWindowKey(organisationId),
+      });
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [client, organisationId]);
 }
 
 function Row({
   now,
   onOpen,
+  places,
   taf,
 }: {
   now: Date;
   onOpen: () => void;
+  places: TafPlaces;
   taf: TafPublic;
 }) {
   return (
@@ -50,7 +128,7 @@ function Row({
         <span className="font-medium">
           {taf.message_type} {taf.aerodrome}
         </span>{" "}
-        <span>{statusLabel(taf, now)}</span>
+        <span>{statusLabel(taf, now, places?.get(taf.id))}</span>
         <span className="text-muted-foreground block text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </span>
@@ -64,6 +142,7 @@ function Section({
   more,
   now,
   onOpen,
+  places,
   tafs,
   title,
 }: {
@@ -71,6 +150,7 @@ function Section({
   more: boolean;
   now: Date;
   onOpen: (id: string) => void;
+  places: TafPlaces;
   tafs: TafPublic[];
   title: string;
 }) {
@@ -86,6 +166,7 @@ function Section({
               key={taf.id}
               now={now}
               onOpen={() => onOpen(taf.id)}
+              places={places}
               taf={taf}
             />
           ))}
@@ -102,6 +183,102 @@ function Section({
 
 function more(list: { count: number; data: unknown[] } | undefined): boolean {
   return (list?.count ?? 0) > (list?.data.length ?? 0);
+}
+
+/** Every list of the desk, the place of each TAF and the section it belongs to. */
+function useTafLists(organisationId: string, now: Date) {
+  const client = useQueryClient();
+  useTimedReads(organisationId);
+  const drafts = useTafList(organisationId, LISTS.drafts);
+  const checked = useTafList(organisationId, LISTS.checked);
+  const current = useTafList(organisationId, LISTS.current);
+  const recent = useTafList(organisationId, LISTS.recent);
+  const lists = [current, drafts, checked, recent];
+  const refetchAll = () => {
+    for (const list of lists) list.refetch();
+  };
+  // Not through the query library, which can hold it (lib/read-before-sending.ts).
+  const readAgain = async (signal: AbortSignal): Promise<TafPlaces> => {
+    const fresh = await aviationmetListTafs({
+      headers: { "X-Barrels-Organisation": organisationId },
+      query: LISTS.current,
+      signal,
+      throwOnError: true,
+    }).unwrap();
+    const at = new Date();
+    client.setQueryData(listKey(organisationId, LISTS.current), fresh);
+    return placesIn(fresh.data, [], at.getTime(), at);
+  };
+  const others = [drafts, checked, recent].flatMap(
+    (list) => list.data?.data ?? []
+  );
+  const places = placesIn(
+    current.data?.data ?? [],
+    others,
+    current.dataUpdatedAt,
+    now
+  );
+  const tafs = new Map<string, TafPublic>();
+  for (const taf of [...(current.data?.data ?? []), ...others]) {
+    if (!tafs.has(taf.id)) tafs.set(taf.id, taf);
+  }
+  const sections: Record<TafSection, TafPublic[]> = {
+    issued: [],
+    recent: [],
+    upcoming: [],
+    waiting: [],
+  };
+  for (const taf of tafs.values()) {
+    sections[sectionOf(taf, now, places)].push(taf);
+  }
+  sections.recent.sort((x, y) => y.created_at.localeCompare(x.created_at));
+
+  return {
+    denied: lists.some((list) => errorStatus(list.error) === 403),
+    failed: lists.some((list) => list.isError),
+    isPending: lists.some((list) => list.isPending),
+    more: {
+      current: places !== null && more(current.data),
+      recent: more(recent.data),
+      waiting: more(drafts.data) || more(checked.data),
+    },
+    places,
+    readAgain,
+    refetchAll,
+    sections,
+    tafs,
+    // What was read stays when a later reading fails: a TAF may be half written.
+    unread: lists.some((list) => !list.data),
+  };
+}
+
+/** The last reading failed, or is too old to say which TAF is in force. */
+function ReadingNote({
+  denied,
+  failed,
+  known,
+  onReadAgain,
+}: {
+  denied: boolean;
+  failed: boolean;
+  known: boolean;
+  onReadAgain: () => void;
+}) {
+  if (known && !failed) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="alert">
+      <p className="text-muted-foreground text-sm">
+        {failed ? "The TAFs could not be read again. " : null}
+        {denied ? `${ACCESS_NEEDED} ` : null}
+        {known
+          ? null
+          : "We cannot tell which TAF is in force, so Amend and Cancel are off."}
+      </p>
+      <Button onClick={onReadAgain} size="sm" type="button" variant="outline">
+        Read again
+      </Button>
+    </div>
+  );
 }
 
 /** An AMD is edited against the TAF it amends, so its end is held fixed. */
@@ -125,7 +302,7 @@ function DraftEditor({
   );
   if (taf.supersedes_id) {
     if (original.isPending) return <p role="status">Loading the TAF…</p>;
-    if (original.isError || !original.data) {
+    if (!original.data) {
       return (
         <p role="alert">The TAF this amends could not be loaded. Try again.</p>
       );
@@ -192,10 +369,7 @@ function Header({
 }
 
 function NextWindow({ organisationId }: { organisationId: string }) {
-  const next = useAviationmetNextTafWindow(
-    { headers: { "X-Barrels-Organisation": organisationId } },
-    { query: { retry: false } }
-  );
+  const next = useNextWindow(organisationId);
   if (!next.data) return null;
   return (
     <p className="text-sm">
@@ -218,48 +392,27 @@ function Desk({
 }: DeskProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
-  const drafts = useTafList(organisationId, {
-    size: PAGE_SIZE,
-    status: "draft",
-  });
-  const checked = useTafList(organisationId, {
-    size: PAGE_SIZE,
-    status: "checked",
-  });
-  const issued = useTafList(organisationId, {
-    size: PAGE_SIZE,
-    status: "issued",
-  });
-  const recent = useTafList(organisationId, { size: PAGE_SIZE });
-  const next = useAviationmetNextTafWindow(
-    { headers: { "X-Barrels-Organisation": organisationId } },
-    { query: { retry: false } }
-  );
-  const lists = [drafts, checked, issued, recent];
-  const refetchAll = () => {
-    for (const list of lists) list.refetch();
-  };
+  const next = useNextWindow(organisationId);
+  const read = useTafLists(organisationId, now);
+  const { places, refetchAll, sections } = read;
   const open = (id: string) => {
     setSelected(id);
     setDrafting(false);
   };
 
   const headerProps = { memberships, onChooseOrg, organisationId };
-  if (lists.some((list) => list.isPending)) {
+  if (read.isPending) {
     return <p role="status">Loading TAFs…</p>;
   }
-  const failed = lists.find((list) => list.isError);
-  if (failed) {
-    const denied = errorStatus(failed.error) === 403;
+  // Once they were read, a form may be open: a later failure is a note above it.
+  if (read.unread) {
     return (
       <div>
         <Header {...headerProps} />
         <p role="alert">
-          {denied
-            ? "TAF access needed. Ask a GMS administrator for an aviation met role."
-            : "The TAFs could not be loaded."}
+          {read.denied ? ACCESS_NEEDED : "The TAFs could not be loaded."}
         </p>
-        {denied ? null : (
+        {read.denied ? null : (
           <Button onClick={refetchAll} type="button" variant="outline">
             Try again
           </Button>
@@ -267,18 +420,6 @@ function Desk({
       </div>
     );
   }
-
-  const byId = new Map<string, TafPublic>();
-  for (const list of lists) {
-    for (const taf of list.data?.data ?? []) byId.set(taf.id, taf);
-  }
-  const sections: Record<TafSection, TafPublic[]> = {
-    issued: [],
-    recent: [],
-    waiting: [],
-  };
-  for (const taf of byId.values()) sections[sectionOf(taf, now)].push(taf);
-  sections.recent.sort((x, y) => y.created_at.localeCompare(x.created_at));
 
   return (
     <div className="space-y-6">
@@ -319,6 +460,13 @@ function Desk({
         </p>
       ) : null}
 
+      <ReadingNote
+        denied={read.denied}
+        failed={read.failed}
+        known={places !== null}
+        onReadAgain={refetchAll}
+      />
+
       {drafting ? (
         <TafForm
           mode={{ kind: "new" }}
@@ -337,26 +485,40 @@ function Desk({
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Section
-            empty="No TAFs in force"
-            more={more(issued.data)}
+            empty={places === null ? "Not known right now" : "No TAFs in force"}
+            more={read.more.current}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.issued}
             title="In force"
           />
+          {sections.upcoming.length > 0 ? (
+            <Section
+              empty=""
+              more={false}
+              now={now}
+              onOpen={open}
+              places={places}
+              tafs={sections.upcoming}
+              title="Issued, not yet valid"
+            />
+          ) : null}
           <Section
             empty="No drafts waiting"
-            more={more(drafts.data) || more(checked.data)}
+            more={read.more.waiting}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.waiting}
             title="Waiting for a check or issue"
           />
           <Section
             empty="No recent TAFs"
-            more={more(recent.data)}
+            more={read.more.recent}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.recent}
             title="Recent"
           />
@@ -365,11 +527,14 @@ function Desk({
           <TafPanel
             access={access}
             key={selected}
+            listed={read.tafs.get(selected)}
             me={me}
             now={now}
             onChanged={refetchAll}
             onOpen={open}
             organisationId={organisationId}
+            places={places}
+            readAgain={read.readAgain}
             renderEditor={(taf, done) => (
               <DraftEditor
                 done={done}
@@ -389,8 +554,14 @@ function Desk({
 export function TafDesk() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), TICK_MS);
-    return () => clearInterval(timer);
+    const tick = () => setNow(new Date());
+    const timer = setInterval(tick, TICK_MS);
+    // A hidden page or a sleeping computer does not keep time.
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
   const [chosenOrg, setChosenOrg] = useState<string | null>(null);
 
@@ -398,30 +569,37 @@ export function TafDesk() {
   // The id the API stores in `drafted_by` and `checked_by` decides who may check and issue.
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  const organisationId = chosenOrg ?? startOrganisation(memberships);
   const effective = useAviationmetGetMyAccess(
     { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
-    { query: { enabled: organisationId !== null, retry: false } }
+    {
+      query: {
+        enabled: organisationId !== null,
+        queryKey: organisationKey(
+          aviationmetGetMyAccessQueryKey(),
+          organisationId
+        ),
+        retry: false,
+      },
+    }
   );
 
   if (mine.isPending) return <p role="status">Loading…</p>;
-  if (mine.isError || organisationId === null) {
+  if (organisationId === null) {
     return (
       <p role="alert">
-        {mine.isError
-          ? "Your organisations could not be loaded."
-          : "You are not a member of an organisation with aviation TAFs."}
+        {mine.data
+          ? "You are not a member of an organisation with aviation TAFs."
+          : "Your organisations could not be loaded."}
       </p>
     );
   }
 
   return (
     <Desk
-      access={tafAccess(
-        effective.isError ? undefined : effective.data?.permission_keys
-      )}
-      accessFailed={effective.isError}
-      identityFailed={identity.isError}
+      access={tafAccess(effective.data?.permission_keys)}
+      accessFailed={effective.isError && !effective.data}
+      identityFailed={identity.isError && !identity.data}
       key={organisationId}
       me={identity.data?.id ?? null}
       memberships={memberships}

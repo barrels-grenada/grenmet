@@ -10,12 +10,16 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
 import type { SuperuserActionFailure } from "./superuser-action-error";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -38,7 +42,8 @@ export function AdminAccountActions({
   const securityUrl = useSecurityUrl();
   const activate = useAuthAdminActivateAccount();
   const resend = useAuthAdminResendVerification();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   const [mode, setMode] = useState<Mode>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<SuperuserActionFailure | null>(null);
@@ -51,7 +56,7 @@ export function AdminAccountActions({
   const reasonValid =
     trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
   // A change waiting for its code is not finished: the panel stays locked.
-  const busy = activate.isPending || resend.isPending || stepUp.waiting;
+  const { locked, start } = useOneChange();
   const activateRef = useRef<HTMLButtonElement | null>(null);
   const resendRef = useRef<HTMLButtonElement | null>(null);
   const lastMode = useRef<Mode>(null);
@@ -83,7 +88,15 @@ export function AdminAccountActions({
   function fail(error: unknown) {
     const described = describeSuperuserFailure(error);
     if (described.unexpected) reportError(error, "admin-account-actions");
-    setFailure(described);
+    if (stepUp.isGone()) toast.error(`${user.email}: ${described.message}`);
+    else setFailure(described);
+  }
+
+  /** The result, in the section or, when that is gone, in a toast. */
+  function tell(text: string, warning = false) {
+    if (!stepUp.isGone()) setNotice({ text, warning });
+    else if (warning) toast.error(`${user.email}: ${text}`);
+    else toast.success(`${user.email}: ${text}`);
   }
 
   async function submitActivate(afterStepUp = false) {
@@ -93,30 +106,29 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed, expected_email: user.email },
       });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
-      setNotice({
-        text:
-          result.admin_activated || result.email_verified
-            ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
-            : "The request was accepted, but the account does not show as activated yet. Refresh and check its state.",
-        warning: false,
-      });
+      await invalidateKeys(queryClient, [
+        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+      ]);
+      tell(
+        result.admin_activated || result.email_verified
+          ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."
+          : "The request was accepted, but the account does not show as activated yet. Refresh and check its state."
+      );
       setMode(null);
     } catch (error) {
       if (isStepUpRequired(error)) {
         // Vouching needs a fresh two-step check (superuser-only action).
-        if (afterStepUp) {
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) {
+          toast.info(notMade);
+        } else if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,
             mfaRequired: false,
             unexpected: false,
           });
         } else {
-          stepUp.ask(() => submitActivate(true));
+          stepUp.ask(() => submitActivate(true), { notMade });
         }
         return;
       }
@@ -131,17 +143,13 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed },
       });
-      setNotice(
-        result.delivered
-          ? {
-              text: `Verification email sent to ${user.email}.`,
-              warning: false,
-            }
-          : {
-              text: "The mail could not be sent. Check the mail settings, then try again.",
-              warning: true,
-            }
-      );
+      if (result.delivered) tell(`Verification email sent to ${user.email}.`);
+      else {
+        tell(
+          "The mail could not be sent. Check the mail settings, then try again.",
+          true
+        );
+      }
       setMode(null);
     } catch (error) {
       fail(error);
@@ -149,7 +157,12 @@ export function AdminAccountActions({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="admin-account-actions">
+    <div
+      className="flex flex-col gap-3"
+      data-testid="admin-account-actions"
+      ref={section}
+      tabIndex={-1}
+    >
       <p className="text-sm">
         Activation pending: {status.activation_pending ? "yes" : "no"}. Admin
         activated: {status.admin_activated ? "yes" : "no"}.
@@ -183,12 +196,12 @@ export function AdminAccountActions({
         </div>
       ) : (
         <ConfirmPanel
-          busy={busy}
+          busy={locked}
           email={user.email}
           mode={mode}
           onCancel={() => open(null)}
-          onConfirm={
-            mode === "activate" ? () => submitActivate() : submitResend
+          onConfirm={() =>
+            start(mode === "activate" ? () => submitActivate() : submitResend)
           }
           onReason={setReason}
           reason={reason}

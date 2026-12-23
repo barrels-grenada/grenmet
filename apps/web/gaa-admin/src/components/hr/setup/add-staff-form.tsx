@@ -1,20 +1,32 @@
 "use client";
 
-import type { GradeSetup, StaffAddResult } from "@barrelsgd/api-client";
-import { useAuthGetRoles } from "@barrelsgd/api-client";
+import type {
+  GradeSetup,
+  StaffAddInput,
+  StaffAddResult,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useId, useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { ZodError } from "zod";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { PagesNotice } from "@/components/users/pages-notice";
 import {
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "@/components/users/superuser-action-error";
+import { useAllRoles } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { reportError } from "@/lib/report-error";
 import { addStaff } from "./setup-api";
 
 /** The ordinary staff role is always given by approval, so it is not a choice. */
 const STAFF_ROLE = "staff";
+const ROLE_NOT_LOADED =
+  "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
 interface AddStaffFormProps {
   /** Pre-fills the grade, for a pending registration that already has one. */
@@ -26,8 +38,26 @@ interface AddStaffFormProps {
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
+  /** Called when the answer never came: it can have been saved all the same. */
+  onNotKnown?: () => void;
   organisationId?: string;
   submitLabel?: string;
+  /** Then the person is asked to check this before they try again. */
+  whereToLook?: string;
+}
+
+/** Why nothing was saved, or null when nobody knows whether it was. */
+function whyNotSaved(error: unknown): string | null {
+  // What was typed is checked before it is sent.
+  if (error instanceof ZodError) {
+    return error.issues
+      .map(
+        ({ message, path }) =>
+          `${path.join(" ").replaceAll("_", " ")}: ${message}`
+      )
+      .join("; ");
+  }
+  return isRefusal(error) ? hrApiErrorMessage(error) : null;
 }
 
 /**
@@ -40,15 +70,22 @@ export function AddStaffForm({
   expectedUserId,
   grades,
   onDone,
+  onNotKnown,
   organisationId,
   submitLabel = "Add staff",
+  whereToLook = "the list of staff",
 }: AddStaffFormProps) {
   const fieldId = useId();
-  const rolesQuery = useAuthGetRoles({ query: { page: 1, size: 100 } });
+  const rolesQuery = useAllRoles();
   const roles = useMemo(
-    () => (rolesQuery.data?.data ?? []).filter((r) => r.name !== STAFF_ROLE),
+    () => (rolesQuery.data?.items ?? []).filter((r) => r.name !== STAFF_ROLE),
     [rolesQuery.data]
   );
+  // A retry without cached data is pending again. Keep its button mounted.
+  const rolesGap =
+    rolesQuery.isError || (rolesQuery.isPending && rolesQuery.isFetched)
+      ? "failed"
+      : (rolesQuery.data?.gap ?? null);
   const active = grades.filter((grade) => grade.is_active);
   const [gradeId, setGradeId] = useState(defaultGradeId);
   const [roleIds, setRoleIds] = useState<string[]>([]);
@@ -58,25 +95,52 @@ export function AddStaffForm({
   const grade = active.find((item) => item.id === gradeId);
   const stepUp = useStepUpRetry();
 
-  function fail(text: string) {
+  function fail(text: string, whom: string) {
+    if (stepUp.isGone()) {
+      toast.error(`${whom}: ${text}`);
+      return;
+    }
     setFailed(true);
     setMessage(text);
   }
 
-  // The retry after a code sends this same body. The fields are locked until then,
-  // so that is always what the form shows.
-  async function send(body: Parameters<typeof addStaff>[0], afterCode = false) {
+  // The role list can refresh even while the fields are locked for a code.
+  const visible = useRef({ incomplete: Boolean(rolesGap), roles });
+  useLayoutEffect(() => {
+    visible.current = { incomplete: Boolean(rolesGap), roles };
+  }, [roles, rolesGap]);
+
+  async function send(input: StaffAddInput, afterCode = false) {
+    const known = new Set(visible.current.roles.map((role) => role.id));
+    const wanted = input.role_ids ?? [];
+    const body = { ...input, role_ids: wanted.filter((id) => known.has(id)) };
+    // In a whole list a missing role is gone. In a part of it, nobody knows.
+    if (visible.current.incomplete && body.role_ids.length < wanted.length) {
+      fail(ROLE_NOT_LOADED, body.email);
+      return;
+    }
     setBusy(true);
     setMessage("");
     setFailed(false);
     try {
       const result = await addStaff(body);
-      setMessage(result.message);
+      if (stepUp.isGone()) toast.success(`${body.email}: ${result.message}`);
+      else setMessage(result.message);
       onDone?.(result);
     } catch (error) {
-      if (!isStepUpRequired(error)) fail(hrApiErrorMessage(error));
-      else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE);
-      else stepUp.ask(() => void send(body, true));
+      if (!isStepUpRequired(error)) {
+        const why = whyNotSaved(error);
+        fail(why ?? notKnownMessage("this was saved", whereToLook), body.email);
+        if (why === null) {
+          reportError(error, "add-staff");
+          onNotKnown?.();
+        }
+      } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
+      else {
+        stepUp.ask(() => void send(body, true), {
+          notMade: `${body.email} was not added: it needs a fresh two-step check. Start again.`,
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -166,6 +230,15 @@ export function AddStaffForm({
                 </label>
               ))}
             </fieldset>
+          )}
+          {rolesGap && (
+            <PagesNotice
+              busy={rolesQuery.isFetching}
+              gaps={[["roles", rolesGap]]}
+              onRetry={() => {
+                rolesQuery.refetch({ cancelRefetch: false });
+              }}
+            />
           )}
           <div>
             <Button disabled={busy || !grade} type="submit">

@@ -110,6 +110,11 @@ DOMAIN = Domain(
             "src.eregister.jobs:crosscheck_awc_metars",
             cron={"minute": {7, 37}, "timeout": 60},
         ),
+        # Is each approved hour on WMO's network? Behind a flag, off by default (#4756).
+        WorkerJob(
+            "src.eregister.jobs:check_network_seen",
+            cron={"minute": {3, 13, 23, 33, 43, 53}, "timeout": 240},
+        ),
     ),
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.eregister.gms_sweeps:run",),

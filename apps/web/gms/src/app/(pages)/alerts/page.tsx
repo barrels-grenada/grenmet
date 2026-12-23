@@ -15,7 +15,7 @@ import { recentlyEnded } from "@/lib/warning-detail";
 export const metadata = {
   title: "Alerts in effect",
   description:
-    "Every weather alert in effect for Grenada, Carriacou and Petite Martinique: warnings, watches, advisories and GMS alerts (green level).",
+    "Every weather alert in effect for Grenada, Carriacou and Petite Martinique: warnings, watches, outlooks and GMS alerts (green level).",
 };
 
 /** Placeholders keep the layout still while a part waits on the GMS outlook. */
@@ -36,7 +36,7 @@ export default async function WarningsPage() {
   return (
     <>
       <PageHeader
-        description="Every warning, watch and advisory in effect right now, grouped by hazard. GMS alerts (green level) are listed too."
+        description="Every warning, watch and outlook in effect right now, grouped by hazard. GMS alerts (green level) are listed too."
         title="Alerts in effect"
       />
       <ExerciseBanner result={alerts} />
@@ -84,7 +84,7 @@ export default async function WarningsPage() {
       <PageSection heading="How to use this page">
         <Prose
           paragraphs={[
-            "Warnings are listed by hazard and, within each hazard, most severe first. Select a warning for what to expect, what to do, where and when. A warning stays here until it expires or the Grenada Meteorological Service cancels it, then shows under “Ended” for 24 hours as the all-clear.",
+            "Warnings are listed by hazard and, within each hazard, most severe first. Select a warning for what to expect, what to do, where and when. A warning that starts later is named below them, with its start. A warning stays here until it expires or the Grenada Meteorological Service cancels it, then shows under “Ended” for 24 hours as the all-clear.",
             "If we cannot read our warning feed or the Green alerts, this page says so. A list we could not read is never an all-clear.",
           ]}
         />

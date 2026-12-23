@@ -1037,9 +1037,10 @@ async def printix_void_ticket(w: World) -> Params:
 
 
 async def profile_photo(w: World) -> Params:
-    """A's person has a photo, belongs to A's organisation and works in a department
-    A's owner administers for HR. B's owner holds the same HR key over another
-    department, so B is refused for the person, not for a missing key."""
+    """A's person has a photo, belongs to A's organisation and works for an HR
+    organisation where A's owner holds the HR key. B's owner holds the same key across
+    another HR organisation, so B is refused for the organisation, not for a missing key
+    or a narrower department."""
     w.monkeypatch.setattr(photo_service, "RECONCILE_DELAY_SECONDS", 0)
     w.monkeypatch.setattr(storage, "storage_service", FakeStore())
     uploaded = await w.client.put(
@@ -1049,21 +1050,30 @@ async def profile_photo(w: World) -> Params:
     )
     assert uploaded.status_code == 200, uploaded.text
     await _org_member(w)
-    home = await make_department(w.db)
-    elsewhere = await make_department(w.db)
-    person = await w.db.get(User, w.a.person.id)
-    assert person is not None
-    await make_employee(w.db, user=person, department_id=home.id)
     role, _ = await make_role_with_permission(w.db, "hr.profile_photo.remove")
-    for tenant, department in ((w.a, home), (w.b, elsewhere)):
+    suffix = uuid.uuid4().hex[:8]
+    for tenant, label in ((w.a, "a"), (w.b, "b")):
+        hr_org = Organisation(
+            id=f"hr_photo_{label}_{suffix}",
+            code=f"hrp{label}{suffix}",
+            name=f"HR photo {label}",
+        )
+        w.db.add(hr_org)
+        await w.db.flush()
+        department = await make_department(
+            w.db, f"dept_photo_{label}_{suffix}", organisation_id=hr_org.id
+        )
+        person = await w.db.get(User, tenant.person.id)
         owner = await w.db.get(User, tenant.owner.id)
+        assert person is not None
         assert owner is not None
+        await make_employee(w.db, user=person, department_id=department.id)
         await assign_role(
             w.db,
             user=owner,
             role=role,
-            scope=RoleAssignmentScope.DEPARTMENT,
-            department_id=department.id,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=hr_org.id,
         )
     return {"user_id": str(w.a.person.id)}
 

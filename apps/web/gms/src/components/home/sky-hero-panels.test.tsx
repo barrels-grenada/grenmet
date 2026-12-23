@@ -15,11 +15,20 @@ import {
   rainChance,
   skyFromWords,
 } from "@/lib/hero-readings";
+import { fetchPublicForecast } from "@/lib/products";
+import { getWeatherSnapshot } from "@/lib/weather-snapshot";
+
+vi.mock("@/lib/products", () => ({
+  fetchCurrentConditions: async () => null,
+  fetchPublicForecast: vi.fn(),
+}));
 
 const CLOCK = /^\d{1,2}:\d{2} [ap]\.m\.$/u;
 // en-GB abbreviates September as "Sept" on current ICU; match either.
 const SAMPLE_REFERENCE = /hero-samples|SAMPLE_/u;
 const FEELS_LIKE = /^Feels like/u;
+const ISSUED_TUESDAY = /^Issued Tue 10 Nov, \d{1,2}:\d{2} p\.m\. AST$/u;
+const ISSUE_WORDS = /Issue/u;
 const OBSERVED_AT = "2026-09-29T17:00:00Z"; // 13:00 AST
 const reading: PublicObservation = {
   station_id: "78958",
@@ -105,6 +114,7 @@ const UNITS_SWITCH = /^Units:/u;
 const LAST_OBSERVED_OTHER_DAY = /^Last observed 29 Sept?, 1:00 p\.m\. · MBIA$/u;
 const TUE_29_SEP = /Tue 29 Sept?/u;
 const TODAY_LINK = /^Today's forecast/u;
+const YESTERDAY_LINK = /^Tue,? 8 Sept?: /u;
 const TONIGHT_LINK = /^Tonight: /u;
 const terms = (region: HTMLElement) =>
   within(region)
@@ -126,11 +136,50 @@ describe("Now", () => {
   });
 
   it("links to today's forecast from the Now card", () => {
-    render(<SkyHero now={at("2026-09-29T17:12:00Z")} weather={weather()} />);
+    render(<SkyHero now={at("2026-09-08T17:12:00Z")} weather={weather()} />);
     expect(
       within(card()).getByRole("link", { name: TODAY_LINK })
     ).toHaveAttribute("href", "/weather/2026/09/08");
   });
+
+  it("goes by the date of the first day once that is yesterday", () => {
+    // 00:20 in Grenada, before the first issue of 9 September.
+    render(<SkyHero now={at("2026-09-09T04:20:00Z")} weather={weather()} />);
+    const link = within(card()).getByRole("link", { name: YESTERDAY_LINK });
+    expect(link).toHaveAttribute("href", "/weather/2026/09/08");
+    expect(
+      within(card()).queryByRole("link", { name: TODAY_LINK })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["clear", "Tonight: Clear, low", "moon"],
+    ["fair", "Tonight: Fair, low", "moon"],
+    ["cloudy", "Tonight: Cloudy, low", "other"],
+    [null, "Tonight: low", "none"],
+  ] as const)(
+    "says tonight's sky only when the forecast names it: %s",
+    (condition, words, picture) => {
+      const evening = { ...issued(), condition, high: null, low: 24 };
+      render(
+        <SkyHero
+          now={at("2026-09-08T23:12:00Z")}
+          weather={weather({
+            days: [evening, ...REFERENCE_WEATHER.days.slice(1)],
+          })}
+        />
+      );
+      const link = within(card()).getByRole("link", { name: TONIGHT_LINK });
+      expect(link).toHaveTextContent(words);
+      const tab = tabs()[1];
+      // The line through the icons stays; only the picture on it goes.
+      const pictures = tab?.querySelectorAll("svg.size-7") ?? [];
+      expect(pictures).toHaveLength(picture === "none" ? 0 : 1);
+      expect(tab?.querySelectorAll("svg.lucide-moon")).toHaveLength(
+        picture === "moon" ? 1 : 0
+      );
+    }
+  );
 
   it("links to tonight, with its low, after the evening forecast", () => {
     const evening = { ...issued(), high: null, low: 24 };
@@ -261,6 +310,91 @@ describe("Units switch in the home card", () => {
 });
 
 describe("Day tabs", () => {
+  it("shows today's own issue time even if another day has a newer issue", async () => {
+    const now = at("2026-11-10T12:00:00Z");
+    vi.mocked(fetchPublicForecast).mockResolvedValue({
+      as_of: now.toISOString(),
+      base_date: "2026-11-10",
+      periods: Array.from({ length: 5 }, (_, index) => ({
+        date: `2026-11-${10 + index}`,
+        period_key: `day${index + 1}`,
+        high: 31,
+        valid_from: "2026-11-10T04:00:00Z",
+        valid_to: "2026-11-10T11:00:00Z",
+        source: {
+          product_id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",
+          revision: 1,
+          kind: "evening",
+          issued_at: index ? "2026-11-10T11:00:00Z" : "2026-11-10T01:30:00Z",
+          published_at: "2026-11-10T11:05:00Z",
+        },
+      })),
+    });
+    const snapshot = await getWeatherSnapshot();
+    render(<SkyHero now={now} selected="today" weather={snapshot} />);
+    expect(
+      within(card()).getByText("Issued Mon 9 Nov, 9:30 p.m. AST")
+    ).toBeVisible();
+    expect(within(card()).getByRole("status")).toHaveTextContent(
+      "This forecast expired"
+    );
+  });
+
+  it.each([
+    // 9 p.m. in Grenada, already the next day in UTC: still today's issue.
+    ["2026-11-10T22:00:00Z", "2026-11-11T01:00:00Z", false],
+    // Half an hour after midnight in Grenada, the same UTC day: an older one.
+    ["2026-11-11T03:30:00Z", "2026-11-11T04:30:00Z", true],
+    // A form time without an offset is Grenada time.
+    ["2026-11-10T18:00", "2026-11-11T01:00:00Z", false],
+  ])("marks an issue of %s seen at %s: %s", (issuedAt, now, marked) => {
+    render(
+      <SkyHero
+        now={at(now)}
+        selected="today"
+        weather={weather({ todayIssuedAt: issuedAt })}
+      />
+    );
+    const line = within(card()).getByText(ISSUED_TUESDAY);
+    expect(line).toHaveAttribute("datetime", issuedAt);
+    expect(line.classList.contains("bg-gm-scrim")).toBe(marked);
+  });
+
+  it.each([undefined, "not a time"])(
+    "says so when today's forecast has no readable issue time (%s)",
+    (todayIssuedAt) => {
+      render(
+        <SkyHero
+          now={at("2026-09-08T13:00:00Z")}
+          selected="today"
+          weather={weather({ todayIssuedAt })}
+        />
+      );
+      expect(within(card()).getByText("Issue time not supplied")).toBeVisible();
+      expect(card()).not.toHaveTextContent("Invalid");
+    }
+  );
+
+  it("gives no issue time for a day without a forecast, or for another day", () => {
+    const { unmount } = render(
+      <SkyHero
+        now={at("2026-09-08T13:00:00Z")}
+        selected="today"
+        weather={unavailableWeather()}
+      />
+    );
+    expect(card()).not.toHaveTextContent(ISSUE_WORDS);
+    unmount();
+    render(
+      <SkyHero
+        now={at("2026-09-08T13:00:00Z")}
+        selected="2026-09-09"
+        weather={weather({ todayIssuedAt: "2026-09-07T22:00:00Z" })}
+      />
+    );
+    expect(card()).not.toHaveTextContent(ISSUE_WORDS);
+  });
+
   it("leads with Now, then links each day to its dated route", () => {
     render(<SkyHero now={at("2026-09-29T17:12:00Z")} weather={weather()} />);
     const links = tabs();

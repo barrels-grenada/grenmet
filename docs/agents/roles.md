@@ -15,10 +15,10 @@ promotion is automatic and production needs the owner's explicit authorization.
 The factory runs on the owner's subscriptions with $0 extra spending; extra API
 spending requires owner approval.
 
-Claude builds and Codex reviews. Codex is advisory: its findings are claims to
-check and never block a merge (the Codex GitHub connector is not connected,
-#1991). The subscription-backed worker (`node scripts/agents/review-worker.mjs
---once --advisory`) is advisory too: it comments a review on the exact head
+Claude and Codex both build and oppose each other's work
+([workflow.md](workflow.md) → Review layers). The Codex GitHub connector's
+reviews are extra, not the opposing review. The subscription-backed worker (`node scripts/agents/review-worker.mjs
+--once --advisory`) is advisory: it comments a review on the exact head
 and does not merge ([review-worker.md](review-worker.md)).
 
 Specialist roles are defined once, as Markdown briefs in `.claude/agents/`. Each
@@ -37,8 +37,8 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 | `planner` | Product manager and analyst: spec, acceptance criteria, thin slices, open questions | No | opus | medium |
 | `architect` | Design options, trade-offs, blast radius, ADR advice | No | fable | high |
 | `api-engineer` | FastAPI routes, services, migrations, OpenAPI and client sync, with tests | Yes | sonnet | medium |
-| `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku | medium |
-| `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku | medium |
+| `designer` | UI and UX: how a screen looks, reads and works, and its Next.js code, against the design lane spec and generated client | Yes | opus | medium |
+| `integrator` | Joins page and API in one branch and one PR: contract, client, end-to-end test, green CI | Yes | sonnet | medium |
 | `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet | medium |
 | `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | high |
 | `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | sonnet | medium |
@@ -47,7 +47,7 @@ An orchestrating session hands each builder `.claude/agents/builder.md` as its b
 
 ### Choosing the model
 
-The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Claude does all building, Python included; Codex is a second-opinion reviewer only (owner, 9 Dec 2026), used cross-family on `risk:high` and agent-rules PRs, one PR at a time, on `gpt-6-luna` at high effort. Sources and the full reasoning: #2752.
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit`. The rule (owner, 24 Oct 2026, kept 6 Dec 2026): designer: Opus (owner, 22 December 2026: best model per task), Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Codex runs on `gpt-6.3-astra` at high effort. See #2752 for the original role decisions.
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
@@ -74,17 +74,19 @@ The orchestrator keeps every report in its context for the rest of the session, 
 ```text
 request → planner (spec, slices)
         → architect (only if schema, API contract or several layers change)
-        → qa-engineer (failing tests from the acceptance criteria)
-        → api-engineer / web-engineer (make them pass, API first)
+        → integrator (contract in a few lines, when there is a page and an API)
+        → designer + api-engineer (own branches, at the same time)
+        → integrator (one branch, end-to-end test, opens the one PR; without one, the role that builds opens it)
         → code-reviewer + security-reviewer on every PR
-        → /commit (gates) → PR → CI + fresh-context review
+        → CI green → the lead lands that PR (`land` skill)
         → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the daily production release (morning summary, `docs/scrum.md` → Release)
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
 role ("use the planner", "get a code review") or let the `team-roles` skill
 select it. A role sees only the brief you give it, so name the files, the
-acceptance criteria and what is out of scope.
+acceptance criteria and what is out of scope. For a new screen or changed flow,
+the lead also passes the `designer` its references.
 
 Mixing tools is encouraged: a diff written in Codex gets its fresh-context
 review in Claude Code, and the reverse. The review worker provides a bounded
@@ -99,9 +101,9 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 | Job | Tool | Why |
 | --- | --- | --- |
 | Plan, spec, orchestrate roles, feature implementation | Claude Code | Owns the branch and the role subagents |
-| Fresh-context review of Claude's diff | Claude `code-reviewer` and `security-reviewer` in a fresh session; Codex read-only as an extra, advisory opinion | The fresh-context review gates the merge; a different model's view is useful but never counts as it |
+| Fresh-context review of Claude's diff | Claude `code-reviewer` and `security-reviewer` in a fresh session; Codex read-only as the opposing reviewer | One family shares its blind spots |
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
-| Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
+| Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home ([routines.md](routines.md)) |
 | Needs Sentry, PostHog, Cloudflare or the owner's browser | Claude Code | Codex has none of these |
 | Merge lanes by file group | See [workflow.md](workflow.md) → File groups | Agent-rules files merge on a security line; enforcement files are owner-merge |
 
@@ -132,9 +134,8 @@ fresh-context review and never gates a merge.
 Running it (with `--post`) is the relay the section below describes for that one
 review; other handoffs travel as a PR comment carrying the handoff block. There
 is no live link between the tools: the script runs one review and exits.
-The cross-family review of a `risk:high` PR by number uses
-`node scripts/agents/codex-pr-review.mjs <pr> --model gpt-6-luna` instead, which posts nothing
-([workflow.md](workflow.md) → Review layers).
+The opposing review uses `node scripts/agents/codex-pr-review.mjs <pr>`
+instead, which posts nothing.
 
 The runner requires a ChatGPT CLI login and strips inherited API-key variables;
 it refuses API-key login rather than enabling extra billing. Results must match
@@ -160,18 +161,14 @@ receipt files or comments as proof of independent review.
 ### Working with Codex on GitHub
 
 Claude Code and Codex do not share hidden chat state. Automated review uses the
-worker; other handoffs remain explicit and self-contained. If the two disagree, the
-disagreement first names its evidence and the applicable rule; anything still
-unresolved goes to the owner.
+worker; other handoffs remain explicit and self-contained. A disagreement
+follows [workflow.md](workflow.md) → Review layers.
 
-1. **Roles.** Claude builds: it owns feature implementation and fixes on its
-   branches, attended or in the unattended routines under
-   [routines.md](routines.md). Codex is an advisory second reviewer: it may review Claude's PRs
-   on GitHub (not connected today) and audit code and apps, and builds only when the owner assigns it a
-   task. In the review role a tool is read-only: it reports
-   findings, does not edit, commit, push, merge or deploy, and writes no files,
-   including `SESSION_LOG.md`. The tools may swap author and reviewer per task when
-   the owner says so.
+1. **Roles.** Claude builds, attended or in
+   [routines.md](routines.md). Codex builds when the lead assigns it a task
+   (owner, 22 Dec 2026), and audits code and apps. In the review role a tool is read-only: it
+   reports findings, does not edit, commit, push, merge or deploy, and writes no
+   files, including `SESSION_LOG.md`.
 2. **Integration.** Both tools land work the same way (workflow.md → Merging
    into dev). The author never counts its own review as the fresh-context one.
 3. **Promotion.** `promote-staging.yml` cuts `dev → staging` on the schedule in

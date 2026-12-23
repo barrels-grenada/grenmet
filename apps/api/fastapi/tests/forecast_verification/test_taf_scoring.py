@@ -13,7 +13,9 @@ from typing import Any
 
 import pytest
 
+from src.forecast_verification import taf_service
 from src.forecast_verification.taf import conditions, score, timeline
+from src.forecast_verification.taf.accuracy import AccuracyElement
 from src.forecast_verification.taf.conditions import TafPhenomenon, read_report
 from src.forecast_verification.taf.groups import (
     CEILING_TIES,
@@ -23,7 +25,7 @@ from src.forecast_verification.taf.groups import (
     closer_category,
 )
 from src.forecast_verification.taf.timeline import Element
-from src.verification_sources import IssuedTaf
+from src.verification_sources import IssuedTaf, ReportText
 
 pytestmark = pytest.mark.no_db_reset
 
@@ -31,7 +33,9 @@ CORPUS = Path(__file__).parents[1] / "fixtures" / "aviation_corpus"
 #: Validity of every made-up TAF here: 00Z on the 10th to 00Z on the 11th.
 START = datetime(2026, 6, 10, tzinfo=UTC)
 FAIR = "09010KT 9999 FEW018"
+LOW = "09010KT 9999 BKN008"
 HOUR = timeline.SLOTS_PER_HOUR
+HOURS_3 = timedelta(hours=3)
 
 
 def _taf(body: str) -> IssuedTaf:
@@ -163,6 +167,21 @@ def test_what_a_report_leaves_out_is_unknown_not_fair() -> None:
 
 def test_vicinity_and_recent_weather_are_not_weather_at_the_aerodrome() -> None:
     read = read_report("METAR TGPY 191800Z 09010KT 9999 VCSH VCTS FEW018 28/24 RETSRA")
+    assert read is not None
+    assert read.weather == frozenset()
+
+
+@pytest.mark.parametrize("weather", ["MIRA", "VCRA", "FZSN", "RA BRRA"])
+def test_weather_the_coding_rules_forbid_is_unknown_in_a_report(weather: str) -> None:
+    read = read_report(f"METAR TGPY 191800Z 09010KT 4000 {weather} BKN018 28/24 Q1012")
+    assert read is not None
+    assert (read.weather, read.exact.precipitation) == (None, None)
+    assert (read.visibility, read.ceiling) == (4, 4)
+    assert read.wind == conditions.Wind(90, 10, None)
+
+
+def test_a_station_called_like_a_weather_group_is_no_weather() -> None:
+    read = read_report("METAR SASA 191800Z 09010KT 9999 FEW018 28/24 Q1012")
     assert read is not None
     assert read.weather == frozenset()
 
@@ -525,6 +544,49 @@ def test_two_vfr_ceilings_are_not_a_tempo_result() -> None:
     assert result.overall().ceiling[7, 7] == 6 * HOUR
 
 
+# --- weather that the coding rules forbid -----------------------------------
+
+
+@pytest.mark.parametrize("weather", ["MIRA", "VCRA", "SHRA FZSN"])
+@pytest.mark.parametrize("seen", [FAIR, "09010KT 9999 SHRA FEW018"])
+@pytest.mark.parametrize(
+    ("taf", "judged"),
+    [
+        ("09010KT 9999 {} FEW018", 0),
+        ("09010KT 9999 {} FEW018 FM100600 09010KT 9999 FEW018", 18),
+        ("09010KT 9999 FEW018 FM100600 09010KT 9999 {} FEW018", 6),
+        # A change is part of the forecast once its period has ended.
+        ("09010KT 9999 FEW018 BECMG 1004/1006 {}", 6),
+        ("09010KT 9999 {} FEW018 BECMG 1004/1006 NSW", 18),
+        ("09010KT 9999 {} FEW018 BECMG 1004/1006 BKN018", 0),
+        ("09010KT 9999 FEW018 TEMPO 1005/1011 {}", 18),
+        ("09010KT 9999 FEW018 PROB30 1005/1011 {}", 18),
+    ],
+)
+def test_weather_the_coding_rules_forbid_is_never_scored(
+    taf: str, judged: int, seen: str, weather: str
+) -> None:
+    """MIRA is no rain and VCRA is no dry weather: what was meant nobody can tell."""
+    result = _run(taf.format(weather), [(-1, seen)])
+    assert (result.tafs_scored, result.tafs_unreadable) == (1, 0)
+    overall = result.overall()
+    assert overall.weather_slots == judged * HOUR
+    assert overall.ceiling.total() == overall.visibility.total() == 24 * HOUR
+    assert overall.wind.total == 24 * HOUR
+    assert _tempo(result, TafGroupElement.WEATHER).slots == 0
+    assert all(w.slots == 0 for w in result.groups.prob_weather.values())
+    # In the ICAO score a BECMG counts from the start of its period.
+    if "BECMG" not in taf:
+        rain = result.accuracy.elements[AccuracyElement.PRECIPITATION]
+        assert rain.slots == judged * HOUR
+
+
+def test_a_change_to_forbidden_weather_is_unknown_from_its_start() -> None:
+    result = _run("09010KT 9999 FEW018 BECMG 1004/1006 MIRA", [])
+    rain = result.accuracy.elements[AccuracyElement.PRECIPITATION]
+    assert rain.slots == rain.right == 4 * HOUR
+
+
 # --- the prevailing forecast ------------------------------------------------
 
 
@@ -608,7 +670,7 @@ def test_gusts() -> None:
     )
     total = result.overall()
     assert (total.gust.hits, total.gust.false_alarms) == (12 * HOUR, 12 * HOUR)
-    assert total.gust_speed_right == 6 * HOUR
+    assert total.gust_speed.hits == 6 * HOUR
 
 
 # --- which TAFs and which hours ---------------------------------------------
@@ -753,3 +815,126 @@ def test_counts_add_up_for_any_weather() -> None:
         for prob in result.groups.prob.values():
             assert prob.verified <= prob.slots <= 5 * HOUR
             assert prob.improved + prob.hurt <= prob.slots
+
+
+# --- what a report without measurements and a full change say -----------------------
+
+
+@pytest.mark.parametrize("body", ["/////KT //// //////", "/////KT //// // //////"])
+def test_a_report_without_one_measurement_says_nothing(body: str) -> None:
+    """An automatic station without its sensors did not see dry weather."""
+    assert read_report(f"METAR TGPY 100000Z {body} ///// Q////") == conditions.NOTHING
+
+
+@pytest.mark.parametrize(
+    ("body", "weather"),
+    [
+        ("09010KT //// //////", None),
+        ("09010KT 9999 //////", frozenset()),
+        ("09010KT //// FEW018", frozenset()),
+        ("09010KT //// -RA //////", frozenset({TafPhenomenon.RAIN})),
+    ],
+)
+def test_no_weather_is_read_only_beside_a_measured_visibility_or_sky(
+    body: str, weather: frozenset[TafPhenomenon] | None
+) -> None:
+    read = read_report(f"METAR TGPY 100000Z {body}")
+    assert read is not None
+    assert read.weather == weather
+    if weather is None:
+        assert read.exact.precipitation is None
+
+
+def test_a_nil_report_ends_the_one_before_it() -> None:
+    reports = [
+        ReportText(at := _at(0), f"METAR TGPY 100000Z {FAIR}", issued_at=at),
+        ReportText(at := _at(60), "METAR TGPY 100100Z NIL", issued_at=at),
+        ReportText(
+            at := _at(120), "METAR TGPY 100200Z 09010KT 9999 BKN008", issued_at=at
+        ),
+    ]
+    found = taf_service.score_texts([_taf(FAIR)], reports, until=_at(180))
+    assert (found.slots, found.slots_observed) == (3 * HOUR, 2 * HOUR)
+    assert found.reports_unreadable == 1
+
+
+@pytest.mark.parametrize(
+    "earlier", ["BECMG 1004/1008 4000 HZ", "TEMPO 1004/1008 4000 SHRA BKN008"]
+)
+def test_an_fm_group_ends_the_groups_written_before_it(earlier: str) -> None:
+    """All that stands before an FM group is replaced at its time (MET.TR.220)."""
+    found = _run(f"{FAIR} {earlier} FM100600 09010KT CAVOK", [])
+    visibility = found.overall().visibility
+    # Until 06Z the temporary group can cost something, never after it.
+    assert visibility[6, 6] >= 22 * HOUR
+    assert visibility.total() == 24 * HOUR
+    after = [found.projections[span].visibility for span in ((6, 12), (12, 18))]
+    assert all(table == {(6, 6): 6 * HOUR} for table in after)
+    if earlier.startswith("TEMPO"):
+        assert found.groups.tempo[TafGroupElement.VISIBILITY].slots == 2 * HOUR
+    # It never came, which costs a third of its period: of two hours, not of four.
+    within = found.accuracy.elements[AccuracyElement.VISIBILITY]
+    assert within.right == 24 * HOUR - 2 * HOUR / 3
+
+
+def test_reports_further_away_than_the_margin_change_nothing() -> None:
+    """A TEMPO of the first hour is judged with changes of the evening before."""
+    rng = random.Random(4102)
+    first = timeline.slot_of(START)
+
+    def seen_there(line: timeline.Timeline) -> list[object]:
+        return [
+            (line.observed.get(slot), slot in line.varied[Element.CEILING])
+            for slot in range(first, first + 3 * HOUR)
+        ]
+
+    differed = 0
+    for _ in range(300):
+        at, reports = START - timedelta(hours=14), []
+        while at < START + timedelta(hours=14):
+            reports.append(
+                (at, conditions.read_report(f"METAR TGPY {rng.choice([FAIR, LOW])}"))
+            )
+            at += timedelta(minutes=rng.choice([10, 30, 60, 60, 65, 100, 180]))
+        whole, near, nearer = (
+            timeline.build(
+                (moment, seen)
+                for moment, seen in reports
+                if seen and START - margin <= moment < START + HOURS_3 + margin
+            )
+            for margin in (timedelta(days=1), taf_service.MARGIN, HOURS_3)
+        )
+        assert seen_there(near) == seen_there(whole)
+        differed += seen_there(nearer) != seen_there(whole)
+    # Three hours, as it was, were not enough.
+    assert differed
+
+
+def test_a_becmg_that_an_fm_overtakes_never_takes_effect() -> None:
+    found = _run(f"{FAIR} BECMG 1004/1008 4000 HZ FM100600 09010KT CAVOK", [])
+    assert found.overall().visibility == {(6, 6): 24 * HOUR}
+
+
+def test_a_group_written_after_an_fm_keeps_its_period() -> None:
+    found = _run(f"{FAIR} FM100600 09010KT CAVOK TEMPO 1008/1010 4000 SHRA", [])
+    assert found.groups.tempo[TafGroupElement.VISIBILITY].slots == 2 * HOUR
+
+
+def test_a_part_of_a_second_after_the_start_costs_the_first_slot() -> None:
+    late = IssuedTaf(
+        START + timedelta(milliseconds=500), f"TAF TGPY 100000Z 1000/1024 {FAIR}"
+    )
+    line = timeline.build(_reports([(-1, FAIR)]))
+    assert score.score([late], line, until=_at(60)).slots == HOUR - 1
+
+
+def test_the_weather_the_desk_accepts_can_be_scored() -> None:
+    """The same list as in ``test_taf.py``: a TAF that was issued is never left out for
+    a weather group the coding rules allow."""
+    codes = "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC"
+    for code in codes.split():
+        found = _run(f"09010KT 4000 {code} BKN010CB", [])
+        assert (found.tafs_scored, found.tafs_unreadable) == (1, 0), code
+    # What the coding rules refuse is still counted as unreadable.
+    assert _run("09010KT 4000 RAIN BKN010", []).tafs_unreadable == 1
+    assert _run("09010KT 4000 VC BKN010", []).tafs_unreadable == 1

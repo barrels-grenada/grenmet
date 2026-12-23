@@ -1,5 +1,6 @@
 import type { OpsPicture } from "@barrelsgd/api-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   IncidentList,
@@ -38,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -46,13 +48,26 @@ const UPDATED = /^Updated /u;
 const SMITH = /J\. Smith/u;
 
 describe("NowView", () => {
-  it("says there are no warnings, and marks a switched-off section", () => {
+  it("limits the all-clear to aviation and marks a disabled section", () => {
     render(<NowView initialPicture={picture()} org="gaa" />);
-    expect(screen.getByText("No active warnings")).toBeInTheDocument();
+    expect(screen.getByText("No active aviation warnings")).toBeInTheDocument();
     expect(screen.getByText("Not switched on")).toBeInTheDocument();
   });
 
-  it("shows an active warning in the banner", () => {
+  it.each([false, true])("names the disabled feed (wall %s)", (wall) => {
+    const initial = picture({
+      sections: [{ key: "aviationmet", enabled: false, items: [] }],
+    });
+    render(<NowView initialPicture={initial} org="gaa" wall={wall} />);
+    expect(
+      screen.getByText(
+        "Aviation warnings are not switched on for this organisation."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No active aviation warnings")).toBeNull();
+  });
+
+  it.each([false, true])("labels aviation warnings (wall %s)", (wall) => {
     const initial = picture({
       sections: [
         { key: "aviationmet", enabled: true, items: [warning] },
@@ -60,11 +75,40 @@ describe("NowView", () => {
         { key: "opslog", enabled: true, items: [] },
       ],
     });
-    render(<NowView initialPicture={initial} org="gaa" />);
+    render(<NowView initialPicture={initial} org="gaa" wall={wall} />);
     expect(
-      screen.getByRole("list", { name: "Active warnings" })
+      screen.getByRole("list", { name: "Active aviation warnings" })
     ).toHaveTextContent("Aerodrome warning: thunderstorm");
   });
+
+  it.each([false, true])(
+    "renders the same Grenada times on server and client (wall %s)",
+    (wall) => {
+      const initial = picture({
+        sections: [{ key: "aviationmet", enabled: true, items: [warning] }],
+      });
+      const view = (
+        <NowView
+          initialPicture={initial}
+          initialReadAt={Date.now()}
+          org="gaa"
+          wall={wall}
+        />
+      );
+      vi.stubEnv("TZ", "Europe/London");
+      const server = new DOMParser().parseFromString(
+        renderToStaticMarkup(view),
+        "text/html"
+      );
+      vi.stubEnv("TZ", "Pacific/Auckland");
+      // Hydration can cross the minute boundary.
+      vi.setSystemTime(Date.now() + 31_000);
+      const { container } = render(view);
+      expect(container.textContent).toBe(server.body.textContent);
+      expect(screen.getByText("Updated 08:00")).toBeInTheDocument();
+      expect(screen.getByText("warning, issued 07:55")).toBeInTheDocument();
+    }
+  );
 
   it("picks up a new warning on the next poll", async () => {
     const next = picture({
@@ -100,7 +144,7 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not refresh, showing the picture from"
     );
-    expect(screen.getByText("No active warnings")).toBeInTheDocument();
+    expect(screen.getByText("No active aviation warnings")).toBeInTheDocument();
   });
 
   it("marks the picture stale after 60 s without a good answer, even if no poll fails", async () => {
@@ -164,6 +208,33 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("does not call the first picture old on a computer two minutes fast", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    const server = Date.now();
+    vi.setSystemTime(server + 120_000);
+    render(
+      <NowView
+        initialPicture={picture()}
+        initialReadAt={server}
+        org="gaa"
+        pollMs={1_000_000}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(55_000);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The words keep the server's time.
+    expect(screen.getByText("Updated 08:00")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
   it("falls back to an AbortController when AbortSignal.timeout is missing", () => {
     vi.stubGlobal("AbortSignal", {});
     const { signal } = timeoutSignal(1000);
@@ -221,7 +292,9 @@ describe("NowView", () => {
       />
     );
     expect(screen.queryByRole("region", { name: "Quick actions" })).toBeNull();
-    expect(screen.getByText("No active warnings")).toHaveClass("text-3xl");
+    expect(screen.getByText("No active aviation warnings")).toHaveClass(
+      "text-3xl"
+    );
     expect(screen.getByRole("link", { name: EXIT_WALL })).toHaveAttribute(
       "href",
       "/gaa"

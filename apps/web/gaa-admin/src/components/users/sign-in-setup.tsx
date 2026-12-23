@@ -6,12 +6,15 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -68,7 +71,11 @@ export function SignInSetup({
   user: Pick<UserPublic, "id" | "email">;
   open: boolean;
 }) {
-  return open ? <SignInSetupDetails key={user.id} user={user} /> : null;
+  return open ? (
+    <OneChangeAtATime>
+      <SignInSetupDetails key={user.id} user={user} />
+    </OneChangeAtATime>
+  ) : null;
 }
 
 function SignInSetupDetails({
@@ -87,7 +94,8 @@ function SignInSetupDetails({
   const [reason, setReason] = useState("");
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const stepUp = useStepUpRetry(section);
 
   // Closing the dialog unmounts this panel: clear mutation state with it.
   useEffect(
@@ -103,7 +111,12 @@ function SignInSetupDetails({
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
 
   // Locked while a link is made or waits for its code: what is shown is what is sent.
-  const locked = issue.isPending || revoke.isPending || stepUp.waiting;
+  const { locked, start } = useOneChange();
+
+  function sayFailed(message: string) {
+    if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
+    else setError(message);
+  }
 
   async function create(afterCode = false) {
     setError(null);
@@ -112,21 +125,20 @@ function SignInSetupDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed, reason: trimmedReason },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
       resetIssue();
     } catch (caught) {
       if (isStepUpRequired(caught)) {
-        if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => void create(true));
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) toast.info(notMade);
+        else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => create(true), { notMade });
         return;
       }
       const refusal = describeRefusal(caught);
-      if (refusal === null) {
-        reportError(caught, "sign-in-setup");
-        setError("Something went wrong. Try again.");
-      } else {
-        setError(refusal);
-      }
+      if (refusal === null) reportError(caught, "sign-in-setup");
+      sayFailed(refusal ?? "Something went wrong. Try again.");
     }
   }
 
@@ -141,7 +153,7 @@ function SignInSetupDetails({
       if (refusal === null) {
         reportError(caught, "sign-in-setup");
       }
-      setError(refusal ?? "Unable to revoke the link. Try again.");
+      sayFailed(refusal ?? "Unable to revoke the link. Try again.");
     }
   }
 
@@ -173,7 +185,12 @@ function SignInSetupDetails({
   }
 
   return (
-    <section aria-label="Sign-in setup" className="flex flex-col gap-3">
+    <section
+      aria-label="Sign-in setup"
+      className="flex flex-col gap-3"
+      ref={section}
+      tabIndex={-1}
+    >
       <h3 className="text-sm font-medium">Set up sign-in</h3>
       <p className="text-muted-foreground text-sm">
         Use this when the person cannot receive sign-in codes by email, for
@@ -218,7 +235,7 @@ function SignInSetupDetails({
       </div>
       <Button
         disabled={!(confirmed && reasonValid) || locked}
-        onClick={() => void create()}
+        onClick={() => start(() => create())}
         type="button"
         variant="outline"
       >
@@ -247,7 +264,7 @@ function SignInSetupDetails({
           </p>
           <Button
             disabled={locked}
-            onClick={cancel}
+            onClick={() => start(cancel)}
             type="button"
             variant="outline"
           >

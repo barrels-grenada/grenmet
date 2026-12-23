@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import operational_metrics
 from src.environmental.config import environmental_settings
 from src.flights.config import flights_settings
-from src.outbox import Outbox, OutboxStatus
+from src.outbox import Outbox, OutboxStatus, is_stale
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 
@@ -202,7 +202,7 @@ async def email_backlog(session: AsyncSession, *, now: datetime) -> EmailOutboxB
         .where(
             Outbox.topic.in_(EMAIL_TOPICS),
             Outbox.status == OutboxStatus.PENDING.value,
-            Outbox.next_attempt_at <= stale_after,
+            is_stale(stale_after),
         )
     )
     dead = await session.scalar(

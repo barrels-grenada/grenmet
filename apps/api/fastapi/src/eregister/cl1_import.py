@@ -16,21 +16,28 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
   sea level pressure keeps the last four digits in tenths of hPa (thousands omitted).
 * Cloud layer heights are metres divided by ten (the sheet decodes the register's hh
   code); the register stores the hh code, so the nearest code is used.
-* Dew point and relative humidity are the sheet's own calculated columns. They are kept
-  as the record, then compared with the register's formula (``derive``) as a check.
+* Sea level pressure, dew point and relative humidity are the sheet's own calculated
+  columns (a cell holds 140.0000000001, which nobody types), so they are rounded. Dew
+  point and humidity are kept as the record, then compared with the register's formula
+  (``derive``) as a check.
 * Present and past weather are coded only when the weather indicator ix is 1; the
   sheet's values for other hours are kept in the notes, never coded.
 * The sheet has no rainfall, no maximum or minimum temperature, no gust, no pressure
   tendency and no barometer reading. Those stay empty (the rules advise about them);
   nothing is invented to make a row pass.
 * A row of zeros (no pressure, no dry bulb) is an hour that was not observed.
+* One sheet holds one month, so a row of another month has a mistyped date.
 """
 
+import calendar
 import csv
 import io
-from collections.abc import Mapping, Sequence
+import math
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -60,7 +67,7 @@ MIN_COLUMNS = 37
 # Main-hour advice about groups the sheet has no column for, and what each is.
 SHEET_GAPS = {
     "missing_station_pressure": "station pressure",
-    "missing_pressure_change": "pressure tendency",
+    "missing_pressure_change_24h": "24-hour pressure change",
     "missing_txtn": "maximum and minimum temperatures",
     "missing_rainfall": "rainfall",
     "rainfall_omitted_at_main_hour": "rainfall",
@@ -73,8 +80,15 @@ DEW_POINT_TOLERANCE_C = 0.3
 HUMIDITY_TOLERANCE_PERCENT = 3
 LAYER_COLUMNS = ((22, 23, 24), (26, 27, 28), (29, 30, 31), (32, 33, 34))
 HEIGHT_UNIT_M = 10  # the sheet's layer height is metres / 10
+# The highest layer height code is 21 000 m.
+MAX_SHEET_HEIGHT = 2100
+INCOMPLETE_LAYER = "incomplete_layer"
 LAYER_HEIGHT_CODES = (*range(0, 51), *range(56, 90))
 MAX_REMARK_LENGTH = 4000
+# How far a cell may be from a whole number and still hold one: a formula leaves
+# 140.0000000001. A cell with 10.4 holds no code.
+WHOLE_NUMBER_SLACK = Decimal("0.001")
+NAMED_ROWS = 5  # how many short rows a refused file names
 
 (
     YEAR,
@@ -100,6 +114,8 @@ MAX_REMARK_LENGTH = 4000
     MID_CLOUD_TYPE,
     HIGH_CLOUD_TYPE,
 ) = range(22)
+# Filled by formulas in the sheet, so a fraction there is no typing error.
+CALCULATED_COLUMNS = (SEA_LEVEL_PRESSURE, RELATIVE_HUMIDITY, DEW_POINT)
 REMARKS = 35
 GROUP_909 = 36
 
@@ -122,6 +138,9 @@ class HourReport:
     observed_at: datetime | None = None
     workbook: SynopWorkbook | None = None
     issues: list[SynopValidationIssue] = field(default_factory=list)
+    #: Only for a row without a readable time: the hour that an older version of this
+    #: importer, which rounded, took it for. It says where values may still be stored.
+    earlier_hour: datetime | None = None
 
     @property
     def errors(self) -> list[SynopValidationIssue]:
@@ -136,8 +155,15 @@ class HourReport:
 
 def read_sheet(text: str) -> list[tuple[int, list[str]]]:
     """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
+    rows: list[list[str]] = []
     reader = csv.reader(io.StringIO(text.lstrip("﻿")))
-    rows = list(reader)
+    try:
+        while (cells := next(reader, None)) is not None:
+            rows.append(cells)
+    except csv.Error as exc:
+        raise Cl1FormatError(
+            f"Sheet row {len(rows) + 1} cannot be read: {exc}."
+        ) from exc
     if not rows:
         raise Cl1FormatError("The file is empty.")
     header = tuple(
@@ -148,23 +174,75 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
             "Not the hourly sheet: expected YEAR, MONTH, DAY, HOUR (LST) and "
             f"{MIN_COLUMNS} columns in the first row."
         )
-    return [
+    held = [
         (number, cells)
         for number, cells in enumerate(rows[1:], start=2)
         if any(cell.strip() for cell in cells)
     ]
+    short = [
+        f"row {number} has {len(cells)}"
+        for number, cells in held
+        if len(cells) < MIN_COLUMNS
+    ]
+    if short:
+        more = len(short) - NAMED_ROWS
+        raise Cl1FormatError(
+            f"Too few columns, {MIN_COLUMNS} expected: {', '.join(short[:NAMED_ROWS])}"
+            f"{f' and {more} more rows' if more > 0 else ''}."
+        )
+    return held
 
 
-def _number(cell: str) -> float | None:
+def finite_number(cell: str) -> float | None:
+    """The number in a cell, or none. ``1_0`` is a slip, though Python reads it as 10."""
+    if "_" in cell:
+        return None
     try:
-        return float(cell.strip())
+        value = float(cell.strip())
     except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _rounded(cell: str) -> int | None:
+    """The nearest whole number, for a column that the sheet calculates."""
+    value = finite_number(cell)
+    return None if value is None else round(value)
+
+
+def _read_by_older_versions(cell: str) -> int | None:
+    """A date cell as older versions took it: 11.6 for 12, and ``1_2`` too.
+
+    Only to find the hour that an earlier import may have stored, never to save one.
+    """
+    try:
+        return round(float(cell))
+    except ValueError, OverflowError:
         return None
 
 
-def _whole(cell: str) -> int | None:
-    value = _number(cell)
-    return None if value is None else round(value)
+def _is_whole(value: float, whole: int) -> bool:
+    """Within the slack, compared in decimals so that 7.001 and 8.001 read alike."""
+    return abs(Decimal(str(value)) - whole) <= WHOLE_NUMBER_SLACK
+
+
+def is_sheet_height(value: float) -> bool:
+    """Between 0 and the highest code; what a formula adds to that one is no fault."""
+    return 0 <= value <= MAX_SHEET_HEIGHT or _is_whole(value, MAX_SHEET_HEIGHT)
+
+
+def whole_number(cell: str) -> int | None:
+    """The whole number a person typed, or none. A fraction is never rounded away."""
+    value = finite_number(cell)
+    if value is None or not _is_whole(value, round(value)):
+        return None
+    return round(value)
+
+
+def _warning(name: str, code: str, message: str) -> SynopValidationIssue:
+    return SynopValidationIssue(
+        field=name, code=code, message=message, severity="warning"
+    )
 
 
 def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
@@ -187,13 +265,16 @@ def _digits(
     width: int = 1,
     slash: bool = False,
 ) -> str | None:
-    """A coded value zero-padded to ``width`` (a "/" passes when ``slash``)."""
+    """A coded value zero-padded to ``width`` (a "/" passes when ``slash``).
+
+    A fraction is unreadable, except in a column that the sheet calculates.
+    """
     cell = cells[column].strip()
     if not cell:
         return None
     if slash and cell == "/":
         return "/"
-    value = _whole(cell)
+    value = _rounded(cell) if column in CALCULATED_COLUMNS else whole_number(cell)
     if value is None or value < 0:
         _problem(issues, name, cell)
         return None
@@ -210,48 +291,110 @@ def height_code(sheet_value: float) -> str:
     return f"{best:02d}"
 
 
+def _empty_or_zero(cell: str) -> bool:
+    return not cell.strip() or finite_number(cell) == 0
+
+
 def _is_unobserved(cells: Sequence[str]) -> bool:
-    return not (_number(cells[SEA_LEVEL_PRESSURE]) or _number(cells[DRY_BULB]))
+    """Pressure and dry bulb are both empty or zero. Anything else was typed, and a cell
+    that cannot be read is reported, never taken for an hour without an observation."""
+    return all(_empty_or_zero(cells[c]) for c in (SEA_LEVEL_PRESSURE, DRY_BULB))
 
 
-def _local_time(cells: Sequence[str], zone: timezone) -> datetime | None:
-    year, month, day, hour = (_whole(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
+def _column_letters(column: int) -> str:
+    """The name of a column in Excel: A to Z, then AA to AK."""
+    first, last = divmod(column, 26)
+    return ("A" if first else "") + chr(ord("A") + last)
+
+
+def _values_not_saved(cells: Sequence[str]) -> list[SynopValidationIssue]:
+    """A warning when an hour that counts as not observed holds other values."""
+    held = [
+        _column_letters(column)
+        for column in range(TOTAL_CLOUD, MIN_COLUMNS)
+        if not _empty_or_zero(cells[column])
+    ]
+    if not held:
+        return []
+    return [
+        _warning(
+            "air_temp",
+            "values_not_saved",
+            "Without a pressure and a dry bulb nothing of this row is saved, but it "
+            f"holds values in column {', '.join(held)}.",
+        )
+    ]
+
+
+def _local_time(
+    cells: Sequence[str],
+    zone: timezone,
+    read: Callable[[str], int | None] = whole_number,
+) -> datetime | None:
+    year, month, day, hour = (read(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
     if None in (year, month, day, hour):
         return None
     try:
-        return datetime(year or 0, month or 0, day or 0, hour or 0, tzinfo=zone)
-    except ValueError:
+        local = datetime(year or 0, month or 0, day or 0, hour or 0, tzinfo=zone)
+        local.astimezone(UTC)
+    except ValueError, OverflowError:
         return None
+    return local
 
 
 def _layers(cells: Sequence[str], issues: list[SynopValidationIssue]) -> dict[str, str]:
     found: dict[str, str] = {}
     for n, (amount_col, form_col, height_col) in enumerate(LAYER_COLUMNS, start=1):
-        if cells[amount_col].strip() in ("", "0"):
-            continue
         name = f"s3_layer{n}"
+        if _empty_or_zero(cells[amount_col]):
+            # Nothing recorded, or a layer that lost its amount. Left out without a
+            # word, that one would remove the layer of an earlier import.
+            if not all(_empty_or_zero(cells[c]) for c in (form_col, height_col)):
+                issues.append(
+                    SynopValidationIssue(
+                        field=f"{name}_amount",
+                        code=INCOMPLETE_LAYER,
+                        message=(
+                            f"Layer {n} has a form or a height in the sheet, but no "
+                            "amount."
+                        ),
+                        severity="error",
+                    )
+                )
+            continue
         amount = _digits(cells, amount_col, f"{name}_amount", issues, slash=True)
         if amount is not None:
             found[f"{name}_amount"] = amount
         form = _digits(cells, form_col, f"{name}_form", issues)
-        height = _number(cells[height_col])
+        height = finite_number(cells[height_col])
         if form is not None:
             found[f"{name}_form"] = form
-        if height is None:
+        if height is None or not is_sheet_height(height):
             _problem(issues, f"{name}_height", cells[height_col])
         else:
-            found[f"{name}_height"] = height_code(height)
+            code = height_code(height)
+            found[f"{name}_height"] = code
+            metres = round(layer_height_metres(int(code)) or 0)
+            if not _is_whole(height, metres // HEIGHT_UNIT_M):
+                issues.append(
+                    _warning(
+                        f"{name}_height",
+                        "height_between_codes",
+                        f"No code has the height {cells[height_col].strip()} of layer "
+                        f"{n}; it is stored as {metres} m.",
+                    )
+                )
     return found
 
 
 def _weather_code(
     cells: Sequence[str], column: int, name: str, issues: list[SynopValidationIssue]
 ) -> int | None:
-    """ww or W1W2 as a two-digit code; a cell that is not 0 to 99 is flagged."""
+    """ww, W1W2 or the 909 group as a number; a cell that is not 0 to 99 is flagged."""
     cell = cells[column].strip()
     if not cell:
         return None
-    value = _whole(cell)
+    value = whole_number(cell)
     if value is None or not 0 <= value <= MAX_WEATHER_CODE:
         _problem(issues, name, cell)
         return None
@@ -321,13 +464,21 @@ def _workbook(
         "mid_cloud_type": digits(MID_CLOUD_TYPE, "mid_cloud_type", slash=True),
         "high_cloud_type": digits(HIGH_CLOUD_TYPE, "high_cloud_type", slash=True),
     }
+    if body["msl_pressure"] == "0000":
+        issues.append(
+            _warning(
+                "msl_pressure",
+                "pressure_of_zero",
+                "The sea level pressure is 0 in the sheet, which is stored as "
+                "1000.0 hPa. Check that it was read.",
+            )
+        )
     weather, weather_note = _weather(cells, issues)
     body.update(weather)
     body.update(_layers(cells, issues))
-    group_909 = _whole(cells[GROUP_909])
-    if group_909 is not None and not 0 <= group_909 <= MAX_WEATHER_CODE:
-        _problem(issues, "s3_group_909", cells[GROUP_909])
-    elif group_909:
+    # Whatever is no code is reported: taken for empty, it would erase the group that
+    # an earlier import stored.
+    if group_909 := _weather_code(cells, GROUP_909, "s3_group_909", issues):
         body["s3_group_909"] = f"909{group_909:02d}"
     remark = cells[REMARKS].strip()
     if remark and remark != "0":
@@ -362,9 +513,11 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
     """One sheet row as a coded workbook (not yet validated by the register's rules)."""
     local = _local_time(cells, zone)
     if local is None:
+        earlier = _local_time(cells, zone, _read_by_older_versions)
         return HourReport(
             number,
             "unreadable",
+            earlier_hour=None if earlier is None else earlier.astimezone(UTC),
             issues=[
                 SynopValidationIssue(
                     field="time_utc",
@@ -376,7 +529,13 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
         )
     observed_at = local.astimezone(UTC)
     if _is_unobserved(cells):
-        return HourReport(number, "not_observed", local, observed_at)
+        return HourReport(
+            number,
+            "not_observed",
+            local,
+            observed_at,
+            issues=_values_not_saved(cells),
+        )
     workbook, issues = _workbook(number, cells, local, observed_at)
     status: HourStatus = "ready" if workbook is not None else "blocked"
     return HourReport(number, status, local, observed_at, workbook, issues)
@@ -411,7 +570,7 @@ def _cross_check(
         amounts,
     )
     issues: list[SynopValidationIssue] = []
-    sheet_dew = _number(cells[DEW_POINT])
+    sheet_dew = finite_number(cells[DEW_POINT])
     if worked.dew_point and sheet_dew is not None:
         gap = abs(int(worked.dew_point) - sheet_dew) / 10
         if gap > DEW_POINT_TOLERANCE_C:
@@ -423,7 +582,7 @@ def _cross_check(
                     severity="warning",
                 )
             )
-    sheet_humidity = _number(cells[RELATIVE_HUMIDITY])
+    sheet_humidity = finite_number(cells[RELATIVE_HUMIDITY])
     if worked.relative_humidity and sheet_humidity is not None:
         gap_percent = abs(int(worked.relative_humidity) - sheet_humidity)
         if gap_percent > HUMIDITY_TOLERANCE_PERCENT:
@@ -436,6 +595,75 @@ def _cross_check(
                 )
             )
     return issues
+
+
+def main_month(reports: Sequence[HourReport]) -> tuple[int, int] | None:
+    """The local year and month of most rows: one sheet holds one month.
+
+    Two months with as many rows raise ``Cl1FormatError``: nobody can say which rows
+    are the mistyped ones.
+    """
+    months = Counter((r.local.year, r.local.month) for r in reports if r.local)
+    if not months:
+        return None
+    most = max(months.values())
+    first, *others = sorted(month for month, rows in months.items() if rows == most)
+    if others:
+        names = " and ".join(f"{y}-{m:02d}" for y, m in (first, *others))
+        raise Cl1FormatError(
+            f"{names} have the same number of rows ({most} each), so the month of the "
+            "sheet is not known. Correct the year and the month, or save each month as "
+            "its own file."
+        )
+    return first
+
+
+def _mark_other_months(reports: Sequence[HourReport]) -> None:
+    """Block every row that is not of the sheet's month: its date is mistyped."""
+    main = main_month(reports)
+    for report in reports:
+        if (
+            main is None
+            or report.local is None
+            or (report.local.year, report.local.month) == main
+        ):
+            continue
+        report.status = "blocked"
+        report.issues.append(
+            SynopValidationIssue(
+                field="time_utc",
+                code="other_month",
+                message=(
+                    f"This row is of {report.local:%Y-%m-%d}, but the sheet is of "
+                    f"{main[0]}-{main[1]:02d}. Check the year and the month."
+                ),
+                severity="error",
+            )
+        )
+
+
+def hours_without_a_row(
+    reports: Sequence[HourReport],
+) -> list[tuple[datetime, datetime]]:
+    """The local hours of the sheet's month that no row has, as (first, last) pairs.
+
+    This is where a mistyped day shows: the hour that the row belongs to has none.
+    """
+    main = main_month(reports)
+    if main is None:
+        return []
+    present = {r.local for r in reports if r.local is not None}
+    start = datetime(*main, 1, tzinfo=next(iter(present)).tzinfo)
+    gaps: list[tuple[datetime, datetime]] = []
+    for number in range(24 * calendar.monthrange(*main)[1]):
+        hour = start + timedelta(hours=number)
+        if hour in present:
+            continue
+        if gaps and gaps[-1][1] == hour - timedelta(hours=1):
+            gaps[-1] = (gaps[-1][0], hour)
+        else:
+            gaps.append((hour, hour))
+    return gaps
 
 
 def _mark_duplicates(reports: Sequence[HourReport]) -> set[int]:
@@ -485,6 +713,7 @@ def check_sheet(
     reports = [convert_row(number, cells, zone) for number, cells in rows]
     cells_by_row = dict(rows)
     history: dict[datetime, SynopWorkbook] = dict(saved or {})
+    _mark_other_months(reports)
     duplicates = _mark_duplicates(reports)
     timed = [r for r in reports if r.observed_at is not None]
     for report in sorted(

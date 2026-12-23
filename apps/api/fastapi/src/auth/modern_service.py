@@ -96,7 +96,23 @@ async def issue(
     return raw
 
 
+async def lock_challenge_account(session: AsyncSession, token_hash: str) -> None:
+    """Lock the account a challenge belongs to, before the challenge itself (#3357).
+
+    ``set_password`` holds the account while it deletes the account's challenges, so
+    a path that took its challenge first could deadlock with it. NO KEY UPDATE does
+    not block rows that only reference the account."""
+    user_id = await session.scalar(
+        select(AuthChallenge.user_id).where(AuthChallenge.token_hash == token_hash)
+    )
+    if user_id is not None:
+        await session.execute(
+            select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+        )
+
+
 async def consume(session: AsyncSession, token: str, purpose: str) -> AuthChallenge:
+    await lock_challenge_account(session, digest(token))
     result = await session.execute(
         select(AuthChallenge)
         .where(

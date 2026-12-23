@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from . import aerodromes, document
+from . import aerodromes, aviation_rules, document
 from .document import (
     CLOUD_AMOUNT_CODES,
     CUMULONIMBUS_CODE,
@@ -199,7 +199,9 @@ def _period(token: str, resolver: _Resolver) -> tuple[datetime, datetime] | None
     return start, end
 
 
-def _scan_conditions(tokens: list[str], i: int, forecast: Forecast) -> int:
+def _scan_conditions(
+    tokens: list[str], i: int, forecast: Forecast, *, any_weather: bool
+) -> int:
     """Read element groups into ``forecast`` until the next change or temperature group."""
     while i < len(tokens):
         token = tokens[i]
@@ -238,7 +240,7 @@ def _scan_conditions(tokens: list[str], i: int, forecast: Forecast) -> int:
         elif vertical := _VERTICAL.match(token):
             _once(forecast.vertical_visibility_ft is not None, "vertical visibility")
             forecast.vertical_visibility_ft = int(vertical.group(1)) * 100
-        elif _is_weather(token):
+        elif _is_weather(token) or (any_weather and aviation_rules.is_weather(token)):
             forecast.weather.append(token)
         else:
             raise TafParseError(f"{_show(token)} is not a group this encoder can read")
@@ -296,8 +298,11 @@ _EXTRA_WEATHER = frozenset(
 )
 
 
-def parse(text: str, issued_at: datetime) -> Taf:
-    """Parse TAF text. Raises ``TafParseError`` for anything it cannot read exactly."""
+def parse(text: str, issued_at: datetime, *, any_weather: bool = False) -> Taf:
+    """Parse TAF text. Raises ``TafParseError`` for anything it cannot read exactly.
+
+    ``any_weather`` accepts every weather group of the coding rules, for a reader that
+    only looks at what is forecast. The encoder names each one by its WMO code."""
     if len(text) > MAX_TEXT_CHARS:
         raise TafParseError(f"the text is longer than {MAX_TEXT_CHARS} characters")
     cleaned = text.strip().upper().rstrip("=")
@@ -320,7 +325,7 @@ def parse(text: str, issued_at: datetime) -> Taf:
         taf.status = "AMENDMENT"
         return taf
     base = Forecast(start=taf.valid_from, end=taf.valid_to)
-    i = _scan_conditions(tokens, i, base)
+    i = _scan_conditions(tokens, i, base, any_weather=any_weather)
     taf.base = base
     while i < len(tokens) and (temp := _TEMP.match(tokens[i])):
         kind, value, day, hour = temp.groups()
@@ -333,11 +338,13 @@ def parse(text: str, issued_at: datetime) -> Taf:
             taf.minimum = moment
         i += 1
     while i < len(tokens):
-        i = _change_group(tokens, i, taf, resolver)
+        i = _change_group(tokens, i, taf, resolver, any_weather=any_weather)
     return taf
 
 
-def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> int:
+def _change_group(
+    tokens: list[str], i: int, taf: Taf, resolver: _Resolver, *, any_weather: bool
+) -> int:
     if taf.valid_from is None or taf.valid_to is None:
         raise TafParseError("a change group needs a validity period")
     token = tokens[i]
@@ -373,7 +380,7 @@ def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> i
             start=window[0], end=window[1], indicator=CHANGE_INDICATOR[name]
         )
     taf.changes.append(change)
-    return _scan_conditions(tokens, i, change)
+    return _scan_conditions(tokens, i, change, any_weather=any_weather)
 
 
 # --- encoder ---------------------------------------------------------------------

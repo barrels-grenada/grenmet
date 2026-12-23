@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 Preview registered Claude worktrees from a Grenmet checkout:
 
@@ -75,19 +75,10 @@ GitHub UI, the owner's merge of an owner-merge PR), and it only sees worktrees
 on the machine where `land.mjs` ran.
 
 Everything else waits for the sweep, which no timer, routine or workflow runs.
-It is started by hand, through the owner-invoked `worktree-cleanup` skill:
-
-```bash
-node scripts/agents/worktree-clean.mjs --merged          # preview, changes nothing
-node scripts/agents/worktree-clean.mjs --merged --apply  # remove what the preview marked
-```
-
-The sweep covers registered worktrees under `<main-checkout>/.claude/worktrees/`
-and `~/worktrees/grenmet/` (`--root` narrows it to one manual directory). It
-keeps any worktree that is detached, locked, dirty, has a stash or an open PR,
-has no merged PR for its exact tip, has a running process, or was touched in
-the last two hours. So merged worktrees accumulate between sweeps; in December
-2026 most of the ~280 under `~/worktrees/grenmet/` were merged and clean. Files
-and folders in that directory that are not registered worktrees (stray logs, a
+It is started by hand, through the owner-invoked
+[`worktree-cleanup` skill](../../.claude/skills/worktree-cleanup/SKILL.md), which
+holds its commands, its scope and what must be true before a removal. A detached
+worktree is also kept. Merged worktrees accumulate between sweeps. Files and
+folders in `~/worktrees/grenmet/` that are not registered worktrees (stray logs, a
 loose `node_modules`) are never touched by the helper; deal with them by hand,
 after checking with the owner.

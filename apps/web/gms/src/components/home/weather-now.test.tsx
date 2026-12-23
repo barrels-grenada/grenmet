@@ -81,6 +81,15 @@ it("is a blog column: no issued weather data when there is no note", async () =>
   ).not.toBeInTheDocument();
 });
 
+it("does not link to the interactive map, which is only planned", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home());
+  render(await WeatherNow());
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).not.toContain(
+    "/weather/map"
+  );
+});
+
 it("switches the panel between tabs, each linking to its full page", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home());
   render(await WeatherNow());

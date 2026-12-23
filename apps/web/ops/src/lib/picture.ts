@@ -33,11 +33,12 @@ export function newestFirst<T extends { occurred_at: string }>(
   );
 }
 
-/** Wall-clock time in the viewer's zone; "unknown time" for a bad value. */
+/** Grenada wall-clock time, or "unknown time" for a bad value. */
 export function formatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "unknown time";
   return date.toLocaleTimeString("en-GB", {
+    timeZone: "America/Grenada",
     hour: "2-digit",
     minute: "2-digit",
   });

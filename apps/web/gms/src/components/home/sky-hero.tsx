@@ -1,12 +1,12 @@
 import { DayPanel } from "@/components/home/day-panel";
 import type { TodayLink } from "@/components/home/hero-card";
-import { DayCard, NowCard } from "@/components/home/hero-card";
+import { DayCard, NowCard, shortDate } from "@/components/home/hero-card";
 import { ByTab, HeroSelectionProvider } from "@/components/home/hero-selection";
 import { NowPanel } from "@/components/home/now-card";
 import type { StripDay } from "@/components/home/sky-day-strip";
 import { isTonight, SkyDayStrip } from "@/components/home/sky-day-strip";
 import { UnitsToggle } from "@/components/units-toggle";
-import { clock12 } from "@/lib/clock";
+import { clock12, relativeDay } from "@/lib/clock";
 import {
   isOtherGrenadaDay,
   localDay,
@@ -79,18 +79,25 @@ export function todayStatusLine(
 /**
  * The link under the Now card: today's forecast with its high, or after the
  * evening forecast, tonight with its low (owner, 10 Nov 2026). None without an
- * issued first day.
+ * issued first day. Before the 07:00 issue the first day can be yesterday: it
+ * then goes by its date, never as today.
  */
 export function todayLink(
   today: StripDay | undefined,
-  issued: boolean
+  issued: boolean,
+  now?: Date
 ): TodayLink | undefined {
   if (!(today && issued)) return undefined;
   const base = { href: today.href, sky: today.condition, slug: today.slug };
   if (today.tonight && today.low !== null) {
     return { ...base, low: today.low, tonight: true };
   }
-  return today.high === null ? undefined : { ...base, high: today.high };
+  if (today.high === null) return undefined;
+  const dayName =
+    relativeDay(today.slug, now) === "Today"
+      ? undefined
+      : shortDate(today.slug);
+  return { ...base, dayName, high: today.high };
 }
 
 export function SkyHero({
@@ -132,7 +139,7 @@ export function SkyHero({
         fallbackTemperature={weather.observation?.temperature ?? null}
         now={now}
         station={station}
-        today={todayLink(today, Boolean(weather.days[0]))}
+        today={todayLink(today, Boolean(weather.days[0]), now)}
       />
     ),
   };
@@ -143,7 +150,13 @@ export function SkyHero({
     const issued = weather.days[dayIndex];
     if (!issued) return;
     cards[day.slug] = (
-      <DayCard condition={day.condition} day={issued} tonight={day.tonight} />
+      <DayCard
+        condition={day.condition}
+        day={issued}
+        issuedAt={day.isToday ? (weather.todayIssuedAt ?? null) : undefined}
+        now={now}
+        tonight={day.tonight}
+      />
     );
     panels[day.slug] = (
       <DayPanel

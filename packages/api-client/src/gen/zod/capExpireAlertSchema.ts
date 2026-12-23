@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { capAlertActionSchema } from "./capAlertActionSchema.js";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
+import { capWithdrawActionSchema } from "./capWithdrawActionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -53,9 +53,10 @@ export const capExpireAlertErrorSchema = z.union([
 ]);
 
 /**
- * CapAlertAction
+ * CapWithdrawAction
+ * Cancel or expire. A published text cannot be edited, so no version is compared.
  */
-export const capExpireAlertBodySchema = capAlertActionSchema;
+export const capExpireAlertBodySchema = capWithdrawActionSchema;
 
 export const capExpireAlertPathSchema = z.object({
   alert_id: capExpireAlertPathAlertIdSchema,

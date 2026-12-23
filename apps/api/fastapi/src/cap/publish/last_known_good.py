@@ -17,6 +17,7 @@ import httpx
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.leading import note_on_other_parts, part_to_tell
 from src.cap.models import CapJobEvent, CapStatus
 from src.cap.public_queries import public_latest_active
 from src.cap.schemas import CapAlertPublic
@@ -28,7 +29,9 @@ HTML_KEY = "alerts/last-known-good.html"
 
 
 def _alert_entry(alert: CapAlertPublic) -> dict[str, Any]:
-    info = alert.info[0] if alert.info else None
+    # Read later than it is written, when the site is down: what comes belongs in it.
+    now = utc_now()
+    info = part_to_tell(alert.info, now)
     return {
         "identifier": alert.identifier,
         "sent": alert.sent.isoformat(),
@@ -37,7 +40,9 @@ def _alert_entry(alert: CapAlertPublic) -> dict[str, Any]:
         "headline": info.headline if info else None,
         "severity": info.severity.value if info else None,
         "urgency": info.urgency.value if info else None,
+        "effective": info.effective.isoformat() if info and info.effective else None,
         "expires": info.expires.isoformat() if info and info.expires else None,
+        "other_parts": note_on_other_parts(alert.info, info, now),
         "areas": [area.area_desc for area in info.areas] if info else [],
         "description": info.description if info else None,
         "instruction": info.instruction if info else None,
@@ -63,14 +68,24 @@ def render_html(snapshot: dict[str, Any]) -> str:
         areas = ", ".join(alert["areas"])
         items.append(
             "<li><h2>{headline}</h2><p><b>{severity}</b> &middot; {areas}</p>"
-            "<p>{description}</p><p>{instruction}</p>"
-            "<p><small>Sent {sent} UTC &middot; expires {expires}</small></p></li>".format(
+            "<p>{description}</p><p>{instruction}</p>{other_parts}"
+            "<p><small>Sent {sent} UTC{starts} &middot; expires {expires}</small></p></li>".format(
                 headline=esc(alert["headline"] or alert["event"] or "Alert"),
                 severity=esc(alert["severity"] or ""),
                 areas=esc(areas),
                 description=esc(alert["description"] or ""),
                 instruction=esc(alert["instruction"] or ""),
+                other_parts=(
+                    f"<p>{esc(alert['other_parts'])}</p>"
+                    if alert.get("other_parts")
+                    else ""
+                ),
                 sent=esc(alert["sent"]),
+                starts=(
+                    f" &middot; starts {esc(alert['effective'])}"
+                    if alert.get("effective")
+                    else ""
+                ),
                 expires=esc(alert["expires"] or "not stated"),
             )
         )

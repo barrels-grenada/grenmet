@@ -8,18 +8,21 @@ import { DISPLAY_DEFAULTS } from "@/lib/display-defaults";
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
   variable: "--font-bricolage",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

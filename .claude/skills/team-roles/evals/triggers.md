@@ -4,7 +4,7 @@ Checked by hand in fresh Claude Code and Codex sessions; see docs/agents/skill-s
 
 ## Should trigger
 
-- Plan the next bookings slice with the planner, then split the work between the API and web engineers.
+- Plan the next bookings slice with the planner, then split the work between the designer, the API engineer and the integrator.
 - Get a fresh-context review of this diff before I commit.
 - Use the security reviewer on the new public availability endpoint.
 

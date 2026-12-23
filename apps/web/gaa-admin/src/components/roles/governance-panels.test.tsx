@@ -94,6 +94,42 @@ function stepUpRefusal() {
   );
 }
 describe("Governance panels", () => {
+  it.each([
+    ["people", 403, 1],
+    ["people", 503, 2],
+    ["permissions", 403, 1],
+    ["permissions", 503, 2],
+  ] as const)(
+    "reads the %s as often as the page reader says (answer %i: %i)",
+    async (list, status, times) => {
+      const reads = vi.fn();
+      function refuse() {
+        reads();
+        return HttpResponse.json({ detail: "No" }, { status });
+      }
+      server.use(
+        http.get(`${base}/api/v1/auth/users`, refuse),
+        http.get(`${base}/api/v1/auth/permissions`, refuse)
+      );
+      // The query library tries again by default: these two lists must not.
+      render(
+        <QueryClientProvider
+          client={
+            new QueryClient({
+              defaultOptions: { queries: { retry: 3, retryDelay: 1 } },
+            })
+          }
+        >
+          {list === "people" ? <WorkflowPanel /> : <PermissionSetsPanel />}
+        </QueryClientProvider>
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Administrator access is required."
+      );
+      expect(reads).toHaveBeenCalledTimes(times);
+    }
+  );
+
   it("asks for the authenticator code when a permission save needs step-up, then retries", async () => {
     let puts = 0;
     server.use(
@@ -394,8 +430,16 @@ describe("Governance panels", () => {
       http.get(`${base}/api/v1/auth/permissions`, () =>
         HttpResponse.json({
           data: [
-            { key: "workflow.instance.action", description: "Act" },
-            { key: "workflow.instance.view", description: "View" },
+            {
+              id: "workflow.instance.action",
+              key: "workflow.instance.action",
+              description: "Act",
+            },
+            {
+              id: "workflow.instance.view",
+              key: "workflow.instance.view",
+              description: "View",
+            },
           ],
           count: 2,
         })
@@ -423,10 +467,26 @@ describe("Governance panels", () => {
   it("groups the permission list by domain and shows every key once", async () => {
     let saved: unknown;
     const data = [
-      { key: "cap.alert.publish", description: "Publish" },
-      { key: "cap.alert.cancel", description: "Cancel" },
-      { key: "aviationmet.warnings.cancel", description: "Cancel warning" },
-      { key: "workflow.instance.view", description: "View" },
+      {
+        id: "cap.alert.publish",
+        key: "cap.alert.publish",
+        description: "Publish",
+      },
+      {
+        id: "cap.alert.cancel",
+        key: "cap.alert.cancel",
+        description: "Cancel",
+      },
+      {
+        id: "aviationmet.warnings.cancel",
+        key: "aviationmet.warnings.cancel",
+        description: "Cancel warning",
+      },
+      {
+        id: "workflow.instance.view",
+        key: "workflow.instance.view",
+        description: "View",
+      },
     ];
     server.use(
       http.get(`${base}/api/v1/auth/permissions`, () =>

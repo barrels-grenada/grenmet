@@ -476,20 +476,10 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
     row = result.mappings().first()
     if not row:
         return None
-    observation = decode(dict(row))
-    if observation.max_temperature_c is None or observation.min_temperature_c is None:
-        high, low = await _day_extremes(session, row["observed_at"])
-        observation = observation.model_copy(
-            update={
-                "max_temperature_c": observation.max_temperature_c
-                if observation.max_temperature_c is not None
-                else high,
-                "min_temperature_c": observation.min_temperature_c
-                if observation.min_temperature_c is not None
-                else low,
-            }
-        )
-    return observation
+    highest, lowest = await _day_extremes(session, row["observed_at"])
+    return decode(dict(row)).model_copy(
+        update={"max_temperature_c": highest, "min_temperature_c": lowest}
+    )
 
 
 # Grenada keeps Atlantic Standard Time (UTC-4) all year.
@@ -503,46 +493,60 @@ def grenada_day_start(at: datetime) -> datetime:
     return midnight - GRENADA_OFFSET
 
 
+# The local hour from which a report's highest or lowest is today's. The groups of the
+# main hours before it repeat the value of the day before, as the public reports of
+# 78958 show, so they must never stand under "today".
+HIGHEST_FROM = timedelta(hours=14)
+LOWEST_FROM = timedelta(hours=8)
+
+
 async def _day_extremes(
     session: AsyncSession, observed_at: datetime
 ) -> tuple[float | None, float | None]:
-    """Highest and lowest from the latest earlier reading that day that has them.
+    """Highest and lowest so far on the Grenada day of ``observed_at``.
 
     Observers key Tx and Tn only at the main hours, so an intermediate reading
-    (18:00 local, for example) has none. The hero keeps showing the day's last
-    reported extremes instead of dropping them (owner, 10 Nov 2026).
+    (18:00 local, for example) has none; the day's extremes stay on the page (owner,
+    10 Nov 2026). Each is None until one has been read at ``HIGHEST_FROM`` or
+    ``LOWEST_FROM`` or later. From then on the day's air temperatures count too, so
+    the highest never falls and is never below the temperature beside it.
     """
+    day = grenada_day_start(observed_at)
     result = await session.execute(
         public_query(
             """
-            SELECT o.body
+            SELECT o.observed_at, o.body
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
-              AND o.observed_at >= :start AND o.observed_at < :before
+              AND o.observed_at >= :start AND o.observed_at <= :until
               AND %PUBLIC_ROW%
               AND %PUBLIC_STATE% <> 'historical'
-            ORDER BY o.observed_at DESC, o.created_at DESC
-            LIMIT 24
             """
         ),
         {
             "station": MBIA_STATION,
             "import_mark": IMPORT_NOTE_PREFIX,
-            "start": grenada_day_start(observed_at),
-            "before": observed_at,
+            "start": day,
+            "until": observed_at,
         },
     )
-    high: float | None = None
-    low: float | None = None
-    for (body,) in result.all():
+    highest: list[float] = []
+    lowest: list[float] = []
+    air: list[float] = []
+    for at, body in result.all():
         workbook = stored_workbook(body)
-        if high is None:
-            high = temperature(_value(workbook, "s3_max_temp"))
-        if low is None:
-            low = temperature(_value(workbook, "s3_min_temp"))
-        if high is not None and low is not None:
-            break
-    return high, low
+        for values, field, first in (
+            (highest, "s3_max_temp", day + HIGHEST_FROM),
+            (lowest, "s3_min_temp", day + LOWEST_FROM),
+            (air, "air_temp", day),
+        ):
+            value = temperature(_value(workbook, field))
+            if value is not None and at >= first:
+                values.append(value)
+    return (
+        max(highest + air) if highest else None,
+        min(lowest + air) if lowest else None,
+    )
 
 
 # WMO Guide to Climatological Practices (WMO-No. 100): a rain day has at least
@@ -605,9 +609,11 @@ _MONTH_SQL = public_query(
     ),
     extremes AS (
       SELECT observed_at,
-             greatest(CASE WHEN tmax BETWEEN low AND high THEN tmax END,
+             greatest(CASE WHEN observed_at >= :highest_from
+                            AND tmax BETWEEN low AND high THEN tmax END,
                       CASE WHEN tair BETWEEN low AND high THEN tair END) AS hi,
-             least(CASE WHEN tmin BETWEEN low AND high THEN tmin END,
+             least(CASE WHEN observed_at >= :lowest_from
+                         AND tmin BETWEEN low AND high THEN tmin END,
                    CASE WHEN tair BETWEEN low AND high THEN tair END) AS lo
       FROM parsed
       CROSS JOIN (
@@ -763,10 +769,14 @@ async def month_summary(
         "start": start,
         "stop": cutoff,
     }
+    # The first main hours of a month repeat the extremes of the day before it.
+    first_day = grenada_day_start(start + timedelta(hours=12))
     result = await session.execute(
         _MONTH_SQL,
         {
             **window,
+            "highest_from": first_day + HIGHEST_FROM,
+            "lowest_from": first_day + LOWEST_FROM,
             "rain_day": RAIN_DAY_MM,
             "heavy_rain": HEAVY_RAIN_MM,
             "coldest": value_limits.TEMPERATURE_MIN_C,

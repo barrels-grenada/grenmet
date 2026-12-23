@@ -2862,7 +2862,11 @@ than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `status` is `accepted` for an approved hour,
+present weather and cloud cover. `max_temperature_c` and `min_temperature_c` are the
+highest and lowest so far on the Grenada day of the reading: of the maxima read from
+14:00 on (minima from 08:00 on) and that day's air temperatures. Each is null until the
+first of them has been read, because the groups of the earlier main hours repeat those
+of the day before. `status` is `accepted` for an approved hour,
 `provisional` only for an imported hour not yet accepted, and `historical` for an
 imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
@@ -2914,7 +2918,8 @@ of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, tra
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
 section 3 maximum/minimum groups and decimal air temperatures, with the time of
-each. `provisional` is true while an imported hour in the month is not `accepted`.
+each; a maximum from before 14:00 or a minimum from before 08:00 on the 1st is that of
+the day before and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its

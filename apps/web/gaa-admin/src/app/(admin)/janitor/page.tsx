@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import { NeedsAccess } from "@/components/access/needs-access";
+import { NewProblems } from "@/components/janitorial/new-problems";
 import {
   AwaitingFieldData,
   JanitorHeader,
@@ -20,6 +21,7 @@ import {
 import {
   getJanitorialAccess,
   getJanitorialCatalogue,
+  getJanitorialProblems,
 } from "@/db/janitorial/queries";
 import {
   flattenAreas,
@@ -29,6 +31,7 @@ import {
   workloadByBuilding,
 } from "@/lib/janitorial/catalogue";
 import { formatFrequency, formatPerDay } from "@/lib/janitorial/format";
+import { OPEN_PROBLEMS_LIMIT } from "@/lib/janitorial/problems";
 
 export const metadata: Metadata = {
   title: "Janitorial",
@@ -56,7 +59,13 @@ export default async function JanitorPage({
       />
     );
   }
-  const catalogue = await getJanitorialCatalogue(site);
+  const [catalogue, problems] = await Promise.all([
+    getJanitorialCatalogue(site),
+    // Only supervisors may read reports; the others get no panel.
+    access.canManageShifts
+      ? getJanitorialProblems({ limit: OPEN_PROBLEMS_LIMIT, status: "open" })
+      : null,
+  ]);
   const { buildings } = catalogue;
   const rows = flattenAreas(buildings);
   const summary = summarise(buildings, rows);
@@ -220,15 +229,13 @@ export default async function JanitorPage({
             title="No check-ins yet"
           />
         </Panel>
-        <Panel
-          description="Spills, damage and supplies reported on site."
-          title="Open issues"
-        >
-          <AwaitingFieldData
-            description="Issues raised in the janitor app will queue here."
-            title="No issues yet"
+        {problems ? (
+          <NewProblems
+            buildings={buildings}
+            now={new Date().toISOString()}
+            problems={problems}
           />
-        </Panel>
+        ) : null}
         <Panel
           description="Supervisor scores against the cleaning standard."
           title="Inspections"

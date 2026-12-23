@@ -6,6 +6,7 @@ import type {
   JanitorialGrant,
   JanitorialShiftBoard,
   JanitorialStaffList,
+  SupervisorProblem,
 } from "@barrelsgd/api-client";
 
 // Shared janitorial catalogue fixtures for unit and page tests.
@@ -260,4 +261,58 @@ export const shiftBoard: JanitorialShiftBoard = {
       revision: 2,
     },
   ],
+};
+
+/** A cleaner's report at the terminal's restrooms, with two photos. */
+export const openProblem: SupervisorProblem = {
+  id: "2f1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+  areaId: 10,
+  areaCode: "GND-A0010",
+  areaName: "Restrooms",
+  buildingId: 1,
+  category: "broken_fixture",
+  description: "The left tap does not close.",
+  photos: [
+    {
+      id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      fileId: "b1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      organisationId: "contractor",
+      createdAt: "2027-01-12T13:12:30Z",
+    },
+    {
+      id: "a2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      fileId: "b2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      organisationId: "contractor",
+      createdAt: "2027-01-12T13:12:40Z",
+    },
+  ],
+  reportedAt: "2027-01-12T13:12:00Z",
+  reporterStaffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+  resolutionNote: null,
+  resolvedAt: null,
+  source: "cleaner",
+  status: "open",
+};
+
+/** A visitor's report from the printed label, without a photo. */
+export const visitorProblem: SupervisorProblem = {
+  ...openProblem,
+  id: "3f1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+  areaId: 20,
+  areaCode: "GND-A0020",
+  areaName: "Whole building",
+  buildingId: 3,
+  category: "supplies_empty",
+  description: "No soap.",
+  photos: [],
+  reportedAt: "2027-01-12T12:50:00Z",
+  reporterStaffId: null,
+  source: "public",
+};
+
+export const sortedProblem: SupervisorProblem = {
+  ...openProblem,
+  resolutionNote: "New washer fitted.",
+  resolvedAt: "2027-01-12T15:42:00Z",
+  status: "resolved",
 };

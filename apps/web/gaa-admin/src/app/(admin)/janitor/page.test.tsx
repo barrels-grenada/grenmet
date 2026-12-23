@@ -1,9 +1,11 @@
+import type { SupervisorProblem } from "@barrelsgd/api-client";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const queries = vi.hoisted(() => ({
   getJanitorialAccess: vi.fn(),
   getJanitorialCatalogue: vi.fn(),
+  getJanitorialProblems: vi.fn(),
 }));
 vi.mock("@/db/janitorial/queries", () => queries);
 const { notFound } = vi.hoisted(() => ({
@@ -17,20 +19,30 @@ import {
   catalogue,
   managerAccess,
   noAccess,
+  openProblem,
+  viewerAccess,
+  visitorProblem,
 } from "@/lib/janitorial/test-fixtures";
 import JanitorPage from "./page";
 
 const RESTROOMS = /Restrooms/u;
 const LAURISTON = /Lauriston/u;
+const BROKEN = /^Something broken/u;
 
 async function renderPage(
   params: Record<string, string> = {},
-  access = managerAccess
+  access = managerAccess,
+  problems: SupervisorProblem[] = []
 ) {
   queries.getJanitorialAccess.mockResolvedValue(access);
   queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
+  queries.getJanitorialProblems.mockResolvedValue(problems);
   render(await JanitorPage({ searchParams: Promise.resolve(params) }));
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("JanitorPage (overview)", () => {
   it("summarises the active cleaning programme for MBIA by default", async () => {
@@ -69,8 +81,33 @@ describe("JanitorPage (overview)", () => {
     await renderPage();
 
     expect(screen.getByText("No check-ins yet")).toBeInTheDocument();
-    expect(screen.getByText("No issues yet")).toBeInTheDocument();
     expect(screen.getByText("No inspections yet")).toBeInTheDocument();
+  });
+
+  it("shows the new problems at this airport, each linked to its report", async () => {
+    await renderPage({}, managerAccess, [
+      openProblem,
+      { ...visitorProblem, buildingId: 99, id: "another-airport" },
+    ]);
+
+    expect(
+      screen.getByRole("heading", { name: "New problems, 1" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: BROKEN })).toHaveAttribute(
+      "href",
+      `/janitor/problems?problem=${openProblem.id}`
+    );
+  });
+
+  it("says that there is no new problem only when the list came back empty", async () => {
+    await renderPage();
+    expect(screen.getByText("No new problems.")).toBeInTheDocument();
+  });
+
+  it("asks for no reports and claims nothing for a viewer", async () => {
+    await renderPage({}, viewerAccess);
+    expect(queries.getJanitorialProblems).not.toHaveBeenCalled();
+    expect(screen.queryByText("No new problems.")).toBeNull();
   });
 
   it("explains the missing role instead of a 404", async () => {

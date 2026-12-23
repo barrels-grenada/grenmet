@@ -19,6 +19,8 @@ import {
   janitorialCreateTaskBodySchema,
   janitorialCreateZone,
   janitorialCreateZoneBodySchema,
+  janitorialResolveProblem,
+  janitorialResolveProblemBodySchema,
   janitorialRevokeGrant,
   janitorialSetContractorOrganisation,
   janitorialSetContractorOrganisationBodySchema,
@@ -154,6 +156,12 @@ export const grantBuildings = (body: unknown) =>
 
 export const revokeGrant = (grantId: string) =>
   janitorialRevokeGrant({ path: { grant_id: grantId } }).unwrap();
+
+export const resolveProblem = (problemId: string, body: unknown) =>
+  janitorialResolveProblem({
+    path: { problem_id: problemId },
+    body: janitorialResolveProblemBodySchema.parse(body),
+  }).unwrap();
 
 /** The API's `detail` message when there is one; otherwise a generic fallback. */
 export function errorMessage(error: unknown, fallback: string): string {

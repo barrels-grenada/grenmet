@@ -5,6 +5,7 @@ import {
   janitorialGetCatalogueResponseSchema,
   janitorialGetShiftBoardResponseSchema,
   janitorialListGrantsResponseSchema,
+  janitorialListProblemsResponseSchema,
   janitorialListStaffResponseSchema,
 } from "@barrelsgd/api-client";
 import type { z } from "zod";
@@ -60,6 +61,26 @@ export function getJanitorialCatalogue(site?: string) {
 
 export function getJanitorialStaff() {
   return janitorialGet("/staff", janitorialListStaffResponseSchema);
+}
+
+/** Problem reports in the caller's buildings, newest first; the API caps `limit` at 200. */
+export function getJanitorialProblems({
+  limit,
+  offset = 0,
+  status,
+}: {
+  limit: number;
+  offset?: number;
+  status: "open" | "resolved";
+}) {
+  return janitorialGet(
+    `/problems?${new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+      status,
+    })}`,
+    janitorialListProblemsResponseSchema
+  );
 }
 
 export function getJanitorialGrants() {

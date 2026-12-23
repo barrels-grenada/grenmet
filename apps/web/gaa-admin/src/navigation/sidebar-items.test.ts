@@ -26,6 +26,20 @@ describe("sidebar visibility", () => {
     }
   });
 
+  it("lists the supervisor's Problems page under Janitor (#2893)", () => {
+    const janitor = allSidebarItems
+      .flatMap((group) => group.items)
+      .find((item) => item.id === "janitor");
+    expect(janitor?.subItems?.map((item) => item.url)).toEqual([
+      "/janitor",
+      "/janitor/problems",
+      "/janitor/areas",
+      "/janitor/shifts",
+      "/janitor/staff",
+      "/janitor/setup",
+    ]);
+  });
+
   it("keeps the GMS items", () => {
     const shown = ids(sidebarItems);
     for (const id of [

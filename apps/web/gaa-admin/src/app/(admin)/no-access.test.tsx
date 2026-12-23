@@ -29,6 +29,7 @@ import JanitorAreaPage from "./janitor/areas/[id]/page";
 import JanitorLabelsPage from "./janitor/areas/labels/page";
 import JanitorAreasPage from "./janitor/areas/page";
 import JanitorPage from "./janitor/page";
+import JanitorProblemsPage from "./janitor/problems/page";
 import JanitorSetupPage from "./janitor/setup/page";
 import JanitorShiftsPage from "./janitor/shifts/page";
 import JanitorStaffPage from "./janitor/staff/page";
@@ -46,6 +47,7 @@ beforeEach(() => {
 describe("janitor pages without janitorial access", () => {
   it.each([
     ["the overview", () => JanitorPage(noSearch())],
+    ["problems", () => JanitorProblemsPage(noSearch())],
     ["areas", () => JanitorAreasPage(noSearch())],
     ["labels", () => JanitorLabelsPage(noSearch())],
     [

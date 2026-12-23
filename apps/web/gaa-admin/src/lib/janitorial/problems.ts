@@ -1,0 +1,128 @@
+// Pure views over the FastAPI problem reports (`/api/v1/janitorial/problems`)
+// for the supervisor's Problems page. Kept React-free so they are unit-testable.
+
+import type {
+  JanitorialBuilding,
+  JanitorialStaffMember,
+  SupervisorProblem,
+} from "@barrelsgd/api-client";
+import type { Route } from "next";
+import { addDays, dayLabel, grenadaToday } from "./week";
+
+/** The words the cleaner chose from in the Janitor app. */
+export const PROBLEM_LABELS: Record<SupervisorProblem["category"], string> = {
+  broken_fixture: "Something broken",
+  odour: "Bad smell",
+  other: "Something else",
+  pests: "Pests",
+  safety_hazard: "Safety hazard",
+  spill: "Spill or mess",
+  supplies_empty: "Supplies empty",
+};
+
+export type ProblemStatus = SupervisorProblem["status"];
+
+/** The requested list; new reports unless the URL asks for the sorted ones. */
+export function problemStatusParam(
+  value: string | string[] | undefined
+): ProblemStatus {
+  return value === "resolved" ? "resolved" : "open";
+}
+
+export const SORTED_PER_PAGE = 50;
+// The API refuses an offset above 100,000.
+const LAST_PAGE = 100_000 / SORTED_PER_PAGE + 1;
+
+/** A page the API can serve; 1 when the URL has none or a wrong one. */
+export function pageParam(value: string | string[] | undefined): number {
+  const page = typeof value === "string" ? Number(value) : 1;
+  return Number.isInteger(page) && page > 0 && page <= LAST_PAGE ? page : 1;
+}
+
+/** The Problems page as a link; the defaults stay out of the URL. */
+export function problemsHref({
+  page = 1,
+  problem,
+  status,
+}: {
+  page?: number;
+  problem?: string;
+  status: ProblemStatus;
+}): Route {
+  const params = new URLSearchParams();
+  if (status === "resolved") params.set("status", status);
+  if (page > 1) params.set("page", String(page));
+  if (problem) params.set("problem", problem);
+  const query = params.toString();
+  return (query ? `/janitor/problems?${query}` : "/janitor/problems") as Route;
+}
+
+/** The most reports the API returns in one list. */
+export const OPEN_PROBLEMS_LIMIT = 200;
+
+/** A full list may go on, so it never claims an exact number. */
+export function problemCount(shown: number): string {
+  return shown >= OPEN_PROBLEMS_LIMIT ? `${shown} or more` : String(shown);
+}
+
+/** A report with the names a supervisor knows it by. */
+export interface ProblemView extends SupervisorProblem {
+  buildingName: string;
+  reporter: string;
+}
+
+export function reporterName(
+  problem: SupervisorProblem,
+  staff: Pick<JanitorialStaffMember, "email" | "id" | "name">[]
+): string {
+  if (problem.source === "public") return "a visitor";
+  const member = staff.find((value) => value.id === problem.reporterStaffId);
+  return member?.name ?? member?.email ?? "a cleaner";
+}
+
+/** Adds building and reporter, so the browser gets no staff list. */
+export function toProblemViews(
+  problems: SupervisorProblem[],
+  buildings: Pick<JanitorialBuilding, "id" | "name">[],
+  staff: Pick<JanitorialStaffMember, "email" | "id" | "name">[]
+): ProblemView[] {
+  return problems.map((problem) => ({
+    ...problem,
+    buildingName:
+      buildings.find((building) => building.id === problem.buildingId)?.name ??
+      "Unknown building",
+    reporter: reporterName(problem, staff),
+  }));
+}
+
+const CLOCK = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  hour12: true,
+  minute: "2-digit",
+  timeZone: "America/Grenada",
+});
+
+/** Grenada time, e.g. "9:12 am"; the space does not break. */
+export function clockTime(iso: string): string {
+  const parts = CLOCK.formatToParts(new Date(iso));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((value) => value.type === type)?.value ?? "";
+  return `${part("hour")}:${part("minute")}\u00A0${part("dayPeriod").toLowerCase()}`;
+}
+
+/** "9:12 am" today, "Yesterday, 9:12 am", else "Tue 12 Jan, 9:12 am". */
+export function problemTime(iso: string, now: string): string {
+  const day = grenadaToday(new Date(iso));
+  const today = grenadaToday(new Date(now));
+  if (day === today) return clockTime(iso);
+  if (day === addDays(today, -1)) return `Yesterday, ${clockTime(iso)}`;
+  const year =
+    day.slice(0, 4) === today.slice(0, 4) ? "" : ` ${day.slice(0, 4)}`;
+  return `${dayLabel(day)}${year}, ${clockTime(iso)}`;
+}
+
+export function photoCount(problem: SupervisorProblem): string | null {
+  const count = problem.photos.length;
+  if (count === 0) return null;
+  return count === 1 ? "1 photo" : `${count} photos`;
+}

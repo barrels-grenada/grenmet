@@ -228,6 +228,11 @@ const allSidebarItems: AdminNavGroup[] = [
         icon: <SprayCan />,
         subItems: [
           { id: "janitor-overview", title: "Overview", url: "/janitor" },
+          {
+            id: "janitor-problems",
+            title: "Problems",
+            url: "/janitor/problems",
+          },
           { id: "janitor-areas", title: "Areas", url: "/janitor/areas" },
           { id: "janitor-shifts", title: "Shifts", url: "/janitor/shifts" },
           { id: "janitor-staff", title: "Staff", url: "/janitor/staff" },

@@ -3,8 +3,8 @@
  *
  * Next's bundler turns `import logo from "./logo.png"` into a StaticImageData
  * object, but vitest resolves it to a plain path string, and `next/image` then
- * rejects it for having no intrinsic `width`. The alias in vitest.config.ts
- * points every image import here so components rendering <Image> with a static
+ * rejects it for having no intrinsic `width`. The alias in each app's
+ * vitest.config.ts points every image import here so components rendering <Image> with a static
  * import (e.g. @barrelsgd/gms Logo) behave as they do in a real build.
  */
 const staticImage = {

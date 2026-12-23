@@ -97,6 +97,7 @@ describe("visibleNavSections", () => {
         label: "A",
         href: "/a",
         blurb: "b",
+        brief: "b",
         featured: { kind: "alerts" },
         groups: [
           {
@@ -116,6 +117,7 @@ describe("visibleNavSections", () => {
         label: "B",
         href: "/b",
         blurb: "b",
+        brief: "b",
         featured: { kind: "forecast" },
         groups: [
           {

@@ -315,7 +315,8 @@ combination — `--muted-foreground` on `--background` is 5.0:1.
 |---|---|
 | Standard UI elements | Import from `@barrelsgd/ui/components/ui/<name>` |
 | Colour | Semantic tokens — `bg-primary`, `text-muted-foreground`, `bg-success` |
-| Spacing and radius | Tailwind's own scale — `px-6`, `gap-4`, `rounded-lg` |
+| Spacing and radius | Tailwind's own scale — `px-6`, `gap-4`, `rounded-lg`; the steps are in [Layout](#layout-every-app) |
+| Page column, card, note, small capitals, press answer | `ui-column`, `ui-card`, `ui-note`, `ui-kicker`, `ui-press` from `@barrelsgd/ui/styles/layout` |
 | Type scale | `text-body`, `text-caption`, `text-heading-md` and their `leading-*` pairs |
 | Official document typography | `font-document`; keep fixed document sizes inside document templates |
 | GMS hazard colours | `--gm-risk-*` and `--gm-warning-*`, on GMS surfaces only |
@@ -332,6 +333,119 @@ pnpm design-system:audit
 `AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it.
 
 ---
+
+## Layout (every app)
+
+The mechanism is the same everywhere; only colours, fonts, radius and shadow belong to a brand.
+It lives in `packages/ui/src/styles/layout.css`. The public weather site uses it since December
+2026; another app takes it by importing `@barrelsgd/ui/styles/layout` after Tailwind and setting its
+own tokens.
+
+**Space.** Tailwind's unit is 4px (`p-1`). Lay out in steps of 8px: 8, 16, 24, 32, 48
+(`2 4 6 8 12`). 4, 12 and 20px (`1 3 5`) are half steps, for parts that belong together and
+the inside of a card. 2px and 6px
+(`0.5 1.5`) only inside a small part, such as an icon beside its label. 10px and 14px (`2.5 3.5`)
+sit on no step: do not use them. Never `p-[13px]`.
+
+**Columns.** Eight is a step of space, not a number of columns, and Tailwind sets no number of
+columns. Use the smallest tool that does the job:
+
+| Job | Tool |
+|---|---|
+| Things in a row that size themselves (buttons, chips, a label and its icon) | `flex` with `gap-*` |
+| A set of equal cards | `grid` with the count per screen: 1 or 2 on a phone, 2 or 3 on a tablet, 3 or 4 on a desktop |
+| A set whose number is not known | `grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]` |
+| A row that goes sideways | `SwipeRow` (`@barrelsgd/ui/components/swipe-row`): finger and trackpad swipe, a mouse and the keyboard get arrows. Never a bare `overflow-x-auto` row |
+| A page with a main part and a side part | `grid-cols-[minmax(0,1fr)_20rem]`; twelve columns (`grid-cols-12`) only when several rows must share edges |
+
+Counts come from 1, 2, 3, 4 and 6, which all divide twelve, so the edges of different rows meet.
+Use fixed columns where the reading order or a comparison matters (a forecast by day, a calendar);
+let the row decide by itself (`auto-fill`) where the items could swap places. Choose the change of
+columns from the smallest width at which the content still reads well, not from a device.
+
+**Screen sizes.** Write the phone first, without a prefix; a prefix means "from this width and up".
+
+| Name | From | Use |
+|---|---|---|
+| (none) | 0 | Phone |
+| `2xs`, `xs`, `phone` | 304, 360, 390px | Only what a narrow phone needs: one column, a smaller logo |
+| `sm` | 640px | Tablet starts |
+| `md` | 768px | Two columns of text |
+| `lg` | 1024px | Desktop starts: the menu bar opens |
+| `xl` | 1280px | Wider edges |
+
+Name sizes in `rem`, like Tailwind's own: mixed units sort in the wrong order. Never write a width
+by hand (`min-[400px]:`); if a size comes back, name it here.
+
+**Page or part.** The page asks for the screen (`lg:`). A shared part that can sit in a wide or a
+narrow place asks for its own room: `@container` on the parent, `@md:` on the part. A part in
+`packages/ui` never uses `lg:` for its own inside.
+
+**Test sizes.** 280, 320, 360, 390, 412, 540, 640, 768, 820, 1024, 1280, 1440, 1920 and 2560px, plus
+a phone on its side (844 by 390), light and dark. The page never scrolls sideways; 320px is the
+width the accessibility rules ask for (a desktop page enlarged to 400%).
+
+## Tailwind, shadcn and Base UI: our rules
+
+Read on 23 December 2026 against the sources beside each rule.
+
+**Tailwind v4**
+
+- Repetition is solved by a component first. A named utility (`@utility`) is for one element used
+  in many components, like `ui-card`. `@apply` is for styling a library we cannot give classes
+  ([styling](https://tailwindcss.com/docs/styling-with-utility-classes),
+  [custom styles](https://tailwindcss.com/docs/adding-custom-styles)).
+- `@theme` holds a token that makes classes; `:root` holds a variable that does not. A token that
+  points at another variable needs `@theme inline`. Shared tokens are a CSS file that each app
+  imports ([theme](https://tailwindcss.com/docs/theme)).
+- Whole class names only: `` `bg-${tone}` `` is never found. Map a prop to full names, as
+  `SIGN_TONE` does. A shared package is scanned with `@source`
+  ([sources](https://tailwindcss.com/docs/detecting-classes-in-source-files)).
+- Never two classes for the same property on one element: the order in the stylesheet decides, not
+  the order you wrote. Give the component a prop instead.
+- Not any more: `bg-gradient-to-*` (`bg-linear-to-*`), `flex-shrink-*` (`shrink-*`), `bg-opacity-*`
+  (`bg-black/50`), `bg-[--x]` (`bg-(--x)`), `!flex` (`flex!`), `theme()`, `tailwind.config.js`
+  ([upgrade guide](https://tailwindcss.com/docs/upgrade-guide)).
+- `gap-*` on a `flex` or `grid` parent for new work; `space-y-*` only for running text.
+- `hover:` does nothing on a touch screen, so nothing may depend on it.
+
+**shadcn** ([monorepo](https://ui.shadcn.com/docs/monorepo),
+[theming](https://ui.shadcn.com/docs/theming))
+
+- The code is ours: components live in `packages/ui/src/components/ui`, compositions of one app stay
+  in the app. Look at a new version with `shadcn add <name> --diff` before taking it over.
+- A brand changes token values, never the classes of a component.
+- A link that looks like a button is a link with `buttonVariants()`, not a `Button` that renders a
+  link: that would announce it as a button
+  ([button](https://ui.shadcn.com/docs/components/button)).
+
+**Base UI** ([styling](https://base-ui.com/react/handbook/styling),
+[composition](https://base-ui.com/react/handbook/composition),
+[animation](https://base-ui.com/react/handbook/animation))
+
+- Base UI gives behaviour, keyboard and roles. Names, visible focus and contrast are ours.
+- `render` swaps the element; a component passed to it takes the `ref` and spreads every prop.
+- Style a state by its attribute (`data-open:`, `data-checked:`), not by a second piece of state.
+- Popups open with a transition between `data-starting-style:` and `data-ending-style:` and grow
+  from `origin-(--transform-origin)`, so they can be stopped halfway.
+
+## Tokens, and working with AI agents
+
+A **variable** is any named CSS value. A **token** is a variable that carries a decision ("the
+ground of a card"), so changing it changes every place that made the same decision. Agents get
+design right when they choose from named decisions and a check refuses the rest:
+
+1. **Names by purpose**, not by look: `--card`, `--border`, `bg-primary`. A brand gives the values.
+2. **One written guide per app** in the [DESIGN.md format](https://github.com/google-labs-code/design.md):
+   tokens on top for machines, reasons below for people (`docs/design/<lane>.md`).
+   `scripts/docs/design-md.test.mjs` fails when a colour there is not in the CSS.
+3. **Parts with names**, found in one place (`packages/ui`), so nothing is drawn twice.
+4. **Checks, not reminders.** A correction made twice becomes a test, like
+   `apps/web/gms/src/lib/parts.test.ts`.
+5. **Pictures.** A change of a page is looked at in the sizes above before it is called done.
+
+CSS is the source. The [Design Tokens format](https://www.designtokens.org/tr/2025.10/) (JSON) is
+for passing tokens to other tools; we add an export when a tool needs one, not before.
 
 ## Lanes
 

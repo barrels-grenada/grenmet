@@ -40,7 +40,10 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
-import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
+import {
+  invalidateAfterAccountChange,
+  invalidateKeys,
+} from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 
 import { AccountActivation } from "./account-activation";
@@ -521,9 +524,7 @@ function ManageUser({
 
   async function refresh() {
     // The table uses the base key. The dialog adds the user filter to it.
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({}),
-    });
+    await invalidateKeys(queryClient, [authGetRoleAssignmentsQueryKey({})]);
   }
 
   function toggleRole(roleId: string, checked: boolean) {
@@ -895,7 +896,7 @@ function ManageUser({
                     <button
                       aria-label={`Revoke ${name}`}
                       className="hover:text-destructive ml-1 rounded-sm"
-                      disabled={locked}
+                      disabled={locked || assignmentsQuery.isFetching}
                       onClick={() => start(() => revoke(assignment.id, name))}
                       type="button"
                     >

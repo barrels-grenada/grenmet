@@ -36,8 +36,9 @@ export function onceMoreUnlessRefused(
 }
 
 /**
- * The staff lists are kept only while a screen shows them. Every visit reads them anew, so
+ * The staff lists are kept only while a screen uses them. Every visit reads them anew, so
  * nobody comes back to rows that they may not see any more, whatever happened in between.
+ * A closed Manage still uses the roles of its person, until another one is opened.
  */
 export const ONLY_ON_SCREEN = { gcTime: 0 } as const;
 

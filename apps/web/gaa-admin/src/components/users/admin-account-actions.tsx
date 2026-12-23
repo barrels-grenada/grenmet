@@ -11,6 +11,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
@@ -105,11 +106,9 @@ export function AdminAccountActions({
         path: { user_id: user.id },
         body: { reason: trimmed, expected_email: user.email },
       });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
+      await invalidateKeys(queryClient, [
+        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+      ]);
       tell(
         result.admin_activated || result.email_verified
           ? "Account is activated: staff roles and organisation membership can be granted. If it already was, nothing changed. This use was recorded."

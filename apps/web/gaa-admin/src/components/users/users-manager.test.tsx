@@ -552,7 +552,11 @@ it.each(["Cancel this change", "Cancel", "Close"])(
   }
 );
 
-/** "staff" needs no code, the other role does. Records what is sent. */
+/**
+ * "staff" needs no code, the other role does. Records what is sent. The API gives a role
+ * only to an account whose address is confirmed or that an administrator activated: here
+ * it is one of those.
+ */
 function serveSecondRoleNeedingCode() {
   serveRolesNeedingCode();
   const sent: string[] = [];

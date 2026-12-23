@@ -2370,6 +2370,37 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(await screen.findByText("staff · SELF")).toBeInTheDocument();
   });
 
+  it("shows no roles from before the change when they were still loading", async () => {
+    const { held, answer } = holdResponse();
+    let active = true;
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        // The first answer was made before the change, and arrives after it.
+        const data = [active ? GIVEN : PAUSED];
+        if (lists === 1) await held;
+        return HttpResponse.json({ data, count: 1 });
+      }),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        active = false;
+        return HttpResponse.json({ ...USER, is_active: false });
+      })
+    );
+    renderDialog();
+    await waitFor(() => expect(lists).toBe(1));
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+    // Both lists are there: the one of this person, read anew.
+    expect(
+      await screen.findByText("staff · SELF · inactive")
+    ).toBeInTheDocument();
+    answer();
+    await settle();
+    expect(screen.getByText("staff · SELF · inactive")).toBeInTheDocument();
+    expect(lists).toBe(2);
+  });
+
   it("does not say that a person has no roles when they could not be read", async () => {
     let broken = true;
     server.use(
@@ -2541,6 +2572,30 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       await screen.findByRole("button", { name: "Revoke staff" })
     ).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: "staff" })).toBeNull();
+  });
+
+  it("revokes nothing from the old list when Manage is opened again", async () => {
+    const { held, answer } = holdResponse();
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        if (lists > 1) await held;
+        const data = lists > 1 ? [] : [GIVEN];
+        return HttpResponse.json({ data, count: data.length });
+      })
+    );
+    const { show } = renderManage();
+    const revoke = () => screen.queryByRole("button", { name: "Revoke staff" });
+    await waitFor(() => expect(revoke()).toBeEnabled());
+    show(false);
+    show(true);
+    await waitFor(() => expect(lists).toBe(2));
+    expect(revoke()).toBeDisabled();
+    answer();
+    await waitFor(() => expect(revoke()).toBeNull());
+    expect(screen.getByText("No roles assigned.")).toBeVisible();
   });
 
   it("takes no expiry that is not a date", async () => {

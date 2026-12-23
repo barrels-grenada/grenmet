@@ -38,7 +38,10 @@ import {
   lastDayError,
   reviewEmploymentChange,
 } from "@/lib/employment-end";
-import { invalidateAfterEmploymentChange } from "@/lib/hr-invalidation";
+import {
+  invalidateAfterEmploymentChange,
+  invalidateKeys,
+} from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import { useDateField } from "./use-date-field";
@@ -451,9 +454,7 @@ export function EmploymentSection({
       departmentIds,
     });
     // A transfer, a status change or a last day ends roles, so the role list changes too.
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({}),
-    });
+    await invalidateKeys(queryClient, [authGetRoleAssignmentsQueryKey({})]);
   }
 
   async function refreshAfterSave(

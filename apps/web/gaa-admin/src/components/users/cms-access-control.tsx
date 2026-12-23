@@ -13,6 +13,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
@@ -151,14 +152,10 @@ export function CmsAccessControl({
         session.current = { open, stored: cmsAccess };
       }
       rememberUser(queryClient, changed);
-      await queryClient.invalidateQueries({
-        queryKey: authGetUsersQueryKey({}),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: authGetOnboardingStatusQueryKey({
-          path: { user_id: user.id },
-        }),
-      });
+      await invalidateKeys(queryClient, [
+        authGetUsersQueryKey({}),
+        authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+      ]);
       toast.success(
         `CMS access of ${user.username} updated. They must sign in to the CMS again.`
       );

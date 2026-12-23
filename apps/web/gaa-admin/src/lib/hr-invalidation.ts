@@ -19,12 +19,19 @@ import type { QueryClient } from "@tanstack/react-query";
  * refreshes every consumer of that data at once.
  */
 
-function invalidateKeys(
+/**
+ * Reads these again after a change. A first reading that is still under way is started
+ * anew: the library would keep it, and its answer can be from before the change.
+ */
+export function invalidateKeys(
   queryClient: QueryClient,
   keys: readonly (readonly unknown[])[]
 ): Promise<void> {
   return Promise.all(
-    keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+    keys.map(async (queryKey) => {
+      await queryClient.cancelQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+    })
   ).then(() => undefined);
 }
 

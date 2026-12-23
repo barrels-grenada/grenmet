@@ -216,6 +216,27 @@ def test_the_command_shows_no_value_and_no_address(
         assert answer["not_read"] == {"gone": "OperationalError"}
 
 
+@pytest.mark.parametrize(
+    "address",
+    ["postgresql://app:hidden-word@127.0.0.1:port/main", "sqlite:///hidden-word"],
+)
+def test_an_address_that_is_wrong_does_not_stop_the_others(
+    shop: str,
+    address: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        report, "configured", lambda: [("wrong", address), ("shop", shop), ("bus", "")]
+    )
+    assert report.main([]) == 1
+    printed = capsys.readouterr().out
+    assert "wrong: could not be read (" in printed
+    assert "shop.sale:sale_person_id_fkey" in printed
+    assert "hidden-word" not in printed
+    assert "Not looked at, no address in the environment: bus" in printed
+
+
 def test_a_finding_is_not_a_failure(
     shop: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -226,48 +247,45 @@ def test_a_finding_is_not_a_failure(
     assert "1 more on smaller tables" in printed
 
 
-def test_only_the_databases_that_are_set_up_are_read(
+def test_every_database_is_named_also_one_without_an_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for history in rollback_preflight.OTHERS:
         monkeypatch.delenv(str(history.url_env), raising=False)
     monkeypatch.setenv("WXWATCH_DATABASE_URL", "postgresql://a@example.invalid/wxwatch")
-    assert [name for name, _ in report.configured()] == ["main", "wxwatch"]
+    known = report.configured()
+    assert [name for name, address in known if address] == ["main", "wxwatch"]
+    assert [name for name, address in known if not address] == [
+        "wxproducts",
+        "eregister",
+        "janitorial",
+        "transport",
+    ]
+
+
+TABLES_WE_HAVE = frozenset({"public.user", "public.session", "hr.leave_request"})
 
 
 @pytest.mark.parametrize(
-    ("query", "shape"),
+    ("query", "subject"),
     [
         (
-            "SELECT * FROM public.user\n  WHERE email = $1 AND id = 12",
-            "SELECT * FROM public.user WHERE email = ? AND id = ?",
+            'SELECT s.id FROM session AS s JOIN public."user" u ON u.id = s.user_id',
+            "SELECT on public.session, public.user",
         ),
+        ("UPDATE hr.leave_request SET reason = $1", "UPDATE on hr.leave_request"),
+        ("-- why\nDELETE FROM ONLY session WHERE id = $1", "DELETE on public.session"),
+        ("INSERT INTO other.place VALUES ($1)", "INSERT on no table of ours"),
+        # Whatever else stands in it: a nested comment, an alias, a constant, a password.
         (
-            "/* for a person */ UPDATE t SET name = 'O''Neil', at = $2 -- why",
-            "UPDATE t SET name = ?, at = ?",
+            "SELECT /* outer /* inner */ asha@example.com */ 'me' AS \"Asha\" FROM session",
+            "SELECT on public.session",
         ),
-        (
-            "DELETE FROM t WHERE note = $tag$a person$tag$",
-            "DELETE FROM t WHERE note = ?",
-        ),
-        (
-            "SELECT 1 FROM t WHERE note = 'me -- not a comment'",
-            "SELECT ? FROM t WHERE note = ?",
-        ),
-        ("SELECT a FROM t -- it's him\nWHERE b = 'me'", "SELECT a FROM t WHERE b = ?"),
-        (r"SELECT a FROM t WHERE b = E'it\'s me'", "SELECT a FROM t WHERE b = E?"),
-        ("SELECT a FROM t WHERE b = 'cut off", "SELECT a FROM t WHERE b = ?"),
-        ("ALTER ROLE app PASSWORD 'word'", None),
-        ("CREATE TABLE t AS SELECT 1", None),
-        ("", None),
+        ('SELECT 1 FROM "asha@example.com"', "SELECT on no table of ours"),
+        ("SELECT 1 FROM asha", "SELECT on no table of ours"),
+        ("ALTER ROLE app PASSWORD 'word'", "Other statement on no table of ours"),
+        ("", "Other statement on no table of ours"),
     ],
 )
-def test_a_statement_is_shown_without_its_values(query: str, shape: str | None) -> None:
-    assert report.statement_shape(query) == shape
-
-
-def test_a_long_statement_is_cut() -> None:
-    shape = report.statement_shape(" ".join(["SELECT", *["name,"] * 100, "x FROM t"]))
-    assert shape is not None
-    assert len(shape) == 160
-    assert shape.endswith("…")
+def test_a_statement_is_told_in_our_words_only(query: str, subject: str) -> None:
+    assert report.statement_subject(query, TABLES_WE_HAVE) == subject

@@ -32,14 +32,22 @@ _OUR_RELATION = """
     )
 """
 
-# A covering index is valid, not partial, and starts with the columns of the key
-# in the same order.
+# A covering index is valid, starts with the columns of the key in the same order, and
+# holds every row a lookup by the key asks for: all of them, or all where the first
+# column has a value.
 _NO_COVERING_INDEX = """
     NOT EXISTS (
         SELECT 1 FROM pg_index i
         WHERE i.indrelid = con.conrelid
           AND i.indisvalid
-          AND i.indpred IS NULL
+          AND (
+              i.indpred IS NULL
+              OR pg_get_expr(i.indpred, i.indrelid) = (
+                  SELECT '(' || quote_ident(a.attname) || ' IS NOT NULL)'
+                  FROM pg_attribute a
+                  WHERE a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
+              )
+          )
           AND i.indnkeyatts >= cardinality(con.conkey)
           AND NOT EXISTS (
               SELECT 1 FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, pos)
@@ -178,14 +186,26 @@ ORDER BY 1
 
 # Weak rules: the database accepts what the rule was meant to keep out.
 
-# Added without a look at the rows that were there (NOT VALID), or not applied at
-# all (NOT ENFORCED, PostgreSQL 18; the column is missing on older servers).
+# Added without a look at the rows that were there (NOT VALID): new rows are checked.
 CONSTRAINTS_NOT_VALIDATED = """
 SELECT n.nspname || '.' || c.relname || ':' || con.conname
 FROM pg_constraint con
 JOIN pg_class c ON c.oid = con.conrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE (NOT con.convalidated OR to_jsonb(con) ->> 'conenforced' = 'false')
+WHERE NOT con.convalidated
+  AND to_jsonb(con) ->> 'conenforced' IS DISTINCT FROM 'false'
+  AND __OUR_RELATION__
+ORDER BY 1
+"""
+
+# Not applied at all, also not to new rows (NOT ENFORCED, PostgreSQL 18; older servers
+# do not have the column). Never what we want, so no line can excuse it.
+CONSTRAINTS_NOT_ENFORCED = """
+SELECT n.nspname || '.' || c.relname || ':' || con.conname
+FROM pg_constraint con
+JOIN pg_class c ON c.oid = con.conrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE to_jsonb(con) ->> 'conenforced' = 'false'
   AND __OUR_RELATION__
 ORDER BY 1
 """
@@ -258,7 +278,9 @@ ORDER BY 1
 """
 
 #: Checks that fail outright: no allowlist line can excuse a finding.
-NON_ALLOWLISTABLE = frozenset({"security_definer_function_unpinned"})
+NON_ALLOWLISTABLE = frozenset(
+    {"security_definer_function_unpinned", "constraint_not_enforced"}
+)
 
 #: Check name -> query. The names are the first column of the allowlist.
 CHECKS: dict[str, str] = {
@@ -272,6 +294,7 @@ CHECKS: dict[str, str] = {
         "extension_in_public": EXTENSIONS_IN_SCHEMA,
         "security_definer_view": SECURITY_DEFINER_VIEWS,
         "constraint_not_validated": CONSTRAINTS_NOT_VALIDATED,
+        "constraint_not_enforced": CONSTRAINTS_NOT_ENFORCED,
         "invalid_index": INVALID_INDEXES,
         "id_without_foreign_key": IDS_WITHOUT_FOREIGN_KEY,
         "status_without_rule": STATUS_WITHOUT_RULE,

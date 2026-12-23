@@ -112,12 +112,11 @@ def test_no_new_schema_problems(findings: set[Finding]) -> None:
     )
 
 
-def test_no_unpinned_security_definer_functions(findings: set[Finding]) -> None:
-    """No allowlist can excuse this one."""
+def test_nothing_that_no_reason_can_excuse(findings: set[Finding]) -> None:
+    """A SECURITY DEFINER function without SET search_path, a rule that is not applied."""
     bad = {f for f in findings if f[0] in NON_ALLOWLISTABLE}
-    assert bad == set(), (
-        "SECURITY DEFINER functions need SET search_path (no exceptions):\n"
-        + "\n".join(f"{d}: {i}" for _, d, i in sorted(bad))
+    assert bad == set(), "no exceptions for these:\n" + "\n".join(
+        f"{c} | {d} | {i}" for c, d, i in sorted(bad)
     )
 
 
@@ -185,6 +184,11 @@ def test_detects_unindexed_foreign_key(probe: Connection) -> None:
         f"CREATE INDEX ON {PROBE}.wrong_order (b, a)",
         f"CREATE TABLE {PROBE}.partial (p int REFERENCES {PROBE}.parent)",
         f"CREATE INDEX ON {PROBE}.partial (p) WHERE p > 0",
+        # A lookup by the key never asks for NULL.
+        f"CREATE TABLE {PROBE}.filled (p int REFERENCES {PROBE}.parent)",
+        f"CREATE INDEX ON {PROBE}.filled (p) WHERE p IS NOT NULL",
+        f"CREATE TABLE {PROBE}.other_column (p int REFERENCES {PROBE}.parent, x int)",
+        f"CREATE INDEX ON {PROBE}.other_column (p) WHERE x IS NOT NULL",
     ):
         probe.execute(text(statement))
     found = _probe_findings(probe, "unindexed_foreign_key")
@@ -193,6 +197,7 @@ def test_detects_unindexed_foreign_key(probe: Connection) -> None:
             f"{PROBE}.bare:bare_p_fkey",
             f"{PROBE}.wrong_order:wrong_order_a_b_fkey",
             f"{PROBE}.partial:partial_p_fkey",
+            f"{PROBE}.other_column:other_column_p_fkey",
         ]
     )
 
@@ -319,6 +324,24 @@ def test_detects_rules_that_do_not_hold(probe: Connection) -> None:
         f"{PROBE}.child:unseen"
     ]
     probe.execute(text(f"ALTER TABLE {PROBE}.child VALIDATE CONSTRAINT unseen"))
+    assert _probe_findings(probe, "constraint_not_validated") == []
+
+
+def test_a_rule_that_is_not_applied_is_another_finding(probe: Connection) -> None:
+    """A line that excuses an unchecked key must not excuse one that checks nothing."""
+    if int(probe.execute(text("SHOW server_version_num")).scalar_one()) < 180000:
+        pytest.skip("NOT ENFORCED came with PostgreSQL 18")
+    probe.execute(
+        text(
+            f"""
+            CREATE TABLE {PROBE}.parent (id int PRIMARY KEY);
+            CREATE TABLE {PROBE}.child (p int);
+            ALTER TABLE {PROBE}.child ADD CONSTRAINT idle
+                FOREIGN KEY (p) REFERENCES {PROBE}.parent NOT ENFORCED;
+            """
+        )
+    )
+    assert _probe_findings(probe, "constraint_not_enforced") == [f"{PROBE}.child:idle"]
     assert _probe_findings(probe, "constraint_not_validated") == []
 
 

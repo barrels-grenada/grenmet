@@ -40,6 +40,7 @@ FROM_THE_IMAGE = frozenset({("extension_in_public", "postgis")})
 
 #: Checks for a rule the database does not hold up.
 WEAK_RULES = (
+    "constraint_not_enforced",
     "constraint_not_validated",
     "invalid_index",
     "id_without_foreign_key",
@@ -133,24 +134,31 @@ ORDER BY s.seq_tup_read DESC, name
 LIMIT :limit
 """
 
+OUR_TABLES = """
+SELECT n.nspname || '.' || c.relname AS name
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p', 'v', 'm')
+  AND __OUR_RELATION__
+"""
+
 SLOW_STATEMENTS = """
-SELECT query, calls,
+SELECT query, queryid::text AS id, calls,
        round(mean_exec_time::numeric, 1)::float AS mean_ms,
        round((total_exec_time / 1000)::numeric, 1)::float AS total_seconds
 FROM "{schema}".pg_stat_statements
 WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
 ORDER BY total_exec_time DESC
+LIMIT :limit
 """
 
-_DATA_STATEMENT = re.compile(r"\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH)\b", re.I)
-# In one pass, because a comment mark can stand inside a text and a quote inside a comment.
-_COMMENT_OR_VALUE = re.compile(
-    r"(?P<comment>/\*.*?\*/|--[^\n]*)"
-    r"|'(?:[^'\\]|\\.|'')*(?:'|$)"
-    r"|(?P<tag>\$(?:[A-Za-z_]\w*)?\$).*?(?:(?P=tag)|$)"
-    r"|\$\d+"
-    r"|\b\d+(?:\.\d+)?\b",
-    re.S,
+_KIND = re.compile(
+    r"(?:\s|/\*.*?\*/|--[^\n]*\n)*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH)\b",
+    re.I | re.S,
+)
+_TABLE_NAMED = re.compile(
+    r"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:ONLY\s+)?\"?(\w+)\"?(?:\s*\.\s*\"?(\w+)\"?)?",
+    re.I,
 )
 
 
@@ -174,16 +182,18 @@ class Database:
     parts: list[Part]
 
 
-def statement_shape(query: str) -> str | None:
-    """The form of a statement without its values, or None for one that is not about data.
+def statement_subject(query: str, tables: frozenset[str]) -> str:
+    """What a statement does and to which of our tables, in our words only.
 
-    PostgreSQL already stores ``$1`` for the values of these statements. The mask is for
-    the constants it keeps, and a statement that sets a password is never shown."""
-    masked = _COMMENT_OR_VALUE.sub(lambda m: " " if m["comment"] else "?", query)
-    if not _DATA_STATEMENT.match(masked):
-        return None
-    shape = " ".join(masked.split())
-    return shape if len(shape) <= 160 else f"{shape[:159]}…"
+    Its own text is never shown: a comment, an alias or a constant can hold anything.
+    The kind is one of a fixed list and every name is one of ``tables``."""
+    kind = _KIND.match(query)
+    named = {
+        f"{first}.{second}" if second else f"public.{first}"
+        for first, second in _TABLE_NAMED.findall(query)
+    }
+    subject = ", ".join(sorted(named & tables)) or "no table of ours"
+    return f"{kind[1].upper() if kind else 'Other statement'} on {subject}"
 
 
 def _rows(connection: Connection, query: str, **values: object) -> list[Row]:
@@ -234,16 +244,18 @@ def _slow_statements(connection: Connection, limit: int) -> Part:
     ).scalar()
     if schema is None:
         return Part(title, "Not counted here: pg_stat_statements is not installed.")
-    found = [
-        {"name": shape, **{key: value for key, value in row.items() if key != "query"}}
-        for row in _rows(connection, SLOW_STATEMENTS.format(schema=schema.strip('"')))
-        if (shape := statement_shape(row["query"] or "")) is not None
-    ]
+    tables = frozenset(row["name"] for row in _rows(connection, OUR_TABLES))
     return Part(
         title,
-        "Look at the plan of the first ones. Values are left out.",
-        found[:limit],
-        max(len(found) - limit, 0),
+        "Look one up by its id in pg_stat_statements. Its text is not shown here.",
+        [
+            {"name": statement_subject(row.pop("query") or "", tables), **row}
+            for row in _rows(
+                connection,
+                SLOW_STATEMENTS.format(schema=schema.strip('"')),
+                limit=limit,
+            )
+        ],
     )
 
 
@@ -305,24 +317,24 @@ def examine(
 
 
 def configured() -> list[tuple[str, str]]:
-    """The databases of this installation, by name, with their addresses."""
-    others = (
-        (history.name, os.environ.get(history.url_env or "", ""))
-        for history in rollback_preflight.OTHERS
-    )
+    """The databases of this installation, by name, with their addresses. The address is
+    empty when the environment has none, as for the migrations at the start."""
     return [
         ("main", str(settings.SQLALCHEMY_DATABASE_URI)),
-        *((name, address) for name, address in others if address),
+        *(
+            (history.name, os.environ.get(history.url_env or "", ""))
+            for history in rollback_preflight.OTHERS
+        ),
     ]
 
 
 @contextmanager
 def read_only(address: str) -> Iterator[Connection]:
     url = make_url(address)
-    if url.get_backend_name() == "postgresql":
-        url = url.set(drivername="postgresql+psycopg")
+    if url.get_backend_name() != "postgresql":
+        raise ValueError("not a PostgreSQL database")
     engine = create_engine(
-        url,
+        url.set(drivername="postgresql+psycopg"),
         hide_parameters=True,
         connect_args=db_timeouts.sync_connect_args("script"),
         execution_options={"postgresql_readonly": True},
@@ -357,7 +369,12 @@ def _cell(key: str, value: object) -> str:
     return f"{label}: {value if value is not None else 'not known'}"
 
 
-def render(databases: Sequence[Database], failed: dict[str, str], now: datetime) -> str:
+def render(
+    databases: Sequence[Database],
+    failed: dict[str, str],
+    not_set_up: Sequence[str],
+    now: datetime,
+) -> str:
     lines = [
         f"Database check-up, {now:%d %B %Y %H:%M} UTC. Names, counts and sizes only; "
         "nothing was changed."
@@ -376,8 +393,12 @@ def render(databases: Sequence[Database], failed: dict[str, str], now: datetime)
             for row in part.rows:
                 facts = "; ".join(_cell(k, v) for k, v in row.items() if k != "name")
                 lines.append(f"  - {row['name']} ({facts})")
-    lines += [""] if failed else []
+    lines += [""] if failed or not_set_up else []
     lines += [f"{name}: could not be read ({error})" for name, error in failed.items()]
+    if not_set_up:
+        lines.append(
+            f"Not looked at, no address in the environment: {', '.join(not_set_up)}"
+        )
     return "\n".join(lines)
 
 
@@ -390,7 +411,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     now = utc_now()
     databases: list[Database] = []
     failed: dict[str, str] = {}
+    not_set_up: list[str] = []
     for name, address in configured():
+        if not address:
+            not_set_up.append(name)
+            continue
         try:
             with read_only(address) as connection:
                 databases.append(
@@ -398,7 +423,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         connection, name, min_rows=options.min_rows, limit=options.limit
                     )
                 )
-        except (SQLAlchemyError, OSError) as error:
+        except (SQLAlchemyError, OSError, ValueError) as error:
             # Only its kind: the text of a connection error names the server and the user.
             failed[name] = type(error).__name__
     if options.json:
@@ -406,10 +431,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             "at": now.isoformat(),
             "databases": [asdict(database) for database in databases],
             "not_read": failed,
+            "not_set_up": not_set_up,
         }
         sys.stdout.write(json.dumps(report, indent=2) + "\n")
     else:
-        sys.stdout.write(render(databases, failed, now) + "\n")
+        sys.stdout.write(render(databases, failed, not_set_up, now) + "\n")
     return 1 if failed else 0
 
 

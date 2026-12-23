@@ -1,23 +1,32 @@
 ---
-title: One press to publish a warning, checks on airport forecasts and approved observations
-summary: Version 1.28.2 lets forecasters approve and publish a warning in one step when policy allows. Only the version that was read goes out, and a press without signal is not sent later. It keeps exercises marked as practice, checks airport forecasts before issue and compares them with later reports. It also changes when observations go public and makes it easier to correct a shift handover.
+title: A new weather site for phones, and one press to publish a warning
+summary: Version 1.28.2 gives the public weather site the new GMS look, built for the phone first. Forecasters can approve and publish a warning in one step when policy allows, and only the version that was read goes out. Forecast forms fill in sun, moon and tides, and staff get a simpler daily menu.
 date: 2026-12-23
 release: 1.28.2
 apps: [account, admin, api, events, gms]
 highlights:
+  - "The public weather site has the new GMS look and is built for the phone first."
   - "When policy allows, a forecaster can check the warning and its audience, then approve and publish with one press."
   - "A warning goes out only as the forecaster read it, and a press without signal is never sent later."
   - "Warning times are Grenada time on every computer. The desk offers Outlook, Watch and Warning."
-  - "Forecasters can see coding advice before issuing an airport forecast and use the API to compare it with later reports."
+  - "Forecast forms fill in sun, moon and tides, and give coding advice before an airport forecast is issued."
   - "An observation entered by hand goes public after approval. The approved reading stays visible while a correction waits."
-  - "The Operations desk can keep a refused handover for five minutes so the outgoing shift can correct it."
 ---
 
-Version 1.28.2 carries the work merged after v1.28.1 in 768 commits, including
-133 pull requests. It includes three additive migrations for the main database and
-one for eRegister.
+Version 1.28.2 carries the work merged after v1.28.1 in more than 900
+commits, including 151 pull requests up to commit 149d94d72 and a few merged after
+it. It includes three migrations for the main database and one each for the
+eRegister, cleaning and bus databases.
 
 <New>
+<Entry app="gms">Gave the public weather site the new GMS look, built for the phone first. #4914</Entry>
+<Entry app="gms">Added phone-size satellite pictures and ECMWF wind and wave maps. The ECMWF maps appear once their collector is scheduled. #4909</Entry>
+<Entry app="gms">Filled sun, moon, tides and the noon temperature into new forecast forms by themselves. #4911</Entry>
+<Entry>Added public weather warnings to the Operations desk and wall screen. #4893</Entry>
+<Entry app="gms">Showed what happened to the emails of a warning and told the duty team when some failed. #4897</Entry>
+<Entry app="gms">Added a Human Resources page and a shorter daily menu to the GMS portal, with Timesheet first and My GMS profile. #4917</Entry>
+<Entry app="api">Added a read-only database check-up that is run by hand. #4907</Entry>
+<Entry app="api">Added blank copies of GAA forms for printing through the API. #4920</Entry>
 <Entry app="gms">Added “Approve and publish” to submit, approve and publish a warning with one confirmation when permissions and policy allow, with a colleague's review afterwards. #4748</Entry>
 <Entry app="gms">Showed the audience before publication and explained that a public drill can appear on the weather site with a practice label without sending subscriber alerts. #4748 #4765</Entry>
 <Entry app="gms">Added coding advice to draft and checked airport forecasts (TAFs) without blocking the forecaster from checking or issuing them. #4766</Entry>
@@ -74,6 +83,14 @@ one for eRegister.
 <Entry app="admin">Let console staff who may read organisations open the list. #4792</Entry>
 <Entry app="account">Kept sign-in history when a password changes. #4801</Entry>
 <Entry app="api">Limited how long a database migration waits for a lock, and stopped automatic rollback when a database other than the main one has moved ahead. #4839 #4806</Entry>
+<Entry app="gms">Stopped an older warning message going out after a newer one by email, browser alert or webhook. #4886</Entry>
+<Entry app="gms">Made the warning desk say what goes out and who acts next. #4896</Entry>
+<Entry app="gms">Kept forecast times with the date they belong to. #4916</Entry>
+<Entry>Drew GAA and HR form PDFs on one shared sheet. #4920</Entry>
+<Entry>Cleared the grade on a department move and kept what is typed in HR Setup. #4890 #4904</Entry>
+<Entry>Made changes to one HR form take turns and follow present employment. #4892</Entry>
+<Entry>Said when something failed instead of doing nothing. #4895</Entry>
+<Entry app="api">Gave old keys in the cleaning and bus databases the names a new database has. #4906</Entry>
 </Improved>
 
 <Fixed>
@@ -96,6 +113,11 @@ one for eRegister.
 <Entry app="gms">Opened the sign-up page with the result from the weather email confirmation link. #4820</Entry>
 <Entry>Told people on sign-in screens when a call failed. #4833</Entry>
 <Entry app="events">Added rate limits to member pages and profile changes. #4841</Entry>
+<Entry app="gms">Stopped calling new forecasts Verified and said so when there is no current forecast. #4891</Entry>
+<Entry app="gms">Said why today's highest or lowest is missing and made the sheet import stop guessing. #4894</Entry>
+<Entry app="gms">Marked an observation email COR only when it corrects a report that went out. #4913</Entry>
+<Entry app="gms">Showed a METAR typed in a SYNOP entry on the home panel. #4912</Entry>
+<Entry app="gms">Dated each moon phase by its real instant in Grenada time. #4903</Entry>
 </Fixed>
 
 <Breaking>

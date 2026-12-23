@@ -47,9 +47,10 @@ upload path.
 ## Decision
 
 1. **A new HR document is a PDF or an image** (PNG, JPEG, WebP or TIFF). The content
-   decides, together with the declared type and the extension. A refusal names the accepted
-   formats, and the form says before the choice that a Word or Excel document has to be
-   saved as PDF first.
+   decides, together with the declared type and the extension. The check recognises the
+   format and does not validate the whole file. A refusal of a type or an extension names
+   the accepted formats, and the form says before the choice that a Word or Excel document
+   has to be saved as PDF first and a phone photo as JPEG.
 2. **Documents already filed stay as they are.** They are evidence: they are not converted
    or removed, and they still download as attachments with their own extension.
 3. **No content-scanning service is added now.** The question is reopened, before the

@@ -64,6 +64,24 @@ src/app/
     (auth)/          ← signin (full-width, no sidebar)
 ```
 
+Manage makes one change at a time (`users/one-change.tsx`): a change holds the
+lock from the press until its last answer, with the wait for its code in between,
+and the buttons of every section are locked meanwhile. A new section starts its
+changes with `useOneChange().start`. Right before each role is sent, at the press and
+again after a code, the person's roles are read once more and a role they have by
+now is left out: the API takes a second assignment of the same role. An assignment
+counts as had until its own end has passed, also while it is suspended (a
+deactivated account, an ended employment).
+Otherwise a request that was refused for a code is sent again unchanged, as long as
+its role is still ticked. Closing Manage or switching people cancels the waiting
+change and what has not been sent yet; what was not made, and a refusal that arrives
+after that, is told in a toast (`useStepUpRetry().isGone`).
+The stored CMS access is read again in the same way. If it is not what the screen
+showed, nothing is sent, the field shows the new value and an alert says that the
+change was cancelled.
+A date field in these sections uses `users/use-date-field.ts`: a date that is typed
+only in part has an empty value, and an empty expiry or last day means "no end".
+
 The UI font is user-selectable via `@barrelsgd/theme`'s font switcher (registry in
 `src/lib/fonts/registry.ts`, `data-font` CSS in `globals.css`); default Inter,
 print documents always Noto Sans.
@@ -84,10 +102,13 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 | `/wxwatch`              | wxwatch     | FastAPI `/api/v1/wxwatch/*`                                                                                                                                                         | generated metadata contracts; authenticated image downloads through `/_backend/wxwatch/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `/wxproducts`           | wxproducts  | FastAPI `/api/v1/wxproducts/*`, separate wxproducts Postgres                                                                                                                        | Kubb-generated contracts; saved-revision PDFs via FastAPI `/products/{id}/revisions/{revision}/pdf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
+The HR document editor checks the file extension and size before upload and
+focuses the error message after a failed submission. The API checks the content.
+
 ## Module notes
 
 - **Notifications + change history (shared across modules):** the header bell (`components/notifications/notification-bell.tsx`, polls unread count every 60s) is passed to the shared `AdminShell` as its `notifications` slot (`components/layout/gms-admin-shell.tsx`); inbox at `/notifications`, email opt-outs under Profile → Notifications, organisation settings in HR Setup → Notifications. `components/audit/record-history.tsx` (`RecordHistory` / `RecordHistoryButton`) shows `/api/v1/audit/{entity_type}/{entity_id}`; the API applies record access and masks sensitive values — never re-derive either client-side.
-- **Send a notice (#3454):** `/notifications/send` writes a short notice to one department or role of an organisation (`POST /api/v1/notifications/notices`, key `notifications.notice.send`). The inbox shows the link only with that key held organisation-wide; the API decides. The person picks a group with its head count, reviews the notice and confirms. It needs scripts. Delivery that cannot be confirmed says so and keeps the text; the API has no duplicate protection across separate requests.
+- **Send a notice (#3454)** at `/notifications/send` needs scripts and the organisation-wide `notifications.notice.send` key. The inbox checks the key before showing the link and the API enforces it on `POST /api/v1/notifications/notices`. Choose one department or role. The count can include people with roles set in notification settings. The form and server action limit messages to 792 characters to leave room for the longest sender prefix in the default template. Back to notifications asks before discarding typed text and is disabled while a send is running. Sending cannot be undone and people may also get email. If delivery is uncertain, the draft and warning stay on screen and the warning repeats at confirmation; it is announced again after each further unconfirmed send. Check with a recipient before sending again because the API does not prevent duplicate sends.
 - **wxRegister layout (`/wxproducts/hourly`):** the tables copy the top of the paper register, columns 1 to 65 (`eregister-layout.ts`: names, WMO codes, paper column numbers; Section 0, 1 and 3 as separate tables). Every column has two cells: the upper is a plain reading calculated from the code (`eregister-readings.ts`, display only, no units) or an entry (Gust above Wind Speed, Wet Bulb above Dew Point); the lower is the coded entry. Indicator digits are grey fixed cells in the lower layer; `1Sn`/`2Sn`/`5j1` are separate cells beside their values (`cellValue`/`cellUpdates`). Rules and decoding live in FastAPI (`src/eregister/rules.py`). Paper column 17 (barometer as read / total corrections) is not built.
 - **Weather ownership:** authored products and wxproducts migrations belong to FastAPI; do not introduce weather Drizzle writers or migrations.
 - **DB conventions:** keep separate domain databases (never merged). FastAPI owns every module's schema and migrations (e.g. `src/wxproducts/alembic.ini`, `src/wxwatch/alembic.ini`). gaa-admin has no ORM and no database access (no Drizzle). Types come from `@barrelsgd/api-client`.

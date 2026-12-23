@@ -35,6 +35,14 @@ const WORDS: readonly (readonly [RegExp, Words])[] = [
     /^references are required/u,
     "Choose the earlier warning that this one is about.",
   ],
+  [
+    /^an Alert takes no references/u,
+    "A new warning cannot refer to an earlier one. Start an update of that warning instead.",
+  ],
+  [
+    /^(?:references\[\d+\]\.)?(?:identifier|sender) must follow/u,
+    "The identifier or the sender has a character that CAP does not allow: a space, a comma, < or &.",
+  ],
   [/^at least one info block/u, "The warning has no text yet."],
   [/^\.category is required/u, "Choose a category."],
   [/^\.event is required/u, "Choose the event."],

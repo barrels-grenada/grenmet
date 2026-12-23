@@ -80,9 +80,9 @@ export function ProductUpdateFeed({
                 </p>
               </div>
             </header>
-            <h3 className="text-gm-heading text-nav leading-nav font-bold">
+            <h2 className="text-gm-heading text-nav leading-nav font-bold">
               <Link href={post.href as Route}>{post.title}</Link>
-            </h3>
+            </h2>
             {mobileCarousel ? (
               <p className="text-gm-text-secondary line-clamp-4">
                 {post.summary}

@@ -181,23 +181,24 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
     That is the weather beside an indicator other than 1, and the form and height of a
     cloud layer without an amount. A zero there means nothing was recorded, except for
     weather that the indicator says is included, and for a layer's form 0 (cirrus)
-    beside a height.
+    beside a height. A cell that holds no code is left to ``_unreadable``, never rounded.
     """
     found: dict[str, str] = {}
     included = _finite(cells[cl1_import.WEATHER_INDICATOR]) in WEATHER_INCLUDED
-    present = _finite(cells[cl1_import.PRESENT_WEATHER])
+    present = cl1_import.whole_number(cells[cl1_import.PRESENT_WEATHER])
     if present or (included and present is not None):
-        found["present_wx"] = f"{round(present):02d}"
-    past = _finite(cells[cl1_import.PAST_WEATHER])
+        found["present_wx"] = f"{present:02d}"
+    past = cl1_import.whole_number(cells[cl1_import.PAST_WEATHER])
     if past or (included and past is not None):
-        digits = f"{round(past):02d}"
+        digits = f"{past:02d}"
         found |= {"past_wx_1": digits[0], "past_wx_2": digits[1]}
     for n, (_, form_column, height_column) in enumerate(
         cl1_import.LAYER_COLUMNS, start=1
     ):
-        form, height = _finite(cells[form_column]), _finite(cells[height_column])
+        form = cl1_import.whole_number(cells[form_column])
+        height = _finite(cells[height_column])
         if form or (form is not None and height):
-            found[f"s3_layer{n}_form"] = str(round(form))
+            found[f"s3_layer{n}_form"] = str(form)
         if height:
             found[f"s3_layer{n}_height"] = cl1_import.height_code(height)
     return {name: value for name, value in found.items() if not coded.get(name)}
@@ -226,13 +227,16 @@ def _unreadable(
 ) -> dict[str, str]:
     """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
 
-    The importer raises no issue for the 909 group, or for the form and height of a
-    layer without an amount, so those cells are read here, and it turns a height that
-    no cloud can have into the nearest code. It does raise one for a layer's empty
-    height: that is an incomplete record, not an unreadable one.
+    The importer raises no issue for the form and height of a layer without an amount,
+    so those cells are read here, and it turns a height that no cloud can have into the
+    nearest code. It does raise one for a layer's empty height: that is an incomplete
+    record, not an unreadable one. Past weather is one cell for two fields, W1 and W2,
+    and the importer names the first.
     """
     fields = {issue.field for issue in issues}
-    columns = {"s3_group_909": cl1_import.GROUP_909}
+    if "past_wx_1" in fields:
+        fields.add("past_wx_2")
+    columns: dict[str, int] = {}
     for n, (_, form, height) in enumerate(cl1_import.LAYER_COLUMNS, start=1):
         columns |= {f"s3_layer{n}_form": form, f"s3_layer{n}_height": height}
     for name, column in columns.items():

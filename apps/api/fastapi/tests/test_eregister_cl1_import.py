@@ -118,6 +118,39 @@ def test_a_row_of_zeros_is_an_hour_that_was_not_observed() -> None:
     assert report.observed_at == datetime(2026, 10, 31, 10, tzinfo=UTC)
 
 
+@pytest.mark.parametrize(("pressure", "dry_bulb"), [("", ""), ("0", ""), ("0.0", "0")])
+def test_only_empty_or_zero_cells_are_an_hour_that_was_not_observed(
+    pressure: str, dry_bulb: str
+) -> None:
+    (report,) = check([cells(c12=pressure, c13=dry_bulb)])
+    assert report.status == "not_observed"
+
+
+UNREAD = [("nan", 0), ("inf", ""), ("1e999", 0), ("x", 0), (0, "nan"), ("", "x")]
+
+
+@pytest.mark.parametrize(("pressure", "dry_bulb"), UNREAD)
+def test_an_unreadable_pressure_or_temperature_is_reported_not_dropped(
+    pressure: object, dry_bulb: object
+) -> None:
+    (report,) = check([cells(c12=pressure, c13=dry_bulb)])
+    assert report.status == "blocked"
+    assert "unreadable_cell" in errors(report).values()
+
+
+@pytest.mark.parametrize(("pressure", "dry_bulb"), UNREAD)
+def test_an_unreadable_row_counts_beside_another_row_of_the_same_hour(
+    pressure: object, dry_bulb: object
+) -> None:
+    unread, good = cells(c12=pressure, c13=dry_bulb), cells()
+    first, second = check([unread, good])
+    assert (first.status, second.status) == ("blocked", "blocked")
+    assert errors(second) == {"time_utc": "duplicate_hour"}
+    first, second = check([good, unread])
+    assert (first.status, second.status) == ("ready", "blocked")
+    assert errors(second)["time_utc"] == "duplicate_hour"
+
+
 def test_weather_is_not_coded_when_the_indicator_says_it_is_omitted() -> None:
     (report,) = check([cells(c9=2, c10=0, c11=22)])
     assert report.status == "ready"
@@ -162,6 +195,11 @@ def test_an_unreadable_cell_blocks_the_hour_with_the_field_named() -> None:
         (22, "2.4", "s3_layer1_amount"),
         (23, "8.4", "s3_layer1_form"),
         (36, "30.4", "s3_group_909"),
+        # Taken for empty, these would erase the group of an earlier import.
+        (36, "nan", "s3_group_909"),
+        (36, "inf", "s3_group_909"),
+        (36, "1e999", "s3_group_909"),
+        (36, "30?", "s3_group_909"),
         (7, "nan", "wind_speed"),
         (7, "inf", "wind_speed"),
     ],

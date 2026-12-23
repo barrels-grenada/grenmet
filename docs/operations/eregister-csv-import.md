@@ -31,10 +31,16 @@ uv run --frozen --package fast-back python scripts/import_cl1_synop.py \
 ```
 
 Without `--apply` nothing is saved. The output and the `--report` file list every
-issue: a row with zeros for pressure and dry bulb is an hour that was not
-observed; duplicate rows for one hour, and values the register would refuse,
-block that hour. Read the report before going further. Fix the sheet or the
-decision, then repeat the dry run until the report is acceptable.
+issue: a row whose pressure and dry bulb are both empty or zero is an hour that
+was not observed; duplicate rows for one hour, values the register would refuse,
+and a typed cell with a fraction or text (a wind speed of 10.4) block that hour.
+Read the report before going further. Fix the sheet or the decision, then repeat
+the dry run until the report is acceptable.
+
+A blocked hour is not changed in the register. If an earlier import saved it, the
+output lists it under "Hours still in the register from an earlier import": those values
+stay, and a draft can still be approved. Correct the sheet and run again, or
+correct the hour in the register.
 
 When the dry run is clean, save the passing hours as drafts:
 

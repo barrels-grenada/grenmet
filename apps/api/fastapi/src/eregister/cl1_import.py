@@ -230,7 +230,12 @@ def height_code(sheet_value: float) -> str:
 
 
 def _is_unobserved(cells: Sequence[str]) -> bool:
-    return not (_number(cells[SEA_LEVEL_PRESSURE]) or _number(cells[DRY_BULB]))
+    """Pressure and dry bulb are both empty or zero. Anything else was typed, and a cell
+    that cannot be read is reported, never taken for an hour without an observation."""
+    return all(
+        not cells[column].strip() or _number(cells[column]) == 0
+        for column in (SEA_LEVEL_PRESSURE, DRY_BULB)
+    )
 
 
 def _local_time(cells: Sequence[str], zone: timezone) -> datetime | None:
@@ -266,7 +271,7 @@ def _layers(cells: Sequence[str], issues: list[SynopValidationIssue]) -> dict[st
 def _weather_code(
     cells: Sequence[str], column: int, name: str, issues: list[SynopValidationIssue]
 ) -> int | None:
-    """ww or W1W2 as a two-digit code; a cell that is not 0 to 99 is flagged."""
+    """ww, W1W2 or the 909 group as a number; a cell that is not 0 to 99 is flagged."""
     cell = cells[column].strip()
     if not cell:
         return None
@@ -343,13 +348,9 @@ def _workbook(
     weather, weather_note = _weather(cells, issues)
     body.update(weather)
     body.update(_layers(cells, issues))
-    group_909 = whole_number(cells[GROUP_909])
-    # Text there is left alone, a number that is no code is not.
-    if (_number(cells[GROUP_909]) is not None and group_909 is None) or (
-        group_909 is not None and not 0 <= group_909 <= MAX_WEATHER_CODE
-    ):
-        _problem(issues, "s3_group_909", cells[GROUP_909])
-    elif group_909:
+    # Whatever is no code is reported: taken for empty, it would erase the group that
+    # an earlier import stored.
+    if group_909 := _weather_code(cells, GROUP_909, "s3_group_909", issues):
         body["s3_group_909"] = f"909{group_909:02d}"
     remark = cells[REMARKS].strip()
     if remark and remark != "0":

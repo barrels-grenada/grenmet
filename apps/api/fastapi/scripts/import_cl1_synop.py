@@ -32,6 +32,7 @@ import csv
 import os
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -54,7 +55,7 @@ def summary(reports: list[cl1_import.HourReport]) -> None:
     for status, label in (
         ("ready", "pass every rule (would be saved)"),
         ("blocked", "have an error (not saved)"),
-        ("not_observed", "were not observed (row of zeros)"),
+        ("not_observed", "were not observed (pressure and dry bulb empty or zero)"),
         ("unreadable", "have an unreadable date"),
     ):
         count = sum(1 for r in reports if r.status == status)
@@ -87,6 +88,39 @@ def summary(reports: list[cl1_import.HourReport]) -> None:
             print(
                 f"\nNot observed: sheet row {report.row}, {report.local:%Y-%m-%d %H:%M} local"
             )
+
+
+def blocked_hours(reports: list[cl1_import.HourReport]) -> dict[datetime, int]:
+    """Each hour of which no row can be saved, with its first sheet row."""
+    ready = {r.observed_at for r in reports if r.status == "ready"}
+    blocked: dict[datetime, int] = {}
+    for report in reports:
+        if (
+            report.status == "blocked"
+            and report.observed_at is not None
+            and report.observed_at not in ready
+        ):
+            blocked.setdefault(report.observed_at, report.row)
+    return blocked
+
+
+async def show_still_imported(reports: list[cl1_import.HourReport]) -> None:
+    """Name the blocked hours that an earlier run saved: those values are still there."""
+    blocked = blocked_hours(reports)
+    register = database.create_session()
+    if register is None or not blocked:
+        return
+    async with register as session:
+        held = await historical.still_imported(session, list(blocked))
+    if not held:
+        return
+    print(
+        f"\nHours still in the register from an earlier import: {len(held)}. The sheet "
+        "row is not saved now, so the earlier values stay, and a draft can still be "
+        "approved. Correct the sheet and run again, or correct the hour in the register:"
+    )
+    for hour, state in held.items():
+        print(f"  {hour:%Y-%m-%d %H:%M} UTC (sheet row {blocked[hour]}): {state}")
 
 
 def write_report(path: Path, reports: list[cl1_import.HourReport]) -> None:
@@ -201,6 +235,7 @@ async def run(args: argparse.Namespace, rows: list[tuple[int, list[str]]]) -> No
         archive=args.historical,
     )
     summary(reports)
+    await show_still_imported(reports)
     if args.report:
         write_report(Path(args.report), reports)
     if args.apply:

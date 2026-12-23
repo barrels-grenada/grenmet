@@ -317,6 +317,37 @@ def test_an_old_cell_that_cannot_be_read_is_never_a_match(
     assert (result.hours_compared, result.hours_matching) == (1, 0)
 
 
+@pytest.mark.parametrize("indicator", [1, 2, 4, 0, ""])
+@pytest.mark.parametrize("past", ["22.6", "nan", "x", 120])
+def test_past_weather_that_is_no_code_makes_both_digits_unreadable(
+    indicator: object, past: object
+) -> None:
+    """One cell holds W1 and W2, and 22.6 is never the 23 that eRegister may hold."""
+    old, _ = parallel_compare.old_hours(sheet(row(c9=indicator, c11=past)))
+    fields = dict(old[HOUR]) | {"past_wx_1": "2", "past_wx_2": "3"}
+    found = parallel_compare.compare(
+        old, parallel_compare.new_hours([export_row(fields)])
+    ).differences
+    assert [(d.element, d.old, d.eregister) for d in found] == [
+        ("past_wx_1", parallel_compare.UNREADABLE, "2"),
+        ("past_wx_2", parallel_compare.UNREADABLE, "3"),
+    ]
+
+
+@pytest.mark.parametrize(("pressure", "dry_bulb"), [("nan", 0), (0, "inf"), ("x", "")])
+def test_an_unreadable_row_is_in_the_comparison_in_both_row_orders(
+    pressure: object, dry_bulb: object
+) -> None:
+    unread = row(c12=pressure, c13=dry_bulb)
+    for rows in ([unread, row()], [row(), unread]):
+        twice: list[datetime] = []
+        old, _ = parallel_compare.old_hours(sheet(*rows), duplicates=twice)
+        assert twice == [HOUR]
+        assert (parallel_compare.UNREADABLE in old[HOUR].values()) is (
+            rows[0] is unread
+        )
+
+
 def test_an_unreadable_cell_is_shown_beside_the_value_in_eregister() -> None:
     old, _ = parallel_compare.old_hours(sheet(row(c8="x")))
     new = parallel_compare.new_hours([export_row(matching_fields())])

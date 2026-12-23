@@ -9,6 +9,7 @@ application database after the register commit.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -170,6 +171,30 @@ _LIVE_ROW = text(
     " FROM register_observations WHERE station_id = :station AND kind = 'SYNOP'"
     " AND observed_at = :at AND state NOT IN ('rejected', 'superseded')"
 )
+
+
+_STILL_IMPORTED = text(
+    "SELECT observed_at, state::text AS state FROM register_observations"
+    " WHERE station_id = :station AND kind = 'SYNOP'"
+    " AND observed_at = ANY(CAST(:hours AS timestamptz[]))"
+    " AND state NOT IN ('rejected', 'superseded')"
+    " AND starts_with(coalesce(body->>'notes', ''), :prefix)"
+    " ORDER BY observed_at"
+)
+
+
+async def still_imported(
+    register: AsyncSession, hours: Sequence[datetime]
+) -> dict[datetime, str]:
+    """The hours among these that still hold a row this importer made, with its state.
+
+    An hour that a new run blocks keeps the values of the earlier run.
+    """
+    rows = await register.execute(
+        _STILL_IMPORTED,
+        {"station": STATION_ID, "hours": list(hours), "prefix": IMPORT_NOTE_PREFIX},
+    )
+    return {row.observed_at.astimezone(UTC): str(row.state) for row in rows}
 
 
 @dataclass

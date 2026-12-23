@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from scripts import import_cl1_synop
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
@@ -430,6 +431,48 @@ async def test_historical_run_turns_the_importers_draft_into_historical(
     outcome = await import_hours(db_async, importer, cl1_tests.cells(c3=8))
     assert outcome.updated == 1
     assert set((await states()).values()) == {"historical"}
+
+
+async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_holds(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A value that the first run rounded stays, because the second run saves nothing."""
+    _, importer = send_client
+    await import_hours(
+        db_async,
+        importer,
+        cl1_tests.cells(c3=8, c36=30),
+        cl1_tests.cells(c3=9),
+        state="draft",
+    )
+    second = cl1_tests.check(
+        [
+            cl1_tests.cells(c3=8, c36="nan"),  # held by the first run
+            cl1_tests.cells(c3=9),  # refreshed
+            cl1_tests.cells(c3=10, c7="10.4"),  # never saved
+        ]
+    )
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: register_session()
+    )
+    await import_cl1_synop.show_still_imported(second)
+    shown = capsys.readouterr().out
+    assert "still in the register from an earlier import: 1." in shown
+    assert "2026-10-01 12:00 UTC (sheet row 2): draft" in shown
+    assert "13:00" not in shown
+    assert "14:00" not in shown
+    # The group that the first run stored is still there.
+    held = await register_rows(
+        "SELECT body->>'s3_group_909' AS spsp FROM register_observations"
+        " WHERE observed_at = '2026-10-01T12:00:00Z'"
+    )
+    assert [r["spsp"] for r in held] == ["90930"]
+    await register_exec("UPDATE register_observations SET state = 'rejected'")
+    await import_cl1_synop.show_still_imported(second)
+    assert capsys.readouterr().out == ""
 
 
 async def test_importer_leaves_an_observers_keyed_hour_alone(

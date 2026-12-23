@@ -1,6 +1,6 @@
 ---
 name: commit
-description: "Reviews, validates and commits authorized changes, opens the task branch's PR into dev, merges it once CI is green and the review is clean, then sends the owner a phone alert. Use when a task is ready to land, the user says commit, ship or push it, or a routine reaches its commit gates."
+description: "Use when a task is ready to land, the user says commit, ship or push it, or a routine reaches its commit gates. Reviews, validates and commits authorized changes, opens the task branch's PR into dev, merges it once CI is green and the review is clean, then sends the owner a phone alert."
 allowed-tools: Bash(git *), Bash(pnpm *), Bash(gh *)
 ---
 

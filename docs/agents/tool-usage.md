@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-22
 
 - When the user wants to inspect a file, return full contents — not a summary.
 - Before investigating a CI or build failure, list the top hypotheses with the
@@ -96,6 +96,7 @@ checks and their results, friction issues filed, outstanding decisions, and exac
 main checkout's `SESSION_LOG.md`. Read the latest file before appending; preserve
 other entries. Update durable knowledge in Bishop when it belongs there and the
 workspace is accessible; keep private context out of this public repository.
+Never write API keys, passwords or personal data into a handoff.
 Where the `bishop` MCP server is configured, agents may search Bishop read-only
 and use the results in conversation, never in commits. The pre-commit hook runs
 `pnpm guardrails:private`, which rejects staged Bishop vault content (Obsidian

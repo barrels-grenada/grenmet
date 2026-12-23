@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. With no reference, critiques a surface against the Refactoring UI ladder and returns a ranked, token-legal fix list (critique.md). Use when the user shares a design or screenshot to match, asks to make a component look like a reference, or asks for a design critique of a page with no reference."
+description: "Use when the user shares a design or screenshot to match, asks to make a component look like a reference, or asks for a design critique of a page with no reference. Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. With no reference, critiques a surface against the Refactoring UI ladder and returns a ranked, token-legal fix list (critique.md)."
 allowed-tools: Bash(pnpm dev:*), Bash(pnpm design-system:*), Bash(pnpm ui:screenshots *), Read, Edit, Glob, Grep
 ---
 

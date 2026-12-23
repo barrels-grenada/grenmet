@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Also writes the Security or Code review line for a head a reviewer passed (attest.md) and runs the local pre-merge checklist (pre-merge.md). Use when asked whether a PR is ready, green or mergeable, what it is waiting on, to land or merge it, to write or fix a review line after a clean review, or to run the pre-merge checks on a branch."
+description: "Use when asked whether a PR is ready, green or mergeable, what it is waiting on, to land or merge it, to write or fix a review line after a clean review, or to run the pre-merge checks on a branch. Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Also writes the Security or Code review line for a head a reviewer passed (attest.md) and runs the local pre-merge checklist (pre-merge.md)."
 allowed-tools: Bash(node scripts/agents/review-gate.mjs *)
 ---
 

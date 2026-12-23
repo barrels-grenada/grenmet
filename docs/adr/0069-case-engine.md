@@ -5,11 +5,36 @@
 Accepted 26 November 2026 after four review rounds. Follows ADR-0067 decision 6, which
 asks for this record before the module is built. Issues #1877 to #1879. Built since,
 API only (`src/cases`): the engine with the safety programme (PR #1942) and
-investigation (PR #1949), closing #1877; the hazard register and the other
-programmes (#1878, #1879) are not built.
+investigation (PR #1949), closing #1877; the hazard register with reports sent
+without sign-in is built as the first slice of #1878 (API only, 23 December 2026, see
+the note below); the other programmes (#1879), indicators and audits are not built.
 
 Amended 28 November 2026: the `<programme>.read|write` API key scopes are reserved, not
 wired (decision 2, #1956).
+
+Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 built):
+
+- **Hazard register.** Hazards with a class, an owner and a review date; every review
+  adds a risk assessment (copy-forward re-rates the latest one on the present grid and
+  gives 422 if its level no longer exists); controls with a check date and the person
+  who took the action; links to cases. A retired hazard can be reopened. Ending a
+  control needs the retire key. A tolerable hazard does not yet need a recorded
+  acceptance as a case does (open).
+- **Reports without sign-in.** A place has a long random code on a printed label; the
+  form at `/cases/public/report-places/{code}` takes words, where, when, an optional
+  photo, and a name and contact unless the organisation allows anonymous reports. It is
+  off until the organisation turns it on. Every reason it is not available is one 404.
+  Nothing asks who is signed in. An anonymous report keeps no name or contact. The
+  words are a stranger's text: bounded, HTML refused, never put in a title or mail.
+  Reports wait as `to_sort`; a person with the sort key makes a case, links an incident
+  they may see, or closes the report with a reason.
+- **Keys.** `safety.hazards.read|write|retire`, `safety.report_places.manage`,
+  `safety.reports.read|sort|contact`. Owners and admins hold all of them; the contact
+  key is declared `grant_only`, but the resolver does not read that flag yet, so owners
+  and admins do hold it. Reading a name or contact writes an audit entry.
+- **Open.** How long a report's name, contact and photo are kept (the time it was sorted
+  is stored for a rule); whether someone is told when a report arrives; an unlink route
+  for hazard links.
 
 ## Context
 

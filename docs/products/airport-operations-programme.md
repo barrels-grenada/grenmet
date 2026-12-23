@@ -59,7 +59,7 @@ airport authority is simply the first organisation switched on.
 | --- | --- | --- | --- |
 | Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
-| Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
+| Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942); hazard register with classes, reviews, controls and checks, links to cases and overdue lists; report places and a public report form without sign-in, with sorting into cases, incidents or closed (#1878, API only) | `cases` engine, phase 1 | GAA-12 |
 | Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |
 | Inspections (quality, pre-operational, ad hoc) | janitorial plans only | `inspections`, phase 2 | GAA-10 |
 | QR codes for any record | janitorial area labels | shared helper, phase 2 | — |
@@ -140,7 +140,11 @@ One engine, several programmes, each its own entitlement and permissions.
 - Corrective actions, short and long term, each with owner, due date,
   progress, evidence and an optional work order; plan approval and reminders.
 - Hazard register with controls and responsible people; copy the last
-  assessment forward when reviewing.
+  assessment forward when reviewing. Built in the API (#1878): classes,
+  reviews, controls with checks, links to cases, overdue reviews and checks.
+  Reports without sign-in come in through a place's printed code and wait to be
+  sorted. Not yet: the web screens, a notice when a report arrives, a rule for
+  how long a report's name, contact and photo are kept.
 - Performance indicators as rates (for example per 100,000 aircraft
   movements) with alert levels; goals; audit templates whose answers create
   findings with their own corrective actions.

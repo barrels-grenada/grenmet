@@ -233,6 +233,21 @@ suppressed addresses; transactional mail does not.
 
 ## Public forms
 
+**Reports without sign-in (#1878, additive).** `GET /api/v1/cases/public/report-places/{code}`
+(`casesPublicReportPlaceInfo`, 60 a minute per visitor) answers the organisation and place
+names, whether a name and contact are required, and whether a photo is taken.
+`POST /api/v1/cases/public/report-places/{code}/reports` (`casesPublicReportSend`) takes a
+multipart form (`words`, `where`, `when`, `anonymous`, `name`, `contact`, `photo`,
+`turnstile_token`) and answers 202 `{received: true}` and nothing else. The length of the
+request is required (411) and bounded (413). Each visitor may send 10 a minute and 60 an
+hour; a place takes 60 saved reports an hour (429). A photo that cannot be stored is a 503
+and nothing is saved. Every reason the form is unavailable (unknown code, place off,
+reports off, suspended organisation, programme not held) is the same 404. Neither route
+looks at who is signed in. Staff routes under `/api/v1/cases/org/{programme}`: hazards,
+controls, hazard classes, `report-places`, `report-settings` and `reports` (list, read,
+`/contact`, `/sort`); keys `<programme>.hazards.*`, `.report_places.manage` and
+`.reports.read|sort|contact`.
+
 Anonymous, rate-limited (per IP) endpoints back public site forms. They
 never read existing data and return a fixed acknowledgement. Since PF1
 (ADR-0025 N1/N2), forms name an organisation-owned **public site** in the path.

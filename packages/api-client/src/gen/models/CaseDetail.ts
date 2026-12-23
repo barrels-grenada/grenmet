@@ -8,6 +8,7 @@ import type { CaseRiskAssessmentPublic } from "./CaseRiskAssessmentPublic.js";
 import type { CaseSourcePublic } from "./CaseSourcePublic.js";
 import type { CaseStatus } from "./CaseStatus.js";
 import type { InvestigationPublic } from "./InvestigationPublic.js";
+import type { LinkedHazardPublic } from "./LinkedHazardPublic.js";
 
 /**
  * @description Assessments oldest first; actions by due date. ``investigation`` is null until
@@ -43,4 +44,5 @@ export type CaseDetail = {
   risk_assessments: CaseRiskAssessmentPublic[];
   actions: CaseActionPublic[];
   investigation?: InvestigationPublic | null;
+  hazards?: LinkedHazardPublic[] | null;
 };

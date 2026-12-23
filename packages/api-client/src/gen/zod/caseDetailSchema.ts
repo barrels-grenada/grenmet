@@ -9,6 +9,7 @@ import { caseRiskAssessmentPublicSchema } from "./caseRiskAssessmentPublicSchema
 import { caseSourcePublicSchema } from "./caseSourcePublicSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { investigationPublicSchema } from "./investigationPublicSchema.js";
+import { linkedHazardPublicSchema } from "./linkedHazardPublicSchema.js";
 
 /**
  * CaseDetail
@@ -91,5 +92,11 @@ export const caseDetailSchema = z.object({
   actions: z.array(caseActionPublicSchema),
   investigation: z
     .union([investigationPublicSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Hazards
+   */
+  hazards: z
+    .union([z.array(linkedHazardPublicSchema), z.null().nullable()])
     .optional(),
 });

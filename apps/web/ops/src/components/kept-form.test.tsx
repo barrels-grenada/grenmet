@@ -6,6 +6,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const goTo = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/next-page", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/next-page")>(
+    "@/lib/next-page"
+  )),
+  goTo,
+}));
+
 import { KeptForm } from "./kept-form";
 
 afterEach(() => {
@@ -66,6 +75,25 @@ describe("KeptForm", () => {
       remark: "A long day",
       intent: "send",
     });
+  });
+
+  it("leaves the page after a success, also when it stands on #new", async () => {
+    window.history.replaceState(null, "", "/gaa/actions?kind=a.b&id=1#new");
+    const here = window.location.href.replace("#new", "");
+    answer(201, { kind: "ok", message: "Done." });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith(here));
+
+    cleanup();
+    answer(201, { kind: "ok", to: "/gaa/actions?made=ole_1#ole_1" });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(goTo).toHaveBeenLastCalledWith(
+        `${window.location.origin}/gaa/actions?made=ole_1#ole_1`
+      )
+    );
   });
 
   it("offers to read the page again when only a part went through", async () => {

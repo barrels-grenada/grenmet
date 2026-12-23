@@ -37,6 +37,24 @@ export function shortDay(day: string): string {
   });
 }
 
+/** Until this hour the day that ended is the one still to report. */
+const MORNING = "06:00";
+
+/**
+ * The day to offer for a new report: the one that ended, in the first hours after
+ * midnight and while it is not sent, and otherwise today.
+ */
+export function dayToReport(
+  today: string,
+  now: string,
+  allSent: (day: string) => boolean
+): string {
+  const before = new Date(`${today}T12:00:00Z`);
+  before.setUTCDate(before.getUTCDate() - 1);
+  const yesterday = before.toISOString().slice(0, 10);
+  return clock(now) < MORNING && !allSent(yesterday) ? yesterday : today;
+}
+
 const AIRPORTS: Record<string, string> = {
   TGPY: "Maurice Bishop International",
   TGPZ: "Lauriston",

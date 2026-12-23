@@ -2,7 +2,7 @@ import type { OpsLogReportList } from "@barrelsgd/api-client";
 import { CircleCheck, CirclePlay } from "lucide-react";
 import type { Metadata } from "next";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { airportName, longDay, when } from "@/lib/report-format";
+import { airportName, dayToReport, longDay, when } from "@/lib/report-format";
 import { loadReports, REPORTS_ON_PAGE } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,14 @@ export const metadata: Metadata = { title: "Daily reports" };
 const DIGITS = /^\d{1,4}$/u;
 
 function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
+  const sentFor = (day: string) =>
+    list.data.filter((r) => r.day === day && r.latest).length;
+  const offered = dayToReport(
+    list.today,
+    new Date().toISOString(),
+    // With two airports a day is only done when both reports are sent.
+    (day) => sentFor(day) >= list.airports.length
+  );
   return (
     <form
       action={`/api/org/${encodeURIComponent(org)}/daily`}
@@ -24,8 +32,9 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
           Day
           <input
             className={FIELD}
-            defaultValue={list.today}
+            defaultValue={offered}
             max={list.today}
+            min="2000-01-01"
             name="day"
             required
             type="date"
@@ -50,6 +59,9 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
           />
         )}
       </div>
+      {offered === list.today ? null : (
+        <p>It is just after midnight, so this is the day that ended.</p>
+      )}
       <button className={BUTTON} type="submit">
         Open the report
       </button>

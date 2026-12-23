@@ -5,9 +5,9 @@ a week counts. Service functions flush; routers commit.
 """
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -54,15 +54,16 @@ async def latest_notes(
 
 
 async def active_projects(
-    session: AsyncSession, *, organisation_id: str
+    session: AsyncSession, *, organisation_id: str, at: datetime | None = None
 ) -> Sequence[OpsLogProject]:
+    """Those in the list now; with ``at`` also those archived after that moment."""
+    in_list: ColumnElement[bool] = OpsLogProject.archived_at.is_(None)
+    if at is not None:
+        in_list = or_(in_list, OpsLogProject.archived_at >= at)
     return (
         await session.scalars(
             select(OpsLogProject)
-            .where(
-                OpsLogProject.organisation_id == organisation_id,
-                OpsLogProject.archived_at.is_(None),
-            )
+            .where(OpsLogProject.organisation_id == organisation_id, in_list)
             .order_by(OpsLogProject.name, OpsLogProject.id)
         )
     ).all()
@@ -108,6 +109,30 @@ async def _get(
     return project
 
 
+async def _require_room(session: AsyncSession, organisation_id: str) -> None:
+    """Refuse one project too many. The lock lasts until the commit, so two people
+    cannot both take the last place."""
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"opslog-projects:{organisation_id}", 0)
+            )
+        )
+    )
+    active = await session.scalar(
+        select(func.count())
+        .select_from(OpsLogProject)
+        .where(
+            OpsLogProject.organisation_id == organisation_id,
+            OpsLogProject.archived_at.is_(None),
+        )
+    )
+    if (active or 0) >= MAX_PROJECTS:
+        raise OpsLogConflictError(
+            f"There are {MAX_PROJECTS} projects already. Archive one first."
+        )
+
+
 async def create_project(
     session: AsyncSession,
     *,
@@ -115,9 +140,7 @@ async def create_project(
     author: User,
     payload: OpsLogProjectCreate,
 ) -> OpsLogProjectPublic:
-    active = await active_projects(session, organisation_id=organisation_id)
-    if len(active) >= MAX_PROJECTS:
-        raise OpsLogConflictError("There are 100 projects already. Archive one first.")
+    await _require_room(session, organisation_id)
     project = OpsLogProject(
         organisation_id=organisation_id,
         airport=payload.airport,
@@ -144,7 +167,8 @@ async def update_project(
         project.name = payload.name
     if payload.archived is True and project.archived_at is None:
         project.archived_at = utc_now()
-    elif payload.archived is False:
+    elif payload.archived is False and project.archived_at is not None:
+        await _require_room(session, organisation_id)
         project.archived_at = None
     await session.flush()
     [public] = await _public(session, [project])

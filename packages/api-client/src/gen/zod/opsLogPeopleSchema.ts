@@ -8,10 +8,15 @@ import { opsLogPersonSchema } from "./opsLogPersonSchema.js";
 
 /**
  * OpsLogPeople
+ * By name. ``left_out`` says how many more there are than ``data`` holds.
  */
 export const opsLogPeopleSchema = z.object({
   /**
    * Data
    */
   data: z.array(opsLogPersonSchema),
+  /**
+   * Left Out
+   */
+  left_out: z.int(),
 });

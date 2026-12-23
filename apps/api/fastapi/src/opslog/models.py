@@ -319,6 +319,32 @@ class OpsLogSummarySubscriber(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class OpsLogFollowUpPeriod(Base):
+    """An earlier opening of an action that was closed and then opened again. The
+    entry holds the latest opening only; the daily report needs to know how an
+    action stood on a day gone by. Rows are only ever inserted, and name nobody."""
+
+    __tablename__ = "follow_up_period"
+    __table_args__ = (
+        sa.CheckConstraint("closed_at >= opened_at", name="order"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=lambda: f"olf_{secrets.token_hex(8)}"
+    )
+    entry_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.entry.id", ondelete="CASCADE"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+    )
+    opened_at: Mapped[datetime]
+    started_at: Mapped[datetime | None]
+    closed_at: Mapped[datetime]
+    dropped_reason: Mapped[str | None] = mapped_column(String(500))
+
+
 class OpsLogDailyReport(Base):
     """The daily report of one airport and one Grenada day: what the duty manager
     adds by hand. What the system gathers is read live until it is sent, and then

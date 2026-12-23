@@ -18,6 +18,7 @@ export const opslogListPeopleHeaderXBarrelsOrganisationSchema = z
 
 /**
  * OpsLogPeople
+ * By name. ``left_out`` says how many more there are than ``data`` holds.
  */
 export const opslogListPeopleStatus200Schema = opsLogPeopleSchema;
 

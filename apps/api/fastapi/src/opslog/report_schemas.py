@@ -5,9 +5,10 @@ from datetime import date
 from enum import Enum
 from typing import Annotated
 
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 from src.models import BaseModel, UtcDateTime
+from src.utils.text import refuse_nul
 
 from .models import ProjectState
 from .schemas import OpsLogRecordRef
@@ -16,6 +17,11 @@ Airport = Annotated[
     str,
     Field(pattern=r"^[A-Z]{4}$", description="ICAO location indicator, e.g. TGPY."),
 ]
+
+
+#: PostgreSQL cannot store NUL; refused here it is a 422, not a server error.
+NoNul = AfterValidator(refuse_nul)
+OwnText = Annotated[str, Field(max_length=2000), NoNul]
 
 
 def _words(max_length: int) -> StringConstraints:
@@ -41,15 +47,15 @@ class ActionFilter(str, Enum):
 
 class OpsLogActionSource(BaseModel):
     kind: str = Field(min_length=1, max_length=60, pattern=r"^[a-z_]+\.[a-z_]+$")
-    id: str = Field(min_length=1, max_length=100)
+    id: Annotated[str, Field(min_length=1, max_length=100), NoNul]
 
 
 class OpsLogActionCreate(BaseModel):
-    text: Annotated[str, _words(2000)]
+    text: Annotated[str, _words(2000), NoNul]
     #: An active member who may read the log (``GET /opslog/org/people``).
     owner_id: uuid.UUID | None = None
     #: A department or company that does it, never a person's name.
-    team: Annotated[str, _words(80)] | None = None
+    team: Annotated[str, _words(80), NoNul] | None = None
     #: The last Grenada day to finish it.
     due_on: date | None = None
     #: The record it comes from: an incident, a handover or a daily report.
@@ -60,12 +66,12 @@ class OpsLogActionUpdate(BaseModel):
     """Only the fields sent change; ``null`` clears one."""
 
     owner_id: uuid.UUID | None = None
-    team: Annotated[str, _words(80)] | None = None
+    team: Annotated[str, _words(80), NoNul] | None = None
     due_on: date | None = None
 
 
 class OpsLogActionDrop(BaseModel):
-    reason: Annotated[str, _words(500)]
+    reason: Annotated[str, _words(500), NoNul]
 
 
 class OpsLogActionPublic(BaseModel):
@@ -108,24 +114,29 @@ class OpsLogPerson(BaseModel):
     id: uuid.UUID
     #: Null when the account has no name to show.
     name: str | None
+    #: Whether a private action can be given to them.
+    sees_private: bool
 
 
 class OpsLogPeople(BaseModel):
+    """By name. ``left_out`` says how many more there are than ``data`` holds."""
+
     data: list[OpsLogPerson]
+    left_out: int
 
 
 # --- projects -----------------------------------------------------------------------
 
 
 class OpsLogProjectCreate(BaseModel):
-    name: Annotated[str, _words(120)]
+    name: Annotated[str, _words(120), NoNul]
     airport: Airport | None = None
 
 
 class OpsLogProjectUpdate(BaseModel):
     """Only the fields sent change. An archived project leaves the report."""
 
-    name: Annotated[str, _words(120)] | None = None
+    name: Annotated[str, _words(120), NoNul] | None = None
     archived: bool | None = None
 
 
@@ -137,8 +148,8 @@ class OpsLogProjectNoteCreate(BaseModel):
     week_of: date | None = None
     state: ProjectState
     percent: int = Field(ge=0, le=100)
-    next_step: Annotated[str, _words(500)]
-    risk: Annotated[str, _words(500)] | None = None
+    next_step: Annotated[str, _words(500), NoNul]
+    risk: Annotated[str, _words(500), NoNul] | None = None
 
 
 class OpsLogProjectNotePublic(BaseModel):
@@ -192,6 +203,8 @@ class OpsLogReportPart(BaseModel):
     state: ReportPartState
     #: Why it is not reported or not shown.
     note: str | None
+    #: What the part does not hold and why, in words; empty when nothing is missing.
+    gaps: list[str]
     #: Everything there was; ``lines`` is capped.
     total: int
     lines: list[OpsLogReportLine]
@@ -200,10 +213,10 @@ class OpsLogReportPart(BaseModel):
 class OpsLogReportOwn(BaseModel):
     """What the duty manager writes. An empty field reads "not reported"."""
 
-    staffing: str | None = Field(default=None, max_length=2000)
-    equipment: str | None = Field(default=None, max_length=2000)
-    works: str | None = Field(default=None, max_length=2000)
-    remark: str | None = Field(default=None, max_length=2000)
+    staffing: OwnText | None = None
+    equipment: OwnText | None = None
+    works: OwnText | None = None
+    remark: OwnText | None = None
 
 
 class OpsLogReportUpdate(OpsLogReportOwn):
@@ -214,7 +227,7 @@ class OpsLogReportUpdate(OpsLogReportOwn):
 
 
 class OpsLogReportCreate(BaseModel):
-    #: The Grenada calendar day.
+    #: The Grenada calendar day, from 2000 on.
     day: date
     airport: Airport | None = None
 
@@ -222,7 +235,7 @@ class OpsLogReportCreate(BaseModel):
 class OpsLogReportSubmit(BaseModel):
     revision: int = Field(ge=1, le=1_000_000)
     #: Required once the report was sent: why it changes.
-    reason: Annotated[str, _words(500)] | None = None
+    reason: Annotated[str, _words(500), NoNul] | None = None
 
 
 class OpsLogReportVersionSummary(BaseModel):
@@ -277,4 +290,6 @@ class OpsLogReportDraft(OpsLogReportSummary):
     revision: int
     updated_at: UtcDateTime
     updated_by_name: str | None
+    #: Why you cannot send it, in words; null when nothing stands in the way.
+    cannot_send: str | None
     content: OpsLogReportContent

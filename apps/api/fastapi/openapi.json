@@ -97308,7 +97308,7 @@
           "opslog"
         ],
         "summary": "List who an action can be given to",
-        "description": "Active members who may read the log. Names only, no addresses.",
+        "description": "Active members who may read the log. Names only, no addresses. A private action can only be given to one with `sees_private`.",
         "operationId": "opslogListPeople",
         "security": [
           {
@@ -152873,13 +152873,19 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "left_out"
         ],
-        "title": "OpsLogPeople"
+        "title": "OpsLogPeople",
+        "description": "By name. ``left_out`` says how many more there are than ``data`` holds."
       },
       "OpsLogPerson": {
         "properties": {
@@ -152898,12 +152904,17 @@
               }
             ],
             "title": "Name"
+          },
+          "sees_private": {
+            "type": "boolean",
+            "title": "Sees Private"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "sees_private"
         ],
         "title": "OpsLogPerson"
       },
@@ -153366,6 +153377,17 @@
             ],
             "title": "Updated By Name"
           },
+          "cannot_send": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cannot Send"
+          },
           "content": {
             "$ref": "#/components/schemas/OpsLogReportContent"
           }
@@ -153379,6 +153401,7 @@
           "revision",
           "updated_at",
           "updated_by_name",
+          "cannot_send",
           "content"
         ],
         "title": "OpsLogReportDraft",
@@ -153603,6 +153626,13 @@
             ],
             "title": "Note"
           },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
           "total": {
             "type": "integer",
             "title": "Total"
@@ -153621,6 +153651,7 @@
           "title",
           "state",
           "note",
+          "gaps",
           "total",
           "lines"
         ],

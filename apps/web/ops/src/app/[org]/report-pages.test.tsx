@@ -38,7 +38,12 @@ import ProjectsPage from "./projects/page";
 const DROP = /^Drop:/u;
 const DONE = /^Done:/u;
 const CHANGED_SINCE = /1 log entry of this day was written or changed/u;
+const SEND = /^Send/u;
+const LOSES = /Version 2 holds Incidents/u;
 const NOT_SENT = /Started, not sent/u;
+const WHO = /^Who does it/u;
+const LEFT_OUT = /2 more people are not in this list/u;
+const FURTHER_DOWN = /further down the list/u;
 const DAY_NOT_OVER = /The day is not over/u;
 
 /**
@@ -69,6 +74,7 @@ const content = {
       title: "Operations log",
       state: "reported",
       note: null,
+      gaps: ["Airport not stated on: Night desk."],
       total: 4,
       lines: [
         {
@@ -88,6 +94,7 @@ const content = {
       title: "Shift handovers",
       state: "not_reported",
       note: "No shift was handed over on this day.",
+      gaps: [],
       total: 0,
       lines: [],
     },
@@ -96,6 +103,7 @@ const content = {
       title: "Incidents",
       state: "hidden",
       note: "Your role does not include this part.",
+      gaps: [],
       total: 0,
       lines: [],
     },
@@ -138,10 +146,11 @@ const action = {
   closed_by_name: null,
   dropped_reason: null,
 };
-const actionData = (people: unknown) =>
+const actionData = (people: unknown, row: object = action) =>
   ok({
-    page: { data: [action], count: 1, unfinished: 1, late: 1 },
+    page: { data: [row], count: 1, unfinished: 1, late: 1 },
     people,
+    peopleLeftOut: 2,
     logs: [{ id: "olg_1", name: "Operations" }],
   });
 
@@ -167,6 +176,7 @@ describe("a sent daily report", () => {
     ).toHaveTextContent("Not reported.");
     const log = screen.getByRole("region", { name: "Operations log (4)" });
     expect(log).toHaveTextContent("3 more are not listed here");
+    expect(log).toHaveTextContent("Airport not stated on: Night desk.");
     expect(
       within(log).getByRole("link", { name: "Runway inspected" })
     ).toHaveAttribute("href", "/gaa/log/entries/ole_1");
@@ -218,6 +228,7 @@ describe("completing a daily report", () => {
   const draft = {
     ...report,
     revision: 7,
+    cannot_send: null as string | null,
     updated_at: "2026-12-23T10:00:00Z",
     updated_by_name: "Alex Sample",
   };
@@ -228,6 +239,19 @@ describe("completing a daily report", () => {
     expect(screen.getByLabelText("Why does the report change?")).toBeRequired();
     expect(screen.getByLabelText("Staffing")).toHaveValue("One short");
     expect(document.querySelector('[name="revision"]')).toHaveValue("7");
+  });
+
+  it("does not offer to send what would lose a part", async () => {
+    loads.loadDraft.mockResolvedValue(
+      ok({ ...draft, cannot_send: "Version 2 holds Incidents." })
+    );
+    await show(EditDailyReportPage({ params }));
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    expect(screen.queryByLabelText("Why does the report change?")).toBeNull();
+    expect(screen.getByText(LOSES)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save, send later" })
+    ).toBeInTheDocument();
   });
 
   it("asks no reason the first time and warns when the day goes on", async () => {
@@ -254,8 +278,17 @@ describe("the list of daily reports", () => {
         has_more: false,
       })
     );
+    vi.useFakeTimers({
+      now: new Date("2026-12-23T15:00:00Z"),
+      toFake: ["Date"],
+    });
     await show(DailyReportsPage({ params, searchParams: none }));
     expect(screen.getByLabelText("Day")).toHaveValue("2026-12-23");
+    cleanup();
+    vi.setSystemTime(new Date("2026-12-23T04:20:00Z"));
+    await show(DailyReportsPage({ params, searchParams: none }));
+    expect(screen.getByLabelText("Day")).toHaveValue("2026-12-22");
+    vi.useRealTimers();
     expect(
       within(screen.getByLabelText("Airport")).getAllByRole("option")
     ).toHaveLength(2);
@@ -266,7 +299,7 @@ describe("the list of daily reports", () => {
 describe("the actions", () => {
   it("write late in words and offer each step", async () => {
     loads.loadActions.mockResolvedValue(
-      actionData([{ id: "u-1", name: "Alex Sample" }])
+      actionData([{ id: "u-1", name: "Alex Sample", sees_private: false }])
     );
     await show(ActionsPage({ params, searchParams: none }));
     const [row] = screen
@@ -276,6 +309,35 @@ describe("the actions", () => {
     expect(row).toHaveTextContent("Alex Sample, Electrical");
     expect(screen.getByRole("button", { name: DONE })).toBeInTheDocument();
     expect(screen.getByText("Who and when")).toBeInTheDocument();
+  });
+
+  it("mark the one just written, and give private work to who may see it", async () => {
+    loads.loadActions.mockResolvedValue(
+      actionData(
+        [
+          { id: "u-1", name: "Alex Sample", sees_private: false },
+          { id: "u-2", name: "Kim Example", sees_private: true },
+        ],
+        { ...action, private: true }
+      )
+    );
+    const made = (id: string) =>
+      show(
+        ActionsPage({ params, searchParams: Promise.resolve({ made: id }) })
+      );
+    await made("ole_1");
+    expect(document.querySelector("#ole_1")).toHaveTextContent("Just added");
+    const [fresh, given] = screen.getAllByLabelText(WHO);
+    expect(fresh).toHaveTextContent("Alex Sample");
+    // The present owner stays to see; nobody else without the right is offered.
+    expect(within(given as HTMLElement).getAllByRole("option")).toHaveLength(3);
+    expect(screen.getAllByText(LEFT_OUT)).toHaveLength(2);
+    cleanup();
+    await made("ole_9");
+    expect(screen.getByRole("link", { name: FURTHER_DOWN })).toHaveAttribute(
+      "href",
+      "/gaa/log/entries/ole_9"
+    );
   });
 
   it("keep giving and dropping away from a person who may not", async () => {

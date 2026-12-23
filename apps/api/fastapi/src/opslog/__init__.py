@@ -52,12 +52,17 @@ scoped: the airport authority is one organisation like any other.
   `follow_up_team`, `follow_up_due_on`, `follow_up_started_at` and
   `follow_up_dropped_reason`. No second list and no stored status: the state is read
   from those columns, so handovers carry actions as they always carried open items.
-  Never add a table for tasks here; safety actions stay in `cases`.
+  Never add a table for tasks here; safety actions stay in `cases`. `follow_up_period`
+  is not one: it keeps an earlier opening when an action is opened again, so the report
+  of a past day still knows how the action stood.
 - **Daily report** (`daily_report.py`, `daily_report_pdf.py`, #1873): one row for each
   airport (`log.airport`) and Grenada day with four own fields; everything else is
   gathered live and copied into an insert-only `daily_report_version` when it is sent.
   Other modules add a part through `src/organisations/day_sections.py`, never by an
   import. A part with nothing in it is "not reported". Private entries never enter.
+  Everything reads as it stood at the end of the day (`Day.moment`). `report_scope.py`
+  decides which entries stand in it: an automatic entry keeps its module's read key and
+  its record's airport (`day_sections.EntrySource`), at gathering and for each reader.
 - **Projects** (`projects.py`, #1873): a name and an insert-only weekly note.
 - Routes of these three: `report_router.py`; bodies: `report_schemas.py`; migration
   `2027-01-14_opslog_daily_report.py`.

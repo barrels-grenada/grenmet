@@ -6,10 +6,16 @@ weather, projects, and the sections other modules register in
 writes. Until it is sent it is read live; sending keeps a copy as version 1, and a
 later change is a new version with a reason. A version is never rewritten.
 
+It shows how things stood at the end of that day, also when it is sent or corrected
+later: what was open then, what was late then. (Who does an action and by when are
+as they are now; earlier values are only in the history.)
+
 Two rules of honesty. A part with nothing in it reads "not reported", because an
 empty log does not prove a quiet day. And the sender vouches for what is sent, so a
 part the sender may not read is left out and says so; a part with another module's
-free text is also hidden from a reader who lacks that module's read key.
+free text is also hidden from a reader who lacks that module's read key, and so is
+an automatic log entry with that module's words (``report_scope.py``). A new version
+is refused when its sender may not read a part that the last one holds.
 
 Private entries never enter a report. People are stored as ids and named at read.
 Service functions flush; routers commit.
@@ -18,26 +24,30 @@ Service functions flush; routers commit.
 import uuid
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime, time, timedelta
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 import sqlalchemy as sa
 from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, defer
+from sqlalchemy.orm import defer
 
 from src import aerodrome_reports
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.models import BaseModel, UtcDateTime
-from src.organisations import day_sections, grants
+from src.organisations import day_sections, grants, role_bundles
 from src.organisations.models import Membership
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today, utc_to_local
 
-from . import actions, handover, projects, service
-from .exceptions import OpsLogConflictError, OpsLogReportNotFoundError
+from . import handover, projects, report_scope, service
+from .exceptions import (
+    OpsLogConflictError,
+    OpsLogForbiddenError,
+    OpsLogReportNotFoundError,
+)
 from .models import (
     OpsLog,
     OpsLogCategory,
@@ -63,6 +73,8 @@ from .report_schemas import (
 )
 
 OWN_FIELDS = ("staffing", "equipment", "works", "remark")
+#: Older days have no records here, and arithmetic on them can fail.
+EARLIEST_DAY = date(2000, 1, 1)
 MAX_ENTRIES = 300
 MAX_ACTIONS = 100
 MAX_HANDOVERS = 20
@@ -88,6 +100,8 @@ class StoredLine(BaseModel):
     late: bool = False
     kind: str | None = None
     id: str | None = None
+    #: On an automatic log entry: the key of the module whose words it holds.
+    read_key: str | None = None
 
 
 class StoredPart(BaseModel):
@@ -95,6 +109,8 @@ class StoredPart(BaseModel):
     title: str
     #: Why nothing is reported; null when there is something.
     note: str | None = None
+    #: What is missing from the part, in words.
+    gaps: list[str] = Field(default_factory=list)
     total: int = 0
     lines: list[StoredLine] = Field(default_factory=list)
     #: The key a reader needs besides ``opslog.reports.read``.
@@ -118,15 +134,19 @@ class Day(NamedTuple):
     day: date
     start: datetime
     stop: datetime
+    #: The end of the day, or now while the day is not over: what "open" means.
+    moment: datetime
 
 
-def _day_of(report: OpsLogDailyReport) -> Day:
+def _day_of(report: OpsLogDailyReport, now: datetime) -> Day:
+    stop = local_to_utc(report.day + timedelta(days=1), time.min, GRENADA)
     return Day(
         report.organisation_id,
         report.airport,
         report.day,
         local_to_utc(report.day, time.min, GRENADA),
-        local_to_utc(report.day + timedelta(days=1), time.min, GRENADA),
+        stop,
+        min(now, stop),
     )
 
 
@@ -136,26 +156,33 @@ def _clock(moment: datetime, day: date) -> str:
     return f"{local:%H:%M}" if local.date() == day else f"{local:%d %b %H:%M}"
 
 
-def _same_airport(
-    column: InstrumentedAttribute[str | None], airport: str | None
-) -> sa.ColumnElement[bool]:
-    return column.is_(None) if airport is None else column == airport
-
-
 # --- gathering ----------------------------------------------------------------------
 
 
 def _day_entries(at: Day) -> tuple[sa.ColumnElement[bool], ...]:
     return (
-        OpsLogEntry.organisation_id == at.organisation_id,
-        OpsLogEntry.private.is_(False),
         OpsLogEntry.occurred_at >= at.start,
         OpsLogEntry.occurred_at < at.stop,
-        _same_airport(OpsLog.airport, at.airport),
     )
 
 
-async def _log_part(session: AsyncSession, at: Day) -> StoredPart:
+async def _scope(
+    session: AsyncSession,
+    at: Day,
+    held: frozenset[str],
+    where: Sequence[sa.ColumnElement[bool]],
+) -> report_scope.Scope:
+    return await report_scope.entries_in_scope(
+        session,
+        organisation_id=at.organisation_id,
+        airport=at.airport,
+        held=held,
+        where=where,
+    )
+
+
+async def _log_part(session: AsyncSession, at: Day, held: frozenset[str]) -> StoredPart:
+    scope = await _scope(session, at, held, _day_entries(at))
     rows = (
         (
             await session.execute(
@@ -164,7 +191,7 @@ async def _log_part(session: AsyncSession, at: Day) -> StoredPart:
                 )
                 .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
                 .outerjoin(OpsLogCategory, OpsLogCategory.id == OpsLogEntry.category_id)
-                .where(*_day_entries(at))
+                .where(scope.condition, *_day_entries(at))
                 .order_by(
                     OpsLog.name,
                     OpsLogCategory.name.asc().nulls_last(),
@@ -182,6 +209,12 @@ async def _log_part(session: AsyncSession, at: Day) -> StoredPart:
         key="log",
         title="Operations log",
         note=None if rows else "Nothing was written in the log for this day.",
+        gaps=[
+            *scope.gaps,
+            *await report_scope.logs_without_airport(
+                session, organisation_id=at.organisation_id, airport=at.airport
+            ),
+        ],
         total=rows[0][3] if rows else 0,
         lines=[
             StoredLine(
@@ -193,6 +226,7 @@ async def _log_part(session: AsyncSession, at: Day) -> StoredPart:
                 details=[entry.location] if entry.location else [],
                 kind="opslog.entry",
                 id=entry.id,
+                read_key=scope.read_keys.get(entry.id),
             )
             for entry, log, category, _ in rows
         ],
@@ -201,8 +235,8 @@ async def _log_part(session: AsyncSession, at: Day) -> StoredPart:
 
 async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
     rows = (
-        await session.scalars(
-            select(OpsLogHandover)
+        await session.execute(
+            select(OpsLogHandover, func.count().over())
             .options(defer(OpsLogHandover.items))
             .join(OpsLog, OpsLog.id == OpsLogHandover.log_id)
             .where(
@@ -210,14 +244,14 @@ async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
                 OpsLogHandover.withdrawn_at.is_(None),
                 OpsLogHandover.period_from < at.stop,
                 OpsLogHandover.period_to > at.start,
-                _same_airport(OpsLog.airport, at.airport),
+                report_scope.same_airport(at.airport),
             )
             .order_by(OpsLogHandover.period_from, OpsLogHandover.id)
             .limit(MAX_HANDOVERS)
         )
     ).all()
     lines = []
-    for row in rows:
+    for row, _ in rows:
         counts = handover.Counts.model_validate(row.counts)
         lines.append(
             StoredLine(
@@ -226,7 +260,9 @@ async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
                 details=[
                     f"{counts.open - counts.private_open} open, "
                     f"{counts.closed - counts.private_closed} closed in the shift",
-                    "Taken over" if row.acknowledged_at else "Not taken over yet",
+                    f"Taken over {_clock(row.acknowledged_at, at.day)}"
+                    if row.acknowledged_at
+                    else "Not taken over yet",
                     *([row.note] if row.note else []),
                 ],
                 kind="opslog.handover",
@@ -237,90 +273,131 @@ async def _handover_part(session: AsyncSession, at: Day) -> StoredPart:
         key="handovers",
         title="Shift handovers",
         note=None if lines else "No shift was handed over on this day.",
-        total=len(lines),
+        total=rows[0][1] if rows else 0,
         lines=lines,
     )
 
 
-def _action_line(entry: OpsLogEntry, today: date) -> StoredLine:
-    details = [actions.state_of(entry).value.replace("_", " ").capitalize()]
+class _Standing(NamedTuple):
+    """How one action stood at the end of the day."""
+
+    entry: OpsLogEntry
+    started_at: datetime | None
+    #: Set only when it was closed by then.
+    closed_at: datetime | None
+    dropped_reason: str | None
+
+
+def _action_line(action: _Standing, at: Day, read_key: str | None) -> StoredLine:
+    entry = action.entry
+    closed = action.closed_at is not None
+    if closed:
+        state = "Dropped" if action.dropped_reason else "Done"
+    elif action.started_at is not None and action.started_at < at.moment:
+        state = "In progress"
+    else:
+        state = "Open"
+    details = [state]
     if entry.follow_up_due_on is not None:
         details.append(f"By {entry.follow_up_due_on:%d %b %Y}")
     if entry.follow_up_team:
         details.append(entry.follow_up_team)
-    if entry.follow_up_dropped_reason:
-        details.append(f"Reason: {entry.follow_up_dropped_reason}")
+    if closed and action.dropped_reason:
+        details.append(f"Reason: {action.dropped_reason}")
     return StoredLine(
         text=entry.text,
         details=details,
         person_id=entry.follow_up_owner_id,
-        late=actions.is_late(entry, today),
+        # Due on the day itself is not late: the day was not over.
+        late=not closed
+        and entry.follow_up_due_on is not None
+        and entry.follow_up_due_on < at.day,
         kind="opslog.entry",
         id=entry.id,
+        read_key=read_key,
     )
 
 
-async def _action_lines(
-    session: AsyncSession,
-    at: Day,
-    where: Sequence[sa.ColumnElement[bool]],
-    order: Sequence[Any],
-) -> tuple[int, list[StoredLine]]:
-    rows = (
-        (
-            await session.execute(
-                select(OpsLogEntry, func.count().over())
-                .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
-                .where(
-                    OpsLogEntry.organisation_id == at.organisation_id,
-                    OpsLogEntry.private.is_(False),
-                    _same_airport(OpsLog.airport, at.airport),
-                    *where,
-                )
-                .order_by(*order)
-                .limit(MAX_ACTIONS)
+async def _action_parts(
+    session: AsyncSession, at: Day, held: frozenset[str]
+) -> list[StoredPart]:
+    """What was still to do at the end of the day, and what was closed on it.
+
+    One statement for both, so an action closed or opened again meanwhile cannot
+    stand in both or in neither, and the database applies the caps."""
+    states = report_scope.action_states(at.organisation_id, at.moment)
+    # NULL (never closed) must count as "not closed", not as unknown.
+    is_closed = func.coalesce(states.closed_at < at.moment, sa.false())
+    of_the_day = sa.or_(sa.not_(is_closed), states.closed_at >= at.start)
+    scope = await _scope(
+        session,
+        at,
+        held,
+        (OpsLogEntry.id.in_(select(states.entry_id).where(of_the_day)),),
+    )
+    ranked = (
+        select(
+            states.entry_id.label("entry_id"),
+            states.started_at.label("started_at"),
+            states.closed_at.label("closed_at"),
+            states.dropped_reason.label("dropped_reason"),
+            is_closed.label("closed"),
+            func.row_number()
+            .over(
+                partition_by=is_closed,
+                order_by=(
+                    # Late and next due first; closed ones as they were closed.
+                    sa.case((sa.not_(is_closed), OpsLogEntry.follow_up_due_on))
+                    .asc()
+                    .nulls_last(),
+                    sa.case((is_closed, states.closed_at), else_=states.opened_at),
+                    states.entry_id,
+                ),
             )
+            .label("rank"),
+            func.count().over(partition_by=is_closed).label("total"),
         )
-        .tuples()
-        .all()
+        .join(OpsLogEntry, OpsLogEntry.id == states.entry_id)
+        .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
+        .where(of_the_day, scope.condition)
+        .subquery()
     )
-    today = local_today()
-    return rows[0][1] if rows else 0, [_action_line(row, today) for row, _ in rows]
-
-
-async def _action_parts(session: AsyncSession, at: Day) -> list[StoredPart]:
-    open_total, open_lines = await _action_lines(
-        session,
-        at,
-        (
-            OpsLogEntry.follow_up_at.is_not(None),
-            OpsLogEntry.follow_up_closed_at.is_(None),
-        ),
-        actions.UNFINISHED_ORDER,
-    )
-    closed_total, closed_lines = await _action_lines(
-        session,
-        at,
-        (
-            OpsLogEntry.follow_up_closed_at >= at.start,
-            OpsLogEntry.follow_up_closed_at < at.stop,
-        ),
-        (OpsLogEntry.follow_up_closed_at, OpsLogEntry.id),
-    )
+    rows = (
+        await session.execute(
+            select(
+                OpsLogEntry,
+                ranked.c.started_at,
+                ranked.c.closed_at,
+                ranked.c.dropped_reason,
+                ranked.c.closed,
+                ranked.c.total,
+            )
+            .join(ranked, ranked.c.entry_id == OpsLogEntry.id)
+            .where(ranked.c.rank <= MAX_ACTIONS)
+            .order_by(ranked.c.closed, ranked.c.rank)
+        )
+    ).all()
+    lines: dict[bool, list[StoredLine]] = {False: [], True: []}
+    totals = {False: 0, True: 0}
+    for entry, started_at, closed_at, reason, closed, total in rows:
+        standing = _Standing(entry, started_at, closed_at if closed else None, reason)
+        lines[closed].append(_action_line(standing, at, scope.read_keys.get(entry.id)))
+        totals[closed] = total
     return [
         StoredPart(
             key="actions",
             title="Actions still to do",
-            note=None if open_lines else "No action is open in the list.",
-            total=open_total,
-            lines=open_lines,
+            note=None if lines[False] else "No action was open at the end.",
+            gaps=scope.gaps,
+            total=totals[False],
+            lines=lines[False],
         ),
         StoredPart(
             key="actions_closed",
             title="Actions done or dropped this day",
-            note=None if closed_lines else "No action was closed on this day.",
-            total=closed_total,
-            lines=closed_lines,
+            note=None if lines[True] else "No action was closed on this day.",
+            total=totals[True],
+            lines=lines[True],
         ),
     ]
 
@@ -353,7 +430,7 @@ async def _project_part(session: AsyncSession, at: Day) -> StoredPart:
     rows = [
         project
         for project in await projects.active_projects(
-            session, organisation_id=at.organisation_id
+            session, organisation_id=at.organisation_id, at=at.moment
         )
         if project.airport == at.airport
     ]
@@ -423,20 +500,20 @@ async def _gather(
     session: AsyncSession, report: OpsLogDailyReport, membership: Membership
 ) -> StoredContent:
     """The report as this person would send it now."""
-    at = _day_of(report)
     now = utc_now()
+    at = _day_of(report, now)
     held = await grants.effective_keys(session, membership=membership)
     return StoredContent(
         parts=[
-            await _log_part(session, at),
+            await _log_part(session, at, held),
             *await _module_parts(session, at, held),
             await _weather_part(at, now),
             await _handover_part(session, at),
-            *await _action_parts(session, at),
+            *await _action_parts(session, at, held),
             await _project_part(session, at),
         ],
         own=OpsLogReportOwn(**{name: getattr(report, name) for name in OWN_FIELDS}),
-        covers_until=min(now, at.stop),
+        covers_until=at.moment,
         whole_day=now >= at.stop,
     )
 
@@ -450,6 +527,47 @@ def _part_state(part: StoredPart, held: frozenset[str]) -> ReportPartState:
     if part.note is not None:
         return ReportPartState.NOT_REPORTED
     return ReportPartState.REPORTED
+
+
+def _shown_part(
+    part: StoredPart, held: frozenset[str], names: dict[uuid.UUID, str | None]
+) -> OpsLogReportPart:
+    state = _part_state(part, held)
+    lines = [
+        line for line in part.lines if line.read_key is None or line.read_key in held
+    ]
+    unseen = len(part.lines) - len(lines)
+    if state is ReportPartState.HIDDEN or (unseen and part.total == unseen):
+        return OpsLogReportPart(
+            key=part.key,
+            title=part.title,
+            state=ReportPartState.HIDDEN,
+            note="Your role does not include this part.",
+            gaps=[],
+            total=0,
+            lines=[],
+        )
+    gaps = list(part.gaps)
+    if unseen:
+        gaps.append(
+            f"{unseen} {'line is' if unseen == 1 else 'lines are'} not shown: your "
+            "role does not include the part it comes from."
+        )
+    return OpsLogReportPart(
+        key=part.key,
+        title=part.title,
+        state=state,
+        note=part.note,
+        gaps=gaps,
+        total=part.total - unseen,
+        lines=[
+            OpsLogReportLine(
+                **line.model_dump(exclude={"person_id", "read_key"}),
+                person_name=names.get(line.person_id) if line.person_id else None,
+            )
+            for line in lines
+        ],
+    )
 
 
 async def _content(
@@ -466,39 +584,7 @@ async def _content(
             if line.person_id
         },
     )
-    parts = []
-    for part in stored.parts:
-        state = _part_state(part, held)
-        if state is ReportPartState.HIDDEN:
-            parts.append(
-                OpsLogReportPart(
-                    key=part.key,
-                    title=part.title,
-                    state=state,
-                    note="Your role does not include this part.",
-                    total=0,
-                    lines=[],
-                )
-            )
-            continue
-        parts.append(
-            OpsLogReportPart(
-                key=part.key,
-                title=part.title,
-                state=state,
-                note=part.note,
-                total=part.total,
-                lines=[
-                    OpsLogReportLine(
-                        **line.model_dump(exclude={"person_id"}),
-                        person_name=names.get(line.person_id)
-                        if line.person_id
-                        else None,
-                    )
-                    for line in part.lines
-                ],
-            )
-        )
+    parts = [_shown_part(part, held, names) for part in stored.parts]
     return OpsLogReportContent(
         parts=parts,
         own=stored.own,
@@ -625,13 +711,21 @@ async def list_reports(
     )
 
 
-async def _entries_since(session: AsyncSession, at: Day, since: datetime) -> int:
-    changed = sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since)
+async def _entries_since(
+    session: AsyncSession, at: Day, since: datetime, membership: Membership
+) -> int:
+    """How many entries of the day, of those this reader may see, came later."""
+    held = await grants.effective_keys(session, membership=membership)
+    where = (
+        *_day_entries(at),
+        sa.or_(OpsLogEntry.created_at > since, OpsLogEntry.edited_at > since),
+    )
+    scope = await _scope(session, at, held, where)
     found = await session.scalar(
         select(func.count())
         .select_from(OpsLogEntry)
         .join(OpsLog, OpsLog.id == OpsLogEntry.log_id)
-        .where(*_day_entries(at), changed)
+        .where(scope.condition, *where)
     )
     return found or 0
 
@@ -659,22 +753,74 @@ async def get_report(
                 entries_since=0,
             )
         number = versions[0].number
+    # Looked up in the list first: a version sent between the two reads is not in it.
+    version = next((v for v in versions if v.number == number), None)
     row = await session.scalar(
         select(OpsLogDailyReportVersion).where(
             OpsLogDailyReportVersion.report_id == report.id,
             OpsLogDailyReportVersion.number == number,
         )
     )
-    if row is None:
+    if version is None or row is None:
         raise OpsLogReportNotFoundError()
     return OpsLogReportPublic(
         **summary.model_dump(),
-        version=next(v for v in versions if v.number == number),
+        version=version,
         content=await _content(
             session, StoredContent.model_validate(row.content), membership
         ),
         versions=versions,
-        entries_since=await _entries_since(session, _day_of(report), row.submitted_at),
+        entries_since=await _entries_since(
+            session, _day_of(report, utc_now()), row.submitted_at, membership
+        ),
+    )
+
+
+async def _last_content(
+    session: AsyncSession, report_id: str
+) -> tuple[int, StoredContent] | None:
+    version = OpsLogDailyReportVersion
+    row = await session.scalar(
+        select(version)
+        .where(version.report_id == report_id)
+        .order_by(version.number.desc())
+        .limit(1)
+    )
+    if row is None:
+        return None
+    return row.number, StoredContent.model_validate(row.content)
+
+
+async def _would_lose(
+    session: AsyncSession, membership: Membership, number: int, last: StoredContent
+) -> str | None:
+    """Why this person cannot send the next version: it would drop, unseen, what they
+    may not read. A product switched off since is no reason; nobody could send then."""
+    held = await grants.effective_keys(session, membership=membership)
+    entitled = await grants.entitled_products(session, membership.organisation_id)
+    needed = {part.read_key for part in last.parts} | {
+        line.read_key for part in last.parts for line in part.lines
+    }
+    missing = sorted(
+        key
+        for key in needed
+        if key is not None
+        and key not in held
+        and role_bundles.product_of_key(key) in entitled
+    )
+    if not missing:
+        return None
+    titles = sorted({title for key in missing for title in day_sections.titles_of(key)})
+    roles = sorted(
+        role_bundles.bundle_copy(role)[0]
+        for role, keys in role_bundles.ROLE_BUNDLES.items()
+        if keys.issuperset(missing)
+    )
+    other = f", or who also has one of these roles: {', '.join(roles)}" if roles else ""
+    return (
+        f"Version {number} holds what your role does not include: {', '.join(titles)}. "
+        "A version from you would lose it. Ask somebody who sends the report and is "
+        f"an owner or administrator{other}."
     )
 
 
@@ -685,11 +831,13 @@ async def _draft(
     editor = report.updated_by or report.created_by
     names = await service.user_names(session, {editor})
     gathered = await _gather(session, report, membership)
+    last = await _last_content(session, report.id)
     return OpsLogReportDraft(
         **_summary(report, versions).model_dump(),
         revision=report.revision,
         updated_at=report.updated_at,
         updated_by_name=names.get(editor),
+        cannot_send=await _would_lose(session, membership, *last) if last else None,
         content=await _content(session, gathered, membership),
     )
 
@@ -718,11 +866,15 @@ async def create_report(
     organisation_id = membership.organisation_id
     if day > local_today():
         raise AppValidationError("The day has not begun yet")
+    if day < EARLIEST_DAY:
+        raise AppValidationError(f"The earliest day is {EARLIEST_DAY:%d %B %Y}")
     if airport not in await _airports(session, organisation_id):
         raise AppValidationError("No log or project is set to this airport")
     same_day = select(OpsLogDailyReport).where(
         OpsLogDailyReport.organisation_id == organisation_id,
-        _same_airport(OpsLogDailyReport.airport, airport),
+        OpsLogDailyReport.airport.is_(None)
+        if airport is None
+        else OpsLogDailyReport.airport == airport,
         OpsLogDailyReport.day == day,
     )
     report = await session.scalar(same_day)
@@ -791,13 +943,13 @@ async def submit_report(
         lock=True,
     )
     _require_revision(report, revision)
-    last = await session.scalar(
-        select(func.max(OpsLogDailyReportVersion.number)).where(
-            OpsLogDailyReportVersion.report_id == report.id
-        )
-    )
-    if last is not None and reason is None:
-        raise AppValidationError("Say why the report changes: it was sent already")
+    last = await _last_content(session, report.id)
+    if last is not None:
+        if reason is None:
+            raise AppValidationError("Say why the report changes: it was sent already")
+        lost = await _would_lose(session, membership, *last)
+        if lost is not None:
+            raise OpsLogForbiddenError(lost)
     # Taken before the gathering, so an entry written meanwhile counts as "since".
     now = utc_now()
     content = await _gather(session, report, membership)
@@ -805,7 +957,7 @@ async def submit_report(
         OpsLogDailyReportVersion(
             report_id=report.id,
             organisation_id=report.organisation_id,
-            number=(last or 0) + 1,
+            number=last[0] + 1 if last is not None else 1,
             reason=reason if last is not None else None,
             content=content.model_dump(mode="json"),
             submitted_by=author.id,
@@ -814,5 +966,8 @@ async def submit_report(
     )
     # A page opened before this send must be read again before the next one.
     report.revision += 1
+    # The page says "last saved by"; the time of the send must not carry the name
+    # of whoever typed before.
+    report.updated_by = author.id
     await session.flush()
     return await get_report(session, membership=membership, report_id=report.id)

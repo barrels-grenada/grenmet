@@ -38,6 +38,10 @@ export const opsLogReportDraftSchema = z.object({
    */
   updated_by_name: z.union([z.string(), z.null().nullable()]),
   /**
+   * Cannot Send
+   */
+  cannot_send: z.union([z.string(), z.null().nullable()]),
+  /**
    * OpsLogReportContent
    */
   content: opsLogReportContentSchema,

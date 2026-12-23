@@ -17,7 +17,7 @@ audit actor is the grantor, so grant history commits with the change.
 
 import logging
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -117,9 +117,6 @@ async def effective_keys(
     function does not check the organisation's status."""
     if membership.status != MembershipStatus.ACTIVE.value:
         return frozenset()
-    keys: set[str] = set()
-    if membership.role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
-        keys |= product_keys()
     role_keys = await session.scalars(
         select(MembershipGrant.role_key).where(
             MembershipGrant.membership_id == membership.id,
@@ -128,22 +125,77 @@ async def effective_keys(
             _granter_is_active(membership.organisation_id),
         )
     )
-    for role_key in role_keys.all():
+    keys = _keys_of(membership.role, role_keys.all(), membership_id=membership.id)
+    if not keys:
+        return frozenset()
+    entitled = await entitled_products(session, membership.organisation_id)
+    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+
+
+def _keys_of(role: str, role_keys: Iterable[str], *, membership_id: str) -> set[str]:
+    """What a membership role and its live grants give, before the entitlement."""
+    keys: set[str] = set()
+    if role in (MembershipRole.OWNER.value, MembershipRole.ADMIN.value):
+        keys |= product_keys()
+    for role_key in role_keys:
         bundle = role_bundles.bundle_keys(role_key)
         if bundle is None:
             logger.warning(
                 "Grant names a role bundle that no longer exists",
-                extra={"membership_id": membership.id, "role_key": role_key},
+                extra={"membership_id": membership_id, "role_key": role_key},
             )
             continue
         keys |= bundle
     # Fail closed (ADR-0080, S1): only keys of the active catalogue resolve, so a key
     # left in a bundle by a module that is switched off in DOMAINS grants nothing.
-    keys &= ALL_PERMISSION_KEYS
-    if not keys:
-        return frozenset()
-    entitled = await entitled_products(session, membership.organisation_id)
-    return frozenset(k for k in keys if role_bundles.product_of_key(k) in entitled)
+    return keys & ALL_PERMISSION_KEYS
+
+
+async def holders(
+    session: AsyncSession, *, organisation_id: str, permission_keys: Collection[str]
+) -> dict[uuid.UUID, frozenset[str]]:
+    """The active members who hold any of the keys, with those they hold.
+
+    The same answer as ``effective_keys`` for each member, from one query for the
+    whole organisation. Members who hold none are left out."""
+    entitled = await entitled_products(session, organisation_id)
+    wanted = {
+        key
+        for key in permission_keys
+        if is_product_key(key) and role_bundles.product_of_key(key) in entitled
+    }
+    if not wanted:
+        return {}
+    rows = await session.execute(
+        select(
+            Membership.id, Membership.user_id, Membership.role, MembershipGrant.role_key
+        )
+        .outerjoin(
+            MembershipGrant,
+            and_(
+                MembershipGrant.membership_id == Membership.id,
+                MembershipGrant.organisation_id == Membership.organisation_id,
+                *_live(utc_now()),
+                _granter_is_active(organisation_id),
+            ),
+        )
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+        )
+    )
+    members: dict[uuid.UUID, tuple[str, str, list[str]]] = {}
+    for membership_id, user_id, role, role_key in rows.tuples():
+        _, _, role_keys = members.setdefault(user_id, (membership_id, role, []))
+        if role_key is not None:
+            role_keys.append(role_key)
+    held = {
+        user_id: frozenset(
+            wanted & _keys_of(role, role_keys, membership_id=membership_id)
+        )
+        for user_id, (membership_id, role, role_keys) in members.items()
+    }
+    return {user_id: keys for user_id, keys in held.items() if keys}
 
 
 async def has_org_permission(

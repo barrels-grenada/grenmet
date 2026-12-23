@@ -28,7 +28,7 @@ export default async function EditDailyReportPage({
         "report-save": {
           conflict: REPORT_CONFLICTS.report,
           partial:
-            "Your text is saved, but the report was not sent. A report that was sent before needs a reason.",
+            "Your text is saved, but the report may not be sent. Look below which version is sent. A new version needs a reason.",
         },
       }}
     >
@@ -48,6 +48,11 @@ export default async function EditDailyReportPage({
               {draft.latest ? "Read the sent version" : "Back"}
             </a>
           </header>
+          {draft.cannot_send ? (
+            <p className="border-destructive rounded-md border px-4 py-3">
+              You can save, but not send. {draft.cannot_send}
+            </p>
+          ) : null}
           <KeptForm
             action={`/api/org${page}/save`}
             className="bg-card space-y-5 rounded-md border p-4"
@@ -80,7 +85,7 @@ export default async function EditDailyReportPage({
                 />
               </div>
             ))}
-            {draft.latest ? (
+            {draft.latest && !draft.cannot_send ? (
               <label className="block font-medium">
                 Why does the report change?
                 <input
@@ -98,14 +103,16 @@ export default async function EditDailyReportPage({
               </p>
             )}
             <div className="flex flex-wrap gap-3">
-              <button
-                className={BUTTON}
-                name="intent"
-                type="submit"
-                value="send"
-              >
-                {draft.latest ? "Send a new version" : "Send the report"}
-              </button>
+              {draft.cannot_send ? null : (
+                <button
+                  className={BUTTON}
+                  name="intent"
+                  type="submit"
+                  value="send"
+                >
+                  {draft.latest ? "Send a new version" : "Send the report"}
+                </button>
+              )}
               <button
                 className={LINK}
                 formNoValidate

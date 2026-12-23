@@ -52,6 +52,7 @@ function facts(item: OpsLogHandoverItem) {
     item.owner_name ? `for ${item.owner_name}` : null,
     item.team ? `team ${item.team}` : null,
     item.due_on ? `by ${shortDay(item.due_on)}` : null,
+    item.started && !item.closed_at ? "in progress" : null,
     item.late ? "LATE" : null,
   ]
     .filter(Boolean)

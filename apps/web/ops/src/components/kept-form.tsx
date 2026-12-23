@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { goTo, nextPage } from "@/lib/next-page";
 
 /**
  * A plain form that keeps what was typed when the server refuses it. Without
@@ -41,7 +42,7 @@ export function KeptForm({
         to?: string;
       } | null;
       if (body?.kind === "ok") {
-        window.location.assign(body.to ?? window.location.href);
+        goTo(nextPage(body.to, window.location.href));
         return;
       }
       setSaved(body?.kind === "partial");

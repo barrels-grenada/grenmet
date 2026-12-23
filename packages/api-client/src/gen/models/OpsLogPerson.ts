@@ -9,4 +9,5 @@ export type OpsLogPerson = {
    */
   id: string;
   name: string | null;
+  sees_private: boolean;
 };

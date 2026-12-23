@@ -28,6 +28,10 @@ export const opsLogReportPartSchema = z.object({
    */
   note: z.union([z.string(), z.null().nullable()]),
   /**
+   * Gaps
+   */
+  gaps: z.array(z.string()),
+  /**
    * Total
    */
   total: z.int(),

@@ -5,6 +5,10 @@
 
 import type { OpsLogPerson } from "./OpsLogPerson.js";
 
+/**
+ * @description By name. ``left_out`` says how many more there are than ``data`` holds.
+ */
 export type OpsLogPeople = {
   data: OpsLogPerson[];
+  left_out: number;
 };

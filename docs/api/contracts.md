@@ -4046,7 +4046,8 @@ and `opslog.reports.read`.
   `PATCH /actions/{entry_id}` (`opslog.actions.assign`), `POST /actions/{entry_id}/start`
   (`opslog.entries.write`), `POST /actions/{entry_id}/drop` with a `reason`
   (`opslog.actions.drop`), `GET /people` (`opslog.people.read`; id and shown name of the
-  active members who may read the log). Done and open again stay
+  active members who may read the log, `sees_private`, and `left_out` when the list is
+  cut). A private action given to somebody who may not see private entries is 422. Done and open again stay
   `PUT /entries/{entry_id}/follow-up`. A closed action answers 409. `source` links the
   record it comes from by kind and id; one the writer may not read is 422.
 - Daily report: `GET|POST /daily-reports` (`opslog.reports.read`; `.write`, one for each
@@ -4057,6 +4058,12 @@ and `opslog.reports.read`.
   time on a `reason` is required), `GET .../pdf`. Versions are never changed.
   Each part has a `state`: `reported`, `not_reported` with a `note`, or `hidden` when the
   reader lacks the module's own read key. Private entries are never in a report.
+  Actions, incidents and warnings read as they stood at the end of that day (or now,
+  while it is not over), also in a version sent later; only an action's owner, team and
+  last day are today's. An automatic log entry keeps the read key and the airport of the
+  record it is about. `gaps` says in words what a part leaves out. The draft's
+  `cannot_send`, and a 403 on submit, name who can send when the sender may not read a
+  part the last version holds. Days before 2000 are 422.
 - Projects: `GET /projects` (`opslog.reports.read`), `POST /projects` and
   `PATCH /projects/{project_id}` (`opslog.projects.manage`),
   `POST /projects/{project_id}/notes` (`opslog.projects.write`; state, percent, next step,

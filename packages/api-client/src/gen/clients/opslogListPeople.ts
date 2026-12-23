@@ -25,7 +25,7 @@ type OpslogListPeopleResponses = {
 
 /**
  * `GET /api/v1/opslog/org/people`
- * @description Active members who may read the log. Names only, no addresses.
+ * @description Active members who may read the log. Names only, no addresses. A private action can only be given to one with `sees_private`.
  * @summary List who an action can be given to
  */
 export function opslogListPeople<ThrowOnError extends boolean = true>(

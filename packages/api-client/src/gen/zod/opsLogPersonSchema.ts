@@ -17,4 +17,8 @@ export const opsLogPersonSchema = z.object({
    * Name
    */
   name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Sees Private
+   */
+  sees_private: z.boolean(),
 });

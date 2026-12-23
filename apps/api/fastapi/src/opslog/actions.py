@@ -27,12 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.organisations import grants, record_links
-from src.organisations.models import (
-    Membership,
-    MembershipGrant,
-    MembershipRole,
-    MembershipStatus,
-)
+from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
@@ -47,11 +42,13 @@ from .report_schemas import (
     OpsLogActionPage,
     OpsLogActionPublic,
     OpsLogActionUpdate,
+    OpsLogPeople,
     OpsLogPerson,
 )
 from .schemas import OpsLogRecordRef
 
 LOG_READ_KEY = "opslog.entries.read"
+PRIVATE_KEY = "opslog.entries.private"
 MAX_PEOPLE = 500
 
 
@@ -83,42 +80,33 @@ UNFINISHED_ORDER = (
 )
 
 
-async def _can_read_log(session: AsyncSession, membership: Membership) -> bool:
-    return await grants.has_org_permission(
-        session, membership=membership, permission_key=LOG_READ_KEY
-    )
-
-
-async def list_people(
-    session: AsyncSession, *, organisation_id: str
-) -> list[OpsLogPerson]:
+async def list_people(session: AsyncSession, *, organisation_id: str) -> OpsLogPeople:
     """The active members who may read the log, so an owner can see the action."""
-    # Only owners, admins and holders of a grant can hold the key, which spares a
-    # check for each of the many other members.
-    holds_a_grant = sa.exists().where(MembershipGrant.membership_id == Membership.id)
-    memberships = (
-        await session.scalars(
-            select(Membership)
-            .where(
-                Membership.organisation_id == organisation_id,
-                Membership.status == MembershipStatus.ACTIVE.value,
-                sa.or_(Membership.role != MembershipRole.MEMBER.value, holds_a_grant),
+    held = await grants.holders(
+        session,
+        organisation_id=organisation_id,
+        permission_keys=(LOG_READ_KEY, PRIVATE_KEY),
+    )
+    readers = {user_id: keys for user_id, keys in held.items() if LOG_READ_KEY in keys}
+    names = await service.user_names(session, set(readers))
+    people = sorted(
+        (
+            OpsLogPerson(
+                id=user_id, name=names.get(user_id), sees_private=PRIVATE_KEY in keys
             )
-            .order_by(Membership.created_at, Membership.id)
-            .limit(MAX_PEOPLE)
-        )
-    ).all()
-    readers = {m.user_id for m in memberships if await _can_read_log(session, m)}
-    names = await service.user_names(session, readers)
-    return sorted(
-        (OpsLogPerson(id=user_id, name=names.get(user_id)) for user_id in readers),
+            for user_id, keys in readers.items()
+        ),
         key=lambda p: (p.name is None, (p.name or "").casefold(), str(p.id)),
+    )
+    return OpsLogPeople(
+        data=people[:MAX_PEOPLE], left_out=max(0, len(people) - MAX_PEOPLE)
     )
 
 
 async def _require_owner(
-    session: AsyncSession, *, organisation_id: str, owner_id: uuid.UUID
+    session: AsyncSession, *, organisation_id: str, owner_id: uuid.UUID, private: bool
 ) -> None:
+    """Whoever is named must be able to see what they are named for."""
     membership = await session.scalar(
         select(Membership).where(
             Membership.organisation_id == organisation_id,
@@ -126,9 +114,18 @@ async def _require_owner(
             Membership.status == MembershipStatus.ACTIVE.value,
         )
     )
-    if membership is None or not await _can_read_log(session, membership):
+    held = (
+        await grants.effective_keys(session, membership=membership)
+        if membership is not None
+        else frozenset()
+    )
+    if LOG_READ_KEY not in held:
         raise AppValidationError(
             "The person must be an active member who may read the log"
+        )
+    if private and PRIVATE_KEY not in held:
+        raise AppValidationError(
+            "This action is private. Name somebody who may see private entries."
         )
 
 
@@ -285,7 +282,10 @@ async def create_action(
     )
     if payload.owner_id is not None:
         await _require_owner(
-            session, organisation_id=organisation_id, owner_id=payload.owner_id
+            session,
+            organisation_id=organisation_id,
+            owner_id=payload.owner_id,
+            private=False,
         )
     source = payload.source
     if source is not None:
@@ -359,7 +359,10 @@ async def update_action(
     if "owner_id" in sent and payload.owner_id != entry.follow_up_owner_id:
         if payload.owner_id is not None:
             await _require_owner(
-                session, organisation_id=organisation_id, owner_id=payload.owner_id
+                session,
+                organisation_id=organisation_id,
+                owner_id=payload.owner_id,
+                private=entry.private,
             )
         entry.follow_up_owner_id = payload.owner_id
     if "team" in sent:

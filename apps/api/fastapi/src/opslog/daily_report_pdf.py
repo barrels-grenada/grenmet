@@ -35,6 +35,10 @@ def _line(line: OpsLogReportLine) -> str:
 
 
 def _part(part: OpsLogReportPart) -> str:
+    return _reported(part) + "".join(para(gap, "warn") for gap in part.gaps)
+
+
+def _reported(part: OpsLogReportPart) -> str:
     title = escape(part.title)
     if part.state is ReportPartState.HIDDEN:
         return f"<h2>{title}</h2>{para(part.note or '')}"

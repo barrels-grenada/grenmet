@@ -137,7 +137,8 @@ function PartBody({ base, part }: { base: string; part: OpsLogReportPart }) {
       ))}
       {leftOut > 0 ? (
         <p className="border-destructive rounded-md border px-4 py-2">
-          {leftOut} more are not listed here. Open the log to read them.
+          {leftOut} more {leftOut === 1 ? "is" : "are"} not listed here. Open
+          the log to read what is missing.
         </p>
       ) : null}
     </>
@@ -163,6 +164,11 @@ export function ReportParts({
         {part.state === "reported" ? ` (${part.total})` : ""}
       </h2>
       <PartBody base={base} part={part} />
+      {part.gaps.map((gap) => (
+        <p className="border-destructive rounded-md border px-4 py-2" key={gap}>
+          {gap}
+        </p>
+      ))}
     </section>
   ));
 }

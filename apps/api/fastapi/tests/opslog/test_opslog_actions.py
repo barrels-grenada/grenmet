@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
-from src.organisations.models import MembershipRole
+from src.opslog import actions
+from src.organisations import grants
+from src.organisations.models import Membership, MembershipRole
 from src.utils.timezones import local_today
 from tests.factories import make_user
 from tests.opslog.test_opslog_handover import _follow_up, _hand_over, _read
@@ -207,7 +209,53 @@ async def test_only_a_member_who_reads_the_log_can_be_named(
         str(world.owner.id),
         str(world.writer.id),
     }
-    assert set(listed[0]) == {"id", "name"}
+    # No address, and whether a private action can be given to them.
+    assert {(row["id"], row["sees_private"]) for row in listed} == {
+        (str(world.owner.id), True),
+        (str(world.writer.id), False),
+    }
+    assert set(listed[0]) == {"id", "name", "sees_private"}
+    assert people.json()["left_out"] == 0
+
+
+async def test_the_list_of_people_says_when_it_is_cut(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(actions, "MAX_PEOPLE", 1)
+    # ``plain`` may not read the log, so they take nobody's place in the list.
+    world = await _world(db_async)
+    people = await async_client.get(f"{API}/people", headers=world.h(world.owner))
+    assert len(people.json()["data"]) == 1
+    assert people.json()["left_out"] == 1
+
+
+async def test_holders_answers_as_effective_keys_does_for_each_member(
+    db_async: AsyncSession,
+) -> None:
+    world = await _world(db_async, apps=("opslog", "incidents"))
+    await _grant(db_async, world.org_id, world.plain, "incidents-responder")
+    await _grant(db_async, world.org_id, world.plain, "opslog-supervisor")
+    wanted = {
+        "opslog.entries.read",
+        "opslog.entries.private",
+        "incidents.incidents.read",
+        # Not entitled: held by nobody.
+        "aviationmet.warnings.read",
+    }
+    held = await grants.holders(
+        db_async, organisation_id=world.org_id, permission_keys=wanted
+    )
+    members = await db_async.scalars(
+        select(Membership).where(Membership.organisation_id == world.org_id)
+    )
+    assert held == {
+        member.user_id: keys
+        for member in members.all()
+        if (keys := wanted & await grants.effective_keys(db_async, membership=member))
+    }
+    assert held[world.plain.id] == wanted - {"aviationmet.warnings.read"}
 
 
 async def test_an_action_links_the_record_it_comes_from(
@@ -283,6 +331,17 @@ async def test_private_actions_are_hidden_without_the_key(
         f"{API}/actions/{entry.json()['id']}/start", headers=world.h(world.writer)
     )
     assert started.status_code == 404
+    # And it is not given to somebody who could not find it.
+    url = f"{API}/actions/{entry.json()['id']}"
+    refused = await async_client.patch(
+        url, headers=world.h(world.owner), json={"owner_id": str(world.writer.id)}
+    )
+    assert refused.status_code == 422
+    assert "private" in refused.text
+    given = await async_client.patch(
+        url, headers=world.h(world.owner), json={"owner_id": str(world.owner.id)}
+    )
+    assert given.status_code == 200, given.text
 
 
 async def test_actions_are_kept_apart_by_airport_and_organisation(

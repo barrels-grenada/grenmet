@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
@@ -14,7 +14,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.aviationmet.models import AviationWarning
 from src.opslog import daily_report_pdf
-from src.opslog.models import OpsLogDailyReport
+from src.opslog.models import OpsLogDailyReport, OpsLogEntry
 from src.opslog.report_schemas import OpsLogReportPublic
 from src.organisations import day_sections
 from src.organisations.day_sections import DayLine, DayPart, DaySection
@@ -319,10 +319,16 @@ async def test_actions_handovers_and_projects_stand_in_the_report(
         json={
             "text": "Renew the light",
             "owner_id": str(world.writer.id),
-            "due_on": (local_today() - timedelta(days=1)).isoformat(),
+            "due_on": "2026-11-23",
         },
     )
     assert made.status_code == 201, made.text
+    await db_async.execute(
+        update(OpsLogEntry)
+        .where(OpsLogEntry.id == made.json()["id"])
+        .values(follow_up_at=local_to_utc(date(2026, 11, 20), time(8), GRENADA))
+    )
+    await db_async.commit()
     shift = await async_client.post(
         f"{API}/logs/{log_id}/handovers",
         headers=owner,
@@ -490,7 +496,7 @@ async def test_a_later_module_shows_only_when_it_is_switched_on(
     monkeypatch.setitem(
         day_sections._SECTIONS,
         "safety",
-        DaySection(product="safety", title="Work orders", source=source),
+        DaySection(product="safety", title="Work orders", read_key=None, source=source),
     )
     without = await _world(db_async)
     await _log(async_client, without)

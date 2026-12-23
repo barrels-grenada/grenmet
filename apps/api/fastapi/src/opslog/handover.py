@@ -30,7 +30,14 @@ from .exceptions import (
     OpsLogForbiddenError,
     OpsLogHandoverNotFoundError,
 )
-from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
+from .models import (
+    OpsLog,
+    OpsLogCategory,
+    OpsLogComment,
+    OpsLogEntry,
+    OpsLogFollowUpPeriod,
+    OpsLogHandover,
+)
 from .schemas import (
     OpsLogHandoverCreate,
     OpsLogHandoverItem,
@@ -113,6 +120,17 @@ async def set_follow_up(
     )
     is_open = entry.follow_up_at is not None and entry.follow_up_closed_at is None
     if open_item and not is_open:
+        if entry.follow_up_at is not None and entry.follow_up_closed_at is not None:
+            session.add(
+                OpsLogFollowUpPeriod(
+                    entry_id=entry.id,
+                    organisation_id=entry.organisation_id,
+                    opened_at=entry.follow_up_at,
+                    started_at=entry.follow_up_started_at,
+                    closed_at=entry.follow_up_closed_at,
+                    dropped_reason=entry.follow_up_dropped_reason,
+                )
+            )
         entry.follow_up_at = utc_now()
         entry.follow_up_by = user.id
         entry.follow_up_closed_at = None

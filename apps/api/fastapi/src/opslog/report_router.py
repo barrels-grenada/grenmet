@@ -125,14 +125,15 @@ async def list_actions(
     "/org/people",
     response_model=OpsLogPeople,
     summary="List who an action can be given to",
-    description="Active members who may read the log. Names only, no addresses.",
+    description=(
+        "Active members who may read the log. Names only, no addresses. A private "
+        "action can only be given to one with `sees_private`."
+    ),
     operation_id="opslogListPeople",
     responses=READ_ERRORS,
 )
 async def list_people(*, session: SessionDep, org: PeopleReader) -> Any:
-    return OpsLogPeople(
-        data=await actions.list_people(session, organisation_id=org.organisation_id)
-    )
+    return await actions.list_people(session, organisation_id=org.organisation_id)
 
 
 @router.post(

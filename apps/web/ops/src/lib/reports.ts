@@ -71,6 +71,16 @@ function refusal(error: unknown, conflict: string): ActionResult {
     : result;
 }
 
+const SEND_UNKNOWN =
+  "Your text is saved, but no answer came back, so it is not known whether the report was sent. Read the page again and look at its versions before you send it once more.";
+
+/** The API said no. Anything else (no answer, a broken one) leaves it open. */
+function wasRefused(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError && error.status >= 400 && error.status < 500
+  );
+}
+
 async function write(
   token: string,
   slug: string,
@@ -181,6 +191,9 @@ export function saveReport(
         { revision: saved.revision, reason }
       );
     } catch (error) {
+      if (!wasRefused(error)) {
+        return { kind: "partial", message: SEND_UNKNOWN };
+      }
       const why = refusal(error, REPORT_CONFLICTS.report);
       if (!("message" in why)) return why;
       return {
@@ -227,14 +240,13 @@ export async function fetchReportPdf(
 /** Null when the person may not give actions to others: the forms stay away. */
 async function peopleOrNull(token: string, orgId: string) {
   try {
-    const people = await request(
+    return await request(
       "GET",
       "/opslog/org/people",
       opsLogPeopleSchema,
       token,
       orgId
     );
-    return people.data;
   } catch (error) {
     if (error instanceof OpsApiError && error.status === 403) return null;
     throw error;
@@ -264,14 +276,19 @@ export function loadActions(
       peopleOrNull(token, orgId),
       listLogs(token, orgId),
     ]);
-    return { page, people, logs: logs.filter((log) => !log.archived_at) };
+    return {
+      page,
+      people: people?.data ?? null,
+      peopleLeftOut: people?.left_out ?? 0,
+      logs: logs.filter((log) => !log.archived_at),
+    };
   });
 }
 
 export function addAction(token: string, slug: string, input: NewAction) {
   const { log_id, source_kind, source_id, ...body } = input;
   return write(token, slug, REPORT_CONFLICTS.action, async (orgId) => {
-    await request(
+    const made = await request(
       "POST",
       `/opslog/org/logs/${safeId(log_id)}/actions`,
       opsLogActionPublicSchema,
@@ -281,7 +298,10 @@ export function addAction(token: string, slug: string, input: NewAction) {
         ? { ...body, source: { kind: source_kind, id: source_id } }
         : body
     );
-    return { kind: "ok", message: "The action is in the list." };
+    const at = encodeURIComponent(made.id);
+    // The whole list with the new action marked, not the form it came from.
+    const to = `/${encodeURIComponent(slug)}/actions?made=${at}#${at}`;
+    return { kind: "ok", message: "The action is in the list.", to };
   });
 }
 

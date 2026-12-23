@@ -11,6 +11,7 @@ export type OpsLogReportPart = {
   title: string;
   state: ReportPartState;
   note: string | null;
+  gaps: string[];
   total: number;
   lines: OpsLogReportLine[];
 };

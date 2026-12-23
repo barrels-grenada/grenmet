@@ -1,7 +1,7 @@
 """Operations log: actions, daily report and projects (#1873).
 
 Additive only: nullable columns on ``opslog.entry`` (who does an open item and by
-when), ``opslog.log.airport`` and ``incidents.incident.airport``, and four new
+when), ``opslog.log.airport`` and ``incidents.incident.airport``, and five new
 tables in ``opslog``. Nothing existing changes.
 
 Revision ID: opslogdailyreport20270114
@@ -41,6 +41,45 @@ def upgrade() -> None:
         "incident",
         sa.Column("airport", sa.String(4), nullable=True),
         schema="incidents",
+    )
+
+    op.create_table(
+        "follow_up_period",
+        sa.Column("id", sa.String(100), primary_key=True),
+        sa.Column("entry_id", sa.String(100), nullable=False),
+        sa.Column("organisation_id", sa.String(100), nullable=False),
+        sa.Column("opened_at", sa.DateTime(), nullable=False),
+        sa.Column("started_at", sa.DateTime(), nullable=True),
+        sa.Column("closed_at", sa.DateTime(), nullable=False),
+        sa.Column("dropped_reason", sa.String(500), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["entry_id"],
+            [f"{SCHEMA}.entry.id"],
+            name=op.f("follow_up_period_entry_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["organisation_id"],
+            ["org.organisation.id"],
+            name=op.f("follow_up_period_organisation_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.CheckConstraint(
+            "closed_at >= opened_at", name=op.f("follow_up_period_order_check")
+        ),
+        schema=SCHEMA,
+    )
+    op.create_index(
+        op.f("opslog_follow_up_period_entry_id_idx"),
+        "follow_up_period",
+        ["entry_id"],
+        schema=SCHEMA,
+    )
+    op.create_index(
+        op.f("opslog_follow_up_period_organisation_id_idx"),
+        "follow_up_period",
+        ["organisation_id"],
+        schema=SCHEMA,
     )
 
     op.create_table(
@@ -187,7 +226,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in ("project_note", "project", "daily_report_version", "daily_report"):
+    for table in (
+        "project_note",
+        "project",
+        "daily_report_version",
+        "daily_report",
+        "follow_up_period",
+    ):
         op.drop_table(table, schema=SCHEMA)
     op.drop_column("incident", "airport", schema="incidents")
     op.drop_column("log", "airport", schema=SCHEMA)

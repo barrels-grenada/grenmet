@@ -16,6 +16,7 @@ vi.mock("@/lib/actions", async () => {
 
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
+import { dayToReport } from "@/lib/report-format";
 import {
   changeActionSchema,
   changeProjectSchema,
@@ -105,6 +106,23 @@ describe("saving the daily report", () => {
     });
   });
 
+  it.each([
+    new OpsApiError(502),
+    new DOMException("The operation timed out", "TimeoutError"),
+  ])(
+    "does not claim to know what became of a send without an answer",
+    async (error) => {
+      request
+        .mockResolvedValueOnce({ revision: 4 })
+        .mockRejectedValueOnce(error);
+      const result = await saveReport("tok", "gaa", "olr_1", form({}));
+      expect(result).toMatchObject({ kind: "partial" });
+      expect("message" in result && result.message).toContain(
+        "not known whether the report was sent"
+      );
+    }
+  );
+
   it("passes on that a colleague saved in between", async () => {
     request.mockRejectedValueOnce(new OpsApiError(409, "Someone else changed"));
     expect(await saveReport("tok", "gaa", "olr_1", form({}))).toEqual({
@@ -171,9 +189,9 @@ describe("changing an action", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("links a new action to its record", async () => {
-    request.mockResolvedValueOnce({});
-    await addAction("tok", "gaa", {
+  it("links a new action to its record and shows it in the list", async () => {
+    request.mockResolvedValueOnce({ id: "ole_7" });
+    const result = await addAction("tok", "gaa", {
       log_id: "olg_1",
       text: "Order a lamp",
       owner_id: null,
@@ -182,9 +200,34 @@ describe("changing an action", () => {
       source_kind: "opslog.handover",
       source_id: "olh_1",
     });
+    expect(result).toMatchObject({
+      kind: "ok",
+      to: "/gaa/actions?made=ole_7#ole_7",
+    });
     expect(calls().at(0)?.body).toMatchObject({
       source: { kind: "opslog.handover", id: "olh_1" },
     });
+  });
+});
+
+describe("the day offered for a report", () => {
+  const nothingSent = () => false;
+
+  it("is the day that ended, until six in the morning in Grenada", () => {
+    const at = (now: string) => dayToReport("2027-01-01", now, nothingSent);
+    expect(at("2027-01-01T04:10:00Z")).toBe("2026-12-31");
+    expect(at("2027-01-01T09:59:00Z")).toBe("2026-12-31");
+    expect(at("2027-01-01T10:00:00Z")).toBe("2027-01-01");
+  });
+
+  it("is today once the day before is sent", () => {
+    expect(
+      dayToReport(
+        "2027-01-01",
+        "2027-01-01T05:00:00Z",
+        (d) => d === "2026-12-31"
+      )
+    ).toBe("2027-01-01");
   });
 });
 

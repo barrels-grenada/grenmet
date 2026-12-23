@@ -6,11 +6,12 @@ An action can come from a handover or a daily report. Titles carry no free text.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.organisations import grants, record_links
+from src.organisations import day_sections, grants, record_links
 from src.organisations.models import Membership
 from src.utils.timezones import GRENADA, utc_to_local
 
 from .models import OpsLogDailyReport, OpsLogHandover
+from .warning_handlers import CAP_RECORD_KIND
 
 HANDOVER_KIND = "opslog.handover"
 REPORT_KIND = "opslog.daily_report"
@@ -71,3 +72,9 @@ async def _read_reports(
 def register() -> None:
     record_links.register(HANDOVER_KIND, _read_handovers)
     record_links.register(REPORT_KIND, _read_reports)
+    # Published to everybody and about the whole country, so for every airport.
+    day_sections.register_entries(
+        day_sections.EntrySource(
+            kind=CAP_RECORD_KIND, title="CAP warnings", read_key=None, airports=None
+        )
+    )

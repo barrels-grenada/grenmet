@@ -23,5 +23,6 @@ export type OpsLogReportDraft = {
    */
   updated_at: string;
   updated_by_name: string | null;
+  cannot_send: string | null;
   content: OpsLogReportContent;
 };

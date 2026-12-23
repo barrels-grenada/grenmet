@@ -41,11 +41,18 @@ const SOURCES: Record<string, string> = {
 /** Who does it and by when; the same fields on a new and on a given action. */
 function WhoAndWhen({
   action,
-  people,
+  leftOut,
+  people: everybody,
 }: {
   action?: OpsLogActionPublic;
+  /** How many people the list does not hold. */
+  leftOut: number;
   people: OpsLogPerson[];
 }) {
+  // Private work is only for somebody who can find it.
+  const people = action?.private
+    ? everybody.filter((p) => p.sees_private)
+    : everybody;
   const gone =
     action?.owner_id && !people.some((p) => p.id === action.owner_id);
   return (
@@ -69,6 +76,11 @@ function WhoAndWhen({
             </option>
           ))}
         </select>
+        {leftOut > 0 ? (
+          <span className="text-muted-foreground text-sm">
+            {leftOut} more people are not in this list.
+          </span>
+        ) : null}
       </label>
       <label className="block">
         Department or company
@@ -94,11 +106,13 @@ function WhoAndWhen({
 
 function NewAction({
   from,
+  leftOut,
   logs,
   org,
   people,
 }: {
   from: { kind: string; id: string } | null;
+  leftOut: number;
   logs: OpsLogPublic[];
   org: string;
   people: OpsLogPerson[];
@@ -129,7 +143,7 @@ function NewAction({
             rows={2}
           />
         </label>
-        <WhoAndWhen people={people} />
+        <WhoAndWhen leftOut={leftOut} people={people} />
         {logs.length > 1 ? (
           <label className="block">
             Log
@@ -200,11 +214,16 @@ function Origin({
 function ActionRow({
   action,
   base,
+  leftOut,
+  made,
   org,
   people,
 }: {
   action: OpsLogActionPublic;
   base: string;
+  leftOut: number;
+  /** Just written by this person. */
+  made: boolean;
   org: string;
   people: OpsLogPerson[] | null;
 }) {
@@ -213,13 +232,17 @@ function ActionRow({
   const who = [action.owner_name, action.team].filter(Boolean).join(", ");
   const finished = action.closed_at !== null;
   return (
-    <li className="space-y-3 py-5">
+    <li
+      className={`scroll-mt-20 space-y-3 py-5 ${made ? "bg-muted px-4" : ""}`}
+      id={action.id}
+    >
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <Icon aria-hidden="true" className="size-4" />
             {words}
           </span>
+          {made ? <strong>Just added</strong> : null}
           {action.late ? <Late /> : null}
           {action.due_on ? <span>By {shortDay(action.due_on)}</span> : null}
         </p>
@@ -271,7 +294,7 @@ function ActionRow({
               </summary>
               <KeptForm action={api} className="mt-3 space-y-4">
                 <input name="change" type="hidden" value="assign" />
-                <WhoAndWhen action={action} people={people} />
+                <WhoAndWhen action={action} leftOut={leftOut} people={people} />
                 <button className={BUTTON} type="submit">
                   Save
                 </button>
@@ -320,6 +343,7 @@ export default async function ActionsPage({
   searchParams: Promise<{
     id?: string;
     kind?: string;
+    made?: string;
     mine?: string;
     show?: string;
     skip?: string;
@@ -335,6 +359,7 @@ export default async function ActionsPage({
     kind && id && Object.hasOwn(SOURCES, kind) && ID.test(id)
       ? { kind, id }
       : null;
+  const made = asked.made && ID.test(asked.made) ? asked.made : null;
   const base = `/${encodeURIComponent(org)}`;
   const views = [
     { title: "To do", finished: false, mine: false },
@@ -353,7 +378,7 @@ export default async function ActionsPage({
         "action-change": { conflict: REPORT_CONFLICTS.action },
       }}
     >
-      {({ logs, page, people }) => (
+      {({ logs, page, people, peopleLeftOut }) => (
         <>
           <header>
             <h1 className="text-2xl font-semibold">Actions</h1>
@@ -387,7 +412,21 @@ export default async function ActionsPage({
             ))}
           </nav>
           {people ? (
-            <NewAction from={from} logs={logs} org={org} people={people} />
+            <NewAction
+              from={from}
+              leftOut={peopleLeftOut}
+              logs={logs}
+              org={org}
+              people={people}
+            />
+          ) : null}
+          {made && !page.data.some((action) => action.id === made) ? (
+            <a
+              className={LINK}
+              href={`${base}/log/entries/${encodeURIComponent(made)}`}
+            >
+              Open the action you wrote. It stands further down the list.
+            </a>
           ) : null}
           {page.data.length === 0 ? (
             <p className="text-muted-foreground">
@@ -402,6 +441,8 @@ export default async function ActionsPage({
                   action={action}
                   base={base}
                   key={action.id}
+                  leftOut={peopleLeftOut}
+                  made={action.id === made}
                   org={org}
                   people={people}
                 />

@@ -1,8 +1,8 @@
 # CAP warning desk: forecaster acceptance (staging)
 
-**Status:** Not yet run. Written 2026-12-20 from the code on `dev`, updated the same day for the owner's two decisions (Exercise default on staging, self-approval with a follow-up review), and corrected against the code on 2026-12-21; no step below has been performed by anyone.  
+**Status:** Cycle run on staging, sheet not signed off. The owner ran the whole cycle once by hand on 22 December 2026 with an Exercise ([Run record](#run-record)). The rows below were not ticked, Run 2 (Actual) has not been recorded, and GMS has not signed off (#918). Written 2026-12-20 from the code on `dev`; the steps were last changed on 2026-12-22, after that run.  
 **Owner:** GMS (sign-off); maintained by Barrels Grenada engineering  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-23  
 **Applies to:** staging only (`https://cap.staging.barrels.gd`)
 
 **Sprint 4 goal this sheet proves:** on staging, a GMS forecaster runs a whole
@@ -239,12 +239,25 @@ The desk and `/auth/*` must never show `s-maxage` or a Cloudflare
 `/auth/start`. Rules and the apply script: `scripts/production/cloudflare-cache-rules.py`
 and `docs/operations/cloudflare-proxy.md`.
 
-## Not yet run
+## Run record
 
-Nobody has run this sheet. When you do, record the date, the staging commit
-(ask engineering), the account used and the
-result here, and file each failure as an issue.
+When you run this sheet, record the date, the staging commit (ask engineering),
+the account used and the result here, and file each failure as an issue.
 
 | Date | Tester | Account roles | Staging commit | Result |
 | ---- | ------ | ------------- | -------------- | ------ |
-|      |        |               |                |        |
+| 2026-12-22 | Owner | Not recorded | `d444e564f` | Whole cycle passed with an Exercise: draft, request review, approve, publish, cancel. A second Exercise went out by Emergency publish and was cancelled. No email, push or webhook was sent for either ([record on #4566](https://github.com/barrels-grenada/grenmet/issues/4566#issuecomment-7955224036)). |
+
+That run proves the Sprint 4 goal. It does not complete this sheet:
+
+- **The steps changed afterwards.** It used the separate steps (now step 7). The
+  one-button **Approve and publish** (steps 6 and 8, #4748) was merged later the
+  same day, so that run did not cover it.
+- **No colleague review.** The author approved their own warning, which the policy
+  allows, and it was marked "Self-approved, review pending". No second account
+  was used, so step 7b is open.
+- **No result per row.** The checks on the public feed, the Cancel message and
+  caching were not recorded.
+- **Run 2 (Actual) is not recorded.** It needs the owner's agreement first
+  ([Who an Actual test alert reaches](#who-an-actual-test-alert-reaches)).
+- **No GMS sign-off.** #918 stays open until it is given.

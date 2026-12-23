@@ -1,15 +1,17 @@
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import SessionDep
+from src.exceptions import NotFoundError
+from src.orm import Base
 
-from .absentee.models import AbsenteeReport
 from .dailystatus.models import StatusReport
 from .exceptions import (
-    AbsenteeReportNotFoundError,
     LeaveRequestNotFoundError,
     PublicHolidayNotFoundError,
     RosterPeriodNotFoundError,
@@ -116,13 +118,27 @@ async def get_status_report_or_404(
     return status_report
 
 
-async def get_absentee_report_or_404(
-    *, session: AsyncSession, report_id: uuid.UUID
-) -> AbsenteeReport:
-    absentee_report = await session.get(AbsenteeReport, report_id)
-    if not absentee_report:
-        raise AbsenteeReportNotFoundError()
-    return absentee_report
+async def lock_form[FormT: Base](
+    session: AsyncSession,
+    model: type[FormT],
+    form_id: uuid.UUID,
+    not_found: Callable[[], NotFoundError],
+) -> FormT:
+    """The form, locked and as last saved. An edit, a send and a delete start here,
+    before they look at its status: each waits for the one before it and decides on
+    what that one saved, or answers 404 when it is gone.
+
+    One order of locks everywhere: the person (leave only, ``leave.ledger``), the
+    form, then its approval."""
+    form = await session.scalar(
+        select(model)
+        .filter_by(id=form_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if form is None:
+        raise not_found()
+    return form
 
 
 async def _timesheet_dep(session: SessionDep, timesheet_id: uuid.UUID) -> Timesheet:

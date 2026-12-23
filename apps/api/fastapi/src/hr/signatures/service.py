@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from PIL import Image, ImageChops, UnidentifiedImageError
 from pydantic import JsonValue
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.inspection import inspect
 
@@ -25,6 +25,7 @@ from src.hr.organisations import (
     department_for,
     permitted_departments,
     require_organisation_permission,
+    works_where_filed,
 )
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
@@ -627,6 +628,18 @@ async def capture(
     )
 
 
+def _own_copies(actor: User) -> ColumnElement[bool]:
+    """Copies about the actor, and those they signed about somebody else while they
+    work where it was filed."""
+    return or_(
+        SignedDocument.subject_id == actor.id,
+        and_(
+            SignedDocument.signer_id == actor.id,
+            works_where_filed(actor, SignedDocument.department_id),
+        ),
+    )
+
+
 async def get_document(
     session: AsyncSession, actor: User, document_id: uuid.UUID
 ) -> SignedDocument:
@@ -638,7 +651,12 @@ async def get_document(
         form = json.loads(record.snapshot)["form"]
         if form.get("counterpart_user_id") == str(actor.id):
             return record
-    if actor.id not in {record.signer_id, record.subject_id}:
+    own = await session.scalar(
+        select(SignedDocument.id).where(
+            SignedDocument.id == document_id, _own_copies(actor)
+        )
+    )
+    if own is None:
         department = await department_for(session, record.department_id)
         for key in ("hr.document.read.department", "hr.document.manage"):
             departments = await permitted_departments(
@@ -672,9 +690,7 @@ async def list_documents(
     limit: int,
     entity_type: str | None = None,
 ) -> tuple[list[SignedDocument], int]:
-    query = select(SignedDocument).where(
-        (SignedDocument.signer_id == actor.id) | (SignedDocument.subject_id == actor.id)
-    )
+    query = select(SignedDocument).where(_own_copies(actor))
     if entity_type is not None:
         query = query.where(SignedDocument.entity_type == entity_type)
     count = await session.scalar(select(func.count()).select_from(query.subquery()))

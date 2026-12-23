@@ -174,6 +174,8 @@ Typed env in `src/lib/env.ts` (see `docs/env.md` -> admin). Tests run in jsdom
 with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 `pnpm --filter @barrelsgd/web-admin test | type-check`.
 
+If Sentry fails to load, the console starts and navigation continues without browser monitoring.
+
 ## Deployment
 
 - CSP: this app sends an enforcing nonce-based Content-Security-Policy (`NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so pages render dynamically; `style-src` keeps `'unsafe-inline'`). Never add an inline `<script>` without the nonce; the proxy adds `no-transform` to `Cache-Control` so Cloudflare injects no un-nonced script (Email Obfuscation, #2348). Do not add a third-party origin without listing it there; see `docs/security.md`.

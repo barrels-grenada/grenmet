@@ -190,6 +190,16 @@ def test_international_data_subcategory_follows_the_hour(
     assert decoded.international_data_subcategory == category
 
 
+@pytest.mark.parametrize("value", ["1 05", "0 28", "1 ", "8 01"])
+@pytest.mark.parametrize(
+    "field", ["air_temp", "s3_max_temp", "s3_min_temp", "s3_baro_change_24h"]
+)
+def test_a_sign_with_incomplete_digits_is_refused(field: str, value: str) -> None:
+    """The entry form keeps a gap between them until the digits are complete."""
+    issues, _ = check(**{field: value})
+    assert issues[f"error:{field}"] == "invalid_format"
+
+
 def test_identification_only_is_a_nil_report() -> None:
     workbook = SynopWorkbook.model_validate(
         {key: PAPER_ROW[key] for key in rules.IDENTIFICATION}
@@ -720,6 +730,41 @@ def test_no_change_in_24_hours_is_reported_as_group_58() -> None:
     assert tac(s3_baro_change_24h="8000").endswith(" 58000=")
     # Keyed as a fall of zero: a note says so, and the report still has the right group.
     assert tac(s3_baro_change_24h="9000").endswith(" 58000=")
+
+
+MISSING_VALUES = {
+    "visibility_km": {"visibility_km": "", "visibility": ""},
+    "total_cloud": {"total_cloud": ""},
+    "wind_dir": {"wind_dir": ""},
+    "wind_speed": {"wind_speed": ""},
+    "air_temp": {"air_temp": ""},
+    "wet_bulb": {"wet_bulb": "", "dew_point": "", "relative_humidity": ""},
+    "barometer_reading": {
+        "barometer_reading": "",
+        "station_pressure": "",
+        "msl_pressure": "",
+    },
+}
+
+
+@pytest.mark.parametrize("field", MISSING_VALUES)
+def test_a_value_of_every_hour_left_empty_gets_a_note(field: str) -> None:
+    empty = MISSING_VALUES[field]
+    found = {key for key, code in check(**empty)[0].items() if code == "missing_value"}
+    assert found == {f"warning:{field}"}
+    # A slash is an answer: not observed. So is the same value in another box.
+    for key in empty:
+        issues, _ = check(**{**empty, key: "/"})
+        assert issues.get(f"warning:{field}") != "missing_value"
+
+
+def test_a_report_without_any_value_gets_one_note() -> None:
+    blank = {
+        key: ""
+        for key in rules.SynopWorkbook.model_fields
+        if key not in rules.IDENTIFICATION
+    }
+    assert check(**blank)[0] == {"warning:report_type": "nil_report"}
 
 
 def test_rainfall_is_expected_at_every_main_hour() -> None:

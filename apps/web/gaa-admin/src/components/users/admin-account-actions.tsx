@@ -10,12 +10,15 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
 import type { SuperuserActionFailure } from "./superuser-action-error";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -38,7 +41,8 @@ export function AdminAccountActions({
   const securityUrl = useSecurityUrl();
   const activate = useAuthAdminActivateAccount();
   const resend = useAuthAdminResendVerification();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   const [mode, setMode] = useState<Mode>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<SuperuserActionFailure | null>(null);
@@ -51,7 +55,7 @@ export function AdminAccountActions({
   const reasonValid =
     trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
   // A change waiting for its code is not finished: the panel stays locked.
-  const busy = activate.isPending || resend.isPending || stepUp.waiting;
+  const { locked, start } = useOneChange();
   const activateRef = useRef<HTMLButtonElement | null>(null);
   const resendRef = useRef<HTMLButtonElement | null>(null);
   const lastMode = useRef<Mode>(null);
@@ -109,7 +113,9 @@ export function AdminAccountActions({
     } catch (error) {
       if (isStepUpRequired(error)) {
         // Vouching needs a fresh two-step check (superuser-only action).
-        if (afterStepUp) {
+        if (stepUp.isGone()) {
+          toast.info(notMadeMessage(user.email));
+        } else if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,
             mfaRequired: false,
@@ -149,7 +155,12 @@ export function AdminAccountActions({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="admin-account-actions">
+    <div
+      className="flex flex-col gap-3"
+      data-testid="admin-account-actions"
+      ref={section}
+      tabIndex={-1}
+    >
       <p className="text-sm">
         Activation pending: {status.activation_pending ? "yes" : "no"}. Admin
         activated: {status.admin_activated ? "yes" : "no"}.
@@ -183,12 +194,12 @@ export function AdminAccountActions({
         </div>
       ) : (
         <ConfirmPanel
-          busy={busy}
+          busy={locked}
           email={user.email}
           mode={mode}
           onCancel={() => open(null)}
-          onConfirm={
-            mode === "activate" ? () => submitActivate() : submitResend
+          onConfirm={() =>
+            start(mode === "activate" ? () => submitActivate() : submitResend)
           }
           onReason={setReason}
           reason={reason}

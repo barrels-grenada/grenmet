@@ -1,9 +1,10 @@
 """Magic-byte checks for HR document uploads (#2922).
 
 The client's content type and file name are claims. This module reads the first
-bytes and says whether the file really is a PDF or one of the accepted images,
-so another kind of file cannot be filed as a PDF. Standard library only; the
-accepted formats and the decision on content scanning are in ADR-0091.
+bytes and says whether the file is a PDF or one of the accepted images, so another
+kind of file cannot be filed as a PDF. It recognises the format and does not
+validate the whole file. Standard library only; the accepted formats and the
+decision on content scanning are in ADR-0091.
 """
 
 _PNG = bytes.fromhex("89504E470D0A1A0A")

@@ -17,7 +17,7 @@
     },
     "api": {
       "agent": "claude",
-      "evidence": "owner decision 9 Dec: Codex reviews only",
+      "evidence": "owner preference, 9 Dec: Claude; the lead may assign Codex by hand (owner, 22 Dec)",
       "measured": false,
       "model": "claude-sonnet-5-5"
     },

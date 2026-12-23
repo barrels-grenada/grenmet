@@ -24,6 +24,12 @@ export const hrActionLeaveRequestStatus200Schema = leaveRequestPublicSchema;
  * ApiError
  * Stable error envelope for documented API failures.
  */
+export const hrActionLeaveRequestStatus400Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const hrActionLeaveRequestStatus401Schema = apiErrorSchema;
 
 /**
@@ -58,6 +64,7 @@ export const hrActionLeaveRequestResponseSchema =
   hrActionLeaveRequestStatus200Schema;
 
 export const hrActionLeaveRequestErrorSchema = z.union([
+  hrActionLeaveRequestStatus400Schema,
   hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,

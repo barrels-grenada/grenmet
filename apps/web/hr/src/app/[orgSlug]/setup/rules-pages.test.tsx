@@ -160,7 +160,9 @@ describe("grades", () => {
 describe("shift types", () => {
   it("lists shift types with the add form and says the catalogue is shared", async () => {
     render(await SetupShiftsPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(SHARED)).toBeInTheDocument();
+    expect(screen.getByText(SHARED)).toHaveTextContent(
+      "roster.shift_types.manage"
+    );
     expect(screen.getByRole("link", { name: RE_3 })).toHaveAttribute(
       "href",
       "/gaa/setup/shifts/D1"
@@ -228,7 +230,9 @@ describe("malformed route values", () => {
 describe("holidays", () => {
   it("lists the year's holidays with the add form and says the calendar is shared", async () => {
     render(await SetupHolidaysPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(SHARED)).toBeInTheDocument();
+    expect(screen.getByText(SHARED)).toHaveTextContent(
+      "roster.holidays.manage"
+    );
     expect(screen.getByRole("link", { name: RE_5 })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Add holiday" })

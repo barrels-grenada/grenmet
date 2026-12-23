@@ -132,6 +132,19 @@ def test_tac_a_typed_metar_alone_does_not_make_a_data_report() -> None:
     )
 
 
+def test_tac_time_marks_do_not_make_a_data_report() -> None:
+    row = {**NIL_ROW, "time_mark_barograph": "1200", "time_mark_anemograph": "1200"}
+    assert encode.synop_tac(SynopWorkbook.model_validate(row)) == (
+        "AAXX 30124 78958 NIL="
+    )
+
+
+@pytest.mark.parametrize("speed", ["", "/", "//", "///"])
+def test_tac_a_wind_speed_not_observed_is_two_slashes(speed: str) -> None:
+    groups = encode.synop_tac(workbook(wind_speed=speed)).split()
+    assert groups[4:6] == ["107//", "10280"]
+
+
 def test_tac_sign_digit_and_three_digit_wind() -> None:
     tac = encode.synop_tac(workbook(air_temp="1034", wind_speed="105", wind_gust="110"))
     assert " 11034 " in tac

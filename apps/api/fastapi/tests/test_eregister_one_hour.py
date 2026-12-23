@@ -18,7 +18,7 @@ humidity 84 %       worked out            not sent     not shown       85 % (not
 barometer 1014.6    1014.6                30146        not shown       not shown
 sea level 1015.6    worked out (+1.0)     40156        not shown       1015.6
 QNH 1015.7          worked out (+0.1)     not sent     Q1015 (down)    not shown
-3 h pressure change left empty            left out     not shown       empty
+3 h pressure change left empty (note 5)   left out     not shown       empty
 2 mm in 6 hours     002, 1                60021        not shown       2 mm, 6 hours
 light shower now,   80, 8 2               78082        not written     Light shower
  showers before                                         (note 2)
@@ -26,7 +26,7 @@ light shower now,   80, 8 2               78082        not written     Light sho
  higher cloud hidden
 highest 29.6        0 296                 10296 (S3)   not shown       29.6
 lowest 24.1         0 241                 20241 (S3)   not shown       24.1
-24 h change -0.9    9 009                 59009 (S3)   not shown       not shown
+24 h change -0.9    9 009 (note 5)        59009 (S3)   not shown       not shown
 3.6 mm in 24 hours  0036                  70036 (S3)   not shown       3.6 mm
 3 oktas Cu, 450 m   3, 8, 15              83815 (S3)   SCT015          see base
 8 oktas Sc, 900 m   8, 6, 30              88630 (S3)   OVC030          not shown
@@ -58,20 +58,13 @@ Note 3: with sending off, approving queues nothing at all, and switching sending
 does not send the hour by itself.
 Note 4: the BUFR kept with the correction carries update sequence 0, like the first one.
 It is the record of the values; the correction number is added when a report is sent.
-
-WILL CHANGE with the open work on #3041:
-* 24-hour pressure change (#4809): 78958 is no longer asked for the 3-hour change, so
-  the advice ``missing_pressure_change`` goes away; the BUFR check compares the 24-hour
-  change itself. A wind or temperature in the typed METAR that cannot be read becomes an
-  error.
-* First night (#4811): each always-reported value left empty gets a note, a slash is an
-  answer. This hour leaves none of them empty. The sign box takes the sign digit alone.
+Note 5: 78958 reports the change of 24 hours every third hour and never the one of three
+hours. The form asks for the first when it is empty, and not for the second.
 """
 
 import base64
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from importlib import import_module
 from typing import Any
 
 import httpx
@@ -145,6 +138,7 @@ METAR = "METAR TGPY 301200Z 08012G26KT 9999 SCT015 OVC030 25/23 Q1015="
 BUFR = {
     "nonCoordinatePressure": 101460,
     "pressureReducedToMeanSeaLevel": 101560,
+    bufr.PRESSURE_CHANGE_24H_KEY: -90,
     "airTemperature": 298.55,
     "dewpointTemperature": 295.75,
     "relativeHumidity": 84,
@@ -258,26 +252,13 @@ async def listed(client: httpx.AsyncClient, observation: str) -> dict[str, Any]:
     return row
 
 
-def pressure_change_24h(message: bytes) -> float:
-    """``bufr.decode`` does not read this element, so read it with ecCodes."""
-    ec = import_module("eccodes")
-    handle = ec.codes_new_from_message(message)
-    try:
-        ec.codes_set(handle, "unpack", 1)
-        return float(ec.codes_get(handle, "#1#24HourPressureChange"))
-    finally:
-        ec.codes_release(handle)
-
-
 def read_back(record: dict[str, Any], expected: dict[str, float]) -> dict[str, Any]:
     """The stored BUFR, read back with ecCodes and compared with the hand values."""
     assert record["valid"] is True, record["errors"]
-    message = base64.b64decode(record["base64"])
-    found = bufr.decode(message)
+    found = bufr.decode(base64.b64decode(record["base64"]))
     assert {key: found[key] for key in expected} == pytest.approx(expected, abs=0.01)
     assert [found[key] for key in bufr.TIME_KEYS] == [2026, 3, 30, 12, 0]
     assert str(found["wigosLocalIdentifierCharacter"]).strip() == "78958"
-    assert pressure_change_24h(message) == pytest.approx(-90)
     return found
 
 
@@ -316,11 +297,13 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     off = await client.put(SENDING, json={"enabled": False})
     assert off.status_code == 200, off.text
 
-    # 1. The checks: no error; the only advice is the 3-hour change 78958 never reports.
+    # 1. The checks: no error and no advice. Without its 24-hour change there is one.
     checked = await check(client, TYPED)
     assert checked["valid"] is True
-    assert notes(checked) == [
-        ("pressure_tendency", "missing_pressure_change", "warning")
+    assert notes(checked) == []
+    incomplete = await check(client, {**TYPED, "s3_baro_change_24h": ""})
+    assert notes(incomplete) == [
+        ("s3_baro_change_24h", "missing_pressure_change_24h", "warning")
     ]
     worked_out = {
         "visibility": "60",
@@ -356,12 +339,9 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     assert forgotten["valid"] is True
     assert {(field, severity) for field, _, severity in notes(forgotten)} == {
         ("metar_text", "warning"),
-        ("pressure_tendency", "warning"),
     }
     checked = await check(client, CORRECTED, correction=True)
-    assert notes(checked) == [
-        ("pressure_tendency", "missing_pressure_change", "warning")
-    ]
+    assert notes(checked) == []
     assert checked["expected_metar"] == CORRECTED_METAR
     second = await correct(client, first)
 
@@ -424,7 +404,7 @@ async def test_the_proposed_metar_has_the_weather_of_the_reading(
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="a correction with the old temperature in its METAR gets only a warning",
+    reason="only a warning today; whether it becomes an error is still to be decided",
 )
 async def test_a_correction_is_refused_while_its_metar_has_the_old_temperature(
     send_client: tuple[httpx.AsyncClient, User],

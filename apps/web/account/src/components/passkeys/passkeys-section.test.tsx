@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { configureApiClient } from "@barrelsgd/api-client";
+import { NOT_SENT } from "@barrelsgd/ui/lib/lost-connection";
+import { onlineManager } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
@@ -210,5 +212,30 @@ describe("PasskeysSection", () => {
       "could not be removed"
     );
     expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+  });
+
+  it("refuses a removal without signal and does not send it later", async () => {
+    let sent = 0;
+    server.use(
+      http.delete(`${BASE}/api/v1/auth/passkeys/${ID}`, () => {
+        sent += 1;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onlineManager.setOnline(false);
+    try {
+      render(<PasskeysSection addUrl={ADD_URL} initial={[PASSKEY]} />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove passkey Passkey on iPhone" })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Yes, remove it" }));
+      expect(await screen.findByText(NOT_SENT)).toBeVisible();
+    } finally {
+      onLine.mockRestore();
+      onlineManager.setOnline(true);
+    }
+    expect(screen.getByText("Passkey on iPhone")).toBeVisible();
+    expect(sent).toBe(0);
   });
 });

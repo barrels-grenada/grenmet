@@ -1,3 +1,5 @@
+import { NotSentError } from "@barrelsgd/ui/lib/lost-connection";
+
 /** Shown when the API gave no readable reason. */
 const FALLBACK = "The photo could not be saved. Try again.";
 
@@ -27,6 +29,7 @@ function detailOf(error: object): string | null {
  */
 export function profilePhotoErrorMessage(error: unknown): string {
   if (typeof error !== "object" || error === null) return FALLBACK;
+  if (error instanceof NotSentError) return error.message;
   const status: unknown = "status" in error ? error.status : undefined;
   if (status === 401 || status === 403) {
     return "Sign in again to change your photo.";

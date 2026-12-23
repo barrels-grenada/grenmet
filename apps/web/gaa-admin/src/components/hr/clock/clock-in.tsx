@@ -9,6 +9,7 @@ import {
   FieldLabel,
 } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
 import { useState } from "react";
 import { reportError } from "@/lib/report-error";
 
@@ -32,7 +33,9 @@ function errorMessage(error: unknown): string {
   if (status === 403) return "This clock point belongs to another department.";
   if (status === 404)
     return "This clock code is not valid. Ask your supervisor.";
-  return "Could not record your clock-in. Try again.";
+  return (
+    lostConnectionMessage(error) ?? "Could not record your clock-in. Try again."
+  );
 }
 
 function Outcome({ result }: { result: ClockResult }) {

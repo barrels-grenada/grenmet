@@ -183,4 +183,20 @@ describe("ClockIn", () => {
       "no rostered shift"
     );
   });
+
+  it("keeps the typed code and says when no answer came back", async () => {
+    server.use(http.post(CLOCK_URL, () => HttpResponse.error()));
+    renderClock();
+    fireEvent.change(screen.getByLabelText("Clock point code"), {
+      target: { value: "typed-code-456" },
+    });
+    fireEvent.click(screen.getByRole("button", BUTTON));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It may or may not have arrived."
+    );
+    expect(screen.getByLabelText("Clock point code")).toHaveValue(
+      "typed-code-456"
+    );
+    expect(screen.getByRole("button", BUTTON)).toBeEnabled();
+  });
 });

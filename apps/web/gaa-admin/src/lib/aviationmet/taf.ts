@@ -5,6 +5,7 @@ import type {
   TafGroup,
   TafPublic,
 } from "@barrelsgd/api-client";
+import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
 import {
   aftnTextError,
   errorStatus,
@@ -623,6 +624,6 @@ export function tafActionError(error: unknown): string {
     case 422:
       return detail ?? "The API refused the TAF. Check the fields.";
     default:
-      return "Something went wrong. Try again.";
+      return lostConnectionMessage(error) ?? "Something went wrong. Try again.";
   }
 }

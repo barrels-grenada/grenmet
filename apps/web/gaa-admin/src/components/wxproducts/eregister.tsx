@@ -17,6 +17,7 @@ import {
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -94,6 +95,8 @@ type SaveOutcome =
   | { kind: "approved"; id: string }
   | { kind: "confirm"; holder: RegisterObservationRead }
   | { kind: "rejected" }
+  /** No answer: the save may or may not have arrived. */
+  | { kind: "lost" }
   | null;
 
 // The form is locked while it asks the register or runs the checks. Without an answer
@@ -825,7 +828,11 @@ export function ERegister() {
         setApprovalStatus("idle");
       }
       return result;
-    } catch {
+    } catch (cause) {
+      if (lostConnectionMessage(cause)) {
+        setSaveState("lost");
+        return { kind: "lost" };
+      }
       setSaveState("error");
       return null;
     } finally {
@@ -844,7 +851,9 @@ export function ERegister() {
     const saved = savedRef.current;
     if (saved?.key === formKey) return saved.record.id;
     const result = await persistDraft("draft");
-    if (!result || result.kind === "rejected") return null;
+    if (!result || result.kind === "rejected" || result.kind === "lost") {
+      return null;
+    }
     if (result.kind === "confirm") return;
     return result.kind === "saved" ? result.record.id : result.id;
   });
@@ -948,6 +957,11 @@ export function ERegister() {
     if (result?.kind === "rejected") {
       setApprovalStatus("error");
       setApprovalMessage("Not approved: the observation was not saved.");
+      return;
+    }
+    if (result?.kind === "lost") {
+      setApprovalStatus("error");
+      setApprovalMessage("Not approved: the save got no answer.");
       return;
     }
     if (!result) {

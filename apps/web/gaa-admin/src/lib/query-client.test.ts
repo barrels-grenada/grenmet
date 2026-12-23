@@ -1,13 +1,18 @@
 import { ResponseError } from "@barrelsgd/api-client";
-import { afterEach, expect, it, vi } from "vitest";
+import { MutationObserver, onlineManager } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ signOut: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
+import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { queryClient } from "./query-client";
 
 afterEach(() => {
   queryClient.clear();
+  onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -30,4 +35,56 @@ it.each([
     })
   ).rejects.toBe(error);
   expect(signOut).toHaveBeenCalledTimes(shouldSignOut ? 1 : 0);
+});
+
+describe("a press without signal", () => {
+  function setOnline(online: boolean) {
+    vi.stubGlobal("navigator", { onLine: online });
+    onlineManager.setOnline(online);
+  }
+
+  it("fails at once, says that nothing was sent, and sends nothing later", async () => {
+    // As the page does: this is what resumes held mutations on "online".
+    queryClient.mount();
+    const send = vi.fn().mockResolvedValue("sent");
+    const press = new MutationObserver(queryClient, { mutationFn: send });
+    setOnline(false);
+    press.mutate(undefined).catch(() => undefined);
+    await vi.waitFor(() =>
+      expect(press.getCurrentResult()).toMatchObject({
+        isPaused: false,
+        status: "error",
+      })
+    );
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("Nothing was sent"),
+      expect.anything()
+    );
+
+    setOnline(true);
+    await queryClient.resumePausedMutations();
+    expect(send).not.toHaveBeenCalled();
+
+    // Only a new press sends.
+    await expect(press.mutate(undefined)).resolves.toBe("sent");
+    expect(send).toHaveBeenCalledTimes(1);
+    queryClient.unmount();
+  });
+
+  it("does not claim that when the answer was lost, and never tries twice", async () => {
+    setOnline(true);
+    const send = vi.fn(() => {
+      setOnline(false);
+      return Promise.reject(new TypeError("Failed to fetch"));
+    });
+    const press = new MutationObserver(queryClient, { mutationFn: send });
+    await expect(press.mutate(undefined)).rejects.toThrow("Failed to fetch");
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("It may or may not have arrived."),
+      expect.anything()
+    );
+    setOnline(true);
+    await queryClient.resumePausedMutations();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

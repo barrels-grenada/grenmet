@@ -1,3 +1,4 @@
+import { NO_ANSWER } from "@barrelsgd/ui/lib/lost-connection";
 import {
   act,
   fireEvent,
@@ -2241,6 +2242,18 @@ describe("a new observation", () => {
     await screen.findByText(DRAFT_SAVED);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("does not call a save without an answer unsaved", async () => {
+    mocks.create.mockRejectedValue(new TypeError("Failed to fetch"));
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(NO_ANSWER);
+    expect(screen.queryByText(NOT_STORED)).toBeNull();
+    expect(boxValue(AIR)).toBe("284");
+    expect(isDisabled("Save draft")).toBe(false);
+    approve();
+    await screen.findByText("Not approved: the save got no answer.");
   });
 
   it("saves nothing while the register cannot say who holds the hour", async () => {

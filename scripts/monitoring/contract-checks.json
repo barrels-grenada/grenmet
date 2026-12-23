@@ -457,6 +457,18 @@
         "reason": "says whether the caller may register a passkey; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
       },
       {
+        "path": "/api/v1/passes/org/levels",
+        "reason": "requires an explicit pass role in an entitled organisation"
+      },
+      {
+        "path": "/api/v1/passes/org/personal-data",
+        "reason": "personal applications are only for the signed-in applicant"
+      },
+      {
+        "path": "/api/v1/passes/org/visitors",
+        "reason": "visitor details require an explicit security desk role"
+      },
+      {
         "path": "/api/v1/payments/org/connect",
         "reason": "reads Stripe and stores the answer (rate limited per member)"
       },

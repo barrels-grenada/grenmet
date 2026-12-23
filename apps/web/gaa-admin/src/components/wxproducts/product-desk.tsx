@@ -335,6 +335,7 @@ function ProductEditor({
   existingSystems,
   issuedProducts,
   lastIssued,
+  refusals,
 }: {
   /** The newest products, for proposing the next bulletin number; null until loaded. */
   issuedProducts: readonly StoredProduct[] | null;
@@ -350,6 +351,8 @@ function ProductEditor({
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
   disabled: boolean;
+  /** How often the desk was refused its products since it was opened. */
+  refusals: number;
 }) {
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
   const [revision, setRevision] = useState(initial?.revision ?? 0);
@@ -400,6 +403,20 @@ function ProductEditor({
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [pending, startTransition] = useTransition();
+  // After a refusal the history and the previews go, because they came from the API. So does an
+  // answer that is still on its way. What somebody typed stays.
+  const refused = useRef(refusals);
+  useEffect(() => {
+    if (refused.current === refusals) return;
+    refused.current = refusals;
+    setHistory([]);
+    setPreview(null);
+    setPreviewWarnings([]);
+    setPreviewGuidance(null);
+    setPdfRequest(null);
+    setPdfExpanded(false);
+    setReviewed(false);
+  }, [refusals]);
   const [defaultValues, setDefaultValues] = useState(start);
   const [tideRows, setTideRows] = useState<Record<string, number>>(() =>
     Object.fromEntries(
@@ -739,6 +756,7 @@ function ProductEditor({
     setReviewed(false);
     onBusy(true);
     const submitted = JSON.stringify(values);
+    const asked = refused.current;
     startTransition(async () => {
       try {
         const result = await previewProductAction({
@@ -749,7 +767,11 @@ function ProductEditor({
           expectedRevision: revision,
           changeSummary,
         });
-        if (JSON.stringify(form.state.values) !== submitted) return;
+        if (
+          asked !== refused.current ||
+          JSON.stringify(form.state.values) !== submitted
+        )
+          return;
         if (!result.ok) {
           failWithMessages([result.error]);
           return;
@@ -893,7 +915,11 @@ function ProductEditor({
                       </TabsList>
                     </Tabs>
                   ) : null}
-                  <DirtyState dirty={dirty} onDirty={onDirty} />
+                  <DirtyState
+                    // A change note is typed work too, also when nothing else was changed.
+                    dirty={dirty || changeSummary.trim() !== ""}
+                    onDirty={onDirty}
+                  />
                   <ProductWithdrawDialog
                     onConfirm={() => {
                       setWithdrawOpen(false);
@@ -1392,7 +1418,9 @@ function ProductEditor({
                       history={history}
                       onLoad={() =>
                         startTransition(async () => {
+                          const asked = refused.current;
                           const result = await loadProductHistoryAction(id);
+                          if (asked !== refused.current) return;
                           if (result.ok) setHistory(result.history);
                           else setMessage(result.error);
                         })
@@ -1463,6 +1491,7 @@ function ProductEditor({
                   content={{ kind, values, guidance }}
                   dirty={dirty}
                   expanded={pdfExpanded}
+                  key={refusals}
                   onExpandedChange={setPdfExpanded}
                   onPreview={() => refreshPdf(values, revision, true)}
                   request={pdfRequest}
@@ -1528,9 +1557,15 @@ export function ProductDesk({
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
+  // Looked at when an answer arrives, which can be long after it was asked for.
+  const unsaved = useRef(false);
+  useEffect(() => {
+    unsaved.current = dirty;
+  }, [dirty]);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const [reload, setReload] = useState(0);
   const [archivePage, setArchivePage] = useState(0);
   const deskKinds = kinds.includes(kind) ? kinds : [...kinds, kind];
@@ -1546,8 +1581,20 @@ export function ProductDesk({
         if (result.ok) {
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
-        } else {
+        } else if (result.refused) {
+          // Access has ended: what was read leaves the screen. Only the text of a
+          // product that somebody changed and did not save stays, so that no forecast
+          // is lost when a sign-in ends; the API refuses to save it until they may again.
           setProducts([]);
+          setNewest(null);
+          setRefusals((count) => count + 1);
+          if (!unsaved.current) {
+            setSelected(null);
+            setEditorKey((key) => key + 1);
+          }
+          setLoadError(result.error);
+        } else {
+          // Any other failure keeps what was read, with the warning.
           setLoadError(result.error);
         }
         setLoading(false);
@@ -1670,6 +1717,7 @@ export function ProductDesk({
           setArchivePage(0);
           setReload((value) => value + 1);
         }}
+        refusals={refusals}
         sourceEditionIds={sourceEditionIds}
       />
     </div>

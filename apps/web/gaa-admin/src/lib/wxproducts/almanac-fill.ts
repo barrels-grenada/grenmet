@@ -108,7 +108,7 @@ function resolveSunMoon(
   astronomy: Astronomy
 ): Resolved | null {
   if (key === "moonPhaseDate") {
-    // The next principal phase on or after the date (accurate to a day).
+    // Include today's phase. Both dates are already Grenada calendar dates.
     const phase = astronomy.phases.find((p) => p.date >= date);
     return phase ? { value: phase.date } : { missing: "no-phase", date };
   }

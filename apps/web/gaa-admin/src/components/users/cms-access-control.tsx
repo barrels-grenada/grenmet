@@ -30,6 +30,12 @@ import { useStepUpRetry } from "./use-step-up-retry";
 
 type CmsAccess = NonNullable<UserPublic["cms_access"]>;
 
+const ACCESS_NAMES: Record<CmsAccess, string> = {
+  none: "No access",
+  writer: "Writer",
+  publisher: "Publisher",
+};
+
 const CHANGED_ELSEWHERE_MESSAGE =
   "CMS access changed elsewhere. Your change was cancelled.";
 const NOT_CHECKED_MESSAGE =
@@ -141,20 +147,13 @@ export function CmsAccessControl({
       authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
     ]);
 
-  /** The person, when the change is stored after all and only its answer was lost. */
-  async function readStored(
-    error: unknown,
-    before: CmsAccess | null
-  ): Promise<UserPublic | null> {
+  /** The change is stored after all, and only its answer was lost. */
+  const wasMade = (person: UserPublic, before: CmsAccess | null) =>
     // A value that was stored before says nothing about this change.
-    if (isRefusal(error) || cmsAccess === before) return null;
-    const person = await readPerson();
-    return person && (person.cms_access ?? "none") === cmsAccess
-      ? person
-      : null;
-  }
+    cmsAccess !== before && (person.cms_access ?? "none") === cmsAccess;
 
-  async function sayFailed(error: unknown) {
+  /** `person` is what is stored after an answer was lost, when that could be read. */
+  async function sayFailed(error: unknown, person: UserPublic | null) {
     const refused = isRefusal(error);
     const text = refused
       ? cmsNotChangedMessage(
@@ -165,7 +164,8 @@ export function CmsAccessControl({
         )
       : notKnownMessage(
           `the CMS access of ${user.username} was changed`,
-          "the account"
+          "the account",
+          person ? ACCESS_NAMES[person.cms_access ?? "none"] : undefined
         );
     if (isClosed()) toast.error(text);
     else setCmsError(text);
@@ -186,6 +186,18 @@ export function CmsAccessControl({
     toast.success(
       `CMS access of ${user.username} updated. They must sign in to the CMS again.`
     );
+  }
+
+  /** The save failed. Unless it was refused, what is stored tells whether it was made. */
+  async function settle(
+    error: unknown,
+    started: typeof session.current,
+    remember: ReturnType<typeof rememberUser>
+  ) {
+    const person = isRefusal(error) ? null : await readPerson();
+    if (person && wasMade(person, started.stored))
+      await finish(started, person, remember);
+    else await sayFailed(error, person);
   }
 
   async function saveCmsAccess(afterStepUp = false) {
@@ -211,9 +223,7 @@ export function CmsAccessControl({
         return;
       }
       reportError(error, "cms-access");
-      const stored = await readStored(error, started.stored);
-      if (stored) await finish(started, stored, remember);
-      else await sayFailed(error);
+      await settle(error, started, remember);
     }
   }
 
@@ -246,9 +256,11 @@ export function CmsAccessControl({
                   }}
                   value={cmsAccess}
                 >
-                  <option value="none">No access</option>
-                  <option value="writer">Writer</option>
-                  <option value="publisher">Publisher</option>
+                  {Object.entries(ACCESS_NAMES).map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
                 </NativeSelect>
               </Field>
               <p className="text-muted-foreground text-sm">

@@ -170,6 +170,8 @@ export interface ReadinessChecklistProps {
   hasArea: boolean;
   /** Event carries an OASIS event term (#1308); absent while the flag is off. */
   hasEventTerm?: boolean;
+  /** A real warning needs one, and a copy starts without. */
+  hasExpiry: boolean;
   /** Product chosen, and a colour for every product except an Outlook. */
   hasLevel: boolean;
   hasMessage: boolean;
@@ -188,6 +190,7 @@ const STATUS_MEANING: Record<CapStatus, string> = {
 
 export function ReadinessChecklist({
   hasEventTerm,
+  hasExpiry,
   hasLevel,
   hasMessage,
   riskAssessed,
@@ -202,6 +205,7 @@ export function ReadinessChecklist({
     { ok: hasLevel, text: "Product and colour chosen" },
     { ok: riskAssessed, text: "Severity, urgency, certainty assessed" },
     { ok: hasArea, text: "At least one area selected" },
+    { ok: hasExpiry, text: "Expiry time set" },
     // Information, always ticked: an unticked Exercise invites a switch to Actual.
     { ok: true, text: `Status is ${status}: ${STATUS_MEANING[status]}` },
   ];

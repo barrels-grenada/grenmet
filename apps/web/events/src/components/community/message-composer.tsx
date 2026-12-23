@@ -40,7 +40,8 @@ export function MessageComposer({
         className="border-border bg-card sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border p-2 lg:bottom-4"
         onSubmit={(event) => {
           event.preventDefault();
-          send();
+          // useMemberAction shows a failure and the draft stays.
+          void send();
         }}
       >
         <label className="sr-only" htmlFor="message-draft">
@@ -55,7 +56,7 @@ export function MessageComposer({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              send();
+              void send();
             }
           }}
           placeholder={

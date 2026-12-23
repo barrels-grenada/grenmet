@@ -480,7 +480,10 @@ export function checkFreshReview(data) {
   );
 }
 
-/** Codex app reviews on the head, as records (APPROVED counts as clean). */
+/**
+ * The Codex app's newest review on the head, as a record. Only an objection
+ * counts: its approval alone is not the opposing review.
+ */
 function appRecords(data) {
   return data.reviews
     .filter(
@@ -498,7 +501,8 @@ function appRecords(data) {
       url: review.html_url,
       verdict: appVerdict(review),
     }))
-    .slice(-1);
+    .slice(-1)
+    .filter((record) => !cleanVerdict(record.verdict, record.head));
 }
 
 /** A requested change always blocks, whatever the review body says. */

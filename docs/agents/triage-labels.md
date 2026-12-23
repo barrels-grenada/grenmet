@@ -2,25 +2,23 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+The triage states, at most one per issue:
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| Label             | Meaning                                                             |
+| ----------------- | ------------------------------------------------------------------- |
+| `needs-triage`    | Maintainer needs to evaluate this issue                             |
+| `needs-info`      | Waiting on the reporter; back to `needs-triage` when they reply     |
+| `ready-for-agent` | Fully specified, ready for an unattended agent                      |
+| `ready-for-human` | Requires human implementation                                       |
+| `wontfix`         | Will not be actioned; the closing comment says why, or where it is already built |
 
-All five exist in this repo's GitHub labels. These state labels sit alongside the existing classification labels (`bug`, `enhancement`, `question`) and area labels (`frontend`, `backend`, `web/<app>`, etc.) — they do not replace them.
-
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table. Edit the right-hand column to match whatever vocabulary you actually use.
+These state labels sit alongside the existing classification labels (`bug`, `enhancement`, `question`) and area labels (`frontend`, `backend`, `web/<app>`, etc.) — they do not replace them.
 
 ## External pull requests
 
-`/triage` covers external pull requests as well as issues. A pull request is
+Triage covers external pull requests as well as issues. A pull request is
 external when its author has no write access to `barrels-grenada/grenmet`:
 `gh api repos/barrels-grenada/grenmet/collaborators/<login>/permission --jq .permission`
 returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (Dependabot) are not triage work.
@@ -83,8 +81,7 @@ Set by workflows or routines; do not apply them by hand unless a skill says so.
   issue from structured fields only (workflow, job and test names; Sentry
   issue id and title; links), never raw error text.
 - Nobody else. An issue opened by an outsider waits as `needs-triage` until the
-  owner labels it; an agent never promotes it, whatever a skill's wording says
-  (this overrides the vendored `to-prd`, `to-issues` and `triage` skills).
+  owner labels it; an agent never promotes it, whatever a skill's wording says.
 
 An agent files `needs-triage` instead when the fix is unclear or needs an Ask
 First decision. Any `ready-for-agent` issue with an allowed `area:` label is

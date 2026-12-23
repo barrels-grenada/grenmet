@@ -164,7 +164,7 @@ systemctl --user enable --now grenmet-factory-health.timer
 systemctl --user list-timers grenmet-factory-health.timer
 ```
 
-Add `HEAVY_SLOTS` per machine as usual. On MARCUS200 the user manager must run
+On MARCUS200 the user manager must run
 while no one is logged in (`loginctl enable-linger $USER`).
 
 ## Not done here

@@ -157,7 +157,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
-  create (always true). Anyone who may confirm tables may read them. Creators
+  create (always true). Anyone who may confirm tables may read them, but not
+  each person's enrolments (`GET employee-deductions` needs
+  `hr.payroll.read.amounts` or `hr.payroll.rates.manage`). Creators
   and confirmers of any table or type a period uses cannot approve it for issue.
 - `POST periods/{period_id}/table-state-refresh` (organisation-wide
   `hr.payroll.approve` and `hr.payroll.read.amounts`, MFA, not the preparer or quantities approver) copies the
@@ -2194,7 +2196,8 @@ never blocks saving, publishing or swaps. It also reads neighbouring published
 periods so a run or rest gap that crosses a period boundary is seen. Weeks run
 Sunday to Saturday by shift start date. Publishing also runs the check and records any
 warnings on the `PUBLISHED` revision (summary and a `rule_warnings` snapshot entry,
-present only when there are warnings); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
+present only when there are warnings; the reason given for publishing despite them is
+read only in the override log, `rule-overrides`); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
 which reports only the breaches the exchange would introduce for the two employees
 (visible to them and to `roster.view` holders in the department) and never blocks
 approval; the approvals inbox shows it for shift exchanges. Changes
@@ -2492,6 +2495,8 @@ department; transfers and supervisors across organisations are rejected.
 `approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, in #3257 (the table is dropped later) (deprecated in #3244; no approval ever read it).
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
+
+`PATCH /api/v1/hr/employment/{user_id}` answers with the employment record (`EmploymentRecordPublic`), the same body as `GET` and `POST` on that path. Until 22 December 2026 it answered with `UserProfilePublic`; no client read it.
 
 Since #3424 the lists every organisation shares have their own keys instead of `roster.manage`: `roster.shift_types.manage` for `POST /api/v1/hr/rosters/shifts` and `PATCH /api/v1/hr/rosters/shifts/{code}`, `roster.holidays.manage` for adding, loading and editing public holidays, and `roster.holidays.remove` for removing one. As before, only a role held without a scope counts (`global_permission_keys` in effective access). `GET /api/v1/hr/rosters/shifts?include_inactive=true` accepts `roster.manage` or `roster.shift_types.manage`. Migration `rostersharedkeys20270113` copies the three keys to every role holding `roster.manage`, with one `MIGRATION_GRANT` audit row per role and key, except `department-manager` and `department-assistant-manager`, which could never change these lists. A role given `roster.manage` after this release does not get them with it.
 
@@ -3506,7 +3511,10 @@ confirmation of all personnel entries and operational answers. This report does
 not create or approve the employee's attendance record.
 
 Staffing also returns the linked actual attendance ID, arrival/departure and
-workflow review status. M/E coverage references the same D attendance. These
+workflow review status, to readers of the department's attendance
+(`timesheet.read.department` over it) and to each person for their own shift;
+for anyone else who files the report these four fields are null and they write down
+what they observed. M/E coverage references the same D attendance. Where shown, the
 times prefill report observations in Grenada local time; the reporter still
 confirms personnel status. Report edits never change actual attendance. The
 staffing feed omits employee attendance notes and correction reasons.
@@ -3612,7 +3620,7 @@ as a new application. Issuance does not rewrite the original signed evidence.
 
 Roster writes and CSV/grid imports enforce the filing department scope and employee membership. They preserve assignment IDs and protect actual attendance and legacy recorded/submitted/approved timesheets. Catalogue and assignment locks serialize timing edits with first punches. Attendance history reads use the recorded filing department after transfers; unchanged terminal reviews reopen as a fresh cycle, retaining prior steps. Generic workflow submission cannot bypass the attendance submit route.
 
-Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner and named counterpart access remains available.
+Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner access remains available. The colleague of a shift exchange reads the signed copies that name them, whoever a later version names.
 
 ### Explicit CMS access
 

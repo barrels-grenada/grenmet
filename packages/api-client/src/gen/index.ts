@@ -16814,6 +16814,7 @@ export {
   hrActionLeaveRequestPathSchema,
   hrActionLeaveRequestResponseSchema,
   hrActionLeaveRequestStatus200Schema,
+  hrActionLeaveRequestStatus400Schema,
   hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,

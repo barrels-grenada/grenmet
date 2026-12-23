@@ -314,6 +314,18 @@ async def test_retired_shift_types_show_to_roster_makers_and_shift_type_keepers(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     await _shared_rows(db_async)
+    db_async.add(
+        ShiftCatalog(
+            code="RETIRED",
+            label="Retired",
+            category=ShiftCategory.OFF,
+            counts_as_work_hours=False,
+            needs_reason=False,
+            needs_approval=False,
+            is_active=False,
+        )
+    )
+    await db_async.commit()
     for keys, status in (
         ((BROAD,), 200),
         ((SHIFT_TYPES,), 200),
@@ -327,3 +339,6 @@ async def test_retired_shift_types_show_to_roster_makers_and_shift_type_keepers(
             params={"include_inactive": True},
         )
         assert response.status_code == status, keys
+        if status == 200:
+            codes = {shift["code"] for shift in response.json()["data"]}
+            assert {"SHARED", "RETIRED"} <= codes, keys

@@ -88,6 +88,12 @@ ERROR_LEAVE_REQUEST_NOT_FOUND = "Leave request not found"
 ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED = "Not allowed to action this leave request"
 ERROR_LEAVE_REQUEST_NOT_DRAFT = "Only a draft leave request can be submitted"
 ERROR_LEAVE_REQUEST_NOT_SUBMITTED = "This leave request has not been submitted"
+ERROR_LEAVE_REQUEST_DECISION = (
+    "A leave request can only be approved, rejected or cancelled"
+)
+ERROR_LEAVE_REQUEST_IN_WORKFLOW = (
+    "This leave request was sent for approval; decide it in the approvals inbox"
+)
 ERROR_SHIFT_SWAP_NOT_FOUND = "Shift swap request not found"
 ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED = "Not allowed to action this shift swap"
 ERROR_SHIFT_SWAP_NOT_DRAFT = "Only a draft shift swap request can be submitted"

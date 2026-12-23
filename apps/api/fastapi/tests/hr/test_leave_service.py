@@ -1,24 +1,39 @@
 """Leave service tests — permission requirements and state transitions."""
 
+import asyncio
 from datetime import date
 from decimal import Decimal
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.database import async_session_factory
 from src.exceptions import AuthorizationError
 from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveRequest, LeaveType
-from src.hr.leave.schemas import LeaveRequestAction, LeaveRequestCreate
+from src.hr.leave.schemas import (
+    LeaveRequestAction,
+    LeaveRequestCreate,
+    LeaveRequestSubmit,
+)
 from src.hr.leave.service import (
     action_leave_request,
     create_leave_request,
+    submit_leave_request,
     validate_leave_fields,
 )
 from src.hr.models import RequestStatus
-from tests.factories import make_ready_staff, make_supervised_pair, make_user
+from tests.factories import (
+    _load_user_with_roles,
+    assign_role,
+    make_ready_staff,
+    make_role_with_permission,
+    make_supervised_pair,
+    make_user,
+)
 from tests.hr.test_workflow import _setup_leave_template
+from tests.utils.lock_waits import wait_until_blocked
 
 
 @pytest.mark.parametrize(
@@ -215,8 +230,6 @@ async def test_a_form_that_was_never_sent_is_not_decided(
 ) -> None:
     """A form saved before the department had an approval workflow has none until it
     is sent; nobody decides it before that."""
-    from tests.factories import assign_role, make_role_with_permission
-
     manager, employee, dept, _ = await make_supervised_pair(
         db_async, "leave.request.action"
     )
@@ -249,6 +262,98 @@ async def test_a_form_that_was_never_sent_is_not_decided(
     await db_async.refresh(draft)
     assert draft.status == RequestStatus.DRAFT
     assert await ledger.balance(db_async, author.id, "VACATION") == Decimal("30")
+
+
+async def test_a_form_sent_while_a_decision_waits_goes_to_its_workflow(
+    db_async: AsyncSession,
+) -> None:
+    """The manager's request read the form before its author sent it. Once it has the
+    employee's lock it must see the workflow, not only the new status."""
+    manager, author, dept, _ = await make_supervised_pair(
+        db_async, "leave.request.action"
+    )
+    role, _ = await make_role_with_permission(db_async, "leave.request.create.self")
+    await assign_role(db_async, user=author, role=role)
+    await make_ready_staff(db_async, author, dept.id)
+    draft = await create_leave_request(
+        session=db_async,
+        current_user=author,
+        payload=LeaveRequestCreate(
+            department_id=dept.id,
+            leave_type="VACATION",
+            start_date="2026-09-01",
+            end_date="2026-09-03",
+            days_requested=Decimal("3.0"),
+            as_draft=True,
+        ),
+    )
+    assert draft.workflow_instance_id is None
+    await _setup_leave_template(db_async, dept.id)
+    author_id, manager_id, draft_id = author.id, manager.id, draft.id
+    author_has_the_lock = asyncio.Event()
+
+    async def send() -> None:
+        async with async_session_factory() as session:
+            sender = await _load_user_with_roles(session, author_id)
+            await ledger.lock_employee(session, author_id)
+            author_has_the_lock.set()
+            await wait_until_blocked()  # the decision has read the draft and waits
+            await submit_leave_request(
+                session=session,
+                current_user=sender,
+                leave_request_id=draft_id,
+                payload=LeaveRequestSubmit(),
+            )
+
+    async def decide() -> None:
+        async with async_session_factory() as session:
+            actor = await _load_user_with_roles(session, manager_id)
+            await author_has_the_lock.wait()
+            with pytest.raises(HRValidationError, match="approvals inbox"):
+                await action_leave_request(
+                    session=session,
+                    current_user=actor,
+                    leave_request_id=draft_id,
+                    payload=LeaveRequestAction(status=RequestStatus.APPROVED),
+                )
+
+    await asyncio.gather(send(), decide())
+
+    await db_async.refresh(draft)
+    assert draft.status == RequestStatus.SUBMITTED
+    assert draft.workflow_instance_id is not None
+    assert await ledger.balance(db_async, author_id, "VACATION") == Decimal("30")
+
+
+@pytest.mark.parametrize("status", [RequestStatus.DRAFT, RequestStatus.SUBMITTED])
+async def test_a_decision_never_sets_a_sent_form_back(
+    db_async: AsyncSession, status: RequestStatus
+) -> None:
+    manager, employee, dept, _ = await make_supervised_pair(
+        db_async, "leave.request.action"
+    )
+    sent = LeaveRequest(
+        user_id=employee.id,
+        department_id=dept.id,
+        leave_type=LeaveType.VACATION,
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+        days_requested=Decimal("3.0"),
+        status=RequestStatus.SUBMITTED,
+    )
+    db_async.add(sent)
+    await db_async.commit()
+
+    with pytest.raises(HRValidationError, match="approved, rejected or cancelled"):
+        await action_leave_request(
+            session=db_async,
+            current_user=manager,
+            leave_request_id=sent.id,
+            payload=LeaveRequestAction(status=status),
+        )
+
+    await db_async.refresh(sent)
+    assert sent.status == RequestStatus.SUBMITTED
 
 
 async def test_nobody_approves_their_own_leave_without_a_workflow(

@@ -770,9 +770,13 @@ async def test_an_escalation_skips_a_supervisor_who_no_longer_works_there(
     await db_async.commit()
 
     assert await _inbox(db_async, supervisor) == []
-    # The approver and HR still hear about it.
-    assert await _inbox(db_async, approver)
-    assert await _inbox(db_async, hr_admin)
+    # The approver and HR still hear about it, each with the message of this sweep.
+    assert "workflow.step_overdue" in {
+        n.event_key for n in await _inbox(db_async, approver)
+    }
+    assert "workflow.step_escalated" in {
+        n.event_key for n in await _inbox(db_async, hr_admin)
+    }
 
 
 # ── API ───────────────────────────────────────────────────────────────────────

@@ -188,16 +188,27 @@ async def save(args: argparse.Namespace, plans: list[daily_import.Planned]) -> N
             if plan.action != "update" or plan.body is None:
                 continue
             when = f"{plan.observed_at:%Y-%m-%d %H:%M} UTC"
-            # The preview may be old: read the hour again and decide again.
-            fresh, _bodies = await read_live(
-                register, plan.observed_at, plan.observed_at + timedelta(hours=1)
+            # The preview may be old: read the hour again, hold it, and decide again.
+            row = await entries.lock_live_row(
+                register, cl1_import.STATION_ID, plan.observed_at, "SYNOP"
+            )
+            fresh = (
+                None
+                if row is None
+                else daily_import.LiveRow(
+                    state=row["state"],
+                    notes=cl1_import.notes_of(row["body"]),
+                    review_outcome=row["review_outcome"],
+                    body=row["body"] or {},
+                )
             )
             again = daily_import.plan_hour(
                 daily_import.Planned(plan.observed_at, plan.rows, "skip"),
                 plan.wanted,
-                fresh.get(plan.observed_at),
+                fresh,
             )
             if again.action != "update" or again.body is None:
+                await register.rollback()
                 failed.append(f"{when}: changed since the preview ({again.reason})")
                 continue
             data = RegisterObservationCreate(
@@ -211,8 +222,10 @@ async def save(args: argparse.Namespace, plans: list[daily_import.Planned]) -> N
                     register=register, app_session=app_session, data=data, user=actor
                 )
             except AppException as exc:
+                await register.rollback()
                 failed.append(f"{when}: {exc.message}")
             except HTTPException as exc:
+                await register.rollback()
                 failed.append(f"{when}: {exc.detail}")
             else:
                 saved += 1

@@ -224,6 +224,19 @@ async def live_row(
     return dict(row) if row else None
 
 
+async def lock_live_row(
+    register: AsyncSession, station_id: str, observed_at: datetime, kind: str
+) -> dict[str, Any] | None:
+    """The live row of an hour, held until the next commit or rollback.
+
+    Whoever works out a new body from the stored one reads it this way, so that a value
+    somebody else adds in between is not lost. ``create`` may follow in the same
+    transaction. A caller that saves nothing rolls back, to let the hour go.
+    """
+    await lock_key(register, station_id, observed_at, kind)
+    return await live_row(register, station_id, observed_at, kind)
+
+
 PRESSURE_NOTE = (
     "The station's pressure settings could not be read when this was saved, so it "
     "was saved without them. Accepting it or sending it encodes this record again."
@@ -349,8 +362,9 @@ async def create(
     values = data.model_dump()
     values.update(_server_records(notes))
     values["body"] = derive.apply_to_body(values["body"], station)
-    await lock_key(register, data.station_id, data.observed_at, data.kind)
-    existing = await live_row(register, data.station_id, data.observed_at, data.kind)
+    existing = await lock_live_row(
+        register, data.station_id, data.observed_at, data.kind
+    )
     if existing is not None:
         # The same 409 below covers "not your draft" and "already sent": a re-save is
         # a save_draft, refused once any email or WIS2 file is queued or sent. So is

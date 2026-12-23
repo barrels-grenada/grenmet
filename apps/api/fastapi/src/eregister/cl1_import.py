@@ -33,7 +33,7 @@ import calendar
 import csv
 import io
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
@@ -88,7 +88,11 @@ MAX_REMARK_LENGTH = 4000
 # How far a cell may be from a whole number and still hold one: a formula leaves
 # 140.0000000001. A cell with 10.4 holds no code.
 WHOLE_NUMBER_SLACK = Decimal("0.001")
-NAMED_ROWS = 5  # how many short rows a refused file names
+NAMED_ROWS = 5  # how many rows a refused file names
+SHOWN_CELL = 40  # how much of a cell a message repeats
+# Dates outside these years are typing errors. The end of the calendar is one of them:
+# its last hours have no time in UTC.
+FIRST_YEAR, LAST_YEAR = 1900, 2100
 
 (
     YEAR,
@@ -153,10 +157,46 @@ class HourReport:
         return self.observed_at, self.workbook, self.row
 
 
+def shown(cell: str) -> str:
+    """A cell for a message, cut short when it is far too long for one."""
+    return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
+
+
+def _column_letters(column: int) -> str:
+    """The name of a column in Excel: A to Z, then AA, AB and so on."""
+    letters, left = "", column + 1
+    while left:
+        left, last = divmod(left - 1, 26)
+        letters = chr(ord("A") + last) + letters
+    return letters
+
+
+def _first_beyond(cells: Sequence[str]) -> int | None:
+    """The first column after the last one of the sheet that holds anything."""
+    beyond = (c for c in range(MIN_COLUMNS, len(cells)) if cells[c].strip())
+    return next(beyond, None)
+
+
+def _refuse_rows(problem: str, rows: Sequence[str]) -> None:
+    """Refuse the file and name the first of ``rows``, when there are any."""
+    if not rows:
+        return
+    more = len(rows) - NAMED_ROWS
+    raise Cl1FormatError(
+        f"{problem}: {', '.join(rows[:NAMED_ROWS])}"
+        f"{f' and {more} more rows' if more > 0 else ''}."
+    )
+
+
 def read_sheet(text: str) -> list[tuple[int, list[str]]]:
-    """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
+    """Data rows as (sheet row number, cells). Row 1 is the header and is checked.
+
+    A file that was cut off, a short row and a value beyond the last column refuse the
+    whole file: any of them can put a value in the wrong place.
+    """
     rows: list[list[str]] = []
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
+    # Strict: a file that ends inside a quoted cell is an error, not an empty value.
+    reader = csv.reader(io.StringIO(text.lstrip("﻿")), strict=True)
     try:
         while (cells := next(reader, None)) is not None:
             rows.append(cells)
@@ -179,17 +219,23 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
         for number, cells in enumerate(rows[1:], start=2)
         if any(cell.strip() for cell in cells)
     ]
-    short = [
-        f"row {number} has {len(cells)}"
-        for number, cells in held
-        if len(cells) < MIN_COLUMNS
-    ]
-    if short:
-        more = len(short) - NAMED_ROWS
-        raise Cl1FormatError(
-            f"Too few columns, {MIN_COLUMNS} expected: {', '.join(short[:NAMED_ROWS])}"
-            f"{f' and {more} more rows' if more > 0 else ''}."
-        )
+    _refuse_rows(
+        f"Too few columns, {MIN_COLUMNS} expected",
+        [
+            f"row {number} has {len(cells)}"
+            for number, cells in held
+            if len(cells) < MIN_COLUMNS
+        ],
+    )
+    # The column only: what stands there may be a name.
+    _refuse_rows(
+        f"Values beyond the last column ({_column_letters(MIN_COLUMNS - 1)})",
+        [
+            f"row {number} in column {_column_letters(column)}"
+            for number, cells in held
+            if (column := _first_beyond(cells)) is not None
+        ],
+    )
     return held
 
 
@@ -250,7 +296,7 @@ def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
         SynopValidationIssue(
             field=name,
             code="unreadable_cell",
-            message=f"Cannot read {cell.strip()!r} in the sheet.",
+            message=f"Cannot read {shown(cell.strip())} in the sheet.",
             severity="error",
         )
     )
@@ -301,12 +347,6 @@ def _is_unobserved(cells: Sequence[str]) -> bool:
     return all(_empty_or_zero(cells[c]) for c in (SEA_LEVEL_PRESSURE, DRY_BULB))
 
 
-def _column_letters(column: int) -> str:
-    """The name of a column in Excel: A to Z, then AA to AK."""
-    first, last = divmod(column, 26)
-    return ("A" if first else "") + chr(ord("A") + last)
-
-
 def _values_not_saved(cells: Sequence[str]) -> list[SynopValidationIssue]:
     """A warning when an hour that counts as not observed holds other values."""
     held = [
@@ -333,6 +373,8 @@ def _local_time(
 ) -> datetime | None:
     year, month, day, hour = (read(cells[i]) for i in (YEAR, MONTH, DAY, HOUR))
     if None in (year, month, day, hour):
+        return None
+    if not FIRST_YEAR <= (year or 0) <= LAST_YEAR:
         return None
     try:
         local = datetime(year or 0, month or 0, day or 0, hour or 0, tzinfo=zone)
@@ -473,6 +515,15 @@ def _workbook(
                 "1000.0 hPa. Check that it was read.",
             )
         )
+    if body["air_temp"] == "000":
+        issues.append(
+            _warning(
+                "air_temp",
+                "dry_bulb_of_zero",
+                "The dry bulb is 0 in the sheet, which is stored as 0.0 °C. Check that "
+                "it was read.",
+            )
+        )
     weather, weather_note = _weather(cells, issues)
     body.update(weather)
     body.update(_layers(cells, issues))
@@ -483,6 +534,15 @@ def _workbook(
     remark = cells[REMARKS].strip()
     if remark and remark != "0":
         body["s3_remarks"] = remark[:MAX_REMARK_LENGTH]
+        if len(remark) > MAX_REMARK_LENGTH:
+            issues.append(
+                _warning(
+                    "s3_remarks",
+                    "remark_cut",
+                    f"The remark has {len(remark)} characters; only the first "
+                    f"{MAX_REMARK_LENGTH} are stored.",
+                )
+            )
     body["notes"] = " ".join(
         part
         for part in (
@@ -522,7 +582,10 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
                 SynopValidationIssue(
                     field="time_utc",
                     code="unreadable_cell",
-                    message="The year, month, day and hour of this row cannot be read.",
+                    message=(
+                        "The year, month, day and hour of this row cannot be read as a "
+                        f"date from {FIRST_YEAR} to {LAST_YEAR}."
+                    ),
                     severity="error",
                 )
             ],
@@ -667,13 +730,21 @@ def hours_without_a_row(
 
 
 def _mark_duplicates(reports: Sequence[HourReport]) -> set[int]:
-    """Block every row after the first for the same UTC hour; return their row numbers."""
-    first: dict[datetime, int] = {}
-    repeated: set[int] = set()
+    """Block all rows that share one UTC hour; return their row numbers.
+
+    Nobody can say which of them is the right one: a mistyped day puts a good row at
+    the hour of another. A row of zeros holds nothing, so it does not count.
+    """
+    by_hour: dict[datetime, list[HourReport]] = defaultdict(list)
     for report in reports:
-        if report.observed_at is None or report.status == "not_observed":
+        if report.observed_at is not None and report.status != "not_observed":
+            by_hour[report.observed_at].append(report)
+    repeated: set[int] = set()
+    for hour, same in by_hour.items():
+        if len(same) == 1:
             continue
-        if report.observed_at in first:
+        *others, last = [str(report.row) for report in same]
+        for report in same:
             repeated.add(report.row)
             report.status = "blocked"
             report.issues.append(
@@ -681,14 +752,13 @@ def _mark_duplicates(reports: Sequence[HourReport]) -> set[int]:
                     field="time_utc",
                     code="duplicate_hour",
                     message=(
-                        f"Sheet row {first[report.observed_at]} is already this hour "
-                        f"({report.observed_at:%Y-%m-%d %H:%M} UTC)."
+                        f"Sheet rows {', '.join(others)} and {last} are for the same "
+                        f"hour ({hour:%Y-%m-%d %H:%M} UTC), so none of them is saved. "
+                        "Correct the day or the hour, or delete the row that is wrong."
                     ),
                     severity="error",
                 )
             )
-        else:
-            first[report.observed_at] = report.row
     return repeated
 
 
@@ -831,6 +901,12 @@ def without_import_mark(body: dict[str, Any]) -> dict[str, Any]:
             marked = str(holder["notes"])
             holder["notes"] = EDITED_NOTE_PREFIX + marked[len(IMPORT_NOTE_PREFIX) :]
     return changed
+
+
+def notes_of(body: object) -> str | None:
+    """The notes of a stored entry, or none."""
+    notes = body.get("notes") if isinstance(body, Mapping) else None
+    return notes if isinstance(notes, str) else None
 
 
 def is_imported(notes: object) -> bool:

@@ -30,6 +30,7 @@ from .cl1_import import (
     UTC_OFFSET_HOURS,
     carry_over,
     may_update,
+    notes_of,
 )
 from .models import STATUS_QUEUED, STATUS_SENT, ERegisterSend
 from .qc import AUDIT_ENTITY
@@ -166,13 +167,6 @@ async def convert_month(
 
 HTTP_CONFLICT = 409
 
-_LIVE_ROW = text(
-    "SELECT state::text AS state, body->>'notes' AS notes, review_outcome, body"
-    " FROM register_observations WHERE station_id = :station AND kind = 'SYNOP'"
-    " AND observed_at = :at AND state NOT IN ('rejected', 'superseded')"
-)
-
-
 #: The state shown for an imported hour whose correction is not approved yet.
 WAITS_FOR_CORRECTION = "replaced, but public until its correction is approved"
 
@@ -184,7 +178,7 @@ _STILL_IMPORTED = public.public_query(
     WHERE o.station_id = :station AND o.kind = 'SYNOP'
       AND o.observed_at = ANY(CAST(:hours AS timestamptz[]))
       AND o.supersedes_id IS NULL
-      AND starts_with(coalesce(o.body->>'notes', ''), :import_mark)
+      AND starts_with(%OWN_NOTES%, :import_mark)
       AND (o.state NOT IN ('rejected', 'superseded') OR %PUBLIC_ROW%)
     ORDER BY o.observed_at, o.created_at
     """
@@ -240,26 +234,21 @@ async def save_hours(
 
     ``state`` is ``draft`` or ``historical``. An hour already in the register is
     refreshed in place only when this importer made it and nobody reviewed it
-    (``cl1_import.may_update``); anything else is left alone and listed.
+    (``cl1_import.may_update``); anything else is left alone and listed. Each hour is
+    held from the reading of its row to its save, so a daily value that another script
+    adds meanwhile is carried over too.
     """
     outcome = SaveOutcome()
     for observed_at, workbook, row in sorted(ready, key=lambda item: item[0]):
         when = f"{observed_at:%Y-%m-%d %H:%M} UTC (sheet row {row})"
-        live = (
-            (
-                await register.execute(
-                    _LIVE_ROW, {"station": STATION_ID, "at": observed_at}
-                )
-            )
-            .mappings()
-            .first()
-        )
+        live = await entries.lock_live_row(register, STATION_ID, observed_at, "SYNOP")
         if live is not None and not may_update(
             live["state"],
-            live["notes"],
+            notes_of(live["body"]),
             live["review_outcome"],
             historical=state == "historical",
         ):
+            await register.rollback()
             outcome.skipped.append(f"{when}: already there as {live['state']}")
             continue
         before = (live["body"] or {}) if live is not None else {}
@@ -276,13 +265,18 @@ async def save_hours(
                 data=data,
                 user=actor,
                 state=state,
+                # A correction that was being saved when this run asked for the hour.
+                expect_empty=live is None,
+                seen_updated_at=live["updated_at"] if live is not None else None,
             )
         except AppException as exc:
+            await register.rollback()
             if exc.status_code == HTTP_CONFLICT:
                 outcome.skipped.append(f"{when}: already there (another entry)")
             else:
                 outcome.failed.append(f"{when}: {exc.message}")
         except HTTPException as exc:  # the 422 of require_valid_synop
+            await register.rollback()
             outcome.failed.append(f"{when}: {exc.detail}")
         else:
             if was_created:

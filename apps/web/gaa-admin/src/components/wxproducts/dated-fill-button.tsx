@@ -1,0 +1,161 @@
+"use client";
+
+import type { ProductField, ProductValues } from "@barrelsgd/gms/products";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import { useEffect, useEffectEvent, useState } from "react";
+import { reportError } from "@/lib/report-error";
+import { TIDE_STANDING_NOTE } from "@/lib/wxproducts/almanac-fill";
+
+export interface FillApply {
+  patch: ProductValues;
+  prefix: string;
+  rows: number;
+}
+
+export interface FillProps {
+  automatic?: boolean;
+  beginFill?: (
+    fields: readonly ProductField[],
+    prefix: string,
+    date: string | null
+  ) => {
+    current: () => boolean;
+    hasSuggestions: boolean;
+    values: ProductValues;
+  };
+  date: string | null;
+  fields: readonly ProductField[];
+  onFill: (apply: FillApply) => string[];
+}
+
+interface Answer {
+  notes: string[];
+  patch: ProductValues;
+  rows?: number;
+  summary?: string[];
+}
+
+/** What each button fills, so their names differ for a screen reader. */
+const FILLS = {
+  almanac: "sun and moon",
+  "tide table": "tides",
+  register: "midday temperature",
+};
+
+/** One read per date or explicit retry. Ordinary edits never start a read. */
+export function DatedFillButton({
+  automatic,
+  beginFill,
+  date,
+  fields,
+  onFill,
+  prefix,
+  read,
+  source,
+  hint,
+  values,
+}: FillProps & {
+  prefix: string;
+  read: (
+    day: string,
+    signal: AbortSignal,
+    current: ProductValues
+  ) => Promise<Answer>;
+  source: "almanac" | "tide table" | "register";
+  hint: string;
+  values: ProductValues;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [lines, setLines] = useState<string[]>([]);
+  const fill = useEffectEvent(async (signal: AbortSignal) => {
+    const start = beginFill?.(fields, prefix, date);
+    setLines([]);
+    setError("");
+    setBusy(Boolean(date));
+    if (!date) return;
+    try {
+      const result = await read(date, signal, start?.values ?? values);
+      if (signal.aborted) return;
+      if (start && !start.current()) {
+        setLines([
+          `Not filled: the form changed while the ${source} was read. Use Fill again.`,
+        ]);
+        return;
+      }
+      const { patch, rows = 0, notes, summary = [] } = result;
+      const written = onFill({ patch, prefix, rows });
+      if (written.length) {
+        setLines([hint, ...summary, ...notes]);
+      } else if (start?.hasSuggestions) {
+        setLines([hint]);
+      } else if (source === "almanac" && !Object.keys(patch).length) {
+        setLines(["No almanac values for this date."]);
+      } else if (notes.length) {
+        setLines(notes);
+      } else {
+        setLines([
+          source === "register"
+            ? "Nothing to fill: the midday temperature already has a value."
+            : "Nothing to fill: these fields already have values.",
+        ]);
+      }
+    } catch (cause) {
+      if (signal.aborted) return;
+      reportError(cause, "wxproducts");
+      setError(`The ${source} could not be read. Nothing was filled.`);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  });
+
+  useEffect(() => {
+    if (!(automatic || (date && attempt))) return;
+    const controller = new AbortController();
+    void fill(controller.signal);
+    return () => controller.abort();
+  }, [automatic, attempt, date]);
+
+  return (
+    <div className="flex basis-full flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          disabled={busy || !date}
+          onClick={() => setAttempt((count) => count + 1)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          {busy ? (
+            `Reading the ${source}…`
+          ) : (
+            <>
+              Fill again<span className="sr-only">: {FILLS[source]}</span>
+            </>
+          )}
+        </Button>
+        {date ? null : (
+          <span className="text-muted-foreground text-xs">
+            {source === "register"
+              ? "Set the issue date first."
+              : "Set the date for this day first."}
+          </span>
+        )}
+      </div>
+      {source === "tide table" ? (
+        <p className="text-muted-foreground text-xs">{TIDE_STANDING_NOTE}</p>
+      ) : null}
+      <div
+        aria-live="polite"
+        className={
+          error
+            ? "text-destructive space-y-0.5 text-xs"
+            : "text-muted-foreground space-y-0.5 text-xs"
+        }
+      >
+        {error || lines.map((line) => <p key={line}>{line}</p>)}
+      </div>
+    </div>
+  );
+}

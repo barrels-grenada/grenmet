@@ -1068,6 +1068,7 @@ export { transportDiscardTimetableDraft } from "./transportDiscardTimetableDraft
 export { transportGetAccess } from "./transportGetAccess.js";
 export { transportGetCatalogue } from "./transportGetCatalogue.js";
 export { transportGetCurrentTimetable } from "./transportGetCurrentTimetable.js";
+export { transportGetMyAccess } from "./transportGetMyAccess.js";
 export { transportGetSavedStop } from "./transportGetSavedStop.js";
 export { transportGetStopTimetable } from "./transportGetStopTimetable.js";
 export { transportGetTimetableVersion } from "./transportGetTimetableVersion.js";

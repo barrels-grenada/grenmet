@@ -38,7 +38,10 @@ class RunStopView(BaseModel):
     stopName: str
     scheduledAt: UtcDateTime | None
     timepoint: bool
-    reachedAt: UtcDateTime | None
+    reachedAt: UtcDateTime | None = Field(
+        description="When the driver pressed, or when the server got it."
+    )
+    reachedLate: bool = Field(description="The mark arrived well after it was pressed.")
 
 
 class RunView(BaseModel):
@@ -89,6 +92,7 @@ class DriverRuns(BaseModel):
 
 class RunBoard(BaseModel):
     day: date
+    checkedAt: UtcDateTime
     runs: list[OfficeRunView]
 
 
@@ -193,6 +197,7 @@ class NextBus(BaseModel):
     )
     lastStopName: str | None
     lastStopReachedAt: UtcDateTime | None
+    lastStopReportedLate: bool
     minutesLateAtLastStop: int | None = Field(description="Negative when early.")
     stopsBefore: int = Field(description="Stops still to pass before this one.")
 
@@ -314,3 +319,11 @@ class SkippedDay(BaseModel):
 class RunDriverSeries(BaseModel):
     assigned: list[date]
     skipped: list[SkippedDay]
+
+
+class MyAccess(BaseModel):
+    """What to show this person. Every route still checks its own key."""
+
+    canDrive: bool
+    canRide: bool
+    canUseOffice: bool

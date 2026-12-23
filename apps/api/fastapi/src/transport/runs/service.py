@@ -19,7 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import public_holidays
 from src.auth.eligibility import has_effective_permission
 from src.auth.models import Role, User, UserRoleAssignment, UserRoleLink
-from src.auth.policy import assignment_in_effect_clause, require_permission
+from src.auth.policy import (
+    assignment_in_effect_clause,
+    has_permission,
+    require_permission,
+)
 from src.exceptions import NotFoundError
 from src.transport.config import transport_settings
 from src.transport.exceptions import TransportConflict
@@ -51,6 +55,8 @@ DRIVER_ROLE = "transport-driver"
 CHECK_IN_BEFORE = timedelta(minutes=30)
 #: A run's marks and check-ins stay plausible this long after its last time.
 OPEN_AFTER = timedelta(hours=2)
+#: A mark that reached the server this long after it was pressed is called late.
+LATE_REPORT_AFTER = timedelta(minutes=2)
 #: How far ahead the office assigns drivers.
 ASSIGN_AHEAD = timedelta(days=14)
 
@@ -90,7 +96,17 @@ class DayRun:
     shift_name: str
     run: Run | None
     stops: list[tuple[TimetableStopTime, str]]
+    #: When the server got each mark; order and undo go by this.
     reached: dict[int, datetime]
+    pressed: dict[int, datetime]
+
+    def shown(self, stop: int) -> datetime | None:
+        """What people are told: the time pressed, else the server's."""
+        return self.pressed.get(stop) or self.reached.get(stop)
+
+    def reported_late(self, stop: int) -> bool:
+        shown = self.shown(stop)
+        return shown is not None and self.reached[stop] - shown > LATE_REPORT_AFTER
 
     @property
     def departs(self) -> datetime:
@@ -221,12 +237,15 @@ async def _day_runs(
     ).tuples():
         stops[stop_time.trip_id].append((stop_time, name))
     reached: dict[int, dict[int, datetime]] = defaultdict(dict)
+    pressed: dict[int, dict[int, datetime]] = defaultdict(dict)
     for arrival in await session.scalars(
         select(RunStopArrival).where(
             RunStopArrival.run_id.in_([run.id for _, run in chosen.values() if run])
         )
     ):
         reached[arrival.run_id][arrival.stop_sequence] = arrival.reached_at
+        if arrival.pressed_at:
+            pressed[arrival.run_id][arrival.stop_sequence] = arrival.pressed_at
     routes = {route.id: route for route in await session.scalars(select(Route))}
     shifts = {shift.id: shift.name for shift in await session.scalars(select(Shift))}
     return sorted(
@@ -239,6 +258,7 @@ async def _day_runs(
                 run=run,
                 stops=stops[trip.id],
                 reached=reached[run.id] if run else {},
+                pressed=pressed[run.id] if run else {},
             )
             for trip, run in chosen.values()
         ),
@@ -297,7 +317,8 @@ def _view(item: DayRun) -> schemas.RunView:
                 if stop.departure_seconds is None
                 else _at(item.day, stop.departure_seconds),
                 timepoint=stop.timepoint,
-                reachedAt=item.reached.get(stop.stop_sequence),
+                reachedAt=item.shown(stop.stop_sequence),
+                reachedLate=item.reported_late(stop.stop_sequence),
             )
             for stop, name in item.stops
         ],
@@ -322,6 +343,17 @@ async def _locked_run(session: AsyncSession, trip_id: int, day: date) -> Run:
 
 
 # --- Driver -----------------------------------------------------------------
+
+
+def get_my_access(user: User) -> schemas.MyAccess:
+    def has(key: str) -> bool:
+        return has_permission(current_user=user, permission_key=key)
+
+    return schemas.MyAccess(
+        canDrive=has("transport.drive"),
+        canRide=has("transport.ride"),
+        canUseOffice=has("transport.view"),
+    )
 
 
 async def list_my_runs(
@@ -459,9 +491,19 @@ async def _apply(
                 stop_sequence=payload.stopSequence,
                 stop_id=stop_id,
                 reached_at=moment,
+                pressed_at=_believable(item, payload.deviceTime, moment),
             )
         )
     return True
+
+
+def _believable(item: DayRun, device: datetime, moment: datetime) -> datetime | None:
+    """A phone's clock is not proof: keep its time only near the run and not
+    long before the mark arrived."""
+    earliest = max(item.departs - timedelta(hours=1), moment - OPEN_AFTER)
+    if not earliest <= device <= moment + timedelta(minutes=1):
+        return None
+    return min(device, moment)
 
 
 async def _undo_stop(
@@ -762,7 +804,9 @@ async def list_run_board(
         else await _day_runs(session, main, day)
     )
     return schemas.RunBoard(
-        day=day or today, runs=await _office_views(session, main, items)
+        day=day or today,
+        checkedAt=now(),
+        runs=await _office_views(session, main, items),
     )
 
 
@@ -789,7 +833,9 @@ def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
         scheduled = _at(item.day, known)
         if stop.stop_sequence == last:
             last_name = name
-            minutes_late = _minutes(item.reached[last] - scheduled)
+            seen = item.shown(last)
+            assert seen is not None
+            minutes_late = _minutes(seen - scheduled)
         if stop.stop_sequence <= last:
             continue
         if stop.stop_id != stop_id:
@@ -816,7 +862,8 @@ def _next_call(item: DayRun, stop_id: int) -> schemas.NextBus | None:
             if not under_way and overdue >= timedelta(minutes=1)
             else None,
             lastStopName=last_name,
-            lastStopReachedAt=item.reached.get(last),
+            lastStopReachedAt=item.shown(last),
+            lastStopReportedLate=item.reported_late(last),
             minutesLateAtLastStop=minutes_late,
             stopsBefore=before,
         )

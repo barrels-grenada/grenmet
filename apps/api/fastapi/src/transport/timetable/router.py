@@ -5,7 +5,7 @@ from fastapi import APIRouter, status
 from src.auth.browser import BrowserUser
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
-from src.transport.dependencies import TransportSession
+from src.transport.dependencies import BusUser, TransportSession
 
 from . import schemas, service
 
@@ -59,10 +59,10 @@ async def get_access(*, user: BrowserUser) -> Any:
     response_model=schemas.TransportCatalogue,
     status_code=status.HTTP_200_OK,
     summary="Get the transport reference registry",
-    description="Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.",
+    description="Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it, with the account sign-in or the Bus app's.",
     responses={**AUTHENTICATED, **UNAVAILABLE},
 )
-async def get_catalogue(*, _user: BrowserUser, session: TransportSession) -> Any:
+async def get_catalogue(*, _user: BusUser, session: TransportSession) -> Any:
     return await service.catalogue(session)
 
 
@@ -138,12 +138,10 @@ async def update_stop(
     response_model=schemas.TimetableVersionDetail,
     status_code=status.HTTP_200_OK,
     summary="Get the timetable in force",
-    description="Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.",
+    description="Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it, with the account sign-in or the Bus app's.",
     responses={**AUTHENTICATED, **NOT_FOUND, **UNAVAILABLE},
 )
-async def get_current_timetable(
-    *, _user: BrowserUser, session: TransportSession
-) -> Any:
+async def get_current_timetable(*, _user: BusUser, session: TransportSession) -> Any:
     return await service.current_timetable(session)
 
 

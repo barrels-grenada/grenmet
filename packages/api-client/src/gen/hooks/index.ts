@@ -5791,6 +5791,12 @@ export {
   transportGetCurrentTimetableQueryOptions,
   useTransportGetCurrentTimetable,
 } from "./useTransportGetCurrentTimetable.js";
+export type { TransportGetMyAccessQueryKey } from "./useTransportGetMyAccess.js";
+export {
+  transportGetMyAccessQueryKey,
+  transportGetMyAccessQueryOptions,
+  useTransportGetMyAccess,
+} from "./useTransportGetMyAccess.js";
 export type { TransportGetSavedStopQueryKey } from "./useTransportGetSavedStop.js";
 export {
   transportGetSavedStopQueryKey,

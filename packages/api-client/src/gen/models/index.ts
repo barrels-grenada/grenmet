@@ -1010,6 +1010,7 @@ export type { MissingHours } from "./MissingHours.js";
 export type { MissingHoursCounts } from "./MissingHoursCounts.js";
 export type { MovementKind } from "./MovementKind.js";
 export { movementKind } from "./MovementKind.js";
+export type { MyAccess } from "./MyAccess.js";
 export type { MyDeductionPublic } from "./MyDeductionPublic.js";
 export type { MyDeductionsPublic } from "./MyDeductionsPublic.js";
 export type { MyMembershipPublic } from "./MyMembershipPublic.js";

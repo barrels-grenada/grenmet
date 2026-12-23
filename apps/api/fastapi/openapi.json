@@ -71499,7 +71499,7 @@
           "transport"
         ],
         "summary": "Get the transport reference registry",
-        "description": "Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.",
+        "description": "Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it, with the account sign-in or the Bus app's.",
         "operationId": "transportGetCatalogue",
         "responses": {
           "200": {
@@ -71976,7 +71976,7 @@
           "transport"
         ],
         "summary": "Get the timetable in force",
-        "description": "Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.",
+        "description": "Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it, with the account sign-in or the Bus app's.",
         "operationId": "transportGetCurrentTimetable",
         "responses": {
           "200": {
@@ -72963,6 +72963,76 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/transport/me/access": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "What I can do on the staff bus",
+        "operationId": "transportGetMyAccess",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/transport/me/runs": {
@@ -148421,6 +148491,30 @@
         ],
         "title": "MovementKind"
       },
+      "MyAccess": {
+        "properties": {
+          "canDrive": {
+            "type": "boolean",
+            "title": "Candrive"
+          },
+          "canRide": {
+            "type": "boolean",
+            "title": "Canride"
+          },
+          "canUseOffice": {
+            "type": "boolean",
+            "title": "Canuseoffice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canDrive",
+          "canRide",
+          "canUseOffice"
+        ],
+        "title": "MyAccess",
+        "description": "What to show this person. Every route still checks its own key."
+      },
       "MyDeductionPublic": {
         "properties": {
           "id": {
@@ -149023,6 +149117,10 @@
             ],
             "title": "Laststopreachedat"
           },
+          "lastStopReportedLate": {
+            "type": "boolean",
+            "title": "Laststopreportedlate"
+          },
           "minutesLateAtLastStop": {
             "anyOf": [
               {
@@ -149059,6 +149157,7 @@
           "minutesLateToStart",
           "lastStopName",
           "lastStopReachedAt",
+          "lastStopReportedLate",
           "minutesLateAtLastStop",
           "stopsBefore"
         ],
@@ -169589,6 +169688,11 @@
             "format": "date",
             "title": "Day"
           },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checkedat"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/OfficeRunView"
@@ -169600,6 +169704,7 @@
         "type": "object",
         "required": [
           "day",
+          "checkedAt",
           "runs"
         ],
         "title": "RunBoard"
@@ -169958,7 +170063,13 @@
                 "type": "null"
               }
             ],
-            "title": "Reachedat"
+            "title": "Reachedat",
+            "description": "When the driver pressed, or when the server got it."
+          },
+          "reachedLate": {
+            "type": "boolean",
+            "title": "Reachedlate",
+            "description": "The mark arrived well after it was pressed."
           }
         },
         "type": "object",
@@ -169968,7 +170079,8 @@
           "stopName",
           "scheduledAt",
           "timepoint",
-          "reachedAt"
+          "reachedAt",
+          "reachedLate"
         ],
         "title": "RunStopView"
       },

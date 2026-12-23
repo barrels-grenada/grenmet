@@ -52,6 +52,16 @@ StopId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
 
 @router.get(
+    "/me/access",
+    response_model=schemas.MyAccess,
+    summary="What I can do on the staff bus",
+    responses=READ,
+)
+async def get_my_access(*, user: BusUser) -> Any:
+    return service.get_my_access(user)
+
+
+@router.get(
     "/me/runs",
     response_model=schemas.DriverRuns,
     summary="List my bus runs today",

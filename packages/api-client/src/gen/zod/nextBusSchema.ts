@@ -81,6 +81,10 @@ export const nextBusSchema = z.object({
    */
   lastStopReachedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Laststopreportedlate
+   */
+  lastStopReportedLate: z.boolean(),
+  /**
    * Minuteslateatlaststop
    * Negative when early.
    */

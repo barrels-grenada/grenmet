@@ -1081,6 +1081,7 @@ export { transportDiscardTimetableDraft } from "./clients/transportDiscardTimeta
 export { transportGetAccess } from "./clients/transportGetAccess.js";
 export { transportGetCatalogue } from "./clients/transportGetCatalogue.js";
 export { transportGetCurrentTimetable } from "./clients/transportGetCurrentTimetable.js";
+export { transportGetMyAccess } from "./clients/transportGetMyAccess.js";
 export { transportGetSavedStop } from "./clients/transportGetSavedStop.js";
 export { transportGetStopTimetable } from "./clients/transportGetStopTimetable.js";
 export { transportGetTimetableVersion } from "./clients/transportGetTimetableVersion.js";
@@ -6954,6 +6955,12 @@ export {
   transportGetCurrentTimetableQueryOptions,
   useTransportGetCurrentTimetable,
 } from "./hooks/useTransportGetCurrentTimetable.js";
+export type { TransportGetMyAccessQueryKey } from "./hooks/useTransportGetMyAccess.js";
+export {
+  transportGetMyAccessQueryKey,
+  transportGetMyAccessQueryOptions,
+  useTransportGetMyAccess,
+} from "./hooks/useTransportGetMyAccess.js";
 export type { TransportGetSavedStopQueryKey } from "./hooks/useTransportGetSavedStop.js";
 export {
   transportGetSavedStopQueryKey,
@@ -8414,6 +8421,7 @@ export type { MissingHours } from "./models/MissingHours.js";
 export type { MissingHoursCounts } from "./models/MissingHoursCounts.js";
 export type { MovementKind } from "./models/MovementKind.js";
 export { movementKind } from "./models/MovementKind.js";
+export type { MyAccess } from "./models/MyAccess.js";
 export type { MyDeductionPublic } from "./models/MyDeductionPublic.js";
 export type { MyDeductionsPublic } from "./models/MyDeductionsPublic.js";
 export type { MyMembershipPublic } from "./models/MyMembershipPublic.js";
@@ -20608,6 +20616,7 @@ export {
   monitoringReportClientErrorStatus429Schema,
 } from "./zod/monitoringReportClientErrorSchema.js";
 export { movementKindSchema } from "./zod/movementKindSchema.js";
+export { myAccessSchema } from "./zod/myAccessSchema.js";
 export { myDeductionPublicSchema } from "./zod/myDeductionPublicSchema.js";
 export { myDeductionsPublicSchema } from "./zod/myDeductionsPublicSchema.js";
 export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
@@ -24558,6 +24567,15 @@ export {
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,
 } from "./zod/transportGetCurrentTimetableSchema.js";
+export {
+  transportGetMyAccessErrorSchema,
+  transportGetMyAccessResponseSchema,
+  transportGetMyAccessStatus200Schema,
+  transportGetMyAccessStatus401Schema,
+  transportGetMyAccessStatus403Schema,
+  transportGetMyAccessStatus422Schema,
+  transportGetMyAccessStatus503Schema,
+} from "./zod/transportGetMyAccessSchema.js";
 export {
   transportGetSavedStopErrorSchema,
   transportGetSavedStopResponseSchema,

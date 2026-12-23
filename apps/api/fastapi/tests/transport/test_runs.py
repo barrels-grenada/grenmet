@@ -1006,3 +1006,69 @@ async def test_old_check_ins_are_deleted_only_when_switched_on(
     clock["now"] = at("2026-06-09T04:20")
     assert await jobs.purge_check_ins({}) == 1
     assert await kept() == 0
+
+
+async def test_riders_see_the_time_the_driver_pressed_when_it_is_believable(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+
+    async def mark(stop: int, pressed: str) -> dict[str, Any]:
+        response = await world.client.post(
+            f"{ME}/run-steps",
+            json={
+                "runId": run,
+                "step": "stop",
+                "stopSequence": stop,
+                "deviceTime": f"{TUESDAY}T{pressed}:00-04:00",
+            },
+            headers=headers_for(world.driver) | {"Idempotency-Key": f"mark-{stop}"},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["run"]["stops"][stop - 1]
+
+    # Sent ten minutes after the press, from a place without signal.
+    clock["now"] = at(f"{TUESDAY}T11:12")
+    first = await mark(1, "11:02")
+    assert instant(first["reachedAt"]) == at(f"{TUESDAY}T11:02")
+    assert first["reachedLate"] is True
+    bus = (await world.next_bus(2))["buses"][0]
+    assert instant(bus["lastStopReachedAt"]) == at(f"{TUESDAY}T11:02")
+    assert (bus["minutesLateAtLastStop"], bus["lastStopReportedLate"]) == (2, True)
+    # A phone clock running ahead is not believed.
+    second = await mark(2, "11:40")
+    assert instant(second["reachedAt"]) == at(f"{TUESDAY}T11:12")
+    assert second["reachedLate"] is False
+
+
+async def test_the_app_learns_the_roles_and_reads_the_timetable(
+    world: World, db_async: AsyncSession
+) -> None:
+    await _bus_member(db_async, world.driver)
+    await _bus_member(db_async, world.rider)
+    client = world.client
+
+    async def access(user: User) -> dict[str, bool]:
+        response = await client.get(f"{ME}/access", headers=app_headers(user))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    nothing = {"canDrive": False, "canRide": False, "canUseOffice": False}
+    assert await access(world.driver) == nothing | {"canDrive": True}
+    assert await access(world.rider) == nothing | {"canRide": True}
+    rider = app_headers(world.rider)
+    for path in ("catalogue", "timetable/current"):
+        url = f"/api/v1/transport/{path}"
+        assert (await client.get(url, headers=rider)).status_code == 200
+        other = app_headers(world.rider, "janitor")
+        assert (await client.get(url, headers=other)).status_code == 401
+    assert (await client.get(f"{ME}/access")).status_code == 401
+
+
+async def test_the_board_says_when_it_was_read(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    response = await world.client.get(
+        f"{ADMIN}/runs", headers=headers_for(world.viewer)
+    )
+    assert instant(response.json()["checkedAt"]) == clock["now"]

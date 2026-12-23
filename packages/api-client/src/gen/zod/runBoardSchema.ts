@@ -15,6 +15,10 @@ export const runBoardSchema = z.object({
    */
   day: z.iso.date(),
   /**
+   * Checkedat
+   */
+  checkedAt: z.iso.datetime(),
+  /**
    * Runs
    */
   runs: z.array(officeRunViewSchema),

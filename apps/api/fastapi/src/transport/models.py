@@ -233,7 +233,9 @@ class RunStopArrival(TransportModel):
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     stop_sequence: Mapped[int] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
+    #: The server's time. ``pressed_at`` is the phone's, kept when believable.
     reached_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CheckIn(TransportModel):

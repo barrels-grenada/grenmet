@@ -11052,6 +11052,7 @@ export {
   monitoringReportClientErrorStatus429Schema,
 } from "./monitoringReportClientErrorSchema.js";
 export { movementKindSchema } from "./movementKindSchema.js";
+export { myAccessSchema } from "./myAccessSchema.js";
 export { myDeductionPublicSchema } from "./myDeductionPublicSchema.js";
 export { myDeductionsPublicSchema } from "./myDeductionsPublicSchema.js";
 export { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
@@ -15002,6 +15003,15 @@ export {
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,
 } from "./transportGetCurrentTimetableSchema.js";
+export {
+  transportGetMyAccessErrorSchema,
+  transportGetMyAccessResponseSchema,
+  transportGetMyAccessStatus200Schema,
+  transportGetMyAccessStatus401Schema,
+  transportGetMyAccessStatus403Schema,
+  transportGetMyAccessStatus422Schema,
+  transportGetMyAccessStatus503Schema,
+} from "./transportGetMyAccessSchema.js";
 export {
   transportGetSavedStopErrorSchema,
   transportGetSavedStopResponseSchema,

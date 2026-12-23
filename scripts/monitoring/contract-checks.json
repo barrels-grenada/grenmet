@@ -437,6 +437,10 @@
         "reason": "needs transport.drive, which no monitoring account holds"
       },
       {
+        "path": "/api/v1/transport/me/access",
+        "reason": "answers only what the signed-in person can do on the staff bus"
+      },
+      {
         "path": "/api/v1/transport/me/stops",
         "reason": "needs transport.ride, which no monitoring account holds"
       },

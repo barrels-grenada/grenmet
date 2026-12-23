@@ -9,5 +9,12 @@ export type RunStopView = {
   stopName: string;
   scheduledAt: string | null;
   timepoint: boolean;
+  /**
+   * @description When the driver pressed, or when the server got it.
+   */
   reachedAt: string | null;
+  /**
+   * @description The mark arrived well after it was pressed.
+   */
+  reachedLate: boolean;
 };

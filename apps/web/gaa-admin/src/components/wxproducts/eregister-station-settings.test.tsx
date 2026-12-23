@@ -26,4 +26,20 @@ describe("StationSettingsCard", () => {
     expect(amount).toHaveValue("0.7");
     expect(onSave).toHaveBeenCalledWith({ ...SETTINGS, qfeOffsetHpa: 0.7 });
   });
+
+  it.each([
+    [0.3, "0.3"],
+    [0.35, "0.35"],
+    [-0.05, "-0.05"],
+    [1, "1.0"],
+    [0.1 + 0.2, "0.3"],
+  ])("shows the stored amount %s as %s", (stored, shown) => {
+    render(
+      <StationSettingsCard
+        onSave={vi.fn()}
+        settings={{ ...SETTINGS, qfeOffsetHpa: stored }}
+      />
+    );
+    expect(screen.getByLabelText("QFE amount (hPa)")).toHaveValue(shown);
+  });
 });

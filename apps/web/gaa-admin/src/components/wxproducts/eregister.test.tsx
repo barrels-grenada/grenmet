@@ -2753,3 +2753,29 @@ it("reads the station's amounts after a save with no answer, before writing agai
   expect(box().value).toBe("0.6");
   expect(mocks.putSettings).toHaveBeenCalledTimes(1);
 });
+
+it("writes back an amount with two decimals as stored", async () => {
+  mocks.settings.mockResolvedValue({
+    data: {
+      pending: [],
+      qfe_offset_hpa: 0.35,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  mocks.putSettings.mockReturnValue(new Promise(() => undefined));
+  await openNewObservation();
+  const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+  await waitFor(() => expect(box("QNH amount (hPa)").value).not.toBe(""));
+  fireEvent.change(box("QNH amount (hPa)"), { target: { value: "0.2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(mocks.putSettings).toHaveBeenCalled());
+  expect(mocks.putSettings.mock.calls[0]?.[0].body).toEqual({
+    qfe_offset_hpa: 0.35,
+    qnh_offset_hpa: 0.2,
+    sea_level_offset_hpa: 1,
+    total_correction_hpa: 0,
+  });
+});

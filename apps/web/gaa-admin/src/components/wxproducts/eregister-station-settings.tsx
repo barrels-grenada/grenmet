@@ -55,8 +55,16 @@ function parse(text: string): number | null | "invalid" {
   return Number.isFinite(number) ? number : "invalid";
 }
 
+/** The second decimal of an amount, when there is none to show. */
+const EMPTY_HUNDREDTH = /0$/u;
+
+/**
+ * The station keeps two decimals and a save writes every box back, so a box must
+ * not round: one decimal, or two when the second says something.
+ */
 function show(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : value.toFixed(1);
+  if (value === null || value === undefined) return "";
+  return value.toFixed(2).replace(EMPTY_HUNDREDTH, "");
 }
 
 function boxes(settings: StationSettings | null): Record<string, string> {

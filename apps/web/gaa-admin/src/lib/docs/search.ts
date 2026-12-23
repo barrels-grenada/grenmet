@@ -37,8 +37,7 @@ function excerptOf(text: string, terms: string[]): string {
  */
 export function searchDocs(
   pages: DocsSearchPage[],
-  query: string,
-  limit = 12
+  query: string
 ): DocsSearchResult[] {
   const terms = query.toLowerCase().split(WHITESPACE).filter(Boolean);
   if (terms.length === 0) {
@@ -75,8 +74,5 @@ export function searchDocs(
       },
     });
   }
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((entry) => entry.result);
+  return scored.sort((a, b) => b.score - a.score).map((entry) => entry.result);
 }

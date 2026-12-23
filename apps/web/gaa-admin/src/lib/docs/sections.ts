@@ -13,6 +13,9 @@ export interface DocsSection {
 const CODE_OR_H1 = /^(?:# |import |export )/u;
 const NON_WORD = /[^a-z0-9]+/gu;
 const EDGE_DASH = /^-+|-+$/gu;
+const FENCE = /^\s*(`{3,}|~{3,})/u;
+const H2 = /^ {0,3}##[ \t]+/u;
+const CLOSING_HASHES = /[ \t]+#+[ \t]*$/u;
 
 export function slugify(text: string): string {
   return text.toLowerCase().replace(NON_WORD, "-").replace(EDGE_DASH, "");
@@ -40,13 +43,35 @@ function plain(line: string): string {
 export function docsSections(source: string): DocsSection[] {
   const seen = new Map<string, number>();
   const sections: DocsSection[] = [{ heading: "", id: "", text: "" }];
+  const append = (text: string) => {
+    const current = sections.at(-1);
+    if (text && current) {
+      current.text = current.text ? `${current.text} ${text}` : text;
+    }
+  };
+  // The mark that opened the code block we are in, empty outside one.
+  let fence = "";
   for (const line of source.split("\n")) {
+    const mark = FENCE.exec(line)?.[1];
+    if (fence) {
+      if (mark?.startsWith(fence)) {
+        fence = "";
+      } else {
+        // Code is searched as written; nothing in it is a heading or markup.
+        append(line.trim());
+      }
+      continue;
+    }
+    if (mark) {
+      fence = mark;
+      continue;
+    }
     // The h1 repeats the page title; import and export lines are code.
     if (CODE_OR_H1.test(line)) {
       continue;
     }
-    if (line.startsWith("## ")) {
-      const heading = plain(line);
+    if (H2.test(line)) {
+      const heading = plain(line.replace(CLOSING_HASHES, ""));
       const base = slugify(heading);
       const count = (seen.get(base) ?? 0) + 1;
       seen.set(base, count);
@@ -57,11 +82,7 @@ export function docsSections(source: string): DocsSection[] {
       });
       continue;
     }
-    const text = plain(line);
-    const current = sections.at(-1);
-    if (text && current) {
-      current.text = current.text ? `${current.text} ${text}` : text;
-    }
+    append(plain(line));
   }
   return sections.filter((section) => section.heading || section.text);
 }

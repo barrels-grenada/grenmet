@@ -107,6 +107,28 @@ describe("documentation frame", () => {
     expect(push).toHaveBeenCalledWith(expect.stringMatching(PLAN_PAGE));
   });
 
+  it("says when only the first pages are listed", async () => {
+    const user = userEvent.setup();
+    render(frame());
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByRole("combobox"), "the");
+    expect(screen.getAllByRole("option")).toHaveLength(12);
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 12 of");
+  });
+
+  it("starts clean when the keyboard opens it again", async () => {
+    const user = userEvent.setup();
+    render(frame());
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByRole("combobox"), "radar");
+    await user.keyboard("{Control>}k{/Control}");
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("combobox")).toHaveValue("");
+  });
+
   it("says when nothing matches", async () => {
     const user = userEvent.setup();
     render(frame());

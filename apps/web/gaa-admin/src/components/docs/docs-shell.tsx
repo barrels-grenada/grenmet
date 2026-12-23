@@ -57,7 +57,9 @@ export function DocsShell({
             className="flex min-w-0 items-center gap-2"
             href={docsPageHref("index")}
           >
-            <Logo className="size-7 shrink-0 sm:hidden" variant="icon" />
+            <span className="shrink-0 sm:hidden">
+              <Logo className="size-7" variant="icon" />
+            </span>
             <span className="hidden sm:block">
               <Logo className="h-7 w-auto" priority variant="primary" />
             </span>

@@ -33,6 +33,15 @@ describe("docsSections", () => {
       { heading: "Watch phase", id: "watch-phase-2", text: "Name Vehicle" },
     ]);
   });
+
+  it("reads no heading or markup inside a code block", () => {
+    const code =
+      "## Real\n\n```bash\n## not a heading\ncurl <url>\n```\n## Next ##";
+    expect(docsSections(code)).toEqual([
+      { heading: "Real", id: "real", text: "## not a heading curl <url>" },
+      { heading: "Next", id: "next", text: "" },
+    ]);
+  });
 });
 
 const pages: DocsSearchPage[] = [

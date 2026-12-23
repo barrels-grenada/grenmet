@@ -16,10 +16,13 @@ import {
 import { SearchIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocsSearchPage } from "@/lib/docs/search";
 import { searchDocs } from "@/lib/docs/search";
 import { focusPage } from "./docs-focus";
+
+// More than this is a list to scroll, not an answer.
+const SHOWN = 12;
 
 /** Search over the documentation's titles, headings and text (Ctrl or ⌘ K). */
 export function DocsSearch({ index }: { index: DocsSearchPage[] }) {
@@ -27,33 +30,38 @@ export function DocsSearch({ index }: { index: DocsSearchPage[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const chose = useRef(false);
-  const results = searchDocs(index, query);
+  const found = searchDocs(index, query);
+  const results = found.slice(0, SHOWN);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((value) => !value);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const change = (next: boolean) => {
+  // Every way of opening starts clean, the keyboard included.
+  const change = useCallback((next: boolean) => {
     if (next) {
       chose.current = false;
       setQuery("");
     }
     setOpen(next);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        change(!open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [change, open]);
 
   let status = "Type a word, such as “watch” or “roster”.";
   if (query.trim()) {
-    status =
-      results.length === 0
-        ? "No pages match. Try a shorter or different word."
-        : `${results.length} ${results.length === 1 ? "page" : "pages"} found`;
+    if (found.length === 0) {
+      status = "No pages match. Try a shorter or different word.";
+    } else if (found.length > SHOWN) {
+      status = `Showing ${SHOWN} of ${found.length} pages. Add a word to narrow it.`;
+    } else {
+      status = `${found.length} ${found.length === 1 ? "page" : "pages"} found`;
+    }
   }
 
   return (

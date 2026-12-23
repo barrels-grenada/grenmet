@@ -37,6 +37,7 @@ import {
   failedReason,
   useObservationSends,
 } from "./eregister-send";
+import { SendApprovedHour } from "./eregister-send-approved";
 import type { SendingResult, SendingState } from "./eregister-sending-switch";
 import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
 import { observationTime } from "./eregister-time";
@@ -1357,6 +1358,14 @@ export function ERegister() {
             )
           }
           userId={sessionUser.id}
+        />
+      ) : null}
+
+      {live ? (
+        <SendApprovedHour
+          sending={sending}
+          settings={stationSettings}
+          station={STATION.number}
         />
       ) : null}
 

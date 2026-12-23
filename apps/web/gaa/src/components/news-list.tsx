@@ -23,7 +23,7 @@ export function NewsList({
     <ul className="divide-gaa-rule divide-y">
       {articles.map((article) => (
         <li
-          className="grid gap-x-8 gap-y-2 py-6 first:pt-0 last:pb-0 sm:grid-cols-[10rem_1fr]"
+          className="grid gap-x-8 gap-y-2 py-6 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]"
           key={article.slug}
         >
           <p className="text-gaa-muted text-sm leading-7">

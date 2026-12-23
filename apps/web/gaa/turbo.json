@@ -1,0 +1,15 @@
+{
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": [
+        "GAA_LAUNCHED",
+        "GAA_SHOW_CAREERS",
+        "GAA_SHOW_TENDERS",
+        "GAA_SITE_URL"
+      ],
+      "outputs": [".next/**", "!.next/cache/**", "out/**"]
+    }
+  }
+}

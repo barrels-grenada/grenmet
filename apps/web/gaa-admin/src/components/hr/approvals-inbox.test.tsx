@@ -63,22 +63,30 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function renderInbox() {
+function renderInbox(Inbox = ApprovalsInbox) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ApprovalsInbox />
+      <Inbox />
     </QueryClientProvider>
   );
 }
 
-describe.each(["Europe/London", "Pacific/Auckland", "America/Grenada"])(
+// Grenada is behind UTC and Auckland ahead of it, so each catches the other mistake.
+describe.each(["Pacific/Auckland", "America/Grenada"])(
   "ApprovalsInbox leave dates in %s",
   (zone) => {
-    beforeEach(() => {
+    let Inbox: typeof ApprovalsInbox;
+    beforeEach(async () => {
       vi.stubEnv("TZ", zone);
+      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+      // The date format is made when its module loads: load it in this zone.
+      vi.resetModules();
+      const client = await import("@barrelsgd/api-client");
+      client.configureApiClient({ baseURL: BASE });
+      ({ ApprovalsInbox: Inbox } = await import("./approvals-inbox"));
     });
     afterEach(() => {
       vi.unstubAllEnvs();
@@ -94,7 +102,7 @@ describe.each(["Europe/London", "Pacific/Auckland", "America/Grenada"])(
           days: "2.00",
         },
       ];
-      renderInbox();
+      renderInbox(Inbox);
       expect(
         await screen.findByRole("cell", {
           name: "Leave request Vacation · 31 Dec 2026 to 4 Jan 2027 · 2 days",
@@ -116,7 +124,7 @@ describe.each(["Europe/London", "Pacific/Auckland", "America/Grenada"])(
         medical_details: "Private details",
       };
       inbox = [request];
-      renderInbox();
+      renderInbox(Inbox);
       expect(
         await screen.findByRole("cell", {
           name: `Leave request Sick leave · 4 Jan 2027 · ${label}`,

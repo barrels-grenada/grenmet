@@ -14,7 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
-from src.staff.models import Department, EmploymentRecord, Organisation
+from src.staff.models import (
+    Department,
+    EmploymentRecord,
+    Organisation,
+    live_employment_clause,
+)
 from src.utils.timezones import local_today
 
 DEPARTMENT_NOT_FOUND = "Department not found"
@@ -158,10 +163,14 @@ async def permitted_departments(
         for r in actor.roles
         if any(p.key.lower() == key.lower() for p in r.permissions)
     }
-    employment = await session.scalar(
-        select(EmploymentRecord).where(
+    # The staff role outlives employment for the person's own records (#2361); the
+    # department is theirs only while they work there. Asked of the database, not of a
+    # record this session loaded earlier.
+    own_department_id = await session.scalar(
+        select(EmploymentRecord.department_id).where(
             EmploymentRecord.user_id == actor.id,
             EmploymentRecord.organisation_id == organisation_id,
+            live_employment_clause(local_today()),
         )
     )
     permitted: set[str] = set()
@@ -180,11 +189,8 @@ async def permitted_departments(
             permitted.add(assignment.department_id)
         elif (
             assignment.scope == RoleAssignmentScope.SELF
-            and employment
-            # The staff role outlives employment for the person's own records (#2361);
-            # the department is theirs only while they work there.
-            and employment.is_live(local_today())
+            and own_department_id
             and key.lower() in SELF_WIDENS_TO_DEPARTMENT_KEYS
         ):
-            permitted.add(employment.department_id)
+            permitted.add(own_department_id)
     return permitted & departments

@@ -89,10 +89,15 @@ async def _scoped_to_any(
 async def _on_approval_chain(
     session: AsyncSession, actor: User, entity_id: uuid.UUID
 ) -> bool:
-    step = await session.scalar(
-        select(WorkflowStepInstance.id)
+    """On the record's approval chain and still working in its organisation: a name on it
+    is not a grant (``workflow/service.py``)."""
+    from .workflow.service import _named_actor_in_organisation
+
+    organisation_ids = await session.scalars(
+        select(Department.organisation_id)
+        .join(WorkflowInstance, WorkflowInstance.department_id == Department.id)
         .join(
-            WorkflowInstance,
+            WorkflowStepInstance,
             WorkflowInstance.id == WorkflowStepInstance.workflow_instance_id,
         )
         .where(
@@ -102,9 +107,12 @@ async def _on_approval_chain(
                 WorkflowStepInstance.required_user_id == actor.id,
             ),
         )
-        .limit(1)
+        .distinct()
     )
-    return step is not None
+    for organisation_id in organisation_ids.all():
+        if await _named_actor_in_organisation(session, actor.id, organisation_id):
+            return True
+    return False
 
 
 def _owned(

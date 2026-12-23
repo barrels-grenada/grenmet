@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import async_session_factory
@@ -23,10 +24,11 @@ from src.hr.leave.service import (
     submit_leave_request,
     validate_leave_fields,
 )
-from src.hr.models import RequestStatus
+from src.hr.models import EmploymentRecord, RequestStatus
 from tests.factories import (
     _load_user_with_roles,
     assign_role,
+    make_department,
     make_ready_staff,
     make_role_with_permission,
     make_supervised_pair,
@@ -323,6 +325,61 @@ async def test_a_form_sent_while_a_decision_waits_goes_to_its_workflow(
     assert draft.status == RequestStatus.SUBMITTED
     assert draft.workflow_instance_id is not None
     assert await ledger.balance(db_async, author_id, "VACATION") == Decimal("30")
+
+
+async def test_a_decision_waits_and_the_person_changes_department(
+    db_async: AsyncSession,
+) -> None:
+    """The scope is asked again under the lock: by then the person works elsewhere."""
+    manager, employee, dept, _ = await make_supervised_pair(
+        db_async, "leave.request.action"
+    )
+    await make_ready_staff(db_async, employee, dept.id)
+    elsewhere = await make_department(db_async)
+    sent = LeaveRequest(
+        user_id=employee.id,
+        department_id=dept.id,
+        leave_type=LeaveType.VACATION,
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+        days_requested=Decimal("3.0"),
+        status=RequestStatus.SUBMITTED,
+    )
+    db_async.add(sent)
+    await db_async.commit()
+    employee_id, manager_id, sent_id = employee.id, manager.id, sent.id
+    new_department_id = elsewhere.id
+    transfer_has_the_lock = asyncio.Event()
+
+    async def transfer() -> None:
+        async with async_session_factory() as session:
+            await ledger.lock_employee(session, employee_id)
+            transfer_has_the_lock.set()
+            await wait_until_blocked()  # the decision passed its first check and waits
+            await session.execute(
+                update(EmploymentRecord)
+                .where(EmploymentRecord.user_id == employee_id)
+                .values(department_id=new_department_id)
+            )
+            await session.commit()
+
+    async def decide() -> None:
+        async with async_session_factory() as session:
+            actor = await _load_user_with_roles(session, manager_id)
+            await transfer_has_the_lock.wait()
+            with pytest.raises(HRPermissionDeniedError):
+                await action_leave_request(
+                    session=session,
+                    current_user=actor,
+                    leave_request_id=sent_id,
+                    payload=LeaveRequestAction(status=RequestStatus.APPROVED),
+                )
+
+    await asyncio.gather(transfer(), decide())
+
+    await db_async.refresh(sent)
+    assert sent.status == RequestStatus.SUBMITTED
+    assert await ledger.balance(db_async, employee_id, "VACATION") == Decimal("30")
 
 
 @pytest.mark.parametrize("status", [RequestStatus.DRAFT, RequestStatus.SUBMITTED])

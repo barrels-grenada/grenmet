@@ -265,6 +265,10 @@ async def delete_status_report(
         raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
     if report.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_STATUS_REPORT_NOT_DRAFT)
+    # As when it is edited: the department must still be open to its author.
+    await require_report_scope(
+        session, current_user, report.department_id, "status.report.create"
+    )
 
     # Remove child entries first (they FK the report), then the report, then the
     if report.workflow_instance_id:

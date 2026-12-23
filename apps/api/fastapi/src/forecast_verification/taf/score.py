@@ -82,6 +82,14 @@ class Events:
         self.false_alarms += forecast and not observed
 
 
+#: The measure of a ``Tally`` that each comparison with the last report is a part of.
+_COMPARED: dict[SkillElement, str] = {
+    "ceiling": "ceiling",
+    "visibility": "visibility",
+    "flight_category": "flight",
+    "wind": "wind",
+}
+
 #: What is counted together in a ``Tally``, and so shown or withheld together.
 _MEASURES: dict[str, tuple[str, ...]] = {
     "ceiling": ("ceiling",),
@@ -197,6 +205,14 @@ class Result:
     groups_left_out: defaultdict[int, Counter[tuple[object, ...]]] = field(
         default_factory=lambda: defaultdict(Counter)
     )
+    #: The TAFs, and those of them with such a group, that are in a result but not in its
+    #: comparison with the report known at issue: they had no such report.
+    not_compared: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+    groups_not_compared: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
 
     def counted(self) -> dict[tuple[object, ...], int]:
         """Slots behind each result that is shown, and behind each rate that is taken
@@ -225,7 +241,9 @@ class Result:
     def withhold(self, least: int, *, each_start: bool = False) -> None:
         """Empty every result that fewer than ``least`` TAFs stand behind, or with
         ``each_start`` fewer than that of any start hour that was used. The same holds
-        for the groups that a score leaves out, where there are any.
+        for the TAFs by which two results differ, where there are any: those with a
+        group that a score leaves out, and those that are not in a comparison. One
+        result taken from the other would say how these few did.
 
         The whole TAF is the sum of its projections, so what is withheld from one is
         not in the sum either."""
@@ -233,11 +251,18 @@ class Result:
         def few(*key: object) -> bool:
             hours = [hour for hour, tafs in self.tafs_by_start.items() if tafs]
             behind = [self.contributors[hour][key] for hour in hours]
-            left_out = [self.groups_left_out[hour][key] for hour in hours]
+            apart = [
+                [tafs[hour][key] for hour in hours]
+                for tafs in (
+                    self.groups_left_out,
+                    self.not_compared,
+                    self.groups_not_compared,
+                )
+            ]
             if not each_start:
-                behind, left_out = [sum(behind)], [sum(left_out)]
+                behind, apart = [sum(behind)], [[sum(tafs)] for tafs in apart]
             return min(behind, default=0) < least or any(
-                0 < tafs < least for tafs in left_out
+                0 < number < least for tafs in apart for number in tafs
             )
 
         for span, tally in self.projections.items():
@@ -570,6 +595,18 @@ def _part_in(
     }
 
 
+def _not_compared(keys: Iterable[tuple[object, ...]]) -> set[tuple[object, ...]]:
+    """Of the counts that one TAF has a part in, the comparisons with the last report
+    that it is missing from, though it is in the result itself."""
+    found = set(keys)
+    measured = {key[-1] for key in found if key[0] == "projection"}
+    return {
+        ("skill", element)
+        for element, measure in _COMPARED.items()
+        if measure in measured and ("skill", element) not in found
+    }
+
+
 def _measures_of(group: conditions.Group) -> set[str]:
     """What a group can change in a ``Tally``."""
     measures: set[str] = set()
@@ -666,17 +703,19 @@ def score(
         result.tafs_scored += scored and asked
         result.tafs_by_start[begins] += scored
         now = into.counted()
-        result.contributors[begins].update(
-            key for key in now if now[key] > counted[asked][key]
-        )
+        grown = {key for key in now if now[key] > counted[asked][key]}
         counted[asked] = now
-        result.groups_left_out[begins].update(
-            ()
+        result.contributors[begins].update(grown)
+        result.not_compared[begins].update(_not_compared(grown))
+        spoken: set[tuple[object, ...]] = (
+            set()
             if use_groups
             else _spoken_for(
                 plan, timeline, first=first, last=last, skill=known is not None
             )
         )
+        result.groups_left_out[begins].update(spoken)
+        result.groups_not_compared[begins].update(_not_compared(spoken))
     return result
 
 

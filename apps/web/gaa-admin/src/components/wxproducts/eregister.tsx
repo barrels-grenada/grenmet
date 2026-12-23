@@ -17,6 +17,8 @@ import {
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { isOffline } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -799,13 +801,24 @@ export function ERegister() {
     return { kind: "saved", record: saved };
   }
 
+  // These calls are no mutations, so nothing else looks at the signal before a press.
+  function noSignal(): boolean {
+    const offline = isOffline(onlineManager.isOnline());
+    setSaveState((current) => {
+      if (offline) return "offline";
+      return current === "offline" ? "idle" : current;
+    });
+    return offline;
+  }
+
   // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
-    setSaving(true);
     if (action === "draft") closeApprovalQuestion();
+    if (noSignal()) return null;
+    setSaving(true);
     try {
       const result = await saveObservation(confirmed);
       if (result?.kind === "confirm") {
@@ -967,6 +980,13 @@ export function ERegister() {
 
   async function acceptSaved(saved: RegisterObservationRead) {
     const { id } = saved;
+    if (isOffline(onlineManager.isOnline())) {
+      setApprovalStatus("error");
+      setApprovalMessage(
+        "Saved as a draft. You are offline: the approval was not sent and will not be sent later. Press again when the signal is back."
+      );
+      return;
+    }
     const pending = { body: saved.body, id, iso, key: formKey };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
@@ -1045,7 +1065,7 @@ export function ERegister() {
   // form stuck on "Approving…". The lock is the ref and the busy flag, not the
   // visible status, which moves while a run is still going.
   async function guardedApproval(work: () => Promise<void>) {
-    if (approvingRef.current) return;
+    if (approvingRef.current || noSignal()) return;
     approvingRef.current = true;
     setApprovalBusy(true);
     setApprovalStatus("working");

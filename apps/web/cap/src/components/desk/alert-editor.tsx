@@ -695,7 +695,7 @@ export function AlertEditor(props: AlertEditorProps) {
                 <Field
                   htmlFor={`${id}-${key}`}
                   key={key}
-                  label={key.charAt(0).toUpperCase() + key.slice(1)}
+                  label={`${key.charAt(0).toUpperCase()}${key.slice(1)} (Grenada time)`}
                   // An Actual warning cannot publish without an expiry (ADR-0056).
                   required={key === "expires"}
                 >

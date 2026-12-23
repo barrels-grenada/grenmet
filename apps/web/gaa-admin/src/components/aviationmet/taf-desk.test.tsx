@@ -913,6 +913,15 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
         await screen.findByText("Checked, ready to issue", { selector: "p" })
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPZ");
+      // Issue would send the stored text, not the one in the editor.
+      const unsaved = "Save or close your changes first.";
+      expect(screen.getByText(unsaved)).toBeInTheDocument();
+      for (const name of ["Check", "Issue", "Discard draft"]) {
+        expect(screen.queryByRole("button", { name })).toBeNull();
+      }
+      fireEvent.click(button("Close"));
+      expect(button("Issue")).toBeEnabled();
+      expect(screen.queryByText(unsaved)).toBeNull();
     });
   });
 
@@ -1065,6 +1074,33 @@ describe("TafDesk amend and cancel", () => {
     );
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.body).toEqual({ reason: "Issued in error" });
+    // The form stays, so the window has to close by itself.
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("closes the confirm dialog on a refusal too, and says why on the page", async () => {
+    rows = [taf({ place: "in_force", status: "issued" })];
+    const why = "A newer TAF was issued for this period.";
+    server.use(
+      record("t1/cancel", () =>
+        HttpResponse.json({ detail: why }, { status: 409 })
+      )
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.change(await screen.findByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel TAF" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm cancel" })
+    );
+    const told = await screen.findByText(why, { exact: false });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(told).toBeVisible();
+    expect(screen.getByLabelText("Cancellation reason")).toHaveValue(
+      "Issued in error"
+    );
   });
 
   it("shows no Amend or Cancel without the keys, nor on an ended or cancelled TAF", async () => {

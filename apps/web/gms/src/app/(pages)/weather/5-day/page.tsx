@@ -1,4 +1,5 @@
 import { FORECAST_ISSUE_TIMES } from "@barrelsgd/gms/products";
+import { ForecastRefresh } from "@/components/forecast-refresh";
 import { PageHeader } from "@/components/page-header";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
@@ -29,6 +30,8 @@ export default async function FiveDayPage() {
   const issuedAt = forecast?.periods[0]?.source?.issued_at;
   return (
     <>
+      {/* As on the home page: an open page moves on after midnight. */}
+      <ForecastRefresh />
       <PageHeader
         description="Tonight and the next four days at a glance."
         title="Next 5 days"

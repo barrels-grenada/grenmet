@@ -52,6 +52,20 @@ export function postedLabel(iso: string, now = new Date()): string {
   return `${prefix} at ${clock12(CLOCK_FORMAT.format(when))}`;
 }
 
+/**
+ * "Today" or "Tomorrow" when a calendar date (`YYYY-MM-DD`) is that day in
+ * Grenada at `now`, else null. Never by position in a list: until the 07:00
+ * issue a forecast still starts with the day before.
+ */
+export function relativeDay(
+  date: string,
+  now = new Date()
+): "Today" | "Tomorrow" | null {
+  if (date === GRENADA_DAY.format(now)) return "Today";
+  const next = new Date(now.getTime() + 86_400_000);
+  return date === GRENADA_DAY.format(next) ? "Tomorrow" : null;
+}
+
 const FULL_DATE = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Grenada",
   day: "numeric",

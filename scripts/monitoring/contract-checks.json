@@ -354,6 +354,7 @@
       "/api/v1/webhooks-out/org/endpoints",
       "/api/v1/webhooks-out/org/event-types",
       "/api/v1/workorders/org/assets",
+      "/api/v1/workorders/org/assignees",
       "/api/v1/workorders/org/orders",
       "/api/v1/workorders/org/schedules",
       "/api/v1/workorders/org/templates",

@@ -58,7 +58,7 @@ const FULL_SHA_HINT = /40-character/u;
 const FORK = /fork PR/u;
 const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
-const ADVISORY = /advisory/u;
+const BY_HAND = /not checked here; the lead checks it by hand/u;
 const HAS_FINDINGS = /has findings/u;
 const NO_CROSS = /no cross-family review/u;
 const NO_ARGV = /no script path/u;
@@ -456,10 +456,10 @@ test("high risk fails on a stale security sha", () => {
   assert.match(outcome.details[0], SECURITY_LINE);
 });
 
-test("high risk: a missing or old cross-family record is advisory and never fails", () => {
+test("high risk: a missing or old cross-family record is left to the lead and never fails", () => {
   const noCross = checkHighRisk(high({ issueComments: [cross("Codex", OLD)] }));
   assert.equal(noCross.status, "PASS");
-  assert.match(noCross.details.join(" "), ADVISORY);
+  assert.match(noCross.details.join(" "), BY_HAND);
   const none = checkHighRisk(high({}));
   assert.equal(none.status, "PASS");
 });

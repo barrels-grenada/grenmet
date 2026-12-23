@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closedCount } from "@/components/position-list";
 import { noticeState, watchNotice } from "@/lib/notices";
 
 const tender = {
@@ -78,5 +79,22 @@ describe("watchNotice", () => {
     vi.advanceTimersByTime(DAY_MS);
     document.dispatchEvent(new Event("visibilitychange"));
     expect(seen).toEqual([]);
+  });
+});
+
+describe("closedCount", () => {
+  const positions = [{ closes: "2030-03-20" }, { closes: "2030-04-20" }];
+
+  it("counts a position as over when its last day ends in Grenada", () => {
+    vi.setSystemTime(new Date("2030-03-20T23:59:59-04:00"));
+    const seen: number[] = [];
+    watchNotice({ closes: "2030-03-20" }, () =>
+      seen.push(closedCount(positions, Date.now()))
+    );
+    expect(closedCount(positions, Date.now())).toBe(0);
+    vi.advanceTimersByTime(999);
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(seen).toEqual([1]);
   });
 });

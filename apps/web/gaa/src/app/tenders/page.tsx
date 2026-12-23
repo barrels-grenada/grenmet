@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { NoticeList } from "@/components/notice-list";
 import { PageHeader } from "@/components/page-header";
-import { env } from "@/env";
 import { getNotices } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
+import { shown } from "@/lib/shown";
 import { CONTACT } from "@/lib/site";
 
 const title = "Tenders and notices";
@@ -17,7 +17,7 @@ export const metadata = pageMetadata({
 });
 
 export default function TendersPage() {
-  if (!env.GAA_SHOW_TENDERS) {
+  if (!shown.tenders) {
     notFound();
   }
   return (

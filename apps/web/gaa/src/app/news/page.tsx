@@ -1,7 +1,9 @@
+import { notFound } from "next/navigation";
 import { NewsList } from "@/components/news-list";
 import { PageHeader } from "@/components/page-header";
 import { getNews } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
+import { shown } from "@/lib/shown";
 import { CONTACT } from "@/lib/site";
 
 const title = "News";
@@ -13,6 +15,9 @@ export const metadata = pageMetadata({
 });
 
 export default function NewsPage() {
+  if (!shown.news) {
+    notFound();
+  }
   return (
     <>
       <PageHeader title={title} />

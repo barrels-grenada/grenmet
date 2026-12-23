@@ -21,6 +21,15 @@ const CONTENT_TYPES = {
   ".xml": "application/xml; charset=utf-8",
 };
 
+/** False also for a name that no file can have (a NUL, or far too long). */
+function isFile(file) {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** The file in `root` that answers an address, or null; never one outside it. */
 export function resolveFile(root, address) {
   let name;
@@ -33,10 +42,7 @@ export function resolveFile(root, address) {
   const candidates = name ? [name, `${name}.html`] : ["index.html"];
   for (const candidate of candidates) {
     const file = path.resolve(base, candidate);
-    if (
-      file.startsWith(base + path.sep) &&
-      statSync(file, { throwIfNoEntry: false })?.isFile()
-    ) {
+    if (file.startsWith(base + path.sep) && isFile(file)) {
       return file;
     }
   }

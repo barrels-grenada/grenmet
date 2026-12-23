@@ -5,6 +5,7 @@ import { NewsDate } from "@/components/news-list";
 import { PageHeader } from "@/components/page-header";
 import { getArticle, getNews } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
+import { shown } from "@/lib/shown";
 
 interface Props {
   readonly params: Promise<{ slug: string }>;
@@ -12,8 +13,15 @@ interface Props {
 
 export const dynamicParams = false;
 
+// A static export refuses this route without a single address. While news is
+// off, or there is no article, it gets one that is not a page; the last build
+// step deletes the whole section (scripts/finish-export.mjs).
+const NO_ARTICLE = "no-article";
+
 export function generateStaticParams() {
-  return getNews().map((article) => ({ slug: article.slug }));
+  return shown.news
+    ? getNews().map((article) => ({ slug: article.slug }))
+    : [{ slug: NO_ARTICLE }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

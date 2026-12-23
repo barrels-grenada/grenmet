@@ -17,13 +17,17 @@ services stay there, and this site links to it.
   `news/`, `notices/`. The file name is the address: never rename a published one.
 - The Authority answers for every word: publish only what a source or GAA
   confirms, say when a plan was made, and write no promise and no "coming soon".
-  Leave a missing fact out and tell the owner. A news article whose real date is
-  unknown has no `publishedAt`: the page says "Date not confirmed".
+  Leave a missing fact out and tell the owner. An article whose real date is
+  unknown has no `publishedAt`; do not publish an old one in the present tense.
+- Carriacou's airport is Herbert A. Blaize Airport since 11 June 2026; write
+  "formerly Lauriston Airport" at the first mention on a page. The source is in
+  `content/airports/herbert-a-blaize.mdx`.
 - Names in `pages/leadership.mdx` need `asOf`, the day GAA confirmed the list.
 - A project's `status` is `completed`, `planned` (both with a `year`) or
   `long-term`.
 - The first text was taken from `apps/web/mbia/content/`. Both copies exist until
   GAA names who approves the content; then the mbia pages become redirects.
+- A position in `pages/careers.mdx` needs `closes`; it goes away after that day.
 - A tender or notice: `content/notices/<slug>.mdx` with `title`, `summary`,
   `kind` (`tender` or `notice`), `opens`, `closes`, optional `closesTime`
   (Grenada time), `reference` and `document` (a file in `public/documents/`).
@@ -33,20 +37,27 @@ services stay there, and this site links to it.
 
 ## Settings (read at build time, all off by default)
 
-`GAA_LAUNCHED` lets search engines in; `GAA_SHOW_CAREERS` and `GAA_SHOW_TENDERS`
-publish those pages and their links (`docs/env.md`). Only the word `true` turns
-one on. `src/lib/sections.ts` builds every menu from them, so never write a
-section list by hand. `scripts/finish-export.mjs` deletes the hidden pages from
-`out/` and fails when a page still links to one. Read settings in server
-components only: in the browser they are empty.
+- `GAA_LAUNCHED`: search engines may list the site. Production only.
+- `GAA_SHOW_CAREERS`, `GAA_SHOW_NEWS` (also needs an article) and
+  `GAA_SHOW_TENDERS` (also `public/documents/`) publish those pages and links.
+- `GAA_SITE_URL`: the public address, http or https.
+
+Only the word `true` turns a switch on (`docs/env.md`). `src/lib/sections.ts` is
+the one section list and the one rule for what is shown; pages ask
+`src/lib/shown.ts`, never the settings. `scripts/finish-export.mjs` runs last: it
+deletes what is hidden from `out/` and fails when a page still links to it or was
+built with another launch setting. It loads the settings files with the loader of
+Next.js (`scripts/load-env.mjs`). A new setting also goes into `turbo.json`. Read
+settings in server components only: in the browser they are empty.
 
 ## Code
 
 - Static only: no sign-in, forms, cookies, analytics, API calls, route handlers
   or server actions, and nothing loaded from another host.
   Changing any of these also changes `content/pages/privacy.mdx`.
-- `src/env.ts` is the only reader of `process.env` (`GAA_SITE_URL`). Contact
-  details, sections and the airport website's address: `src/lib/site.ts`.
+- `src/env.ts` is the only place that reads the settings. Sections:
+  `src/lib/sections.ts`. Contact details and the airport website's address:
+  `src/lib/site.ts`.
 - Images in `public/images/` are sized and carry no camera data; strip it from
   new photos.
 - Light by default, dark by the reader's choice; check both at 375 and 1280 px.

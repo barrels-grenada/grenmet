@@ -31,7 +31,7 @@ export const pageFrontMatter = z
         })
       )
       .default([]),
-    /** Open positions, for the careers page. An empty list shows the empty state. */
+    /** Positions for the careers page; each goes away after its last day. */
     positions: z
       .array(
         z.object({
@@ -52,6 +52,8 @@ export const pageFrontMatter = z
 export const airportFrontMatter = z.object({
   content: z.string(),
   name: z.string(),
+  /** Shown under the name, so that readers recognise a renamed airport. */
+  formerName: z.string().optional(),
   /** Three letters on tickets and bag tags. Leave out when there is none. */
   iata: z.string().length(3).optional(),
   icao: z.string().length(4),

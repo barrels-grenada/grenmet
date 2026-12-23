@@ -68,7 +68,7 @@ retain their own purpose; the Barrels admin control plane remains distinct.
 | `apps/web/hr` | Barrels HR: multi-organisation staff HR app, organisation in the path (`hr.barrels.gd/<orgSlug>`) | In development; deployed on Cloudflare Workers, no public address yet; HR screens still live in `apps/web/gaa-admin` | `hr.barrels.gd`, port 3016 (reserved for hr) |
 | `apps/web/elections` | Barrels Elections Grenada product (Grenada election coverage and history) | Prototype; 2026 coverage first | Election coverage and results history from static checked data; a FastAPI domain for results night later |
 | `apps/web/signal` | Barrels Signal media product | Active | Editorial reader redesign and discovery preview; dedicated Signal CMS deferred until frontend review |
-| `apps/web/gaa` | GAA corporate public site: the Authority, leadership, projects and news; careers and tenders behind settings | Built, not deployed; waits for GAA to name who approves the content | Static Next.js export for Cloudflare Pages; planned at `gaa.barrels.gd`, port 3060 |
+| `apps/web/gaa` | GAA corporate public site: the Authority, leadership, airports and projects; careers, news and tenders behind settings | Built, not deployed; waits for GAA to name who approves the content | Static Next.js export for Cloudflare Pages; planned at `gaa.barrels.gd`, port 3060 |
 | `apps/web/mbia` | GAA/MBIA passenger public service | Active | Keep distinct from GAA corporate and staff applications |
 | `apps/api/fastapi` | Barrels-operated shared API serving client and product domains | Active | Preserve domain boundaries; own migrations, catalogue seeds, authorization, and generated contracts |
 

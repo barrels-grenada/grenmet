@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { env } from "@/env";
 import { getNews, getProjects } from "@/lib/content";
 import { siteSections } from "@/lib/sections";
+import { shown } from "@/lib/shown";
 import { sitemapEntries } from "@/lib/sitemap";
 
 // Written once when the site is built (static export).
@@ -12,9 +13,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return env.GAA_LAUNCHED
     ? sitemapEntries(
         env.GAA_SITE_URL,
-        siteSections(env),
+        siteSections(shown),
         getProjects(),
-        getNews()
+        shown.news ? getNews() : []
       )
     : [];
 }

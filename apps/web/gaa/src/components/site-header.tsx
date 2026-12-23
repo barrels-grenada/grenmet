@@ -4,13 +4,13 @@ import Link from "next/link";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { env } from "@/env";
 import { siteSections } from "@/lib/sections";
+import { shown } from "@/lib/shown";
 import { AIRPORT_SITE_URL, SITE_NAME } from "@/lib/site";
 
 export function SiteHeader() {
   // Handed to the browser as data: the settings exist only at build time.
-  const items = siteSections(env);
+  const items = siteSections(shown);
   return (
     <header className="border-gaa-rule border-b">
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 lg:px-8">

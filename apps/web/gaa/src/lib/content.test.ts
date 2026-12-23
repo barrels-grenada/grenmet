@@ -1,21 +1,17 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  getAirports,
-  getNews,
-  getNotices,
-  getPage,
-  getProjects,
-} from "@/lib/content";
+import { getAirports, getNotices, getPage, getProjects } from "@/lib/content";
 import { pageFrontMatter, projectFrontMatter } from "@/lib/content-schema";
 import { sectionHeadings } from "@/lib/headings";
+
+const EXPLAINED_OLD_NAME = /(?:formerly|was named) Lauriston Airport/gu;
 
 const publicFile = (path: string) =>
   fileURLToPath(new URL(`../../public${path}`, import.meta.url));
 
 describe("content", () => {
-  it("has the pages, airports, projects and news the site links to", () => {
+  it("has the pages, airports and projects the site links to", () => {
     expect(getPage("about").title).toBe("About the Authority");
     expect(getPage("leadership").groups.length).toBeGreaterThan(0);
     expect(getAirports().map((airport) => airport.icao)).toEqual([
@@ -24,7 +20,6 @@ describe("content", () => {
       "TGPG",
     ]);
     expect(getProjects().length).toBeGreaterThan(0);
-    expect(getNews().length).toBeGreaterThan(0);
   });
 
   it("points only at files that exist", () => {
@@ -33,6 +28,25 @@ describe("content", () => {
       ...getNotices().flatMap((notice) => notice.document ?? []),
     ];
     expect(files.filter((file) => !existsSync(publicFile(file)))).toEqual([]);
+  });
+
+  it("names Carriacou's airport by its new name, the old one only as former", () => {
+    const texts = [
+      ...getAirports().map((a) => [a.imageAlt, a.content]),
+      ...getProjects().map((p) => [p.title, p.summary, p.content]),
+      ...(["about", "careers", "leadership", "privacy"] as const).map(
+        (slug) => [getPage(slug).lead, getPage(slug).content]
+      ),
+    ].flat();
+    expect(
+      getAirports().find((airport) => airport.icao === "TGPZ")
+    ).toMatchObject({
+      name: "Herbert A. Blaize Airport",
+      formerName: "Lauriston Airport",
+    });
+    expect(texts.join(" ").replaceAll(EXPLAINED_OLD_NAME, "")).not.toContain(
+      "Lauriston"
+    );
   });
 
   it("gives every section of the about page its own link", () => {

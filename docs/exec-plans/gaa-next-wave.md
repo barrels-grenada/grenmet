@@ -68,8 +68,9 @@ redirects follow in that change. GAA owns its marks (ADR-0033).
 
 **First slice:** a static Next.js export with MDX via Content Collections,
 the same pattern as `apps/web/commit`.
-- Pages: about, leadership, and a news index built from the existing MDX.
-- `robots.ts` and `sitemap.ts`; the site stays indexed.
+- Pages: about, leadership, airports and projects; careers, news and tenders are
+  built and switched off (`docs/env.md`).
+- `robots.ts` and `sitemap.ts`; search engines list it only with `GAA_LAUNCHED`.
 - Served at `gaa.barrels.gd` on Cloudflare Pages.
 
 **Non-goals:** sign-in, stored forms or a CMS in the first release (any of

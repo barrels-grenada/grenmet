@@ -44,6 +44,12 @@ test("answers with the headers, and 404 for a page that is not there", async () 
     const missing = await fetch(`${origin}/tenders`);
     assert.equal(missing.status, 404);
     assert.equal(await missing.text(), "missing");
+    // Names that no file can have must not end the server.
+    for (const name of ["%00", "news%00.html", "a".repeat(5000)]) {
+      const odd = await fetch(`${origin}/${name}`);
+      assert.equal(odd.status, 404);
+    }
+    assert.equal((await fetch(`${origin}/news`)).status, 200);
   } finally {
     server.close();
   }

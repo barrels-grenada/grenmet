@@ -74,7 +74,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `account` | 3018 | Barrels account: a person's name, email and profile photo (ADR-0057) | Profile photo API through the same-origin proxy; app-scoped Barrels sign-in |
 | `commit` | 3019 | Commit, the Barrels engineering blog: release notes every release, a post every week (Cloudflare Pages, static export) | Local MDX content; no API calls |
 | `ops` | 3044 | Operations Center: the operations picture, ops log and incidents of one organisation (deployed on Cloudflare Workers, no public address yet) | FastAPI `opspicture`, `opslog` and `incidents` APIs; staff-scope sign-in through the auth.barrels.gd handoff |
-| `gaa` | 3060 | GAA corporate website: the Authority, projects and news; careers and tenders behind settings (static, Cloudflare Pages; not deployed) | Local content; no API calls |
+| `gaa` | 3060 | GAA corporate website: the Authority, its airports and projects; careers, news and tenders behind settings (static, Cloudflare Pages; not deployed) | Local content; no API calls |
 | `games` | 3045 | Barrels Games: small browser games, Barrels Bingo first (static, Cloudflare Pages) | Local content; no API calls |
 | `barrels` | — | Barrels Grenada company homepage | Static HTML/CSS; separate build, no Next.js dev port |
 

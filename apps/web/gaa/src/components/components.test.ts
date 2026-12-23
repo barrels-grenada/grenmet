@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { AirportSign } from "@/components/airport-sign";
 import { NewsDate } from "@/components/news-list";
 import { NoticeList } from "@/components/notice-list";
+import { PositionList } from "@/components/position-list";
 import { ProjectStatus } from "@/components/project-status";
 
 const contactEmail = "office@example.test";
@@ -48,6 +49,29 @@ describe("NoticeList", () => {
     );
     expect(html).not.toContain(">Open<");
     expect(html).not.toContain(">Closed<");
+  });
+});
+
+describe("PositionList", () => {
+  const position = { title: "Officer", airport: "Airport", areas: ["Safety"] };
+
+  it("shows each position with its last day, first to close first", () => {
+    const html = renderToStaticMarkup(
+      createElement(PositionList, {
+        positions: [
+          { ...position, title: "Later", closes: "2030-04-20" },
+          { ...position, title: "Sooner", closes: "2030-03-20" },
+        ],
+      })
+    );
+    expect(html).toContain("20 March 2030");
+    expect(html.indexOf("Sooner")).toBeLessThan(html.indexOf("Later"));
+  });
+
+  it("says plainly when there is none", () => {
+    expect(
+      renderToStaticMarkup(createElement(PositionList, { positions: [] }))
+    ).toContain("There are no positions on this website");
   });
 });
 

@@ -1,6 +1,7 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Image from "next/image";
 import { AirportSign } from "@/components/airport-sign";
+import { FormerName } from "@/components/former-name";
 import { MdxContent } from "@/components/mdx-content";
 import { PageHeader } from "@/components/page-header";
 import { getAirports } from "@/lib/content";
@@ -45,6 +46,7 @@ export default function AirportsPage() {
               <h2 className="font-display text-gaa-navy mt-4 text-2xl leading-snug font-bold sm:text-3xl">
                 {airport.name}
               </h2>
+              <FormerName name={airport.formerName} />
               <p className="text-gaa-muted mt-1">
                 {airport.place}
                 {airport.operational ? null : ". Currently non-operational."}

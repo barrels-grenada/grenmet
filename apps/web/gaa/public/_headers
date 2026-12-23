@@ -1,10 +1,9 @@
 # Cloudflare Pages response headers (copied to out/ by the site build).
-# The build adds a "noindex" header until the launch setting is on.
+# The build adds a "noindex" header unless GAA_LAUNCHED is "true".
 #
-# The content policy below is report-only and names no report address. Today it
-# blocks nothing and tells nobody: a browser only notes a breach in its own
-# console. It lists what the site needs, which is nothing from another host.
-# X-Frame-Options does work: no other site can show this one in a frame.
+# The content policy is sent as report-only and names no report address: it
+# lists what the site needs, which is nothing from another host.
+# X-Frame-Options: DENY means that no other site may show this one in a frame.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

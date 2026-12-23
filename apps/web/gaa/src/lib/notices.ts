@@ -1,13 +1,15 @@
 /**
- * Opening and closing of tenders and notices. Times are local time in Grenada,
+ * Opening and closing of tenders, notices and positions. Times are local time in Grenada,
  * which is UTC-4 all year. The site is static, so "open" and "closed" are
- * worked out in the reader's browser (`NoticeStatus`), never at build time.
+ * worked out in the reader's browser (`NoticeStatus`, `PositionList`), never at
+ * build time.
  */
 
 export interface NoticeDates {
   readonly closes?: string | undefined;
   readonly closesTime?: string | undefined;
-  readonly opens: string;
+  /** Without it the notice is open from the start. */
+  readonly opens?: string | undefined;
 }
 
 export type NoticeState = "upcoming" | "open" | "closed";
@@ -29,7 +31,7 @@ export function closingMoment(notice: NoticeDates): number | null {
 }
 
 export function noticeState(notice: NoticeDates, now: number): NoticeState {
-  if (now < startOfDay(notice.opens)) {
+  if (notice.opens && now < startOfDay(notice.opens)) {
     return "upcoming";
   }
   const closing = closingMoment(notice);
@@ -38,7 +40,7 @@ export function noticeState(notice: NoticeDates, now: number): NoticeState {
 
 /** Newest opening date first; the same day in title order. */
 export function newestNoticesFirst<
-  T extends NoticeDates & { readonly title: string },
+  T extends { readonly opens: string; readonly title: string },
 >(notices: readonly T[]): T[] {
   return [...notices].sort(
     (a, b) => b.opens.localeCompare(a.opens) || a.title.localeCompare(b.title)
@@ -47,8 +49,8 @@ export function newestNoticesFirst<
 
 /** The next moment the state changes, or null when it never changes again. */
 export function nextChange(notice: NoticeDates, now: number): number | null {
-  const opening = startOfDay(notice.opens);
-  if (now < opening) {
+  const opening = notice.opens ? startOfDay(notice.opens) : null;
+  if (opening !== null && now < opening) {
     return opening;
   }
   const closing = closingMoment(notice);

@@ -25,6 +25,7 @@ describe("GAA_SITE_URL", () => {
 describe.each([
   "GAA_LAUNCHED",
   "GAA_SHOW_CAREERS",
+  "GAA_SHOW_NEWS",
   "GAA_SHOW_TENDERS",
 ] as const)("%s", (name) => {
   it("is on only for the word true", () => {

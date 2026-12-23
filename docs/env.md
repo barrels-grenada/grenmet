@@ -736,13 +736,14 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 
 ### GAA corporate web (`apps/web/gaa`, Cloudflare Pages)
 
-Read through `src/env.ts` (hand-written, no schema library) when the site is built. Without any of them the site builds safe: not listed by search engines, no careers and no tenders page. A switch is on only for the exact word `true`.
+Read through `src/env.ts` (hand-written, no schema library) when the site is built. Without any of them the site builds safe: not listed by search engines, no careers, news or tenders page. A switch is on only for the exact word `true`. Both build steps read the settings files with the loader of Next.js, so a value in `.env.local` or `.env.production` counts for the pages and for the headers.
 
 | Variable | Purpose |
 |---|---|
-| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap |
+| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap. Belongs to the production build only: staging and preview builds never set it and stay noindex |
 | `GAA_SHOW_CAREERS` | Publishes the careers page and every link to it. Turn on when GAA confirms which positions are open |
-| `GAA_SHOW_TENDERS` | Publishes the tenders and notices page and every link to it. Turn on when GAA names who posts them |
+| `GAA_SHOW_NEWS` | Publishes the news pages and every link to them. Needs at least one article in `content/news/`; without one the section stays hidden |
+| `GAA_SHOW_TENDERS` | Publishes the tenders and notices page, its files in `public/documents/` and every link to them. Turn on when GAA names who posts them |
 | `GAA_SITE_URL` | Public origin for metadata, canonical links and the sitemap (default `https://gaa.barrels.gd`; only the origin of an http or https address is kept) |
 
 ### Games web (`apps/web/games`, Cloudflare Pages)
@@ -858,7 +859,7 @@ example files.
 | `PORT` | Next.js, Dockerfiles | Listen port in containers; local `next dev` ports come from each app's `dev` script (docs/ports.md) |
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
-| `GAA_LAUNCHED`, `GAA_SHOW_CAREERS`, `GAA_SHOW_TENDERS`, `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
+| `GAA_LAUNCHED`, `GAA_SHOW_CAREERS`, `GAA_SHOW_NEWS`, `GAA_SHOW_TENDERS`, `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
 
 ## Turbo cache and env vars

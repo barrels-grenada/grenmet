@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack --port 3060",
-    "build": "content-collections build && next build && node --env-file-if-exists=.env.local scripts/finish-export.mjs",
+    "build": "content-collections build && next build && node scripts/finish-export.mjs",
     "start": "node scripts/serve-out.mjs --port 3060",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
@@ -14,7 +14,7 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit",
-    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/export-rules.test.mjs scripts/serve-out.test.mjs ../../../scripts/ops/csp-report-headers.test.mjs",
+    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/export-rules.test.mjs scripts/finish-export.test.mjs scripts/build-cache.test.mjs scripts/serve-out.test.mjs ../../../scripts/ops/csp-report-headers.test.mjs",
     "test:watch": "content-collections build && vitest"
   },
   "dependencies": {

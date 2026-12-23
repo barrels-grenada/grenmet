@@ -2,12 +2,13 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import Image from "next/image";
 import Link from "next/link";
 import { AirportSign } from "@/components/airport-sign";
+import { FormerName } from "@/components/former-name";
 import { NewsList } from "@/components/news-list";
 import { ProjectList } from "@/components/project-list";
 import { SplitSection } from "@/components/split-section";
-import { env } from "@/env";
 import { getAirports, getNews, getProjects } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
+import { shown } from "@/lib/shown";
 import { AIRPORT_SITE_URL, SITE_NAME } from "@/lib/site";
 
 const LATEST_NEWS = 3;
@@ -109,6 +110,7 @@ export default function HomePage() {
               <h3 className="font-display text-gaa-navy mt-5 text-xl font-bold">
                 {airport.name}
               </h3>
+              <FormerName name={airport.formerName} />
               <p className="text-gaa-muted mt-1">{airport.place}</p>
             </li>
           ))}
@@ -124,19 +126,21 @@ export default function HomePage() {
         </SplitSection>
       </div>
 
-      <div className="border-gaa-rule border-t">
-        <SplitSection title="News">
-          <NewsList articles={getNews().slice(0, LATEST_NEWS)} heading="h3" />
-          <Link className={TEXT_LINK} href="/news">
-            All news
-          </Link>
-        </SplitSection>
-      </div>
+      {shown.news ? (
+        <div className="border-gaa-rule border-t">
+          <SplitSection title="News">
+            <NewsList articles={getNews().slice(0, LATEST_NEWS)} heading="h3" />
+            <Link className={TEXT_LINK} href="/news">
+              All news
+            </Link>
+          </SplitSection>
+        </div>
+      ) : null}
 
-      {env.GAA_SHOW_CAREERS || env.GAA_SHOW_TENDERS ? (
+      {shown.careers || shown.tenders ? (
         <div className="bg-gaa-mist">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:px-8 lg:py-16">
-            {env.GAA_SHOW_CAREERS ? (
+            {shown.careers ? (
               <section aria-labelledby="work-with-us">
                 <h2
                   className="font-display text-gaa-navy text-2xl font-bold"
@@ -152,7 +156,7 @@ export default function HomePage() {
                 </Link>
               </section>
             ) : null}
-            {env.GAA_SHOW_TENDERS ? (
+            {shown.tenders ? (
               <section aria-labelledby="do-business">
                 <h2
                   className="font-display text-gaa-navy text-2xl font-bold"

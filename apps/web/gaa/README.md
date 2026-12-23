@@ -1,7 +1,7 @@
 # GAA corporate site
 
 The website of the Grenada Airports Authority as an institution: who it is, who
-leads it, its airports, projects, news and contact details. Careers and tenders
+leads it, its airports, projects and contact details. Careers, news and tenders
 are built and switched off.
 The website for passengers is a separate app, `apps/web/mbia`.
 

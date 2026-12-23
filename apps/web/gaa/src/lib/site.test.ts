@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "@/env";
 import { sectionHeadings, slugify } from "@/lib/headings";
 import { newestNewsFirst } from "@/lib/news";
-import { currentMark, siteSections } from "@/lib/sections";
+import { currentMark, shownSections, siteSections } from "@/lib/sections";
 import { telHref } from "@/lib/site";
 import { sitemapEntries } from "@/lib/sitemap";
 
@@ -21,15 +21,23 @@ describe("currentMark", () => {
 });
 
 describe("siteSections", () => {
-  const addresses = (source: Record<string, string>) =>
-    siteSections(parseEnv(source)).map((section) => section.href);
+  const addresses = (source: Record<string, string>, articles = 1) =>
+    siteSections(shownSections(parseEnv(source), articles)).map(
+      (section) => section.href
+    );
 
-  it("leaves careers and tenders out until each is switched on", () => {
+  it("leaves careers, news and tenders out until each is switched on", () => {
     expect(addresses({})).not.toContain("/careers");
+    expect(addresses({})).not.toContain("/news");
     expect(addresses({})).not.toContain("/tenders");
     expect(addresses({ GAA_SHOW_CAREERS: "true" })).toContain("/careers");
     expect(addresses({ GAA_SHOW_CAREERS: "true" })).not.toContain("/tenders");
+    expect(addresses({ GAA_SHOW_NEWS: "true" })).toContain("/news");
     expect(addresses({ GAA_SHOW_TENDERS: "true" })).toContain("/tenders");
+  });
+
+  it("leaves news out while there is no article, also when it is switched on", () => {
+    expect(addresses({ GAA_SHOW_NEWS: "true" }, 0)).not.toContain("/news");
   });
 });
 
@@ -67,7 +75,7 @@ describe("sitemapEntries", () => {
   it("lists the sections, projects and articles, with a date only when known", () => {
     const entries = sitemapEntries(
       "https://example.test",
-      siteSections(parseEnv({})),
+      siteSections(shownSections(parseEnv({}), 0)),
       [{ slug: "a-project" }],
       [{ slug: "dated", publishedAt: "2025-02-14" }, { slug: "undated" }]
     );

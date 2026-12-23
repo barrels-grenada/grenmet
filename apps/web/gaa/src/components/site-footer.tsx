@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { env } from "@/env";
 import { siteSections } from "@/lib/sections";
+import { shown } from "@/lib/shown";
 import { AIRPORT_SITE_URL, CONTACT, SITE_NAME, telHref } from "@/lib/site";
 
 const LINK =
@@ -36,7 +36,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer">
           <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
-            {siteSections(env).map((item) => (
+            {siteSections(shown).map((item) => (
               <li key={item.href}>
                 <Link className={LINK} href={item.href}>
                   {item.label}

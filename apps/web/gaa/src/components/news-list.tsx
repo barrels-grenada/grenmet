@@ -14,11 +14,6 @@ export function NewsList({
   readonly articles: readonly Article[];
   readonly heading: "h2" | "h3";
 }) {
-  if (articles.length === 0) {
-    return (
-      <p className="text-gaa-muted">There is no news on this website yet.</p>
-    );
-  }
   return (
     <ul className="divide-gaa-rule divide-y">
       {articles.map((article) => (

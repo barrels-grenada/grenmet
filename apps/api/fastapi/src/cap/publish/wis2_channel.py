@@ -37,7 +37,11 @@ from src.cap.models import (
     CapSnapshot,
     CapStatus,
 )
-from src.cap.publish.publishers import PublishError, _resolve_alert
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _resolve_alert,
+)
 from src.cap.tasks import WIS2_MSG_TYPES
 from src.storage.wis2box_incoming import (
     Sink,
@@ -323,7 +327,7 @@ async def publish_wis2box_job(
             f"a later message ({handed_over}) of this warning was handed over"
         )
     if CapJobStatus.RUNNING in states:
-        raise PublishError(
+        raise PublishDeferred(
             {"error": "LaterMessageRunning", "identifier": alert.identifier}
         )
     snapshot = (

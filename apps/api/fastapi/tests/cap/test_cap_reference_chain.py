@@ -341,6 +341,19 @@ async def _said_in_the_audit(
     return bool(entry.payload.get("earlier_messages_not_named"))
 
 
+async def _audit_of(
+    db: AsyncSession, message: CapAlertPublic, action: str
+) -> dict[str, Any]:
+    entry = await db.scalar(
+        select(CapAuditEvent)
+        .where(CapAuditEvent.alert_id == message.id, CapAuditEvent.action == action)
+        .order_by(CapAuditEvent.created_at.desc())
+        .limit(1)
+    )
+    assert entry is not None
+    return dict(entry.payload)
+
+
 async def _name(
     db: AsyncSession, message: CapAlertPublic, other: CapAlertPublic
 ) -> None:
@@ -476,7 +489,7 @@ async def test_the_walk_stops_at_its_limit_and_says_so(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(cap_service, "MAX_CHAIN_STEPS", 2)
+    monkeypatch.setattr(cap_service, "MAX_EARLIER_MESSAGES", 2)
     user = await make_user(db_async, superuser=True)
     alert, first, second = await _chain(db_async, user)
     third, _ = await publish_update_of(db_async, user, second.id)
@@ -486,31 +499,72 @@ async def test_the_walk_stops_at_its_limit_and_says_so(
     assert named == [third.identifier, second.identifier, first.identifier]
     assert alert.identifier not in named
     assert "cap reference chain cut" in caplog.text
+    entry = await _audit_of(db_async, third, "cancel")
+    assert entry["earlier_messages_cut"] is True
+
+
+async def test_the_limit_counts_messages_also_of_one_update(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One Update can replace many warnings: they are not all read in one go."""
+    monkeypatch.setattr(cap_service, "MAX_EARLIER_MESSAGES", 2)
+    user = await make_user(db_async, superuser=True)
+    several = [(await publish_new(db_async, user))[0] for _ in range(4)]
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update",
+            references=[await reference_of(db_async, one) for one in several],
+        ),
+    )
+    joined, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    cancel = await _cancel(db_async, user, joined)
+    named = [r.identifier for r in cancel.references]
+    assert named[0] == joined.identifier
+    assert set(named[1:]) == {several[0].identifier, several[1].identifier}
+    entry = await _audit_of(db_async, joined, "cancel")
+    assert entry["earlier_messages_cut"] is True
 
 
 async def test_a_loop_in_the_stored_references_ends_the_walk(
     db_async: AsyncSession,
 ) -> None:
+    """Two Updates that each say they ended the other: every message is named once."""
     user = await make_user(db_async, superuser=True)
     alert, first, second = await _chain(db_async, user)
-    newest = await db_async.get(CapAlert, second.id)
-    assert newest is not None
+    third, _ = await publish_update_of(db_async, user, second.id)
+    rows = [await db_async.get(CapAlert, item.id) for item in (first, second)]
+    one, two = rows
+    assert one is not None
+    assert two is not None
+    # `second` ended `first`. Now `first` also names `second` and ended it.
     db_async.add(
         CapReference(
-            alert_id=alert.id,
-            sequence=0,
-            sender=second.sender,
-            identifier=second.identifier,
-            sent=newest.sent,
+            alert_id=one.id,
+            sequence=5,
+            sender=two.sender,
+            identifier=two.identifier,
+            sent=two.sent,
         )
     )
+    two.expired_at = one.published_at
+    # `third` still leads to `second`: it ended it at the same instant now.
+    newest = await db_async.get(CapAlert, third.id)
+    assert newest is not None
+    newest.published_at = one.published_at
     await db_async.commit()
-    cancel = await _cancel(db_async, user, second)
-    assert [r.identifier for r in cancel.references] == [
-        second.identifier,
-        first.identifier,
-        alert.identifier,
-    ]
+    cancel = await _cancel(db_async, user, third)
+    named = [r.identifier for r in cancel.references]
+    assert named[0] == third.identifier
+    assert sorted(named[1:]) == sorted(
+        [second.identifier, first.identifier, alert.identifier]
+    )
 
 
 async def test_a_copy_of_an_update_names_only_the_direct_message(
@@ -522,3 +576,68 @@ async def test_a_copy_of_an_update_names_only_the_direct_message(
         session=db_async, current_user=user, alert_id=second.id
     )
     assert [r.identifier for r in copy.references] == [first.identifier]
+
+
+async def test_a_copy_keeps_every_message_that_somebody_chose(
+    db_async: AsyncSession,
+) -> None:
+    """Two warnings joined by one Update: both stay, the chain behind them does not."""
+    user = await make_user(db_async, superuser=True)
+    _alert, first, second = await _chain(db_async, user)
+    other, _ = await publish_new(db_async, user)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update",
+            references=[
+                await reference_of(db_async, second),
+                await reference_of(db_async, other),
+            ],
+        ),
+    )
+    joined, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+    assert first.identifier in [r.identifier for r in joined.references]
+    copy = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=joined.id
+    )
+    assert [r.identifier for r in copy.references] == [
+        second.identifier,
+        other.identifier,
+    ]
+
+
+async def test_a_copy_of_an_answer_keeps_its_references(
+    db_async: AsyncSession,
+) -> None:
+    """Nothing is ever added to an Ack, so nothing is taken from its copy."""
+    user = await make_user(db_async, superuser=True)
+    one, _ = await publish_new(db_async, user)
+    two, _ = await publish_new(db_async, user)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Ack",
+            references=[
+                await reference_of(db_async, one),
+                await reference_of(db_async, two),
+            ],
+        ),
+    )
+    row = await db_async.get(CapAlert, draft.id)
+    assert row is not None
+    row.published_at = datetime.now(UTC).replace(tzinfo=None)
+    await db_async.commit()
+    copy = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=draft.id
+    )
+    assert [r.identifier for r in copy.references] == [
+        one.identifier,
+        two.identifier,
+    ]

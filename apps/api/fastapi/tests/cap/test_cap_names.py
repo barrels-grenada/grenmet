@@ -111,6 +111,29 @@ async def test_save_refuses_such_a_name(db_async: AsyncSession) -> None:
     assert await _count(db_async) == before
 
 
+async def test_save_refuses_a_sender_setting_from_before_the_rule(
+    db_async: AsyncSession,
+) -> None:
+    """Told at the first save, not when the warning has to go out."""
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    settings = await cap_service.get_or_create_settings(session=db_async)
+    settings.sender = "GMS Grenada"
+    await db_async.commit()
+    with pytest.raises(CapValidationFailedError, match=RULE):
+        await cap_service.create_alert(
+            session=db_async, current_user=user, payload=payload()
+        )
+    # A warning that is out carries its own sender, and can still be cancelled.
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="Ended"),
+    )
+    assert await state_of(db_async, alert) == CapLifecycleState.CANCELLED
+
+
 async def test_an_edit_refuses_such_a_name_and_keeps_the_draft(
     db_async: AsyncSession,
 ) -> None:

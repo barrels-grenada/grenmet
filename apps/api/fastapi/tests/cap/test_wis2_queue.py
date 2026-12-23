@@ -791,6 +791,41 @@ async def test_a_late_update_is_dropped_once_its_cancel_was_handed_over(
     assert seen == ["alert", "cancel"]
 
 
+async def test_waiting_for_a_later_message_uses_up_no_attempt(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    """On its last attempt an Update waits for its Cancel. When that hand-off then fails
+    for good, the Update is still tried."""
+    user = await make_user(db_async, superuser=True)
+    original, _ = await publish_new(db_async, user)
+    newer, _ = await publish_update_of(db_async, user, original.id)
+    update_job = await _job(db_async, await _row(db_async, newer.id))
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=newer.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, newer.identifier)
+    cancel_job = await _job(db_async, await _row(db_async, cancel.id))
+    last = dispatch.DEFAULT_MAX_ATTEMPTS - 1
+    update_job.attempts = last
+    cancel_job.status = CapJobStatus.RUNNING
+    await db_async.commit()
+    for _ in range(3):
+        await _run(db_async, update_job)
+        assert update_job.attempts == last
+        assert update_job.next_retry_at is not None
+        assert update_job.result is not None
+        assert update_job.result["error"] == "LaterMessageRunning"
+    cancel_job.status = CapJobStatus.FAILED
+    cancel_job.attempts = dispatch.DEFAULT_MAX_ATTEMPTS
+    await db_async.commit()
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.SUCCEEDED
+    assert len(_files(configured)) == 1
+
+
 async def _row(db: AsyncSession, alert_id: object) -> CapAlert:
     row = await db.get(CapAlert, alert_id)
     assert row is not None

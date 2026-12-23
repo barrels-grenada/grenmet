@@ -578,7 +578,7 @@ async def delete_leave_request(
     await session.commit()
 
 
-async def _require_decision_scope(
+async def _require_scope_to_update_leave_request(
     session: AsyncSession, actor: User, leave_request: LeaveRequest
 ) -> None:
     if not await can_act_on_user(
@@ -602,7 +602,7 @@ async def action_leave_request(
         session=session,
         leave_request_id=leave_request_id,
     )
-    await _require_decision_scope(session, current_user, leave_request)
+    await _require_scope_to_update_leave_request(session, current_user, leave_request)
     if payload.status == RequestStatus.RETURNED:
         raise HRValidationError(
             "Return a form from the approvals inbox, with a reason for its author"
@@ -638,7 +638,7 @@ async def action_leave_request(
     # Re-read all of it under the lock: its author may have sent or changed it, or a
     # concurrent action resolved it, since it was loaded.
     await session.refresh(leave_request)
-    await _require_decision_scope(session, current_user, leave_request)
+    await _require_scope_to_update_leave_request(session, current_user, leave_request)
     if leave_request.workflow_instance_id:
         # Sending it started a workflow; from then on only that decides it.
         raise HRValidationError(ERROR_LEAVE_REQUEST_IN_WORKFLOW)

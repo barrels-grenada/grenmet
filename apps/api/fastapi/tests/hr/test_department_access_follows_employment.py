@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
-from src.auth.models import Role
+from src.auth.models import Role, RoleAssignmentScope
 from src.auth.organisation_scope import (
     SELF_WIDENS_TO_DEPARTMENT_KEYS,
     permitted_departments,
@@ -299,6 +299,18 @@ async def test_an_approver_reads_the_history_only_while_they_work_there(
             entity_id=str(record_id),
         )
 
+    if on_the_step == "approver_user_id":
+        # Recorded as the approver of a role's step, not named for it: the approval
+        # opens through the department, and the staff role alone does not do that.
+        assert not await _allowed(read())
+        role, _ = await make_role_with_permission(db_async, "workflow.instance.view")
+        await assign_role(
+            db_async,
+            user=approver,
+            role=role,
+            scope=RoleAssignmentScope.DEPARTMENT,
+            department_id=employment.department_id,
+        )
     assert await _allowed(read())
 
     _leaves(

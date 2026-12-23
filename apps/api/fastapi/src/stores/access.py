@@ -22,6 +22,15 @@ REQUEST = "stores.request"
 APPROVE = "stores.approve"
 MANAGE = "stores.manage"
 
+# Budget requests (one action each).
+BUDGET_READ = "stores.budget_request.read"
+BUDGET_WRITE = "stores.budget_request.write"
+BUDGET_APPROVE_MANAGER = "stores.budget_request.approve_manager"
+BUDGET_APPROVE_DIRECTOR = "stores.budget_request.approve_director"
+BUDGET_APPROVE_GENERAL = "stores.budget_request.approve_general"
+BUDGET_RECEIVE = "stores.budget_request.receive"
+BUDGET_DEPUTY_MANAGE = "stores.budget_deputy.manage"
+
 
 @dataclass(frozen=True)
 class Context:
@@ -49,6 +58,13 @@ async def scoped_departments(session: AsyncSession, ctx: Context, key: str) -> s
     if not has_permission(current_user=ctx.user, permission_key=key):
         return set()
     return await permitted_departments(session, ctx.user, ctx.organisation_id, key)
+
+
+async def holds_wide(session: AsyncSession, ctx: Context, key: str) -> bool:
+    """The caller holds ``key`` for the whole organisation (``ALL`` scope)."""
+    return has_permission(
+        current_user=ctx.user, permission_key=key
+    ) and await holds_organisation_wide(session, ctx.user, ctx.organisation_id, key)
 
 
 async def organisation_departments(session: AsyncSession, ctx: Context) -> set[str]:

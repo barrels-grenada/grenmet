@@ -24,8 +24,9 @@ deliver against. Its name and value are unchanged from before the table existed.
 
 from typing import Any, Literal, NamedTuple
 
+from . import access
 from .exceptions import StoresStateError
-from .models import RequisitionStatus
+from .models import BudgetRequestStatus, BudgetStep, RequisitionStatus
 
 RequisitionMove = Literal[
     "submit", "cancel", "approve", "reject", "deliver_partly", "deliver_in_full"
@@ -60,6 +61,154 @@ EDITABLE: frozenset[RequisitionStatus] = frozenset({_D})
 OPEN_FOR_DELIVERY: frozenset[RequisitionStatus] = TRANSITIONS[
     "deliver_partly"
 ].allowed_from
+
+
+BudgetMove = Literal[
+    "submit",
+    "cancel",
+    "approve_manager",
+    "approve_director",
+    "approve_general",
+    "reject",
+    "return_for_changes",
+    "receive",
+]
+
+
+class BudgetTransition(NamedTuple):
+    allowed_from: frozenset[BudgetRequestStatus]
+    target: BudgetRequestStatus
+
+
+_BD = BudgetRequestStatus.DRAFT
+_BM = BudgetRequestStatus.WAITING_MANAGER
+_BR = BudgetRequestStatus.WAITING_DIRECTOR
+_BG = BudgetRequestStatus.WAITING_GENERAL
+_BA = BudgetRequestStatus.APPROVED
+_BV = BudgetRequestStatus.RECEIVED
+_BX = BudgetRequestStatus.REJECTED
+_BC = BudgetRequestStatus.CANCELLED
+
+#: Budget requests (``BudgetRequest.status``). Three steps in a fixed order, then the
+#: accounts office. Cancel ends at the first yes: the table allows it from every
+#: waiting state because a step that is not needed may leave the request waiting at
+#: the director or the general manager with no yes given yet; the service refuses it
+#: once the round holds a yes. A return goes back to DRAFT and the next submit begins
+#: at the first needed step again (the round number counts the returns).
+BUDGET_TRANSITIONS: dict[BudgetMove, BudgetTransition] = {
+    "submit": BudgetTransition(frozenset({_BD}), _BM),
+    "cancel": BudgetTransition(frozenset({_BD, _BM, _BR, _BG}), _BC),
+    "approve_manager": BudgetTransition(frozenset({_BM}), _BR),
+    "approve_director": BudgetTransition(frozenset({_BR}), _BG),
+    "approve_general": BudgetTransition(frozenset({_BG}), _BA),
+    "reject": BudgetTransition(frozenset({_BM, _BR, _BG}), _BX),
+    "return_for_changes": BudgetTransition(frozenset({_BM, _BR, _BG}), _BD),
+    "receive": BudgetTransition(frozenset({_BA}), _BV),
+}
+
+#: Content may change only while a draft.
+BUDGET_EDITABLE: frozenset[BudgetRequestStatus] = frozenset({_BD})
+#: The three waiting states, in the order of the steps.
+BUDGET_WAITING: tuple[BudgetRequestStatus, ...] = (_BM, _BR, _BG)
+
+#: Where a move may go instead of its default target when the next steps are not
+#: needed (the person who asked holds them). Only ever further along, never back.
+BUDGET_SKIP_TARGETS: dict[BudgetMove, frozenset[BudgetRequestStatus]] = {
+    "submit": frozenset({_BR, _BG}),
+    "approve_manager": frozenset({_BG, _BA}),
+    "approve_director": frozenset({_BA}),
+}
+
+
+class StepRule(NamedTuple):
+    """One approval step: who decides it and what happens when the asker holds it."""
+
+    step: BudgetStep
+    #: The permission key the deciders hold.
+    key: str
+    #: ``department``: the right must cover the request's department;
+    #: ``organisation``: it must be held for the whole organisation.
+    scope: Literal["department", "organisation"]
+    #: ``skip``: nobody signs this step this round (recorded as not needed);
+    #: ``deputy``: the organisation's named deputy signs it in their place.
+    when_asker_holds: Literal["skip", "deputy"]
+    waiting: BudgetRequestStatus
+    move: BudgetMove
+
+
+#: The steps in order. The one place that says who signs each step and what happens
+#: when the person who asks holds it: nothing of this stands anywhere else, so the
+#: organisation can change it later by editing these rows.
+BUDGET_STEPS: tuple[StepRule, ...] = (
+    StepRule(
+        BudgetStep.MANAGER,
+        access.BUDGET_APPROVE_MANAGER,
+        "department",
+        "skip",
+        _BM,
+        "approve_manager",
+    ),
+    StepRule(
+        BudgetStep.DIRECTOR,
+        access.BUDGET_APPROVE_DIRECTOR,
+        "department",
+        "skip",
+        _BR,
+        "approve_director",
+    ),
+    StepRule(
+        BudgetStep.GENERAL,
+        access.BUDGET_APPROVE_GENERAL,
+        "organisation",
+        "deputy",
+        _BG,
+        "approve_general",
+    ),
+)
+STEP_OF_STATE: dict[BudgetRequestStatus, StepRule] = {
+    rule.waiting: rule for rule in BUDGET_STEPS
+}
+
+
+def next_state_after(
+    step: BudgetStep | None, not_needed: set[BudgetStep]
+) -> BudgetRequestStatus:
+    """The state after ``step`` (``None``: at submit): the waiting state of the first
+    later step that is needed, or APPROVED when none is left."""
+    order = [rule.step for rule in BUDGET_STEPS]
+    start = 0 if step is None else order.index(step) + 1
+    for rule in BUDGET_STEPS[start:]:
+        if rule.step not in not_needed:
+            return rule.waiting
+    return _BA
+
+
+def can_move_budget(state: BudgetRequestStatus, move: BudgetMove) -> bool:
+    return state in BUDGET_TRANSITIONS[move].allowed_from
+
+
+def move_budget_request(
+    request: Any,
+    move: BudgetMove,
+    *,
+    target: BudgetRequestStatus | None = None,
+    refusal: str | None = None,
+) -> None:
+    """Set ``request.status`` to the move's target; 409 when the table forbids it.
+
+    ``target`` is for a move that passes over steps that are not needed; it must be
+    the default target or one the table lists in ``BUDGET_SKIP_TARGETS``."""
+    state = BudgetRequestStatus(request.status)
+    if not can_move_budget(state, move):
+        raise StoresStateError(
+            refusal or f"A budget request cannot {move} from status {state.value}"
+        )
+    default = BUDGET_TRANSITIONS[move].target
+    if target is not None and target != default:
+        if target not in BUDGET_SKIP_TARGETS.get(move, frozenset()):
+            raise StoresStateError(f"A budget request cannot {move} to {target.value}")
+        default = target
+    request.status = default
 
 
 def can_move(state: RequisitionStatus, move: RequisitionMove) -> bool:

@@ -532,15 +532,11 @@ async def preview_product(
     if result.errors or result.kind not in validation.BULLETIN_KINDS:
         return result
     values = values_as_dict(result.values)
-    try:
-        issued = validation.local_time(values.get("issuedAt", ""))
-    except ValueError:
-        return result
     if weather_session is None:
         raise WeatherUnavailable()
     try:
         result.warnings = await bulletin_numbers.preview_warnings(
-            weather_session, result.kind, values, issued, body.id
+            weather_session, result.kind, values, body.id
         )
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()

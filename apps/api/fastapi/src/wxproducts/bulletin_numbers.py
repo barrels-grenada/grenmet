@@ -1,17 +1,18 @@
 """Compare a preview with the published alerts of the same kind."""
 
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.product_values import local_time, number
 
 from .filenames import PRODUCT_TITLES
 from .models import AuthoredProduct
+
+LAST_ALERTS = 20
 
 
 class NumberCheck(NamedTuple):
@@ -95,31 +96,39 @@ async def preview_warnings(
     session: AsyncSession,
     kind: str,
     values: dict[str, str],
-    issued: datetime,
     exclude_id: UUID | None,
 ) -> list[str]:
     published = AuthoredProduct.published["values"]
     at = published["issuedAt"].astext
-    try:
-        lower = (issued - timedelta(days=30)).isoformat(timespec="minutes")[:16]
-    except OverflowError:
-        lower = "0001-01-01T00:00"
-    upper = (issued + timedelta(days=7)).isoformat(timespec="minutes")[:16]
+    until = published["validTo"].astext
     # Local times sort as text. A bad date in an old snapshot cannot fail a cast.
-    statement = select(
-        at.label("issuedAt"),
-        published["validFrom"].astext.label("validFrom"),
-        published["validTo"].astext.label("validTo"),
-        published["notice"].astext.label("notice"),
-        published["bulletinNumber"].astext.label("bulletinNumber"),
-    ).where(
-        AuthoredProduct.kind == kind,
-        AuthoredProduct.published.is_not(None),
-        at.between(lower, upper),
-    )
+    issued = values.get("issuedAt", "")
+    start = max(issued, values.get("validFrom", ""))
+    end = values.get("validTo", "")
+    others = [AuthoredProduct.kind == kind, AuthoredProduct.published.is_not(None)]
     if exclude_id is not None:
-        statement = statement.where(AuthoredProduct.id != exclude_id)
+        others.append(AuthoredProduct.id != exclude_id)
+    newest_first = (at.desc(), AuthoredProduct.id.desc())
+    # The count needs the last alert alone; the others stand in for unreadable ones.
+    last = (
+        select(AuthoredProduct.id)
+        .where(*others, at <= issued)
+        .order_by(*newest_first)
+        .limit(LAST_ALERTS)
+    )
+    # An alert in force at the same time counts whenever it was issued, and none is cut.
     rows = await session.execute(
-        statement.order_by(at.desc(), AuthoredProduct.id.desc()).limit(200)
+        select(
+            at.label("issuedAt"),
+            published["validFrom"].astext.label("validFrom"),
+            until.label("validTo"),
+            published["notice"].astext.label("notice"),
+            published["bulletinNumber"].astext.label("bulletinNumber"),
+        )
+        .where(
+            *others,
+            or_(AuthoredProduct.id.in_(last), and_(until > start, at < end)),
+        )
+        .order_by(*newest_first)
     )
     return check_numbers(kind, values, (row._asdict() for row in rows)).warnings

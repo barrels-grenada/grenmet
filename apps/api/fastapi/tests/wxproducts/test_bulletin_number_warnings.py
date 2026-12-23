@@ -136,18 +136,60 @@ async def test_overlap_is_separate_from_the_event(async_client, archive):
     assert await warnings(async_client, draft()) == []
 
 
-async def test_only_other_published_alerts_in_the_window_count(async_client, archive):
+async def test_only_other_published_alerts_count(async_client, archive):
     own = snapshot("flood", **alert())
     await insert_product(archive, own)
     await insert_product(archive, snapshot("wind", **alert()))
     await insert_product(archive, snapshot("flood", **alert()), published=False)
     await insert_product(
-        archive, snapshot("flood", **alert(issuedAt="2026-10-10T11:29"))
-    )
-    await insert_product(
         archive, snapshot("flood", **alert(validTo="2026-11-31T15:00"))
     )
     assert await warnings(async_client, draft("4", id=str(own.id))) == []
+
+
+async def test_a_long_running_alert_counts_whenever_it_was_issued(
+    async_client, archive
+):
+    old = alert(issuedAt="2026-09-20T08:00", validFrom="2026-09-20T08:00")
+    await insert_product(archive, snapshot("flood", **old))
+    assert await warnings(async_client, draft("4")) == [
+        "Number 4 is already used by the Flood bulletin issued 20 Sep 2026 08:00. "
+        "This one should be number 5."
+    ]
+    # More newer alerts than the count reads do not hide it.
+    for minute in range(bulletin_numbers.LAST_ALERTS + 1):
+        at = f"2026-11-08T10:{minute:02}"
+        ended = alert("9", issuedAt=at, validFrom=at, validTo="2026-11-08T12:00")
+        await insert_product(archive, snapshot("flood", **ended))
+    assert await warnings(async_client, draft("4")) == [
+        "Number 4 is already used by the bulletin issued 20 Sep 2026 08:00."
+    ]
+
+
+async def test_an_alert_issued_much_later_counts_while_both_are_in_force(
+    async_client, archive
+):
+    at = "2026-11-20T12:00"
+    later = alert("5", issuedAt=at, validFrom=at, validTo="2026-11-21T12:00")
+    await insert_product(archive, snapshot("flood", **later))
+    values = alert("5", "11:30", validTo="2026-11-25T12:00")
+    assert await warnings(async_client, draft(values=values)) == [
+        "Number 5 is already used by the bulletin issued 20 Nov 2026 12:00."
+    ]
+
+
+async def test_an_old_all_clear_still_ends_the_event(async_client, archive):
+    first = alert(issuedAt="2026-09-01T08:00", validFrom="2026-09-01T08:00")
+    clear = alert(
+        "5",
+        issuedAt="2026-09-20T08:00",
+        validFrom="2026-09-20T08:00",
+        validTo="2026-09-21T08:00",
+        notice="All clear",
+    )
+    for values in (first, clear):
+        await insert_product(archive, snapshot("flood", **values))
+    assert await warnings(async_client, draft("1")) == []
 
 
 @pytest.mark.usefixtures("_desk", "db_async")

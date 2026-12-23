@@ -52,7 +52,6 @@ import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import type { Pages } from "@/lib/read-pages";
 import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
-import { CreateUserDialog } from "./create-user-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
 import type { Refusal } from "./use-all-pages";
@@ -342,8 +341,8 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
       <EmptyHeader>
         <EmptyTitle>No staff yet</EmptyTitle>
         <EmptyDescription>
-          Add the first person with Create user above, then give them a role.
-          Their details and roles appear here.
+          Add the first person with Add staff above. Their details and roles
+          appear here.
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
@@ -423,15 +422,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
             />
           </InputGroup>
           <AddStaffDialog />
-          {actor?.is_superuser && (
-            <>
-              <CreateAccountDialog size="sm" />
-              <CreateUserDialog
-                roles={roles}
-                rolesIncomplete={rolesIncomplete}
-              />
-            </>
-          )}
+          <CreateAccountDialog size="sm" />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">

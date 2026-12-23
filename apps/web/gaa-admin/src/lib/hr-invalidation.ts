@@ -69,25 +69,6 @@ export function invalidateAfterEmploymentChange(
   ]);
 }
 
-/** After onboarding a new user (account + role assignments + employment). */
-export function invalidateAfterUserOnboard(
-  queryClient: QueryClient,
-  opts: { departmentId?: string }
-): Promise<void> {
-  const departmentKeys = opts.departmentId
-    ? [
-        hrListDepartmentMembersQueryKey({
-          path: { department_id: opts.departmentId },
-        }),
-      ]
-    : [];
-  return invalidateKeys(queryClient, [
-    authGetUsersQueryKey({}),
-    authGetRoleAssignmentsQueryKey({}),
-    ...departmentKeys,
-  ]);
-}
-
 /** After importing a grid roster into a department's period. */
 export function invalidateAfterRosterImport(
   queryClient: QueryClient,

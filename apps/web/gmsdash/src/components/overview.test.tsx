@@ -151,7 +151,7 @@ describe("model tiles", () => {
         windKt: 0,
       },
     });
-    expect(screen.getByText("N 0 kt")).toBeInTheDocument();
+    expect(screen.getByText("Calm")).toBeInTheDocument();
     expect(screen.getByText("Gusts 0 kt")).toBeInTheDocument();
     expect(screen.getByText("0 kt")).toBeInTheDocument();
     expect(screen.getByText("0 mm")).toBeInTheDocument();
@@ -210,22 +210,27 @@ describe("WindBars table", () => {
 describe("WindBars picture", () => {
   const calm = { gustKt: 0, hour: "23", time: T0, windKt: 0 };
   const missing = { gustKt: null, hour: "00", time: T0 + HOUR, windKt: null };
+  const DASH_NOTE = "A dash marks an hour with no model wind.";
 
-  it("marks an hour with no value so it does not look calm", () => {
+  it.each([
+    ["wind without a gust", 14, null, false],
+    ["a gust without wind", null, 20, true],
+    ["neither wind nor gust", null, null, true],
+    ["zero wind and zero gust", 0, 0, false],
+  ])("marks a missing wind only: %s", (_case, windKt, gustKt, marked) => {
+    render(<WindBars hours={[{ ...calm, gustKt, windKt }]} />);
+    const [column] = screen.getByTestId("wind-bars").children;
+    expect(column?.textContent).toBe(marked ? "–" : "");
+    expect(screen.queryByText(DASH_NOTE, { exact: false }) !== null).toBe(
+      marked
+    );
+  });
+
+  it("keeps a calm hour and a missing one apart side by side", () => {
     render(<WindBars hours={[calm, missing]} />);
     const [calmColumn, missingColumn] =
       screen.getByTestId("wind-bars").children;
     expect(calmColumn?.textContent).toBe("");
     expect(missingColumn).toHaveTextContent("–");
-    expect(
-      screen.getByText("A dash marks an hour with no model value.", {
-        exact: false,
-      })
-    ).toBeInTheDocument();
-  });
-
-  it("does not mention the dash when every hour has a value", () => {
-    render(<WindBars hours={[calm]} />);
-    expect(screen.queryByText("A dash marks", { exact: false })).toBeNull();
   });
 });

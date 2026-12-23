@@ -37,13 +37,14 @@ export interface OverviewProps {
 
 function windText(kt: number | null, deg: number | null): string {
   if (kt === null) return "No value";
+  if (kt === 0) return "Calm";
   if (deg === null) return `${kt} kt`;
   return `${compass(deg)} ${kt} kt`;
 }
 
-/** Neither wind nor gust: an empty column would read as calm. */
+/** No wind, with or without a gust: the column would read as calm. */
 function isMissing(row: HourRow): boolean {
-  return row.windKt === null && row.gustKt === null;
+  return row.windKt === null;
 }
 
 /** Wind bars with the gust margin on top, one column per stored step. */
@@ -94,7 +95,7 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
       <figcaption className="text-muted-foreground mt-2 text-xs">
         Wind, knots (solid) with gusts (light), by Grenada local hour.
         {hours.some(isMissing)
-          ? " A dash marks an hour with no model value."
+          ? " A dash marks an hour with no model wind."
           : ""}
       </figcaption>
       <table className="sr-only">

@@ -1,9 +1,17 @@
 """Tenancies manifest (ADR-0031). No default roles or API key scopes."""
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "tenancies"
+KEY_HANDED_OUT = f"{PUBLISHER}.key_handed_out"
+KEY_TAKEN_BACK = f"{PUBLISHER}.key_taken_back"
 
 DOMAIN = Domain(
-    name="tenancies",
+    name=PUBLISHER,
+    events=tuple(
+        EventDef(name, "src.tenancies.events:KeyEvent")
+        for name in (KEY_HANDED_OUT, KEY_TAKEN_BACK)
+    ),
     mounts=(Mount("tenancies.org", "src.tenancies.router:router"),),
     schemas=("tenancies",),
     model_modules=("src.tenancies.models",),

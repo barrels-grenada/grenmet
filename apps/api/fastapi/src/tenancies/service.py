@@ -16,7 +16,7 @@ from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import schemas, transitions
+from . import events, schemas, transitions
 from .exceptions import TenancyConflict
 from .models import (
     OCCUPYING,
@@ -30,6 +30,7 @@ from .models import (
     Tenant,
     Unit,
 )
+from .register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 
 logger = logging.getLogger(__name__)
 
@@ -368,6 +369,7 @@ async def issue_item(
         if getattr(exc.orig, "sqlstate", None) != "23505":
             raise
         raise TenancyConflict("That number is already out") from exc
+    await events.publish_key(session, item, KEY_HANDED_OUT, item.issued_at)
     return item
 
 
@@ -381,6 +383,7 @@ async def return_item(
         raise TenancyConflict("This item has already been returned")
     item.returned_at = utc_now()
     await session.flush()
+    await events.publish_key(session, item, KEY_TAKEN_BACK, item.returned_at)
     return item
 
 

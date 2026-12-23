@@ -99,7 +99,13 @@ kind and the date.
 `description`, `quantity` (default 1) and `issued_to` at the current UTC time. A key
 needs its number; numbered items go out one at a time. The database allows a number
 out once per organisation, whatever its spelling in capitals, so a key never has two
-holders (409). Give every copy of a key its own number. `GET /leases/{tenancy_id}/items?outstanding=true`
+holders (409). Give every copy of a key its own number.
+Issuing and returning a key publish the [integration events](integration-events.md)
+`tenancies.key_handed_out` and `tenancies.key_taken_back` in the same transaction,
+with `item_id`, `key_number`, `tenancy_id` and the time of the step. `item_id` is one
+hand-over: the same key going out again has a new one. They carry no names and no
+description, and equipment is not reported.
+ `GET /leases/{tenancy_id}/items?outstanding=true`
 shows what is still out. `POST /items/{item_id}/return` records the whole
 quantity returned at the current UTC time, including after closure. No route changes
 or removes a line, and a second return is refused.

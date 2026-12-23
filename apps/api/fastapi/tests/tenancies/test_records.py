@@ -8,11 +8,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import integration_events, outbox
 from src.audit.models import AuditEntry
 from src.auth import service as auth_service
+from src.domain_manifest import Domain, EventConsumer
 from src.notifications.models import Notification
 from src.tenancies import reminders
+from src.tenancies.register import DOMAIN as TENANCIES
+from src.tenancies.register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 from src.utils.timezones import local_today
 from tests.factories import make_user
 
@@ -286,3 +289,49 @@ async def test_a_contacts_data_is_exported_and_goes_with_the_account(
         assert left == ["Sam Two"]
     gone = await post(async_client, h, "/people/export", lookup)
     assert gone == {"records": []}
+
+
+@pytest.mark.parametrize("read", [True, False])
+async def test_a_key_going_out_and_back_is_published_to_a_reader(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    read: bool,
+) -> None:
+    names = (KEY_HANDED_OUT, KEY_TAKEN_BACK)
+    # The handler is never called here: publishing only needs the declaration.
+    consumes = tuple(EventConsumer(name, "src.reader:handle") for name in names)
+    reader = Domain(name="reader", consumes=consumes if read else ())
+    known = integration_events.EventCatalogue.from_domains((TENANCIES, reader))
+    monkeypatch.setattr(integration_events, "catalogue", lambda: known)
+    h = await world(db_async)
+    lease_id = await active(async_client, h)
+    body = {**KEY, "tenancy_id": lease_id}
+    first = await post(async_client, h, "/items", body)
+    trolley = {**body, "kind": "equipment", "number": "T-1"}
+    await post(async_client, h, "/items", trolley)
+    twice = await async_client.post(API + "/items", headers=h, json=body)
+    assert twice.status_code == 409
+    await post(async_client, h, f"/items/{first['id']}/return")
+    again = await async_client.post(API + f"/items/{first['id']}/return", headers=h)
+    assert again.status_code == 409
+    second = await post(async_client, h, "/items", body)
+    rows = await db_async.scalars(
+        select(outbox.Outbox.payload).where(
+            outbox.Outbox.organisation_id == h["X-Barrels-Organisation"],
+            outbox.Outbox.topic.startswith("event:"),
+        )
+    )
+    seen = sorted(
+        (row["name"], row["data"]["item_id"], tuple(sorted(row["data"])))
+        for row in rows
+    )
+    fields = ("item_id", "key_number", "tenancy_id")
+    expected = sorted(
+        (
+            (KEY_HANDED_OUT, first["id"], fields),
+            (KEY_TAKEN_BACK, first["id"], fields),
+            (KEY_HANDED_OUT, second["id"], fields),
+        )
+    )
+    assert seen == (expected if read else [])

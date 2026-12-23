@@ -45,7 +45,7 @@ die() {
 # unnamed volume the S3 image creates for its data.
 cleanup() {
   docker rm -fv "$id-keys" "$id-public-only" "$id-fetch" "$id-restore" "$db" "$id-s3" >/dev/null 2>&1 || true
-  docker volume rm "$id-pgdata" "$id-restore" >/dev/null 2>&1 || true
+  docker volume rm "$id-pgdata" "$id-restore" "$id-restore-2" >/dev/null 2>&1 || true
   docker network rm "$id" >/dev/null 2>&1 || true
   rm -rf -- "$work"
 }
@@ -245,11 +245,11 @@ ok "the runbook's lock test shows an unchanged object when the store refuses bot
 
 step "Restore to $target with the read-only key"
 sysid=$(docker exec "$db" sh -c 'pg_controldata "$PGDATA"' | awk -F': *' '/^Database system identifier/ {print $2}')
-restore_env() { # restore_env <file> <pgp key>
+restore_env() { # restore_env <file> <pgp key> [generation]
   (
     umask 077
     cat >"$1" <<EOF
-WALG_S3_PREFIX=s3://pitr/drill/pitr/g1/$sysid
+WALG_S3_PREFIX=s3://pitr/drill/pitr/${3:-g1}/$sysid
 AWS_ENDPOINT=http://s3:9000
 AWS_REGION=auto
 AWS_S3_FORCE_PATH_STYLE=true
@@ -274,14 +274,16 @@ target_utc=$(sql "select to_char(timestamptz '$target' at time zone 'utc', 'YYYY
 base=$(sort -k2 <<<"$backups" | awk -v t="$target_utc" '$2 < t {b=$1} END {print b}')
 [[ -n "$base" && "$base" != "$(sort -k2 <<<"$backups" | tail -1 | cut -d' ' -f1)" ]] || die "no base backup from before the target in: $backups"
 # Its time on the server's own list, which the folder check compares with.
-listed=$(docker exec "$db" cat /var/lib/postgresql/pitr-base-backups | awk -v b="$base" '$2 == b && $3 == "good" {print $1}')
+good_since() { docker exec "$db" cat /var/lib/postgresql/pitr-base-backups | awk -v b="$1" '$2 == b && $3 == "good" {print $1}'; }
+listed=$(good_since "$base")
 [[ -n "$listed" ]] || die "$base is not good on the server's list"
-restore() { # restore <target time> [the setting to leave out]: into a new $id-restore
+copy="$id-restore"
+restore() { # restore <target time> [the setting to leave out]: into a new volume $copy
   docker rm -f "$id-restore" >/dev/null 2>&1 || true
-  docker volume rm "$id-restore" >/dev/null 2>&1 || true
-  docker volume create "$id-restore" >/dev/null
+  docker volume rm "$copy" >/dev/null 2>&1 || true
+  docker volume create "$copy" >/dev/null
   restore_started=$(date +%s.%N)
-  docker run --rm --name "$id-fetch" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
+  docker run --rm --name "$id-fetch" --network "$id" -v "$copy:/var/lib/postgresql" --env-file "$work/restore.env" "$image" sh -c '
   set -e
   D=/var/lib/postgresql/18/docker; mkdir -p "${D%/*}"
   sh /opt/grenmet/pitr/pitr-fetch.sh "$D" "$1" "$2"
@@ -295,12 +297,12 @@ EOF
   [ -z "$3" ] || sed -i "/^$3 = /d" "$D/postgresql.auto.conf"' "$1" "$base" "$listed" "${2:-}" >"$work/fetch.log" 2>&1 || { tail -5 "$work/fetch.log" >&2; die "pitr-fetch.sh"; }
   fetched=$(date +%s.%N)
   # The runbook's check before starting a restored database: a backup can carry settings that
-  # run commands. Only our own restore_command may be there.
-  local commands end=$((SECONDS + 90))
-  commands=$(docker run --rm --name "$id-fetch" -v "$id-restore:/var/lib/postgresql" "$image" sh -c '
+  # run commands. Only our own restore_command may be there, also twice (see the last step).
+  local end=$((SECONDS + 90))
+  commands=$(docker run --rm --name "$id-fetch" -v "$copy:/var/lib/postgresql" "$image" sh -c '
     cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' || true)
-  [[ "$commands" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
-  docker run -d --name "$id-restore" --network "$id" -v "$id-restore:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
+  [[ "$(sort -u <<<"$commands")" == "restore_command = 'wal-g wal-fetch %f %p'" ]] || die "unexpected commands in the restored settings: $commands"
+  docker run -d --name "$id-restore" --network "$id" -v "$copy:/var/lib/postgresql" --env-file "$work/restore.env" "$image" >/dev/null
   until promoted 2>/dev/null; do
     # PostgreSQL stops itself when the archive ends before the target time.
     [[ "$(docker inspect -f '{{.State.Running}}' "$id-restore")" == true ]] || die "the restored database stopped before the target time"
@@ -397,16 +399,29 @@ list=/var/lib/postgresql/pitr-base-backups
 docker exec -u postgres "$db" sh -c 'cp "$1" "$1.kept" && sed -i "s/ good\$/ made/" "$1"' sh "$list"
 unhealthy "is not marked good on this server's list"
 docker exec -u postgres "$db" mv "$list.kept" "$list"
-# The oldest one that has to stay is gone. WAL-G lists the other one as if nothing was missing.
-docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "basebackups_005/$(head -1 <<<"$expected")_backup_stop_sentinel.json" >"$work/put.log" 2>&1 || die "st rm of the oldest finish marker"
+forget() { # forget <name>: as the runbook says, once somebody has looked
+  docker exec -u postgres "$db" sh -c 'sed -i "/ $1 good\$/d" /var/lib/postgresql/pitr-base-backups && rm /var/lib/postgresql/pitr-base-backup-oldest' sh "$1"
+}
+# A data file of the oldest one is gone. Its finish marker is still there, so WAL-G lists it as
+# if nothing was missing. No base backup is older than the 35 days, so none would be removed.
+oldest=$(head -1 <<<"$expected")
+docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "basebackups_005/$oldest/tar_partitions/part_001.tar.zst" >"$work/put.log" 2>&1 || die "st rm of a data file"
+! base_backup "$db" || die "the weekly run passed although the oldest base backup lost a file"
+grep -q "FAILED, step: oldest" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the incomplete oldest base backup was not what failed"; }
+grep -q "$oldest: a recorded file is missing" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the oldest base backup failed for another reason"; }
+forget "$oldest"
+take_base_backup
+# The oldest one that has to stay is gone. WAL-G lists the later ones as if nothing was missing.
+oldest=$(docker exec "$db" awk '{print $1}' /var/lib/postgresql/pitr-base-backup-oldest)
+[[ "$oldest" == "$(tail -1 <<<"$expected")" ]] || die "expected the next good base backup to be the oldest, found: $oldest"
+docker exec "$db" sh -c "$in_env"'wal-g st rm "$1"' sh "basebackups_005/${oldest}_backup_stop_sentinel.json" >"$work/put.log" 2>&1 || die "st rm of the oldest finish marker"
 unhealthy "the oldest base backup that has to be in the bucket is not there"
 ! base_backup -e KEEP_DAYS=0 "$db" || die "the weekly run passed although the oldest base backup is gone"
 grep -q "FAILED, step: oldest" "$work/base.log" || { tail -8 "$work/base.log" >&2; die "the missing oldest base backup was not what failed"; }
-# As the runbook says, once somebody has looked.
-docker exec -u postgres "$db" rm /var/lib/postgresql/pitr-base-backup-oldest
+forget "$oldest"
 take_base_backup
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh >/dev/null || die "pitr-health.sh still fails after the oldest one was named again"
-ok "a list without a good one and a missing oldest base backup are reported"
+ok "a list without a good one, an oldest base backup without one of its files and a missing one are reported"
 
 step "Recovery switched off and on again"
 write_wal() { # write_wal <segments>
@@ -430,6 +445,38 @@ write_wal 1
 wait_for 60 "WAL segment $last_wal to be archived" archived
 docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails after a new generation and a base backup"
 ok "the health check finds the gap; a new generation and a base backup close it"
+
+step "A second restore, from a base backup of the restored server"
+# The restored copy takes the server's place, as after a real recovery: its volume, under the
+# overlay, with a new generation. The first base backup still has the settings of its restore.
+docker rm -f "$id-restore" "$db" >/dev/null
+sed -i "s/pgdata: { name: .* }/pgdata: { name: $id-restore, external: true }/" "$work/base.yml"
+up g3
+take_base_backup
+untidy=$(base_names)
+# The runbook's step after a restore.
+docker exec "$db" psql -U drill -d drill -v ON_ERROR_STOP=1 -q -c 'alter system reset restore_command' -c 'alter system reset recovery_target_time' \
+  -c 'alter system reset recovery_target_timeline' -c 'alter system reset recovery_target_action' || die "the recovery settings could not be taken out"
+take_base_backup
+tidy=$(base_names | tail -1)
+sql "insert into pitr_marker(note) values ('second before')"
+sleep 1
+second=$(sql "select clock_timestamp()")
+sleep 1
+sql "insert into pitr_marker(note) values ('second after')"
+last_wal=$(sql "select pg_walfile_name(pg_switch_wal())")
+wait_for 60 "WAL segment $last_wal to be archived" archived
+docker exec -u postgres "$db" sh /opt/grenmet/pitr/pitr-health.sh || die "pitr-health.sh fails on the restored server"
+restore_env "$work/restore.env" "$private_key" g3
+copy="$id-restore-2"
+for base in "$tidy" "$untidy"; do
+  listed=$(good_since "$base")
+  restore "$second"
+  # PostgreSQL takes the last of two, so a forgotten step does not stop a restore.
+  [[ "$(grep -c . <<<"$commands")" == "$([[ $base == "$tidy" ]] && echo 1 || echo 2)" ]] || die "unexpected number of recovery settings from $base: $commands"
+  [[ "$(restored_rows)" == "before,other timeline,second before" ]] || die "expected the rows up to the second target from $base, got: $(restored_rows)"
+done
+ok "a restored server can be restored again, also when its recovery settings were left in"
 
 awk -v a="${first_restore[0]}" -v b="${first_restore[1]}" -v c="${first_restore[2]}" -v s="$(sql "select pg_size_pretty(pg_database_size('drill'))")" 'BEGIN {
   printf "\nPITR drill passed. LOCAL restore time: %.1fs (fetch %.1fs, start and replay %.1fs) for a %s database.\nThis is not the staging recovery time.\n", c-a, b-a, c-b, s}'

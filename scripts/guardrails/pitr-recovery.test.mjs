@@ -791,6 +791,7 @@ function baseBackup(
     list = ownList(listing),
     oldest = null,
     limit,
+    prepare,
     ...overrides
   } = {}
 ) {
@@ -798,6 +799,7 @@ function baseBackup(
   const box = sandbox(t);
   if (oldest !== null) writeFileSync(box.baseOldest, oldest);
   if (list !== null) writeFileSync(box.baseList, list);
+  prepare?.(box);
   if (limit) {
     const path = join(box.scripts, "pitr-base-backup.sh");
     const text = readFileSync(path, "utf8");
@@ -1061,6 +1063,88 @@ test("base backup: fails and removes nothing when the oldest one is gone", (t) =
   }
   // A dry run leaves no record of its own either.
   assert.equal(baseBackup(t, { args: [] }).oldest, null);
+});
+
+// Its finish marker is still there, so WAL-G lists the backup as if nothing was missing.
+const LOST_FILE = {
+  STUB_OLD_FOLDER: oldFolder({ [`${PARTS}part_001.tar.zst`]: null }),
+};
+
+test("base backup: compares the files of the oldest one in every run", (t) => {
+  const week = [48, 24];
+  const old = [50 * DAY, 36 * DAY, 7 * DAY];
+  for (const [overrides, name] of [
+    [{ ages: old }, baseName(36 * DAY)],
+    [{ ages: old, oldest: oldestIs(baseName(50 * DAY)) }, baseName(36 * DAY)],
+    // Nothing is old enough to go: the one that is remembered, or the first good one.
+    [{ ages: week, oldest: oldestIs(baseName(48)) }, baseName(48)],
+    [{ ages: week }, baseName(48)],
+    // After the server's list was lost, only the backup's own record can tell.
+    [
+      {
+        ages: week,
+        list: ownList(backups(...week), ["made"]),
+        oldest: oldestIs(baseName(48)),
+      },
+      baseName(48),
+    ],
+  ]) {
+    const intact = baseBackup(t, overrides);
+    assert.equal(intact.status, 0, intact.said);
+    const run = baseBackup(t, { ...overrides, ...LOST_FILE });
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(
+      run.said.includes(`${name}: a recorded file is missing`),
+      run.said
+    );
+    assert.ok(run.said.includes("FAILED, step: oldest"), run.said);
+    assert.deepEqual(run.deletes, []);
+    // The new one is good all the same, and what is remembered stays.
+    assert.match(run.added, LIST_GOOD);
+    assert.equal(run.oldest, overrides.oldest ?? null);
+  }
+  // The first run has only the new one, which it has just compared.
+  const first = baseBackup(t, { ages: [], list: null });
+  assert.equal(first.read, 2, first.said);
+});
+
+const FORGET =
+  /^docker exec -u postgres \S+ sh -c '([^'\n]*pitr-base-backup-oldest[^'\n]*)'$/mu;
+
+test("runbook: its command takes the next good one for the oldest", (t) => {
+  const [, command] = FORGET.exec(
+    readFileSync(repoFile("docs/operations/pitr.md"), "utf8")
+  );
+  for (const [ages, next] of [
+    [[72, 48, 24], 48],
+    // The newest old one is damaged: the one before it still covers those days.
+    [[50 * DAY, 43 * DAY, 7 * DAY], 50 * DAY],
+    [[43 * DAY, 7 * DAY], 7 * DAY],
+  ]) {
+    const damaged = ages.findLast((age) => age > 35 * DAY) ?? ages[0];
+    const run = baseBackup(t, {
+      ages,
+      oldest: oldestIs(baseName(damaged)),
+      prepare: (box) => {
+        const done = box.run("/bin/sh", [
+          "-c",
+          command
+            .replaceAll("<name>", baseName(damaged))
+            .replaceAll(BASE_RESULT, box.baseResult),
+        ]);
+        assert.equal(done.status, 0, done.stderr);
+        const left = readFileSync(box.baseList, "utf8");
+        const states = left
+          .split("\n")
+          .filter((line) => line.includes(baseName(damaged)))
+          .map((line) => line.split(" ")[2]);
+        // Still one of this server's own, so it is not reported as unknown.
+        assert.deepEqual(states, ["made"]);
+      },
+    });
+    assert.equal(run.status, 0, run.said);
+    assert.equal(run.oldest, oldestIs(baseName(next)), run.said);
+  }
 });
 
 test("base backup: does not read a record that is too large", (t) => {
@@ -1463,6 +1547,11 @@ const CHANGED = {
     part("part_001.tar.zst", [5_629_717, "13:22:06"]),
     `the data files hold ${DATA_BYTES - 1} bytes, the backup recorded ${DATA_BYTES}`,
   ],
+  // Less than all of it, but not by one of the two small files, or by both.
+  "the recorded size leaves out something else": [
+    { STUB_MARKER: `{"CompressedSize":${DATA_BYTES - 435}}` },
+    `the data files hold ${DATA_BYTES} bytes, the backup recorded ${DATA_BYTES - 435}`,
+  ],
   "a file is missing": [
     { STUB_FOLDER: folder({ "metadata.json": null }) },
     "a recorded file is missing",
@@ -1718,6 +1807,95 @@ test("restore: the runbook and the drill stay on the timeline of the base backup
   }
 });
 
+const SETTING = /^(\w+) = /gmu;
+const RESET = /-c ["']alter system reset (\w+)["']/gu;
+
+test("restore: what a restore sets is taken out again after it", () => {
+  for (const path of [
+    "docs/operations/pitr.md",
+    "infra/postgres/pitr/pitr-drill.sh",
+  ]) {
+    const text = readFileSync(repoFile(path), "utf8");
+    const [settings] = RESTORE_SETTINGS.exec(text);
+    const set = [...settings.matchAll(SETTING)].map(([, name]) => name);
+    const reset = [...text.matchAll(RESET)].map(([, name]) => name);
+    assert.deepEqual(reset, set, path);
+  }
+});
+
+const RESTORE_BLOCK = /^```bash\n(\(\n[^`]*pitr-fetch\.sh[^`]*\n\))\n```$/mu;
+const OWN_COMMAND = "restore_command = 'wal-g wal-fetch %f %p'";
+// It answers the four questions of the block, and notes every call on one line.
+const DOCKER = `#!/bin/sh
+printf '%s\\n' "$(printf '%s' "$*" | tr '\\n' ' ')" >>"$STUB_LOG"
+case "$*" in
+  "container inspect pitr-test") exit "\${STUB_CONTAINER:-1}" ;;
+  "volume inspect pitr-test") exit "\${STUB_VOLUME:-1}" ;;
+  *pitr-fetch.sh*) exit "\${STUB_FETCH:-0}" ;;
+  *postgresql.auto.conf*) printf '%s\\n' "$STUB_COMMANDS" ;;
+esac
+`;
+
+function restoreByRunbook(t, overrides = {}) {
+  const [, block] = RESTORE_BLOCK.exec(
+    readFileSync(repoFile("docs/operations/pitr.md"), "utf8")
+  );
+  const box = sandbox(t);
+  const docker = join(box.root, "bin", "docker");
+  writeFileSync(docker, DOCKER);
+  chmodSync(docker, 0o755);
+  const { status, stdout, stderr } = box.run("/bin/bash", ["-c", block], {
+    HOME: box.root,
+    T: "2026-12-21 01:15:00+00",
+    BASE: NEW,
+    LISTED,
+    PITR_POSTGRES_IMAGE: "image",
+    WALG_S3_PREFIX: BASE_PREFIX,
+    STUB_COMMANDS: OWN_COMMAND,
+    ...overrides,
+  });
+  const calls = box.calls();
+  return {
+    status,
+    said: stdout + stderr,
+    created: calls.some((call) => call.startsWith("volume create ")),
+    started: calls.some((call) => call.startsWith("run -d --name pitr-test ")),
+  };
+}
+
+test("runbook: the restore starts the copy only when every step before it worked", (t) => {
+  const run = restoreByRunbook(t);
+  assert.equal(run.status, 0, run.said);
+  assert.ok(run.started);
+  // From a server that was restored itself, where nobody took the settings out.
+  const twice = restoreByRunbook(t, {
+    STUB_COMMANDS: `${OWN_COMMAND}\n${OWN_COMMAND}`,
+  });
+  assert.ok(twice.started, twice.said);
+  for (const [overrides, said] of [
+    [{ STUB_FETCH: "3" }, ""],
+    [{ STUB_COMMANDS: "" }, "STOP"],
+    [{ STUB_COMMANDS: "restore_command = 'other'" }, "STOP"],
+    [
+      { STUB_COMMANDS: `${OWN_COMMAND}\nssl_passphrase_command = 'other'` },
+      "ssl_passphrase_command",
+    ],
+    [{ BASE: undefined }, "BASE"],
+  ]) {
+    const stopped = restoreByRunbook(t, overrides);
+    assert.notEqual(stopped.status, 0, stopped.said);
+    assert.ok(stopped.said.includes(said), stopped.said);
+    assert.equal(stopped.started, false, stopped.said);
+  }
+  // A copy from an earlier attempt would be taken for this one.
+  for (const taken of ["STUB_CONTAINER", "STUB_VOLUME"]) {
+    const stopped = restoreByRunbook(t, { [taken]: "0" });
+    assert.notEqual(stopped.status, 0, stopped.said);
+    assert.ok(stopped.said.includes("STOP"), stopped.said);
+    assert.equal(stopped.created || stopped.started, false);
+  }
+});
+
 test("health: exits non-zero while refused pushes are on record, without quoting the record", (t) => {
   const last = "2026-12-21T10:00:00Z anything a file can hold";
   const result = health(
@@ -1766,9 +1944,11 @@ const PINNED_FROM =
   /^FROM\s+(?:--\S+\s+)*\S+@sha256:[0-9a-f]{64}(?:\s+AS\s+\S+)?\s*$/iu;
 const WALG_SOURCE =
   /^ADD https:\/\/github\.com\/wal-g\/wal-g\.git#[0-9a-f]{40} \/src$/u;
-const FETCHES = /^(?:ADD|RUN)\s.*(?:https?:|\b(?:curl|wget|git)\s)/u;
+// The command git, not the file name .git.
+const FETCHES = /^(?:ADD|RUN)\s.*(?:https?:|(?<!\.)\b(?:curl|wget|git)\s)/u;
+// Not over files named .git: there the sum would differ on every machine that builds it.
 const SOURCE_SUM =
-  /^RUN sum=\$\(find \/src -type f -print0 \| LC_ALL=C sort -z \| xargs -0 sha256sum \| sha256sum\) +&& \{ \[ "\$sum" = "[0-9a-f]{64} {2}-" \] \|\| \{ [^}]*exit 1; \}; \} +&& go build /u;
+  /^RUN sum=\$\(find \/src -type f ! -name \.git -print0 \| LC_ALL=C sort -z \| xargs -0 sha256sum \| sha256sum\) +&& \{ \[ "\$sum" = "[0-9a-f]{64} {2}-" \] \|\| \{ [^}]*exit 1; \}; \} +&& go build /u;
 // Each of these lets a build use a module that go.sum does not name, or not check it.
 const UNCHECKED_MODULES =
   /-mod[= ]|\bGO(?:FLAGS|SUMDB|NOSUMDB|NOSUMCHECK|PRIVATE|INSECURE|PROXY)\b/u;

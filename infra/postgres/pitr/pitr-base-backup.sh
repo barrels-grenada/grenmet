@@ -182,21 +182,25 @@ remember() { # remember <name of the oldest one that has to stay>
   mv "$PITR_BASE_BACKUP_OLDEST.new" "$PITR_BASE_BACKUP_OLDEST"
 }
 keep=$(oldest_needed "$stored" "$new")
-if [ -n "$keep" ]; then
-  # Once the older ones are gone, a restore to the window's first days has only this one.
-  # It was good when it was made, and the bucket lock on it has ended since: ask again.
-  kept=${keep#* }
+kept=${keep#* }
+# While nothing is old enough to go, the oldest one is the one remembered before, and in a
+# first run the first good one.
+[ -n "$kept" ] || kept=$oldest
+[ -n "$kept" ] || kept=$(both_lists | awk '
+  $1 == "own" && $4 == "good" {good[$3] = 1}
+  $1 == "bucket" && ($3 in good) {print $3; exit}')
+# A restore to the window's first days has only this one. It was good when it was made, but a
+# file of it can be gone since, and WAL-G lists it all the same: compare its files in every run.
+if [ "$kept" != "$new" ]; then
+  # No time when this server's list was lost: then only the backup's own record can tell.
   listed=$(awk -v name="$kept" '$2 == name && $3 == "good" {time = $1} END {print time}' "$PITR_BASE_BACKUPS")
-  sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "$listed"
-  # Before the removal: cut off after it, the health check would miss one that had to go.
-  remember "$kept"
+  sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "${listed:-unknown}"
+fi
+# Before the removal: cut off after it, the health check would miss one that had to go.
+remember "$kept"
+if [ -n "$keep" ]; then
   step=retention
   timeout -k 10 150 wal-g delete before "${keep% *}" --confirm
-elif [ -z "$oldest" ]; then
-  # Nothing is old enough to go, so the first good one still has to be there.
-  remember "$(both_lists | awk '
-    $1 == "own" && $4 == "good" {good[$3] = 1}
-    $1 == "bucket" && ($3 in good) {print $3; exit}')"
 fi
 record done "$new"
 echo "Base backup $new finished"

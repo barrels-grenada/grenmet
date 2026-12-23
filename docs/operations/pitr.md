@@ -10,7 +10,9 @@
 >    | --- | --- |
 >    | 20 December 2026, 21:15 | `2026-12-21 01:15:00+00` |
 >
-> 3. **Tell the owner,** who has the read-only token and the private key that a restore needs.
+> 3. **Tell the owner,** who has the read-only token and the private key that a restore needs. Ask
+>    at once: may the apps go on writing to the damaged database, or do we stop them? What they
+>    write after the moment in point 2 is not in the copy.
 > 4. **Restore into a separate container** with [these steps](#restore-to-a-timestamp-staging-test-procedure).
 >    They are the same as for the test in staging, and change nothing in the live database.
 > 5. **Look at the copy, then decide with the owner** what goes back. How a restored copy takes the
@@ -22,7 +24,7 @@
 
 **Status:** Runs only where the variable `PITR_ENABLED` of the GitHub environment is `true` ([the switch](#the-switch)). That needs an approved image in [`recovery-image.txt`](../../scripts/production/recovery-image.txt), and for production the [preconditions](#preconditions-for-enabling-production) and the owner's approval. The image, the config and the switch passed a local drill on 21 Dec 2026 (4.8 s to restore an 83 MB database on a laptop, 9 to 11 s when it was busy; **not** the staging recovery time). The local drill does not cover Cloudflare R2. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-23  
 
 Continuous write-ahead log (WAL) archiving plus weekly base backups of the core
 PostgreSQL 18 database, so it can be restored to any second inside the retention
@@ -87,8 +89,8 @@ takes it for a version before 1.1 and reports
 
 So the Dockerfile builds v3.0.10 itself: the commit of that release, with Go 1.27.5 and
 `golang.org/x/net` 0.65.0, as on WAL-G's main branch, and with its version number in it. The compiler
-is pinned by digest, the source by its commit and by one checksum over all its files, and every
-module by WAL-G's `go.sum`. That takes two to three minutes. The build has only what recovery uses:
+is pinned by digest, the source by its commit and by one checksum over all its files, without
+the builder's own `.git` file, and every module by WAL-G's `go.sum`. That takes two to three minutes. The build has only what recovery uses:
 Zstandard compression and OpenPGP encryption, not Brotli, LZO or libsodium. A base backup or a
 segment that another build of WAL-G wrote with one of those cannot be read with it.
 
@@ -150,8 +152,10 @@ that timeline, and must follow it once `recovery_target_timeline` is left out. T
 makes one fail, runs one while nothing is archived, damages data pages and takes one by hand,
 and expects the health check to report each. It runs `wal-g wal-verify integrity`, checks that `walg-archive.sh` accepts a
 refused write only when the stored copy is that same segment, adds a file to a base backup's
-folder and then replaces one, which must each stop the restore, and switches recovery off and
-on again to see the gap reported. After any
+folder and then replaces one, which must each stop the restore, and deletes a data file of the
+oldest base backup, which the next run must report. It switches recovery off and
+on again to see the gap reported, puts a restored copy in the server's place, and restores again
+from a base backup of that one. After any
 change to the image, the overlay or these scripts, build the image again and run it.
 CI does not run the drill; it runs [`pitr-recovery.test.mjs`](../../scripts/guardrails/pitr-recovery.test.mjs), which
 checks the same scripts against stand-ins for PostgreSQL and WAL-G.
@@ -322,10 +326,11 @@ back up and remove, and changes nothing. With `--confirm` it:
 2. stops if the bucket does not list the new base backup, if a page is damaged, if a restore
    would refuse its [folder](#when-the-folder-check-stops), or if the bucket lists one that
    this server did not make;
-3. stops if the oldest base backup that has to exist is not in the bucket any more;
+3. stops if the oldest base backup that has to exist is not in the bucket any more, or if a
+   restore would now refuse its [folder](#when-the-folder-check-stops). It compares that folder in
+   every run, also when nothing is old enough to be removed;
 4. removes what no restore to the last 35 days needs. It keeps the newest good base backup from
-   before those 35 days, because a restore to the first of them starts there, and checks the
-   [folder](#when-the-folder-check-stops) of that one again before it removes older ones. Extra backups on
+   before those 35 days, because a restore to the first of them starts there. Extra backups on
    one day push nothing out, and a damaged or unchecked one never counts. The ages come from the
    bucket's clock, so a wrong clock on the server cannot make a new backup look old;
 5. leaves its result in `/var/lib/postgresql/pitr-base-backup`, beside the data. The
@@ -341,10 +346,11 @@ the oldest one that has to stay, so that the run and the health check notice whe
 **Every Monday, copy the list to another place,** because it goes with the server. The base backup
 runs on Sunday, so a copy is never more than a week behind. Do it after one by hand too. Run this
 on your own computer, not on the server and not in a workflow, and keep the last five copies there.
-The list holds names and times, no secrets. The private key stays offline and is not needed:
+The first line is the database's user name, which a restore needs too. The list holds names and
+times, no secrets. The private key stays offline and is not needed:
 
 ```bash
-ssh <server> docker exec grenmet-staging-db-1 cat /var/lib/postgresql/pitr-base-backups > "pitr-base-backups-staging-$(date -u +%Y%m%d)"
+ssh <server> 'docker exec grenmet-staging-db-1 printenv POSTGRES_USER && docker exec grenmet-staging-db-1 cat /var/lib/postgresql/pitr-base-backups' > "pitr-base-backups-staging-$(date -u +%Y%m%d)"
 ```
 
 The last line of the copy has to end with `good` and be from that Sunday. If not, look at the
@@ -354,6 +360,13 @@ The last line of the copy has to end with `good` and be from that Sunday. If not
 `sudo systemctl start grenmet-base-backup@staging.service`. The service takes the same lock as a
 deploy, so a deploy cannot restart the database halfway. The script itself only makes sure that
 no other base backup is running.
+
+**An old generation is never removed by itself.** After `PITR_WALG_GENERATION` was raised, for
+example from `g1` to `g2`, the run sees only `g2`. Everything under `g1` stays and costs storage. It
+is also the only way back to a time before the first base backup of `g2`, so it has to stay until
+that one is more than 35 days old. By then the bucket's lock on it has ended too. After that the
+owner decides whether it goes, and deletes its folder in the Cloudflare dashboard. Nobody lifts the
+lock for it, and no command here does it.
 
 **How often.** The [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/continuous-archiving.html#BACKUP-BASE-BACKUP)
 gives no number: choose the interval by the storage the WAL takes, and by how long you accept
@@ -429,7 +442,7 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `pages` | Start the service again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
 | `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `more than the ... that this check reads`, the database has outgrown the check: raise `MAX_RECORD_BYTES` in [`pitr-fetch.sh`](../../infra/postgres/pitr/pitr-fetch.sh), which needs a new image. If the line above says `later than the server's list says`, the server's clock is behind the store's; `long before the server's list says` means ahead of it: correct it. Then start the service again. If the only lines say that `metadata.json`, `files_metadata.json` or both are `newer than the finish marker`, start it again too. If any other line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
-| `oldest` | The new backup is good, and nothing was removed. If the line above says `is not in the bucket, but has to be`, see [The oldest one is gone](#the-oldest-one-is-gone). Otherwise the base backup that a restore to the start of the 35 days needs would now be refused; the lines above name it and say why. If they say that the store did not answer, start the service again. Otherwise tell the owner and do what `unknown` says for a backup that is not ours. Then list the base backups ([command](#one-of-ours-that-is-not-on-the-list)). If one older than it is `good` on the server's list, that one still covers those days. **If there is none, nothing here goes back before the next newer `good` one:** write its time down as the earliest that a restore can reach, and for the days before it keep the [nightly dumps](restore-drill.md) for as long as those days matter. This step fails every time until a newer backup is old enough to take that place |
+| `oldest` | The new backup is good, and nothing was removed. If the line above says `is not in the bucket, but has to be`, see [The oldest one is gone](#the-oldest-one-is-gone). Otherwise the base backup that a restore to the start of the 35 days needs would now be refused; the lines above name it and say why. If they say that the store did not answer, start the service again. If not, tell the owner, do what `unknown` says for a backup that is not ours, and then what [The oldest one is gone](#the-oldest-one-is-gone) says. This step fails every time until then |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran. `another base backup is still running`: stopping the service does not stop the run in the container. It ends by itself within 30 minutes |
 
@@ -437,21 +450,24 @@ Then start the service again. The next good run clears the alert.
 
 ### The oldest one is gone
 
-The weekly run and the health check report this until somebody has looked, because the bucket
-itself does not show it: a restore can go back less far than 35 days. The script never removes
-that one, so find out what did.
+Either it is not in the bucket any more, or it is still listed and a restore would refuse it,
+because one of its files is gone or changed. In both cases a restore can go back less far than 35
+days, and the bucket itself does not show it. So the weekly run fails until somebody has looked,
+and the health check reports that. The script never removes this backup, so find out what did.
 
-1. [List the base backups](#one-of-ours-that-is-not-on-the-list). The oldest one that is `good` on
-   the server's list is the earliest start that is left. Write its time down, tell the owner, and
-   keep the [nightly dumps](restore-drill.md) from before it for as long as those days matter.
+1. [List the base backups](#one-of-ours-that-is-not-on-the-list). The oldest **other** one that is
+   `good` on the server's list is the earliest start that is left. Write its time down, tell the
+   owner, and keep the [nightly dumps](restore-drill.md) from before it for as long as those days
+   matter.
 2. Look for the cause: the bucket's lock rule and its lifecycle rules
    ([Cloudflare details](#cloudflare-details)), and who has a token that can delete. When nobody of
    us did it, treat the token as leaked, as `unknown` says above.
-3. Only then forget the old one with the command below, and start the service. The new run
-   remembers the oldest good one that is there.
+3. Only then forget the old one with the command below, with the name that the run gave, and
+   start the service. It takes `good` away from that name on the server's list, so that nobody
+   restores from it, and the new run remembers the oldest good one that is there.
 
 ```bash
-docker exec grenmet-staging-db-1 rm /var/lib/postgresql/pitr-base-backup-oldest
+docker exec -u postgres grenmet-staging-db-1 sh -c 'sed -i "/ <name> good\$/d" /var/lib/postgresql/pitr-base-backups && rm -f /var/lib/postgresql/pitr-base-backup-oldest'
 ```
 
 ### One of ours that is not on the list
@@ -548,30 +564,56 @@ Use a machine with Docker that is **not** a core host, because the private key m
 | `AWS_ENDPOINT` | The R2 endpoint, as in `PITR_R2_ENDPOINT`. Without it WAL-G talks to Amazon |
 | `AWS_REGION`, `AWS_S3_FORCE_PATH_STYLE` | `auto`, `true` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The **read-only** restore token |
-| `WALG_PGP_KEY`, `WALG_PGP_KEY_PASSPHRASE` | The private key on one line (`gpg --armor --export-secret-keys`, through the same `awk`), and its passphrase |
+| `WALG_PGP_KEY`, `WALG_PGP_KEY_PASSPHRASE` | The private key on one line, and its passphrase |
+
+The owner writes the key's line on the computer that has the private key, and brings the file
+over. For production the name is `grenmet pitr production`:
+
+```bash
+(umask 077; printf 'WALG_PGP_KEY=%s\n' "$(gpg --armor --export-secret-keys "grenmet pitr staging" | awk '{printf "%s\\n", $0}')" >> ~/pitr-restore-secrets)
+```
 
 `docker inspect` shows these values until the container is removed, so finish with the clean-up in step 6.
 
-**Three values come from the server**, while its database container still runs (staging's is `grenmet-staging-db-1`, production's `grenmet-db-1`):
+**Three values come from the server**, while its database container still runs. Set `DB` first:
 
 ```bash
-docker exec grenmet-staging-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && echo "$WALG_S3_PREFIX"'   # the prefix
-docker exec grenmet-staging-db-1 grep ' good$' /var/lib/postgresql/pitr-base-backups                   # LISTED and BASE, in this order
-docker exec grenmet-staging-db-1 printenv POSTGRES_USER                                                # to look at the copy
+DB=grenmet-staging-db-1    # for production: DB=grenmet-db-1
+docker exec "$DB" sh -c '. /opt/grenmet/pitr/pitr-env.sh && echo "$WALG_S3_PREFIX"'   # the prefix
+docker exec "$DB" grep ' good$' /var/lib/postgresql/pitr-base-backups                  # LISTED and BASE, in this order
+docker exec "$DB" printenv POSTGRES_USER                                               # to look at the copy
 ```
 
-When the server is lost, take the list from the last [Monday copy](#weekly-base-backup), and put the prefix together: `<base>/<generation>/<source sysid>`, where the source cluster archived to. The identifier is what `pg_controldata <old PGDATA> | grep identifier` says on the old volume. Without that volume, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid).
+When the server is lost, take the user name (its first line) and the list from the last [Monday copy](#weekly-base-backup), and put the prefix together: `<base>/<generation>/<source sysid>`, where the source cluster archived to. The identifier is what `pg_controldata <old PGDATA> | grep identifier` says on the old volume. Without that volume, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid).
 
 **No base backup from before the target?** The generation was raised since then. Use the one before it in the prefix, `g1` instead of `g2`.
+
+Then on the machine for the restore, the image and the base backups that are there:
 
 ```bash
 docker login ghcr.io                             # only while the image is private; token scope read:packages
 export PITR_POSTGRES_IMAGE='ghcr.io/barrels-grenada/postgres-walg@<digest>'   # the line in scripts/production/recovery-image.txt
 export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
-T='2026-12-21 01:15:00+00'                       # target time, UTC: 20 December, 21:15 in Grenada
 docker run --rm -e WALG_S3_PREFIX --env-file <(grep -v "^WALG_PGP_KEY" ~/pitr-restore-secrets) "$PITR_POSTGRES_IMAGE" wal-g backup-list   # needs no key
-BASE=base_...                                    # the newest one BEFORE T that is "good" on the server's list, not LATEST
-LISTED='2026-12-20T03:04:05Z'                    # the time on the same line; unknown if the list and its copy are lost
+```
+
+Choose the time and the base backup:
+
+```bash
+T='2026-12-21 01:15:00+00'       # target time, UTC: 20 December, 21:15 in Grenada
+BASE=base_...                    # the newest one BEFORE T that is "good" on the server's list, not LATEST
+LISTED='2026-12-20T03:04:05Z'    # the time on the same line; unknown if the list and its copy are lost
+```
+
+Now paste all of this at once. **It stops at the first error and starts nothing then:**
+
+```bash
+(
+set -eu
+# A copy from an earlier attempt would look like this one.
+for kind in container volume; do
+  if docker "$kind" inspect pitr-test >/dev/null 2>&1; then echo "STOP: a $kind named pitr-test is already there. Delete it first, see below"; exit 1; fi
+done
 docker volume create pitr-test
 docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets \
   "$PITR_POSTGRES_IMAGE" sh -c '
@@ -585,12 +627,15 @@ recovery_target_time = '"'"'$0'"'"'
 recovery_target_timeline = current
 recovery_target_action = promote
 EOF' "$T" "$BASE" "$LISTED"
-# Must print exactly one line, the restore_command above. Anything else: stop, do not start it.
-# One line does not prove the backup is safe: code stored in the database can also run commands.
-docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf'
+# A backup can carry settings that run commands. Only the restore_command above may be there.
+commands=$(docker run --rm -v pitr-test:/var/lib/postgresql "$PITR_POSTGRES_IMAGE" sh -c 'cd /var/lib/postgresql/18/docker && grep -hiE "^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))" postgresql.conf postgresql.auto.conf' | sort -u)
+if [ "$commands" != "restore_command = 'wal-g wal-fetch %f %p'" ]; then echo "STOP: only the restore_command above may be there. Show the owner what is there:"; echo "$commands"; exit 1; fi
 docker run -d --name pitr-test -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file ~/pitr-restore-secrets "$PITR_POSTGRES_IMAGE"
-docker logs -f pitr-test                         # wait for the LAST line below, then Ctrl+C
+docker logs -f pitr-test    # wait for the LAST line below, then Ctrl+C
+)
 ```
+
+That it started does not prove the backup is safe: code stored in the database can also run commands.
 
 The log says these, in this order. **After the first one the copy is not complete yet**, although it already answers:
 
@@ -605,10 +650,25 @@ This must then print `f`, for finished. `t` means that it still replays:
 docker exec pitr-test psql -U <POSTGRES_USER> -d postgres -Atc 'select pg_is_in_recovery()'
 ```
 
+**Then take the settings of this restore out again.** A base backup of this database would carry them
+along, and a later restore would find old ones beside its own:
+
+```bash
+docker exec pitr-test psql -U <POSTGRES_USER> -d postgres -c 'alter system reset restore_command' -c 'alter system reset recovery_target_time' -c 'alter system reset recovery_target_timeline' -c 'alter system reset recovery_target_action'
+```
+
+**To try again,** delete the copy with these two commands. Keep `~/pitr-restore-secrets`, which the
+next attempt needs:
+
+```bash
+docker rm -f pitr-test
+docker volume rm pitr-test
+```
+
 `FATAL: recovery ended before configured recovery target was reached` means one of two
 things. The base backup is newer than the target: choose an older one. Or the archive ends
 before the target: choose an earlier time, or wait for the next segment (at most 5
-minutes). Restore again into a new volume.
+minutes). Then delete the copy and try again.
 
 `recovery_target_timeline = current` keeps the restore on the timeline of its base backup, also
 when the archive holds another one. PostgreSQL's own default is the newest timeline that it finds.
@@ -638,15 +698,23 @@ Repeat from the oldest kept base backup, with a target just after it, once a mon
 
 A real production recovery follows the same fetch, then stops the app containers,
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
-runs readiness checks and reopens only after the smoke checks. The database is then on a new
+runs readiness checks and reopens only after the smoke checks. Take the settings of the restore
+out before the swap, as above. The database is then on a new
 timeline: raise `PITR_WALG_GENERATION` ([why](#config-in-the-repository)) and take a new base
 backup at once, before you rely on an older one.
 
 ### When the folder check stops
 
 `pitr-fetch.sh` compares the backup's folder with what the backup recorded, before the download
-and after it. When it stops, start nothing from that volume and delete it. Its last line says
-which of three cases it is.
+and after it. When it stops, start nothing from that volume, and delete it, but not
+`~/pitr-restore-secrets`, which the next attempt needs:
+
+```bash
+docker rm -f pitr-test
+docker volume rm pitr-test
+```
+
+Its last line says which of three cases it is.
 
 **`STOPPED by the error above`**: it could not tell. The connection failed, a time limit passed,
 the disk is full, a value was mistyped or the volume was used before. Correct that and run it

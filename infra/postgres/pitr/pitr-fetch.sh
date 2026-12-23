@@ -15,7 +15,7 @@
 #
 # With --check in place of the data directory it only checks. pitr-base-backup.sh does that
 # before it calls a base backup good, so one that a restore would refuse shows the same day,
-# and again before it removes the ones older than the last one that a restore needs.
+# and in every run for the oldest one that a restore needs.
 set -eu
 umask 077
 stop() {
@@ -176,10 +176,10 @@ compare() {
     my $total = 0;
     $total += $size{$_} // 0 for @data;
     # WAL-G reads its total before the uploads of these two small files have ended, so it may
-    # not have counted them. It waits for all others.
-    my $counted = $total;
-    $counted -= $size{"tar_partitions/$_"} // 0 for $label, $control;
-    push @wrong, "the data files hold $total bytes, the backup recorded $expected" if $expected < $counted || $expected > $total;
+    # not have counted one of them, or both. It waits for all others.
+    my ($one, $other) = map { $size{"tar_partitions/$_"} // 0 } $label, $control;
+    push @wrong, "the data files hold $total bytes, the backup recorded $expected"
+      if !grep { $expected == $total - $_ } 0, $one, $other, $one + $other;
 
     my $files = $record->{Files};
     ref $files eq "HASH" or push @wrong, "the backup recorded no list of files";

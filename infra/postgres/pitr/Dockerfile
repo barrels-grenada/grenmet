@@ -14,12 +14,13 @@ WORKDIR /src/main/pg
 # The one change to it: the version that WAL-G's main branch has. It also raises five other
 # golang.org/x modules, as far as that version needs.
 RUN go get golang.org/x/net@v0.65.0
-# One checksum over every file of the source, with that change in go.mod and go.sum. Go itself
-# compares every module with go.sum. Built as WAL-G's Makefile does, without the C libraries for
-# compression and encryption that recovery does not use. The image scan reads main.version;
-# with -trimpath it could not.
-RUN sum=$(find /src -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum) \
-  && { [ "$sum" = "8a570501abef05ff108d361e7615077149d97b77b871bf15c3307afcb8a804f1  -" ] || { echo "The source is another one: $sum"; exit 1; }; } \
+# One checksum over every file of the source, with that change in go.mod and go.sum. Not over
+# files named .git: the builder leaves one in a submodule, with a path of its own machine in it,
+# and the build reads none. Go itself compares every module with go.sum. Built as WAL-G's
+# Makefile does, without the C libraries for compression and encryption that recovery does not
+# use. The image scan reads main.version; with -trimpath it could not.
+RUN sum=$(find /src -type f ! -name .git -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum) \
+  && { [ "$sum" = "5370b91214ca786dbe3574e5a839a711d2a552ca8628f7578dede37655a463fd  -" ] || { echo "The source is another one: $sum"; exit 1; }; } \
   && go build -o /wal-g -tags "disable_grpc_modules grpcnotrace" -ldflags "-s -w \
     -X github.com/wal-g/wal-g/cmd/pg.gitRevision=c4f30d45e \
     -X github.com/wal-g/wal-g/cmd/pg.walgVersion=v3.0.10 -X main.version=v3.0.10" .

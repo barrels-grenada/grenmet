@@ -6,10 +6,10 @@ a ``Domain`` manifest, and this module holds the one shared, ordered list.
 public OpenAPI contract (path order in ``openapi.json``), so it is written out
 here rather than discovered from the filesystem.
 
-Every router is mounted from a manifest (#2873 slice 4). Models,
-``register()`` calls and the per-module database engines are still wired by
-hand in ``src/database.py``, ``alembic/env.py`` and ``src/main.py`` while
-those modules migrate (ADR-0031). ``permission_catalogue()`` collects every
+Every router is mounted and every ``register()`` hook runs from a manifest
+(#2873). Some models (``src/model_registry.py``) and the per-module database
+engines (``src/main.py``) are still listed by hand while those modules migrate
+(ADR-0031). ``permission_catalogue()`` collects every
 manifest's permission keys for ``src/auth/permissions.py``, and
 ``upload_reference_columns()`` every manifest's upload-id columns for the
 storage sweep.
@@ -313,6 +313,17 @@ def import_models(domains: Iterable[Domain] = DOMAINS) -> None:
             import_module(module)
 
 
+# The notification catalogue keeps registration order and the API lists it, so
+# these run first, in this order (tests/test_domain_registry.py).
+NOTIFICATION_CATALOGUE_ORDER: tuple[str, ...] = (
+    "src.hr.notifications",
+    "src.wxwatch.alerts",
+    "src.notifications.gms",
+    "src.notifications.notices",
+    "src.events.notifications",
+    "src.stores.notifications",
+)
+
 _registered: set[str] = set()
 
 
@@ -321,15 +332,16 @@ def run_registrations(domains: Iterable[Domain] = DOMAINS) -> None:
 
     ``src.database`` calls this at import time, before any session exists. A
     module already registered in this process is skipped, so a retry after a
-    failure does not run the earlier hooks twice. Order is not a contract:
-    registrations fill lookup tables.
+    failure does not run the earlier hooks twice. Registrations fill lookup
+    tables, so order matters only for ``NOTIFICATION_CATALOGUE_ORDER``.
     """
-    for domain in domains:
-        for module in domain.registrations:
-            if module in _registered:
-                continue
-            import_module(module).register()
-            _registered.add(module)
+    declared = [module for domain in domains for module in domain.registrations]
+    rank = {module: place for place, module in enumerate(NOTIFICATION_CATALOGUE_ORDER)}
+    for module in sorted(declared, key=lambda module: rank.get(module, len(rank))):
+        if module in _registered:
+            continue
+        import_module(module).register()
+        _registered.add(module)
 
 
 def worker_modules(domains: Iterable[Domain] = DOMAINS) -> tuple[str, ...]:

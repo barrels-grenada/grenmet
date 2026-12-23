@@ -183,6 +183,8 @@ async def decide(
     pass_id: uuid.UUID,
     target: PassStatus,
     reason: str | None = None,
+    *,
+    withdraw_approval: bool = False,
 ) -> AccessPass:
     row = await get_pass(session, org.organisation_id, pass_id, lock=True)
     if target == PassStatus.APPROVED and row.applicant_id == org.user.id:
@@ -198,6 +200,13 @@ async def decide(
         and not reason
     ):
         raise AppValidationError("Give a reason")
+    if (
+        target == PassStatus.REFUSED
+        and row.status == PassStatus.APPROVED
+        and not withdraw_approval
+    ):
+        # Two people deciding at once: the second must not overturn the first unseen.
+        raise PassConflict("The application is already approved")
     move_pass(row, target)
     row.reason = reason
     if target in (PassStatus.LOST, PassStatus.REVOKED):

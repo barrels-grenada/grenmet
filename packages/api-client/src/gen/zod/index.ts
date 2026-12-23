@@ -12581,6 +12581,7 @@ export { passNumberSchema } from "./passNumberSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
 export { passReasonSchema } from "./passReasonSchema.js";
+export { passRefusalSchema } from "./passRefusalSchema.js";
 export { passSearchSchema } from "./passSearchSchema.js";
 export { passStatusSchema } from "./passStatusSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";

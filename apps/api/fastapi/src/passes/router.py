@@ -161,7 +161,7 @@ async def approve(*, session: SessionDep, org: deps.Approve, pass_id: uuid.UUID)
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
     summary="Refuse an application",
-    description="Record the reason for a final refusal. An approved application can still be refused until its card is issued.",
+    description="Record the reason for a final refusal. Set `withdraw_approval` to refuse an application that was already approved and has no card yet; without it that is a 409.",
     operation_id="passesRefuse",
     responses=WRITE_ERRORS,
 )
@@ -170,10 +170,15 @@ async def refuse(
     session: SessionDep,
     org: deps.Refuse,
     pass_id: uuid.UUID,
-    payload: schemas.PassReason,
+    payload: schemas.PassRefusal,
 ) -> Any:
     row = await service.decide(
-        session, org, pass_id, PassStatus.REFUSED, payload.reason
+        session,
+        org,
+        pass_id,
+        PassStatus.REFUSED,
+        payload.reason,
+        withdraw_approval=payload.withdraw_approval,
     )
     await session.commit()
     return row

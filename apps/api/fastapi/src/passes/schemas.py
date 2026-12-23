@@ -62,6 +62,10 @@ class PassReason(BaseModel):
     reason: Detail
 
 
+class PassRefusal(PassReason):
+    withdraw_approval: bool = False
+
+
 class PassNumber(BaseModel):
     number: Annotated[
         str,

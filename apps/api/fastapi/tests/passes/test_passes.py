@@ -453,7 +453,10 @@ async def test_an_approval_can_be_withdrawn_and_never_revives_a_revoked_pass(
     await w.post(w.manager, old + "/revoke", REASON)
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 1
-    refused = await w.post(w.manager, new + "/reject", REASON)
+    # A plain refusal never overturns an approval the person has not seen.
+    await w.post(w.manager, new + "/reject", REASON, 409)
+    withdraw = REASON | {"withdraw_approval": True}
+    refused = await w.post(w.manager, new + "/reject", withdraw)
     assert refused["status"] == "refused"
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 0
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)

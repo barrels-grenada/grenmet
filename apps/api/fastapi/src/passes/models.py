@@ -57,6 +57,7 @@ class AccessPass(Base):
         sa.Index("ix_passes_holder", "applicant_id", "organisation_id"),
         sa.Index("ix_passes_queue", "organisation_id", "status", "created_at"),
         sa.Index("ix_passes_expiry", "status", "valid_to"),
+        sa.Index("ix_passes_previous", "previous_id"),
         sa.Index(
             "uq_passes_successor",
             "previous_id",

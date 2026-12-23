@@ -94,6 +94,12 @@ def upgrade() -> None:
         schema="passes",
     )
     op.create_index(
+        "ix_passes_previous",
+        "access_pass",
+        ["previous_id"],
+        schema="passes",
+    )
+    op.create_index(
         "uq_passes_successor",
         "access_pass",
         ["previous_id"],

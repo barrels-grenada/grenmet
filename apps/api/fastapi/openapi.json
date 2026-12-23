@@ -101099,7 +101099,7 @@
           "passes"
         ],
         "summary": "Refuse an application",
-        "description": "Record the reason for a final refusal. An approved application can still be refused until its card is issued.",
+        "description": "Record the reason for a final refusal. Set `withdraw_approval` to refuse an application that was already approved and has no card yet; without it that is a 409.",
         "operationId": "passesRefuse",
         "security": [
           {
@@ -101141,7 +101141,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassReason"
+                "$ref": "#/components/schemas/PassRefusal"
               }
             }
           }
@@ -156724,6 +156724,26 @@
           "reason"
         ],
         "title": "PassReason"
+      },
+      "PassRefusal": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "withdraw_approval": {
+            "type": "boolean",
+            "title": "Withdraw Approval",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "PassRefusal"
       },
       "PassSearch": {
         "properties": {

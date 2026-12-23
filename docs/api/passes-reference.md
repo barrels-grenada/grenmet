@@ -1,8 +1,8 @@
 # Airport access passes
 
-**Status** Active API reference for #1888 (ADR-0067)
-
-**Owner** Barrels Grenada engineering
+**Status:** Active API reference for #1888 (ADR-0067)  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-23
 
 Use an account session and `X-Barrels-Organisation` under `/api/v1/passes/org`.
 The organisation must have `passes` enabled. There are no API key scopes or
@@ -53,7 +53,7 @@ require `previous_id` belonging to the same account and organisation.
 | --- | --- |
 | submitted | approved, refused, changes_requested |
 | changes_requested | submitted, with a corrected application and fresh agreement |
-| approved | issued, or refused when the approval is withdrawn |
+| approved | issued, or refused with `withdraw_approval: true` |
 | issued | returned, lost, revoked, replaced, expired |
 
 All other states are final. A return for correction, refusal, loss or

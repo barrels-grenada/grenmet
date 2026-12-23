@@ -12,7 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { AccessPassPublic } from "../models/AccessPassPublic.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PassReason } from "../models/PassReason.js";
+import type { PassRefusal } from "../models/PassRefusal.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesRefuseResponses = {
@@ -27,13 +27,13 @@ type PassesRefuseResponses = {
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/reject`
- * @description Record the reason for a final refusal. An approved application can still be refused until its card is issued.
+ * @description Record the reason for a final refusal. Set `withdraw_approval` to refuse an application that was already approved and has no card yet; without it that is a 409.
  * @summary Refuse an application
  */
 export function passesRefuse<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: PassReason;
+      body: PassRefusal;
       path: {
         pass_id: string;
       };

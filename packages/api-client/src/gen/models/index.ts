@@ -1221,6 +1221,7 @@ export type { PassNumber } from "./PassNumber.js";
 export type { PassportStopPublic } from "./PassportStopPublic.js";
 export type { PassportTrailPublic } from "./PassportTrailPublic.js";
 export type { PassReason } from "./PassReason.js";
+export type { PassRefusal } from "./PassRefusal.js";
 export type { PassSearch } from "./PassSearch.js";
 export type { PassStatus } from "./PassStatus.js";
 export { passStatus } from "./PassStatus.js";

@@ -61,6 +61,7 @@ from src.forecasts.register import DOMAIN as FORECASTS
 from src.hazard_library.register import DOMAIN as HAZARD_LIBRARY
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
+from src.inspections.register import DOMAIN as INSPECTIONS
 from src.janitorial.register import DOMAIN as JANITORIAL
 from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
@@ -101,6 +102,7 @@ DOMAINS: tuple[Domain, ...] = (
     OPSLOG,
     ANALYTICS,
     INCIDENTS,
+    INSPECTIONS,
     AVIATIONMET,
     AVIATION_REPORTS,
     CLIMATE_BULLETINS,
@@ -270,6 +272,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.briefing_org",
     "opspicture.org",
     "approvals.org",
+    "inspections.org",
 )
 
 

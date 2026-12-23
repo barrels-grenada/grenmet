@@ -1976,6 +1976,134 @@
       "audit_reads": false,
       "description": "API key: change Barrels Incidents data"
     },
+    "inspections.findings.accept": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: accept a finding with a reason"
+    },
+    "inspections.findings.order": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: ask for a work order"
+    },
+    "inspections.findings.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read findings"
+    },
+    "inspections.findings.verify": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: record that a finding is solved"
+    },
+    "inspections.findings.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: raise and edit findings"
+    },
+    "inspections.inspections.correct": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: correct a finished inspection"
+    },
+    "inspections.inspections.finish": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: finish and sign an inspection"
+    },
+    "inspections.inspections.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read inspections, today and history"
+    },
+    "inspections.inspections.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: start, answer and pause"
+    },
+    "inspections.persons.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: see whose work an inspection is about"
+    },
+    "inspections.plans.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read inspection plans"
+    },
+    "inspections.plans.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: create, change and pause plans"
+    },
+    "inspections.results.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read failed results by criterion"
+    },
+    "inspections.templates.publish": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: publish a template version"
+    },
+    "inspections.templates.read": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: read checklist templates"
+    },
+    "inspections.templates.write": {
+      "binding": "organisation",
+      "entitlement": "inspections",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Inspections: create templates and edit drafts"
+    },
     "janitorial.catalogue.manage": {
       "binding": "global",
       "entitlement": "janitorial",

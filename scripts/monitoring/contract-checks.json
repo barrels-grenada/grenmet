@@ -266,6 +266,11 @@
       "/api/v1/hr/workflows/templates",
       "/api/v1/incidents/org/categories",
       "/api/v1/incidents/org/incidents",
+      "/api/v1/inspections/org/findings",
+      "/api/v1/inspections/org/inspections",
+      "/api/v1/inspections/org/plans",
+      "/api/v1/inspections/org/templates",
+      "/api/v1/inspections/org/today",
       "/api/v1/janitorial/access",
       "/api/v1/janitorial/catalogue",
       "/api/v1/janitorial/grants",
@@ -428,6 +433,14 @@
       ]
     },
     "skip": [
+      {
+        "path": "/api/v1/inspections/org/occurrences",
+        "reason": "needs date_from and date_to, which the sweep does not send"
+      },
+      {
+        "path": "/api/v1/inspections/org/results/by-criterion",
+        "reason": "needs a template id and dates, which the sweep does not send"
+      },
       {
         "path": "/api/v1/notifications/notices/options",
         "reason": "needs notifications.notice.send, which no default role or monitoring account holds; counts the recipients of every department and role"

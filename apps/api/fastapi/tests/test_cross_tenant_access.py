@@ -118,6 +118,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "inspections",
     "safety",
     "aviationmet",
 )
@@ -138,6 +139,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "inspections": _tables("inspections"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1393,6 +1395,16 @@ async def cases_factor(w: World) -> Params:
 
 LATER = (utc_now().replace(second=0, microsecond=0) + timedelta(days=9)).isoformat()
 REASON = {"reason": "Matrix probe"}
+IT = "/inspections/org/templates/{template_id}"
+II = "/inspections/org/inspections/{inspection_id}"
+IF = "/inspections/org/findings/{finding_id}"
+INSPECTION_SECTIONS = [
+    {
+        "key": "s",
+        "title": "S",
+        "criteria": [{"key": "c", "label": "C", "kind": "pass_fail"}],
+    }
+]
 B = "/bookings/org/bookings/{booking_id}"
 P = "/bookings/org/providers/{provider_id}"
 C = "/contacts/org/contacts/{contact_id}"
@@ -1411,6 +1423,62 @@ OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
+
+
+async def inspections_template(w: World) -> Params:
+    """A published template of A with a further draft, and a plan."""
+    body = {"name": "Matrix", "sections": INSPECTION_SECTIONS}
+    made = await _made(w, "/inspections/org/templates", body)
+    base = f"/inspections/org/templates/{made['id']}"
+    await _made(w, f"{base}/publish")
+    await w.client.put(
+        f"{API}{base}/draft", headers=headers_for(w.a.owner, w.a.org_id), json=body
+    )
+    plan = await _made(
+        w,
+        "/inspections/org/plans",
+        {
+            "template_id": made["id"],
+            "name": "Matrix",
+            "frequency": "daily",
+            "times": ["06:00"],
+        },
+    )
+    return {"template_id": made["id"], "plan_id": plan["id"]}
+
+
+async def inspections_running(w: World) -> Params:
+    params = await inspections_template(w)
+    made = await _made(
+        w,
+        "/inspections/org/inspections",
+        {"client_key": "matrix", "template_id": params["template_id"]},
+    )
+    return {**params, "inspection_id": made["id"]}
+
+
+async def inspections_finished(w: World) -> Params:
+    params = await inspections_running(w)
+    base = f"/inspections/org/inspections/{params['inspection_id']}"
+    await _made(w, f"{base}/answers", INSPECTION_ANSWER)
+    await _made(w, f"{base}/finish", {"signature_name": "Matrix"})
+    return params
+
+
+async def inspections_finding(w: World) -> Params:
+    made = await _made(
+        w, "/inspections/org/findings", {"title": "Matrix", "severity": "low"}
+    )
+    return {"finding_id": made["id"]}
+
+
+INSPECTION_ANSWER = {
+    "client_key": "matrix-answer",
+    "criterion_key": "c",
+    "client_time": "2026-12-01T10:00:00Z",
+    "result": "pass",
+}
+
 
 CASES: list[Case] = [
     # bookings
@@ -1919,6 +1987,38 @@ CASES: list[Case] = [
         cases_factor,
         {"name": "Taken over"},
     ),
+    # inspections
+    Case("GET", IT, inspections_template),
+    Case("PUT", f"{IT}/draft", inspections_template, {"sections": INSPECTION_SECTIONS}),
+    Case("POST", f"{IT}/publish", inspections_template),
+    Case(
+        "PATCH",
+        "/inspections/org/plans/{plan_id}",
+        inspections_template,
+        {"name": "Taken over"},
+    ),
+    Case("GET", II, inspections_running),
+    Case("POST", f"{II}/answers", inspections_running, INSPECTION_ANSWER),
+    Case("PUT", f"{II}/paused", inspections_running, {"paused": True}),
+    # A's inspection has no answer yet, so A's own finish is a 409.
+    Case(
+        "POST",
+        f"{II}/finish",
+        inspections_running,
+        {"signature_name": "Matrix"},
+        control_ok=False,
+    ),
+    Case(
+        "POST",
+        f"{II}/corrections",
+        inspections_finished,
+        {"text": "Matrix probe"},
+    ),
+    Case("GET", IF, inspections_finding),
+    Case("PATCH", IF, inspections_finding, {"title": "Taken over"}),
+    Case("POST", f"{IF}/work-order", inspections_finding),
+    Case("POST", f"{IF}/solve", inspections_finding, {"note": "Matrix probe"}),
+    Case("POST", f"{IF}/accept", inspections_finding, REASON),
 ]
 
 

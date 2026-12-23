@@ -154,6 +154,14 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="incidents.incidents.read",
     ),
+    "inspection-photo": Purpose(
+        app="inspections",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="inspections.findings.read",
+    ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.
     "janitorial-photo": Purpose(

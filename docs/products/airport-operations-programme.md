@@ -61,7 +61,7 @@ airport authority is simply the first organisation switched on.
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
 | Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
 | Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |
-| Inspections (quality, pre-operational, ad hoc) | janitorial plans only | `inspections`, phase 2 | GAA-10 |
+| Inspections (quality, pre-operational, ad hoc) | `inspections` API: checklists, plans, offline answers, findings (#1881); janitorial plans | `inspections`, phase 2 | GAA-10 |
 | QR codes for any record | janitorial area labels | shared helper, phase 2 | — |
 | Configurable forms and permits | HR `workflow` (named approvers) | extend, phase 2 | GAA-16 |
 | Contact groups | `contacts` (no groups) | extend `contacts`, phase 3 | — |

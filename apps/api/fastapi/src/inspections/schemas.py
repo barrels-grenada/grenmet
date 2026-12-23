@@ -1,0 +1,448 @@
+"""API shapes of the inspections domain."""
+
+import uuid
+from datetime import UTC, date, datetime
+from enum import Enum
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+from .models import (
+    FindingStatus,
+    InspectionStatus,
+    PlanFrequency,
+    Severity,
+    SubjectKind,
+)
+from .schedule import MAX_CLOSE_MINUTES
+
+
+def _naive_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+
+
+InputTime = Annotated[UtcDateTime, AfterValidator(_naive_utc)]
+Key = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
+ClientKey = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+Reason = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+Place = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+Measure = Annotated[float, Field(ge=-1e12, le=1e12)]
+
+
+class AnswerKind(str, Enum):
+    PASS_FAIL = "pass_fail"
+    NUMBER = "number"
+    TEXT = "text"
+    CHOICE = "choice"
+
+
+class Evidence(str, Enum):
+    """When an answer must carry a photo or a note."""
+
+    NEVER = "never"
+    ON_FAIL = "on_fail"
+    ALWAYS = "always"
+
+
+class AnswerResult(str, Enum):
+    PASS = "pass"
+    FAIL = "fail"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class Choice(BaseModel):
+    value: str = Field(min_length=1, max_length=80)
+    fails: bool = False
+
+
+class Criterion(BaseModel):
+    key: Key
+    label: Title
+    guidance: LongText = ""
+    kind: AnswerKind
+    required: bool = True
+    min_value: Measure | None = None
+    max_value: Measure | None = None
+    unit: str | None = Field(default=None, max_length=20)
+    choices: list[Choice] = Field(default_factory=list, max_length=30)
+    require_photo: Evidence = Evidence.NEVER
+    require_note: Evidence = Evidence.NEVER
+    severity: Severity = Severity.MEDIUM
+
+    @model_validator(mode="after")
+    def _fits_its_kind(self) -> Self:
+        if self.kind is AnswerKind.CHOICE and not self.choices:
+            raise ValueError("A choice criterion needs choices")
+        if len({c.value for c in self.choices}) != len(self.choices):
+            raise ValueError("Choices must differ")
+        if (
+            self.min_value is not None
+            and self.max_value is not None
+            and self.min_value > self.max_value
+        ):
+            raise ValueError("min_value is above max_value")
+        return self
+
+
+class Section(BaseModel):
+    key: Key
+    title: Title
+    criteria: list[Criterion] = Field(min_length=1, max_length=100)
+
+
+def _unique_keys(sections: list[Section]) -> list[Section]:
+    for keys in (
+        [s.key for s in sections],
+        [c.key for s in sections for c in s.criteria],
+    ):
+        if len(set(keys)) != len(keys):
+            raise ValueError("Section and criterion keys must each be unique")
+    return sections
+
+
+Sections = Annotated[
+    list[Section], Field(min_length=1, max_length=30), AfterValidator(_unique_keys)
+]
+
+
+class TemplateCreate(BaseModel):
+    name: Name
+    description: LongText = ""
+    sections: Sections
+
+
+class TemplateDraftUpdate(BaseModel):
+    name: Name | None = None
+    description: LongText | None = None
+    sections: Sections
+
+
+class VersionContent(BaseModel):
+    version: int
+    sections: list[Section]
+    published_at: UtcDateTime | None = None
+
+
+class TemplatePublic(BaseModel):
+    id: str
+    name: str
+    description: str
+    published_version: int | None
+    has_draft: bool
+
+
+class TemplateDetail(TemplatePublic):
+    published: VersionContent | None
+    draft: VersionContent | None
+
+
+class TemplateList(BaseModel):
+    data: list[TemplatePublic]
+    count: int
+
+
+class PlanCreate(BaseModel):
+    template_id: str = Field(max_length=40)
+    name: Name
+    location: Place | None = None
+    assignee_user_id: uuid.UUID | None = None
+    frequency: PlanFrequency
+    times: list[ClockTime] = Field(min_length=1, max_length=12)
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(
+        default_factory=list, max_length=7
+    )
+    month_day: int | None = Field(default=None, ge=1, le=31)
+    grace_minutes: int = Field(default=60, ge=0, le=MAX_CLOSE_MINUTES)
+    close_minutes: int = Field(default=240, ge=1, le=MAX_CLOSE_MINUTES)
+
+
+class PlanUpdate(BaseModel):
+    """Only the fields sent change. ``active`` false pauses the plan."""
+
+    name: Name | None = None
+    location: Place | None = None
+    assignee_user_id: uuid.UUID | None = None
+    frequency: PlanFrequency | None = None
+    times: list[ClockTime] | None = Field(default=None, min_length=1, max_length=12)
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(
+        default=None, max_length=7
+    )
+    month_day: int | None = Field(default=None, ge=1, le=31)
+    grace_minutes: int | None = Field(default=None, ge=0, le=MAX_CLOSE_MINUTES)
+    close_minutes: int | None = Field(default=None, ge=1, le=MAX_CLOSE_MINUTES)
+    active: bool | None = None
+
+
+class PlanPublic(BaseModel):
+    id: str
+    template_id: str
+    name: str
+    location: str | None
+    assignee_user_id: uuid.UUID | None
+    frequency: PlanFrequency
+    times: list[str]
+    weekdays: list[int]
+    month_day: int | None
+    grace_minutes: int
+    close_minutes: int
+    active: bool
+
+
+class PlanList(BaseModel):
+    data: list[PlanPublic]
+    count: int
+
+
+class Subject(BaseModel):
+    """What was inspected. For ``person_work`` keep only a work reference (for
+    example a staff number) and a name; readers without ``inspections.persons.read``
+    who did not start the inspection see the kind alone."""
+
+    kind: SubjectKind
+    reference: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=120)
+
+
+class InspectionStart(BaseModel):
+    #: The phone's key for this start; sending it again returns the same inspection.
+    client_key: ClientKey
+    template_id: str = Field(max_length=40)
+    plan_id: str | None = Field(default=None, max_length=40)
+    due_at: InputTime | None = None
+    client_started_at: InputTime | None = None
+    subject: Subject | None = None
+    location: Place | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+
+    @model_validator(mode="after")
+    def _occurrence_is_whole(self) -> Self:
+        if (self.plan_id is None) != (self.due_at is None):
+            raise ValueError("Send plan_id and due_at together, or neither")
+        return self
+
+
+class AnswerSend(BaseModel):
+    #: The idempotency key of this one answer.
+    client_key: ClientKey
+    criterion_key: Key
+    #: The phone's time: evidence, and the order of answers to one criterion.
+    client_time: InputTime
+    result: AnswerResult | None = None
+    number: Measure | None = None
+    text: LongText | None = None
+    choice: str | None = Field(default=None, max_length=80)
+    note: LongText | None = None
+    photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+
+
+class AnswerPublic(BaseModel):
+    id: str
+    criterion_key: str
+    result: AnswerResult
+    number: float | None
+    text: str | None
+    choice: str | None
+    note: str | None
+    photo_ids: list[str]
+    answered_by: uuid.UUID
+    client_time: UtcDateTime
+    received_at: UtcDateTime
+
+
+class PauseChange(BaseModel):
+    paused: bool
+
+
+class FinishInspection(BaseModel):
+    #: The name the inspector types to sign.
+    signature_name: Name
+
+
+class CorrectionCreate(BaseModel):
+    criterion_key: Key | None = None
+    text: Reason
+
+
+class CorrectionPublic(BaseModel):
+    id: str
+    criterion_key: str | None
+    text: str
+    created_by: uuid.UUID
+    created_at: UtcDateTime
+
+
+class FindingCreate(BaseModel):
+    title: Title
+    description: LongText = ""
+    severity: Severity
+    inspection_id: str | None = Field(default=None, max_length=40)
+    location: Place | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    immediate_action: LongText | None = None
+    photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+
+
+class FindingUpdate(BaseModel):
+    """Only the fields sent change; a solved or accepted finding takes none."""
+
+    title: Title | None = None
+    description: LongText | None = None
+    severity: Severity | None = None
+    location: Place | None = None
+    immediate_action: LongText | None = None
+
+
+class FindingSolve(BaseModel):
+    note: Reason
+
+
+class FindingAccept(BaseModel):
+    reason: Reason
+
+
+class FindingPublic(BaseModel):
+    id: str
+    inspection_id: str | None
+    criterion_key: str | None
+    title: str
+    description: str
+    severity: Severity
+    status: FindingStatus
+    location: str | None
+    latitude: float | None
+    longitude: float | None
+    immediate_action: str | None
+    photo_ids: list[str]
+    raised_by: uuid.UUID
+    raised_at: UtcDateTime
+    age_days: int
+    work_order_id: str | None
+    work_order_number: str | None
+    work_order_status: str | None
+    #: The work is reported done and a person has not yet checked it.
+    awaiting_check: bool
+    safety_case_id: str | None
+    safety_case_reference: str | None
+    closed_by: uuid.UUID | None
+    closed_at: UtcDateTime | None
+    closing_note: str | None
+
+
+class SeverityCounts(BaseModel):
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+
+
+class FindingPage(BaseModel):
+    data: list[FindingPublic]
+    count: int
+    #: Unsolved findings of the organisation by severity, whatever the filters.
+    by_severity: SeverityCounts
+
+
+class InspectionPublic(BaseModel):
+    id: str
+    template_id: str
+    template_name: str
+    version: int
+    status: InspectionStatus
+    plan_id: str | None
+    due_at: UtcDateTime | None
+    subject: Subject | None
+    location: str | None
+    latitude: float | None
+    longitude: float | None
+    started_by: uuid.UUID
+    started_at: UtcDateTime
+    client_started_at: UtcDateTime | None
+    finished_by: uuid.UUID | None
+    finished_at: UtcDateTime | None
+    signature_name: str | None
+    #: ``pass`` or ``fail``; unset until finished.
+    result: AnswerResult | None
+
+
+class InspectionDetail(InspectionPublic):
+    sections: list[Section]
+    answers: list[AnswerPublic]
+    findings: list[FindingPublic]
+    corrections: list[CorrectionPublic]
+
+
+class InspectionPage(BaseModel):
+    data: list[InspectionPublic]
+    count: int
+
+
+class OccurrenceState(str, Enum):
+    UPCOMING = "upcoming"
+    DUE = "due"
+    LATE = "late"
+    MISSED = "missed"
+    UNDER_WAY = "under_way"
+    DONE = "done"
+
+
+class Occurrence(BaseModel):
+    plan_id: str
+    name: str
+    template_id: str
+    location: str | None
+    assignee_user_id: uuid.UUID | None
+    due_at: UtcDateTime
+    late_after: UtcDateTime
+    missed_after: UtcDateTime
+    state: OccurrenceState
+    #: Under way or done after ``late_after``.
+    overdue: bool
+    inspection_id: str | None
+
+
+class AdHocInspection(BaseModel):
+    inspection_id: str
+    template_id: str
+    state: OccurrenceState
+    started_at: UtcDateTime
+
+
+class Today(BaseModel):
+    day: date
+    occurrences: list[Occurrence]
+    ad_hoc: list[AdHocInspection]
+
+
+class OccurrenceList(BaseModel):
+    occurrences: list[Occurrence]
+
+
+class CriterionResult(BaseModel):
+    #: The first day of the month, Grenada time.
+    month: date
+    criterion_key: str
+    answered: int
+    failed: int
+
+
+class CriterionResults(BaseModel):
+    template_id: str
+    data: list[CriterionResult]

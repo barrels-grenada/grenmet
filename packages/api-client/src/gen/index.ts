@@ -783,6 +783,32 @@ export { incidentsUpdateCheck } from "./clients/incidentsUpdateCheck.js";
 export { incidentsUpdateChecklistItem } from "./clients/incidentsUpdateChecklistItem.js";
 export { incidentsUpdateIncident } from "./clients/incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./clients/incidentsUpdateParty.js";
+export { inspectionsAcceptFinding } from "./clients/inspectionsAcceptFinding.js";
+export { inspectionsAddCorrection } from "./clients/inspectionsAddCorrection.js";
+export { inspectionsCreateAirfieldStarter } from "./clients/inspectionsCreateAirfieldStarter.js";
+export { inspectionsCreateFinding } from "./clients/inspectionsCreateFinding.js";
+export { inspectionsCreatePlan } from "./clients/inspectionsCreatePlan.js";
+export { inspectionsCreateTemplate } from "./clients/inspectionsCreateTemplate.js";
+export { inspectionsFinishInspection } from "./clients/inspectionsFinishInspection.js";
+export { inspectionsGetFinding } from "./clients/inspectionsGetFinding.js";
+export { inspectionsGetInspection } from "./clients/inspectionsGetInspection.js";
+export { inspectionsGetTemplate } from "./clients/inspectionsGetTemplate.js";
+export { inspectionsGetToday } from "./clients/inspectionsGetToday.js";
+export { inspectionsListFindings } from "./clients/inspectionsListFindings.js";
+export { inspectionsListInspections } from "./clients/inspectionsListInspections.js";
+export { inspectionsListOccurrences } from "./clients/inspectionsListOccurrences.js";
+export { inspectionsListPlans } from "./clients/inspectionsListPlans.js";
+export { inspectionsListTemplates } from "./clients/inspectionsListTemplates.js";
+export { inspectionsOrderWork } from "./clients/inspectionsOrderWork.js";
+export { inspectionsPublishTemplate } from "./clients/inspectionsPublishTemplate.js";
+export { inspectionsResultsByCriterion } from "./clients/inspectionsResultsByCriterion.js";
+export { inspectionsSaveTemplateDraft } from "./clients/inspectionsSaveTemplateDraft.js";
+export { inspectionsSendAnswer } from "./clients/inspectionsSendAnswer.js";
+export { inspectionsSetInspectionPaused } from "./clients/inspectionsSetInspectionPaused.js";
+export { inspectionsSolveFinding } from "./clients/inspectionsSolveFinding.js";
+export { inspectionsStartInspection } from "./clients/inspectionsStartInspection.js";
+export { inspectionsUpdateFinding } from "./clients/inspectionsUpdateFinding.js";
+export { inspectionsUpdatePlan } from "./clients/inspectionsUpdatePlan.js";
 export { janitorialAttachProblemPhoto } from "./clients/janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./clients/janitorialAttachVisitPhoto.js";
 export { janitorialClockIn } from "./clients/janitorialClockIn.js";
@@ -5318,6 +5344,146 @@ export {
   useIncidentsUpdateParty,
 } from "./hooks/useIncidentsUpdateParty.js";
 export {
+  inspectionsAcceptFindingMutationKey,
+  inspectionsAcceptFindingMutationOptions,
+  useInspectionsAcceptFinding,
+} from "./hooks/useInspectionsAcceptFinding.js";
+export {
+  inspectionsAddCorrectionMutationKey,
+  inspectionsAddCorrectionMutationOptions,
+  useInspectionsAddCorrection,
+} from "./hooks/useInspectionsAddCorrection.js";
+export {
+  inspectionsCreateAirfieldStarterMutationKey,
+  inspectionsCreateAirfieldStarterMutationOptions,
+  useInspectionsCreateAirfieldStarter,
+} from "./hooks/useInspectionsCreateAirfieldStarter.js";
+export {
+  inspectionsCreateFindingMutationKey,
+  inspectionsCreateFindingMutationOptions,
+  useInspectionsCreateFinding,
+} from "./hooks/useInspectionsCreateFinding.js";
+export {
+  inspectionsCreatePlanMutationKey,
+  inspectionsCreatePlanMutationOptions,
+  useInspectionsCreatePlan,
+} from "./hooks/useInspectionsCreatePlan.js";
+export {
+  inspectionsCreateTemplateMutationKey,
+  inspectionsCreateTemplateMutationOptions,
+  useInspectionsCreateTemplate,
+} from "./hooks/useInspectionsCreateTemplate.js";
+export {
+  inspectionsFinishInspectionMutationKey,
+  inspectionsFinishInspectionMutationOptions,
+  useInspectionsFinishInspection,
+} from "./hooks/useInspectionsFinishInspection.js";
+export type { InspectionsGetFindingQueryKey } from "./hooks/useInspectionsGetFinding.js";
+export {
+  inspectionsGetFindingQueryKey,
+  inspectionsGetFindingQueryOptions,
+  useInspectionsGetFinding,
+} from "./hooks/useInspectionsGetFinding.js";
+export type { InspectionsGetInspectionQueryKey } from "./hooks/useInspectionsGetInspection.js";
+export {
+  inspectionsGetInspectionQueryKey,
+  inspectionsGetInspectionQueryOptions,
+  useInspectionsGetInspection,
+} from "./hooks/useInspectionsGetInspection.js";
+export type { InspectionsGetTemplateQueryKey } from "./hooks/useInspectionsGetTemplate.js";
+export {
+  inspectionsGetTemplateQueryKey,
+  inspectionsGetTemplateQueryOptions,
+  useInspectionsGetTemplate,
+} from "./hooks/useInspectionsGetTemplate.js";
+export type { InspectionsGetTodayQueryKey } from "./hooks/useInspectionsGetToday.js";
+export {
+  inspectionsGetTodayQueryKey,
+  inspectionsGetTodayQueryOptions,
+  useInspectionsGetToday,
+} from "./hooks/useInspectionsGetToday.js";
+export type { InspectionsListFindingsQueryKey } from "./hooks/useInspectionsListFindings.js";
+export {
+  inspectionsListFindingsQueryKey,
+  inspectionsListFindingsQueryOptions,
+  useInspectionsListFindings,
+} from "./hooks/useInspectionsListFindings.js";
+export type { InspectionsListInspectionsQueryKey } from "./hooks/useInspectionsListInspections.js";
+export {
+  inspectionsListInspectionsQueryKey,
+  inspectionsListInspectionsQueryOptions,
+  useInspectionsListInspections,
+} from "./hooks/useInspectionsListInspections.js";
+export type { InspectionsListOccurrencesQueryKey } from "./hooks/useInspectionsListOccurrences.js";
+export {
+  inspectionsListOccurrencesQueryKey,
+  inspectionsListOccurrencesQueryOptions,
+  useInspectionsListOccurrences,
+} from "./hooks/useInspectionsListOccurrences.js";
+export type { InspectionsListPlansQueryKey } from "./hooks/useInspectionsListPlans.js";
+export {
+  inspectionsListPlansQueryKey,
+  inspectionsListPlansQueryOptions,
+  useInspectionsListPlans,
+} from "./hooks/useInspectionsListPlans.js";
+export type { InspectionsListTemplatesQueryKey } from "./hooks/useInspectionsListTemplates.js";
+export {
+  inspectionsListTemplatesQueryKey,
+  inspectionsListTemplatesQueryOptions,
+  useInspectionsListTemplates,
+} from "./hooks/useInspectionsListTemplates.js";
+export {
+  inspectionsOrderWorkMutationKey,
+  inspectionsOrderWorkMutationOptions,
+  useInspectionsOrderWork,
+} from "./hooks/useInspectionsOrderWork.js";
+export {
+  inspectionsPublishTemplateMutationKey,
+  inspectionsPublishTemplateMutationOptions,
+  useInspectionsPublishTemplate,
+} from "./hooks/useInspectionsPublishTemplate.js";
+export type { InspectionsResultsByCriterionQueryKey } from "./hooks/useInspectionsResultsByCriterion.js";
+export {
+  inspectionsResultsByCriterionQueryKey,
+  inspectionsResultsByCriterionQueryOptions,
+  useInspectionsResultsByCriterion,
+} from "./hooks/useInspectionsResultsByCriterion.js";
+export {
+  inspectionsSaveTemplateDraftMutationKey,
+  inspectionsSaveTemplateDraftMutationOptions,
+  useInspectionsSaveTemplateDraft,
+} from "./hooks/useInspectionsSaveTemplateDraft.js";
+export {
+  inspectionsSendAnswerMutationKey,
+  inspectionsSendAnswerMutationOptions,
+  useInspectionsSendAnswer,
+} from "./hooks/useInspectionsSendAnswer.js";
+export {
+  inspectionsSetInspectionPausedMutationKey,
+  inspectionsSetInspectionPausedMutationOptions,
+  useInspectionsSetInspectionPaused,
+} from "./hooks/useInspectionsSetInspectionPaused.js";
+export {
+  inspectionsSolveFindingMutationKey,
+  inspectionsSolveFindingMutationOptions,
+  useInspectionsSolveFinding,
+} from "./hooks/useInspectionsSolveFinding.js";
+export {
+  inspectionsStartInspectionMutationKey,
+  inspectionsStartInspectionMutationOptions,
+  useInspectionsStartInspection,
+} from "./hooks/useInspectionsStartInspection.js";
+export {
+  inspectionsUpdateFindingMutationKey,
+  inspectionsUpdateFindingMutationOptions,
+  useInspectionsUpdateFinding,
+} from "./hooks/useInspectionsUpdateFinding.js";
+export {
+  inspectionsUpdatePlanMutationKey,
+  inspectionsUpdatePlanMutationOptions,
+  useInspectionsUpdatePlan,
+} from "./hooks/useInspectionsUpdatePlan.js";
+export {
   janitorialAttachProblemPhotoMutationKey,
   janitorialAttachProblemPhotoMutationOptions,
   useJanitorialAttachProblemPhoto,
@@ -7342,6 +7508,7 @@ export type { AddressParish } from "./models/AddressParish.js";
 export { addressParish } from "./models/AddressParish.js";
 export type { AddressPublic } from "./models/AddressPublic.js";
 export type { AddressUpdate } from "./models/AddressUpdate.js";
+export type { AdHocInspection } from "./models/AdHocInspection.js";
 export type { AdjustmentCreate } from "./models/AdjustmentCreate.js";
 export type { AdminActivation } from "./models/AdminActivation.js";
 export type { AdminListSubscriber } from "./models/AdminListSubscriber.js";
@@ -7379,6 +7546,12 @@ export type { AnalyticsDashboardSwitchPublic } from "./models/AnalyticsDashboard
 export type { AnalyticsDayCount } from "./models/AnalyticsDayCount.js";
 export type { AnalyticsEventTotal } from "./models/AnalyticsEventTotal.js";
 export type { AnnouncementPublic } from "./models/AnnouncementPublic.js";
+export type { AnswerKind } from "./models/AnswerKind.js";
+export { answerKind } from "./models/AnswerKind.js";
+export type { AnswerPublic } from "./models/AnswerPublic.js";
+export type { AnswerResult } from "./models/AnswerResult.js";
+export { answerResult } from "./models/AnswerResult.js";
+export type { AnswerSend } from "./models/AnswerSend.js";
 export type { ApiError } from "./models/ApiError.js";
 export type { ApiKeyCreate } from "./models/ApiKeyCreate.js";
 export type { ApiKeyCreated } from "./models/ApiKeyCreated.js";
@@ -7822,6 +7995,7 @@ export { changeIndicator } from "./models/ChangeIndicator.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
 export type { CheckInPublic } from "./models/CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./models/CheckoutSessionPublic.js";
+export type { Choice } from "./models/Choice.js";
 export type { CleanerArea } from "./models/CleanerArea.js";
 export type { CleanerClockIn } from "./models/CleanerClockIn.js";
 export type { CleanerProblem } from "./models/CleanerProblem.js";
@@ -7907,6 +8081,11 @@ export type { CoordinationDirection } from "./models/CoordinationDirection.js";
 export { coordinationDirection } from "./models/CoordinationDirection.js";
 export type { CoordinationPage } from "./models/CoordinationPage.js";
 export type { CoordinationPublic } from "./models/CoordinationPublic.js";
+export type { CorrectionCreate } from "./models/CorrectionCreate.js";
+export type { CorrectionPublic } from "./models/CorrectionPublic.js";
+export type { Criterion } from "./models/Criterion.js";
+export type { CriterionResult } from "./models/CriterionResult.js";
+export type { CriterionResults } from "./models/CriterionResults.js";
 export type { Currency } from "./models/Currency.js";
 export { currency } from "./models/Currency.js";
 export type { CurrentOrganisationPublic } from "./models/CurrentOrganisationPublic.js";
@@ -8015,6 +8194,8 @@ export type { EventsListListingsParametersSchemaAnyOfEnum } from "./models/Event
 export { eventsListListingsParametersSchemaAnyOfEnum } from "./models/EventsListListingsParametersSchemaAnyOfEnum.js";
 export type { EventsListListingsParametersSchemaAnyOfEnum2 } from "./models/EventsListListingsParametersSchemaAnyOfEnum2.js";
 export { eventsListListingsParametersSchemaAnyOfEnum2 } from "./models/EventsListListingsParametersSchemaAnyOfEnum2.js";
+export type { Evidence } from "./models/Evidence.js";
+export { evidence } from "./models/Evidence.js";
 export type { ExportFormat } from "./models/ExportFormat.js";
 export { exportFormat } from "./models/ExportFormat.js";
 export type { ExternalCalendarFeedCreate } from "./models/ExternalCalendarFeedCreate.js";
@@ -8033,6 +8214,15 @@ export type { FeedFreshness } from "./models/FeedFreshness.js";
 export type { FeedStatus } from "./models/FeedStatus.js";
 export { feedStatus } from "./models/FeedStatus.js";
 export type { FileAccess } from "./models/FileAccess.js";
+export type { FindingAccept } from "./models/FindingAccept.js";
+export type { FindingCreate } from "./models/FindingCreate.js";
+export type { FindingPage } from "./models/FindingPage.js";
+export type { FindingPublic } from "./models/FindingPublic.js";
+export type { FindingSolve } from "./models/FindingSolve.js";
+export type { FindingStatus } from "./models/FindingStatus.js";
+export { findingStatus } from "./models/FindingStatus.js";
+export type { FindingUpdate } from "./models/FindingUpdate.js";
+export type { FinishInspection } from "./models/FinishInspection.js";
 export type { FlagPublic } from "./models/FlagPublic.js";
 export type { FlagReason } from "./models/FlagReason.js";
 export { flagReason } from "./models/FlagReason.js";
@@ -8166,6 +8356,12 @@ export type { IncidentTimelinePublic } from "./models/IncidentTimelinePublic.js"
 export type { IncidentUpdate } from "./models/IncidentUpdate.js";
 export type { IncidentWeather } from "./models/IncidentWeather.js";
 export type { IncidentWeatherSet } from "./models/IncidentWeatherSet.js";
+export type { InspectionDetail } from "./models/InspectionDetail.js";
+export type { InspectionPage } from "./models/InspectionPage.js";
+export type { InspectionPublic } from "./models/InspectionPublic.js";
+export type { InspectionStart } from "./models/InspectionStart.js";
+export type { InspectionStatus } from "./models/InspectionStatus.js";
+export { inspectionStatus } from "./models/InspectionStatus.js";
 export type { IntendedUse } from "./models/IntendedUse.js";
 export { intendedUse } from "./models/IntendedUse.js";
 export type { IntentStatus } from "./models/IntentStatus.js";
@@ -8384,6 +8580,10 @@ export type { ObservationSendPropertiesStatusEnum } from "./models/ObservationSe
 export { observationSendPropertiesStatusEnum } from "./models/ObservationSendPropertiesStatusEnum.js";
 export type { ObservationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
 export { observationSendPropertiesTargetEnum } from "./models/ObservationSendPropertiesTargetEnum.js";
+export type { Occurrence } from "./models/Occurrence.js";
+export type { OccurrenceList } from "./models/OccurrenceList.js";
+export type { OccurrenceState } from "./models/OccurrenceState.js";
+export { occurrenceState } from "./models/OccurrenceState.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
 export type { OpsLogAttachmentCreate } from "./models/OpsLogAttachmentCreate.js";
 export type { OpsLogAttachmentPublic } from "./models/OpsLogAttachmentPublic.js";
@@ -8520,6 +8720,7 @@ export type { PassportStopPublic } from "./models/PassportStopPublic.js";
 export type { PassportTrailPublic } from "./models/PassportTrailPublic.js";
 export type { PasswordResetSignIn } from "./models/PasswordResetSignIn.js";
 export type { PasswordResetSignInResponse } from "./models/PasswordResetSignInResponse.js";
+export type { PauseChange } from "./models/PauseChange.js";
 export type { PayBasis } from "./models/PayBasis.js";
 export { payBasis } from "./models/PayBasis.js";
 export type { PayCalendarCreate } from "./models/PayCalendarCreate.js";
@@ -8600,7 +8801,13 @@ export type { PhotoUploadSetup } from "./models/PhotoUploadSetup.js";
 export type { PictureItemPublic } from "./models/PictureItemPublic.js";
 export type { PictureSection } from "./models/PictureSection.js";
 export type { PlainSummary } from "./models/PlainSummary.js";
+export type { PlanCreate } from "./models/PlanCreate.js";
+export type { PlanFrequency } from "./models/PlanFrequency.js";
+export { planFrequency } from "./models/PlanFrequency.js";
+export type { PlanList } from "./models/PlanList.js";
+export type { PlanPublic } from "./models/PlanPublic.js";
 export type { PlansPublic } from "./models/PlansPublic.js";
+export type { PlanUpdate } from "./models/PlanUpdate.js";
 export type { PlatformMemberAdd } from "./models/PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./models/PlatformMemberRemove.js";
 export type { PlatformMemberRoleUpdate } from "./models/PlatformMemberRoleUpdate.js";
@@ -8913,6 +9120,7 @@ export type { ScanTokenFormat } from "./models/ScanTokenFormat.js";
 export type { ScopeKind } from "./models/ScopeKind.js";
 export { scopeKind } from "./models/ScopeKind.js";
 export type { SecondStepRecovery } from "./models/SecondStepRecovery.js";
+export type { Section } from "./models/Section.js";
 export type { SectionCreate } from "./models/SectionCreate.js";
 export type { SectionUpdate } from "./models/SectionUpdate.js";
 export type { SectionView } from "./models/SectionView.js";
@@ -8946,6 +9154,9 @@ export type { SettlementOnlinePayments } from "./models/SettlementOnlinePayments
 export type { SettlementOverview } from "./models/SettlementOverview.js";
 export type { SettlementSummary } from "./models/SettlementSummary.js";
 export type { SettlementTier } from "./models/SettlementTier.js";
+export type { Severity } from "./models/Severity.js";
+export { severity } from "./models/Severity.js";
+export type { SeverityCounts } from "./models/SeverityCounts.js";
 export type { ShiftAssignmentCreate } from "./models/ShiftAssignmentCreate.js";
 export type { ShiftAssignmentUpdate } from "./models/ShiftAssignmentUpdate.js";
 export type { ShiftCatalogCreate } from "./models/ShiftCatalogCreate.js";
@@ -9041,6 +9252,9 @@ export type { StoredFilePropertiesStatusEnum } from "./models/StoredFileProperti
 export { storedFilePropertiesStatusEnum } from "./models/StoredFilePropertiesStatusEnum.js";
 export type { StoresAccessPublic } from "./models/StoresAccessPublic.js";
 export type { StreakPublic } from "./models/StreakPublic.js";
+export type { Subject } from "./models/Subject.js";
+export type { SubjectKind } from "./models/SubjectKind.js";
+export { subjectKind } from "./models/SubjectKind.js";
 export type { SubmissionMode } from "./models/SubmissionMode.js";
 export { submissionMode } from "./models/SubmissionMode.js";
 export type { SubscribeAccepted } from "./models/SubscribeAccepted.js";
@@ -9127,6 +9341,11 @@ export type { TeamCapabilitiesPublic } from "./models/TeamCapabilitiesPublic.js"
 export type { TeamMemberGrantPublic } from "./models/TeamMemberGrantPublic.js";
 export type { TeamMemberListPublic } from "./models/TeamMemberListPublic.js";
 export type { TeamMemberPublic } from "./models/TeamMemberPublic.js";
+export type { TemplateCreate } from "./models/TemplateCreate.js";
+export type { TemplateDetail } from "./models/TemplateDetail.js";
+export type { TemplateDraftUpdate } from "./models/TemplateDraftUpdate.js";
+export type { TemplateList } from "./models/TemplateList.js";
+export type { TemplatePublic } from "./models/TemplatePublic.js";
 export type { TerminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./models/TerminalImportErrorPublic.js";
@@ -9249,6 +9468,7 @@ export type { TimetableVersionSummary } from "./models/TimetableVersionSummary.j
 export type { TimetableVersionUpdate } from "./models/TimetableVersionUpdate.js";
 export type { Title } from "./models/Title.js";
 export { title } from "./models/Title.js";
+export type { Today } from "./models/Today.js";
 export type { Token } from "./models/Token.js";
 export type { TrailKind } from "./models/TrailKind.js";
 export { trailKind } from "./models/TrailKind.js";
@@ -9353,6 +9573,7 @@ export type { VerificationResend } from "./models/VerificationResend.js";
 export type { VerificationStatus } from "./models/VerificationStatus.js";
 export { verificationStatus } from "./models/VerificationStatus.js";
 export type { VerificationSummary } from "./models/VerificationSummary.js";
+export type { VersionContent } from "./models/VersionContent.js";
 export type { VisitOutcome } from "./models/VisitOutcome.js";
 export { visitOutcome } from "./models/VisitOutcome.js";
 export type { VisitStart } from "./models/VisitStart.js";
@@ -9451,6 +9672,7 @@ export { addPasswordSchema } from "./zod/addPasswordSchema.js";
 export { addressParishSchema } from "./zod/addressParishSchema.js";
 export { addressPublicSchema } from "./zod/addressPublicSchema.js";
 export { addressUpdateSchema } from "./zod/addressUpdateSchema.js";
+export { adHocInspectionSchema } from "./zod/adHocInspectionSchema.js";
 export { adjustmentCreateSchema } from "./zod/adjustmentCreateSchema.js";
 export { adminActivationSchema } from "./zod/adminActivationSchema.js";
 export { adminListSubscriberPropertiesStatusEnumSchema } from "./zod/adminListSubscriberPropertiesStatusEnumSchema.js";
@@ -9547,6 +9769,10 @@ export {
   analyticsOrgSetDashboardSwitchStatus422Schema,
 } from "./zod/analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./zod/announcementPublicSchema.js";
+export { answerKindSchema } from "./zod/answerKindSchema.js";
+export { answerPublicSchema } from "./zod/answerPublicSchema.js";
+export { answerResultSchema } from "./zod/answerResultSchema.js";
+export { answerSendSchema } from "./zod/answerSendSchema.js";
 export { apiErrorSchema } from "./zod/apiErrorSchema.js";
 export { apiKeyCreatedSchema } from "./zod/apiKeyCreatedSchema.js";
 export { apiKeyCreateSchema } from "./zod/apiKeyCreateSchema.js";
@@ -14279,6 +14505,7 @@ export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
 export { checkInPublicSchema } from "./zod/checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./zod/checkoutSessionPublicSchema.js";
+export { choiceSchema } from "./zod/choiceSchema.js";
 export { cleanerAreaSchema } from "./zod/cleanerAreaSchema.js";
 export { cleanerClockInSchema } from "./zod/cleanerClockInSchema.js";
 export { cleanerProblemPropertiesCategoryEnumSchema } from "./zod/cleanerProblemPropertiesCategoryEnumSchema.js";
@@ -14948,6 +15175,11 @@ export { coordinationCreateSchema } from "./zod/coordinationCreateSchema.js";
 export { coordinationDirectionSchema } from "./zod/coordinationDirectionSchema.js";
 export { coordinationPageSchema } from "./zod/coordinationPageSchema.js";
 export { coordinationPublicSchema } from "./zod/coordinationPublicSchema.js";
+export { correctionCreateSchema } from "./zod/correctionCreateSchema.js";
+export { correctionPublicSchema } from "./zod/correctionPublicSchema.js";
+export { criterionResultSchema } from "./zod/criterionResultSchema.js";
+export { criterionResultsSchema } from "./zod/criterionResultsSchema.js";
+export { criterionSchema } from "./zod/criterionSchema.js";
 export { currencySchema } from "./zod/currencySchema.js";
 export { currentOrganisationPublicSchema } from "./zod/currentOrganisationPublicSchema.js";
 export { customerCreateSchema } from "./zod/customerCreateSchema.js";
@@ -16589,6 +16821,7 @@ export {
   eventsUpdateSuggestionStatus422Schema,
   eventsUpdateSuggestionStatus429Schema,
 } from "./zod/eventsUpdateSuggestionSchema.js";
+export { evidenceSchema } from "./zod/evidenceSchema.js";
 export { exportFormatSchema } from "./zod/exportFormatSchema.js";
 export { externalCalendarFeedCreateSchema } from "./zod/externalCalendarFeedCreateSchema.js";
 export { externalCalendarFeedPublicSchema } from "./zod/externalCalendarFeedPublicSchema.js";
@@ -16704,6 +16937,14 @@ export {
 export { feedFreshnessSchema } from "./zod/feedFreshnessSchema.js";
 export { feedStatusSchema } from "./zod/feedStatusSchema.js";
 export { fileAccessSchema } from "./zod/fileAccessSchema.js";
+export { findingAcceptSchema } from "./zod/findingAcceptSchema.js";
+export { findingCreateSchema } from "./zod/findingCreateSchema.js";
+export { findingPageSchema } from "./zod/findingPageSchema.js";
+export { findingPublicSchema } from "./zod/findingPublicSchema.js";
+export { findingSolveSchema } from "./zod/findingSolveSchema.js";
+export { findingStatusSchema } from "./zod/findingStatusSchema.js";
+export { findingUpdateSchema } from "./zod/findingUpdateSchema.js";
+export { finishInspectionSchema } from "./zod/finishInspectionSchema.js";
 export { flagPublicSchema } from "./zod/flagPublicSchema.js";
 export { flagReasonSchema } from "./zod/flagReasonSchema.js";
 export { flagResolveSchema } from "./zod/flagResolveSchema.js";
@@ -19670,6 +19911,395 @@ export { incidentTimelinePublicSchema } from "./zod/incidentTimelinePublicSchema
 export { incidentUpdateSchema } from "./zod/incidentUpdateSchema.js";
 export { incidentWeatherSchema } from "./zod/incidentWeatherSchema.js";
 export { incidentWeatherSetSchema } from "./zod/incidentWeatherSetSchema.js";
+export { inspectionDetailSchema } from "./zod/inspectionDetailSchema.js";
+export { inspectionPageSchema } from "./zod/inspectionPageSchema.js";
+export { inspectionPublicSchema } from "./zod/inspectionPublicSchema.js";
+export { inspectionStartSchema } from "./zod/inspectionStartSchema.js";
+export { inspectionStatusSchema } from "./zod/inspectionStatusSchema.js";
+export {
+  inspectionsAcceptFindingBodySchema,
+  inspectionsAcceptFindingErrorSchema,
+  inspectionsAcceptFindingHeadersSchema,
+  inspectionsAcceptFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsAcceptFindingPathFindingIdSchema,
+  inspectionsAcceptFindingPathSchema,
+  inspectionsAcceptFindingResponseSchema,
+  inspectionsAcceptFindingStatus200Schema,
+  inspectionsAcceptFindingStatus400Schema,
+  inspectionsAcceptFindingStatus401Schema,
+  inspectionsAcceptFindingStatus403Schema,
+  inspectionsAcceptFindingStatus404Schema,
+  inspectionsAcceptFindingStatus409Schema,
+  inspectionsAcceptFindingStatus422Schema,
+} from "./zod/inspectionsAcceptFindingSchema.js";
+export {
+  inspectionsAddCorrectionBodySchema,
+  inspectionsAddCorrectionErrorSchema,
+  inspectionsAddCorrectionHeadersSchema,
+  inspectionsAddCorrectionHeaderXBarrelsOrganisationSchema,
+  inspectionsAddCorrectionPathInspectionIdSchema,
+  inspectionsAddCorrectionPathSchema,
+  inspectionsAddCorrectionResponseSchema,
+  inspectionsAddCorrectionStatus201Schema,
+  inspectionsAddCorrectionStatus400Schema,
+  inspectionsAddCorrectionStatus401Schema,
+  inspectionsAddCorrectionStatus403Schema,
+  inspectionsAddCorrectionStatus404Schema,
+  inspectionsAddCorrectionStatus409Schema,
+  inspectionsAddCorrectionStatus422Schema,
+} from "./zod/inspectionsAddCorrectionSchema.js";
+export {
+  inspectionsCreateAirfieldStarterErrorSchema,
+  inspectionsCreateAirfieldStarterHeadersSchema,
+  inspectionsCreateAirfieldStarterHeaderXBarrelsOrganisationSchema,
+  inspectionsCreateAirfieldStarterResponseSchema,
+  inspectionsCreateAirfieldStarterStatus201Schema,
+  inspectionsCreateAirfieldStarterStatus400Schema,
+  inspectionsCreateAirfieldStarterStatus401Schema,
+  inspectionsCreateAirfieldStarterStatus403Schema,
+  inspectionsCreateAirfieldStarterStatus422Schema,
+} from "./zod/inspectionsCreateAirfieldStarterSchema.js";
+export {
+  inspectionsCreateFindingBodySchema,
+  inspectionsCreateFindingErrorSchema,
+  inspectionsCreateFindingHeadersSchema,
+  inspectionsCreateFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsCreateFindingResponseSchema,
+  inspectionsCreateFindingStatus201Schema,
+  inspectionsCreateFindingStatus400Schema,
+  inspectionsCreateFindingStatus401Schema,
+  inspectionsCreateFindingStatus403Schema,
+  inspectionsCreateFindingStatus404Schema,
+  inspectionsCreateFindingStatus422Schema,
+} from "./zod/inspectionsCreateFindingSchema.js";
+export {
+  inspectionsCreatePlanBodySchema,
+  inspectionsCreatePlanErrorSchema,
+  inspectionsCreatePlanHeadersSchema,
+  inspectionsCreatePlanHeaderXBarrelsOrganisationSchema,
+  inspectionsCreatePlanResponseSchema,
+  inspectionsCreatePlanStatus201Schema,
+  inspectionsCreatePlanStatus400Schema,
+  inspectionsCreatePlanStatus401Schema,
+  inspectionsCreatePlanStatus403Schema,
+  inspectionsCreatePlanStatus404Schema,
+  inspectionsCreatePlanStatus409Schema,
+  inspectionsCreatePlanStatus422Schema,
+} from "./zod/inspectionsCreatePlanSchema.js";
+export {
+  inspectionsCreateTemplateBodySchema,
+  inspectionsCreateTemplateErrorSchema,
+  inspectionsCreateTemplateHeadersSchema,
+  inspectionsCreateTemplateHeaderXBarrelsOrganisationSchema,
+  inspectionsCreateTemplateResponseSchema,
+  inspectionsCreateTemplateStatus201Schema,
+  inspectionsCreateTemplateStatus400Schema,
+  inspectionsCreateTemplateStatus401Schema,
+  inspectionsCreateTemplateStatus403Schema,
+  inspectionsCreateTemplateStatus422Schema,
+} from "./zod/inspectionsCreateTemplateSchema.js";
+export {
+  inspectionsFinishInspectionBodySchema,
+  inspectionsFinishInspectionErrorSchema,
+  inspectionsFinishInspectionHeadersSchema,
+  inspectionsFinishInspectionHeaderXBarrelsOrganisationSchema,
+  inspectionsFinishInspectionPathInspectionIdSchema,
+  inspectionsFinishInspectionPathSchema,
+  inspectionsFinishInspectionResponseSchema,
+  inspectionsFinishInspectionStatus200Schema,
+  inspectionsFinishInspectionStatus400Schema,
+  inspectionsFinishInspectionStatus401Schema,
+  inspectionsFinishInspectionStatus403Schema,
+  inspectionsFinishInspectionStatus404Schema,
+  inspectionsFinishInspectionStatus409Schema,
+  inspectionsFinishInspectionStatus422Schema,
+} from "./zod/inspectionsFinishInspectionSchema.js";
+export {
+  inspectionsGetFindingErrorSchema,
+  inspectionsGetFindingHeadersSchema,
+  inspectionsGetFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsGetFindingPathFindingIdSchema,
+  inspectionsGetFindingPathSchema,
+  inspectionsGetFindingResponseSchema,
+  inspectionsGetFindingStatus200Schema,
+  inspectionsGetFindingStatus400Schema,
+  inspectionsGetFindingStatus401Schema,
+  inspectionsGetFindingStatus403Schema,
+  inspectionsGetFindingStatus404Schema,
+  inspectionsGetFindingStatus422Schema,
+} from "./zod/inspectionsGetFindingSchema.js";
+export {
+  inspectionsGetInspectionErrorSchema,
+  inspectionsGetInspectionHeadersSchema,
+  inspectionsGetInspectionHeaderXBarrelsOrganisationSchema,
+  inspectionsGetInspectionPathInspectionIdSchema,
+  inspectionsGetInspectionPathSchema,
+  inspectionsGetInspectionResponseSchema,
+  inspectionsGetInspectionStatus200Schema,
+  inspectionsGetInspectionStatus400Schema,
+  inspectionsGetInspectionStatus401Schema,
+  inspectionsGetInspectionStatus403Schema,
+  inspectionsGetInspectionStatus404Schema,
+  inspectionsGetInspectionStatus422Schema,
+} from "./zod/inspectionsGetInspectionSchema.js";
+export {
+  inspectionsGetTemplateErrorSchema,
+  inspectionsGetTemplateHeadersSchema,
+  inspectionsGetTemplateHeaderXBarrelsOrganisationSchema,
+  inspectionsGetTemplatePathSchema,
+  inspectionsGetTemplatePathTemplateIdSchema,
+  inspectionsGetTemplateResponseSchema,
+  inspectionsGetTemplateStatus200Schema,
+  inspectionsGetTemplateStatus400Schema,
+  inspectionsGetTemplateStatus401Schema,
+  inspectionsGetTemplateStatus403Schema,
+  inspectionsGetTemplateStatus404Schema,
+  inspectionsGetTemplateStatus422Schema,
+} from "./zod/inspectionsGetTemplateSchema.js";
+export {
+  inspectionsGetTodayErrorSchema,
+  inspectionsGetTodayHeadersSchema,
+  inspectionsGetTodayHeaderXBarrelsOrganisationSchema,
+  inspectionsGetTodayResponseSchema,
+  inspectionsGetTodayStatus200Schema,
+  inspectionsGetTodayStatus400Schema,
+  inspectionsGetTodayStatus401Schema,
+  inspectionsGetTodayStatus403Schema,
+  inspectionsGetTodayStatus422Schema,
+} from "./zod/inspectionsGetTodaySchema.js";
+export {
+  inspectionsListFindingsErrorSchema,
+  inspectionsListFindingsHeadersSchema,
+  inspectionsListFindingsHeaderXBarrelsOrganisationSchema,
+  inspectionsListFindingsQueryOpenOnlySchema,
+  inspectionsListFindingsQueryPageSchema,
+  inspectionsListFindingsQuerySchema,
+  inspectionsListFindingsQuerySeveritySchema,
+  inspectionsListFindingsQuerySizeSchema,
+  inspectionsListFindingsQueryStatusSchema,
+  inspectionsListFindingsResponseSchema,
+  inspectionsListFindingsStatus200Schema,
+  inspectionsListFindingsStatus400Schema,
+  inspectionsListFindingsStatus401Schema,
+  inspectionsListFindingsStatus403Schema,
+  inspectionsListFindingsStatus422Schema,
+} from "./zod/inspectionsListFindingsSchema.js";
+export {
+  inspectionsListInspectionsErrorSchema,
+  inspectionsListInspectionsHeadersSchema,
+  inspectionsListInspectionsHeaderXBarrelsOrganisationSchema,
+  inspectionsListInspectionsQueryLocationSchema,
+  inspectionsListInspectionsQueryPageSchema,
+  inspectionsListInspectionsQuerySchema,
+  inspectionsListInspectionsQuerySizeSchema,
+  inspectionsListInspectionsQueryStatusSchema,
+  inspectionsListInspectionsQueryTemplateIdSchema,
+  inspectionsListInspectionsResponseSchema,
+  inspectionsListInspectionsStatus200Schema,
+  inspectionsListInspectionsStatus400Schema,
+  inspectionsListInspectionsStatus401Schema,
+  inspectionsListInspectionsStatus403Schema,
+  inspectionsListInspectionsStatus422Schema,
+} from "./zod/inspectionsListInspectionsSchema.js";
+export {
+  inspectionsListOccurrencesErrorSchema,
+  inspectionsListOccurrencesHeadersSchema,
+  inspectionsListOccurrencesHeaderXBarrelsOrganisationSchema,
+  inspectionsListOccurrencesQueryDateFromSchema,
+  inspectionsListOccurrencesQueryDateToSchema,
+  inspectionsListOccurrencesQuerySchema,
+  inspectionsListOccurrencesQueryStateSchema,
+  inspectionsListOccurrencesResponseSchema,
+  inspectionsListOccurrencesStatus200Schema,
+  inspectionsListOccurrencesStatus400Schema,
+  inspectionsListOccurrencesStatus401Schema,
+  inspectionsListOccurrencesStatus403Schema,
+  inspectionsListOccurrencesStatus422Schema,
+} from "./zod/inspectionsListOccurrencesSchema.js";
+export {
+  inspectionsListPlansErrorSchema,
+  inspectionsListPlansHeadersSchema,
+  inspectionsListPlansHeaderXBarrelsOrganisationSchema,
+  inspectionsListPlansQueryPageSchema,
+  inspectionsListPlansQuerySchema,
+  inspectionsListPlansQuerySizeSchema,
+  inspectionsListPlansResponseSchema,
+  inspectionsListPlansStatus200Schema,
+  inspectionsListPlansStatus400Schema,
+  inspectionsListPlansStatus401Schema,
+  inspectionsListPlansStatus403Schema,
+  inspectionsListPlansStatus422Schema,
+} from "./zod/inspectionsListPlansSchema.js";
+export {
+  inspectionsListTemplatesErrorSchema,
+  inspectionsListTemplatesHeadersSchema,
+  inspectionsListTemplatesHeaderXBarrelsOrganisationSchema,
+  inspectionsListTemplatesQueryPageSchema,
+  inspectionsListTemplatesQuerySchema,
+  inspectionsListTemplatesQuerySizeSchema,
+  inspectionsListTemplatesResponseSchema,
+  inspectionsListTemplatesStatus200Schema,
+  inspectionsListTemplatesStatus400Schema,
+  inspectionsListTemplatesStatus401Schema,
+  inspectionsListTemplatesStatus403Schema,
+  inspectionsListTemplatesStatus422Schema,
+} from "./zod/inspectionsListTemplatesSchema.js";
+export {
+  inspectionsOrderWorkErrorSchema,
+  inspectionsOrderWorkHeadersSchema,
+  inspectionsOrderWorkHeaderXBarrelsOrganisationSchema,
+  inspectionsOrderWorkPathFindingIdSchema,
+  inspectionsOrderWorkPathSchema,
+  inspectionsOrderWorkResponseSchema,
+  inspectionsOrderWorkStatus200Schema,
+  inspectionsOrderWorkStatus400Schema,
+  inspectionsOrderWorkStatus401Schema,
+  inspectionsOrderWorkStatus403Schema,
+  inspectionsOrderWorkStatus404Schema,
+  inspectionsOrderWorkStatus409Schema,
+  inspectionsOrderWorkStatus422Schema,
+} from "./zod/inspectionsOrderWorkSchema.js";
+export {
+  inspectionsPublishTemplateErrorSchema,
+  inspectionsPublishTemplateHeadersSchema,
+  inspectionsPublishTemplateHeaderXBarrelsOrganisationSchema,
+  inspectionsPublishTemplatePathSchema,
+  inspectionsPublishTemplatePathTemplateIdSchema,
+  inspectionsPublishTemplateResponseSchema,
+  inspectionsPublishTemplateStatus200Schema,
+  inspectionsPublishTemplateStatus400Schema,
+  inspectionsPublishTemplateStatus401Schema,
+  inspectionsPublishTemplateStatus403Schema,
+  inspectionsPublishTemplateStatus404Schema,
+  inspectionsPublishTemplateStatus409Schema,
+  inspectionsPublishTemplateStatus422Schema,
+} from "./zod/inspectionsPublishTemplateSchema.js";
+export {
+  inspectionsResultsByCriterionErrorSchema,
+  inspectionsResultsByCriterionHeadersSchema,
+  inspectionsResultsByCriterionHeaderXBarrelsOrganisationSchema,
+  inspectionsResultsByCriterionQueryDateFromSchema,
+  inspectionsResultsByCriterionQueryDateToSchema,
+  inspectionsResultsByCriterionQuerySchema,
+  inspectionsResultsByCriterionQueryTemplateIdSchema,
+  inspectionsResultsByCriterionResponseSchema,
+  inspectionsResultsByCriterionStatus200Schema,
+  inspectionsResultsByCriterionStatus400Schema,
+  inspectionsResultsByCriterionStatus401Schema,
+  inspectionsResultsByCriterionStatus403Schema,
+  inspectionsResultsByCriterionStatus404Schema,
+  inspectionsResultsByCriterionStatus422Schema,
+} from "./zod/inspectionsResultsByCriterionSchema.js";
+export {
+  inspectionsSaveTemplateDraftBodySchema,
+  inspectionsSaveTemplateDraftErrorSchema,
+  inspectionsSaveTemplateDraftHeadersSchema,
+  inspectionsSaveTemplateDraftHeaderXBarrelsOrganisationSchema,
+  inspectionsSaveTemplateDraftPathSchema,
+  inspectionsSaveTemplateDraftPathTemplateIdSchema,
+  inspectionsSaveTemplateDraftResponseSchema,
+  inspectionsSaveTemplateDraftStatus200Schema,
+  inspectionsSaveTemplateDraftStatus400Schema,
+  inspectionsSaveTemplateDraftStatus401Schema,
+  inspectionsSaveTemplateDraftStatus403Schema,
+  inspectionsSaveTemplateDraftStatus404Schema,
+  inspectionsSaveTemplateDraftStatus409Schema,
+  inspectionsSaveTemplateDraftStatus422Schema,
+} from "./zod/inspectionsSaveTemplateDraftSchema.js";
+export {
+  inspectionsSendAnswerBodySchema,
+  inspectionsSendAnswerErrorSchema,
+  inspectionsSendAnswerHeadersSchema,
+  inspectionsSendAnswerHeaderXBarrelsOrganisationSchema,
+  inspectionsSendAnswerPathInspectionIdSchema,
+  inspectionsSendAnswerPathSchema,
+  inspectionsSendAnswerResponseSchema,
+  inspectionsSendAnswerStatus200Schema,
+  inspectionsSendAnswerStatus400Schema,
+  inspectionsSendAnswerStatus401Schema,
+  inspectionsSendAnswerStatus403Schema,
+  inspectionsSendAnswerStatus404Schema,
+  inspectionsSendAnswerStatus409Schema,
+  inspectionsSendAnswerStatus422Schema,
+} from "./zod/inspectionsSendAnswerSchema.js";
+export {
+  inspectionsSetInspectionPausedBodySchema,
+  inspectionsSetInspectionPausedErrorSchema,
+  inspectionsSetInspectionPausedHeadersSchema,
+  inspectionsSetInspectionPausedHeaderXBarrelsOrganisationSchema,
+  inspectionsSetInspectionPausedPathInspectionIdSchema,
+  inspectionsSetInspectionPausedPathSchema,
+  inspectionsSetInspectionPausedResponseSchema,
+  inspectionsSetInspectionPausedStatus200Schema,
+  inspectionsSetInspectionPausedStatus400Schema,
+  inspectionsSetInspectionPausedStatus401Schema,
+  inspectionsSetInspectionPausedStatus403Schema,
+  inspectionsSetInspectionPausedStatus404Schema,
+  inspectionsSetInspectionPausedStatus409Schema,
+  inspectionsSetInspectionPausedStatus422Schema,
+} from "./zod/inspectionsSetInspectionPausedSchema.js";
+export {
+  inspectionsSolveFindingBodySchema,
+  inspectionsSolveFindingErrorSchema,
+  inspectionsSolveFindingHeadersSchema,
+  inspectionsSolveFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsSolveFindingPathFindingIdSchema,
+  inspectionsSolveFindingPathSchema,
+  inspectionsSolveFindingResponseSchema,
+  inspectionsSolveFindingStatus200Schema,
+  inspectionsSolveFindingStatus400Schema,
+  inspectionsSolveFindingStatus401Schema,
+  inspectionsSolveFindingStatus403Schema,
+  inspectionsSolveFindingStatus404Schema,
+  inspectionsSolveFindingStatus409Schema,
+  inspectionsSolveFindingStatus422Schema,
+} from "./zod/inspectionsSolveFindingSchema.js";
+export {
+  inspectionsStartInspectionBodySchema,
+  inspectionsStartInspectionErrorSchema,
+  inspectionsStartInspectionHeadersSchema,
+  inspectionsStartInspectionHeaderXBarrelsOrganisationSchema,
+  inspectionsStartInspectionResponseSchema,
+  inspectionsStartInspectionStatus201Schema,
+  inspectionsStartInspectionStatus400Schema,
+  inspectionsStartInspectionStatus401Schema,
+  inspectionsStartInspectionStatus403Schema,
+  inspectionsStartInspectionStatus404Schema,
+  inspectionsStartInspectionStatus409Schema,
+  inspectionsStartInspectionStatus422Schema,
+} from "./zod/inspectionsStartInspectionSchema.js";
+export {
+  inspectionsUpdateFindingBodySchema,
+  inspectionsUpdateFindingErrorSchema,
+  inspectionsUpdateFindingHeadersSchema,
+  inspectionsUpdateFindingHeaderXBarrelsOrganisationSchema,
+  inspectionsUpdateFindingPathFindingIdSchema,
+  inspectionsUpdateFindingPathSchema,
+  inspectionsUpdateFindingResponseSchema,
+  inspectionsUpdateFindingStatus200Schema,
+  inspectionsUpdateFindingStatus400Schema,
+  inspectionsUpdateFindingStatus401Schema,
+  inspectionsUpdateFindingStatus403Schema,
+  inspectionsUpdateFindingStatus404Schema,
+  inspectionsUpdateFindingStatus409Schema,
+  inspectionsUpdateFindingStatus422Schema,
+} from "./zod/inspectionsUpdateFindingSchema.js";
+export {
+  inspectionsUpdatePlanBodySchema,
+  inspectionsUpdatePlanErrorSchema,
+  inspectionsUpdatePlanHeadersSchema,
+  inspectionsUpdatePlanHeaderXBarrelsOrganisationSchema,
+  inspectionsUpdatePlanPathPlanIdSchema,
+  inspectionsUpdatePlanPathSchema,
+  inspectionsUpdatePlanResponseSchema,
+  inspectionsUpdatePlanStatus200Schema,
+  inspectionsUpdatePlanStatus400Schema,
+  inspectionsUpdatePlanStatus401Schema,
+  inspectionsUpdatePlanStatus403Schema,
+  inspectionsUpdatePlanStatus404Schema,
+  inspectionsUpdatePlanStatus409Schema,
+  inspectionsUpdatePlanStatus422Schema,
+} from "./zod/inspectionsUpdatePlanSchema.js";
 export { intendedUseSchema } from "./zod/intendedUseSchema.js";
 export { intentStatusSchema } from "./zod/intentStatusSchema.js";
 export { investigationFactorPublicSchema } from "./zod/investigationFactorPublicSchema.js";
@@ -20673,6 +21303,9 @@ export { observationSendListSchema } from "./zod/observationSendListSchema.js";
 export { observationSendPropertiesStatusEnumSchema } from "./zod/observationSendPropertiesStatusEnumSchema.js";
 export { observationSendPropertiesTargetEnumSchema } from "./zod/observationSendPropertiesTargetEnumSchema.js";
 export { observationSendSchema } from "./zod/observationSendSchema.js";
+export { occurrenceListSchema } from "./zod/occurrenceListSchema.js";
+export { occurrenceSchema } from "./zod/occurrenceSchema.js";
+export { occurrenceStateSchema } from "./zod/occurrenceStateSchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
 export { opsLogAttachmentCreateSchema } from "./zod/opsLogAttachmentCreateSchema.js";
 export { opsLogAttachmentPublicSchema } from "./zod/opsLogAttachmentPublicSchema.js";
@@ -21726,6 +22359,7 @@ export { passportStopPublicSchema } from "./zod/passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./zod/passportTrailPublicSchema.js";
 export { passwordResetSignInResponseSchema } from "./zod/passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./zod/passwordResetSignInSchema.js";
+export { pauseChangeSchema } from "./zod/pauseChangeSchema.js";
 export { payBasisSchema } from "./zod/payBasisSchema.js";
 export { payCalendarCreateSchema } from "./zod/payCalendarCreateSchema.js";
 export { payCalendarPublicSchema } from "./zod/payCalendarPublicSchema.js";
@@ -22084,7 +22718,12 @@ export { photoUploadSetupSchema } from "./zod/photoUploadSetupSchema.js";
 export { pictureItemPublicSchema } from "./zod/pictureItemPublicSchema.js";
 export { pictureSectionSchema } from "./zod/pictureSectionSchema.js";
 export { plainSummarySchema } from "./zod/plainSummarySchema.js";
+export { planCreateSchema } from "./zod/planCreateSchema.js";
+export { planFrequencySchema } from "./zod/planFrequencySchema.js";
+export { planListSchema } from "./zod/planListSchema.js";
+export { planPublicSchema } from "./zod/planPublicSchema.js";
 export { plansPublicSchema } from "./zod/plansPublicSchema.js";
+export { planUpdateSchema } from "./zod/planUpdateSchema.js";
 export { platformMemberAddSchema } from "./zod/platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./zod/platformMemberRemoveSchema.js";
 export { platformMemberRoleUpdateSchema } from "./zod/platformMemberRoleUpdateSchema.js";
@@ -23028,6 +23667,7 @@ export { scanTokenFormatSchema } from "./zod/scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./zod/scopeKindSchema.js";
 export { secondStepRecoverySchema } from "./zod/secondStepRecoverySchema.js";
 export { sectionCreateSchema } from "./zod/sectionCreateSchema.js";
+export { sectionSchema } from "./zod/sectionSchema.js";
 export { sectionUpdateSchema } from "./zod/sectionUpdateSchema.js";
 export { sectionViewSchema } from "./zod/sectionViewSchema.js";
 export { sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema } from "./zod/sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema.js";
@@ -23056,6 +23696,8 @@ export { settlementOverviewSchema } from "./zod/settlementOverviewSchema.js";
 export { settlementSchema } from "./zod/settlementSchema.js";
 export { settlementSummarySchema } from "./zod/settlementSummarySchema.js";
 export { settlementTierSchema } from "./zod/settlementTierSchema.js";
+export { severityCountsSchema } from "./zod/severityCountsSchema.js";
+export { severitySchema } from "./zod/severitySchema.js";
 export { shiftAssignmentCreateSchema } from "./zod/shiftAssignmentCreateSchema.js";
 export { shiftAssignmentUpdateSchema } from "./zod/shiftAssignmentUpdateSchema.js";
 export { shiftCatalogCreateSchema } from "./zod/shiftCatalogCreateSchema.js";
@@ -23439,6 +24081,8 @@ export {
   storesUpdateRequisitionStatus422Schema,
 } from "./zod/storesUpdateRequisitionSchema.js";
 export { streakPublicSchema } from "./zod/streakPublicSchema.js";
+export { subjectKindSchema } from "./zod/subjectKindSchema.js";
+export { subjectSchema } from "./zod/subjectSchema.js";
 export { submissionModeSchema } from "./zod/submissionModeSchema.js";
 export { subscribeAcceptedSchema } from "./zod/subscribeAcceptedSchema.js";
 export { subscribedListSchema } from "./zod/subscribedListSchema.js";
@@ -23650,6 +24294,11 @@ export { teamCapabilitiesPublicSchema } from "./zod/teamCapabilitiesPublicSchema
 export { teamMemberGrantPublicSchema } from "./zod/teamMemberGrantPublicSchema.js";
 export { teamMemberListPublicSchema } from "./zod/teamMemberListPublicSchema.js";
 export { teamMemberPublicSchema } from "./zod/teamMemberPublicSchema.js";
+export { templateCreateSchema } from "./zod/templateCreateSchema.js";
+export { templateDetailSchema } from "./zod/templateDetailSchema.js";
+export { templateDraftUpdateSchema } from "./zod/templateDraftUpdateSchema.js";
+export { templateListSchema } from "./zod/templateListSchema.js";
+export { templatePublicSchema } from "./zod/templatePublicSchema.js";
 export { terminalAttentionOutcomeSchema } from "./zod/terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./zod/terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./zod/terminalImportPublicSchema.js";
@@ -24234,6 +24883,7 @@ export { timetableVersionStatusSchema } from "./zod/timetableVersionStatusSchema
 export { timetableVersionSummarySchema } from "./zod/timetableVersionSummarySchema.js";
 export { timetableVersionUpdateSchema } from "./zod/timetableVersionUpdateSchema.js";
 export { titleSchema } from "./zod/titleSchema.js";
+export { todaySchema } from "./zod/todaySchema.js";
 export { tokenSchema } from "./zod/tokenSchema.js";
 export { trailKindSchema } from "./zod/trailKindSchema.js";
 export { trailStatusSchema } from "./zod/trailStatusSchema.js";
@@ -24546,6 +25196,7 @@ export { verificationRejectionSchema } from "./zod/verificationRejectionSchema.j
 export { verificationResendSchema } from "./zod/verificationResendSchema.js";
 export { verificationStatusSchema } from "./zod/verificationStatusSchema.js";
 export { verificationSummarySchema } from "./zod/verificationSummarySchema.js";
+export { versionContentSchema } from "./zod/versionContentSchema.js";
 export { visitOutcomeSchema } from "./zod/visitOutcomeSchema.js";
 export { visitStartSchema } from "./zod/visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./zod/volunteerInviteCreatedSchema.js";

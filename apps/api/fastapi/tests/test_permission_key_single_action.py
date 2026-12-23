@@ -111,6 +111,7 @@ POST_VERBS: dict[str, str] = {
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "solve": "approve",  # a person's check that a finding is solved
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
     "submission": "publish",  # payroll submission
     "approval": "approve",
@@ -282,6 +283,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
     **dict.fromkeys(
         (
             "action",
+            "paused",
             "state",
             "status",
         ),
@@ -291,6 +293,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
         (
             "actions",
             "admissions",
+            "answers",
             "attachments",
             "cases",
             "categories",
@@ -329,6 +332,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "versions",
             "visits",
             "volunteer-invites",
+            "work-order",
         ),
         "noun: creates a child record under the item (write)",
     ),

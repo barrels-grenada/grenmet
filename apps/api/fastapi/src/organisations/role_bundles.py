@@ -164,6 +164,47 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
+        # Inspections (#1881). Inspectors do them; supervisors own the checklists and
+        # plans and decide on findings; viewers read.
+        "inspections-inspector": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.inspections.write",
+                "inspections.inspections.finish",
+                "inspections.findings.read",
+                "inspections.findings.write",
+            }
+        ),
+        "inspections-supervisor": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.templates.write",
+                "inspections.templates.publish",
+                "inspections.plans.read",
+                "inspections.plans.write",
+                "inspections.inspections.read",
+                "inspections.inspections.write",
+                "inspections.inspections.finish",
+                "inspections.inspections.correct",
+                "inspections.persons.read",
+                "inspections.findings.read",
+                "inspections.findings.write",
+                "inspections.findings.order",
+                "inspections.findings.verify",
+                "inspections.findings.accept",
+                "inspections.results.read",
+            }
+        ),
+        "inspections-viewer": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.findings.read",
+            }
+        ),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -494,6 +535,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "incidents-manager": (
             "Incident manager",
             "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
+        ),
+        "inspections-inspector": (
+            "Inspector",
+            "Do inspections, sign them and raise findings.",
+        ),
+        "inspections-supervisor": (
+            "Inspection supervisor",
+            "Set up checklists and plans, correct inspections, order work and close findings.",
+        ),
+        "inspections-viewer": (
+            "Inspection viewer",
+            "Read checklists, plans, inspections and findings.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",

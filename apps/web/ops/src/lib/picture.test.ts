@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDayTime,
   formatTime,
   isSevere,
   newestFirst,
@@ -23,6 +24,18 @@ describe("picture helpers", () => {
 
   it("does not show Invalid Date for a bad time", () => {
     expect(formatTime("not a time")).toBe("unknown time");
+  });
+});
+
+describe("formatDayTime", () => {
+  it.each([
+    ["2026-12-24T22:00:00Z", "Thu 24 Dec, 18:00"],
+    // Still the evening of the day before in Grenada.
+    ["2027-01-01T03:30:00Z", "Thu 31 Dec, 23:30"],
+    ["2026-12-24T18:00:00-04:00", "Thu 24 Dec, 18:00"],
+    ["not a time", "unknown time"],
+  ])("says the day and the time in Grenada (%s)", (iso, words) => {
+    expect(formatDayTime(iso)).toBe(words);
   });
 });
 

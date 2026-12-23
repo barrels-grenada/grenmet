@@ -52,7 +52,7 @@ export default async function FiveDayPage() {
             <Provenance
               kind="forecast"
               source="GMS forecast"
-              status="verified"
+              status="issued"
               time={issuedAt}
               validTo={days[0]?.validTo ?? undefined}
             />

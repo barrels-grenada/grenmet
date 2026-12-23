@@ -43,7 +43,7 @@ describe("Issued product", () => {
     ).toBeVisible();
     expect(screen.getByText("Tonight, Sunday 20 December")).toBeVisible();
     expect(page).toHaveTextContent(
-      "Source: Grenada Meteorological Service forecast · Status: Verified"
+      "Source: Grenada Meteorological Service forecast · Status: Issued by GMS"
     );
     expect(screen.getByText("Download PDF")).toHaveAttribute(
       "href",

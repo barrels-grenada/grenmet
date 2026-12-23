@@ -322,6 +322,17 @@ describe("weather site warning page", () => {
     );
   });
 
+  it("never says In effect now beside the time from which it is expected", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({}, { effective: null, onset: "2099-10-18T18:00:00Z" }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(fact("Expected from")).toMatch(TWO);
+    expect(screen.queryByText("Starts")).toBeNull();
+    expect(screen.queryByText("In effect now")).toBeNull();
+  });
+
   it("gives no second time when the hazard is expected from the start", async () => {
     const start = "2099-10-18T16:00:00Z";
     vi.mocked(fetchPublicAlert).mockResolvedValue({

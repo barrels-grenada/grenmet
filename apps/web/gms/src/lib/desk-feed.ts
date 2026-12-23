@@ -3,7 +3,6 @@ import type { ProductKind } from "@barrelsgd/gms/products";
 import {
   ISSUE_TIMES,
   isCurrentProduct,
-  isForecastKind,
   isProductKind,
   LAND_FORECAST_KINDS,
   nextClimateIssue,
@@ -139,6 +138,37 @@ function newest(products: PublicPublishedProduct[], kinds: readonly string[]) {
     .sort((a, b) => issuedTime(b) - issuedTime(a))[0];
 }
 
+function isInForce(product: PublicPublishedProduct, now: Date): boolean {
+  if (!isProductKind(product.kind)) return false;
+  return isCurrentProduct(
+    {
+      id: product.id,
+      kind: product.kind,
+      values: product.values,
+      publishedAt: product.publishedAt,
+      revision: product.revision,
+    },
+    now.getTime()
+  );
+}
+
+/** The newest public (land) forecast, the one the desk pins first. */
+function newestForecast(products: PublicPublishedProduct[]) {
+  return newest(products, FORECAST_KINDS);
+}
+
+/**
+ * Whether a public forecast is in force, judged as the desk's briefing card
+ * is. An unreadable feed passes no products, so it reads as false.
+ */
+export function hasForecastInForce(
+  products: PublicPublishedProduct[],
+  now = new Date()
+): boolean {
+  const forecast = newestForecast(products);
+  return forecast ? isInForce(forecast, now) : false;
+}
+
 /** A desk post's time (publish, else last update), for ordering and the red-warning split. */
 function postTime(post: PublishedContent): number {
   return Date.parse(post.publishedAt ?? post.updatedAt);
@@ -180,16 +210,7 @@ function officialCard(
 ): OfficialCard | null {
   if (!isProductKind(product.kind)) return null;
   const values = withForecastSchedule(product.kind, product.values);
-  const current = isCurrentProduct(
-    {
-      id: product.id,
-      kind: product.kind,
-      values,
-      publishedAt: product.publishedAt,
-      revision: product.revision,
-    },
-    now.getTime()
-  );
+  const current = isInForce(product, now);
   const validTo = localLabel(values.validTo, now);
   const summary =
     {
@@ -290,12 +311,7 @@ export function buildDeskFeed({
    */
   warningIssuedAt?: number | null;
 }): DeskFeed {
-  const briefing = newest(
-    products.filter((product) =>
-      isProductKind(product.kind) ? isForecastKind(product.kind) : false
-    ),
-    FORECAST_KINDS
-  );
+  const briefing = newestForecast(products);
   const marine = newest(products, ["marine-forecast"]);
   const outlook = newest(products, ["outlook"]);
   const climate = newest(products, ["climate-bulletin"]);

@@ -476,7 +476,7 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
     row = result.mappings().first()
     if not row:
         return None
-    highest, lowest = await _day_extremes(session, row["observed_at"])
+    highest, lowest = await _day_extremes(session, row["observed_at"], row["body"])
     return decode(dict(row)).model_copy(
         update={"max_temperature_c": highest, "min_temperature_c": lowest}
     )
@@ -501,9 +501,12 @@ LOWEST_FROM = timedelta(hours=8)
 
 
 async def _day_extremes(
-    session: AsyncSession, observed_at: datetime
+    session: AsyncSession, observed_at: datetime, latest_body: object
 ) -> tuple[float | None, float | None]:
     """Highest and lowest so far on the Grenada day of ``observed_at``.
+
+    ``latest_body`` is the reading of that hour as the page shows it. It is not read
+    again: a correction approved in between would stand beside the old temperature.
 
     Observers key Tx and Tn only at the main hours, so an intermediate reading
     (18:00 local, for example) has none; the day's extremes stay on the page (owner,
@@ -518,7 +521,7 @@ async def _day_extremes(
             SELECT o.observed_at, o.body
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
-              AND o.observed_at >= :start AND o.observed_at <= :until
+              AND o.observed_at >= :start AND o.observed_at < :before
               AND %PUBLIC_ROW%
               AND %PUBLIC_STATE% <> 'historical'
             """
@@ -527,13 +530,13 @@ async def _day_extremes(
             "station": MBIA_STATION,
             "import_mark": IMPORT_NOTE_PREFIX,
             "start": day,
-            "until": observed_at,
+            "before": observed_at,
         },
     )
     highest: list[float] = []
     lowest: list[float] = []
     air: list[float] = []
-    for at, body in result.all():
+    for at, body in [*result.all(), (observed_at, latest_body)]:
         workbook = stored_workbook(body)
         for values, field, first in (
             (highest, "s3_max_temp", day + HIGHEST_FROM),
@@ -598,7 +601,11 @@ _MONTH_SQL = public_query(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' THEN CAST(ta AS numeric) END AS tair
+        CASE WHEN ta ~ '^[01]?[0-9]{3}$' THEN
+               CASE WHEN length(ta) = 4 AND left(ta, 1) = '1' THEN -1 ELSE 1 END
+               * CAST(right(ta, 3) AS int) / 10.0
+             WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' THEN CAST(ta AS numeric)
+        END AS tair
       FROM raw
     ),
     daily AS (

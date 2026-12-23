@@ -939,6 +939,64 @@ async def test_the_lowest_follows_the_temperature_down(register_db):
     assert await _so_far(s, 23, air_temp="27.0") == (25.9, None)
 
 
+async def test_a_correction_approved_during_the_read_is_not_mixed_in(
+    register_db, monkeypatch
+):
+    """The temperature and the highest beside it come from one version of the hour."""
+    s = register_db
+    first = await keep(
+        s,
+        _at(15),
+        state="superseded",
+        superseded_from="accepted",
+        air_temp="0310",
+        s3_max_temp="0315",
+    )
+    correction = await keep(
+        s,
+        _at(15),
+        state="draft",
+        supersedes=first,
+        created_minutes=1,
+        air_temp="0280",
+        s3_max_temp="0290",
+    )
+    execute = s.execute
+
+    async def approved_in_between(*args, **kwargs):
+        result = await execute(*args, **kwargs)
+        monkeypatch.setattr(s, "execute", execute)
+        await set_state(s, correction, "accepted", decided=True)
+        return result
+
+    monkeypatch.setattr(s, "execute", approved_in_between)
+    seen = await public.latest(s, _at(16))
+    assert (seen.temperature_c, seen.max_temperature_c) == (31.0, 31.5)
+    seen = await public.latest(s, _at(16))
+    assert (seen.temperature_c, seen.max_temperature_c) == (28.0, 29.0)
+
+
+async def test_a_month_counts_the_air_temperatures_as_the_form_stores_them(register_db):
+    """The form stores 29.4 as 0294, the old register as 294, an old client as 29.4."""
+    s = register_db
+    first = datetime(2026, 12, 1, tzinfo=UTC)
+
+    async def so_far(hour, **keyed):
+        await put(s, first + timedelta(hours=hour), **keyed)
+        month = await public.month_summary(
+            s, "2026-12", datetime(2026, 12, 2, tzinfo=UTC)
+        )
+        return month.min_temperature_c, month.max_temperature_c
+
+    # The first morning: the only maximum so far is the one of 30 November.
+    assert await so_far(6, air_temp="0261", s3_max_temp="0330") == (26.1, 26.1)
+    assert await so_far(12, air_temp="294") == (26.1, 29.4)
+    assert await so_far(13, air_temp="30.2") == (26.1, 30.2)
+    # Not a temperature: no sign 2, and nothing colder or hotter than possible.
+    for hour, odd in ((14, "2294"), (15, "999"), (16, "1900")):
+        assert await so_far(hour, air_temp=odd) == (26.1, 30.2)
+
+
 async def test_a_month_leaves_out_the_extremes_of_the_day_before_it(register_db):
     """The reports of 20:00, 02:00 and 08:00 local still give those of 30 November."""
     s = register_db

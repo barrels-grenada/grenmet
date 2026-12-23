@@ -2917,7 +2917,7 @@ MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not y
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
-section 3 maximum/minimum groups and decimal air temperatures, with the time of
+section 3 maximum/minimum groups and the air temperatures, with the time of
 each; a maximum from before 14:00 or a minimum from before 08:00 on the 1st is that of
 the day before and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:

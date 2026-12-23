@@ -14,7 +14,6 @@ describe("sidebar visibility", () => {
   it("hides the non-GMS items from the sidebar", () => {
     const shown = ids(sidebarItems);
     for (const id of [
-      "calendar",
       "hr",
       "bus",
       "janitor",
@@ -41,6 +40,18 @@ describe("sidebar visibility", () => {
     ]) {
       expect(shown).toContain(id);
     }
+  });
+
+  it("starts with the daily four, and reaches staff accounts by search", () => {
+    expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
+      "Home",
+      "My work",
+      "Calendar",
+      "Organisation settings",
+    ]);
+    expect(offNavSearchEntries).toContainEqual(
+      expect.objectContaining({ label: "Staff accounts", url: "/users" })
+    );
   });
 
   it("lists the products in order, with one TAF entry", () => {

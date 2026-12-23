@@ -29,6 +29,16 @@ describe("GovernancePage", () => {
     expect(screen.getByRole("tab", { name: "Permission sets" })).toBeTruthy();
   });
 
+  it("links to staff accounts only for a person who may open them", () => {
+    show(<GovernancePage staffAccounts />);
+    expect(
+      screen.getByRole("heading", { name: "Organisation settings" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Staff accounts" })
+    ).toHaveAttribute("href", "/users");
+  });
+
   it("shows the notice without links off the deployed hosts", () => {
     show(<GovernancePage />);
     expect(screen.getByRole("status")).toHaveTextContent("have moved");

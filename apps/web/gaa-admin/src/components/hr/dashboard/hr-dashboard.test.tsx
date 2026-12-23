@@ -70,12 +70,14 @@ const data: HrDashboardPublic = {
   ],
 };
 
+const NOT_YET = /not shown on this page yet/u;
+
 describe("HrDashboard", () => {
-  it("greets the user and offers one primary Request leave action", () => {
+  it("is titled My work and offers one primary Request leave action", () => {
     render(<HrDashboard data={data} />);
 
     expect(
-      screen.getByRole("heading", { name: "Welcome back, Aiyana" })
+      screen.getByRole("heading", { level: 1, name: "My work" })
     ).toBeInTheDocument();
     expect(screen.getByText("Sunday, 6 September")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request leave" })).toHaveAttribute(
@@ -84,15 +86,12 @@ describe("HrDashboard", () => {
     );
   });
 
-  it("shows balance, next shift and a timesheet link at a glance", () => {
+  it("shows balance and next shift, and no unfinished timesheet card", () => {
     render(<HrDashboard data={data} />);
 
     expect(screen.getByText("18.0")).toBeInTheDocument();
     expect(screen.getByText("Thu 9 Oct · Day")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Review hours" })).toHaveAttribute(
-      "href",
-      "/hr/timesheet"
-    );
+    expect(screen.queryByText(NOT_YET)).not.toBeInTheDocument();
   });
 
   it("lists the user's requests with their status", () => {

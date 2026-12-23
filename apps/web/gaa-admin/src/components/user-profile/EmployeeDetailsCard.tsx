@@ -27,7 +27,7 @@ export function EmployeeDetailsCard({
       employment.service_details_source,
     ],
     ["Supervisor", employment.supervisor_name],
-    ["Work location", employment.work_location],
+    ["Duty station", employment.work_location],
     ["Employment status", employment.status],
   ];
   return (
@@ -63,8 +63,8 @@ export function EmployeeDetailsCard({
       ) : null}
       <p className="text-muted-foreground text-sm">
         An administrator manages employment details in HR Setup. You can update
-        your personal and contact information below. Recorded service and
-        probation facts do not determine leave entitlement automatically.
+        your emergency contact and home address under Personal. Recorded service
+        and probation facts do not determine leave entitlement automatically.
       </p>
     </section>
   );

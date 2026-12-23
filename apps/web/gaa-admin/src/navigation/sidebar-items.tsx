@@ -49,6 +49,7 @@ const allSidebarItems: AdminNavGroup[] = [
     id: "group-1",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House /> },
+      { id: "my-work", title: "My work", url: "/hr", icon: <Contact /> },
       {
         id: "calendar",
         title: "Calendar",
@@ -103,7 +104,6 @@ const allSidebarItems: AdminNavGroup[] = [
           },
         ],
       },
-      { id: "staff", title: "Staff", url: "/users", icon: <Users /> },
       {
         // Organisation, workflow and permission-set panels (the roles page moved to
         // the admin console, #2274, so this is the portal's only way in).
@@ -277,7 +277,6 @@ const allSidebarItems: AdminNavGroup[] = [
  * are; delete an id from this list to bring its item back.
  */
 export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
-  "calendar",
   "hr",
   "bus",
   "janitor",
@@ -305,6 +304,13 @@ export { allSidebarItems };
  * does not mean leaving the product.
  */
 export const offNavSearchEntries: readonly AdminSearchEntry[] = [
+  {
+    group: "Organisation settings",
+    icon: <Users />,
+    id: "staff",
+    label: "Staff accounts",
+    url: "/users",
+  },
   {
     group: "Products",
     icon: <CalendarDays />,

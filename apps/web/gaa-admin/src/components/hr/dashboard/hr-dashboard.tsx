@@ -1,6 +1,5 @@
 "use client";
 import type { HrDashboardPublic } from "@barrelsgd/api-client";
-import { useSessionUser } from "@barrelsgd/auth";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -55,10 +54,6 @@ const requestState: Record<
 };
 
 const PROGRESS_STEPS = [0, 1, 2] as const;
-
-function firstNameOf(fullName: string | null | undefined): string | undefined {
-  return fullName?.split(" ")[0];
-}
 
 function initialsOf(name: string): string {
   return name
@@ -128,50 +123,37 @@ function GlanceLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-function AtAGlance({ data }: { data: HrDashboardPublic }) {
+function NextShift({ data }: { data: HrDashboardPublic }) {
+  return (
+    <GlanceCard title="Your next shift">
+      <p className="text-xl font-semibold">
+        {data.next_shift ?? "Not scheduled"}
+      </p>
+      <GlanceLink href="/roster">View roster</GlanceLink>
+    </GlanceCard>
+  );
+}
+
+function VacationLeave({ data }: { data: HrDashboardPublic }) {
   const balance = data.vacation_balance;
   const hasBalance = balance !== null && balance !== undefined;
   return (
-    <section
-      aria-label="At a glance"
-      className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-    >
-      <GlanceCard title="Vacation leave">
-        <p className="flex items-baseline gap-1.5">
-          <span className="text-4xl font-semibold tracking-tight tabular-nums">
-            {hasBalance ? balance : "Not recorded"}
-          </span>
-          {hasBalance ? (
-            <span className="text-muted-foreground">days left</span>
-          ) : null}
-        </p>
+    <GlanceCard title="Vacation leave">
+      <p className="flex items-baseline gap-1.5">
+        <span className="text-4xl font-semibold tracking-tight tabular-nums">
+          {hasBalance ? balance : "Not recorded"}
+        </span>
+        {hasBalance ? (
+          <span className="text-muted-foreground">days left</span>
+        ) : null}
+      </p>
+      {hasBalance ? null : (
         <p className="text-muted-foreground text-sm">
-          {data.open_requests === 1
-            ? "1 open request"
-            : `${data.open_requests} open requests`}
+          No leave balance is on the ledger yet. HR records it, so ask your HR
+          administrator to add it.
         </p>
-        {hasBalance ? null : (
-          <p className="text-muted-foreground text-sm">
-            No leave balance is on the ledger yet. HR records it, so ask your HR
-            administrator to add it.
-          </p>
-        )}
-      </GlanceCard>
-      <GlanceCard title="Your next shift">
-        <p className="text-xl font-semibold">
-          {data.next_shift ?? "Not scheduled"}
-        </p>
-        <GlanceLink href="/roster">View roster</GlanceLink>
-      </GlanceCard>
-      <GlanceCard title="Timesheet">
-        <p className="text-sm font-medium">Your hours for this pay period</p>
-        <p className="text-muted-foreground text-sm">
-          The total is worked out on your timesheet. It is not shown on this
-          page yet.
-        </p>
-        <GlanceLink href="/hr/timesheet">Review hours</GlanceLink>
-      </GlanceCard>
-    </section>
+      )}
+    </GlanceCard>
   );
 }
 
@@ -371,11 +353,26 @@ function OtherFormsMenu() {
   );
 }
 
+const OPEN_STATES: ReadonlySet<RequestState> = new Set<RequestState>([
+  "draft",
+  "pending",
+  "returned",
+  "review",
+]);
+
+/**
+ * "My work", in the order a person needs it: what waits on them, their own open
+ * requests, the next shift, leave, then the team. One column on a phone keeps
+ * that order.
+ */
 export function HrDashboard({ data }: { data: HrDashboardPublic }) {
   const { myRequests, onDutyToday, whosOut, pendingCount } =
     dashboardData(data);
-  const user = useSessionUser();
-  const firstName = firstNameOf(user.full_name);
+  // Open requests first; the order within each half is the API's.
+  const requests = [...myRequests].sort(
+    (a, b) =>
+      Number(OPEN_STATES.has(b.state)) - Number(OPEN_STATES.has(a.state))
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -385,7 +382,7 @@ export function HrDashboard({ data }: { data: HrDashboardPublic }) {
             {format(parseISO(data.date), "EEEE, d MMMM")}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+            My work
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -397,16 +394,27 @@ export function HrDashboard({ data }: { data: HrDashboardPublic }) {
         </div>
       </div>
 
-      <AtAGlance data={data} />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_336px]">
-        <SectionCard title="Your requests">
-          <MyRequestsList requests={myRequests} />
-        </SectionCard>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_336px]">
+        <div className="flex flex-col gap-4">
+          {data.can_approve ? <ApprovalsCallout count={pendingCount} /> : null}
+          <SectionCard
+            action={
+              <span className="text-muted-foreground text-sm">
+                {data.open_requests === 1
+                  ? "1 open request"
+                  : `${data.open_requests} open requests`}
+              </span>
+            }
+            title="Your requests"
+          >
+            <MyRequestsList requests={requests} />
+          </SectionCard>
+        </div>
 
         <aside className="flex flex-col gap-4">
+          <NextShift data={data} />
+          <VacationLeave data={data} />
           <TeamToday away={whosOut} onDuty={onDutyToday} />
-          {data.can_approve ? <ApprovalsCallout count={pendingCount} /> : null}
         </aside>
       </div>
     </div>

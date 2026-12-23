@@ -23,11 +23,12 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
 - The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
-- A warning is never missed: active met warnings sit in a full-width banner at the
+- Active aviation warnings sit in a full-width banner at the
   top, above every section, in the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
   Colour is never the only signal: the severity is written out.
-- Calm when nothing is wrong: no banner, then "No active warnings".
+- An empty aviation feed says "No active aviation warnings". The banner does
+  not cover public warnings. Now and the wall show all times in Grenada time.
 
 ## Shell
 

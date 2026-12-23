@@ -32,6 +32,8 @@ interface NowViewProps {
   };
   initialNotice?: { good: boolean; text: string } | null;
   initialPicture: OpsPicture;
+  /** Use the same read time on the server and during hydration. */
+  initialReadAt?: number;
   /** The organisation's address segment, used for the polling route. */
   org: string;
   pollMs?: number;
@@ -104,12 +106,12 @@ function Banner({
       <p
         className={`text-muted-foreground rounded-md border px-4 py-3 ${size.body}`}
       >
-        No active warnings
+        No active aviation warnings
       </p>
     );
   }
   return (
-    <ul aria-label="Active warnings" className="space-y-2">
+    <ul aria-label="Active aviation warnings" className="space-y-2">
       {newestFirst(items).map((item) => (
         <li
           className={`rounded-md border-l-8 px-4 py-3 ${
@@ -297,6 +299,7 @@ export function NowView({
   choices,
   initialNotice,
   initialPicture,
+  initialReadAt,
   org,
   pollMs = POLL_MS,
   staleMs = STALE_MS,
@@ -304,9 +307,14 @@ export function NowView({
 }: NowViewProps) {
   const size = wall ? SIZE.wall : SIZE.desk;
   const [picture, setPicture] = useState(initialPicture);
-  const [lastGood, setLastGood] = useState(() => new Date());
+  const [lastGood, setLastGood] = useState(
+    () => new Date(initialReadAt ?? Date.now())
+  );
   const [failed, setFailed] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(lastGood.getTime());
+  // The browser's own clock at the last good read. The first one came with the
+  // page, by the server's clock: comparing the two would call it old at once.
+  const [readHere, setReadHere] = useState(now);
 
   const refresh = useCallback(async () => {
     const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
@@ -322,6 +330,7 @@ export function NowView({
       if (!response.ok) throw new Error(`status ${response.status}`);
       setPicture((await response.json()) as OpsPicture);
       setLastGood(new Date());
+      setReadHere(Date.now());
       setFailed(false);
     } catch {
       setFailed(true);
@@ -337,6 +346,9 @@ export function NowView({
 
   // A clock tick, so age is judged even when a poll never returns; also on waking.
   useEffect(() => {
+    const opened = Date.now();
+    setReadHere(opened);
+    setNow(opened);
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") setNow(Date.now());
@@ -404,7 +416,7 @@ export function NowView({
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}
         </a>
       </div>
-      {failed || dataOld || now - lastGood.getTime() > staleMs ? (
+      {failed || dataOld || now - readHere > staleMs ? (
         <p
           className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"
@@ -450,7 +462,7 @@ export function NowView({
       ) : null}
       {warnings && !warnings.enabled ? (
         <p className={`text-muted-foreground ${size.body}`}>
-          Aerodrome warnings are not switched on for this organisation.
+          Aviation warnings are not switched on for this organisation.
         </p>
       ) : null}
     </div>

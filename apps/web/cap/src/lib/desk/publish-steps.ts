@@ -8,7 +8,7 @@ import {
 import { compareContent } from "@/lib/desk/alert-content";
 import { can } from "@/lib/desk/allowed-actions";
 import type { DeskError } from "@/lib/desk/errors";
-import { describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 
 /**
@@ -149,14 +149,6 @@ const NOT_READ =
 
 const NO_ANSWER = "The warning service did not answer this step.";
 
-export const CHANGED: DeskError = {
-  items: [],
-  kind: "state",
-  status: null,
-  title:
-    "This warning was changed after you opened it. Read it again before you go on.",
-};
-
 const UNREADABLE: DeskError = {
   items: [],
   kind: "unavailable",
@@ -185,14 +177,22 @@ function stopFor(
 /** In an emergency the comparison may not hold the warning back for long. */
 const EMERGENCY_READ_MS = 3000;
 
+/** The version to send with a step: the API refuses when the saved warning has another. */
+function versionOf(alert: CapAlertPublic): string | null {
+  return alert.content_version ?? null;
+}
+
 /**
- * Before an emergency publish: is the saved warning still the one on the page?
- * A read that fails or takes too long answers "unknown", which warns and does
- * not stop the publish.
+ * Before an emergency publish: is the saved warning still the one on the page,
+ * and which version goes with the call? A read that fails or takes too long
+ * answers "unknown", which does not stop the publish: the version of the page
+ * goes with it, and the API compares.
  */
-export async function compareForEmergency(
-  alert: CapAlertPublic
-): Promise<"changed" | "same" | "unknown"> {
+export async function compareForEmergency(alert: CapAlertPublic): Promise<{
+  readonly compared: "changed" | "same" | "unknown";
+  readonly version: string | null;
+}> {
+  const unknown = { compared: "unknown", version: versionOf(alert) } as const;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLong = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), EMERGENCY_READ_MS);
@@ -200,25 +200,31 @@ export async function compareForEmergency(
   try {
     const read = capGetAlert({ path: { alert_id: alert.id } }).unwrap();
     const saved = await Promise.race([read, tooLong]);
-    if (!saved) return "unknown";
+    if (!saved) return unknown;
     const compared = compareContent(alert, saved);
-    return compared === "unreadable" ? "unknown" : compared;
+    return compared === "unreadable"
+      ? unknown
+      : { compared, version: versionOf(saved) };
   } catch {
-    // The page says afterwards that it could not compare.
-    return "unknown";
+    // The API compares, or the page says afterwards that nobody could.
+    return unknown;
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Why the first step may not start, or null when the page shows the saved warning. */
-async function stopBeforeFirst(
+/** The version to start with, or why the first step may not start. */
+async function readBeforeFirst(
   alert: CapAlertPublic,
   steps: readonly PublishStep[]
-): Promise<StepFailure | null> {
+): Promise<
+  StepFailure | { readonly ok: true; readonly version: string | null }
+> {
   try {
     const saved = await capGetAlert({ path: { alert_id: alert.id } }).unwrap();
-    return stopFor(alert, saved, 0, steps);
+    return (
+      stopFor(alert, saved, 0, steps) ?? { ok: true, version: versionOf(saved) }
+    );
   } catch (caught) {
     const error = describeDeskError(caught);
     return {
@@ -245,9 +251,8 @@ async function readState(alertId: string): Promise<CapLifecycleState | null> {
 /**
  * Takes the steps in order and stops at the first that fails. Before the first
  * step, and again after submit and approve, it compares the saved warning with
- * the one on the page, so a colleague's edit stops it. An edit after that sends
- * the warning back to Draft, where the API refuses the rest. An edit between the
- * last comparison and the call is only for the API to catch.
+ * the one on the page, so a colleague's edit stops it. Every call carries the
+ * version that was compared, so the API refuses an edit saved after that.
  * The note goes on the first record only.
  */
 export async function takeSteps({
@@ -267,8 +272,9 @@ export async function takeSteps({
   let formatProblem: string | null = null;
 
   onStep(0);
-  const stopped = await stopBeforeFirst(alert, steps);
-  if (stopped) return stopped;
+  const start = await readBeforeFirst(alert, steps);
+  if (!start.ok) return start;
+  let { version } = start;
 
   for (const [index, step] of steps.entries()) {
     onStep(index);
@@ -276,17 +282,25 @@ export async function takeSteps({
     try {
       if (step === "publish") {
         const published = await capPublishAlert({
-          body: { confirm_imported: importConfirmed, note: stepNote },
+          body: {
+            confirm_imported: importConfirmed,
+            expected_content_version: version,
+            note: stepNote,
+          },
           path,
         }).unwrap();
         formatProblem = published.snapshot.schema_mismatch ?? null;
         continue;
       }
       const call = step === "submit" ? capSubmitAlert : capApproveAlert;
-      const saved = await call({ body: { note: stepNote }, path }).unwrap();
+      const saved = await call({
+        body: { expected_content_version: version, note: stepNote },
+        path,
+      }).unwrap();
       if (index + 1 < steps.length) {
         const changed = stopFor(alert, saved, index + 1, steps);
         if (changed) return changed;
+        version = versionOf(saved);
       }
     } catch (caught) {
       const state = await readState(alert.id);

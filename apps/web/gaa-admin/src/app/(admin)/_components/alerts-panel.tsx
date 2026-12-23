@@ -35,18 +35,24 @@ function startsLater(part: CapInfo, now: number): boolean {
   return Date.parse(part.effective ?? "") > now;
 }
 
+/** An update can declare an area clear. That part keeps a severity, but warns of nothing. */
+function isCleared(part: CapInfo): boolean {
+  return part.response_types?.includes("AllClear") === true;
+}
+
 const levelOf = (parts: readonly CapInfo[]): CapSeverity =>
   highestSeverity(parts.map((part) => part.severity));
 
 /**
- * One line per warning, or null when it is over: the feed can be half a minute old. A
+ * One line per warning, or null when it is over or declared clear in all its parts: the
+ * feed can be half a minute old. A
  * warning that starts later is kept and marked. Without it the page would say that no
  * warning is in effect while one is on its way. The line does not retell the course of a
  * warning with several parts: it says when the next one starts and how high it can go.
  */
 function lineOf(alert: CapPublicAlert, now: number): WarningLine | null {
   const parts = alert.info ?? [];
-  const open = parts.filter((part) => !isOver(part, now));
+  const open = parts.filter((part) => !(isOver(part, now) || isCleared(part)));
   if (parts.length > 0 && open.length === 0) return null;
   const later = open.filter((part) => startsLater(part, now));
   const current = open.filter((part) => !startsLater(part, now));

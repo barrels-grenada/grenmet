@@ -36,6 +36,12 @@ function part(
 const coming = (severity: CapSeverity, headline: string, start = LATER) =>
   part(severity, headline, TOMORROW, start);
 
+/** The same part in an update that declares its area clear. */
+const cleared = (info: CapInfo): CapInfo => ({
+  ...info,
+  response_types: ["AllClear"],
+});
+
 function warning(name: string, ...info: CapInfo[]) {
   return {
     id: name,
@@ -225,16 +231,49 @@ describe("AlertsPanel", () => {
     }
   );
 
+  it("lets a part that is declared clear set no level, now or later", async () => {
+    inEffect(
+      warning(
+        "w1",
+        cleared(part("Extreme", "Cleared in the north")),
+        part("Moderate", "Showers in the south"),
+        cleared(coming("Severe", "Cleared from two"))
+      ),
+      warning("w2", part("Severe", "Flood"))
+    );
+    render(await AlertsPanel({}));
+    const [first, second] = rows();
+    expect(first).toContain("Flood");
+    expect(second).toContain("Showers in the south");
+    expect(second).toContain("CAP alertModerate");
+    expect(second).not.toContain("Next part");
+  });
+
+  it("gives no line to a warning that is declared clear in all its parts", async () => {
+    inEffect(warning("w1", cleared(part("Severe", "Flood is over"))));
+    const { container } = render(await AlertsPanel({}));
+    expect(container).toHaveTextContent("No warning in effect at 12:00Z");
+    expect(container).not.toHaveTextContent("Flood is over");
+    expect(container).not.toHaveTextContent(ALL_CLEAR);
+  });
+
   it("counts a level that is still to come among those not shown", async () => {
     const shown = ["w1", "w2", "w3", "w4"].map((name) =>
       warning(name, part("Severe", `Flood ${name}`))
     );
     inEffect(
       ...shown,
-      warning("w5", part("Minor", "Haze"), coming("Extreme", "Red"))
+      warning(
+        "w5",
+        part("Minor", "Haze"),
+        coming("Severe", "Orange"),
+        cleared(part("Extreme", "Red is over"))
+      )
     );
     render(await AlertsPanel({}));
-    expect(rows()[4]).toBe("And 1 morehighest level:Extreme");
+    // The part that is over does not lift its warning to the top either.
+    expect(rows()[0]).toContain("Flood w1");
+    expect(rows()[4]).toBe("And 1 morehighest level:Severe");
   });
 
   it("takes a time that cannot be read neither as an end nor as a start", async () => {

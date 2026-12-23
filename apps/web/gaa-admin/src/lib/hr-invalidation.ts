@@ -1,4 +1,5 @@
 import {
+  authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
   authGetUsersQueryKey,
   hrGetHrEmploymentQueryKey,
@@ -25,6 +26,21 @@ function invalidateKeys(
   return Promise.all(
     keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
   ).then(() => undefined);
+}
+
+/**
+ * After an account was deactivated or reactivated, or when that is not known: the table,
+ * what the person can sign in to, and the roles, because the account decides which count.
+ */
+export function invalidateAfterAccountChange(
+  queryClient: QueryClient,
+  userId: string
+): Promise<void> {
+  return invalidateKeys(queryClient, [
+    authGetUsersQueryKey({}),
+    authGetOnboardingStatusQueryKey({ path: { user_id: userId } }),
+    authGetRoleAssignmentsQueryKey({}),
+  ]);
 }
 
 /** After a staff member's employment record (department/status/…) changes. */

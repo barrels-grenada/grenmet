@@ -1,4 +1,5 @@
 import {
+  authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
   authGetUsersQueryKey,
   hrGetHrEmploymentQueryKey,
@@ -9,6 +10,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  invalidateAfterAccountChange,
   invalidateAfterEmploymentChange,
   invalidateAfterRosterImport,
   invalidateAfterUserOnboard,
@@ -65,6 +67,20 @@ describe("invalidateAfterRosterImport", () => {
     const { client, invalidateQueries } = fakeClient();
     await invalidateAfterRosterImport(client, { departmentId: "dept_met" });
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("invalidateAfterAccountChange", () => {
+  it("reads the table, the sign-in state of the person and the roles again", async () => {
+    const { client, invalidateQueries } = fakeClient();
+    await invalidateAfterAccountChange(client, "u-1");
+    expect(invalidatedKeys(invalidateQueries)).toEqual(
+      [
+        authGetUsersQueryKey({}),
+        authGetOnboardingStatusQueryKey({ path: { user_id: "u-1" } }),
+        authGetRoleAssignmentsQueryKey({}),
+      ].map((key) => JSON.stringify(key))
+    );
   });
 });
 

@@ -8,10 +8,8 @@ import type {
   UserRoleAssignmentsPublic,
 } from "@barrelsgd/api-client";
 import {
-  authGetOnboardingStatusQueryKey,
   authGetRoleAssignments,
   authGetRoleAssignmentsQueryKey,
-  authGetUsersQueryKey,
   useAuthCreateRoleAssignment,
   useAuthDeleteRoleAssignment,
   useAuthGetRoleAssignments,
@@ -42,6 +40,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 
 import { AccountActivation } from "./account-activation";
@@ -732,17 +731,6 @@ function ManageUser({
     toast.success(`Revoked ${roleName} from ${user.username}`);
   }
 
-  /** The table, the state of the account, and the roles: the account decides which count. */
-  async function readAccountAgain() {
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    await queryClient.invalidateQueries({
-      queryKey: authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
-    });
-    await refresh();
-  }
-
   async function toggleActive(afterStepUp = false) {
     const session = sessionRef.current;
     const done = user.is_active ? "deactivated" : "reactivated";
@@ -767,10 +755,10 @@ function ManageUser({
           ? `Could not change the account of ${user.username}. Try again.`
           : notKnownMessage(`${user.username} was ${done}`, "the account")
       );
-      await readAccountAgain();
+      await invalidateAfterAccountChange(queryClient, user.id);
       return;
     }
-    await readAccountAgain();
+    await invalidateAfterAccountChange(queryClient, user.id);
     toast.success(`${user.username} ${done}`);
   }
 

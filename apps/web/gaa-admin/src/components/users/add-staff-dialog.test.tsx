@@ -344,6 +344,31 @@ it("adds nobody when the dialog is closed while the code is being checked", asyn
   expect(sent).toHaveLength(1);
 });
 
+it("adds nobody when the code is accepted while the closed dialog still fades out", async () => {
+  // The test page knows no animations. One that never ends keeps the closed dialog there.
+  Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+    configurable: true,
+    value: () => [{ effect: null, finished: new Promise(() => undefined) }],
+  });
+  try {
+    const sent = serveRoleNeedingCode(1);
+    const check = holdCodeCheck();
+    fireEvent.change(await addPersonWithRole(), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(check.started).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    check.answer();
+    await waitFor(() => expect(check.answered).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("One step:", { exact: false })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  }
+});
+
 it("locks the form while its code is asked for, and unlocks it on cancel", async () => {
   const sent = serveRoleNeedingCode(1);
   await addPersonWithRole();

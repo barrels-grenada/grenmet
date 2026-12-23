@@ -1,11 +1,7 @@
 "use client";
 
 import type { UserPublic } from "@barrelsgd/api-client";
-import {
-  authGetRoleAssignmentsQueryKey,
-  authGetUsersQueryKey,
-  useAuthUpdateUser,
-} from "@barrelsgd/api-client";
+import { useAuthUpdateUser } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -27,6 +23,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
+import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import {
   describeSuperuserFailure,
@@ -50,16 +47,6 @@ export function UserRowActions({
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
   const stepUp = useStepUpRetry();
-
-  /** The account decides which roles count, so the Role column is read again too. */
-  async function readAgain() {
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({}),
-    });
-  }
 
   async function toggleActive(afterStepUp = false) {
     const done = user.is_active ? "deactivated" : "reactivated";
@@ -89,10 +76,10 @@ export function UserRowActions({
           notKnownMessage(`${user.username} was ${done}`, "the account")
         );
       } else toast.error(`${user.username}: ${failure.message}`);
-      await readAgain();
+      await invalidateAfterAccountChange(queryClient, user.id);
       return;
     }
-    await readAgain();
+    await invalidateAfterAccountChange(queryClient, user.id);
     toast.success(`${user.username} ${done}`);
   }
 

@@ -51,7 +51,7 @@ The staff table and Add staff share the role query in `users/use-all-pages.ts`. 
 ```text
 src/app/
   (admin)/           ← main authenticated layout (`GmsAdminShell` wraps `@barrelsgd/admin-kit` `AdminShell`)
-    page.tsx         ← GMS operations dashboard (#4445): next issues (schedule), active CAP warnings (four lines: those in effect first, then those that start later, each by level; a line also says when the next part of its warning starts and how high it can go; then the number and the highest level of the rest; an empty list names its time and never reads as an all-clear), HR approvals, latest TGPY METAR (eregister), duty, WxWatch imagery; panels in `_components/`
+    page.tsx         ← GMS operations dashboard (#4445): next issues (schedule), active CAP warnings (four lines: those in effect first, then those that start later, each by level; a line also says when the next part of its warning starts and how high it can go; parts that are over or declared clear, `AllClear`, count for nothing; then the number and the highest level of the rest; an empty list names its time and never reads as an all-clear), HR approvals, latest TGPY METAR (eregister), duty, WxWatch imagery; panels in `_components/`
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
     forecast-verification/ ← published forecasts scored against approved MBIA observations (#4102; `gaa-admin.forecast-verification.read`; client page on `GET /forecast-verification/org/mbia`, window 7/30/90 days)
     quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)

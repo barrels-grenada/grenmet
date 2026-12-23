@@ -469,7 +469,10 @@ def test_future_reading_reports_clock_and_keeps_its_time(
 
 
 def test_interrupted_request_is_replayed_before_new_polls(station: Station) -> None:
-    station.poll(0)
+    # The separate process reads the real clock, so its readings must be recent.
+    station.now = datetime.now(UTC).replace(microsecond=0)
+    minute = int((station.now - START).total_seconds() // 60) - 20
+    station.poll(minute)
     assert station.pair() == 0
     started, release = Event(), Event()
 
@@ -505,7 +508,7 @@ def test_interrupted_request_is_replayed_before_new_polls(station: Station) -> N
         process.terminate()
         process.wait()
         release.set()
-    station.poll(10)
+    station.poll(minute + 10)
     assert station.push() == 0
     assert station.uploads[0] == station.uploads[1]
     assert len(station.saved) == 2
@@ -740,6 +743,24 @@ def test_a_full_disk_after_the_answer_sends_the_same_again(
     assert station.push() == 0
     assert station.uploads[0] == station.uploads[1]
     assert len(station.saved) == 1
+
+
+def test_readings_past_the_upload_age_do_not_hold_back_newer_ones(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for minute in range(3):
+        station.poll(minute)
+    station.now += timedelta(days=91)
+    station.poll(91 * 24 * 60)
+    assert station.pair() == station.push() == 0
+    assert len(station.uploads) == len(station.saved) == 1
+    assert "not sent: 3" in capsys.readouterr().err
+    assert station.beats[-1]["pending_count"] == 3
+
+
+def test_a_station_id_with_a_dot_pairs(station: Station) -> None:
+    station.pairing["binding_id"] = "AWS.1"
+    assert station.pair() == 0
 
 
 def test_a_mistyped_address_shows_no_traceback(

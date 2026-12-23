@@ -173,6 +173,8 @@ The excluded count applies to that run only.
   tag, time and HTTP reason in the journal or the `push_delivery.result` column.
   A corrected logger line becomes eligible again. To send set-aside readings
   again, delete their `push_delivery` rows.
+- **Older than 90 days**: the API does not take them. They are kept, counted as
+  waiting and reported on each run, and never hold back newer readings.
 - **Clock ahead** readings (more than ten minutes past this computer's time)
   wait until that time has passed and are then sent with the time they hold.
   Correct the clock and check these readings.

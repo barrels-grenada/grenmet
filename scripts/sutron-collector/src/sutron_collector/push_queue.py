@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from sutron_collector.push_client import Client, Device, Refusal, encode
 
 LIMIT = 256 * 1024
+MAX_AGE = timedelta(days=90)
 # This many refusals with nothing accepted point at the server or the contract,
 # not at the readings.
 MAX_UNPROVEN = 100
@@ -168,11 +169,24 @@ class Queue:
     def _send_backlog(self, client: Client, device: Device, now: datetime) -> None:
         # Page a stable list of keys. Avoid rescanning the whole archive for every
         # batch or keeping a read cursor open across network calls.
+        # The API takes nothing older than 90 days. Sending it anyway would spend
+        # the upload allowance on refusals and never reach the newer readings.
+        # They stay waiting, so a clock corrected later still sends them.
+        floor = (now - MAX_AGE).isoformat()
+        too_old = self.db.execute(
+            "SELECT count(*) "
+            + self.where
+            + " AND julianday(o.observed_at) < julianday(?)",
+            (*self.params, floor),
+        ).fetchone()[0]
+        if too_old:
+            print(f"older than 90 days, kept and not sent: {too_old}", file=sys.stderr)
         self.db.execute(
             "CREATE TEMP TABLE backlog AS SELECT o.station_id, o.observed_at, o.tag "
             + self.where
+            + " AND julianday(o.observed_at) >= julianday(?)"
             + " ORDER BY d.retry IS NULL, julianday(o.observed_at), o.tag",
-            self.params,
+            (*self.params, floor),
         )
         first, last = self.db.execute(
             "SELECT min(station_id), max(station_id) FROM observations"

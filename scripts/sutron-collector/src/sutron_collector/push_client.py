@@ -45,7 +45,8 @@ class Device:
     def __post_init__(self) -> None:
         if not all((self.device_id, self.organisation_id, self.binding_id)):
             raise ValueError
-        if not re.fullmatch(r"[a-zA-Z0-9_-]+", self.binding_id):
+        # A station id, which may hold dots. A leading dot could change the address.
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", self.binding_id):
             raise ValueError
         if not re.fullmatch(r"[a-zA-Z0-9._~-]+", self.device_token):
             raise ValueError

@@ -107812,7 +107812,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TafPublic"
+                  "$ref": "#/components/schemas/TafDetail"
                 }
               }
             }
@@ -176944,6 +176944,213 @@
           "forecast"
         ],
         "title": "TafCreate"
+      },
+      "TafDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "supersedes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "drafted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drafted By"
+          },
+          "checked_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "lead_time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "changes_taken_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Taken In At",
+            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_type",
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast",
+          "status",
+          "supersedes_id",
+          "reason",
+          "delta",
+          "revision",
+          "text",
+          "findings",
+          "drafted_by",
+          "checked_by",
+          "checked_at",
+          "issued_by",
+          "issued_at",
+          "lead_time_minutes",
+          "created_at",
+          "changes_taken_in_at"
+        ],
+        "title": "TafDetail"
       },
       "TafEventScore": {
         "properties": {

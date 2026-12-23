@@ -1,6 +1,6 @@
 "use client";
 
-import type { TafPublic } from "@barrelsgd/api-client";
+import type { TafDetail, TafPublic } from "@barrelsgd/api-client";
 import {
   useAviationmetAmendTaf,
   useAviationmetCancelTaf,
@@ -82,7 +82,7 @@ function Summary({
   me: string | null;
   now: Date;
   place: TafPlace | undefined;
-  taf: TafPublic;
+  taf: TafDetail;
 }) {
   // Once issued the text can no longer change, so its findings are no longer shown.
   const isOpen = taf.status === "draft" || taf.status === "checked";
@@ -103,6 +103,13 @@ function Summary({
           {taf.text}
         </pre>
       </section>
+      {taf.changes_taken_in_at ? (
+        <p className="text-sm">
+          Changes that were complete at {formatDesk(taf.changes_taken_in_at)}{" "}
+          are now part of the base forecast. Check its wind, visibility, weather
+          and cloud.
+        </p>
+      ) : null}
       {isOpen ? (
         <section aria-label="Coding check" className="space-y-1">
           {taf.findings ? (

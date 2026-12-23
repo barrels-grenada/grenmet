@@ -14191,6 +14191,7 @@ export { tafChangeSchema } from "./tafChangeSchema.js";
 export { tafCheckSchema } from "./tafCheckSchema.js";
 export { tafCoverageSchema } from "./tafCoverageSchema.js";
 export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafDetailSchema } from "./tafDetailSchema.js";
 export { tafEventScoreSchema } from "./tafEventScoreSchema.js";
 export { tafForecastSchema } from "./tafForecastSchema.js";
 export { tafGroupElementSchema } from "./tafGroupElementSchema.js";

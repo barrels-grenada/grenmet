@@ -22,10 +22,13 @@ import {
 import { TafDesk } from "./taf-desk";
 
 const RE_ROW = /TAF TGPY/u;
+const RE_AMENDMENT = /AMD TGPY/u;
 const RE_MORE = /More TAFs exist/u;
 const RE_DENIED = /TAF access needed/u;
 const RE_GONE = /TAF TGPY Cancelled/u;
 const RE_NOTHING_SENT = /Nothing was sent/u;
+const RE_TAKEN_IN =
+  /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast/u;
 const RE_ADVICE = /Findings are advice/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
@@ -609,6 +612,24 @@ describe("TafDesk amend and cancel", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.body).toEqual({ reason: "Wind changed" });
     expect(await screen.findByText("Reason: Wind changed")).toBeTruthy();
+  });
+
+  it("says on the draft that complete changes are part of the base forecast", async () => {
+    const amendment = { message_type: "AMD", supersedes_id: "gone" };
+    rows = [taf({ ...amendment, changes_taken_in_at: "2026-12-23T10:37:00Z" })];
+    renderDesk();
+    await openRow(RE_AMENDMENT);
+    expect(await screen.findByText(RE_TAKEN_IN)).toBeTruthy();
+    cleanup();
+    // Undefined: the API of before a release does not send it.
+    for (const none of [null, undefined]) {
+      rows = [taf({ ...amendment, changes_taken_in_at: none })];
+      renderDesk();
+      await openRow(RE_AMENDMENT);
+      expect(await screen.findByText("Timeline")).toBeTruthy();
+      expect(screen.queryByText(RE_TAKEN_IN)).toBeNull();
+      cleanup();
+    }
   });
 
   it("cancels only after the confirm dialog", async () => {

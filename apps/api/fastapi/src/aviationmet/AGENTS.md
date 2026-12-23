@@ -89,9 +89,13 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. A cancelled TAF that has not ended can be amended: the AMD supersedes
   the CNL and has no `delta`. No expiry job, no integration events.
-- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left. A
-  TEMPO or PROB that is over is left out, a complete BECMG or FM goes into the base, a group under
-  way begins with the amendment; the IWXXM reader refuses a group that begins before its message.
+- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left,
+  counted in whole hours as the text gives them. A TEMPO or PROB with no whole hour left is left out;
+  a BECMG with none left, or a begun FM, is complete and goes into the base in order of time (a BECMG
+  changes what it names, an FM replaces everything); any other group begins with the amendment. A
+  change without a safe place (an FM without wind or visibility, more than three codes) leaves all as
+  typed, and the coding check names what is over. `changes_taken_in_at` on the open draft makes the
+  desk say that the base forecast is another one.
 - **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
   once another TAF for that aerodrome and end of validity was issued later. The three take one
   advisory lock per organisation before any row (`_one_at_a_time`); keep that order.

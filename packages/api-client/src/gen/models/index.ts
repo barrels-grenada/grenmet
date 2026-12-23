@@ -1783,6 +1783,7 @@ export type { TafChange } from "./TafChange.js";
 export type { TafCheck } from "./TafCheck.js";
 export type { TafCoverage } from "./TafCoverage.js";
 export type { TafCreate } from "./TafCreate.js";
+export type { TafDetail } from "./TafDetail.js";
 export type { TafEventScore } from "./TafEventScore.js";
 export type { TafForecast } from "./TafForecast.js";
 export type { TafGroup } from "./TafGroup.js";

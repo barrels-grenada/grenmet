@@ -20,6 +20,7 @@ from .schemas import aftn_text
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
 MIN_VALIDITY = timedelta(hours=6)
 MAX_VALIDITY = timedelta(hours=30)
+MAX_WEATHER_CODES = 3
 MAX_CHANGE_GROUPS = 12
 #: Present weather as coded (``-TSRA``, ``+SHRA``, ``BR``, ``VCSH``): letters with
 #: an optional intensity sign, never free text.
@@ -81,7 +82,7 @@ class TafGroup(BaseModel):
     gust_kt: int | None = Field(default=None, ge=0, le=250)
     cavok: bool = False
     visibility_m: int | None = Field(default=None, ge=0, le=9999)
-    weather: list[str] = Field(default_factory=list, max_length=3)
+    weather: list[str] = Field(default_factory=list, max_length=MAX_WEATHER_CODES)
     clouds: list[CloudLayer] = Field(default_factory=list, max_length=4)
 
     @field_validator("weather")
@@ -236,6 +237,14 @@ class TafPublic(BaseModel):
     issued_at: UtcDateTime | None
     lead_time_minutes: int | None
     created_at: UtcDateTime
+
+
+class TafDetail(TafPublic):
+    changes_taken_in_at: UtcDateTime | None = Field(
+        description="For an open amendment: BECMG and FM changes that were complete at "
+        "this time went into its base forecast, so the forecaster should check that. "
+        "Null: none did, or the TAF is not an open amendment."
+    )
 
 
 class TafIwxxm(BaseModel):

@@ -358,7 +358,8 @@ async def amend_taf(
     )
     if open_one is not None:
         raise WarningConflictError("This TAF already has an amendment in progress")
-    start: datetime = max(old.valid_from, utc_now())
+    now = utc_now()
+    start: datetime = max(old.valid_from, now)
     taf = Taf(
         organisation_id=organisation_id,
         message_type=TafMessageType.AMENDMENT.value,
@@ -370,11 +371,32 @@ async def amend_taf(
         valid_from=start,
         valid_to=old.valid_to,
         forecast=taf_remaining.remaining(forecast, start),
+        created_at=now,
     )
     _require_window(taf)
     session.add(taf)
     await session.flush()
     return taf
+
+
+async def changes_taken_in_at(session: AsyncSession, taf: Taf) -> datetime | None:
+    """When an open amendment was copied, if a change that was complete by then is part
+    of its base forecast now. Read again from the TAF and not stored."""
+    if taf.message_type != TafMessageType.AMENDMENT.value or taf.status not in (
+        TafStatus.DRAFT.value,
+        TafStatus.CHECKED.value,
+    ):
+        return None
+    old = await session.get(Taf, taf.supersedes_id)
+    if old is not None and old.message_type == TafMessageType.CANCELLATION.value:
+        old = await session.get(Taf, old.supersedes_id)
+    if old is None:
+        return None
+    start: datetime = max(old.valid_from, taf.created_at)
+    # A draft from before this rule still holds the changes as groups.
+    copied = taf_remaining.remaining(taf.forecast, start) is taf.forecast
+    taken_in = copied and taf_remaining.went_into_base(old.forecast, start)
+    return start if taken_in else None
 
 
 async def _cancellation_of(session: AsyncSession, taf: Taf) -> Taf:

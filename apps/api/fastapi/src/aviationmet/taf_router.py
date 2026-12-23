@@ -22,6 +22,7 @@ from .schemas_taf import (
     TafCancel,
     TafCheck,
     TafCreate,
+    TafDetail,
     TafIwxxm,
     TafNextWindow,
     TafPage,
@@ -142,17 +143,21 @@ async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) ->
 
 @router.get(
     "/org/tafs/{taf_id}",
-    response_model=TafPublic,
+    response_model=TafDetail,
     summary="Read a TAF",
     description="The TAF with its rendered text, authorship and lead time.",
     operation_id="aviationmetGetTaf",
     responses=READ_ERRORS,
 )
 async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
-    return _public(
-        await service_taf.get_taf(
-            session, organisation_id=org.organisation_id, taf_id=taf_id
-        )
+    taf = await service_taf.get_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id
+    )
+    return TafDetail.model_validate(
+        {
+            **_public(taf).model_dump(),
+            "changes_taken_in_at": await service_taf.changes_taken_in_at(session, taf),
+        }
     )
 
 

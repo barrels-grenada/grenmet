@@ -4,13 +4,14 @@ import type {
   UserPublic,
 } from "@barrelsgd/api-client";
 import {
+  authGetRoleAssignmentsQueryKey,
   authGetRoles,
   authGetRolesQueryKey,
   authGetUsers,
   authGetUsersQueryKey,
 } from "@barrelsgd/api-client";
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { matchQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { Pages } from "@/lib/read-pages";
 import { readPages } from "@/lib/read-pages";
@@ -18,9 +19,12 @@ import { readPages } from "@/lib/read-pages";
 // The keys start with the generated ones, so invalidating a list refreshes these.
 // readPages retries each page itself. Never replay a refused list.
 
-/** No right, or no sign-in any more. Then what was read before may not be shown either. */
-export function isShutOut(error: ResponseError | null): boolean {
-  return error?.status === 401 || error?.status === 403;
+/** The reader is not signed in any more (401), or may not read this (403). */
+export type Refusal = 401 | 403;
+
+export function refusalOf(error: unknown): Refusal | null {
+  if (!error || typeof error !== "object" || !("status" in error)) return null;
+  return error.status === 401 || error.status === 403 ? error.status : null;
 }
 
 /** For a list that is not paged: once more after a failure, but never after a refusal. */
@@ -28,32 +32,41 @@ export function onceMoreUnlessRefused(
   failures: number,
   error: ResponseError
 ): boolean {
-  return !isShutOut(error) && failures < 1;
+  return !refusalOf(error) && failures < 1;
 }
 
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 const ALL_ROLES = [...authGetRolesQueryKey({}), "all-pages"];
 
+// What the staff page reads. A key also matches the longer ones: the pages of a list, and
+// the roles of one person.
+const STAFF_LISTS = [
+  authGetUsersQueryKey({}),
+  authGetRolesQueryKey({}),
+  authGetRoleAssignmentsQueryKey({}),
+];
+
 /**
- * Takes a list out of the cache when it is refused. A query keeps its old data beside an
- * error, and only its last error: after a later failure, or on the next visit, the rows
- * would come back to somebody who may not read them any more.
+ * Tells when one of the staff lists is refused, whoever on the page read it. The cache
+ * says it here before it tells the screens, so no old row is drawn beside the refusal.
  */
-export function useForgetRefused(
-  queryKey: QueryKey,
-  error: ResponseError | null
-) {
+export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
   const queryClient = useQueryClient();
-  const shutOut = isShutOut(error);
-  // By its hash, because a key can be a new array each time.
-  const hash = hashKey(queryKey);
-  useEffect(() => {
-    if (!shutOut) return;
-    queryClient
-      .getQueryCache()
-      .get(hash)
-      ?.setState({ data: undefined, dataUpdatedAt: 0 });
-  }, [queryClient, hash, shutOut]);
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== "updated" || event.action.type !== "error") return;
+        const refusal = refusalOf(event.action.error);
+        const { query } = event;
+        if (
+          refusal &&
+          STAFF_LISTS.some((queryKey) => matchQuery({ queryKey }, query))
+        ) {
+          onRefusal(refusal);
+        }
+      }),
+    [queryClient, onRefusal]
+  );
 }
 
 /**
@@ -73,7 +86,7 @@ export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
 }
 
 export function useAllUsers() {
-  const query = useQuery<Pages<UserPublic>, ResponseError>({
+  return useQuery<Pages<UserPublic>, ResponseError>({
     queryKey: ALL_USERS,
     retry: false,
     queryFn: ({ signal }) =>
@@ -85,12 +98,10 @@ export function useAllUsers() {
         }).unwrap()
       ),
   });
-  useForgetRefused(ALL_USERS, query.error);
-  return query;
 }
 
 export function useAllRoles() {
-  const query = useQuery<Pages<RolePublic>, ResponseError>({
+  return useQuery<Pages<RolePublic>, ResponseError>({
     queryKey: ALL_ROLES,
     retry: false,
     queryFn: ({ signal }) =>
@@ -102,6 +113,4 @@ export function useAllRoles() {
         }).unwrap()
       ),
   });
-  useForgetRefused(ALL_ROLES, query.error);
-  return query;
 }

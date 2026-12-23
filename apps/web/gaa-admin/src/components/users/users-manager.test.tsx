@@ -1060,10 +1060,10 @@ it.each([
 );
 
 it("takes the table away too when the roles of the person in Manage are refused", async () => {
-  let answer: "all" | "refused" = "all";
+  let refused = false;
   server.use(
     http.get(ASSIGNMENTS, ({ request }) => {
-      if (answer === "all") return HttpResponse.json(ROLE_ASSIGNMENTS);
+      if (!refused) return HttpResponse.json(ROLE_ASSIGNMENTS);
       // The table is asked in the same moment, and only fails.
       const forOne = new URL(request.url).searchParams.has("user_id");
       return HttpResponse.json(
@@ -1072,7 +1072,7 @@ it("takes the table away too when the roles of the person in Manage are refused"
       );
     }),
     http.delete(`${ASSIGNMENTS}/a-1`, () => {
-      answer = "refused";
+      refused = true;
       return new HttpResponse(null, { status: 204 });
     })
   );
@@ -1080,62 +1080,94 @@ it("takes the table away too when the roles of the person in Manage are refused"
   const manage = await openManageDialog(await screen.findByRole("table"));
   fireEvent.click(await manage.findByRole("button", { name: "Revoke staff" }));
   await waitFor(() =>
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Unable to load user management."
-    )
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_RIGHT)
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Grove Example07")).toBeNull();
-  answer = "all";
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(
-    (await screen.findAllByText("Grove Example07")).at(0)
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("does not open Manage again when a refused list comes back without its person", async () => {
-  let working = true;
+it("ends the page when the look before a role is given is refused, and asks for no other role", async () => {
   let refused = false;
-  serveMany(() => working);
+  const looked = vi.fn();
+  const given = vi.fn();
   server.use(
-    // Without an answer here, the pages of `serveMany` are asked.
-    http.get(`${BASE}/api/v1/auth/users`, () =>
-      refused ? HttpResponse.json({ detail: "No" }, { status: 403 }) : undefined
-    ),
-    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
-      refused = true;
-      return HttpResponse.json({});
+    http.get(ASSIGNMENTS, () => {
+      if (!refused) return HttpResponse.json({ data: [], count: 0 });
+      looked();
+      return HttpResponse.json({ detail: "No" }, { status: 403 });
+    }),
+    http.post(ASSIGNMENTS, () => {
+      given();
+      return HttpResponse.json({ id: "a-9" }, { status: 201 });
+    })
+  );
+  const error = vi.spyOn(toast, "error");
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  fireEvent.click(await manage.findByRole("checkbox", { name: "staff" }));
+  fireEvent.click(manage.getByRole("checkbox", { name: "hr-supervisor" }));
+  const assign = manage.getByRole("button", { name: "Assign" });
+  await waitFor(() => expect(assign).toBeEnabled());
+  refused = true;
+  fireEvent.click(assign);
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+  await waitFor(() =>
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "staff was not assigned: Manage was closed before it was sent. hr-supervisor was not assigned: Manage was closed before it was sent."
+      )
+    )
+  );
+  expect(looked).toHaveBeenCalledOnce();
+  expect(given).not.toHaveBeenCalled();
+  error.mockRestore();
+});
+
+it("keeps nothing about one person when the table is refused", async () => {
+  let answer: "all" | "none" | "table" = "all";
+  server.use(
+    http.get(ASSIGNMENTS, ({ request }) => {
+      const forOne = new URL(request.url).searchParams.has("user_id");
+      if (answer === "none") {
+        return HttpResponse.json({ detail: "No" }, { status: 403 });
+      }
+      return answer === "table" && forOne
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json(ROLE_ASSIGNMENTS);
     })
   );
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
-  render(
+  const page = (
     <QueryClientProvider client={client}>
       <UsersManager />
     </QueryClientProvider>
   );
-  await screen.findByText(ALL_101);
-  search("Number101");
+  const visit = render(page);
   const manage = await openManageDialog(await screen.findByRole("table"));
-  fireEvent.change(await manage.findByLabelText("Position"), {
-    target: { value: "Forecaster" },
-  });
-  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
-  await waitFor(() =>
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "You do not have permission to manage users."
-    )
-  );
-  expect(screen.queryByRole("dialog")).toBeNull();
-  // The right is back, for fewer people or with a list that comes in part.
-  refused = false;
-  working = false;
+  await manage.findByRole("button", { name: "Revoke staff" });
+  fireEvent.click(manage.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  answer = "none";
   await act(() => client.invalidateQueries());
-  expect(await screen.findByText(FIRST_100)).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByText("Member Number101")).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_RIGHT)
+  );
+  visit.unmount();
+
+  // The right is back, and the roles of this person cannot be read.
+  answer = "table";
+  render(page);
+  const again = await openManageDialog(await screen.findByRole("table"));
+  expect(
+    await again.findByText("The roles this person has could not be loaded.")
+  ).toBeVisible();
+  expect(again.queryByRole("button", { name: "Revoke staff" })).toBeNull();
 });
 
 it("warns in New user when the roles could not be read again", async () => {

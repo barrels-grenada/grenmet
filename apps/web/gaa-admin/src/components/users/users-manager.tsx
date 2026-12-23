@@ -1,15 +1,8 @@
 "use client";
 "use no memo";
 
-import type {
-  ResponseError,
-  RolePublic,
-  UserPublic,
-} from "@barrelsgd/api-client";
-import {
-  authGetRoleAssignmentsQueryKey,
-  useAuthGetRoleAssignments,
-} from "@barrelsgd/api-client";
+import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import { useAuthGetRoleAssignments } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import {
   Card,
@@ -54,7 +47,7 @@ import {
 } from "@tanstack/react-table/legacy";
 import { Search } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import type { Pages } from "@/lib/read-pages";
@@ -63,12 +56,12 @@ import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
+import type { Refusal } from "./use-all-pages";
 import {
-  isShutOut,
   onceMoreUnlessRefused,
   useAllRoles,
   useAllUsers,
-  useForgetRefused,
+  useStaffRefusal,
 } from "./use-all-pages";
 import { usersColumns } from "./users-columns";
 import {
@@ -78,7 +71,10 @@ import {
 } from "./users-row";
 import { UsersTable } from "./users-table";
 
-const ALL_ASSIGNMENTS = authGetRoleAssignmentsQueryKey({});
+const REFUSED: Record<Refusal, string> = {
+  401: "Your sign-in has ended. Sign in again to manage users.",
+  403: "You do not have permission to manage users. Contact your administrator if you need access.",
+};
 
 /** What this page needs to know of a list query. */
 interface ListQuery<T> {
@@ -120,24 +116,8 @@ function useLastPageLimit(
   }, [matching, setPagination]);
 }
 
-function UsersLoadError({
-  queries,
-}: {
-  queries: {
-    error: ResponseError | null;
-    isFetched: boolean;
-    isFetching: boolean;
-    refetch: (options: { cancelRefetch: boolean }) => unknown;
-  }[];
-}) {
-  const shutOut = queries.find((query) => isShutOut(query.error))?.error;
-  let message = "Unable to load user management. Please try again.";
-  if (shutOut?.status === 401) {
-    message = "Your sign-in has ended. Sign in again to manage users.";
-  } else if (shutOut) {
-    message =
-      "You do not have permission to manage users. Contact your administrator if you need access.";
-  }
+/** The page while it has no list to show. */
+function WithoutList({ children }: { children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
@@ -145,21 +125,7 @@ function UsersLoadError({
           <h1>Users</h1>
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {shutOut ? (
-          <p role="alert">{message}</p>
-        ) : (
-          <RetryNotice
-            busy={queries.some((query) => query.isFetching && query.isFetched)}
-            message={message}
-            onRetry={() => {
-              for (const query of queries) {
-                query.refetch({ cancelRefetch: false });
-              }
-            }}
-          />
-        )}
-      </CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -216,35 +182,23 @@ function ListNotices({
  * Manage for one person, started from a row. A row can leave the table meanwhile: by a
  * filter, by another page, or when the list is read again only in part. The dialog belongs
  * to the page, so it stays open, and what it says stays too. It closes when the whole list
- * comes without the person: they are gone, or not in the care of this manager any more. A
- * refused list ends it and forgets the person, so nobody finds them open when it comes back.
+ * comes without the person: they are gone, or not in the care of this manager any more.
  */
 function useManage({
   list,
   notices,
-  refused,
+  onRefusal,
   roles,
   rolesIncomplete,
 }: {
   list: Pages<UserPublic> | undefined;
   notices: ReactNode;
-  refused: boolean;
+  onRefusal: (refusal: Refusal) => void;
   roles: RolePublic[];
   rolesIncomplete: boolean;
 }) {
   const [person, setPerson] = useState<UserPublic | null>(null);
   const [open, setOpen] = useState(false);
-  if (refused && person) {
-    setPerson(null);
-    setOpen(false);
-  }
-  // Manage was refused first. The table shows the same roles, so it is read anew too.
-  const queryClient = useQueryClient();
-  const shutOut = useCallback(() => {
-    setPerson(null);
-    setOpen(false);
-    queryClient.resetQueries({ exact: true, queryKey: ALL_ASSIGNMENTS });
-  }, [queryClient]);
   // What the list says now, or what it said last.
   const listed = person && list?.items.find((user) => user.id === person.id);
   if (listed && listed !== person) setPerson(listed);
@@ -263,7 +217,7 @@ function useManage({
         key={person.id}
         notices={notices}
         onOpenChange={setOpen}
-        onShutOut={shutOut}
+        onRefusal={onRefusal}
         open={open && !lost}
         roles={roles}
         rolesIncomplete={rolesIncomplete}
@@ -277,7 +231,7 @@ function useManage({
   };
 }
 
-export function UsersManager() {
+function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
@@ -285,7 +239,6 @@ export function UsersManager() {
     {},
     { query: { retry: onceMoreUnlessRefused } }
   );
-  useForgetRefused(ALL_ASSIGNMENTS, assignmentsQuery.error);
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
   const rolesGap = rolesQuery.data?.gap ?? null;
@@ -309,11 +262,10 @@ export function UsersManager() {
     />
   );
   const queries = [usersQuery, rolesQuery, assignmentsQuery];
-  const accessDenied = queries.some((query) => isShutOut(query.error));
   const manage = useManage({
     list: usersQuery.data,
     notices,
-    refused: accessDenied,
+    onRefusal,
     roles,
     rolesIncomplete,
   });
@@ -416,22 +368,27 @@ export function UsersManager() {
     Boolean(usersQuery.data?.gap || rolesGap);
   const loading = queries.some((query) => query.isPending);
 
-  if (accessDenied || loadFailed) {
-    return <UsersLoadError queries={queries} />;
+  if (loadFailed) {
+    return (
+      <WithoutList>
+        <RetryNotice
+          busy={queries.some((query) => query.isFetching && query.isFetched)}
+          message="Unable to load user management. Please try again."
+          onRetry={() => {
+            for (const query of queries) {
+              query.refetch({ cancelRefetch: false });
+            }
+          }}
+        />
+      </WithoutList>
+    );
   }
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>Users</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TableSkeleton columns={5} label="Loading users" />
-        </CardContent>
-      </Card>
+      <WithoutList>
+        <TableSkeleton columns={5} label="Loading users" />
+      </WithoutList>
     );
   }
 
@@ -533,5 +490,33 @@ export function UsersManager() {
         {manage.dialog}
       </CardContent>
     </Card>
+  );
+}
+
+/** The page has ended, so no screen uses what it read any more: all of that is dropped. */
+function Refused({ refusal }: { refusal: Refusal }) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    queryClient.removeQueries({ type: "inactive" });
+  }, [queryClient]);
+  return (
+    <WithoutList>
+      <p role="alert">{REFUSED[refusal]}</p>
+    </WithoutList>
+  );
+}
+
+/**
+ * The first staff list that is refused, for the table or for one person, ends the page as
+ * a whole: the table, an open Manage and every other dialog go, with all that was read for
+ * them. That is one rule here, and none in each of them. The next visit starts anew.
+ */
+export function UsersManager() {
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  useStaffRefusal(setRefusal);
+  return refusal ? (
+    <Refused refusal={refusal} />
+  ) : (
+    <StaffList onRefusal={setRefusal} />
   );
 }

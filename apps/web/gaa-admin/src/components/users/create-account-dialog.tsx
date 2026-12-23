@@ -17,7 +17,7 @@ import {
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { reportError } from "@/lib/report-error";
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
@@ -45,8 +45,11 @@ function CreateAccount({
   const [error, setError] = useState<string | null>(null);
   const create = useAuthCreateOnboardingAccount();
   const queries = useQueryClient();
+  // Each opening is its own: an answer that comes after it was closed only refreshes the list.
+  const opening = useRef(0);
   async function submit(form: FormData) {
     setError(null);
+    const mine = opening.current;
     try {
       const created = await create.mutateAsync({
         body: {
@@ -56,19 +59,21 @@ function CreateAccount({
           username: String(form.get("username") ?? "").trim(),
         },
       });
-      setUser(created);
       await queries.invalidateQueries({ queryKey: authGetUsersQueryKey({}) });
       onCreated?.();
+      if (mine === opening.current) setUser(created);
     } catch (caught) {
       reportError(caught, "account-create");
-      setError(
-        "Unable to create the account. Check whether the email or username is already in use. Use Manage roles & access for an existing account."
-      );
+      if (mine === opening.current)
+        setError(
+          "Unable to create the account. Check whether the email or username is already in use. Use Manage roles & access for an existing account."
+        );
     }
   }
   return (
     <Dialog
       onOpenChange={(value) => {
+        if (value) opening.current += 1;
         setOpen(value);
         if (!value) {
           setUser(null);

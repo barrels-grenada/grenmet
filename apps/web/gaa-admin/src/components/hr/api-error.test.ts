@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { hrApiErrorMessage } from "./api-error";
+
+describe("refused before anything was sent", () => {
+  it("says what to check instead of that the server did not answer", () => {
+    const parsed = z
+      .object({ employee_number: z.string().min(3) })
+      .safeParse({ employee_number: "" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success)
+      expect(hrApiErrorMessage(parsed.error)).toBe(
+        "Nothing was sent. Check the employee number."
+      );
+  });
+});
 
 describe("HR API error messages", () => {
   it("shows service validation details from both generated and PDF requests", () => {

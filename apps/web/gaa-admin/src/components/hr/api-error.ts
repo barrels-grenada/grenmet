@@ -1,3 +1,5 @@
+import { ZodError } from "zod";
+
 const NO_ANSWER = "The server did not answer. Try again in a minute.";
 
 /**
@@ -6,6 +8,13 @@ const NO_ANSWER = "The server did not answer. Try again in a minute.";
  * the exception can carry an address.
  */
 export function hrApiErrorMessage(error: unknown): string {
+  // Refused before anything was sent: the form says what to check.
+  if (error instanceof ZodError) {
+    const field = error.issues[0]?.path.join(" ").replaceAll("_", " ");
+    return field
+      ? `Nothing was sent. Check the ${field}.`
+      : "Nothing was sent. Check the form.";
+  }
   const status =
     error && typeof error === "object" && "status" in error
       ? error.status

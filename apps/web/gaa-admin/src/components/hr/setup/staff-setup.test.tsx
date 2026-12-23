@@ -917,9 +917,31 @@ it("says that a department move ended other roles, and only saved when the depar
   );
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Test Staff: saved. The move ended their other roles in this organisation."
+      "Test Staff: saved. The department was changed. Roles from the old department end with the move."
     )
   );
+});
+
+it("keeps what is typed when a refresh changes another field of the same person", async () => {
+  let status = "draft";
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([{ ...user, status }])
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  const field = () =>
+    screen.getAllByLabelText("Verified employee number")[0] as HTMLElement;
+  fireEvent.change(field(), { target: { value: "MET-999" } });
+  status = "active";
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Refresh onboarding status",
+    })[0] as HTMLElement
+  );
+  await screen.findByText("Test Staff · active");
+  expect(field()).toHaveValue("MET-999");
 });
 
 it("names the department with a renamed grade in the confirmation", async () => {

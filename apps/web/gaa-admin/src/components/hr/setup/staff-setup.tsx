@@ -54,9 +54,11 @@ function StaffEditor({
   organisationId?: string;
   grades: GradeSetup[];
   colleagues: StaffSetup[];
-  onSaved: () => void;
+  onSaved: () => Promise<void>;
 }) {
   const fieldId = useId();
+  // The form shows what was saved after a save: it starts anew with the read that follows.
+  const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,12 +67,12 @@ function StaffEditor({
     staff.department_id
   );
   const queryClient = useQueryClient();
-  // The activation panel has a status of its own, so it is read again too.
-  const readOnboarding = () => {
-    void onSaved();
+  // The activation panel has a status of its own, so the person's status is read again too.
+  const readPerson = () => {
     void invalidateKeys(queryClient, [
       authGetOnboardingStatusQueryKey({ path: { user_id: staff.user_id } }),
     ]);
+    return onSaved();
   };
   return (
     <details
@@ -93,7 +95,7 @@ function StaffEditor({
         open={expanded}
         user={{ id: staff.user_id, email: staff.email }}
       />
-      <Button onClick={readOnboarding} type="button" variant="outline">
+      <Button onClick={() => void readPerson()} type="button" variant="outline">
         Refresh onboarding status
       </Button>
       {staff.registration_pending && (
@@ -117,11 +119,11 @@ function StaffEditor({
             grades={grades}
             onDone={(result) => {
               toast.success(`${staff.name}: ${result.message}`);
-              onSaved();
+              void readPerson();
             }}
             onNotKnown={(text) => {
               toast.error(text);
-              onSaved();
+              void readPerson();
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
@@ -130,6 +132,7 @@ function StaffEditor({
       )}
       <form
         className="grid gap-4 md:grid-cols-2"
+        key={revision}
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -168,10 +171,11 @@ function StaffEditor({
             });
             toast.success(
               moved
-                ? `${staff.name}: saved. The move ended their other roles in this organisation.`
+                ? `${staff.name}: saved. The department was changed. Roles from the old department end with the move.`
                 : `${staff.name}: saved.`
             );
-            onSaved();
+            await onSaved();
+            setRevision((current) => current + 1);
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
           } finally {
@@ -357,7 +361,7 @@ function StaffEditor({
             toast.success(
               `${staff.name}: ${result.message ?? "Staff access ended"}`
             );
-            onSaved();
+            void readPerson();
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
           } finally {
@@ -382,6 +386,7 @@ function BalanceEditor({ userId }: { userId: string }) {
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
+        setMessage("");
         const form = new FormData(event.currentTarget);
         try {
           const result = await recordBalance(userId, {
@@ -471,6 +476,7 @@ function GradeEditor({
       onSubmit={async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
+        setMessage("");
         try {
           const saved = await saveGrade(grade.id, {
             ...grade,
@@ -483,9 +489,7 @@ function GradeEditor({
           );
           onSaved();
         } catch (error) {
-          setMessage(
-            error instanceof Error ? error.message : "Unable to save grade"
-          );
+          setMessage(hrApiErrorMessage(error));
         }
       }}
     >
@@ -547,10 +551,7 @@ function PolicyEditor({
       toast.success(`${policyName(policy)}: saved for future submissions.`);
       onSaved();
     } catch (error) {
-      if (!isStepUpRequired(error))
-        setMessage(
-          error instanceof Error ? error.message : "Unable to save policy"
-        );
+      if (!isStepUpRequired(error)) setMessage(hrApiErrorMessage(error));
       else if (afterCode) setMessage(STEP_UP_AGAIN_MESSAGE);
       else stepUp.ask(() => void save(true));
     }
@@ -621,10 +622,27 @@ async function readSetup(
   return { colleagues, grades, policies, staff };
 }
 
+const ONBOARDING_URL = "/api/v1/auth/onboarding/:user_id";
+const ACCESS_ENDED = "Your account cannot see the staff list any more.";
+
+/** What the screen keeps: the staff list and each person's onboarding status. */
+function isScreenQuery(queryKey: readonly unknown[]): boolean {
+  const [first] = queryKey;
+  return (
+    first === SETUP_KEY[0] ||
+    (typeof first === "object" &&
+      first !== null &&
+      "url" in first &&
+      first.url === ONBOARDING_URL)
+  );
+}
+
 /**
  * The page is read again in the background after each change. An editor starts anew when
  * what it shows has changed; what is typed in the others stays. A change can end after the
- * other list was chosen: then that one is read.
+ * other list was chosen: then that one is read. One refusal (401 or 403) of any read of the
+ * screen removes what it kept and says that access has ended; it shows again only after a
+ * read succeeds.
  */
 export function StaffSetupManager({
   organisationId,
@@ -633,6 +651,8 @@ export function StaffSetupManager({
 }) {
   const queryClient = useQueryClient();
   const [unassigned, setUnassigned] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const endedNow = useRef(false);
   const setup = useQuery<Setup, ResponseError>({
     ...ONLY_ON_SCREEN,
     queryKey: [...SETUP_KEY, organisationId ?? null, unassigned],
@@ -640,11 +660,36 @@ export function StaffSetupManager({
     retry: onceMoreUnlessRefused,
   });
   useEffect(() => {
-    if (setup.error) reportError(setup.error, "hr-staff-setup");
+    if (setup.error && !refusalOf(setup.error))
+      reportError(setup.error, "hr-staff-setup");
   }, [setup.error]);
+  useEffect(() => {
+    if (setup.isSuccess && endedNow.current) {
+      endedNow.current = false;
+      setEnded(false);
+    }
+  }, [setup.isSuccess]);
+  // The first refusal ends the screen; the read that follows it is not shown.
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type !== "updated" ||
+          event.action.type !== "error" ||
+          endedNow.current ||
+          !refusalOf(event.action.error) ||
+          !isScreenQuery(event.query.queryKey)
+        )
+          return;
+        endedNow.current = true;
+        queryClient.removeQueries({
+          predicate: (query) => isScreenQuery(query.queryKey),
+        });
+        setEnded(true);
+      }),
+    [queryClient]
+  );
   const readAgain = () => invalidateKeys(queryClient, [SETUP_KEY]);
-  // A refused read (401, 403) hides what was read before: the staff may not see it.
-  const refused = setup.error ? refusalOf(setup.error) : null;
   return (
     <div className="space-y-6">
       <p>
@@ -660,7 +705,9 @@ export function StaffSetupManager({
       />
       {organisationId && (
         <Button onClick={() => setUnassigned(!unassigned)} variant="outline">
-          {unassigned ? "Show organisation staff" : LIST_HINT}
+          {unassigned
+            ? "Show organisation staff"
+            : "Show accounts awaiting employer assignment"}
         </Button>
       )}
       {unassigned && (
@@ -670,14 +717,9 @@ export function StaffSetupManager({
           not.
         </p>
       )}
-      {setup.isPending && <p role="status">Loading staff setup…</p>}
-      {setup.isError && refused && (
-        <RetryNotice
-          busy={false}
-          message="Your account cannot see the staff list any more."
-        />
-      )}
-      {setup.isError && !refused && (
+      {ended && <RetryNotice busy={false} message={ACCESS_ENDED} />}
+      {!ended && setup.isPending && <p role="status">Loading staff setup…</p>}
+      {!ended && setup.isError && (
         <RetryNotice
           busy={setup.isFetching}
           message={
@@ -688,7 +730,7 @@ export function StaffSetupManager({
           onRetry={() => setup.refetch()}
         />
       )}
-      {setup.data && !refused && (
+      {!ended && setup.data && (
         <SetupForms
           {...setup.data}
           onSaved={readAgain}
@@ -706,7 +748,7 @@ function SetupForms({
   organisationId,
   policies,
   staff,
-}: Setup & { onSaved: () => void; organisationId?: string }) {
+}: Setup & { onSaved: () => Promise<void>; organisationId?: string }) {
   return (
     <>
       <OrganisationChart staff={staff} />
@@ -734,7 +776,7 @@ function SetupForms({
           <StaffEditor
             colleagues={colleagues}
             grades={grades}
-            key={JSON.stringify(person)}
+            key={person.user_id}
             onSaved={onSaved}
             organisationId={organisationId}
             staff={person}

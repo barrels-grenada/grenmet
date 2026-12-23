@@ -35,7 +35,7 @@ export async function fetchHrPdf({
     throw Object.assign(
       new Error(
         detail
-          ? hrApiErrorMessage(detail)
+          ? hrApiErrorMessage({ data: detail, status: response.status })
           : "The PDF could not be rendered. Check the form fields and try again."
       ),
       { status: response.status }

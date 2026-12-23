@@ -45,3 +45,13 @@ current in the PR that changes the behaviour.
 - **Direction:** decisions and the merged work model are in `docs/products/janitorial-and-transport-data-model.md` → Janitorial decisions. Next (each needs approval): visits, assignments, issues, supplies (P3); inspections, SLA (P4); passenger feedback, flight schedule (P5).
 - Related: ADR-0003.
 - **v2 model:** `docs/products/janitorial-and-transport-data-model.md` (janitorial reference, people and shifts shipped in `janitorial_0002`; later phases still proposals). Read it and the Clean conventions in `docs/products/gaa-clean-quality-cms-proposals.md` before extending this schema.
+
+## What a cleaner reads back
+
+- A report's text is optional; the category is not. An empty text is returned as `""`.
+- `POST /janitorial/problems/{id}/acknowledge` records who is handling an open report
+  (history only, no status of its own): `handledBy` and `handledSince` on both the
+  cleaner's and the supervisor's view.
+- `dueAt` on each area of `GET /janitorial/me/shift-assignments` is the next round
+  of that shift from the area's most frequent task; null without a task, or when no
+  further round falls inside the shift.

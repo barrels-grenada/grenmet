@@ -18,7 +18,7 @@ export const problemCreateSchema = z.object({
   /**
    * Description
    */
-  description: z.string().min(1).max(1000),
+  description: z.string().max(1000).optional().default(""),
   /**
    * Idempotencykey
    */

@@ -9,19 +9,18 @@ answer is ``unknown``, never late or missed.
 """
 
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
 from src.auth.models import User
 from src.exceptions import NotFoundError
-from src.janitorial import access
+from src.janitorial import access, rhythm
 from src.janitorial.models import (
     Area,
-    AreaTask,
     Building,
     ChangeEvent,
     Problem,
@@ -36,17 +35,6 @@ from src.janitorial.models import (
 from src.janitorial.work import service as work_service
 
 from . import schemas
-
-
-def _due_at(
-    last: datetime | None, rhythm: int | None, start: datetime, end: datetime
-) -> datetime | None:
-    """When the area is next due on this shift; ``None`` once nothing more is."""
-    if rhythm is not None:
-        due = (last or start) + timedelta(minutes=rhythm)
-        if due < end:
-            return due
-    return None if last else end
 
 
 def _status(
@@ -74,21 +62,6 @@ def _status(
     if due is not None and now > due:
         return "late" if heard else "unknown"
     return "done" if done else "due"
-
-
-async def _rhythms(session: AsyncSession, area_ids: list[int]) -> dict[int, int]:
-    """Minutes between rounds: each area's most frequent active task."""
-    minutes = (
-        AreaTask.freq_period_value
-        * case((AreaTask.freq_period_unit == "day", 1440), else_=1)
-        / AreaTask.freq_count
-    )
-    rows = await session.execute(
-        select(AreaTask.area_id, func.min(minutes))
-        .where(AreaTask.area_id.in_(area_ids), AreaTask.active.is_(True))
-        .group_by(AreaTask.area_id)
-    )
-    return {area_id: int(value) for area_id, value in rows.tuples()}
 
 
 async def shift_overview(
@@ -204,7 +177,7 @@ async def shift_overview(
         visit.staff_id for rows in visits.values() for visit in rows
     }
     people = await _people(session, main, staff_ids, last_scan)
-    rhythms = await _rhythms(session, area_ids)
+    rhythms = await rhythm.rhythms(session, area_ids)
 
     start, end = work_service.shift_times(work_date, pattern)
     now = work_service.now()
@@ -217,7 +190,7 @@ async def shift_overview(
             for v in made
             if v.completed_at is not None
         ]
-        due = _due_at(max(rounds, default=None), rhythms.get(area.id), start, end)
+        due = rhythm.due_at(max(rounds, default=None), rhythms.get(area.id), start, end)
         status = _status(made, bool(rostered), bool(rostered & heard), due, end, now)
         rows.append(
             schemas.JanitorialOverviewArea(

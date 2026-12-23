@@ -382,3 +382,36 @@ async def test_a_late_scan_is_refused_outside_its_shift_or_when_too_old(
     # Another cleaner cannot use a time to reach an area off their own shifts.
     other = await _scan(api, ids["sam"], scannedAt=_at(TODAY, time(13, 0)).isoformat())
     assert other.status_code == 403
+
+
+async def test_a_cleaner_reads_when_each_planned_area_is_due(
+    api: Api, accounts: Accounts, clock: Clock, fresh_weather_engine: Engine
+) -> None:
+    clock(_at(TODAY, time(9, 0)))
+    ids = await _roster(api, accounts)
+    with fresh_weather_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE area_tasks SET active = false WHERE area_id IN (10, 11)")
+        )
+        connection.execute(
+            text(
+                "UPDATE area_tasks SET active = true, freq_count = 1,"
+                " freq_period_value = 120, freq_period_unit = 'minute' WHERE id = "
+                "(SELECT id FROM area_tasks WHERE area_id = 10 LIMIT 1)"
+            )
+        )
+
+    async def due() -> dict[int, str | None]:
+        async with api(*WORK, user_id=ids["maria"]) as client:
+            shifts = (await client.get(f"{BASE}/me/shift-assignments")).json()
+        return {area["id"]: area["dueAt"] for area in shifts[0]["areas"]}
+
+    before = await due()
+    visit = (await _scan(api, ids["maria"])).json()["id"]
+    await _done(api, ids["maria"], visit)
+    _stamp(fresh_weather_engine, visit, _at(TODAY, time(9, 0)))
+    after = await due()
+    assert before[11] is None
+    assert after[11] is None
+    assert datetime.fromisoformat(before[10] or "") == _at(TODAY, time(8, 0))
+    assert datetime.fromisoformat(after[10] or "") == _at(TODAY, time(11, 0))

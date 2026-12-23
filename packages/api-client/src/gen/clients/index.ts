@@ -770,6 +770,7 @@ export { incidentsUpdateCheck } from "./incidentsUpdateCheck.js";
 export { incidentsUpdateChecklistItem } from "./incidentsUpdateChecklistItem.js";
 export { incidentsUpdateIncident } from "./incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./incidentsUpdateParty.js";
+export { janitorialAcknowledgeProblem } from "./janitorialAcknowledgeProblem.js";
 export { janitorialAttachProblemPhoto } from "./janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./janitorialAttachVisitPhoto.js";
 export { janitorialClockIn } from "./janitorialClockIn.js";

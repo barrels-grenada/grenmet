@@ -10275,6 +10275,19 @@ export { itemListPublicSchema } from "./itemListPublicSchema.js";
 export { itemPublicSchema } from "./itemPublicSchema.js";
 export { itemUpdateSchema } from "./itemUpdateSchema.js";
 export { janitorialAccessSchema } from "./janitorialAccessSchema.js";
+export {
+  janitorialAcknowledgeProblemErrorSchema,
+  janitorialAcknowledgeProblemPathProblemIdSchema,
+  janitorialAcknowledgeProblemPathSchema,
+  janitorialAcknowledgeProblemResponseSchema,
+  janitorialAcknowledgeProblemStatus200Schema,
+  janitorialAcknowledgeProblemStatus401Schema,
+  janitorialAcknowledgeProblemStatus403Schema,
+  janitorialAcknowledgeProblemStatus404Schema,
+  janitorialAcknowledgeProblemStatus409Schema,
+  janitorialAcknowledgeProblemStatus422Schema,
+  janitorialAcknowledgeProblemStatus503Schema,
+} from "./janitorialAcknowledgeProblemSchema.js";
 export { janitorialAreaSchema } from "./janitorialAreaSchema.js";
 export {
   janitorialAttachProblemPhotoBodySchema,

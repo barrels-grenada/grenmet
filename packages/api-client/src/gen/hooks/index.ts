@@ -4170,6 +4170,11 @@ export {
   useIncidentsUpdateParty,
 } from "./useIncidentsUpdateParty.js";
 export {
+  janitorialAcknowledgeProblemMutationKey,
+  janitorialAcknowledgeProblemMutationOptions,
+  useJanitorialAcknowledgeProblem,
+} from "./useJanitorialAcknowledgeProblem.js";
+export {
   janitorialAttachProblemPhotoMutationKey,
   janitorialAttachProblemPhotoMutationOptions,
   useJanitorialAttachProblemPhoto,

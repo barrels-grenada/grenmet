@@ -24,5 +24,7 @@ export type CleanerProblem = {
   reportedAt: string;
   resolvedAt: string | null;
   resolutionNote: string | null;
+  handledBy?: string | null;
+  handledSince?: string | null;
   photos: ProofPhoto[];
 };

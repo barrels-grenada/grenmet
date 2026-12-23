@@ -386,9 +386,9 @@ to finish, and a deploy waits for it. Before recovery is switched off, stop the 
 | `bucket`, `listing` | The bucket refused or did not answer: run the connection check of [Enable, step 3](#enable-staging-first) |
 | `push` | The same check first. If the journal says that the name was already taken, go on as in the last sentence of `unknown`. Otherwise look at the archive: a base backup also fails when its WAL is not archived within 5 minutes ([stuck archive](#stuck-archive-wal-growing-health-check-failing)) |
 | `pages` | Start the service again first: a page that was being written during the copy can look damaged. If it fails again, look for `invalid page` in the database's log and check with [`pg_amcheck`](https://www.postgresql.org/docs/18/app-pgamcheck.html); restore to before the damage if it is real. Nothing older was removed, and this backup never replaces a good one. WAL-G also counts the pages of an unlogged table as damaged; the platform has none |
-| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's: correct it. Then start the service again. If the only lines say that `metadata.json`, `files_metadata.json` or both are `newer than the finish marker`, start it again too. If any other line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
+| `folder` | A restore would refuse this base backup, so it is not `good`, and nothing older was removed. If the line above says `later than the server's list says`, the server's clock is behind the store's; `long before the server's list says` means ahead of it: correct it. Then start the service again. If the only lines say that `metadata.json`, `files_metadata.json` or both are `newer than the finish marker`, start it again too. If any other line says `is not in the backup's record` or `is newer than the finish marker`, do what `unknown` says for a backup that is not ours. If the next one fails here too, tell the owner |
 | `unknown` | The bucket lists a base backup that this server did not make. The new one is good, and nothing was removed. First check whether it is [one of ours](#one-of-ours-that-is-not-on-the-list). If not, treat the bucket's token as leaked: replace it, raise `PITR_WALG_GENERATION` and take a new base backup ([stuck archive](#stuck-archive-wal-growing-health-check-failing), point 5) |
-| `oldest` | The new backup is good, and nothing was removed. The base backup that a restore to the start of the 35 days needs would now be refused; the lines above name it and say why. An older one still covers those days. If the lines say that the store did not answer, start the service again. Otherwise tell the owner and do what `unknown` says for a backup that is not ours. It fails like this every time until a newer backup is old enough to take that place |
+| `oldest` | The new backup is good, and nothing was removed. The base backup that a restore to the start of the 35 days needs would now be refused; the lines above name it and say why. If they say that the store did not answer, start the service again. Otherwise tell the owner and do what `unknown` says for a backup that is not ours. Then list the base backups ([command](#one-of-ours-that-is-not-on-the-list)). If one older than it is `good` on the server's list, that one still covers those days. **If there is none, nothing here goes back before the next newer `good` one:** write its time down as the earliest that a restore can reach, and for the days before it keep the [nightly dumps](restore-drill.md) for as long as those days matter. This step fails every time until a newer backup is old enough to take that place |
 | `retention` | The new backup is good, but old ones could not be removed. If the bucket answers `ObjectLockedByBucketPolicy`, compare the lock rule with [28 days](#cloudflare-details) |
 | No step | The lock was not free for 30 minutes, or the container was not running. The alert shows this only after 8 days, because the script never ran. `another base backup is still running`: stopping the service does not stop the run in the container. It ends by itself within 30 minutes |
 
@@ -561,7 +561,10 @@ which of three cases it is.
 
 **`STOPPED by the error above`**: it could not tell. The connection failed, a time limit passed,
 the disk is full, a value was mistyped or the volume was used before. Correct that and run it
-again.
+again. The line above names the question that got no answer. After the download it asks up to
+five times, so that one failed answer does not throw the download away. `more than the ... that
+this check reads`: the backup's record has outgrown the limit; run it again with
+`-e MAX_RECORD_BYTES=<more>` on the `docker run`, and raise the limit in the script.
 
 **`base_... was made with damaged pages`**: it was never `good` on the server's list. Restore from
 the next older base backup, which reaches the same time.
@@ -569,8 +572,8 @@ the next older base backup, which reaches the same time.
 **`the folder of base_... is not as the backup left it`**: do not fetch this backup in another
 way.
 
-1. If the only line above says `later than the server's list says`, compare `LISTED` with the
-   list first, and run it again if it was mistyped.
+1. If the only line above says `later than the server's list says` or `long before the server's
+   list says`, compare `LISTED` with the list first, and run it again if it was mistyped.
 2. Keep the output, tell the owner, and replace the bucket's token.
 3. Restore from the next older base backup that is `good` on the server's list. It reaches the
    same time and only replays more WAL.

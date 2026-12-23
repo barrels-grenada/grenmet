@@ -7,7 +7,8 @@
 # It checks the backup's folder before the download and once more after it:
 #   - the folder holds the files that the backup recorded, all of them and no other;
 #   - the data files have the total size that the backup recorded;
-#   - nothing is newer than the backup's finish marker, or that marker than the server's list;
+#   - nothing is newer than the backup's finish marker, and that marker has the time that the
+#     server's list says;
 #   - the backup recorded no damaged page, which a restore would bring back.
 # The data directory gets its name only after the second check, so a restore that stopped
 # leaves nothing that PostgreSQL would start from.
@@ -45,6 +46,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 printf '%s\n' "$name" | grep -Eqx 'base_[0-9A-F]{24}' || stop "not the name of a base backup"
+# The backup's own record grows with the number of files in the database. This is room for
+# about 100,000 of them, which take 85 MB of memory to read.
+most="${MAX_RECORD_BYTES:-16777216}"
 # Four questions per check. The weekly base backup has to end before a deploy gives up on
 # the lock, so there each one gets less time.
 limit=120
@@ -55,26 +59,56 @@ else
     [ ! -e "$used" ] || stop "$used is already there: restore into a new volume"
   done
 fi
-latest=
+earliest='' latest=''
 if [ "$listed" != unknown ]; then
-  printf '%s\n' "$listed" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z' && latest=$(date -d "$listed" +%s) ||
+  printf '%s\n' "$listed" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z' && at=$(date -d "$listed" +%s) ||
     stop "not a time as the server's list writes it"
-  # 60 seconds allow for a difference between the server's clock and the store's.
-  latest=$(date -u -d "@$((latest + 60))" '+%Y-%m-%d %H:%M:%S')
+  # 60 seconds allow for a difference between the server's clock and the store's. The list
+  # gets its line a few minutes after the marker, at most.
+  latest=$(date -u -d "@$((at + 60))" '+%Y-%m-%d %H:%M:%S')
+  earliest=$(date -u -d "@$((at - 600))" '+%Y-%m-%d %H:%M:%S')
 fi
 
-ask() { TZ=UTC timeout -k 5 "$limit" wal-g st "$@"; }
+ask() { # ask <question to the store>
+  TZ=UTC timeout -k 5 "$limit" wal-g st "$@" && return
+  status=$?
+  # WAL-G says nothing when it is stopped.
+  case $status in 124 | 137) why="nothing came in $limit seconds" ;; *) why="exit $status" ;; esac
+  echo "$name: the store did not answer \"wal-g st $*\": $why" >&2
+  return 1
+}
+# Asks for the listings first. The record is read only when it is from this backup by its time,
+# and not too large.
 check() {
-  ask ls basebackups_005/ >"$work/markers"
-  ask ls -r "basebackups_005/$name/" >"$work/folder"
-  ask cat "basebackups_005/${name}_backup_stop_sentinel.json" >"$work/marker.json"
-  ask cat "basebackups_005/$name/files_metadata.json" >"$work/record.json"
+  rm -f "$work/marker.json" "$work/record.json"
+  ask ls basebackups_005/ >"$work/markers" &&
+    ask ls -r "basebackups_005/$name/" >"$work/folder" &&
+    compare &&
+    ask cat "basebackups_005/${name}_backup_stop_sentinel.json" >"$work/marker.json" &&
+    ask cat "basebackups_005/$name/files_metadata.json" >"$work/record.json" &&
+    compare
+}
+# The download is complete here. A question without an answer must not throw it away, so it is
+# asked again, five times in all. A folder that differs stops at once.
+check_again() {
+  for pause in 5 30 60 120; do
+    status=0
+    check || status=$?
+    case $status in 0 | 3 | 4) return "$status" ;; esac
+    echo "$name: asks again in $pause seconds" >&2
+    sleep "$pause"
+  done
+  check
+}
+# compare: what the listings say, and once they are there, the backup's marker and record.
+compare() {
   perl -MJSON::PP -e '
     use strict;
     use warnings;
-    my ($work, $name, $latest) = @ARGV;
-    sub unclear { print STDERR "$name: $_[0]\n"; exit 1 }
-    sub differs { print STDERR "$name: $_\n" for @_; exit 3 }
+    my ($work, $name, $earliest, $latest, $most) = @ARGV;
+    my @wrong;
+    sub differs { print STDERR "$name: $_\n" for @wrong, @_; exit 3 }
+    sub unclear { differs(@_) if @wrong; print STDERR "$name: $_[0]\n"; exit 1 }
     sub text { open(my $file, "<", "$work/$_[0]") or unclear("$_[0]: $!"); local $/; return <$file> // "" }
     sub json { my $value = eval { decode_json(text($_[0])) }; ref $value eq "HASH" or differs("cannot read $_[0]"); return $value }
     # A line of a listing: "obj <size> <date> <time> +0000 UTC <name>". Times in this form
@@ -82,16 +116,17 @@ check() {
     my $entry = qr/^obj +(\d+) +(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) \+0000 UTC +([\w.\/-]+) *$/a;
     sub lines {
       my ($head, @lines) = split /\n/, text($_[0]);
-      ($head // "") =~ /^type +size +last modified +name *$/ or unclear("the store gave no listing");
+      ($head // "") =~ /^type +size +last modified +name *$/ or unclear("the store gave no listing of its $_[0]");
       return @lines;
     }
 
-    my @finished = map { /$entry/ && $3 eq "${name}_backup_stop_sentinel.json" ? $2 : () } lines("markers");
+    my @finished = map { /$entry/ && $3 eq "${name}_backup_stop_sentinel.json" ? [$1, $2] : () } lines("markers");
     @finished == 1 or differs("the store lists " . @finished . " finish markers");
-    my $finished = $finished[0];
-    my @wrong;
+    my ($marked, $finished) = @{$finished[0]};
     push @wrong, "the finish marker is from $finished, later than the server\x27s list says"
       if $latest ne "" && $finished gt $latest;
+    push @wrong, "the finish marker is from $finished, long before the server\x27s list says"
+      if $earliest ne "" && $finished lt $earliest;
 
     my (%size, %time);
     for (lines("folder")) {
@@ -105,6 +140,18 @@ check() {
       push @wrong, "$3 is there twice" if exists $size{$3};
       ($size{$3}, $time{$3}) = ($1, $2);
     }
+
+    my @newer = grep { $time{$_} gt $finished } sort keys %time;
+    my $list = "files_metadata.json";
+    exists $size{$list} or differs("$list is missing");
+    # Whoever wrote it, it is not the record of this backup: the rest cannot be compared.
+    differs(map { "$_ is newer than the finish marker" } @newer) if $time{$list} gt $finished;
+    for (["the finish marker", $marked, "marker.json"], [$list, $size{$list}, "record.json"]) {
+      my ($what, $bytes, $file) = @$_;
+      unclear("$what has $bytes bytes, more than the $most that this check reads (MAX_RECORD_BYTES)") if $bytes > $most;
+      unclear("$what is not the $bytes bytes that the store lists") if -e "$work/$file" && (-s _ || 0) != $bytes;
+    }
+    exit 0 if !-e "$work/record.json";
 
     my $marker = json("marker.json");
     differs("it builds on another one, which this script does not check") if grep { /^Delta/i } keys %$marker;
@@ -122,7 +169,7 @@ check() {
 
     push @wrong, "$_ is not in the backup\x27s record" for grep { !$recorded{$_} } sort keys %size;
     push @wrong, "a recorded file is missing" for grep { !exists $size{$_} } keys %recorded;
-    push @wrong, "$_ is newer than the finish marker" for grep { $recorded{$_} && $time{$_} gt $finished } sort keys %time;
+    push @wrong, "$_ is newer than the finish marker" for grep { $recorded{$_} } @newer;
     my $total = 0;
     $total += $size{$_} // 0 for @data;
     # WAL-G reads its total before the uploads of these two small files have ended, so it may
@@ -133,19 +180,19 @@ check() {
 
     my $files = $record->{Files};
     ref $files eq "HASH" or push @wrong, "the backup recorded no list of files";
-    differs(@wrong) if @wrong;
+    differs() if @wrong;
     if (my $damaged = grep { ref $_ eq "HASH" && $_->{CorruptBlocks} } values %$files) {
       print STDERR "$name: $damaged of its files held damaged pages when it was made\n";
       exit 4;
     }
     print "$name: ", scalar(@data), " data files, $total bytes, finished $finished UTC: ",
       $latest ne "" ? "as the backup left them\n" : "they match the backup\x27s own record. NOT compared with the server\x27s list\n";
-  ' "$work" "$name" "$latest"
+  ' "$work" "$name" "$earliest" "$latest" "$most"
 }
 
 check
 [ "$dir" != --check ] || exit 0
 mkdir -m 700 "$new"
 wal-g backup-fetch "$new" "$name"
-check
+check_again
 mv "$new" "$dir"

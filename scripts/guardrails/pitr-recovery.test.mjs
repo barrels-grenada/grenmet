@@ -66,13 +66,19 @@ case "$*" in
     ! flock -n base-result.lock true || exit 66
     # A wait for the archive has no end by default, and no signal but KILL ends it.
     [ "\${WALG_STOP_BACKUP_TIMEOUT:-}" = 5m ] || exit 65
-    [ -z "\${STUB_BASE_STUCK:-}" ] || { trap "" TERM; sleep 8; }
+    [ -z "\${STUB_BASE_STUCK:-}" ] || { trap "" TERM; /usr/bin/sleep 8; }
     printf '%s\n' "\${STUB_BASE_SAYS-INFO: 2026/12/22 Wrote backup with name $STUB_NEW}"
     exit "\${STUB_BASE_EXIT:-0}" ;;
   "st cat basebackups_005/$STUB_NEW/files_metadata.json") printf '%s' "\${STUB_FILES:-}"; exit 0 ;;
   "delete before "*) exit "\${STUB_DELETE_EXIT:-0}" ;;
   # A base backup's folder, for a restore. The times are read as UTC.
-  "st ls basebackups_005/") [ "\${TZ:-}" = UTC ] || exit 66; printf '%s' "$STUB_MARKERS"; exit "\${STUB_LS_EXIT:-0}" ;;
+  "st ls basebackups_005/")
+    [ "\${TZ:-}" = UTC ] || exit 66
+    [ -z "\${STUB_LS_STUCK:-}" ] || exec /usr/bin/sleep 8
+    # After the download, the first of these questions can stay without an answer.
+    asked=$(sed '1,/^backup-fetch /d' "$STUB_LOG" | grep -c '^st ls basebackups_005/|')
+    [ "$asked" = 0 ] || [ "$asked" -gt "\${STUB_DOWN_AFTER:-0}" ] || exit 1
+    printf '%s' "$STUB_MARKERS"; exit "\${STUB_LS_EXIT:-0}" ;;
   "st ls -r basebackups_005/$STUB_NEW/")
     [ "\${TZ:-}" = UTC ] || exit 66
     if grep -q "^backup-fetch " "$STUB_LOG"; then printf '%s' "\${STUB_FOLDER_AFTER:-$STUB_FOLDER}"; exit 0; fi
@@ -85,6 +91,10 @@ case "$*" in
   "backup-fetch "*" $STUB_NEW") echo 18 >"$2/PG_VERSION"; exit "\${STUB_FETCH_EXIT:-0}" ;;
 esac
 exit 64
+`,
+  // No test waits: it only says how long the script would have.
+  sleep: `#!/bin/sh
+printf 'sleep %s|\\n' "$*" >>"$STUB_LOG"
 `,
   psql: `#!/bin/sh
 [ "\${STUB_PSQL_EXIT:-0}" = 0 ] || exit "$STUB_PSQL_EXIT"
@@ -621,14 +631,18 @@ const withNew = (listing, hours = 0) =>
   ]);
 // What the bucket answers about the new one's folder.
 const PARTS = "tar_partitions/";
+const FILE_LIST = "files_metadata.json";
+// For these two sizes a listing gets the real ones, because the script reads the files.
+const RECORD_SIZE = 229_437;
+const MARKER_SIZE = 503;
 const FOLDER = {
-  "files_metadata.json": [229_437, "13:22:07.4"],
+  [FILE_LIST]: [RECORD_SIZE, "13:22:07.4"],
   "metadata.json": [374, "13:22:07.31"],
   [`${PARTS}backup_label.tar.zst`]: [434, "13:22:07"],
   [`${PARTS}part_001.tar.zst`]: [5_629_718, "13:22:06"],
   [`${PARTS}pg_control.tar.zst`]: [439, "13:22:06.9"],
 };
-const FINISHED = [503, "13:22:07.45"];
+const FINISHED = [MARKER_SIZE, "13:22:07.45"];
 const markerName = (name) => `${name}_backup_stop_sentinel.json`;
 const MARKER_NAME = markerName(NEW);
 const LISTED = "2026-12-21T13:22:08Z";
@@ -664,15 +678,34 @@ const AS_LEFT = {
   STUB_FILES: record("part_001.tar.zst", "backup_label.tar.zst"),
 };
 
-/** The finish markers of the listed ones, when the bucket stored them, and of a new one. */
-const markersOf = (listing, name) =>
-  listed([
-    ...JSON.parse(listing).map(({ backup_name: old, time }) => [
-      markerName(old),
-      [503, time.slice(0, -1).replace("T", " ")],
-    ]),
-    [markerName(name), FINISHED],
-  ]);
+const LISTINGS = [
+  "STUB_MARKERS",
+  "STUB_FOLDER",
+  "STUB_FOLDER_AFTER",
+  "STUB_OLD_FOLDER",
+];
+const withRealSizes = (env) => {
+  const real = (size, content) => (listing) =>
+    listing.replaceAll(`obj  ${size} `, `obj  ${Buffer.byteLength(content)} `);
+  const record = real(RECORD_SIZE, env.STUB_FILES);
+  const marker = real(MARKER_SIZE, env.STUB_MARKER);
+  const given = LISTINGS.filter((name) => env[name]);
+  return {
+    ...env,
+    ...Object.fromEntries(
+      given.map((name) => [name, record(marker(env[name]))])
+    ),
+  };
+};
+
+/** The finish markers of the listed ones, when the bucket stored them. */
+const markersOf = (listing) =>
+  listed(
+    (listing ? JSON.parse(listing) : []).map(({ backup_name: name, time }) => [
+      markerName(name),
+      [MARKER_SIZE, time.slice(0, -1).replace("T", " ")],
+    ])
+  );
 /** The folder of an old one, stored before its finish marker. */
 const oldFolder = (changes = {}) =>
   listed(
@@ -694,6 +727,7 @@ function baseBackup(
     ...overrides
   } = {}
 ) {
+  const { STUB_BACKUPS_AFTER: after = withNew(listing) } = overrides;
   const box = sandbox(t);
   if (list !== null) writeFileSync(box.baseList, list);
   if (limit) {
@@ -705,15 +739,15 @@ function baseBackup(
   const { status, stdout, stderr } = box.run(
     join(box.scripts, "pitr-base-backup.sh"),
     args,
-    {
+    withRealSizes({
       STUB_ARCHIVE_MODE: "on",
       STUB_BACKUPS: listing,
-      STUB_BACKUPS_AFTER: withNew(listing),
+      STUB_BACKUPS_AFTER: after,
       ...AS_LEFT,
-      STUB_MARKERS: markersOf(listing, overrides.STUB_NEW ?? NEW),
+      STUB_MARKERS: markersOf(after),
       STUB_OLD_FOLDER: oldFolder(),
       ...overrides,
-    }
+    })
   );
   const calls = box.calls().map((call) => call.split("|")[0]);
   const left = (name) =>
@@ -808,7 +842,7 @@ test("base backup: only a good one of this server can be the one it keeps", (t) 
 const FIRST_WORD = /^\S+/u;
 
 test("base backup: only the bucket's clock says how old one is", (t) => {
-  const listing = backups(50 * DAY, 43 * DAY, 7 * DAY);
+  const listing = backups(50 * DAY, 35 * DAY, 7 * DAY);
   // What the list says when this server's clock was wrong while it made one of them.
   const dated = (age, hours) =>
     ownList(listing)
@@ -823,23 +857,27 @@ test("base backup: only the bucket's clock says how old one is", (t) => {
     ownList(listing),
     // The clock was behind: the fresh one would count as the newest old one.
     dated(7 * DAY, 36 * DAY),
-    // The clock was ahead: the old one would count as fresh.
-    dated(43 * DAY, DAY),
+    // The clock was ahead by six minutes: the old one would count as fresh.
+    dated(35 * DAY, 35 * DAY - 0.1),
   ]) {
     const run = baseBackup(t, { listing, list });
     assert.equal(run.status, 0, run.said);
     assert.deepEqual(run.deletes, [
-      `delete before ${baseName(43 * DAY)} --confirm`,
+      `delete before ${baseName(35 * DAY)} --confirm`,
     ]);
   }
   // The clock is 60 days ahead during the run itself: the bucket stored the new one "60 days
-  // ago", and the two others only 20 and 7 days before that.
+  // ago", and the two others only 20 and 7 days before that. A restore could not compare such
+  // a time with the list, so the run fails while someone can still correct the clock.
   const ahead = backups(80 * DAY, 67 * DAY);
   const run = baseBackup(t, {
     listing: ahead,
     STUB_BACKUPS_AFTER: withNew(ahead, 60 * DAY),
+    STUB_FOLDER: oldFolder(),
   });
-  assert.equal(run.status, 0, run.said);
+  assert.ok(run.said.includes("FAILED, step: folder"), run.said);
+  assert.ok(run.said.includes("long before the server's list says"), run.said);
+  assert.match(run.added, LIST_MADE);
   assert.deepEqual(run.deletes, []);
 });
 
@@ -1074,7 +1112,7 @@ const CORE_LOCK = /^flock -w (\d+) 9 /mu;
 const LIMITED = /timeout -k (\d+) (\d+) (?:wal-g|psql) /gu;
 const ASKED = /(?:wal-g|psql) /gu;
 const FOLDER_LIMIT = /[=] --check \]; then\n\s+limit=(\d+)\n/u;
-const FOLDER_ASK = /^ask\(\) \{ TZ=UTC timeout -k (\d+) "\$limit" wal-g st /mu;
+const FOLDER_ASK = /^ {2}TZ=UTC timeout -k (\d+) "\$limit" wal-g st "\$@"/mu;
 const FOLDER_ASKED = /^\s+ask /gmu;
 const FOLDER_CHECKS = /pitr-fetch\.sh --check /gu;
 
@@ -1172,25 +1210,33 @@ test("timer: every week, also after the server was off, and never by itself", ()
 
 // pitr-fetch.sh: a restore reads a base backup only when its folder is as the backup left it.
 
+const ASK_LIMIT = "\nlimit=120\n";
+
 function fetchBase(
   t,
-  { name = NEW, time = LISTED, args, prepare, ...overrides } = {}
+  { name = NEW, time = LISTED, args, prepare, limit, ...overrides } = {}
 ) {
   const box = sandbox(t);
   const target = join(box.root, "restored");
   prepare?.(target);
+  if (limit) {
+    const path = join(box.scripts, "pitr-fetch.sh");
+    const text = readFileSync(path, "utf8");
+    assert.ok(text.includes(ASK_LIMIT));
+    writeFileSync(path, text.replace(ASK_LIMIT, limit));
+  }
   const { status, stdout, stderr } = box.run(
     join(box.scripts, "pitr-fetch.sh"),
     args ?? [target, name, time],
-    {
-      ...AS_LEFT,
-      ...overrides,
-    }
+    withRealSizes({ ...AS_LEFT, ...overrides })
   );
+  const calls = box.calls().map((call) => call.split("|")[0]);
   return {
     status,
     said: stdout + stderr,
-    fetched: box.calls().some((call) => call.startsWith("backup-fetch ")),
+    fetched: calls.some((call) => call.startsWith("backup-fetch ")),
+    read: calls.filter((call) => call.startsWith("st cat ")).length,
+    pauses: calls.filter((call) => call.startsWith("sleep ")),
     restored: existsSync(join(target, "PG_VERSION")),
     unchecked: existsSync(`${target}.unchecked`),
   };
@@ -1207,7 +1253,7 @@ test("fetch: accepts a recorded size without the two files that WAL-G does not w
 });
 
 test("fetch: restores a base backup whose folder is as the backup left it", (t) => {
-  for (const time of [LISTED, "2026-12-21T13:21:20Z"]) {
+  for (const time of [LISTED, "2026-12-21T13:21:20Z", "2026-12-21T13:32:00Z"]) {
     const run = fetchBase(t, { time });
     assert.equal(run.status, 0, run.said);
     assert.ok(run.restored);
@@ -1242,6 +1288,11 @@ const CHANGED = {
     part("part_001.tar.zst x", [0, "13:22:06"]),
     "a file with an unusual name, stored at 2026-12-21 13:22:06 UTC, is not in the backup's record",
   ],
+  // What was seen counts more than what cannot be read.
+  "a file was added and the record is too large": [
+    { ...part("part_001.tar.zst x", [0, "13:22:06"]), MAX_RECORD_BYTES: "99" },
+    "a file with an unusual name",
+  ],
   "the listing has a line of another form": [
     { STUB_FOLDER: `${folder()}dir 0 x\n` },
     "a line of the listing cannot be read",
@@ -1255,7 +1306,7 @@ const CHANGED = {
     "pg_control.tar.zst is newer than the finish marker",
   ],
   "the record itself was replaced": [
-    { STUB_FOLDER: folder({ "files_metadata.json": [229_437, "15:00:00"] }) },
+    { STUB_FOLDER: folder({ [FILE_LIST]: [RECORD_SIZE, "15:00:00"] }) },
     "files_metadata.json is newer than the finish marker",
   ],
   "a file is larger": [
@@ -1281,6 +1332,14 @@ const CHANGED = {
   ],
   "the finish marker is later than the server's list": [
     { time: "2026-12-21T13:21:07Z" },
+    "later than the server's list says",
+  ],
+  "the finish marker is much earlier than the server's list": [
+    { time: "2026-12-21T13:32:08Z" },
+    "long before the server's list says",
+  ],
+  "the finish marker is later than the list and cannot be read": [
+    { time: "2026-12-21T13:21:07Z", STUB_MARKER: "<html>" },
     "later than the server's list says",
   ],
   "there is no finish marker": [
@@ -1342,7 +1401,22 @@ const NOT_FIT = {
 };
 const NOT_CHECKED = {
   "the store lists nothing": [{ STUB_FOLDER: "" }, "gave no listing"],
-  "the store does not answer": [{ STUB_LS_EXIT: "1" }, UNCLEAR],
+  "the store does not answer": [
+    { STUB_LS_EXIT: "1" },
+    `${NEW}: the store did not answer "wal-g st ls basebackups_005/": exit 1`,
+  ],
+  "the store does not answer in time": [
+    { STUB_LS_STUCK: "1", limit: "\nlimit=1\n" },
+    `${NEW}: the store did not answer "wal-g st ls basebackups_005/": nothing came in 1 seconds`,
+  ],
+  "the store gives another record than it lists": [
+    { STUB_FOLDER: folder({ [FILE_LIST]: [RECORD_SIZE + 1, "13:22:07.4"] }) },
+    `${FILE_LIST} is not the ${RECORD_SIZE + 1} bytes that the store lists`,
+  ],
+  "the store gives another finish marker than it lists": [
+    { STUB_MARKERS: listed([[MARKER_NAME, [MARKER_SIZE + 1, "13:22:07.45"]]]) },
+    `the finish marker is not the ${MARKER_SIZE + 1} bytes that the store lists`,
+  ],
   "the name is not one of a base backup": [
     { name: "LATEST" },
     "not the name of a base backup",
@@ -1378,6 +1452,40 @@ for (const [label, overrides, expected, last] of STOPS) {
   });
 }
 
+test("fetch: does not read a record that was replaced or is too large", (t) => {
+  for (const [record, last, said, overrides] of [
+    [[RECORD_SIZE, "15:00:00"], DIFFERS, "is newer than the finish marker"],
+    [null, DIFFERS, "is missing"],
+    [[16_777_217, "13:22:07.4"], UNCLEAR, "more than the 16777216 that"],
+    [undefined, UNCLEAR, "more than the 99 that", { MAX_RECORD_BYTES: "99" }],
+  ]) {
+    const run = fetchBase(t, {
+      STUB_FOLDER: folder(record === undefined ? {} : { [FILE_LIST]: record }),
+      ...overrides,
+    });
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes(`${NEW}: ${FILE_LIST} `), run.said);
+    assert.ok(run.said.includes(said), run.said);
+    assert.ok(run.said.includes(last), run.said);
+    assert.equal(run.read, 0);
+    assert.equal(run.fetched, false);
+  }
+});
+
+test("fetch: asks again after the download when no answer comes", (t) => {
+  const run = fetchBase(t, { STUB_DOWN_AFTER: "2" });
+  assert.equal(run.status, 0, run.said);
+  assert.ok(run.restored);
+  assert.deepEqual(run.pauses, ["sleep 5", "sleep 30"]);
+  const down = fetchBase(t, { STUB_DOWN_AFTER: "9" });
+  assert.notEqual(down.status, 0, down.said);
+  assert.equal(down.restored, false);
+  assert.ok(down.said.includes(UNCLEAR), down.said);
+  assert.equal(down.pauses.length, 4);
+  // Before the download it costs nothing to run it again.
+  assert.deepEqual(fetchBase(t, { STUB_LS_EXIT: "1" }).pauses, []);
+});
+
 // The runbook repairs a folder only when every line says that a file is not in the record.
 test("fetch: says one thing about a file that was added later", (t) => {
   for (const name of ["part_002.tar.zst", "part_002.tar.zst x"]) {
@@ -1406,6 +1514,8 @@ test("fetch: leaves no data directory when the folder changes during the downloa
     assert.notEqual(run.status, 0, run.said);
     assert.ok(run.fetched);
     assert.equal(run.restored, false);
+    // Never a second question about a folder that differs.
+    assert.deepEqual(run.pauses, []);
     assert.ok(run.said.includes(last), run.said);
   }
 });

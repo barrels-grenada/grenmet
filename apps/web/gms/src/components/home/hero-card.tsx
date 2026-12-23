@@ -15,7 +15,7 @@ import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { ageMs, isStale, staleAgeWords, validityNote } from "@/lib/freshness";
 import { isIssued, rainChance } from "@/lib/hero-readings";
 import type { Measure as MeasureValue } from "@/lib/units";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition } from "@/lib/weather-icons";
 import { WEATHER_CONDITION_LABEL } from "@/lib/weather-icons";
 
 const byLabel = (tiles: Condition[], label: RegExp) =>
@@ -143,23 +143,30 @@ function Extreme({
 
 /** The day the Now card's link points to: today's forecast tab. */
 export interface TodayLink {
+  /** "Thu 31 Dec" when the first day is not today (before the 07:00 issue). */
+  dayName?: string;
   high?: number | null;
   href: string;
   /** Tonight's minimum, shown instead of the high after the evening forecast. */
   low?: number | null;
-  sky: WeatherCondition;
+  /** Null when the forecast names no sky: the figure stands alone. */
+  sky: ForecastCondition | null;
   slug: string;
   tonight?: boolean;
 }
 
 /**
  * The link under the Now card: "Today's forecast: …, high …", or after the
- * evening forecast "Tonight: …, low …" (owner, 10 Nov 2026).
+ * evening forecast "Tonight: …, low …" (owner, 10 Nov 2026). A first day that is
+ * no longer today is named by its date.
  */
 function ForecastLink({ today }: { today: TodayLink }) {
   const figure = today.tonight
     ? { word: "low", value: today.low }
     : { word: "high", value: today.high };
+  const name = today.tonight
+    ? "Tonight"
+    : (today.dayName ?? "Today's forecast");
   return (
     <TabLink
       className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-lime mt-2 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2"
@@ -170,11 +177,11 @@ function ForecastLink({ today }: { today: TodayLink }) {
       idleClassName=""
       slug={today.slug}
     >
-      {today.tonight ? "Tonight" : "Today's forecast"}:{" "}
-      {WEATHER_CONDITION_LABEL[today.sky]}
+      {name}: {today.sky && WEATHER_CONDITION_LABEL[today.sky]}
       {figure.value != null && (
         <>
-          , {figure.word} <Temperature showUnit value={figure.value} />
+          {today.sky && ", "}
+          {figure.word} <Temperature showUnit value={figure.value} />
         </>
       )}{" "}
       <span aria-hidden="true">→</span>
@@ -319,7 +326,7 @@ export function NowCard({
 }
 
 /** "Thu 29 Oct" for a forecast card's label. */
-function shortDate(isoDate: string): string {
+export function shortDate(isoDate: string): string {
   return new Date(`${isoDate}T12:00:00Z`).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
@@ -364,7 +371,7 @@ export function DayCard({
   now = new Date(),
   tonight = false,
 }: {
-  condition: WeatherCondition;
+  condition: ForecastCondition | null;
   day: ForecastDayData;
   /** Today's issue time, null when the feed gives none; omitted on other days. */
   issuedAt?: string | null;
@@ -426,7 +433,8 @@ export function DayCard({
       }
       right={rain && <>Rain: {rain}</>}
       sky={
-        byLabel(c, WEATHER_TYPE)?.value ?? WEATHER_CONDITION_LABEL[condition]
+        byLabel(c, WEATHER_TYPE)?.value ??
+        (condition && WEATHER_CONDITION_LABEL[condition])
       }
       temperature={
         tonight ? (

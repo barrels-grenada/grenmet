@@ -1,6 +1,6 @@
 import type { CurrentConditions } from "@/lib/current-conditions";
 import type { Measure } from "@/lib/units";
-import type { WeatherCondition } from "@/lib/weather-icons";
+import type { ForecastCondition } from "@/lib/weather-icons";
 export interface Condition {
   /** Secondary line under the value, e.g. knots under mph. */
   detail?: string;
@@ -15,7 +15,8 @@ export interface Condition {
   value: string;
 }
 export interface DayForecast {
-  condition: WeatherCondition;
+  /** Null when the forecast names no sky: show no word and no picture. */
+  condition: ForecastCondition | null;
   high: number | null;
   low: number | null;
 }

@@ -55,3 +55,6 @@ current in the PR that changes the behaviour.
 - `dueAt` on each area of `GET /janitorial/me/shift-assignments` is the next round
   of that shift from the area's most frequent task; null without a task, or when no
   further round falls inside the shift.
+- A report that waited for signal sends `scannedAt`, under the visit's limits (own
+  shift, 12 hours); both times are kept. `resolvedBy` names who sorted a report.
+- Each area of the shift overview lists its `visits` with a photo count.

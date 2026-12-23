@@ -45,7 +45,7 @@ export const cleanerProblemSchema = z.object({
   /**
    * Resolutionnote
    */
-  resolutionNote: z.union([z.string(), z.null().nullable()]),
+  resolutionNote: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Handledby
    */
@@ -54,6 +54,14 @@ export const cleanerProblemSchema = z.object({
    * Handledsince
    */
   handledSince: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Resolvedby
+   */
+  resolvedBy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Scannedat
+   */
+  scannedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Photos
    */

@@ -17,5 +17,6 @@ export type ProblemCreate = {
    * @default ''
    */
   description?: string;
+  scannedAt?: string | null;
   idempotencyKey?: string | null;
 };

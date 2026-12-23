@@ -43,6 +43,19 @@ it("names a warning from its headline", async () => {
   );
 });
 
+it("names a warning with several areas from the headline that its page opens with", async () => {
+  const fetcher = reply({
+    info: [
+      { headline: "Some rain in the North", sequence: 0, severity: "Moderate" },
+      { headline: "Floods in the South", sequence: 1, severity: "Extreme" },
+    ],
+  });
+  expect(await labelFor(link("/alerts/GMS-1"), BASE, fetcher)).toEqual({
+    title: "Floods in the South",
+    category: "cap",
+  });
+});
+
 it("falls back to a plain label when the forecast system cannot be reached", async () => {
   const down = vi.fn().mockRejectedValue(new Error("offline"));
   expect(

@@ -1,0 +1,721 @@
+{
+  "about": "One table for the API (src/cap/leading.py, tests/cap/test_leading.py) and the web apps (warning-parts.ts, warning-parts.test.ts). Times are UTC on one day. `inEffect`: what the lists show. `toTell`: what a message that is sent once says. `withdrawn`: what a Cancel at that moment ended. `others`: the parts beside `toTell`.",
+  "cases": [
+    {
+      "name": "the strongest of the parts in effect",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "red",
+      "toTell": "red",
+      "withdrawn": "red",
+      "others": ["yellow"]
+    },
+    {
+      "name": "a stronger part that is over",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "10:00",
+          "until": "13:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "yellow",
+      "toTell": "yellow",
+      "withdrawn": "yellow",
+      "others": []
+    },
+    {
+      "name": "a stronger part that starts later",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "north",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "south",
+          "severity": "Extreme",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "north",
+      "toTell": "south",
+      "withdrawn": "north",
+      "others": ["north"]
+    },
+    {
+      "name": "an All Clear in effect before a later warning",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "south",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "clear",
+      "toTell": "south",
+      "withdrawn": "south",
+      "others": ["clear"]
+    },
+    {
+      "name": "an All Clear with a high level beside a weaker warning",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "yellow",
+      "toTell": "yellow",
+      "withdrawn": "yellow",
+      "others": ["clear"]
+    },
+    {
+      "name": "an All Clear when nothing else is left",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "over",
+          "severity": "Severe",
+          "from": "08:00",
+          "until": "12:00",
+          "areas": ["South"]
+        },
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        }
+      ],
+      "inEffect": "clear",
+      "toTell": "clear",
+      "withdrawn": "clear",
+      "others": []
+    },
+    {
+      "name": "only a part that starts later",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "a warning that is over",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "08:00",
+          "until": "13:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "08:00",
+          "until": "12:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "red",
+      "withdrawn": "red",
+      "others": []
+    },
+    {
+      "name": "the minute of a start and of an end",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "ends",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "14:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "starts",
+          "severity": "Moderate",
+          "from": "14:00",
+          "until": "16:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "starts",
+      "toTell": "starts",
+      "withdrawn": "starts",
+      "others": []
+    },
+    {
+      "name": "a part without a start or an end",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "open",
+          "severity": "Severe",
+          "areas": ["North"],
+          "responses": null
+        }
+      ],
+      "inEffect": "open",
+      "toTell": "open",
+      "withdrawn": "open",
+      "others": []
+    },
+    {
+      "name": "a translation is not another part",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "fr",
+          "language": "fr",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["Nord"]
+        },
+        {
+          "id": "en",
+          "language": "en-GD",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "en",
+      "toTell": "en",
+      "withdrawn": "en",
+      "others": []
+    },
+    {
+      "name": "a warning that exists in another language only",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "fr",
+          "language": "fr",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["Sud"]
+        },
+        {
+          "id": "en",
+          "language": "en",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "en",
+      "toTell": "en",
+      "withdrawn": "en",
+      "others": ["fr"]
+    },
+    {
+      "name": "handover: an Update that starts later",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "later",
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "handover: the replaced warning had not started",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "17:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "handover: the replaced warning was over",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "06:00",
+            "until": "09:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "handover: only an All Clear was in effect",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Minor",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"],
+            "responses": ["AllClear"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "handover: one area now, the other later",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North", "South"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "north",
+          "severity": "Moderate",
+          "from": "10:00",
+          "until": "20:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "south",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "south",
+      "toTell": "south",
+      "withdrawn": "north",
+      "others": ["north"]
+    },
+    {
+      "name": "handover: an All Clear for one area, a later warning for the other",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North; South"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "10:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "south",
+          "severity": "Moderate",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "south",
+      "toTell": "south",
+      "withdrawn": "south",
+      "others": ["clear"]
+    },
+    {
+      "name": "handover: no return in the gap between two periods",
+      "now": "12:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "morning",
+          "severity": "Severe",
+          "from": "10:00",
+          "until": "11:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "evening",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "20:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "evening",
+      "withdrawn": "evening",
+      "others": []
+    },
+    {
+      "name": "handover: a later period does not colour the first one",
+      "now": "10:30",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "morning",
+          "severity": "Moderate",
+          "from": "10:00",
+          "until": "11:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "evening",
+          "severity": "Extreme",
+          "from": "18:00",
+          "until": "20:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "morning",
+      "toTell": "evening",
+      "withdrawn": "morning",
+      "others": ["morning"]
+    },
+    {
+      "name": "handover: of two later periods only the first shows early",
+      "now": "11:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "noon",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "13:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "evening",
+          "severity": "Extreme",
+          "from": "18:00",
+          "until": "20:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "noon",
+      "toTell": "evening",
+      "withdrawn": "evening",
+      "others": ["noon"]
+    },
+    {
+      "name": "handover: an area that had no warning waits for its start",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "north",
+          "severity": "Moderate",
+          "from": "10:00",
+          "until": "20:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "south",
+          "severity": "Extreme",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "north",
+      "toTell": "south",
+      "withdrawn": "north",
+      "others": ["north"]
+    },
+    {
+      "name": "handover: a later part also covers an area that has none yet",
+      "now": "14:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North and South"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "north",
+          "severity": "Moderate",
+          "from": "10:00",
+          "until": "12:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "both",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["north, south"]
+        }
+      ],
+      "inEffect": "both",
+      "toTell": "both",
+      "withdrawn": "both",
+      "others": []
+    },
+    {
+      "name": "handover: an All Clear now and a new warning later for the same area",
+      "now": "11:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "20:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "10:00",
+          "until": "12:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "evening",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "20:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "clear",
+      "toTell": "evening",
+      "withdrawn": "evening",
+      "others": ["clear"]
+    },
+    {
+      "name": "handover: over is over",
+      "now": "21:00",
+      "replaced": {
+        "at": "10:00",
+        "parts": [
+          {
+            "id": "old",
+            "severity": "Severe",
+            "from": "08:00",
+            "until": "22:00",
+            "areas": ["North"]
+          }
+        ]
+      },
+      "parts": [
+        {
+          "id": "evening",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "20:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "evening",
+      "withdrawn": "evening",
+      "others": []
+    }
+  ]
+}

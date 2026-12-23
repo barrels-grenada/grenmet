@@ -73,7 +73,11 @@ async def _expire_one(
         return False
     previous_state = alert.lifecycle_state.value
     service._set_lifecycle(alert, "expire")
-    alert.expired_at = now
+    # The archive shows when the warning ended, not when this run noticed it. The
+    # audit entry and ``updated_at`` keep the time of the run.
+    alert.expired_at = await session.scalar(
+        select(sa.func.max(CapInfo.expires)).where(CapInfo.alert_id == alert.id)
+    )
     alert.updated_at = now
     session.add(alert)
     _record_audit(

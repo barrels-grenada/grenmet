@@ -10,7 +10,7 @@ Synthetic data only.
 """
 
 import re
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -248,6 +248,67 @@ async def test_a_published_cancel_message_follows_the_same_rule_as_an_update(
     ]
     assert await state_of(db_async, update) == CapLifecycleState.CANCELLED
     assert (await cap_service.public_latest_active(session=db_async)).count == 0
+
+
+def _starts_later() -> dict[str, Any]:
+    """The text of a warning that takes effect in an hour."""
+    now = datetime.now(UTC)
+    return {
+        **_VALID_PAYLOAD_DICT["info"][0],
+        "effective": (now + timedelta(hours=1)).isoformat(),
+        "onset": (now + timedelta(hours=1)).isoformat(),
+        "expires": (now + timedelta(hours=4)).isoformat(),
+    }
+
+
+async def _shown_as_in_effect(db: AsyncSession) -> list[str]:
+    warnings = await cap_service.public_warnings(session=db)
+    shown = [a.identifier for group in warnings.groups for a in group.alerts]
+    assert warnings.activeCount == len(shown)
+    return shown
+
+
+async def test_an_update_that_starts_later_leaves_no_time_without_a_warning(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    assert await _shown_as_in_effect(db_async) == [alert.identifier]
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            msg_type="Update",
+            references=[await reference_of(db_async, alert)],
+            info=[_starts_later()],
+        ),
+    )
+    update, _ = await _publish_approved(
+        session=db_async,
+        current_user=user,
+        alert_id=draft.id,
+        payload=CapPublishAction(),
+    )
+
+    assert await state_of(db_async, alert) != CapLifecycleState.PUBLISHED
+    assert await _shown_as_in_effect(db_async) == [update.identifier]
+
+    # A correction of that Update, which has not started either, stays in view.
+    correction, _ = await publish_update_of(db_async, user, update.id)
+    assert await _shown_as_in_effect(db_async) == [correction.identifier]
+
+
+async def test_a_correction_of_a_warning_that_has_not_started_waits_for_its_start(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user, info=[_starts_later()])
+    assert await _shown_as_in_effect(db_async) == []
+
+    correction, _ = await publish_update_of(db_async, user, alert.id)
+
+    assert await state_of(db_async, correction) == CapLifecycleState.PUBLISHED
+    assert await _shown_as_in_effect(db_async) == []
 
 
 # ---- Rule 3: after a Cancel nothing is active -----------------------------------

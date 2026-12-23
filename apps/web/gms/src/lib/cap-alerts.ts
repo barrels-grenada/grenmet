@@ -37,6 +37,19 @@ export type AlertsResult =
   | { status: "ok"; groups: HazardGroup[]; activeCount: number }
   | { status: "unavailable" };
 
+/** The result as a page about some hazards shows it: the named groups alone. */
+export function onlyGroups(
+  result: AlertsResult,
+  only: readonly string[] | undefined
+): AlertsResult {
+  return result.status === "ok" && only
+    ? {
+        ...result,
+        groups: result.groups.filter((group) => only.includes(group.name)),
+      }
+    : result;
+}
+
 /**
  * The non-`Actual` statuses present in a result. Drives the exercise banner:
  * during a drill every warning surface must say so, or a test message can be

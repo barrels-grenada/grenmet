@@ -55,7 +55,7 @@ export default async function BulletinPage({
         description={BULLETIN_GUIDANCE[category]}
         title={`${BULLETIN_CATEGORIES[category]} alerts and warnings`}
       />
-      <ExerciseBanner result={alerts} />
+      <ExerciseBanner only={[BULLETIN_CATEGORIES[category]]} result={alerts} />
       <PageSection heading="Warnings in effect (yellow, orange and red)">
         <LiveAlertGroups
           emptyLabel={

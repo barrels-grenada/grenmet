@@ -123,6 +123,87 @@ describe("alert page", () => {
     expect(screen.getByText(NO_LONGER)).toBeVisible();
   });
 
+  it("never gives the instructions of an ended warning as advice for now", async () => {
+    const words = { instruction: "Leave the beach now." };
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert({ lifecycle_state: "CANCELLED" }, words))
+    );
+    await renderPage();
+    expect(
+      screen.getByRole("heading", { name: "What the warning said to do" })
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "What was expected" })
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+  });
+
+  it.each([
+    ["a warning in effect", {}],
+    ["the own text of a Cancel message", { msg_type: "Cancel" }],
+  ])("gives %s as advice for now", async (_name, top) => {
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert(top, { instruction: "Keep away from the river bank." }))
+    );
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "What to do" })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "What is happening" })
+    ).toBeVisible();
+  });
+
+  it("never keeps the advice of a Cancel message whose text is over", async () => {
+    const said = {
+      expires: "2026-10-18T13:00:00Z",
+      instruction: "Boats can return until 1 pm.",
+    };
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(alert({ msg_type: "Cancel" }, said))
+    );
+    await renderPage();
+    expect(
+      screen.getByRole("heading", { name: "What the message said to do" })
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+  });
+
+  it("shows every other area with its own level, times and advice", async () => {
+    const [part] = alert().info ?? [];
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(
+        alert({
+          info: [
+            { ...part, id: "north", severity: "Moderate" },
+            {
+              ...part,
+              areas: [{ area_desc: "South" }],
+              effective: "2099-10-18T16:00:00Z",
+              headline: "Violent wind in the South",
+              id: "south",
+              instruction: "Leave the shore by noon.",
+              severity: "Extreme",
+            },
+          ],
+        })
+      )
+    );
+    await renderPage();
+    expect(
+      screen.getByRole("link", { name: "Other areas have their own level" })
+    ).toHaveAttribute("href", "#other-areas");
+    const others = screen.getByRole("region", { name: "Other areas" });
+    expect(others).toHaveTextContent("Red · Take action now");
+    expect(others).toHaveTextContent("Violent wind in the South");
+    expect(others).toHaveTextContent("South · from");
+    expect(others).toHaveTextContent("What to do: Leave the shore by noon.");
+  });
+
+  it("shows no section for other areas when there are none", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(ok(alert()));
+    await renderPage();
+    expect(screen.queryByText("Other areas")).toBeNull();
+  });
+
   it("treats a replaced warning as ended even before it expires", async () => {
     vi.mocked(fetchAlert).mockImplementation((identifier) =>
       Promise.resolve(

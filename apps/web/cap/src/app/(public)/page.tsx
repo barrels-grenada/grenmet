@@ -11,7 +11,7 @@ import {
   statusLine,
   WARNING_LEVEL_SURFACE,
 } from "@/lib/alerts";
-import { fetchActive } from "@/lib/cap-api";
+import { fetchActive, fetchStandingIn } from "@/lib/cap-api";
 import { env } from "@/lib/env";
 import { fetchEventIcons } from "@/lib/event-icons";
 
@@ -33,7 +33,9 @@ export default async function HomePage() {
   const result = await fetchActive();
   const icons = await iconsRequest;
   const hasData = result.status === "ok" || result.status === "stale";
-  const { actual } = hasData ? splitActive(result.data, now) : { actual: [] };
+  const { actual } = hasData
+    ? splitActive(result.data, now, await fetchStandingIn(result.data, now))
+    : { actual: [] };
 
   return (
     <div className="space-y-6">

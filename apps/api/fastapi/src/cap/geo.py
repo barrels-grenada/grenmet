@@ -1,6 +1,10 @@
+from collections.abc import Collection
+from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from src.cap.schemas import CapAlertPublic, CapAreaPublic
+from src.cap.leading import is_all_clear, parts_in_effect
+from src.cap.schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
 
 
 def circle_values(
@@ -18,24 +22,39 @@ def circle_values(
     return lat, lon, radius
 
 
-def alerts_to_feature_collection(alerts: list[CapAlertPublic]) -> dict[str, Any]:
+def alerts_to_feature_collection(
+    alerts: list[CapAlertPublic],
+    *,
+    now: datetime,
+    standing_in: Collection[UUID] = frozenset(),
+) -> dict[str, Any]:
+    """Every area under a warning at ``now``, with the text and level of its own part.
+
+    A part that is over or has not started colours nothing, and neither does an All
+    Clear: its area is no longer under a warning. ``standing_in`` holds the parts that
+    show before their own start (``public_queries.parts_standing_in``).
+    """
     features: list[dict[str, Any]] = []
     for alert in alerts:
-        for info in alert.info:
+        for info in parts_in_effect(alert.info, now, standing_in):
+            if is_all_clear(info):
+                continue
             for area in info.areas:
-                features.extend(_area_features(alert, area))
+                features.extend(_area_features(alert, info, area))
     return {"type": "FeatureCollection", "features": features}
 
 
-def _area_features(alert: CapAlertPublic, area: CapAreaPublic) -> list[dict[str, Any]]:
+def _area_features(
+    alert: CapAlertPublic, info: CapInfoPublic, area: CapAreaPublic
+) -> list[dict[str, Any]]:
     properties = {
         "id": str(alert.id),
         "identifier": alert.identifier,
-        "headline": alert.info[0].headline if alert.info else alert.identifier,
-        "event": alert.info[0].event if alert.info else None,
-        "severity": alert.info[0].severity.value if alert.info else None,
-        "urgency": alert.info[0].urgency.value if alert.info else None,
-        "certainty": alert.info[0].certainty.value if alert.info else None,
+        "headline": info.headline,
+        "event": info.event,
+        "severity": info.severity.value,
+        "urgency": info.urgency.value,
+        "certainty": info.certainty.value,
         "areaDesc": area.area_desc,
         "xmlUrl": alert.xml_url,
     }

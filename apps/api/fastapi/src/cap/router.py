@@ -1,10 +1,12 @@
 import uuid
 from datetime import date
+from functools import partial
 from typing import Annotated, Any
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.alert_sources import WeatherSessionDep
 from src.cap import (
@@ -21,8 +23,16 @@ from src.cap import (
 )
 from src.cap.geo import alerts_to_feature_collection
 from src.cap.gmspro_router import router as gmspro_router
+from src.cap.leading import (
+    has_started,
+    note_on_other_parts,
+    part_in_effect,
+    part_to_tell,
+)
 from src.cap.models import CapLifecycleState, CapMessageType, CapStatus
 from src.cap.profile_draft_router import router as profile_draft_router
+from src.cap.public_queries import parts_standing_in
+from src.cap.publish.content import format_time
 from src.cap.schemas import (
     CapAlertAction,
     CapAlertCreate,
@@ -77,6 +87,7 @@ from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.rate_limit import limiter
+from src.utils.datetime import utc_now
 
 router = APIRouter(prefix="/cap", tags=["cap"])
 router.include_router(profile_draft_router)
@@ -1256,19 +1267,27 @@ async def download_public_attachment(
     return RedirectResponse(url, headers={"Cache-Control": "no-store"})
 
 
+async def _active_areas(session: AsyncSession) -> dict[str, Any]:
+    alerts = await service.public_latest_active(session=session)
+    now = utc_now()
+    return alerts_to_feature_collection(
+        [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL],
+        now=now,
+        standing_in=await parts_standing_in(
+            session=session, alerts=alerts.data, now=now
+        ),
+    )
+
+
 @public_router.get(
     "/alerts.geojson",
     summary="Get active CAP alerts as GeoJSON",
     description="Returns active Actual public CAP alerts as a GeoJSON feature collection for map clients.",
 )
 async def read_alerts_geojson(*, session: SessionDep, response: Response) -> Any:
-    async def _produce() -> dict[str, Any]:
-        alerts = await service.public_latest_active(session=session)
-        return alerts_to_feature_collection(
-            [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-        )
-
-    result = await cache.cached_json(cache.PUBLIC_GEOJSON, 30, _produce)
+    result = await cache.cached_json(
+        cache.PUBLIC_GEOJSON, 30, partial(_active_areas, session)
+    )
     response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
@@ -1281,13 +1300,9 @@ async def read_alerts_geojson(*, session: SessionDep, response: Response) -> Any
 async def read_active_map(*, session: SessionDep, response: Response) -> dict[str, Any]:
     # Same payload as /alerts.geojson — share its 30s cache instead of
     # recomputing the FeatureCollection on every hit.
-    async def _produce() -> dict[str, Any]:
-        alerts = await service.public_latest_active(session=session)
-        return alerts_to_feature_collection(
-            [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-        )
-
-    result: dict[str, Any] = await cache.cached_json(cache.PUBLIC_GEOJSON, 30, _produce)
+    result: dict[str, Any] = await cache.cached_json(
+        cache.PUBLIC_GEOJSON, 30, partial(_active_areas, session)
+    )
     response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
@@ -1361,7 +1376,8 @@ def _rss_xml(alerts: list[CapAlertPublic]) -> str:
     ).text = "Active CAP alerts and recent cancellation messages"
 
     for alert in alerts:
-        first_info = alert.info[0] if alert.info else None
+        now = utc_now()
+        first_info = part_in_effect(alert.info, now) or part_to_tell(alert.info, now)
         item = ET.SubElement(channel, "item")
         if alert.msg_type == CapMessageType.CANCEL:
             referenced = (
@@ -1376,8 +1392,14 @@ def _rss_xml(alerts: list[CapAlertPublic]) -> str:
             alert.xml_url or f"/api/cap/{alert.identifier}.xml"
         )
         ET.SubElement(item, "pubDate").text = alert.sent.isoformat()
-        ET.SubElement(item, "description").text = (
-            first_info.description if first_info else alert.note or ""
-        )
+        text = [first_info.description if first_info else alert.note or ""]
+        if first_info and not has_started(first_info, now):
+            text.insert(0, f"Starts {format_time(first_info.effective)}.")
+        cancelled = alert.msg_type == CapMessageType.CANCEL
+        if note := note_on_other_parts(
+            alert.info, first_info, now, cancelled=cancelled
+        ):
+            text.append(note)
+        ET.SubElement(item, "description").text = "\n\n".join(text)
 
     return ET.tostring(rss, encoding="unicode", xml_declaration=True)

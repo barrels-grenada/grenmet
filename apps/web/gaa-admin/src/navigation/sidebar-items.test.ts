@@ -20,7 +20,6 @@ describe("sidebar visibility", () => {
       "stores",
       "it-tickets",
       "resources",
-      "docs",
     ]) {
       expect(shown).not.toContain(id);
     }
@@ -40,6 +39,15 @@ describe("sidebar visibility", () => {
     ]) {
       expect(shown).toContain(id);
     }
+  });
+
+  it("opens the documentation in a new tab, last under Services", () => {
+    const services = sidebarItems.find((group) => group.label === "Services");
+    expect(services?.items.at(-1)).toMatchObject({
+      newTab: true,
+      title: "Documentation",
+      url: "/docs",
+    });
   });
 
   it("starts with the daily three, and reaches staff accounts by search", () => {

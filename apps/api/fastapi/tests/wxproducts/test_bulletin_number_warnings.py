@@ -281,7 +281,7 @@ async def test_a_failed_check_never_stops_the_preview(
 
     async def broken(*_args):
         if failure == "slow":
-            await asyncio.sleep(30)
+            await asyncio.Event().wait()
         raise OperationalError("x", {}, Exception()) if failure == "error" else KeyError
 
     monkeypatch.setattr(bulletin_numbers, "_published", broken)

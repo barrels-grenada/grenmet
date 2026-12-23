@@ -19,7 +19,7 @@ tooling.
 | `apps/api/fastapi/AGENTS.md` | FastAPI conventions, testing, OpenAPI contract |
 | `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners: auth, analytics, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, hazard_library, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet, aviation_reports, climate_bulletins, tropical_systems, forecasts, opspicture, salesbus, forecast_verification, iwxxm |
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: Barrels Events Scanner (ADR-0076) |
-| `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, games, gms, gmsdash, hr, mbia, ops, signal |
+| `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa, gaa-admin, games, gms, gmsdash, hr, mbia, ops, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
 | `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website (Next.js, Cloudflare Pages) |
 | `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release; static, Cloudflare Pages) |

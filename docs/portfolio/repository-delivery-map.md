@@ -68,6 +68,7 @@ retain their own purpose; the Barrels admin control plane remains distinct.
 | `apps/web/hr` | Barrels HR: multi-organisation staff HR app, organisation in the path (`hr.barrels.gd/<orgSlug>`) | In development; deployed on Cloudflare Workers, no public address yet; HR screens still live in `apps/web/gaa-admin` | `hr.barrels.gd`, port 3016 (reserved for hr) |
 | `apps/web/elections` | Barrels Elections Grenada product (Grenada election coverage and history) | Prototype; 2026 coverage first | Election coverage and results history from static checked data; a FastAPI domain for results night later |
 | `apps/web/signal` | Barrels Signal media product | Active | Editorial reader redesign and discovery preview; dedicated Signal CMS deferred until frontend review |
+| `apps/web/gaa` | GAA corporate public site: the Authority, leadership, projects, news, careers and tenders | Built, not deployed; waits for GAA to name who approves the content | Static Next.js export for Cloudflare Pages; planned at `gaa.barrels.gd`, port 3060 |
 | `apps/web/mbia` | GAA/MBIA passenger public service | Active | Keep distinct from GAA corporate and staff applications |
 | `apps/api/fastapi` | Barrels-operated shared API serving client and product domains | Active | Preserve domain boundaries; own migrations, catalogue seeds, authorization, and generated contracts |
 
@@ -255,7 +256,6 @@ documented data boundaries.
 
 | Planned surface | Classification | Horizon | Creation gate |
 | --- | --- | --- | --- |
-| GAA corporate site | GAA public-service delivery | Later | GAA content owner, domain, scope, and acceptance |
 | Barrels Health (`health.barrels.gd`, port 3042) | Barrels product, accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)) | Now: nothing built yet | No real patient data before the ADR-0062 go-live gate |
 | Barrels Shop (customer-facing, `shop`, port 3008) | Barrels product option | Explore | Separate product discovery and investment approval |
 | Barrels Human Resource | Barrels product (investment approved 2026-10-18) | Next | Stays inside `apps/web/gaa-admin` until built; decision 2026-10-21: a separate multi-organisation HR app at `hr.barrels.gd` with the organisation in the path (`/<orgSlug>/...`), port 3016 (ADR-0043). Organisation-scoped HR built from shared workforce code; launch needs GAA pilot evidence, signed licence, tenant isolation, support and pricing |

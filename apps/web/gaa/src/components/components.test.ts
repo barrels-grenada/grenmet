@@ -1,0 +1,77 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { AirportSign } from "@/components/airport-sign";
+import { NewsDate } from "@/components/news-list";
+import { NoticeList } from "@/components/notice-list";
+import { ProjectStatus } from "@/components/project-status";
+
+const contactEmail = "office@example.test";
+
+const tender = {
+  slug: "example-tender",
+  title: "Example tender",
+  summary: "An example.",
+  kind: "tender" as const,
+  reference: "EX/1",
+  opens: "2030-03-01",
+  closes: "2030-03-20",
+  closesTime: "15:00",
+  document: "/documents/example.pdf",
+  content: "",
+  body: "",
+};
+
+describe("NoticeList", () => {
+  it("says plainly when there is nothing, and where to ask", () => {
+    const html = renderToStaticMarkup(
+      createElement(NoticeList, { contactEmail, notices: [] })
+    );
+    expect(html).toContain("There are no tenders or notices on this website");
+    expect(html).toContain(`mailto:${contactEmail}`);
+  });
+
+  it("shows the dates, the time, the reference and the document", () => {
+    const html = renderToStaticMarkup(
+      createElement(NoticeList, { contactEmail, notices: [tender] })
+    );
+    expect(html).toContain('dateTime="2030-03-01"');
+    expect(html).toContain("20 March 2030");
+    expect(html).toContain("15:00");
+    expect(html).toContain("EX/1");
+    expect(html).toContain('href="/documents/example.pdf"');
+  });
+
+  it("leaves the open or closed status out of the built page", () => {
+    const html = renderToStaticMarkup(
+      createElement(NoticeList, { contactEmail, notices: [tender] })
+    );
+    expect(html).not.toContain(">Open<");
+    expect(html).not.toContain(">Closed<");
+  });
+});
+
+describe("NewsDate", () => {
+  it("shows the date, or says that it is not confirmed", () => {
+    expect(
+      renderToStaticMarkup(createElement(NewsDate, { date: "2025-02-14" }))
+    ).toContain("14 February 2025");
+    expect(renderToStaticMarkup(createElement(NewsDate, {}))).toBe(
+      "Date not confirmed"
+    );
+  });
+});
+
+describe("labels", () => {
+  it("names a project's status in words", () => {
+    expect(
+      renderToStaticMarkup(createElement(ProjectStatus, { status: "plan" }))
+    ).toContain("Long-term plan");
+  });
+
+  it("draws the code of an airport", () => {
+    expect(
+      renderToStaticMarkup(createElement(AirportSign, { code: "GND" }))
+    ).toContain("GND");
+  });
+});

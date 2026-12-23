@@ -1,0 +1,106 @@
+@import "tailwindcss";
+/* Native-app touch behaviour shared by every app (no PWA features). */
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/ui/styles/globals";
+@plugin "@tailwindcss/typography";
+
+/* Tailwind only scans this app's own source: scan the shared primitives too. */
+@source "../../node_modules/@barrelsgd/ui/src";
+
+/*
+  Grenada Airports Authority brand layer, the same palette as the airport
+  website (apps/web/mbia) plus dark values. Light is the default; dark is the
+  reader's own choice. Spec: docs/design/gaa.md.
+*/
+@layer base {
+  :root {
+    --gaa-navy: #0a1e5e;
+    --gaa-navy-ink: #071240;
+    --gaa-sea: #0e7fa8;
+    --gaa-gold: #f0b429;
+    --gaa-ink: #101828;
+    --gaa-muted: #52627d;
+    --gaa-mist: #f4f7fb;
+    --gaa-rule: #e2e9f3;
+    --gaa-paper: #ffffff;
+
+    --background: var(--gaa-paper);
+    --foreground: var(--gaa-ink);
+    --card: var(--gaa-paper);
+    --card-foreground: var(--gaa-ink);
+    --popover: var(--gaa-paper);
+    --popover-foreground: var(--gaa-ink);
+    --primary: var(--gaa-navy);
+    --primary-foreground: var(--gaa-paper);
+    --secondary: var(--gaa-mist);
+    --secondary-foreground: var(--gaa-navy);
+    --muted: var(--gaa-mist);
+    --muted-foreground: var(--gaa-muted);
+    --accent: var(--gaa-mist);
+    --accent-foreground: var(--gaa-navy);
+    --border: var(--gaa-rule);
+    --input: var(--gaa-muted);
+    --ring: var(--gaa-sea);
+    --radius: 0.75rem;
+  }
+}
+
+/* Only the values change: every semantic name above follows. Navy ink and gold
+   stay, because the footer and the airport signs are the same in both themes. */
+.dark {
+  --gaa-navy: #dbe4ff;
+  --gaa-sea: #6bb8e4;
+  --gaa-ink: #e6ebf7;
+  --gaa-muted: #a7b3cb;
+  --gaa-mist: #121c38;
+  --gaa-rule: #2a3758;
+  --gaa-paper: #0b1228;
+
+  --background: var(--gaa-paper);
+  --foreground: var(--gaa-ink);
+  --card: var(--gaa-paper);
+  --card-foreground: var(--gaa-ink);
+  --popover: var(--gaa-paper);
+  --popover-foreground: var(--gaa-ink);
+  --primary: var(--gaa-navy);
+  --primary-foreground: var(--gaa-paper);
+  --secondary: var(--gaa-mist);
+  --secondary-foreground: var(--gaa-navy);
+  --muted: var(--gaa-mist);
+  --muted-foreground: var(--gaa-muted);
+  --accent: var(--gaa-mist);
+  --accent-foreground: var(--gaa-navy);
+  --border: var(--gaa-rule);
+  --input: var(--gaa-muted);
+  --ring: var(--gaa-sea);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter, ui-sans-serif, system-ui, sans-serif);
+  --font-display: var(--font-manrope, var(--font-sans));
+
+  --color-gaa-navy: var(--gaa-navy);
+  --color-gaa-navy-ink: var(--gaa-navy-ink);
+  --color-gaa-sea: var(--gaa-sea);
+  --color-gaa-gold: var(--gaa-gold);
+  --color-gaa-ink: var(--gaa-ink);
+  --color-gaa-muted: var(--gaa-muted);
+  --color-gaa-mist: var(--gaa-mist);
+  --color-gaa-rule: var(--gaa-rule);
+}
+
+/* Anchored headings stop below the top edge of the window. */
+html {
+  scroll-padding-top: 1.5rem;
+}
+
+.prose {
+  --tw-prose-body: var(--gaa-ink);
+  --tw-prose-headings: var(--gaa-navy);
+  --tw-prose-lead: var(--gaa-muted);
+  --tw-prose-links: var(--gaa-sea);
+  --tw-prose-bold: var(--gaa-ink);
+  --tw-prose-counters: var(--gaa-muted);
+  --tw-prose-bullets: var(--gaa-muted);
+  --tw-prose-hr: var(--gaa-rule);
+}

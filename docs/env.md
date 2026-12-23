@@ -123,6 +123,7 @@ cp apps/web/bookings/.env.local.example     apps/web/bookings/.env.local
 cp apps/web/cap/.env.local.example          apps/web/cap/.env.local
 cp apps/web/commit/.env.local.example       apps/web/commit/.env.local
 cp apps/web/events/.env.local.example       apps/web/events/.env.local
+cp apps/web/gaa/.env.local.example          apps/web/gaa/.env.local
 cp apps/web/hr/.env.local.example           apps/web/hr/.env.local
 cp apps/web/mbia/.env.local.example         apps/web/mbia/.env.local
 
@@ -733,6 +734,14 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 |---|---|
 | `COMMIT_SITE_URL` | Public origin for metadata, the sitemap and RSS links (default `https://commit.barrels.gd`; only the origin of the value is kept) |
 
+### GAA corporate web (`apps/web/gaa`, Cloudflare Pages)
+
+Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production.
+
+| Variable | Purpose |
+|---|---|
+| `GAA_SITE_URL` | Public origin for metadata, canonical links and the sitemap (default `https://gaa.barrels.gd`; only the origin of the value is kept) |
+
 ### Games web (`apps/web/games`, Cloudflare Pages)
 
 Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid.
@@ -846,6 +855,7 @@ example files.
 | `PORT` | Next.js, Dockerfiles | Listen port in containers; local `next dev` ports come from each app's `dev` script (docs/ports.md) |
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
+| `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
 
 ## Turbo cache and env vars

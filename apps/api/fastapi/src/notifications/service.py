@@ -259,6 +259,25 @@ def _channels(
     return in_bell, email
 
 
+async def effective_recipients(
+    session: AsyncSession,
+    *,
+    event_key: str,
+    organisation_id: str | None,
+    recipients: Iterable[uuid.UUID],
+) -> set[uuid.UUID]:
+    """Everyone ``notify`` would tell: ``recipients`` plus the configured roles."""
+    setting = await effective_setting(session, organisation_id, event_key)
+    return await _active_targets(
+        session,
+        roles=setting.roles,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        department_id=None,
+        exclude=(),
+    )
+
+
 async def count_reachable(
     session: AsyncSession,
     *,

@@ -46,15 +46,22 @@ async def nhc_products(
     if not rows:
         return 0
     staff = await gms.gms_staff(session)
-    # One query leaves out what an earlier run announced, before the limit.
+    # Before the limit, one query leaves out what everyone was told already:
+    # staff, and whoever a configured role adds.
+    people = await notification_service.effective_recipients(
+        session,
+        event_key=gms.NHC_PRODUCT,
+        organisation_id=gms.organisation_id(),
+        recipients=staff,
+    )
     keys = {
         f"{gms.NHC_PRODUCT}:{row['id']}:{user_id}": row["id"]
         for row in rows
-        for user_id in staff
+        for user_id in people
     }
     counted = await notification_service.counted_keys(session, list(keys))
-    announced = {keys[key] for key in counted}
-    rows = [row for row in rows if row["id"] not in announced][:NHC_MAX_ROWS]
+    waiting = {keys[key] for key in keys.keys() - counted}
+    rows = [row for row in rows if row["id"] in waiting][:NHC_MAX_ROWS]
     batch = notification_service.NotificationBatch(variable="product")
     told = 0
     for row in rows:

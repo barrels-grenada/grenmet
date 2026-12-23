@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import delete, event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
@@ -39,6 +39,7 @@ from src.notifications.models import (
     Notification,
     NotificationDelivery,
     NotificationPreference,
+    NotificationSetting,
 )
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
@@ -936,6 +937,82 @@ async def test_the_nhc_sweep_runs_after_the_others(sources: AsyncSession) -> Non
     await gms_sweeps.run(sources, [sweep(module) for module in modules])
 
     assert ran == [modules[1], modules[2], modules[0]]
+
+
+@pytest.fixture
+async def nhc_role_holder(db_async: AsyncSession) -> AsyncGenerator[tuple[User, str]]:
+    """Someone who hears of NHC products by role alone, and that role's name."""
+    role, _ = await make_role_with_permission(db_async)
+    person = await make_user(db_async)
+    await assign_role(db_async, user=person, role=role, scope=RoleAssignmentScope.ALL)
+    setting = NotificationSetting(
+        organisation_id=gms.organisation_id(),
+        event_key=gms.NHC_PRODUCT,
+        recipient_roles=[role.name],
+    )
+    db_async.add(setting)
+    await db_async.commit()
+    try:
+        yield person, role.name
+    finally:
+        await db_async.rollback()
+        await db_async.execute(
+            delete(NotificationSetting).where(
+                NotificationSetting.event_key == gms.NHC_PRODUCT
+            )
+        )
+        await db_async.commit()
+
+
+@pytest.mark.usefixtures("nhc_role_holder")
+async def test_an_nhc_product_is_announced_once_everyone_was_told(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    await sources.execute(
+        text(
+            "INSERT INTO archive_nhc_events VALUES ('e1', 'outlook', 'downloaded', :now)"
+        ),
+        {"now": now},
+    )
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 2
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
+
+    newcomer = await _staff(sources)
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+
+    (told,) = await _told(sources, newcomer, gms.NHC_PRODUCT)
+    assert told.entity_id == "e1"
+
+
+async def test_an_audience_named_by_role_does_not_crowd_out_later_products(
+    sources: AsyncSession,
+    nhc_role_holder: tuple[User, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    person, _ = nhc_role_holder
+    monkeypatch.setattr(wxwatch_sweeps, "NHC_MAX_ROWS", 1)
+    now = datetime.now(UTC)
+    await sources.execute(
+        text("INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"),
+        [
+            {"id": "first", "at": now - timedelta(minutes=10)},
+            {"id": "second", "at": now},
+        ],
+    )
+    await sources.commit()
+
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
+    await sources.commit()
+
+    told = await _told(sources, person, gms.NHC_PRODUCT)
+    assert {notice.entity_id for notice in told} >= {"second"}
 
 
 # ── Runner ───────────────────────────────────────────────────────────────────

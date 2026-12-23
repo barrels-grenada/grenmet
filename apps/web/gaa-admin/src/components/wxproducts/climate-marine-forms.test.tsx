@@ -42,7 +42,7 @@ const REGISTER_DOWN = /The register is unavailable/u;
 const NO_READINGS = /No register readings for this month/u;
 const ENTER_MONTH = /Enter the month reviewed as YYYY-MM\./u;
 const NHC_FILL = /Fill empty fields from NHC/u;
-const LEFT_OUT = /Tide, sun and moon times were left out/u;
+const LEFT_OUT = /Tide.+left out/u;
 
 interface SentProduct {
   action: string;
@@ -553,6 +553,7 @@ it.each(["climate-bulletin", "marine-forecast"] as const)(
     expect(await problem()).toHaveTextContent(
       "An expired product cannot be published"
     );
+    expect(sent.at(-1)?.action).toBe("publish");
     expect(screen.getByText("Not published")).toBeInTheDocument();
     expect(screen.queryByText("Published.", { exact: false })).toBeNull();
   }
@@ -765,6 +766,65 @@ it.each(DATED_VALUES)(
       [text]: "Wording of the earlier issue.",
       windDirFrom: "E",
     });
+    expect(told).toBe(true);
+  }
+);
+
+const OUTLOOK_DAYS = [1, 2, 3, 4];
+/** What one outlook day of the earlier issue says, by form key suffix. */
+const outlookDay = (n: number): [name: string, value: string][] => [
+  ["Weather", `Weather of day ${n}`],
+  ["Max", `3${n}`],
+  ["Min", `2${n}`],
+  ["WindDirFrom", ["N", "NE", "E", "SE"][n - 1] ?? ""],
+  ["WaveHeightMin", `1.${n}`],
+];
+
+// Today is 15 November: the outlook covers 16 to 19 November.
+it.each([
+  ["yesterday", "2026-11-14", [2, 3, 4, 0], "Day 4 is empty"],
+  ["three days ago", "2026-11-12", [4, 0, 0, 0], "Days 2, 3 and 4 are empty"],
+  ["a week ago", "2026-11-08", [0, 0, 0, 0], "Days 1, 2, 3 and 4 are empty"],
+  ["without day dates", null, [0, 0, 0, 0], "Days 1, 2, 3 and 4 are empty"],
+])(
+  "copies an evening outlook by date from an issue %s",
+  async (_case, date, from, emptyDays) => {
+    const source = emptyProduct("evening", date ?? "2026-11-14");
+    for (const n of OUTLOOK_DAYS) {
+      for (const [name, value] of outlookDay(n))
+        source[`day${n}${name}`] = value;
+      source[`day${n}Sunrise`] = "6:20 am";
+      if (date === null) source[`day${n}Date`] = "";
+    }
+    stored = [
+      {
+        id: "9a517fe0-a25b-4f12-a2b4-eaaed8116021",
+        kind: "evening",
+        values: { ...source, summary: "Tonight as before." },
+        revision: 2,
+        publishedRevision: 2,
+        updatedAt: "2026-11-14T22:00:00Z",
+      },
+    ];
+    await open("evening");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start from last issued" })
+    );
+    const told = screen.queryByText(emptyDays, { exact: false }) !== null;
+    const { values } = await saveDraft();
+
+    expect(values).toMatchObject({
+      summary: "Tonight as before.",
+      day1Date: "2026-11-16",
+      day4Date: "2026-11-19",
+    });
+    for (const day of OUTLOOK_DAYS) {
+      const sourceDay = from[day - 1] ?? 0;
+      for (const [name, value] of outlookDay(sourceDay))
+        expect(values[`day${day}${name}`]).toBe(sourceDay ? value : "");
+      expect(values[`day${day}Sunrise`]).toBe("");
+    }
     expect(told).toBe(true);
   }
 );

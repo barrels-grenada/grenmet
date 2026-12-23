@@ -128,6 +128,53 @@ const WEATHER_TYPE = /^(day\d)?[Ww]eatherType$/u;
 /** Tides, sun, moon and the midday reading are true only of their own date. */
 const DATED_VALUE =
   /^(day\d)?([Tt]ide\d(Type|Time|Height)|[Ss]unrise|[Ss]unset|sunsetToday|sunriseTomorrow|moonrise|moonset|moonPhase|moonPhaseDate|observedTemperature)$/u;
+const DAY_FIELD = /^day([1-4])(.*)$/u;
+/**
+ * Where an earlier issue holds this field for the same date: an outlook day is
+ * found by its date, not its number. Null when that issue did not cover it.
+ */
+function sourceKey(key: string, fresh: ProductValues, source: ProductValues) {
+  const [, day, name] = DAY_FIELD.exec(key) ?? [];
+  if (!day) return key;
+  const date = fresh[`day${day}Date`];
+  const match = [1, 2, 3, 4].find((n) => source[`day${n}Date`] === date);
+  return match ? `day${match}${name}` : null;
+}
+/** What a copied forecast left empty and how to fill it: two sentences at most. */
+function copyNote(
+  kind: ProductKind,
+  fresh: ProductValues,
+  source: ProductValues
+) {
+  const issued = formatComputedValue(
+    source.issuedAt?.slice(0, 10) ?? "",
+    "date"
+  );
+  const empty = [1, 2, 3, 4].filter(
+    (n) => sourceKey(`day${n}Weather`, fresh, source) === null
+  );
+  const days =
+    empty.length > 1
+      ? `Days ${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} are`
+      : `Day ${empty[0]} is`;
+  const leftOut = {
+    evening:
+      "Tide and sun times were left out: use Fill from tide table on Tonight and on each day, and type the sun times.",
+    midday:
+      "Tide and sun times and the midday temperature were left out: use Fill from tide table and Fill from register, and type the sun times.",
+    other:
+      "Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac.",
+  };
+  return [
+    `Copied from the last issued ${PRODUCT_KINDS[kind]}${issued ? ` of ${issued}` : ""}; check every section against current conditions.`,
+    kind === "evening" && empty.length
+      ? `${days} empty and must be written.`
+      : "",
+    leftOut[kind === "evening" || kind === "midday" ? kind : "other"],
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 /** Forecasts always cover the whole state and are issued by the signed-in forecaster; FastAPI enforces the same on save. */
 function withIssuer(
   kind: ProductKind,
@@ -411,9 +458,11 @@ function ProductEditor({
   /**
    * Forecast wording usually changes little between issues, so a new forecast
    * can start from the last published one. Issue time, validity, area,
-   * forecaster and the values of one date are never carried over, and the
-   * usual review still gates publication. Hazard bulletins and outlooks are not offered this: each
-   * must be assessed afresh.
+   * forecaster and the tide, sun, moon and midday readings are never carried
+   * over. An evening outlook day takes the earlier wording for the same date
+   * only, and stays empty when there is none. The usual review still gates
+   * publication. Hazard bulletins and outlooks are not offered this: each must
+   * be assessed afresh.
    */
   function startFromLastIssued(last: StoredProduct) {
     const fresh = withIssuer(
@@ -422,17 +471,18 @@ function ProductEditor({
       sessionUser.full_name ?? sessionUser.email
     );
     const carried = Object.fromEntries(
-      Object.entries(last.values).filter(
-        ([key]) =>
-          key in fresh && !isComputedField(kind, key) && !DATED_VALUE.test(key)
-      )
+      Object.keys(fresh)
+        .filter((key) => !(isComputedField(kind, key) || DATED_VALUE.test(key)))
+        .flatMap((key) => {
+          const from = sourceKey(key, fresh, last.values);
+          const value = from === null ? undefined : last.values[from];
+          return value === undefined ? [] : [[key, value]];
+        })
     );
     replaceValues({ ...fresh, ...carried });
     setReviewed(false);
     setPreview(null);
-    setMessage(
-      `Copied from the last issued ${PRODUCT_KINDS[kind]} (saved ${format(parseISO(last.updatedAt), "d MMM yyyy, HH:mm")}). Issue time, validity, area and forecaster are set for today. Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac, or type those with no button.${kind === "midday" ? " The midday temperature was left out too." : ""} Check every section against current conditions before publishing.`
-    );
+    setMessage(copyNote(kind, fresh, last.values));
   }
   const fields = visibleProductFields(kind).filter(
     (f) =>

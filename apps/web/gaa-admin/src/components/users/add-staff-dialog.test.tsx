@@ -415,3 +415,77 @@ it("offers roles from every page, and says when they cannot be loaded", async ()
   expect(await screen.findByLabelText("reader")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+/** 101 roles, the ticked one alone on page 2, which can stop answering. */
+function serveTwoPagesOfRoles() {
+  const state = { broken: false };
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, ({ request }) => {
+      const second = new URL(request.url).searchParams.get("page") === "2";
+      if (second && state.broken) return HttpResponse.json({}, { status: 503 });
+      return HttpResponse.json({
+        data: second
+          ? [{ id: ROLE_ID, name: "reader" }]
+          : Array.from({ length: 100 }, (_, i) => ({
+              id: `role-${i}`,
+              name: `role-${i}`,
+            })),
+        count: 101,
+      });
+    })
+  );
+  return state;
+}
+
+it("adds nobody when a ticked role could not be loaded again", async () => {
+  const sent = serveRoleNeedingCode(0);
+  const roles = serveTwoPagesOfRoles();
+  const client = await fillStaffForm();
+  fireEvent.click(await screen.findByLabelText("reader"));
+  roles.broken = true;
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(screen.queryByLabelText("reader")).toBeNull());
+  const save = screen
+    .getAllByRole("button", { name: "Add staff" })
+    .at(-1) as HTMLElement;
+  fireEvent.click(save);
+  expect(
+    await screen.findByText(
+      "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more."
+    )
+  ).toBeVisible();
+  expect(sent).toHaveLength(0);
+  roles.broken = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByLabelText("reader")).toBeChecked();
+  fireEvent.click(save);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ role_ids: [ROLE_ID] });
+});
+
+it("keeps the keyboard on Try again while the roles are read again", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let reads = 0;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, async () => {
+      reads += 1;
+      if (reads <= 2) return HttpResponse.json({}, { status: 503 });
+      await held;
+      return HttpResponse.json({
+        data: [{ id: ROLE_ID, name: "reader" }],
+        count: 1,
+      });
+    })
+  );
+  await fillStaffForm();
+  const button = await screen.findByRole("button", { name: "Try again" });
+  button.focus();
+  fireEvent.click(button);
+  await waitFor(() => expect(reads).toBe(3));
+  expect(button).toHaveFocus();
+  answer();
+  expect(await screen.findByLabelText("reader")).toBeInTheDocument();
+});

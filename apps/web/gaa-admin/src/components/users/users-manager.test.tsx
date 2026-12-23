@@ -712,6 +712,27 @@ it("counts and finds the person after the first hundred", async () => {
   expect(screen.getAllByText("Member Number101").at(0)).toBeInTheDocument();
 });
 
+it("shows the numbers and the arrows of its page buttons", async () => {
+  serveMany(() => true);
+  renderUsers();
+  await screen.findByText(ALL_101);
+  const pages = within(screen.getByRole("navigation", { name: "pagination" }));
+  expect(pages.getByRole("link", { name: "1" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  fireEvent.click(pages.getByRole("link", { name: "2" }));
+  expect(pages.getByRole("link", { name: "2" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  for (const name of ["Go to previous page", "Go to next page"]) {
+    expect(
+      pages.getByRole("link", { name }).querySelector("svg")
+    ).not.toBeNull();
+  }
+});
+
 it("says the list is not whole when page 2 fails, and retries", async () => {
   let working = false;
   serveMany(() => working);
@@ -756,4 +777,72 @@ it("offers every role, past the first hundred", async () => {
   );
   renderUsers();
   expect((await screen.findAllByText("role-100")).at(0)).toBeInTheDocument();
+});
+
+const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
+const OUT_OF_DATE =
+  "The list could not be loaded again, so it may be out of date.";
+
+it("keeps the table and an open Manage when the list cannot be loaded again", async () => {
+  let assignments = ROLE_ASSIGNMENTS.data.slice(0, 1);
+  let broken = false;
+  server.use(
+    http.get(ASSIGNMENTS, ({ request }) => {
+      const forOne = new URL(request.url).searchParams.has("user_id");
+      return broken && !forOne
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json({ data: assignments, count: assignments.length });
+    }),
+    http.delete(`${ASSIGNMENTS}/a-1`, () => {
+      assignments = [];
+      broken = true;
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  fireEvent.click(await manage.findByRole("button", { name: "Revoke staff" }));
+  expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  expect(await manage.findByRole("checkbox", { name: "staff" })).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(within(table).getByText("Grove Example07")).toBeInTheDocument();
+
+  broken = false;
+  // Behind the dialog, so hidden from the accessibility tree for now.
+  fireEvent.click(
+    screen.getByRole("button", { hidden: true, name: "Try again" })
+  );
+  await waitFor(() => expect(screen.queryByText(OUT_OF_DATE)).toBeNull());
+  expect(within(table).queryByText("staff")).toBeNull();
+});
+
+it("keeps the keyboard on Try again while a failed first load is read again", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let reads = 0;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, async () => {
+      reads += 1;
+      // Each load reads page 1 twice before it gives up.
+      if (reads <= 2) {
+        return HttpResponse.json({ detail: "Unavailable" }, { status: 503 });
+      }
+      await held;
+      return HttpResponse.json(USERS);
+    })
+  );
+  renderUsers();
+  const button = await screen.findByRole("button", { name: "Try again" });
+  button.focus();
+  fireEvent.click(button);
+  await waitFor(() => expect(reads).toBe(3));
+  expect(button).toHaveFocus();
+  expect(screen.getByText("Loading the list again.")).toBeVisible();
+  answer();
+  expect(
+    (await screen.findAllByText("Grove Example07")).at(0)
+  ).toBeInTheDocument();
 });

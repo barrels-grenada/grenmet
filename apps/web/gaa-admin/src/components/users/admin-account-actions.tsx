@@ -87,7 +87,8 @@ export function AdminAccountActions({
   function fail(error: unknown) {
     const described = describeSuperuserFailure(error);
     if (described.unexpected) reportError(error, "admin-account-actions");
-    setFailure(described);
+    if (stepUp.isGone()) toast.error(`${user.email}: ${described.message}`);
+    else setFailure(described);
   }
 
   async function submitActivate(afterStepUp = false) {
@@ -113,8 +114,9 @@ export function AdminAccountActions({
     } catch (error) {
       if (isStepUpRequired(error)) {
         // Vouching needs a fresh two-step check (superuser-only action).
+        const notMade = notMadeMessage(user.email);
         if (stepUp.isGone()) {
-          toast.info(notMadeMessage(user.email));
+          toast.info(notMade);
         } else if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,
@@ -122,7 +124,7 @@ export function AdminAccountActions({
             unexpected: false,
           });
         } else {
-          stepUp.ask(() => submitActivate(true));
+          stepUp.ask(() => submitActivate(true), { notMade });
         }
         return;
       }

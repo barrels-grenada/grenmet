@@ -3,7 +3,6 @@
 
 import { useAuthGetRoleAssignments } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
-import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Card,
   CardAction,
@@ -23,7 +22,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@barrelsgd/ui/components/ui/input-group";
-import { Kbd } from "@barrelsgd/ui/components/ui/kbd";
 import {
   Select,
   SelectContent,
@@ -32,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@barrelsgd/ui/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@barrelsgd/ui/components/ui/tabs";
 import type {
   ColumnFiltersState,
   ColumnVisibilityState,
@@ -46,14 +43,7 @@ import {
   getSortedRowModel,
   useLegacyTable,
 } from "@tanstack/react-table/legacy";
-import {
-  Cog,
-  Download,
-  Grid,
-  Rows3,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
@@ -251,9 +241,13 @@ export function UsersManager() {
 
   const queries = [usersQuery, rolesQuery, assignmentsQuery];
   const accessDenied = queries.some((query) => query.error?.status === 403);
+  // Only a list that was never read closes the page. A list that could not be read
+  // again keeps its rows, and with them an open Manage and what it says.
   const loadFailed = queries.some(
-    (query) => query.isError || (query.isPending && query.isFetched)
+    (query) =>
+      !query.data && (query.isError || (query.isPending && query.isFetched))
   );
+  const outdated = queries.filter((query) => query.isError && query.data);
   const loading = queries.some((query) => query.isPending);
 
   if (accessDenied || loadFailed) {
@@ -277,17 +271,18 @@ export function UsersManager() {
 
   return (
     <Card>
-      <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 md:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
+      {/* The buttons get a line of their own until there is room beside the text. */}
+      <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 2xl:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
         <CardTitle className="text-xl leading-none">
           <h1>Users</h1>
         </CardTitle>
-        <CardDescription className="max-w-sm leading-snug">
+        <CardDescription className="max-w-prose leading-snug">
           {actor?.is_superuser
             ? "Onboard staff, appoint roles, and manage account access."
             : "Manage department employment and ordinary staff self-service. Special duties and account security require a system administrator."}
         </CardDescription>
-        <CardAction className="col-start-1 row-start-auto flex w-full flex-wrap justify-start gap-2 justify-self-stretch md:col-start-2 md:row-span-2 md:row-start-1 md:w-auto md:flex-nowrap md:justify-end md:justify-self-end">
-          <InputGroup className="h-7 w-full md:w-64">
+        <CardAction className="col-start-1 row-start-auto mt-2 flex w-full flex-wrap items-center justify-start gap-2 justify-self-stretch 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1 2xl:mt-0 2xl:w-auto 2xl:justify-end 2xl:justify-self-end">
+          <InputGroup className="h-7 w-full sm:w-64">
             <InputGroupAddon align="inline-start">
               <Search className="size-3.5" />
             </InputGroupAddon>
@@ -303,23 +298,11 @@ export function UsersManager() {
               placeholder="Search users..."
               value={searchQuery}
             />
-            <InputGroupAddon align="inline-end">
-              <Kbd className="h-4 text-[10px]">⌘K</Kbd>
-            </InputGroupAddon>
           </InputGroup>
-          <Button size="sm" variant="outline">
-            <SlidersHorizontal /> Hide
-          </Button>
-          <Button size="sm" variant="outline">
-            <Cog /> Customize
-          </Button>
-          <Button size="sm" variant="outline">
-            <Download /> Export
-          </Button>
           <AddStaffDialog />
           {actor?.is_superuser && (
             <>
-              <CreateAccountDialog />
+              <CreateAccountDialog size="sm" />
               <CreateUserDialog
                 roles={roles}
                 rolesIncomplete={rolesIncomplete}
@@ -329,6 +312,19 @@ export function UsersManager() {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
+        {outdated.length > 0 && (
+          <div className="px-4">
+            <RetryNotice
+              busy={outdated.some((query) => query.isFetching)}
+              message="The list could not be loaded again, so it may be out of date."
+              onRetry={() => {
+                for (const query of outdated) {
+                  query.refetch({ cancelRefetch: false });
+                }
+              }}
+            />
+          </div>
+        )}
         {incomplete && (
           <div className="px-4">
             <PagesNotice
@@ -387,21 +383,8 @@ export function UsersManager() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-4">
-          <div className="text-muted-foreground text-sm tabular-nums">
-            {peopleCount} · {selectedCount} selected
-          </div>
-
-          <Tabs defaultValue="list">
-            <TabsList>
-              <TabsTrigger aria-label="List view" value="list">
-                <Rows3 />
-              </TabsTrigger>
-              <TabsTrigger aria-label="Grid view" value="grid">
-                <Grid />
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+        <div className="text-muted-foreground px-4 text-sm tabular-nums">
+          {peopleCount} · {selectedCount} selected
         </div>
 
         <UsersTable

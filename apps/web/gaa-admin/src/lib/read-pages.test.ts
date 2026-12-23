@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_PAGES, PAGE_SIZE, readAllPages, readPages } from "./read-pages";
 
 const rows = (from: number, to: number) =>
@@ -21,7 +21,22 @@ function server(count: number, fail: number[] = []) {
   return { read, seen };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("readPages", () => {
+  it("waits half a second before it tries a page again", async () => {
+    vi.useFakeTimers();
+    const { read, seen } = server(1, [1]);
+    const result = readPages(read).catch((error: Error) => error.message);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(seen.pages).toEqual([1]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.pages).toEqual([1, 1]);
+    await expect(result).resolves.toBe("x");
+  });
+
   it("reads every page, a few at a time, in order", async () => {
     const { read, seen } = server(1001);
     const result = await readPages(read);

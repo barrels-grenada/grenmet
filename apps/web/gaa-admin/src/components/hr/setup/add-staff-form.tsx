@@ -20,6 +20,8 @@ import { addStaff } from "./setup-api";
 
 /** The ordinary staff role is always given by approval, so it is not a choice. */
 const STAFF_ROLE = "staff";
+const ROLE_NOT_LOADED =
+  "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
 interface AddStaffFormProps {
   /** Pre-fills the grade, for a pending registration that already has one. */
@@ -74,18 +76,20 @@ export function AddStaffForm({
   }
 
   // The role list can refresh even while the fields are locked for a code.
-  const visibleRoles = useRef(roles);
+  const visible = useRef({ incomplete: Boolean(rolesGap), roles });
   useLayoutEffect(() => {
-    visibleRoles.current = roles;
-  }, [roles]);
+    visible.current = { incomplete: Boolean(rolesGap), roles };
+  }, [roles, rolesGap]);
 
   async function send(input: StaffAddInput, afterCode = false) {
-    const body = {
-      ...input,
-      role_ids: input.role_ids?.filter((id) =>
-        visibleRoles.current.some((role) => role.id === id)
-      ),
-    };
+    const known = new Set(visible.current.roles.map((role) => role.id));
+    const wanted = input.role_ids ?? [];
+    const body = { ...input, role_ids: wanted.filter((id) => known.has(id)) };
+    // In a whole list a missing role is gone. In a part of it, nobody knows.
+    if (visible.current.incomplete && body.role_ids.length < wanted.length) {
+      fail(ROLE_NOT_LOADED);
+      return;
+    }
     setBusy(true);
     setMessage("");
     setFailed(false);

@@ -382,7 +382,8 @@ describe("employee documents", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe(refusal);
-      expect(alert).toHaveFocus();
+      // The message is drawn first, and gets the focus right after.
+      await waitFor(() => expect(alert).toHaveFocus());
       expect(uploadDocument).toHaveBeenCalledTimes(1);
       // The form stays open with what was typed, so the person can try again.
       expect(screen.getByLabelText("Title")).toHaveValue("Contract");

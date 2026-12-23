@@ -27,7 +27,7 @@ import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { grenadaToday } from "@/components/hr/expiry";
 import type { EmploymentChangeReview } from "@/lib/employment-end";
@@ -247,6 +247,14 @@ export function EmploymentSection({
   // "Load latest values" removes its own button, so focus moves here instead of
   // falling back to the page.
   const departmentRef = useRef<HTMLSelectElement>(null);
+  // False once the dialog closes: nobody reads what is written on the form then.
+  const isShown = useRef(open);
+  useLayoutEffect(() => {
+    isShown.current = open;
+    return () => {
+      isShown.current = false;
+    };
+  }, [open]);
   // The fetched record the snapshot was last set against (at load or save). Only
   // a record fetched after that can show a change made elsewhere; the stale
   // cached record right after this form's own save is not one.
@@ -351,7 +359,10 @@ export function EmploymentSection({
     return { fields, hasChanges, next };
   }
 
-  /** Runs one save request. On failure the plain reason goes on the form and this returns false. */
+  /**
+   * Runs one save request. On failure this returns false, and the plain reason goes on the
+   * form, or into a toast when the dialog was closed meanwhile.
+   */
   async function attempt(request: () => Promise<unknown>): Promise<boolean> {
     try {
       await request();
@@ -359,7 +370,8 @@ export function EmploymentSection({
     } catch (error) {
       const failure = employmentSaveFailure(error);
       if (failure.unexpected) reportError(error, "hr-employment");
-      setSaveError(failure.message);
+      if (isShown.current) setSaveError(failure.message);
+      else toast.error(`${user.username}: ${failure.message}`);
       return false;
     }
   }

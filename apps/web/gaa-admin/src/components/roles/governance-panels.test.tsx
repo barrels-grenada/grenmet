@@ -94,6 +94,42 @@ function stepUpRefusal() {
   );
 }
 describe("Governance panels", () => {
+  it.each([
+    ["people", 403, 1],
+    ["people", 503, 2],
+    ["permissions", 403, 1],
+    ["permissions", 503, 2],
+  ] as const)(
+    "reads the %s as often as the page reader says (answer %i: %i)",
+    async (list, status, times) => {
+      const reads = vi.fn();
+      function refuse() {
+        reads();
+        return HttpResponse.json({ detail: "No" }, { status });
+      }
+      server.use(
+        http.get(`${base}/api/v1/auth/users`, refuse),
+        http.get(`${base}/api/v1/auth/permissions`, refuse)
+      );
+      // The query library tries again by default: these two lists must not.
+      render(
+        <QueryClientProvider
+          client={
+            new QueryClient({
+              defaultOptions: { queries: { retry: 3, retryDelay: 1 } },
+            })
+          }
+        >
+          {list === "people" ? <WorkflowPanel /> : <PermissionSetsPanel />}
+        </QueryClientProvider>
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Administrator access is required."
+      );
+      expect(reads).toHaveBeenCalledTimes(times);
+    }
+  );
+
   it("asks for the authenticator code when a permission save needs step-up, then retries", async () => {
     let puts = 0;
     server.use(

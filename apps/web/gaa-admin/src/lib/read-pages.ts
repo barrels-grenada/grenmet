@@ -7,6 +7,8 @@ export const PAGE_SIZE = 100;
 /** 10,000 rows: far past any staff list, and a stop if a count is wrong. */
 export const MAX_PAGES = 100;
 const PARALLEL = 4;
+/** A short interruption is over by then; two attempts at once would meet the same one. */
+const RETRY_PAUSE_MS = 500;
 
 /** Why a result may not hold the whole list. */
 export type PageGap = "capped" | "changed" | "failed";
@@ -34,6 +36,9 @@ async function readWithRetry<T>(readPage: ReadPage<T>, page: number) {
   } catch (error) {
     if (isRefusal(error)) throw error;
     if (error instanceof Error && error.name === "AbortError") throw error;
+    await new Promise((resolve) => {
+      setTimeout(resolve, RETRY_PAUSE_MS);
+    });
     return readPage(page, PAGE_SIZE);
   }
 }

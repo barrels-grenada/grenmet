@@ -48,6 +48,9 @@ export function RetryNotice({
       <p aria-atomic="true" role="alert">
         {busy ? null : message}
       </p>
+      {busy ? (
+        <span className="text-muted-foreground">Loading the list again.</span>
+      ) : null}
       {onRetry && (
         <Button
           aria-disabled={busy}

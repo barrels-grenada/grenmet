@@ -18,6 +18,7 @@ it("keeps focus, ignores another click and announces the same gap again", () => 
   expect(button).toBeEnabled();
   expect(button).toHaveAttribute("aria-disabled", "true");
   expect(alert).toBeEmptyDOMElement();
+  expect(screen.getByText("Loading the list again.")).toBeVisible();
   fireEvent.click(button);
   expect(retry).toHaveBeenCalledOnce();
 

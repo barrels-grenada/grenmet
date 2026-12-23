@@ -68,9 +68,8 @@ export function CmsAccessControl({
     session.current = { open, stored };
     stepUp.cancel();
     if (!stored) {
-      if (open && stepUp.waiting) {
-        toast.info(cmsNotChangedMessage(user.username));
-      }
+      const say = open ? cmsNotChangedMessage : notMadeMessage;
+      if (stepUp.waiting) toast.info(say(user.username));
       return;
     }
     setCmsAccess(stored);
@@ -163,7 +162,11 @@ export function CmsAccessControl({
       if (isStepUpRequired(error)) {
         if (isClosed() || session.current !== started) sayEnded();
         else if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => saveCmsAccess(true));
+        else {
+          stepUp.ask(() => saveCmsAccess(true), {
+            notMade: notMadeMessage(user.username),
+          });
+        }
         return;
       }
       reportError(error, "cms-access");

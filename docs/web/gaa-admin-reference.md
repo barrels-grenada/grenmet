@@ -42,16 +42,16 @@ Uses `@barrelsgd/auth/server` directly; sign-in goes through auth.barrels.gd.
 
 Consumes FastAPI endpoints (HR, auth, CAP, wxproducts, wxwatch, stores, transport, janitorial) via `@barrelsgd/api-client`. Initialised in `src/components/providers/ApiProvider.tsx`. Configured via `src/lib/api.ts`.
 
-Lists of people, roles and permissions use `src/lib/read-pages.ts` (page 1, then the rest four at a time, at most 100 pages of 100). `readPages` retries a failed page once. A 401 or 403 stops the read immediately. If a later page still fails, the list changes or the limit is reached, it returns the rows it has with a `gap`. The staff table shows the loaded count and a notice instead of claiming nobody matches. During a retry, `users/pages-notice.tsx` keeps keyboard focus on the button and clears the alert so the same warning can be announced again. Screens that require a complete list use `readAllPages`, which throws on a gap.
+Lists of people, roles and permissions use `src/lib/read-pages.ts` (page 1, then the rest four at a time, at most 100 pages of 100). `readPages` tries a failed page once more after half a second, so its queries say `retry: false`. A 401 or 403 stops the read immediately. If a later page still fails, the list changes or the limit is reached, it returns the rows it has with a `gap`. The staff table shows the loaded count and a notice instead of claiming nobody matches. During a retry, `users/pages-notice.tsx` keeps keyboard focus on the button and clears the alert so the same warning can be announced again. Screens that require a complete list use `readAllPages`, which throws on a gap. When a list that is on the screen cannot be loaded again, the staff page keeps its rows and an open Manage and says that they may be out of date; only a missing right, or a list that was never read, replaces the page.
 
-The staff table and Add staff share the role query in `users/use-all-pages.ts`. An effective assignment without a loaded role name shows as “Unknown role”. New user, Manage and Add staff warn when the role list is incomplete. Add staff sends only checked roles still visible, including after code verification. Role changes in Manage, including those caused by employment changes, refresh both the person's assignments and the table through the shared query key.
+The staff table and Add staff share the role query in `users/use-all-pages.ts`. An effective assignment without a loaded role name shows as “Unknown role”, in the table and in Manage. New user, Manage and Add staff warn when the role list is incomplete. Add staff sends only checked roles still visible, including after code verification; when the list is incomplete and a checked role is missing in it, nobody is added and the form says why. Role changes in Manage, including those caused by employment changes, refresh both the person's assignments and the table through the shared query key.
 
 ## Route groups
 
 ```text
 src/app/
   (admin)/           ← main authenticated layout (`GmsAdminShell` wraps `@barrelsgd/admin-kit` `AdminShell`)
-    page.tsx         ← GMS operations dashboard (#4445): next issues (schedule), active CAP warnings, HR approvals, latest TGPY METAR (eregister), duty, WxWatch imagery; panels in `_components/`
+    page.tsx         ← GMS operations dashboard (#4445): next issues (schedule), active CAP warnings (the four of the highest level, the number and the highest level of the rest; an empty list never reads as an all-clear), HR approvals, latest TGPY METAR (eregister), duty, WxWatch imagery; panels in `_components/`
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
     forecast-verification/ ← published forecasts scored against approved MBIA observations (#4102; `gaa-admin.forecast-verification.read`; client page on `GET /forecast-verification/org/mbia`, window 7/30/90 days)
     quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
@@ -74,8 +74,9 @@ counts as had until its own end has passed, also while it is suspended (a
 deactivated account, an ended employment).
 Otherwise a request that was refused for a code is sent again unchanged, as long as
 its role is still ticked. Closing Manage or switching people cancels the waiting
-change and what has not been sent yet; what was not made, and a refusal that arrives
-after that, is told in a toast (`useStepUpRetry().isGone`).
+change and what has not been sent yet. A toast tells what was not made, and any refusal
+or failure that arrives after that: the code prompt says it by itself (`notMade` of
+`useStepUpRetry().ask`), the rest looks at `isGone()`.
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.

@@ -973,6 +973,76 @@ it.each(["users", "roles", "role-assignments"])(
   }
 );
 
+it("does not open Manage again when a refused list comes back without its person", async () => {
+  let working = true;
+  let refused = false;
+  serveMany(() => working);
+  server.use(
+    // Without an answer here, the pages of `serveMany` are asked.
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      refused ? HttpResponse.json({ detail: "No" }, { status: 403 }) : undefined
+    ),
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
+      refused = true;
+      return HttpResponse.json({});
+    })
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <UsersManager />
+    </QueryClientProvider>
+  );
+  await screen.findByText(ALL_101);
+  search("Number101");
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  fireEvent.change(await manage.findByLabelText("Position"), {
+    target: { value: "Forecaster" },
+  });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You do not have permission to manage users."
+    )
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // The right is back, for fewer people or with a list that comes in part.
+  refused = false;
+  working = false;
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByText(FIRST_100)).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Member Number101")).toBeNull();
+});
+
+it("warns in New user when the roles could not be read again", async () => {
+  let broken = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, () =>
+      broken
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json(ROLES)
+    )
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <UsersManager />
+    </QueryClientProvider>
+  );
+  await screen.findAllByText("Grove Example07");
+  broken = true;
+  await act(() => client.invalidateQueries());
+  await screen.findByText(OUT_OF_DATE);
+  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
+  const create = within(await screen.findByRole("dialog"));
+  expect(create.getByText("Some roles may be missing.")).toBeInTheDocument();
+});
+
 it("gives the keyboard back to the row when Manage closes", async () => {
   renderUsers();
   const table = await screen.findByRole("table");

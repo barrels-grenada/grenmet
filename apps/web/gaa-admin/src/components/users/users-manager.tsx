@@ -206,21 +206,28 @@ function ListNotices({
  * Manage for one person, started from a row. A row can leave the table meanwhile: by a
  * filter, by another page, or when the list is read again only in part. The dialog belongs
  * to the page, so it stays open, and what it says stays too. It closes when the whole list
- * comes without the person: they are gone, or not in the care of this manager any more.
+ * comes without the person: they are gone, or not in the care of this manager any more. A
+ * refused list ends it and forgets the person, so nobody finds them open when it comes back.
  */
 function useManage({
   list,
   notices,
+  refused,
   roles,
   rolesIncomplete,
 }: {
   list: Pages<UserPublic> | undefined;
   notices: ReactNode;
+  refused: boolean;
   roles: RolePublic[];
   rolesIncomplete: boolean;
 }) {
   const [person, setPerson] = useState<UserPublic | null>(null);
   const [open, setOpen] = useState(false);
+  if (refused && person) {
+    setPerson(null);
+    setOpen(false);
+  }
   // What the list says now, or what it said last.
   const listed = person && list?.items.find((user) => user.id === person.id);
   if (listed && listed !== person) setPerson(listed);
@@ -264,7 +271,8 @@ export function UsersManager() {
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
   const rolesGap = rolesQuery.data?.gap ?? null;
-  const rolesIncomplete = Boolean(rolesGap);
+  // An old list can lack a role as well.
+  const rolesIncomplete = rolesQuery.isError || Boolean(rolesGap);
   const rows = useMemo(
     () =>
       toUserRows(
@@ -282,9 +290,12 @@ export function UsersManager() {
       roles={rolesQuery}
     />
   );
+  const queries = [usersQuery, rolesQuery, assignmentsQuery];
+  const accessDenied = queries.some((query) => query.error?.status === 403);
   const manage = useManage({
     list: usersQuery.data,
     notices,
+    refused: accessDenied,
     roles,
     rolesIncomplete,
   });
@@ -375,8 +386,6 @@ export function UsersManager() {
     table.setPageIndex(0);
   }
 
-  const queries = [usersQuery, rolesQuery, assignmentsQuery];
-  const accessDenied = queries.some((query) => query.error?.status === 403);
   // Only a list that was never read closes the page. A list that could not be read
   // again keeps its rows, and with them an open Manage and what it says.
   const loadFailed = queries.some(

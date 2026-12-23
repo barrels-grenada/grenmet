@@ -2295,6 +2295,11 @@ fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). 
 carry no cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
+
+`GET /api/v1/cap/alerts/{id}/delivery` requires `cap.alert.read`. After the email job succeeds, its `recipients` field gives four counts. `waiting` includes scheduled retries. `accepted` means the mail service accepted the email. `failed` counts final failures. `skipped` counts mail set aside without sending. No addresses, subjects or service messages are returned.
+
+Waiting mail makes the status `running`. Otherwise the first positive count in the order accepted, failed, skipped gives `succeeded`, `failed` or `skipped`. No subscribers gives four zeros and `succeeded`. If all queued rows are gone, the status stays `succeeded` with `recipients` set to null. Other channels and email jobs that have yet to succeed also have null counts. `POST /api/v1/cap/alerts/{id}/delivery/{channel}/retry` requires `cap.delivery.retry` and returns 409 when the job succeeded, even if all its emails failed.
+
 `POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.review`, split from `cap.alert.approve` in #3424) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
 
 `GET /api/v1/cap/gms-catalogue` (permission `cap.alert.read` or `app.weather.access`, either desk) returns the GMS warning catalogue: the hazard groups and event names, the category labels (`category_labels`: a list of `{key, label}` objects, one per CAP category), the parish geocodes (`ISO3166-2:GD`), and the product and colour rules (MeteoAlarm awareness code and CAP severity per colour). It is read-only; the desk reads it instead of keeping its own copy. The rules change only through a reviewed code change.
@@ -3354,9 +3359,15 @@ replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
 it is rejected or already superseded, or when the optional `updated_at` in the query (the
 entry the observer chose to replace) is not the stored one: then nothing changes. Accepting a replacement of an hour already
-sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
-subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
-correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
+sent to WIS2 sends a correction (`ObservationSend.is_correction`, with the BBB indicator
+`CCA` for the first correction and `CCB` for the next in
+`ObservationSend.correction_indicator`). An email is one when another report of the
+station for the same time went out, by email or to WIS2: then the subject starts `COR` and
+the text carries the indicator, the letter after the highest one emailed for that time. A
+replacement of a draft nobody received is an ordinary report, and a repeat of the same
+report keeps the label of the first email. An email whose observation was replaced or
+changed while it waited is a `409`, as for WIS2. When the database stops the hand-off after
+an approval, the approval still answers as saved and the send history lists it as failed. Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the

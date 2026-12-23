@@ -19,8 +19,16 @@ from src.organisations import record_links
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import hazard_control_router, hazard_router, service
+from . import (
+    hazard_control_router,
+    hazard_link_router,
+    hazard_links,
+    hazard_router,
+    service,
+)
 from .dependencies import CaseContext, has_key, require_case_permission
+from .hazard_models import HazardStatus
+from .hazard_schemas import LinkedHazardPublic
 from .models import (
     Case,
     CaseAction,
@@ -248,6 +256,17 @@ async def _detail(session: SessionDep, context: CaseContext, case: Case) -> Case
     view = await service.detail_of(session, case)
     links = await _links(session, context, [case])
     base = _case(case, view.names.get(case.reported_by), links)
+    linked = None
+    if await has_key(session, context, "hazards.read"):
+        linked = [
+            LinkedHazardPublic(
+                id=h.id,
+                reference=h.reference,
+                title=h.title,
+                status=HazardStatus(h.status),
+            )
+            for h in await hazard_links.hazards_of_case(session, case)
+        ]
     return CaseDetail(
         **base.model_dump(),
         risk_assessments=[_assessment(a) for a in view.assessments],
@@ -255,6 +274,7 @@ async def _detail(session: SessionDep, context: CaseContext, case: Case) -> Case
         investigation=(
             _investigation(view.investigation) if view.investigation else None
         ),
+        hazards=linked,
     )
 
 
@@ -875,5 +895,6 @@ async def waive_investigation(
     return _investigation(view)
 
 
+router.include_router(hazard_link_router.router)
 router.include_router(hazard_router.router)
 router.include_router(hazard_control_router.router)

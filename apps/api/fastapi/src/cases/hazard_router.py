@@ -15,8 +15,8 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 
-from . import hazard_controls, hazards, service
-from .dependencies import CaseContext, require_case_permission
+from . import hazard_controls, hazard_links, hazards, service
+from .dependencies import CaseContext, has_key, require_case_permission
 from .hazard_common import HazardId, public_control
 from .hazard_models import (
     DEFAULT_HAZARD_CLASSES,
@@ -38,8 +38,9 @@ from .hazard_schemas import (
     HazardReviewCreate,
     HazardStatusReason,
     HazardUpdate,
+    LinkedCasePublic,
 )
-from .models import CaseRiskBand
+from .models import CaseRiskBand, CaseStatus
 
 router = APIRouter(tags=["cases"])
 
@@ -131,7 +132,9 @@ def _assessment(
     )
 
 
-async def _detail(session: SessionDep, hazard: Hazard) -> HazardDetail:
+async def hazard_detail(
+    session: SessionDep, context: CaseContext, hazard: Hazard
+) -> HazardDetail:
     view = await hazards.view_of(session, hazard)
     base = _public(
         hazard,
@@ -140,12 +143,24 @@ async def _detail(session: SessionDep, hazard: Hazard) -> HazardDetail:
         index=view.latest_index,
         owner_name=view.names.get(hazard.owner_user_id),
     )
+    linked = None
+    if await has_key(session, context, "cases.read"):
+        linked = [
+            LinkedCasePublic(
+                id=c.id,
+                reference=c.reference,
+                title=c.title,
+                status=CaseStatus(c.status),
+            )
+            for c in await hazard_links.cases_of_hazard(session, hazard)
+        ]
     control_rows = await hazard_controls.controls_of(session, hazard)
     control_names = await hazard_controls.names_of(session, control_rows)
     return HazardDetail(
         **base.model_dump(),
         assessments=[_assessment(a, view.names) for a in view.assessments],
         controls=[public_control(row, control_names) for row in control_rows],
+        cases=linked,
     )
 
 
@@ -315,7 +330,7 @@ async def create_hazard(
         payload=payload,
     )
     await session.commit()
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)
 
 
 @router.get(
@@ -335,7 +350,7 @@ async def get_hazard(
         programme=context.programme,
         hazard_id=hazard_id,
     )
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)
 
 
 @router.patch(
@@ -361,7 +376,7 @@ async def update_hazard(
         payload=payload,
     )
     await session.commit()
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)
 
 
 @router.post(
@@ -400,7 +415,7 @@ async def review_hazard(
         hazard_id=hazard_id,
     )
     await session.commit()
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)
 
 
 @router.post(
@@ -431,7 +446,7 @@ async def retire_hazard(
         reason=payload.reason,
     )
     await session.commit()
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)
 
 
 @router.post(
@@ -459,4 +474,4 @@ async def reopen_hazard(
         reason=payload.reason,
     )
     await session.commit()
-    return await _detail(session, hazard)
+    return await hazard_detail(session, context, hazard)

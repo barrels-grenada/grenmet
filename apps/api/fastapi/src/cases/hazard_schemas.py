@@ -203,20 +203,6 @@ class HazardControlCheckDone(HazardControlPublic):
     check: HazardControlCheckPublic
 
 
-class HazardDetail(HazardPublic):
-    """Assessments oldest first; controls in use first."""
-
-    assessments: list[HazardAssessmentPublic]
-    controls: list[HazardControlPublic]
-
-
-# --- links and overdue --------------------------------------------------------------
-
-
-class HazardCaseLinkCreate(BaseModel):
-    case_id: str = Field(min_length=1, max_length=100)
-
-
 class LinkedCasePublic(BaseModel):
     id: str
     reference: str
@@ -229,6 +215,22 @@ class LinkedHazardPublic(BaseModel):
     reference: str
     title: str
     status: HazardStatus
+
+
+class HazardDetail(HazardPublic):
+    """Assessments oldest first; controls in use first."""
+
+    assessments: list[HazardAssessmentPublic]
+    controls: list[HazardControlPublic]
+    #: The cases linked to this hazard; null when the reader may not read cases.
+    cases: list[LinkedCasePublic] | None = None
+
+
+# --- links and overdue --------------------------------------------------------------
+
+
+class HazardCaseLinkCreate(BaseModel):
+    case_id: str = Field(min_length=1, max_length=100)
 
 
 class OverdueKind(str, Enum):

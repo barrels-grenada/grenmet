@@ -106,6 +106,7 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "hr.payroll.read.department",
         "hr.payroll.read.self",
         "hr.payroll.tables.confirm",
+        "hr.profile_photo.remove",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
@@ -174,7 +175,21 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # (#3424, D3/D4). Holders of the broad key hold them in every default role, and
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
+# Removing someone else's profile photo, split from ``hr.employment.manage`` (#3424).
+# Held by every default role that holds the broad key; migration
+# hrprofilephotoremove20270112 copies it to existing roles.
+PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Shift types and public holidays, shared by every organisation, split from
+# ``roster.manage`` (#3424); migration rostersharedkeys20270113 copies them to existing
+# roles. Only a grant without a scope reaches them, so they are not in
+# ``SCOPE_BOUNDED_KEYS``, and the department authority roles (which always need a
+# department appointment) could never use them and do not list them.
+ROSTER_SHARED_SPLIT_KEYS: tuple[str, ...] = (
+    "roster.shift_types.manage",
+    "roster.holidays.manage",
+    "roster.holidays.remove",
+)
 # Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
 # attendancekeysplits20270103 copies them to existing roles.
 ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
@@ -362,6 +377,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "auth.roles.read",
             "hr.employment.manage",
             *EMPLOYMENT_SPLIT_KEYS,
+            PROFILE_PHOTO_REMOVE_KEY,
             "hr.setup.manage",
             "hr.staff.offboard",
             "hr.staff.approve_registration",
@@ -380,6 +396,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ROSTER_SHARED_SPLIT_KEYS,
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
@@ -720,6 +737,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             "auth.roles.read",
             "hr.employment.manage",
             *EMPLOYMENT_SPLIT_KEYS,
+            PROFILE_PHOTO_REMOVE_KEY,
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
             *ATTENDANCE_SPLIT_KEYS,

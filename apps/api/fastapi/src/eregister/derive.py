@@ -32,6 +32,7 @@ from decimal import Decimal, InvalidOperation
 from math import exp, floor, log
 from typing import Any
 
+from . import value_limits
 from .schemas import SynopWorkbook
 
 MAGNUS_A = 6.1094
@@ -53,14 +54,13 @@ COARSE_STEP_KM = 5
 COARSE_MAX_KM = Decimal(70)
 OVER_70KM_CODE = 89
 KM_CODE_OFFSET = 50
-VISIBILITY_KM_LIMIT = Decimal(1000)
 # Plain ASCII digits only: no exponent, sign, spaces or extra decimals.
 KILOMETRES_FORMAT = re.compile(r"[0-9]+(\.[0-9]+)?")
 BAROMETER_FORMAT = re.compile(r"[0-9]{3,4}(\.[0-9])?")
 
 
 def parse_visibility_km(text: str | None) -> Decimal | None:
-    """The typed kilometres, or None when blank or not a plain non-negative number."""
+    """The typed kilometres; None when blank, not a plain number or not possible."""
     value = (text or "").strip()
     if KILOMETRES_FORMAT.fullmatch(value) is None:
         return None
@@ -68,7 +68,7 @@ def parse_visibility_km(text: str | None) -> Decimal | None:
         km = Decimal(value)
     except InvalidOperation:
         return None
-    if not km.is_finite() or km < 0 or km >= VISIBILITY_KM_LIMIT:
+    if not km.is_finite() or not 0 <= km <= value_limits.VISIBILITY_MAX_KM:
         return None
     return km
 

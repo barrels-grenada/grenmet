@@ -6,6 +6,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
+import { NO_SMALL_CRAFT_WARNING } from "@/components/pages/alert-groups";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { InfoTable } from "@/components/pages/info-table";
 import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
@@ -54,25 +55,29 @@ export default async function BulletinPage({
         description={BULLETIN_GUIDANCE[category]}
         title={`${BULLETIN_CATEGORIES[category]} alerts and warnings`}
       />
-      <ExerciseBanner result={alerts} />
+      <ExerciseBanner only={[BULLETIN_CATEGORIES[category]]} result={alerts} />
       <PageSection heading="Warnings in effect (yellow, orange and red)">
         <LiveAlertGroups
-          emptyLabel={`No ${BULLETIN_CATEGORIES[category].toLowerCase()} warning is in effect for Grenada, Carriacou or Petite Martinique.`}
+          emptyLabel={
+            category === "marine"
+              ? NO_SMALL_CRAFT_WARNING
+              : `No ${BULLETIN_CATEGORIES[category].toLowerCase()} warning is in effect for Grenada, Carriacou or Petite Martinique.`
+          }
           only={[BULLETIN_CATEGORIES[category]]}
           result={alerts}
         />
       </PageSection>
       <PublishedProducts kinds={[category]} />
       {category === "marine" ? (
-        <PageSection heading="Marine advisory thresholds">
+        <PageSection heading="Marine alert and warning thresholds">
           <InfoTable
             caption="Thresholds used by the Grenada Meteorological Service"
             headers={["Product", "Seas", "Wind"]}
             rows={[
-              ["Small Craft Advisory", "2.0 m and above", "20 kt and above"],
-              ["High Surf Advisory", "2.5 m breaking surf", "Any"],
-              ["Gale Warning", "Any", "34 kt and above"],
-              ["Storm Warning", "Any", "48 kt and above"],
+              ["Small craft alert", "2.0 m and above", "20 kt and above"],
+              ["High surf alert", "2.5 m breaking surf", "Any"],
+              ["Gale warning", "Any", "34 kt and above"],
+              ["Storm warning", "Any", "48 kt and above"],
             ]}
           />
         </PageSection>

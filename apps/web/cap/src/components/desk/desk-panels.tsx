@@ -3,20 +3,10 @@ import type {
   CapAuditEventPublic,
 } from "@barrelsgd/api-client";
 import Link from "next/link";
+import { grenadaTime } from "@/lib/desk/board-time";
 import { readSourceBulletinLink } from "@/lib/desk/cap/cap-bulletin-link";
 
-const GRENADA = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "America/Grenada",
-});
-
-/** A UTC instant in Grenada time, or a plain "Not set". */
-export function grenadaTime(iso: string | null | undefined): string {
-  if (!iso) return "Not set";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : `${GRENADA.format(date)} AST`;
-}
+export { grenadaTime } from "@/lib/desk/board-time";
 
 /** The account is staff but may not use the warning desk. */
 export function DeskRefused({ email }: { email: string }) {
@@ -161,7 +151,7 @@ export function SavedAlert({ alert }: { alert: CapAlertPublic }) {
         ) : null}
         {alert.note ? (
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground font-medium">Staff note</dt>
+            <dt className="text-muted-foreground font-medium">Public note</dt>
             <dd className="whitespace-pre-wrap">{alert.note}</dd>
           </div>
         ) : null}

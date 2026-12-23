@@ -105,6 +105,7 @@ POST_VERBS: dict[str, str] = {
     "disable": "close",
     "resolve": "approve",  # decide a flag
     "review": "approve",  # a review decision
+    "review-day": "approve",  # a review decision on every record of a day
     "open": "close",  # open an incident: lifecycle, the other half of close
     "enable": "close",
     "deactivate": "close",
@@ -497,6 +498,7 @@ def test_the_walk_sees_keys_and_every_kind() -> None:
 def test_classify_taxonomy() -> None:
     assert classify("GET", "/x/org/things") == READ
     assert classify("POST", "/x/org/things") == "write"
+    assert classify("POST", "/eregister/observations/review-day") == "approve"
     assert classify("PATCH", "/x/org/things/{id}") == "write"
     assert classify("POST", "/x/org/things/{id}/discard") == "write"
     assert classify("DELETE", "/x/org/things/{id}") == "delete"
@@ -963,10 +965,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
         ("approve", "write"),
         "record an alert review (record_review) and the reviews route on the same key",
     ),
-    "eregister.days.review": (
-        ("approve", "write"),
-        "review a register day (a review decision) and the reviews route on the key",
-    ),
     "absentee.report.create": (
         ("delete", "publish", "write"),
         "own-report lifecycle on one key: create and edit a draft, submit it, delete it",
@@ -986,10 +984,6 @@ SERVICE_MIXED: dict[str, tuple[tuple[str, ...], str]] = {
     "cap.areas.manage": (
         ("delete", "write"),
         "predefined areas: create, update and delete (cap/admin_lists.py)",
-    ),
-    "hr.employment.manage": (
-        ("delete", "write"),
-        "create and edit employment, plus a staff photo removal check (#3424 D3)",
     ),
     "hr.payroll.prepare": (
         ("close", "delete", "publish", "write"),
@@ -1502,14 +1496,9 @@ UNCLASSIFIED: dict[Call, str] = {
     (
         "src/hr/roster/service.py",
         "load_provisional_holidays",
-        "roster.manage",
-    ): READ_ONLY,
+        "roster.holidays.manage",
+    ): "add the provisional calendar of a year",
     ("src/hr/roster/service.py", "require_draft_visible", "roster.manage"): GUARD,
-    (
-        "src/hr/roster/service.py",
-        "require_global_roster_manage",
-        "roster.manage",
-    ): GUARD,
     ("src/hr/roster/service.py", "validate_roster_csv", "roster.import"): READ_ONLY,
     ("src/hr/roster/service.py", "validate_roster_grid", "roster.manage"): READ_ONLY,
     (
@@ -1735,6 +1724,7 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "clock_checked",
             "admin_change_username",
             "resend_verification",
+            "load_provisional_holidays",
         ),
     ),
     (

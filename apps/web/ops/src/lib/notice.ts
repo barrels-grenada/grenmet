@@ -1,7 +1,31 @@
+/** The handover list's path: the one page that keeps a draft. Slug characters only. */
+export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
+
+import { env } from "@/lib/env";
+
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
 /** Seconds the flash cookie lives: long enough for the redirect, short enough to never linger. */
 export const FLASH_MAX_AGE = 20;
+/** A dropped post has the same wording on every return page. */
+export const SIGNED_OUT_FLASH = "signed-out.post";
+
+/**
+ * The lost-post notice outlives a sign-in, so it names its page. Deployed, the
+ * `__Host-` prefix stops other hosts from setting it; it needs `Path=/`.
+ */
+export function lostCookie(page: string): string {
+  const prefix = env.NODE_ENV === "production" ? "__Host-" : "";
+  return `${prefix}ops_lost${page.replaceAll("/", ".")}`;
+}
+
+/** The notice value for one page: a fresh outcome first, then a lost post. */
+export function flashOn(
+  jar: { get: (name: string) => { value: string } | undefined },
+  page: string
+): string | undefined {
+  return (jar.get(FLASH_COOKIE) ?? jar.get(lostCookie(page)))?.value;
+}
 
 /** The outcome of a no-script form post, worded here so the cookie carries only codes. */
 const WORDS: Record<string, string> = {
@@ -18,13 +42,22 @@ const WORDS: Record<string, string> = {
   failed: "That did not go through. Try again.",
 };
 
-const SUBJECT: Record<string, string> = {
+const SUBJECT = {
   entry: "Entry added.",
   incident: "Incident opened.",
   action: "Action recorded.",
+  check: "Checklist updated.",
+  note: "Note added.",
+  reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
 };
+
+export type FormKind = keyof typeof SUBJECT;
+
+function knownForm(form: string): form is FormKind {
+  return Object.hasOwn(SUBJECT, form);
+}
 
 export interface Notice {
   good: boolean;
@@ -36,27 +69,33 @@ export type NoticeWords = Partial<
   Record<string, Partial<Record<string, string>>>
 >;
 
+/** Forms with a text field, which the redirect after a plain post empties. */
+const TYPED: ReadonlySet<FormKind> = new Set([
+  "incident",
+  "action",
+  "note",
+  "reopen",
+  "comment",
+]);
+const NOT_KEPT = " The text you typed was not kept.";
+
 export function noticeFrom(
   result: string | undefined,
   form: string | undefined,
   own: NoticeWords = {}
 ): Notice | null {
   if (!(result && Object.hasOwn(WORDS, result))) return null;
-  if (!(form && Object.hasOwn(SUBJECT, form))) return null;
-  const subject = SUBJECT[form];
-  return {
-    good: result === "ok",
-    text:
-      own[form]?.[result] ??
-      (result === "ok" ? (subject ?? "") : (WORDS[result] ?? "")),
-  };
+  if (!(form && knownForm(form))) return null;
+  const text =
+    own[form]?.[result] ??
+    (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
+  const lost =
+    TYPED.has(form) && (result === "failed" || result === "conflict");
+  return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 
 /** The cookie value for an outcome: two fixed codes, never free text. */
-export function flashValue(
-  result: string,
-  form: "entry" | "incident" | "action" | "close" | "comment"
-) {
+export function flashValue(result: string, form: FormKind) {
   return `${result}.${form}`;
 }
 
@@ -66,6 +105,12 @@ export function noticeFromFlash(
   own?: NoticeWords
 ): Notice | null {
   if (!value) return null;
+  if (value === SIGNED_OUT_FLASH) {
+    return {
+      good: false,
+      text: "Your session ended. This was not saved. Please enter it again.",
+    };
+  }
   const [result, form, ...rest] = value.split(".");
   if (rest.length > 0) return null;
   return noticeFrom(result, form, own);

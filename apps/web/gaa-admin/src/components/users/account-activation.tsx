@@ -13,11 +13,14 @@ import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { AdminAccountActions } from "./admin-account-actions";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -41,7 +44,9 @@ export function AccountActivation({
 }) {
   const actor = useSessionUser();
   return actor?.is_superuser && open ? (
-    <ActivationDetails key={user.id} user={user} />
+    <OneChangeAtATime>
+      <ActivationDetails key={user.id} user={user} />
+    </OneChangeAtATime>
   ) : null;
 }
 
@@ -55,10 +60,17 @@ function ActivationDetails({
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
   const issue = useAuthIssueActivation();
   const revoke = useAuthRevokeActivation();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const stepUp = useStepUpRetry(section);
   const [confirmed, setConfirmed] = useState(false);
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Locked while a link is made or waits for its code: what is shown is what is sent.
+  const { locked, start } = useOneChange();
+  function sayFailed(message: string) {
+    if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
+    else setError(message);
+  }
   async function generate(afterStepUp = false) {
     setError(null);
     try {
@@ -71,12 +83,14 @@ function ActivationDetails({
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
-        if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => generate(true));
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) toast.info(notMade);
+        else if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => generate(true), { notMade });
         return;
       }
       reportError(caught, "account-activation");
-      setError("Unable to issue a link. Refresh the account and try again.");
+      sayFailed("Unable to issue a link. Refresh the account and try again.");
     }
   }
   async function cancel() {
@@ -87,11 +101,16 @@ function ActivationDetails({
       await status.refetch();
     } catch (caught) {
       reportError(caught, "account-activation");
-      setError("Unable to revoke the link. Try again.");
+      sayFailed("Unable to revoke the link. Try again.");
     }
   }
   return (
-    <section aria-label="Account setup" className="flex flex-col gap-3">
+    <section
+      aria-label="Account setup"
+      className="flex flex-col gap-3"
+      ref={section}
+      tabIndex={-1}
+    >
       <h3 className="text-sm font-medium">Account setup & access</h3>
       {status.isPending ? <p>Checking access…</p> : null}
       {status.isError ? (
@@ -149,6 +168,7 @@ function ActivationDetails({
               <label className="flex items-start gap-2 text-sm">
                 <input
                   checked={confirmed}
+                  disabled={locked}
                   onChange={(event) => setConfirmed(event.target.checked)}
                   type="checkbox"
                 />
@@ -160,8 +180,8 @@ function ActivationDetails({
                 and signs out existing sessions. It does not grant app access.
               </p>
               <Button
-                disabled={!confirmed || issue.isPending || revoke.isPending}
-                onClick={() => generate()}
+                disabled={!confirmed || locked}
+                onClick={() => start(() => generate())}
                 type="button"
                 variant="outline"
               >
@@ -173,8 +193,8 @@ function ActivationDetails({
           ) : null}
           {status.data.activation_pending ? (
             <Button
-              disabled={revoke.isPending || issue.isPending}
-              onClick={cancel}
+              disabled={locked}
+              onClick={() => start(cancel)}
               type="button"
               variant="outline"
             >

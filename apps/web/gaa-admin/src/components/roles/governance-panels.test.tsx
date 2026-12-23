@@ -94,6 +94,42 @@ function stepUpRefusal() {
   );
 }
 describe("Governance panels", () => {
+  it.each([
+    ["people", 403, 1],
+    ["people", 503, 2],
+    ["permissions", 403, 1],
+    ["permissions", 503, 2],
+  ] as const)(
+    "reads the %s as often as the page reader says (answer %i: %i)",
+    async (list, status, times) => {
+      const reads = vi.fn();
+      function refuse() {
+        reads();
+        return HttpResponse.json({ detail: "No" }, { status });
+      }
+      server.use(
+        http.get(`${base}/api/v1/auth/users`, refuse),
+        http.get(`${base}/api/v1/auth/permissions`, refuse)
+      );
+      // The query library tries again by default: these two lists must not.
+      render(
+        <QueryClientProvider
+          client={
+            new QueryClient({
+              defaultOptions: { queries: { retry: 3, retryDelay: 1 } },
+            })
+          }
+        >
+          {list === "people" ? <WorkflowPanel /> : <PermissionSetsPanel />}
+        </QueryClientProvider>
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Administrator access is required."
+      );
+      expect(reads).toHaveBeenCalledTimes(times);
+    }
+  );
+
   it("asks for the authenticator code when a permission save needs step-up, then retries", async () => {
     let puts = 0;
     server.use(
@@ -255,6 +291,53 @@ describe("Governance panels", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(screen.queryByText(WORKFLOW_SAVE_FAILED)).toBeNull();
   });
+  it.each([
+    {
+      panel: <WorkflowPanel />,
+      row: "gms · Leave request",
+      save: "Save workflow",
+      url: "workflows/template-1",
+    },
+    {
+      panel: <PermissionSetsPanel />,
+      row: MANAGEMENT_SUMMARY,
+      save: "Save management permissions",
+      url: "roles/:id",
+    },
+  ])(
+    "$save: cancelling the code leaves no failure behind",
+    async ({ panel, row, save, url }) => {
+      let puts = 0;
+      server.use(
+        http.get(`${base}/api/v1/auth/permissions`, () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "p-1",
+                key: "workflow.instance.action",
+                description: "Act",
+              },
+            ],
+            count: 1,
+          })
+        ),
+        http.put(`${base}/api/v1/hr/setup/${url}`, () => {
+          puts += 1;
+          return stepUpRefusal();
+        })
+      );
+      show(panel);
+      fireEvent.click(await screen.findByText(row));
+      fireEvent.click(screen.getByRole("button", { name: save }));
+      await screen.findByLabelText("Authenticator code");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel this change" })
+      );
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+      expect(puts).toBe(1);
+    }
+  );
   it("closes the code prompt when a later workflow save goes through without it", async () => {
     let puts = 0;
     server.use(
@@ -274,6 +357,35 @@ describe("Governance panels", () => {
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(puts).toBe(2);
   });
+  it("closes the code prompt when a later permission save goes through without it", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return puts === 1 ? stepUpRefusal() : HttpResponse.json(role);
+      })
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    const save = screen.getByRole("button", {
+      name: "Save management permissions",
+    });
+    fireEvent.click(save);
+    await screen.findByLabelText("Authenticator code");
+    fireEvent.click(save);
+    await screen.findByText("Permissions saved.");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(puts).toBe(2);
+  });
+
   it("blocks conflicting imports and displays uncertain counts", async () => {
     server.use(
       http.get(`${base}/api/v1/hr/setup/organisation`, () =>
@@ -318,8 +430,16 @@ describe("Governance panels", () => {
       http.get(`${base}/api/v1/auth/permissions`, () =>
         HttpResponse.json({
           data: [
-            { key: "workflow.instance.action", description: "Act" },
-            { key: "workflow.instance.view", description: "View" },
+            {
+              id: "workflow.instance.action",
+              key: "workflow.instance.action",
+              description: "Act",
+            },
+            {
+              id: "workflow.instance.view",
+              key: "workflow.instance.view",
+              description: "View",
+            },
           ],
           count: 2,
         })
@@ -347,10 +467,26 @@ describe("Governance panels", () => {
   it("groups the permission list by domain and shows every key once", async () => {
     let saved: unknown;
     const data = [
-      { key: "cap.alert.publish", description: "Publish" },
-      { key: "cap.alert.cancel", description: "Cancel" },
-      { key: "aviationmet.warnings.cancel", description: "Cancel warning" },
-      { key: "workflow.instance.view", description: "View" },
+      {
+        id: "cap.alert.publish",
+        key: "cap.alert.publish",
+        description: "Publish",
+      },
+      {
+        id: "cap.alert.cancel",
+        key: "cap.alert.cancel",
+        description: "Cancel",
+      },
+      {
+        id: "aviationmet.warnings.cancel",
+        key: "aviationmet.warnings.cancel",
+        description: "Cancel warning",
+      },
+      {
+        id: "workflow.instance.view",
+        key: "workflow.instance.view",
+        description: "View",
+      },
     ];
     server.use(
       http.get(`${base}/api/v1/auth/permissions`, () =>

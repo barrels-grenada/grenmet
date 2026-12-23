@@ -8,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.access import global_permission_keys
 from src.auth.models import User
-from src.auth.policy import has_permission, require_permission
+from src.auth.policy import (
+    has_permission,
+    require_any_permission,
+    require_permission,
+)
 from src.exceptions import AppException
 from src.hr import notifications as hr_notifications
 from src.hr import organisations
@@ -148,12 +152,16 @@ async def require_draft_visible(
         )
 
 
-async def require_global_roster_manage(session: AsyncSession, actor: User) -> None:
-    """Shared catalogues require live global or preserved legacy authority."""
-    require_permission(current_user=actor, permission_key="roster.manage")
+async def require_shared_catalogue(
+    session: AsyncSession, actor: User, key: str
+) -> None:
+    """Shift types and public holidays are shared by every organisation, so ``key``
+    counts only through a role held without a scope: an organisation-wide, department
+    or SELF assignment cannot change what another employer uses."""
+    require_permission(current_user=actor, permission_key=key)
     if actor.is_superuser:
         return
-    if "roster.manage" not in await global_permission_keys(session, actor):
+    if key not in await global_permission_keys(session, actor):
         raise HRPermissionDeniedError(
             "Global roster configuration requires global administrative authority"
         )
@@ -281,6 +289,11 @@ async def assignment_availability(
 
 REQUIRED_CSV_COLUMNS = {"user_id", "assignment_date", "shift_code"}
 
+# The shared catalogues' own keys, split from roster.manage (#3424).
+SHIFT_TYPES_KEY = "roster.shift_types.manage"
+HOLIDAYS_MANAGE_KEY = "roster.holidays.manage"
+HOLIDAYS_REMOVE_KEY = "roster.holidays.remove"
+
 
 # ---------------------------------------------------------------------------
 # Public Holidays
@@ -290,7 +303,7 @@ REQUIRED_CSV_COLUMNS = {"user_id", "assignment_date", "shift_code"}
 async def create_public_holiday(
     *, session: AsyncSession, current_user: User, payload: PublicHolidayCreate
 ) -> PublicHoliday:
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, HOLIDAYS_MANAGE_KEY)
     result = await session.execute(
         select(PublicHoliday).where(PublicHoliday.holiday_date == payload.holiday_date)
     )
@@ -319,7 +332,7 @@ async def update_public_holiday(
     holiday_id: uuid.UUID,
     payload: PublicHolidayUpdate,
 ) -> PublicHoliday:
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, HOLIDAYS_MANAGE_KEY)
     holiday = await get_public_holiday_or_404(session=session, holiday_id=holiday_id)
     clash = await session.scalar(
         select(PublicHoliday).where(
@@ -343,7 +356,7 @@ async def load_provisional_holidays(
     *, session: AsyncSession, current_user: User, year: int
 ) -> list[PublicHoliday]:
     """Add the provisional Grenada calendar for a year; existing dates are kept."""
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, HOLIDAYS_MANAGE_KEY)
     if not MIN_YEAR <= year <= MAX_YEAR:
         raise HRValidationError(f"Year must be between {MIN_YEAR} and {MAX_YEAR}")
     taken = set(
@@ -395,7 +408,7 @@ async def list_public_holidays(
 async def delete_public_holiday(
     *, session: AsyncSession, current_user: User, holiday_id: uuid.UUID
 ) -> None:
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, HOLIDAYS_REMOVE_KEY)
     holiday = await get_public_holiday_or_404(session=session, holiday_id=holiday_id)
     await session.delete(holiday)
     await session.commit()
@@ -578,9 +591,13 @@ async def close_roster_period(
 async def read_shift_catalog(
     *, session: AsyncSession, current_user: User, include_inactive: bool = False
 ) -> list[ShiftCatalog]:
-    # Listing inactive shifts is a management view; gate it on roster.manage.
+    # Listing inactive shifts is a management view: for those who make rosters and for
+    # those who keep the shift types.
     if include_inactive:
-        require_permission(current_user=current_user, permission_key="roster.manage")
+        require_any_permission(
+            current_user=current_user,
+            permission_keys=("roster.manage", SHIFT_TYPES_KEY),
+        )
     else:
         require_permission(current_user=current_user, permission_key="roster.view")
     statement = select(ShiftCatalog).order_by(ShiftCatalog.code)
@@ -611,7 +628,7 @@ def _check_break(shift: ShiftCatalog) -> None:
 async def create_shift(
     *, session: AsyncSession, current_user: User, shift_in: ShiftCatalogCreate
 ) -> ShiftCatalog:
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, SHIFT_TYPES_KEY)
     existing = await session.get(ShiftCatalog, shift_in.code)
     if existing is not None:
         raise HRValidationError(ERROR_SHIFT_CODE_ALREADY_EXISTS)
@@ -635,7 +652,7 @@ async def update_shift(
     code: str,
     shift_in: ShiftCatalogUpdate,
 ) -> ShiftCatalog:
-    await require_global_roster_manage(session, current_user)
+    await require_shared_catalogue(session, current_user, SHIFT_TYPES_KEY)
     db_shift = await session.scalar(
         select(ShiftCatalog)
         .where(ShiftCatalog.code == code)

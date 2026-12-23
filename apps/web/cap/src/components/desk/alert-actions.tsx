@@ -1,19 +1,12 @@
 "use client";
 
-import type {
-  CapAlertPublic,
-  CapValidationResult,
-} from "@barrelsgd/api-client";
+import type { CapAlertPublic } from "@barrelsgd/api-client";
 import {
-  capApproveAlert,
   capCancelAlert,
   capEmergencyPublishAlert,
   capExpireAlert,
   capIssueAlertUpdate,
-  capPublishAlert,
   capRecordAlertReview,
-  capSubmitAlert,
-  capValidateAlert,
 } from "@barrelsgd/api-client";
 import {
   AlertDialog,
@@ -30,77 +23,98 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { useId, useRef, useState, useTransition } from "react";
+import type { AlertCheck } from "@/components/desk/alert-check";
+import { AlertCheckResult, useAlertCheck } from "@/components/desk/alert-check";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
+import type { FinalFocus } from "@/components/desk/publish-dialog";
+import {
+  CONTENT,
+  EmergencyDialog,
+  Fact,
+  StepDialog,
+} from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
+import { checkWords } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
+import type { StepChoice, StepFailure } from "@/lib/desk/publish-steps";
+import {
+  CHANGED,
+  compareForEmergency,
+  isAuthorOf,
+  needsColleague,
+  stateSentence,
+  stepChoices,
+  stepLine,
+  takeSteps,
+} from "@/lib/desk/publish-steps";
 
 type Action =
-  | "approve"
   | "cancel"
   | "changes_requested"
   | "emergency"
   | "expire"
-  | "publish"
   | "reviewed"
-  | "submit"
   | "update";
 
-type Dialog = "cancel" | "emergency" | "expire" | "publish" | null;
+type Dialog = "cancel" | "emergency" | "expire" | null;
+
+/** Opens a dialog from the button pressed, so the focus can return to it. */
+type OpenDialog = (dialog: Dialog, event: MouseEvent<HTMLElement>) => void;
 
 const STATE_TEXT: Record<string, string> = {
-  DRAFT:
-    "Draft. Validate it, then request review. Publishing needs an approval. You may give it yourself while the approval policy allows; a colleague then reviews it afterwards.",
-  SUBMITTED:
-    "Awaiting approval. You may approve it yourself while the approval policy allows; a colleague then marks it reviewed.",
-  APPROVED:
-    "Approved. Publishing issues this alert to the public and every distribution channel.",
+  DRAFT: "Draft. Nothing has gone out yet.",
+  SUBMITTED: "Awaiting approval. Nothing has gone out yet.",
+  APPROVED: "Approved. Nothing goes out until it is published.",
 };
+
+/** What the page says once every step of a button is done, by its last step. */
+const DONE_TEXT = {
+  approve: "Approved.",
+  publish: "Published.",
+  submit: "Review requested.",
+} as const;
+
+const EMERGENCY_DONE =
+  "Published without approval. The reason is in the audit history.";
 
 type ActionResult =
   | { redirect: string }
   | { message: string; formatProblem?: string | null | undefined };
 
 interface ActionContext {
-  alertId: string;
+  alert: CapAlertPublic;
   importConfirmed: boolean;
   reason: string;
 }
 
-async function publishAction(
-  action: "emergency" | "publish",
-  { alertId, importConfirmed, reason }: ActionContext
-): Promise<ActionResult> {
-  const path = { alert_id: alertId };
-  const published =
-    action === "emergency"
-      ? await capEmergencyPublishAlert({
-          path,
-          body: { confirm_imported: importConfirmed, reason },
-        }).unwrap()
-      : await capPublishAlert({
-          path,
-          body: {
-            note: reason || null,
-            confirm_imported: importConfirmed,
-          },
-        }).unwrap();
+/** The saved warning is not the one on the page, so nothing was sent. */
+class WarningChangedError extends Error {}
+
+async function emergencyPublish({
+  alert,
+  importConfirmed,
+  reason,
+}: ActionContext): Promise<ActionResult> {
+  const compared = await compareForEmergency(alert);
+  if (compared === "changed") throw new WarningChangedError();
+  const published = await capEmergencyPublishAlert({
+    path: { alert_id: alert.id },
+    body: { confirm_imported: importConfirmed, reason },
+  }).unwrap();
   return {
     formatProblem: published.snapshot.schema_mismatch ?? null,
     message:
-      action === "emergency"
-        ? "Published without approval. The reason is in the audit history."
-        : "Published.",
+      compared === "same"
+        ? EMERGENCY_DONE
+        : `${EMERGENCY_DONE} The desk could not check whether the warning was changed after you opened it: read what went out.`,
   };
 }
 
 const SIMPLE_ACTIONS = {
-  approve: {
-    call: capApproveAlert,
-    message: "Approved.",
-  },
   cancel: {
     call: capCancelAlert,
     message:
@@ -110,7 +124,6 @@ const SIMPLE_ACTIONS = {
     call: capExpireAlert,
     message: "Marked expired. No public message was sent.",
   },
-  submit: { call: capSubmitAlert, message: "Review requested." },
 } as const;
 
 /** Calls the API for one lifecycle action and says what happened. */
@@ -118,15 +131,13 @@ async function performAction(
   action: Action,
   context: ActionContext
 ): Promise<ActionResult> {
-  const path = { alert_id: context.alertId };
+  const path = { alert_id: context.alert.id };
   const note = context.reason || null;
   if (action === "update") {
     const draft = await capIssueAlertUpdate({ path }).unwrap();
     return { redirect: `/desk/alerts/${draft.id}/edit` };
   }
-  if (action === "emergency" || action === "publish") {
-    return publishAction(action, context);
-  }
+  if (action === "emergency") return emergencyPublish(context);
   if (action === "reviewed" || action === "changes_requested") {
     await capRecordAlertReview({
       path,
@@ -160,17 +171,7 @@ function FormatProblemNotice({ problem }: { readonly problem: string }) {
   );
 }
 
-function ImportedNotice({
-  alert,
-  confirmed,
-  onConfirmedChange,
-  showConfirm,
-}: {
-  readonly alert: CapAlertPublic;
-  readonly confirmed: boolean;
-  readonly onConfirmedChange: (value: boolean) => void;
-  readonly showConfirm: boolean;
-}) {
+function ImportedNotice({ alert }: { readonly alert: CapAlertPublic }) {
   return (
     <div
       className="border-warning bg-warning-soft text-warning-soft-foreground space-y-2 rounded-lg border p-4"
@@ -185,17 +186,6 @@ function ImportedNotice({
           {alert.schema_error ?? "no details recorded"}.
         </p>
       )}
-      {showConfirm ? (
-        <label className="text-body-sm flex items-start gap-2">
-          <input
-            checked={confirmed}
-            onChange={(event) => onConfirmedChange(event.target.checked)}
-            type="checkbox"
-          />
-          I have checked this imported alert against its source and it is right
-          to publish it as ours.
-        </label>
-      ) : null}
     </div>
   );
 }
@@ -255,51 +245,25 @@ function SelfApprovalReview({
   return null;
 }
 
-function ValidationSummary({
-  result,
-}: {
-  readonly result: CapValidationResult;
-}) {
-  return (
-    <div className="text-body-sm space-y-1" role="status">
-      <p className="font-semibold">
-        {result.is_valid ? "Validation passed." : "Validation failed."}
-      </p>
-      <ul className="list-disc pl-5">
-        {[...new Set(result.errors ?? [])].map((text) => (
-          <li className="text-destructive" key={`e-${text}`}>
-            Error: {text}
-          </li>
-        ))}
-        {[...new Set(result.warnings ?? [])].map((text) => (
-          <li key={`w-${text}`}>Warning: {text}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 function WithdrawSection({
   alert,
   busy,
   id,
-  note,
-  onNote,
+  onReason,
   onRun,
   permissions,
+  onOpen,
   reason,
-  setDialog,
   updatable,
 }: {
   readonly alert: CapAlertPublic;
   readonly busy: boolean;
   readonly id: string;
-  readonly note: string;
-  readonly onNote: (value: string) => void;
+  readonly onReason: (value: string) => void;
   readonly onRun: (action: Action) => void;
   readonly permissions: DeskPermissions;
   readonly reason: string;
-  readonly setDialog: (dialog: Dialog) => void;
+  readonly onOpen: OpenDialog;
   readonly updatable: boolean;
 }) {
   return (
@@ -330,16 +294,16 @@ function WithdrawSection({
               <Textarea
                 id={`${id}-reason`}
                 maxLength={2000}
-                onChange={(event) => onNote(event.target.value)}
-                value={note}
+                onChange={(event) => onReason(event.target.value)}
+                value={reason}
               />
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
             {permissions.cancel && can(alert, "cancel") ? (
               <Button
-                disabled={!reason}
-                onClick={() => setDialog("cancel")}
+                disabled={!reason.trim()}
+                onClick={(event) => onOpen("cancel", event)}
                 type="button"
                 variant="destructive"
               >
@@ -348,7 +312,7 @@ function WithdrawSection({
             ) : null}
             {permissions.expire && can(alert, "expire") ? (
               <Button
-                onClick={() => setDialog("expire")}
+                onClick={(event) => onOpen("expire", event)}
                 type="button"
                 variant="outline"
               >
@@ -357,8 +321,9 @@ function WithdrawSection({
             ) : null}
           </div>
           <p className="text-body-sm text-muted-foreground">
-            Cancel issues a public CAP Cancel message retracting this alert.
-            Mark expired lets it lapse without any new public message.
+            Cancel issues a public CAP Cancel message retracting this alert, and
+            your reason goes out with it. Mark expired lets it lapse without any
+            new public message.
           </p>
         </>
       ) : null}
@@ -366,93 +331,147 @@ function WithdrawSection({
   );
 }
 
-function ReviewButtons({
-  alert,
-  awaitingReview,
-  emergencyOffered,
-  importOk,
-  isAuthor,
-  onRun,
-  permissions,
-  ready,
-  reason,
-  setDialog,
+/** The steps this person can take, the main one first, each with its reason when off. */
+function StepButtons({
+  blocked,
+  choices,
+  onChoose,
 }: {
-  readonly alert: CapAlertPublic;
-  readonly awaitingReview: boolean;
-  readonly emergencyOffered: boolean;
-  readonly importOk: boolean;
-  readonly isAuthor: boolean;
+  /** Why nothing can be pressed yet (the check), for buttons without a reason of their own. */
+  readonly blocked: string | null;
+  readonly choices: readonly StepChoice[];
+  readonly onChoose: (
+    choice: StepChoice,
+    event: MouseEvent<HTMLElement>
+  ) => void;
+}) {
+  const id = useId();
+  if (choices.length === 0) return null;
+  const why = choices[0]?.blocked ?? blocked;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {choices.map((choice, index) => (
+          <Button
+            aria-describedby={why ? id : undefined}
+            disabled={why !== null}
+            key={choice.label}
+            onClick={(event) => onChoose(choice, event)}
+            type="button"
+            variant={index === 0 ? "default" : "outline"}
+          >
+            {choice.label}
+          </Button>
+        ))}
+      </div>
+      {why ? (
+        <p className="text-body-sm text-muted-foreground" id={id}>
+          {why}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function NoteField({
+  label,
+  note,
+  onNote,
+}: {
+  readonly label: string;
+  readonly note: string;
+  readonly onNote: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        maxLength={2000}
+        onChange={(event) => onNote(event.target.value)}
+        value={note}
+      />
+    </div>
+  );
+}
+
+/** A colleague's review: recorded in the audit history, changes no state. */
+function ColleagueReview({
+  hasNote,
+  onRun,
+}: {
+  readonly hasNote: boolean;
   readonly onRun: (action: Action) => void;
-  readonly permissions: DeskPermissions;
-  readonly ready: boolean;
-  readonly reason: string;
-  readonly setDialog: (dialog: Dialog) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button onClick={() => onRun("reviewed")} type="button" variant="ghost">
+        Mark reviewed
+      </Button>
+      <Button
+        aria-describedby={hasNote ? undefined : id}
+        disabled={!hasNote}
+        onClick={() => onRun("changes_requested")}
+        type="button"
+        variant="ghost"
+      >
+        Request changes
+      </Button>
+      {hasNote ? null : (
+        <p className="text-body-sm text-muted-foreground" id={id}>
+          Write a note first
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Closed and apart from the normal steps, so it is never pressed by habit. It
+ * does not wait for the check: in an emergency nothing may hold it back.
+ */
+function EmergencySection({
+  busy,
+  onOpen,
+}: {
+  readonly busy: boolean;
+  readonly onOpen: OpenDialog;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {can(alert, "submit") && permissions.submit ? (
+    <details className="border-destructive/50 rounded-lg border p-4">
+      <summary className="cursor-pointer font-semibold">Emergency</summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-body-sm">
+          Use this only when a warning must go out now and nobody can approve
+          it: it skips the approval, and your reason is kept in the audit
+          history.
+        </p>
         <Button
-          disabled={!ready}
-          onClick={() => onRun("submit")}
-          type="button"
-          variant="outline"
-        >
-          Request review
-        </Button>
-      ) : null}
-      {can(alert, "approve") && permissions.approve ? (
-        <Button
-          disabled={!ready}
-          onClick={() => onRun("approve")}
-          type="button"
-          variant="outline"
-        >
-          Approve
-        </Button>
-      ) : null}
-      {permissions.review &&
-      !isAuthor &&
-      awaitingReview &&
-      !alert.review_pending ? (
-        <>
-          <Button
-            onClick={() => onRun("reviewed")}
-            type="button"
-            variant="ghost"
-          >
-            Mark reviewed
-          </Button>
-          <Button
-            disabled={!reason}
-            onClick={() => onRun("changes_requested")}
-            type="button"
-            variant="ghost"
-          >
-            Request changes
-          </Button>
-        </>
-      ) : null}
-      {permissions.publish ? (
-        <Button
-          disabled={!(ready && importOk && can(alert, "publish"))}
-          onClick={() => setDialog("publish")}
-          type="button"
-        >
-          Publish
-        </Button>
-      ) : null}
-      {emergencyOffered ? (
-        <Button
-          disabled={!(ready && importOk && reason)}
-          onClick={() => setDialog("emergency")}
+          disabled={busy}
+          onClick={(event) => onOpen("emergency", event)}
           type="button"
           variant="destructive"
         >
           Emergency publish
         </Button>
+      </div>
+    </details>
+  );
+}
+
+/** Which step failed, where the warning stands now, and why. */
+function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
+  return (
+    <DeskErrorNotice error={failure.error}>
+      {failure.steps.length > 1 ? (
+        <p className="font-semibold">
+          Stopped at {stepLine(failure.steps, failure.failedAt)}.
+        </p>
       ) : null}
-    </div>
+      <p>{stateSentence(failure.state)}</p>
+    </DeskErrorNotice>
   );
 }
 
@@ -467,14 +486,6 @@ function canIssueUpdate(
     !alert.import_source &&
     Boolean(alert.schema_conformant) &&
     permissions.create
-  );
-}
-
-/** The creator and everyone who saved an edit: the server treats them all as authors. */
-function isAuthorOf(alert: CapAlertPublic, userId: string): boolean {
-  return (
-    alert.created_by_user_id === userId ||
-    (alert.author_user_ids ?? []).includes(userId)
   );
 }
 
@@ -496,6 +507,93 @@ function stageFlags(alert: CapAlertPublic, permissions: DeskPermissions) {
   };
 }
 
+/** The normal road: the check, the steps this person can take, and the note. */
+function ReviewSection({
+  alert,
+  awaitingReview,
+  busy,
+  check,
+  note,
+  onChoose,
+  onNote,
+  onRun,
+  permissions,
+  refreshing,
+  userId,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly awaitingReview: boolean;
+  readonly busy: boolean;
+  readonly check: AlertCheck;
+  readonly note: string;
+  readonly onChoose: (
+    choice: StepChoice,
+    event: MouseEvent<HTMLElement>
+  ) => void;
+  readonly onNote: (value: string) => void;
+  readonly onRun: (action: Action) => void;
+  readonly permissions: DeskPermissions;
+  readonly refreshing: boolean;
+  readonly userId: string;
+}) {
+  return (
+    <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
+      <legend className="px-1 font-semibold">Review and publish</legend>
+      <div className="text-body-sm text-muted-foreground space-y-1">
+        <p>{STATE_TEXT[alert.lifecycle_state]}</p>
+        {alert.lifecycle_state === "DRAFT" &&
+        permissions.approve &&
+        needsColleague(alert, userId) ? (
+          <p>
+            You wrote or edited this warning, so a colleague must approve it.
+          </p>
+        ) : null}
+      </div>
+      <AlertCheckResult check={check} />
+      <StepButtons
+        blocked={
+          busy || refreshing
+            ? "Wait for the current step to finish"
+            : check.blocked
+        }
+        choices={stepChoices(alert, permissions, userId)}
+        onChoose={onChoose}
+      />
+      {permissions.edit && isEditable(alert) ? (
+        <Button asChild variant="outline">
+          <Link href={`/desk/alerts/${alert.id}/edit` as Route}>
+            Edit draft
+          </Link>
+        </Button>
+      ) : null}
+      {permissions.review &&
+      !isAuthorOf(alert, userId) &&
+      awaitingReview &&
+      !alert.review_pending ? (
+        <>
+          <NoteField
+            label="Note (needed for a change request)"
+            note={note}
+            onNote={onNote}
+          />
+          <ColleagueReview hasNote={note.trim() !== ""} onRun={onRun} />
+        </>
+      ) : (
+        <details>
+          <summary className="text-body-sm cursor-pointer">Add a note</summary>
+          <div className="mt-2">
+            <NoteField
+              label="Note for the audit history (optional)"
+              note={note}
+              onNote={onNote}
+            />
+          </div>
+        </details>
+      )}
+    </fieldset>
+  );
+}
+
 export interface AlertActionsProps {
   alert: CapAlertPublic;
   permissions: DeskPermissions;
@@ -515,55 +613,65 @@ export function AlertActions({
 }: AlertActionsProps) {
   const router = useRouter();
   const id = useId();
+  const [refreshing, startRefresh] = useTransition();
   const [busy, setBusy] = useState(false);
+  // Three texts that never fill each other: the note stays in the audit history,
+  // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
+  const [withdrawReason, setWithdrawReason] = useState("");
+  const [emergencyReason, setEmergencyReason] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [chosen, setChosen] = useState<StepChoice | null>(null);
   const [error, setError] = useState<DeskError | null>(null);
+  const [failure, setFailure] = useState<StepFailure | null>(null);
   const [message, setMessage] = useState("");
   const [formatProblem, setFormatProblem] = useState<string | null>(null);
-  const [checked, setChecked] = useState(false);
-  const [importConfirmed, setImportConfirmed] = useState(false);
-  const [validation, setValidation] = useState<{
-    result: CapValidationResult;
-    version: string;
-  } | null>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
-  const version = `${alert.id}:${alert.updated_at}:${alert.lifecycle_state}`;
-  const valid =
-    validation?.version === version && validation.result.is_valid === true;
-  const ready = valid && checked;
-  const imported = Boolean(alert.import_source);
-  const importOk = !imported || importConfirmed;
+  const stage = stageFlags(alert, permissions);
+  const check = useAlertCheck(
+    alert.id,
+    `${alert.id}:${alert.updated_at}:${alert.lifecycle_state}`,
+    stage.inReview
+  );
   const isAuthor = isAuthorOf(alert, userId);
-  const reason = note.trim();
+  const updatable = canIssueUpdate(alert, permissions);
 
-  async function validate() {
+  // Back to the button after "Go back"; to the result once a step was started.
+  const finalFocus: FinalFocus = () =>
+    openerRef.current?.isConnected ? openerRef.current : statusRef.current;
+
+  function start(text: string) {
+    openerRef.current = null;
     setBusy(true);
+    setDialog(null);
+    setChosen(null);
     setError(null);
-    try {
-      const result = await capValidateAlert({
-        path: { alert_id: alert.id },
-      }).unwrap();
-      setValidation({ result, version });
-      setChecked(false);
-    } catch (caught) {
-      setError(describeDeskError(caught));
-    } finally {
-      setBusy(false);
-    }
+    setFailure(null);
+    setMessage(text);
   }
 
-  async function run(action: Action) {
+  const open: OpenDialog = (next, event) => {
+    openerRef.current = event.currentTarget;
+    setDialog(next);
+  };
+
+  function textFor(action: Action): string {
+    if (action === "emergency") return emergencyReason.trim();
+    if (action === "cancel" || action === "expire")
+      return withdrawReason.trim();
+    return note.trim();
+  }
+
+  async function run(action: Action, importConfirmed = false) {
     if (busy) return;
-    setBusy(true);
-    setError(null);
-    setMessage("");
-    setDialog(null);
+    start("Working…");
     try {
       const result = await performAction(action, {
-        alertId: alert.id,
+        alert,
         importConfirmed,
-        reason,
+        reason: textFor(action),
       });
       if ("redirect" in result) {
         router.push(result.redirect as Route);
@@ -574,35 +682,65 @@ export function AlertActions({
       }
       setMessage(result.message);
       setNote("");
-      setChecked(false);
-      setValidation(null);
-      router.refresh();
+      setWithdrawReason("");
+      setEmergencyReason("");
     } catch (caught) {
-      setError(describeDeskError(caught));
-      setValidation(null);
-      setChecked(false);
-      router.refresh();
+      setMessage("");
+      if (caught instanceof WarningChangedError) {
+        setError(CHANGED);
+        // The reason was written for the older text.
+        setEmergencyReason("");
+      } else {
+        setError(describeDeskError(caught));
+      }
+      check.again();
     } finally {
       setBusy(false);
     }
+    startRefresh(() => router.refresh());
   }
 
-  const { inReview, awaitingReview, withdrawable, emergencyOffered } =
-    stageFlags(alert, permissions);
-  const updatable = canIssueUpdate(alert, permissions);
+  async function runSteps(importConfirmed: boolean) {
+    if (busy || !chosen) return;
+    const { steps } = chosen;
+    start("Working…");
+    const outcome = await takeSteps({
+      alert,
+      importConfirmed,
+      note: note.trim() || null,
+      onStep: (index) => setMessage(`Working on ${stepLine(steps, index)}…`),
+      steps,
+    });
+    if (outcome.ok) {
+      setMessage(DONE_TEXT[steps.at(-1) ?? "publish"]);
+      setFormatProblem(outcome.formatProblem);
+      setNote("");
+    } else {
+      setMessage("");
+      setFailure(outcome);
+      // The first step took the note with it.
+      if (outcome.failedAt > 0) setNote("");
+      check.again();
+    }
+    setBusy(false);
+    startRefresh(() => router.refresh());
+  }
 
   return (
     <div className="space-y-4">
       {formatProblem ? <FormatProblemNotice problem={formatProblem} /> : null}
-      {message ? (
-        <p
-          className="bg-muted text-body-sm rounded-lg border p-3"
-          role="status"
-        >
-          {message}
-        </p>
-      ) : null}
+      <div
+        className={
+          message ? "bg-muted text-body-sm rounded-lg border p-3" : "sr-only"
+        }
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+      >
+        {message ? <p>{message}</p> : null}
+      </div>
       <DeskErrorNotice error={error} />
+      {failure ? <StepFailureNotice failure={failure} /> : null}
 
       <SelfApprovalReview
         alert={alert}
@@ -611,121 +749,88 @@ export function AlertActions({
         onRun={run}
       />
 
-      {imported && (inReview || withdrawable) ? (
-        <ImportedNotice
+      {alert.import_source && (stage.inReview || stage.withdrawable) ? (
+        <ImportedNotice alert={alert} />
+      ) : null}
+
+      {stage.inReview ? (
+        <ReviewSection
           alert={alert}
-          confirmed={importConfirmed}
-          onConfirmedChange={setImportConfirmed}
-          showConfirm={inReview}
+          awaitingReview={stage.awaitingReview}
+          busy={busy}
+          check={check}
+          note={note}
+          onChoose={(choice, event) => {
+            openerRef.current = event.currentTarget;
+            setChosen(choice);
+          }}
+          onNote={setNote}
+          onRun={run}
+          permissions={permissions}
+          refreshing={refreshing}
+          userId={userId}
         />
       ) : null}
 
-      {inReview ? (
-        <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
-          <legend className="px-1 font-semibold">Review and publish</legend>
-          <p className="text-body-sm text-muted-foreground">
-            {STATE_TEXT[alert.lifecycle_state]}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {permissions.edit && isEditable(alert) ? (
-              <Button asChild variant="outline">
-                <Link href={`/desk/alerts/${alert.id}/edit` as Route}>
-                  Edit draft
-                </Link>
-              </Button>
-            ) : null}
-            <Button onClick={validate} type="button" variant="outline">
-              Validate
-            </Button>
-          </div>
-          {validation?.version === version ? (
-            <ValidationSummary result={validation.result} />
-          ) : null}
-          <label className="text-body-sm flex items-start gap-2">
-            <input
-              checked={ready}
-              disabled={!valid}
-              onChange={(event) => setChecked(event.target.checked)}
-              type="checkbox"
-            />
-            I have reviewed this saved alert and its validation results.
-          </label>
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-note`}>
-              Note (needed for a change request or emergency publish)
-            </Label>
-            <Textarea
-              id={`${id}-note`}
-              maxLength={2000}
-              onChange={(event) => setNote(event.target.value)}
-              value={note}
-            />
-          </div>
-          <ReviewButtons
-            alert={alert}
-            awaitingReview={awaitingReview}
-            emergencyOffered={emergencyOffered}
-            importOk={importOk}
-            isAuthor={isAuthor}
-            onRun={run}
-            permissions={permissions}
-            ready={ready}
-            reason={reason}
-            setDialog={setDialog}
-          />
-          {emergencyOffered ? (
-            <p className="text-body-sm text-muted-foreground">
-              Emergency publish skips approval. Write the reason in the note; it
-              is recorded in the audit history and the duty supervisor sees it.
-            </p>
-          ) : null}
-        </fieldset>
+      {stage.emergencyOffered ? (
+        <EmergencySection busy={busy} onOpen={open} />
       ) : null}
 
-      {withdrawable || updatable ? (
+      {stage.withdrawable || updatable ? (
         <WithdrawSection
           alert={alert}
           busy={busy}
           id={id}
-          note={note}
-          onNote={setNote}
+          onOpen={open}
+          onReason={setWithdrawReason}
           onRun={run}
           permissions={permissions}
-          reason={reason}
-          setDialog={setDialog}
+          reason={withdrawReason}
           updatable={updatable}
         />
       ) : null}
 
-      <Confirm
-        action="Publish now"
-        description="This issues the alert to the public and every distribution channel."
-        onConfirm={() => run("publish")}
-        onOpenChange={(open) => setDialog(open ? "publish" : null)}
-        open={dialog === "publish"}
-        title="Publish this alert?"
+      <StepDialog
+        alert={alert}
+        finalFocus={finalFocus}
+        notes={checkWords(check.result?.warnings ?? [])}
+        onClose={() => setChosen(null)}
+        onConfirm={runSteps}
+        selfApproving={isAuthor}
+        steps={chosen?.steps ?? null}
       />
-      <Confirm
-        action="Confirm emergency publish"
-        description="This issues the alert to the public without any approval. Your reason is recorded in the audit history."
-        onConfirm={() => run("emergency")}
-        onOpenChange={(open) => setDialog(open ? "emergency" : null)}
+      <EmergencyDialog
+        alert={alert}
+        finalFocus={finalFocus}
+        onClose={() => {
+          setDialog(null);
+          setEmergencyReason("");
+        }}
+        onConfirm={(importConfirmed) => run("emergency", importConfirmed)}
+        onReason={setEmergencyReason}
         open={dialog === "emergency"}
-        title="Emergency publish without approval?"
+        problems={checkWords(check.result?.errors ?? [])}
+        reason={emergencyReason}
       />
       <Confirm
         action="Confirm cancellation"
-        description="This issues a public CAP Cancel message retracting the published alert. It cannot be undone."
+        description="This issues a public CAP Cancel message with your reason, retracting the published alert. It cannot be undone."
+        finalFocus={finalFocus}
         onConfirm={() => run("cancel")}
-        onOpenChange={(open) => setDialog(open ? "cancel" : null)}
+        onOpenChange={(next) => setDialog(next ? "cancel" : null)}
         open={dialog === "cancel"}
         title="Cancel this alert?"
-      />
+      >
+        <dl className="text-body-sm">
+          <Fact term="Public reason">{withdrawReason.trim()}</Fact>
+        </dl>
+      </Confirm>
       <Confirm
         action="Confirm: mark expired"
         description="The alert leaves the public active list at once. No public CAP message is sent."
+        finalFocus={finalFocus}
         onConfirm={() => run("expire")}
-        onOpenChange={(open) => setDialog(open ? "expire" : null)}
+        onOpenChange={(next) => setDialog(next ? "expire" : null)}
         open={dialog === "expire"}
         title="Mark this alert expired?"
       />
@@ -735,14 +840,18 @@ export function AlertActions({
 
 function Confirm({
   action,
+  children,
   description,
+  finalFocus,
   onConfirm,
   onOpenChange,
   open,
   title,
 }: {
   action: string;
+  children?: ReactNode;
   description: string;
+  finalFocus: FinalFocus;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -750,9 +859,10 @@ function Confirm({
 }) {
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent className={CONTENT} finalFocus={finalFocus}>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel>Go back</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{action}</AlertDialogAction>

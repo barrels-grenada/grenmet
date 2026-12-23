@@ -20,7 +20,14 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api", () => api);
 
-import { fetchHandoverPdf, handOver, takeOver } from "./handover";
+import {
+  changeFollowUp,
+  fetchHandoverPdf,
+  HANDOVER_CONFLICTS,
+  handOver,
+  takeBack,
+  takeOver,
+} from "./handover";
 import { handoverFormSchema } from "./inputs";
 import { toLocalInput } from "./log-day";
 
@@ -99,6 +106,37 @@ describe("handover writes", () => {
     expect((await takeOver("tok", "other", "olh_1")).kind).toBe("not-found");
     expect(api.acknowledgeHandover).not.toHaveBeenCalled();
     expect(await fetchHandoverPdf("tok", "other", "olh_1")).toBe(404);
+  });
+
+  it("marks and closes an open item", async () => {
+    expect(await changeFollowUp("tok", "gaa", "ole_1", "open")).toEqual({
+      kind: "ok",
+      message: "Marked as an open item.",
+    });
+    expect(await changeFollowUp("tok", "gaa", "ole_1", "close")).toEqual({
+      kind: "ok",
+      message: "Item closed.",
+    });
+    expect(api.setLogEntryFollowUp.mock.calls).toEqual([
+      ["tok", "org_1", "ole_1", true],
+      ["tok", "org_1", "ole_1", false],
+    ]);
+    api.setLogEntryFollowUp.mockRejectedValue(new api.OpsApiError(409));
+    expect(await changeFollowUp("tok", "gaa", "ole_1", "close")).toEqual({
+      kind: "conflict",
+      message: HANDOVER_CONFLICTS.followUp,
+    });
+  });
+
+  it("withdraws a handover, or says why not", async () => {
+    expect((await takeBack("tok", "gaa", "olh_1")).kind).toBe("ok");
+    expect(api.takeBackHandover).toHaveBeenCalledWith("tok", "org_1", "olh_1");
+    api.takeBackHandover.mockRejectedValue(new api.OpsApiError(409));
+    expect(await takeBack("tok", "gaa", "olh_1")).toEqual({
+      kind: "conflict",
+      message: HANDOVER_CONFLICTS.takeBack,
+    });
+    expect((await takeBack("tok", "other", "olh_1")).kind).toBe("not-found");
   });
 
   it("passes a PDF refusal on and hides an API failure", async () => {

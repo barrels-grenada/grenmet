@@ -1,8 +1,13 @@
 """Latest MBIA SYNOP decoded for the public site.
 
-Readings go public when saved and are labelled provisional until accepted
-(real-time practice); rejected and superseded readings never appear. Only the
-decoded fields in ``PublicObservation`` leave this module.
+An hour goes public once it is accepted (owner, 22 Dec 2026). One exception keeps
+the pages from going empty: an hour the hourly-sheet importer made (its notes begin
+with ``IMPORT_NOTE_PREFIX``) is public while still a draft, labelled provisional
+until accepted. Archive (``historical``) hours are official as recorded. A
+correction that is not approved yet changes nothing: the version it replaces stays
+public until the correction is accepted. ``PUBLIC_ROW`` holds the rule once;
+every public query reads it. Rejected readings never appear. Only the decoded fields
+in ``PublicObservation`` leave this module.
 """
 
 import calendar
@@ -13,10 +18,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import derive
+from . import derive, value_limits
+from .cl1_import import IMPORT_NOTE_PREFIX
 from .code_tables import FOUR_DIGIT_GROUP, RAIN_PERIOD_HOURS, THREE_DIGIT_GROUP
 from .rules import HUMIDITY_SIGN, MAX_PERCENT
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
@@ -89,12 +95,6 @@ _WEATHER_RANGES: tuple[tuple[range, str], ...] = (
 
 # The longest group these decoders read is five digits; a longer run is no reading.
 MAX_GROUP_DIGITS = 5
-# The range the monthly totals and the climate indices accept.
-MAX_RAIN_MM = 1000.0
-# The strongest gust on record is 220 kt (WMO, Barrow Island 1996).
-MAX_WIND_KT = 250
-# Group 5appp: ppp is three digits in tenths of a hectopascal.
-MAX_PRESSURE_CHANGE_TENTHS = 999
 
 _PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")
 
@@ -158,7 +158,9 @@ def temperature(text_value: str) -> float | None:
         value: float | None = sign * int(text_value[-3:]) / 10
     else:
         value = _number(text_value)
-    return value if value is not None and -10 <= value <= 50 else None
+    if value is None or not value_limits.possible_temperature(value):
+        return None
+    return value
 
 
 def humidity(temp: float | None, dew: float | None) -> int | None:
@@ -193,7 +195,8 @@ def dew_point_and_humidity(
         return None, None
     if air is None or percent == 0:
         return None, percent
-    return derive.dew_point_from_humidity(air, percent), percent
+    dew = derive.dew_point_from_humidity(air, percent)
+    return dew if value_limits.possible_temperature(dew) else None, percent
 
 
 def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
@@ -217,16 +220,15 @@ def wind(workbook: dict[str, Any]) -> tuple[bool, int | None, int | None]:
 def _knots(workbook: dict[str, Any], key: str) -> int | None:
     """A wind group value in knots; the register keys it in m/s or knots (iw).
 
-    None for a value stronger than any wind can be, or in a unit that is not known.
+    None for a value stronger than any wind can be, or in a unit that is not text.
     """
     value = _code(_value(workbook, key))
     if not value:
         return value
     if _other_type(workbook, "wind_indicator"):
         return None
-    metres_per_second = _value(workbook, "wind_indicator") in {"0", "1"}
-    knots = round(value * 1.943844) if metres_per_second else value
-    return knots if knots <= MAX_WIND_KT else None
+    knots = value_limits.wind_knots(value, _value(workbook, "wind_indicator"))
+    return knots if knots <= value_limits.WIND_MAX_KT else None
 
 
 def gust(workbook: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -277,7 +279,9 @@ def tendency(code: str) -> PressureTrend | None:
 def _millimetres(text_value: str) -> float | None:
     """A total saved as plain millimetres; none outside the possible range."""
     value = _number(text_value)
-    return value if value is not None and 0 <= value <= MAX_RAIN_MM else None
+    if value is None or not 0 <= value <= value_limits.RAIN_MAX_MM:
+        return None
+    return value
 
 
 def rain(text_value: str) -> tuple[float | None, bool]:
@@ -330,13 +334,16 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     dew, relative_humidity = dew_point_and_humidity(_value(workbook, "dew_point"), temp)
     calm, direction, speed_kt = wind(workbook)
     change = _code(_value(workbook, "pressure_change"))
-    if change is not None and change > MAX_PRESSURE_CHANGE_TENTHS:
+    if change is not None and change > value_limits.PRESSURE_CHANGE_MAX_TENTHS:
         change = None
     amount, trace = rain(_value(workbook, "precip_amount"))
     rain_24h = rain_24h_mm(_value(workbook, "s3_rainfall_24h"))
     oktas = _code(_value(workbook, "total_cloud"))
     gust_kt, gust_mph = gust(workbook)
     base_min, base_max = cloud_base(_value(workbook, "cloud_base"), oktas)
+    if _other_type(workbook, "total_cloud"):
+        # The sky may have been clear, which has no base.
+        base_min = base_max = None
     return PublicObservation(
         station_id=row["station_id"],
         station_name=row["station_name"],
@@ -370,22 +377,90 @@ def decode(row: dict[str, Any]) -> PublicObservation:
     )
 
 
+# The one place that decides which stored rows may be shown, written as a test
+# on one row so that a query keeps walking the station-time index and stops at
+# the first hit. A row is public when its own state is accepted or historical, or
+# it is an imported draft or qc_pending row (its notes start with the import mark).
+# "Its own state" is ``superseded_from`` for a row a correction replaced, so an
+# approved version stays public until its correction is accepted; a keyed draft,
+# a reopened hour (no longer accepted) and a legacy superseded row that remembers
+# no earlier state are not shown. And no later version of the same hour (by
+# ``created_at``, then ``id``) is public itself or has been decided and reopened
+# (``_HIDES``), so a correction takes the hour over once it is accepted and the old
+# value does not come back when that correction is reopened. A query names the row ``o``, binds ``:station`` and
+# ``:import_mark`` (``IMPORT_NOTE_PREFIX``), and writes ``%PUBLIC_ROW%`` for the test
+# and ``%PUBLIC_STATE%`` for the state to show (see ``public_query``).
+_OWN_STATE = """CASE WHEN {a}.state = 'superseded'
+                 THEN CAST({a}.superseded_from AS text)
+                 ELSE CAST({a}.state AS text) END"""
+_OWN_NOTES = """COALESCE(
+               CASE WHEN jsonb_typeof({a}.body -> 'workbook') = 'object'
+                    THEN {a}.body -> 'workbook' -> 'notes'
+                    ELSE {a}.body -> 'notes' END #>> '{}', '')"""
+# The import mark counts only on a row nobody has corrected into existence: a
+# correction (``supersedes_id``) is a person's work, whatever its notes say.
+_SHOWN = """(({own} IN ('accepted', 'historical'))
+          OR ({own} IN ('draft', 'qc_pending')
+              AND {a}.supersedes_id IS NULL
+              AND starts_with({notes}, :import_mark)))"""
+# A later version also hides the older ones when it was decided once and is open
+# again: ``qc_at`` is written by accept, reject and reopen only, never by a save,
+# so a draft or qc_pending row that has it was approved or refused before. A value
+# that was officially replaced does not come back while its replacement is reopened.
+_HIDES = """({shown}
+          OR ({own} IN ('draft', 'qc_pending') AND {a}.qc_at IS NOT NULL))"""
+
+
+def _shown(alias: str) -> str:
+    return (_SHOWN.replace("{own}", _OWN_STATE).replace("{notes}", _OWN_NOTES)).replace(
+        "{a}", alias
+    )
+
+
+def _hides(alias: str) -> str:
+    return (
+        _HIDES.replace("{shown}", _shown(alias)).replace("{own}", _OWN_STATE)
+    ).replace("{a}", alias)
+
+
+PUBLIC_STATE = _OWN_STATE.replace("{a}", "o")
+_NO_LATER_VERSION = """(%SHOWN_O%
+      AND NOT EXISTS (
+        SELECT 1 FROM register_observations n
+        WHERE n.station_id = o.station_id AND n.kind = o.kind
+          AND n.observed_at = o.observed_at
+          AND (n.created_at, n.id) > (o.created_at, o.id)
+          AND %HIDES_N%))"""
+PUBLIC_ROW = _NO_LATER_VERSION.replace("%SHOWN_O%", _shown("o")).replace(
+    "%HIDES_N%", _hides("n")
+)
+
+
+def public_query(sql: str) -> TextClause:
+    """``sql`` with ``%PUBLIC_ROW%`` and ``%PUBLIC_STATE%`` filled in, as a query."""
+    return text(
+        sql.replace("%PUBLIC_ROW%", PUBLIC_ROW).replace("%PUBLIC_STATE%", PUBLIC_STATE)
+    )
+
+
+# An hour older than this is no current condition. The bound also keeps the query
+# from walking the archive; the page has its notice for "no reading".
+LATEST_LOOKBACK = timedelta(days=7)
+
+
 # /public/current never shows archive data: historical rows are left out of
 # the newest reading and of the day's extremes (the month summary keeps them).
 async def latest(session: AsyncSession, now: datetime) -> PublicObservation | None:
     result = await session.execute(
-        text(
+        public_query(
             """
-            SELECT o.station_id, o.station_name, o.observed_at, o.state, o.body
+            SELECT o.station_id, o.station_name, o.observed_at,
+                   %PUBLIC_STATE% AS state, o.body
             FROM register_observations o
-            WHERE o.kind = 'SYNOP'
-              AND o.station_id = :station
-              AND o.state NOT IN ('rejected', 'superseded', 'historical')
-              AND o.observed_at <= :latest
-              AND NOT EXISTS (
-                SELECT 1 FROM register_observations newer
-                WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-              )
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
+              AND o.observed_at <= :latest AND o.observed_at >= :oldest
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 1
             """
@@ -393,7 +468,9 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
         # A reading timed in the future is a typo; never show it as current.
         {
             "station": MBIA_STATION,
+            "import_mark": IMPORT_NOTE_PREFIX,
             "latest": now.astimezone(UTC) + timedelta(minutes=15),
+            "oldest": now.astimezone(UTC) - LATEST_LOOKBACK,
         },
     )
     row = result.mappings().first()
@@ -436,24 +513,21 @@ async def _day_extremes(
     reported extremes instead of dropping them (owner, 10 Nov 2026).
     """
     result = await session.execute(
-        text(
+        public_query(
             """
             SELECT o.body
             FROM register_observations o
-            WHERE o.kind = 'SYNOP'
-              AND o.station_id = :station
-              AND o.state NOT IN ('rejected', 'superseded', 'historical')
+            WHERE o.kind = 'SYNOP' AND o.station_id = :station
               AND o.observed_at >= :start AND o.observed_at < :before
-              AND NOT EXISTS (
-                SELECT 1 FROM register_observations newer
-                WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-              )
+              AND %PUBLIC_ROW%
+              AND %PUBLIC_STATE% <> 'historical'
             ORDER BY o.observed_at DESC, o.created_at DESC
             LIMIT 24
             """
         ),
         {
             "station": MBIA_STATION,
+            "import_mark": IMPORT_NOTE_PREFIX,
             "start": grenada_day_start(observed_at),
             "before": observed_at,
         },
@@ -481,21 +555,16 @@ RAIN_DAY_MM = Decimal("0.2")
 HEAVY_RAIN_MM = Decimal(10)
 DRY_DAY_MM = Decimal(1)
 
-_MONTH_SQL = text(
+_MONTH_SQL = public_query(
     """
     WITH usable AS (
-      SELECT o.station_name, o.observed_at, o.state,
+      SELECT o.station_name, o.observed_at, %PUBLIC_STATE% AS state,
              CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                   THEN o.body -> 'workbook' ELSE o.body END AS wb
       FROM register_observations o
-      WHERE o.kind = 'SYNOP'
-        AND o.station_id = :station
-        AND o.state NOT IN ('rejected', 'superseded')
+      WHERE o.kind = 'SYNOP' AND o.station_id = :station
         AND o.observed_at >= :start AND o.observed_at < :stop
-        AND NOT EXISTS (
-          SELECT 1 FROM register_observations newer
-          WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-        )
+        AND %PUBLIC_ROW%
     ),
     raw AS (
       SELECT station_name, observed_at, state,
@@ -525,8 +594,7 @@ _MONTH_SQL = text(
         CASE WHEN tn ~ '^[01]?[0-9]{3}$' THEN
                CASE WHEN length(tn) = 4 AND left(tn, 1) = '1' THEN -1 ELSE 1 END
                * CAST(right(tn, 3) AS int) / 10.0 END AS tmin,
-        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' AND CAST(ta AS numeric) BETWEEN -10 AND 50
-             THEN CAST(ta AS numeric) END AS tair
+        CASE WHEN ta ~ '^-?[0-9]{1,2}[.][0-9]{1,6}$' THEN CAST(ta AS numeric) END AS tair
       FROM raw
     ),
     daily AS (
@@ -537,9 +605,14 @@ _MONTH_SQL = text(
     ),
     extremes AS (
       SELECT observed_at,
-             greatest(CASE WHEN tmax BETWEEN -10 AND 50 THEN tmax END, tair) AS hi,
-             least(CASE WHEN tmin BETWEEN -10 AND 50 THEN tmin END, tair) AS lo
+             greatest(CASE WHEN tmax BETWEEN low AND high THEN tmax END,
+                      CASE WHEN tair BETWEEN low AND high THEN tair END) AS hi,
+             least(CASE WHEN tmin BETWEEN low AND high THEN tmin END,
+                   CASE WHEN tair BETWEEN low AND high THEN tair END) AS lo
       FROM parsed
+      CROSS JOIN (
+        SELECT CAST(:coldest AS numeric) AS low, CAST(:hottest AS numeric) AS high
+      ) AS possible
     )
 
     SELECT
@@ -564,20 +637,15 @@ _MONTH_SQL = text(
 
 # The workbook of every usable reading, for wind (decoded in Python with the
 # same ``wind`` and ``gust`` the latest-observation card uses).
-_WIND_SQL = text(
+_WIND_SQL = public_query(
     """
     SELECT o.observed_at,
            CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
                 THEN o.body -> 'workbook' ELSE o.body END AS wb
     FROM register_observations o
-    WHERE o.kind = 'SYNOP'
-      AND o.station_id = :station
-      AND o.state NOT IN ('rejected', 'superseded')
+    WHERE o.kind = 'SYNOP' AND o.station_id = :station
       AND o.observed_at >= :start AND o.observed_at < :stop
-      AND NOT EXISTS (
-        SELECT 1 FROM register_observations newer
-        WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-      )
+      AND %PUBLIC_ROW%
     ORDER BY o.observed_at
     """
 )
@@ -689,10 +757,21 @@ async def month_summary(
         return None
     # A reading timed in the future is a typo (same guard as ``latest``).
     cutoff = min(stop, now + timedelta(minutes=15))
-    window = {"station": MBIA_STATION, "start": start, "stop": cutoff}
+    window = {
+        "station": MBIA_STATION,
+        "import_mark": IMPORT_NOTE_PREFIX,
+        "start": start,
+        "stop": cutoff,
+    }
     result = await session.execute(
         _MONTH_SQL,
-        {**window, "rain_day": RAIN_DAY_MM, "heavy_rain": HEAVY_RAIN_MM},
+        {
+            **window,
+            "rain_day": RAIN_DAY_MM,
+            "heavy_rain": HEAVY_RAIN_MM,
+            "coldest": value_limits.TEMPERATURE_MIN_C,
+            "hottest": value_limits.TEMPERATURE_MAX_C,
+        },
     )
     row = result.mappings().one()
     if not row["observation_count"]:

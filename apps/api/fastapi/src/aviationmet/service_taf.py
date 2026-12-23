@@ -18,6 +18,7 @@ from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.iwxxm import document as iwxxm_document
 from src.iwxxm import taf as iwxxm_taf
+from src.iwxxm.aviation_rules import AviationIssue, validate_aviation
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
@@ -88,11 +89,44 @@ def delta_against(old: Taf, new: Taf) -> dict[str, list[str]]:
 
 logger = logging.getLogger(__name__)
 
+CODING_CHECK_FAILED = AviationIssue(
+    severity="warning",
+    code="check_failed",
+    message="The coding check could not run. Read the text yourself before you issue.",
+    rule="Barrels: coding check",
+)
 IWXXM_ENCODER_FAILED = "The IWXXM encoder failed (see the API log)"
 
 
 def text_of(taf: Taf) -> str:
     return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
+
+
+def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
+    """What the coding rules say about the text (#4102). Advice for the forecaster:
+    no finding stops a check or an issue, so a wrong rule never holds back a TAF. For the
+    same reason a fault in the rules is shown as a finding, never a failed request.
+
+    ``None`` once the TAF is no longer a draft or checked: its text cannot change."""
+    if taf.status not in (TafStatus.DRAFT.value, TafStatus.CHECKED.value):
+        return None
+    try:
+        return validate_aviation(
+            "TAF",
+            taf.aerodrome,
+            text,
+            issued_at=taf.issued_at,
+            valid_from=taf.valid_from,
+            valid_to=taf.valid_to,
+        )
+    except Exception as exc:
+        # The TAF id is enough to run the rules again; the text stays out of the log.
+        logger.error(
+            "aviationmet TAF %s coding check failed",
+            taf.id,
+            extra={"area": "aviationmet", "error_type": type(exc).__name__},
+        )
+        return [CODING_CHECK_FAILED]
 
 
 async def get_taf(
@@ -367,8 +401,9 @@ async def latest_issued_for_gmspro(
 def iwxxm_source_text(taf: Taf) -> str:
     """The issued text as the IWXXM encoder reads it.
 
-    The desk writes a cancellation as ``TAF CNL <icao> ...``; Annex 3 Appendix 5 and the
-    encoder read ``TAF AMD <icao> ... CNL``, so only that header word is mapped.
+    Until December 2026 the desk wrote a cancellation as ``TAF CNL <icao> ...``. Annex 3
+    Appendix 5 and the encoder read ``TAF AMD <icao> ... CNL``, so that header word is
+    mapped for the messages issued before.
     """
     text = taf.issued_text or ""
     if taf.message_type == TafMessageType.CANCELLATION.value:

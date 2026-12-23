@@ -5,10 +5,11 @@ import type {
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,17 @@ function when(iso: string) {
     timeZone: "America/Grenada",
     dateStyle: "short",
     timeStyle: "short",
+  });
+}
+
+/** Two updates can carry the same text and second; the list needs them apart. */
+function keyed(updates: OpsLogHandoverItem["updates"]) {
+  const seen = new Map<string, number>();
+  return updates.map((update) => {
+    const base = `${update.created_at} ${update.text}`;
+    const nth = seen.get(base) ?? 0;
+    seen.set(base, nth + 1);
+    return { ...update, key: `${base} ${nth}` };
   });
 }
 
@@ -93,11 +105,8 @@ function Items({
                   aria-label="Updates"
                   className="border-l pl-3 text-sm break-words"
                 >
-                  {item.updates.map((u) => (
-                    <li
-                      className="whitespace-pre-wrap"
-                      key={`${u.created_at} ${u.text}`}
-                    >
+                  {keyed(item.updates).map((u) => (
+                    <li className="whitespace-pre-wrap" key={u.key}>
                       {when(u.created_at)}, {u.author_name ?? "Unknown"}:{" "}
                       {u.text}
                     </li>
@@ -172,7 +181,7 @@ export default async function HandoverPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/log/handovers/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
   const result = await loadHandover(session.accessToken, org, id);
   if (result.kind === "signed-out")
@@ -199,6 +208,7 @@ export default async function HandoverPage({
         org={org}
         title="Shift handover"
       >
+        <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
             ? "The ops log is not switched on for this organisation, or your role does not include it."
@@ -227,14 +237,7 @@ export default async function HandoverPage({
           Download PDF
         </a>
       </div>
-      {notice ? (
-        <p
-          className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
-          role={notice.good ? "status" : "alert"}
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <FlashNotice notice={notice} />
       <div>
         <h1 className="text-xl font-semibold">{handover.log_name}</h1>
         <p className="text-muted-foreground text-sm">

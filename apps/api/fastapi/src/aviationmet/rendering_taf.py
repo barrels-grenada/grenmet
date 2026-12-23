@@ -4,7 +4,7 @@ Times are UTC. ``issued_at`` is the origin time of an issued message; a draft
 shows the time it is rendered.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .models import Taf, TafMessageType
 from .schemas_taf import CloudLayer, TafChange, TafForecast, TafGroup
@@ -12,6 +12,13 @@ from .schemas_taf import CloudLayer, TafChange, TafForecast, TafGroup
 
 def _day_hour(moment: datetime) -> str:
     return f"{moment:%d%H}"
+
+
+def _end_day_hour(moment: datetime) -> str:
+    """A period that ends at midnight ends at hour 24 of the day before."""
+    if moment.hour == 0:
+        return f"{moment - timedelta(days=1):%d}24"
+    return _day_hour(moment)
 
 
 def _wind(group: TafGroup) -> str | None:
@@ -45,7 +52,7 @@ def _change(change: TafChange) -> list[str]:
     if change.indicator.value == "FM":
         lead = f"FM{change.from_time:%d%H%M}"
     else:
-        end = _day_hour(change.to_time) if change.to_time else start
+        end = _end_day_hour(change.to_time) if change.to_time else start
         lead = f"{change.indicator.value} {start}/{end}"
     return [lead, *_group(change)]
 
@@ -59,10 +66,11 @@ def render_forecast(forecast: TafForecast) -> list[str]:
 
 def render_taf(taf: Taf, *, now: datetime) -> str:
     origin = taf.issued_at or now
-    period = f"{_day_hour(taf.valid_from)}/{_day_hour(taf.valid_to)}"
+    period = f"{_day_hour(taf.valid_from)}/{_end_day_hour(taf.valid_to)}"
     head = ["TAF"]
+    # A cancellation is an amendment too: ``TAF AMD <icao> <time> <period> CNL``.
     if taf.message_type != TafMessageType.ORIGINAL.value:
-        head.append(taf.message_type)
+        head.append(TafMessageType.AMENDMENT.value)
     head += [taf.aerodrome, f"{origin:%d%H%M}Z", period]
     if taf.message_type == TafMessageType.CANCELLATION.value:
         return " ".join([*head, "CNL"]) + "="

@@ -5,6 +5,10 @@
 #
 # Not a required check: making it one is the owner's step (rulesets). How to run
 # the same journeys locally: docs/web/development.md, "Browser journeys".
+#
+# The second job, "Staging journeys (local stack)", runs the tests/staging specs
+# against a stack built from source, before the merge, on a pull request whose
+# diff can break one (#4367). Report only, and it never changes the job above.
 
 name: Browser journeys
 
@@ -40,6 +44,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       journeys: ${{ steps.select.outputs.journeys }}
+      staging: ${{ steps.staging.outputs.staging }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +55,10 @@ jobs:
           # off | shadow | on; unset means shadow (docs/operations/release-runbook.md).
           CI_PATH_SELECTION: ${{ vars.CI_PATH_SELECTION }}
         run: node scripts/ci/select-checks.mjs
+      - id: staging
+        # Whether the staging journeys below are needed (scripts/ci/select-staging-journeys.mjs).
+        # It exits 0 on any error and then says `true`: an empty output also runs the job.
+        run: node scripts/ci/select-staging-journeys.mjs || true
       - name: Keep the shadow record for the wrong-skip report
         # Written only for a pull request into dev (scripts/ci/selection-report.mjs reads it).
         if: ${{ !cancelled() && hashFiles('ci-selection.json') != '' }}
@@ -248,20 +257,17 @@ jobs:
         id: playwright
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
-      - name: Cache the Playwright browser
-        id: browser-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Read only: .github/workflows/ci-shared-caches.yml saves it from dev and main.
+      - name: Restore the Playwright browser
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
 
+      # Bounded and retried in the script; the step limit is the backstop.
       - name: Install Chromium
-        if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Install Chromium system libraries
-        if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+        timeout-minutes: 10
+        run: bash scripts/ci/install-chromium.sh
 
       - name: Stack is ready
         id: ready
@@ -418,6 +424,164 @@ jobs:
             apps/web/*/test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The tests/staging journeys against a stack built from source (#4367): the same
+  # specs that run against staging after a deploy, run before the merge, so a change
+  # that no longer fits one fails here and not on staging. The stack has one
+  # definition, scripts/testing/staging-local.sh (disposable PostgreSQL, Redis and
+  # Mailpit in Docker, the API from source, production builds, Chromium). Report
+  # only: not a required check, and it neither feeds nor waits for the job above.
+  # Runs on a pull request into dev whose diff can break a journey (the same path
+  # selection as the neighbours, with the same fail-open); never on documentation alone.
+  # Journeys tagged @staging-only (they need the real edge) are left out by the config.
+  #
+  # It ends green whatever the journeys do (only a checkout that fails turns it red),
+  # because a failed check would count against the pull request (scripts/agents/land.mjs)
+  # and the job is not yet trusted. The result
+  # is in the job summary, whose first line is PASSED, FAILED or DID NOT RUN, and in a
+  # warning annotation (scripts/ci/staging-local-result.mjs). When it becomes binding:
+  # after ten runs in a row that were right (a pass that was truly fine, or a failure
+  # that was a real fault, not the stack or a wrong journey), the green-in-any-case
+  # wrapper (continue-on-error on the steps below and the status handling of the run
+  # step) is removed, so a failing journey fails the check. continue-on-error is on the
+  # steps, not the job: on a job it only keeps the workflow run green (GitHub's
+  # workflow syntax: it "prevents a workflow run from failing when a job fails"), while
+  # a step's lets the job itself pass, and the job's check is the one land.mjs counts.
+  staging-journeys:
+    name: Staging journeys (local stack)
+    needs: [changes]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.staging != 'false') }}
+    runs-on: ubuntu-latest
+    # To be set from about ten measured runs (#4367); 30 minutes to start with.
+    # The step limits below add up to 29: set-up 16, the run 11, the result steps 2.
+    # Measured twice: about 80 s to set up and 8 minutes to run.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PYTHON_VERSION: "3.14.7"
+      UV_CACHE_DIR: ~/.cache/uv
+      # No secret: the stack is throwaway and local, and the specs sign in as its seeded superuser.
+      CI_LOCAL_LOG_DIR: ${{ github.workspace }}/reports/ci-local/staging
+      # A missing local account fails the signed-in journeys (tests/staging reads
+      # this), so they cannot skip and leave a green that checked nothing.
+      STAGING_REQUIRE_ACCOUNT: "1"
+    steps:
+      # The job runs the pull request's own code, so the token is not left in .git/config.
+      - name: Checkout code
+        timeout-minutes: 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every set-up step below may fail without failing the job: the result step names
+      # the one that failed (DID NOT RUN) and the run step is left out.
+      - name: Set up Python
+        id: set_up_python
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        id: install_uv
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-local-path: ~/.cache/uv
+
+      - name: Install API dependencies
+        id: install_api_dependencies
+        continue-on-error: true
+        timeout-minutes: 2
+        working-directory: apps/api/fastapi
+        run: uv sync --frozen --package fast-back
+
+      - name: Setup Node.js with pnpm
+        id: set_up_node_and_pnpm
+        continue-on-error: true
+        # Bounded: the install inside has no limit of its own. No Turborepo task cache, as above.
+        timeout-minutes: 3
+        uses: ./.github/actions/setup-node
+        with:
+          turbo-cache: "false"
+
+      - name: Read the Playwright version
+        id: playwright
+        continue-on-error: true
+        timeout-minutes: 1
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      # Read only: .github/workflows/ci-shared-caches.yml saves it from dev and main.
+      - name: Restore the Playwright browser
+        id: restore_the_playwright_browser
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
+
+      # Bounded and retried in the script; the step limit is the backstop. The stack
+      # script's own browser download then finds it in place.
+      - name: Install Chromium
+        id: install_chromium
+        continue-on-error: true
+        # A slow Ubuntu mirror once passed 110 s twice; a shorter attempt would fail more often.
+        timeout-minutes: 6
+        env:
+          CHROMIUM_ATTEMPT_SECONDS: "52"
+        run: bash scripts/ci/install-chromium.sh
+
+      - name: Run the staging journeys on the local stack
+        id: run
+        # Left out when a set-up step failed. The limit is below the job's 30 minutes,
+        # so a run that is cut off still reaches the result step, which then says the
+        # time limit was reached (no status was written).
+        if: ${{ !cancelled() && steps.set_up_python.outcome == 'success' && steps.install_uv.outcome == 'success' && steps.install_api_dependencies.outcome == 'success' && steps.set_up_node_and_pnpm.outcome == 'success' && steps.playwright.outcome == 'success' && steps.restore_the_playwright_browser.outcome == 'success' && steps.install_chromium.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 11
+        # Report only: the script's status is kept in an output and the step ends
+        # green; the next step turns it into the PASSED, FAILED or DID NOT RUN line.
+        # The text log stays in the job log (no artifact). The skip report goes to its
+        # own file so that the result step writes the first line of the job summary.
+        # The project of this run is `local`, and safe-list-reporter.ts withholds the
+        # detail of the `signed-in` project only, so the log shows the full detail of
+        # every failure. That is fine here: the stack, the account and the data are
+        # seeded for the run and thrown away, and no staff name or email is in them.
+        shell: bash
+        run: |
+          set +e
+          mkdir -p "$CI_LOCAL_LOG_DIR"
+          GITHUB_STEP_SUMMARY="$CI_LOCAL_LOG_DIR/skip-summary.md" \
+            bash scripts/testing/staging-local.sh 2>&1 | tee "$CI_LOCAL_LOG_DIR/run.log"
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Say how the journeys went
+        timeout-minutes: 1
+        # Runs after any earlier step failed too; with no log or no status it says
+        # DID NOT RUN. Never fails the job.
+        if: ${{ !cancelled() }}
+        env:
+          RUN_STATUS: ${{ steps.run.outputs.status }}
+          SETUP_OUTCOMES: >-
+            set_up_python=${{ steps.set_up_python.outcome }}
+            install_uv=${{ steps.install_uv.outcome }}
+            install_api_dependencies=${{ steps.install_api_dependencies.outcome }}
+            set_up_node_and_pnpm=${{ steps.set_up_node_and_pnpm.outcome }}
+            read_the_playwright_version=${{ steps.playwright.outcome }}
+            restore_the_playwright_browser=${{ steps.restore_the_playwright_browser.outcome }}
+            install_chromium=${{ steps.install_chromium.outcome }}
+        run: node scripts/ci/staging-local-result.mjs "$CI_LOCAL_LOG_DIR/run.log" "$RUN_STATUS" "$CI_LOCAL_LOG_DIR/skip-summary.md" || true
+
+      - name: Show the API log
+        timeout-minutes: 1
+        if: ${{ !cancelled() && steps.run.outputs.status != '0' }}
+        run: tail -n 200 "$CI_LOCAL_LOG_DIR/browser-api.log" || true
 
   # One comment per pull request, updated on every push. It runs no pull request
   # code: it only posts the text the journeys job kept (#2760).

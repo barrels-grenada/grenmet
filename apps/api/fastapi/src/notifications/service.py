@@ -152,15 +152,12 @@ async def users_with_roles(
     )
     grants = list(result.scalars().all())
     live_ids = {
-        user_id: {
-            assignment.id
-            for assignment in await auth_policy._active_assignments(
-                session=session, user_id=user_id
-            )
-        }
-        for user_id in {grant.user_id for grant in grants}
+        assignment.id
+        for assignment in await auth_policy.active_assignments_of(
+            session=session, user_ids=list({grant.user_id for grant in grants})
+        )
     }
-    return {grant.user_id for grant in grants if grant.id in live_ids[grant.user_id]}
+    return {grant.user_id for grant in grants if grant.id in live_ids}
 
 
 async def is_snoozed(
@@ -199,6 +196,100 @@ async def is_snoozed(
     return (await session.execute(statement.limit(1))).first() is not None
 
 
+async def _active_targets(
+    session: AsyncSession,
+    *,
+    roles: tuple[str, ...],
+    organisation_id: str | None,
+    recipients: Iterable[uuid.UUID],
+    department_id: str | None,
+    exclude: Iterable[uuid.UUID],
+) -> set[uuid.UUID]:
+    """``recipients`` plus the configured roles, less ``exclude`` and inactive accounts."""
+    targets = set(recipients) | await users_with_roles(
+        session,
+        roles,
+        organisation_id=organisation_id,
+        department_id=department_id,
+    )
+    targets -= set(exclude)
+    if not targets:
+        return set()
+    return set(
+        (
+            await session.execute(
+                select(User.id).where(User.id.in_(targets), User.is_active.is_(True))
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+async def _choices(
+    session: AsyncSession, user_ids: Collection[uuid.UUID], event_key: str
+) -> dict[uuid.UUID, NotificationPreference]:
+    rows = await session.execute(
+        select(NotificationPreference).where(
+            NotificationPreference.user_id.in_(user_ids),
+            NotificationPreference.event_key == event_key,
+        )
+    )
+    return {row.user_id: row for row in rows.scalars()}
+
+
+def _channels(
+    event: events.EventDef,
+    setting: EffectiveSetting,
+    choice: NotificationPreference | None,
+) -> tuple[bool, bool]:
+    """Whether one person gets the bell and the email."""
+    wants_email = (
+        choice.email_enabled if choice is not None else event.default_email
+    ) or not event.email_mutable
+    in_bell = event.urgent or (
+        choice.bell_enabled if choice is not None else event.default_bell
+    )
+    # An urgent event, or one whose email cannot be muted, ignores the
+    # organisation's email switch (the bell alert alone is not enough).
+    email = (
+        setting.email_enabled or event.urgent or not event.email_mutable
+    ) and wants_email
+    return in_bell, email
+
+
+async def count_reachable(
+    session: AsyncSession,
+    *,
+    event_key: str,
+    setting: EffectiveSetting,
+    organisation_id: str,
+    recipients: Iterable[uuid.UUID],
+    exclude: Iterable[uuid.UUID] = (),
+) -> int:
+    """How many people ``notify`` would tell now, without writing anything.
+
+    For a one-off event only: no dedupe key, suppression window or department.
+    The caller reads ``setting`` once and has already ruled out a disabled or
+    snoozed event, which reaches nobody.
+    """
+    event = events.get(event_key)
+    active = await _active_targets(
+        session,
+        roles=setting.roles,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        department_id=None,
+        exclude=exclude,
+    )
+    if not active:
+        return 0
+    choices = await _choices(session, active, event_key)
+    return sum(
+        any(_channels(event, setting, choices.get(user_id))) for user_id in active
+    )
+
+
 async def notify(
     session: AsyncSession,
     *,
@@ -214,9 +305,11 @@ async def notify(
     suppress_within: timedelta | None = None,
     exclude: Iterable[uuid.UUID] = (),
     group_key: str | None = None,
+    recipients_only: bool = False,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
 
+    For a reply to specific recipients, ``recipients_only`` skips the extra roles.
     Adds rows to the caller's transaction and never sends anything itself. The
     person who caused the event is normally in ``exclude``. With ``dedupe_key``
     each recipient is told at most once for that key. With ``suppress_within``
@@ -237,24 +330,16 @@ async def notify(
             extra={"event_key": event_key, "entity_id": entity_id},
         )
         return 0
-    targets = set(recipients) | await users_with_roles(
+    active = await _active_targets(
         session,
-        setting.roles,
+        roles=() if recipients_only else setting.roles,
         organisation_id=organisation_id,
+        recipients=recipients,
         department_id=department_id,
+        exclude=exclude,
     )
-    targets -= set(exclude)
-    if not targets:
+    if not active:
         return 0
-    active = set(
-        (
-            await session.execute(
-                select(User.id).where(User.id.in_(targets), User.is_active.is_(True))
-            )
-        )
-        .scalars()
-        .all()
-    )
     keys = (
         {user_id: f"{dedupe_key}:{user_id}" for user_id in active} if dedupe_key else {}
     )
@@ -291,17 +376,7 @@ async def notify(
         active -= set((await session.execute(recent)).scalars().all())
     if not active:
         return 0
-    choices = {
-        row.user_id: row
-        for row in (
-            await session.execute(
-                select(NotificationPreference).where(
-                    NotificationPreference.user_id.in_(active),
-                    NotificationPreference.event_key == event_key,
-                )
-            )
-        ).scalars()
-    }
+    choices = await _choices(session, active, event_key)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
     folded: dict[uuid.UUID, Notification] = {}
@@ -330,18 +405,7 @@ async def notify(
     queued = 0
     now = utc_now()
     for user_id in active:
-        choice = choices.get(user_id)
-        wants_email = (
-            choice.email_enabled if choice is not None else event.default_email
-        ) or not event.email_mutable
-        in_bell = event.urgent or (
-            choice.bell_enabled if choice is not None else event.default_bell
-        )
-        # An urgent event, or one whose email cannot be muted, ignores the
-        # organisation's email switch (the bell alert alone is not enough).
-        email = (
-            setting.email_enabled or event.urgent or not event.email_mutable
-        ) and wants_email
+        in_bell, email = _channels(event, setting, choices.get(user_id))
         if not in_bell and not email:
             # Both channels off: nothing to show or send, but remember the item so
             # turning a channel back on does not re-announce it.

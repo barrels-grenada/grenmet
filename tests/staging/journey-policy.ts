@@ -11,6 +11,9 @@
  * spec's own source, so a new signed-in spec cannot forget it.
  */
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 /** Any destructured sign-in account, or a helper that signs in. */
 const SIGNED_IN_USE =
   /\{[^}]*\b(?:account|adminAccount)\b[^}]*\}|\b(?:signInWithPassword|openAdminConsole|openPasswordSignIn)\(|STAGING_[A-Z_]*(?:PASSWORD|TOTP)/u;
@@ -229,4 +232,36 @@ function unsafeThrowMessages(source: string): string[] {
     }
   }
   return found;
+}
+
+// The config's own grepInvert pattern, the one mention that tags nothing.
+const QUARANTINE_PATTERN = String.raw`@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}`;
+// What the scan looks for, cut from that pattern: written out on its own it
+// would be a malformed tag to the browser-test rules, and would match this file.
+const QUARANTINE_MENTION = QUARANTINE_PATTERN.slice(
+  0,
+  QUARANTINE_PATTERN.indexOf("-")
+);
+const SOURCE_FILE = /\.(?:ts|mts|js|mjs)$/u;
+const JOURNEY_DIRS = ["tests/kit", "tests/staging"];
+
+/**
+ * The journey sources under `root` that mention a quarantine tag. grepInvert
+ * leaves quarantined tests out before any reporter sees them, and a tag can sit
+ * in a helper or on a describe, so which journeys went cannot be named. Any
+ * mention therefore counts, and readiness never accepts it.
+ */
+export function quarantinedSources(root: string): string[] {
+  return JOURNEY_DIRS.filter((dir) => existsSync(join(root, dir))).flatMap(
+    (dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
+        .filter((name) => SOURCE_FILE.test(name))
+        .filter((name) =>
+          readFileSync(join(root, dir, name), "utf8")
+            .replaceAll(QUARANTINE_PATTERN, "")
+            .includes(QUARANTINE_MENTION)
+        )
+        .map((name) => `${dir}/${name}`)
+        .sort()
+  );
 }

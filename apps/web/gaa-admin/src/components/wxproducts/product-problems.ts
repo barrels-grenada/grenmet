@@ -11,7 +11,7 @@ export interface ProductProblem {
   period?: string;
 }
 
-const DAY_PREFIX = /^Day (\d):/u;
+const DAY_PREFIX = /^Day (\d)(?::| ·)/u;
 
 /**
  * Pairs each FastAPI message with the visible field whose label it names. The
@@ -36,7 +36,7 @@ export function productProblems(
     });
 }
 
-/** The longest label named in the message wins; "Day N:" messages only match that day's fields. */
+/** The longest label named in the message wins; "Day N" messages only match that day's fields. */
 function matchField(
   message: string,
   fields: readonly ProductField[],

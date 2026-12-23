@@ -19,7 +19,7 @@ Counts are Vitest and Playwright files, counted 2026-10-16.
 
 | App | Test inventory | Where the tests are | Measured coverage | Types | Lint | Auth | Docs | Design system |
 |---|---|---|---|---|---|---|---|---|
-| gaa-admin | 146 files + Playwright smoke | Module pages, forms, shared layout | Floor only: 64.8 / 63.7 (lines / branches); not re-measured 2026-10-18 | A | A | A | B | B (in progress) |
+| gaa-admin | 281 files (22 Dec 2026) + Playwright smoke | Module pages, forms, shared layout | 80.02 / 75.15 (lines / branches), `Coverage floors (gmsadmin)` in CI, 2026-12-22; floor 79.5 / 74.7 | A | A | A | B | B (in progress) |
 | auth | 36 files + Playwright smoke | Components, security pages, app hand-off, lib | 79.9 / 71.7 (lines / branches), `vitest run --coverage`, 2026-10-18; floor 79 / 71 | A | A | A | B | C |
 | gms | 45 files + Playwright smoke | Lib (16), components, home | 90.3 / 79.4 (lines / branches), `vitest run --coverage`, 2026-10-18; floor 90 / 79 | A | A | B | C | C |
 | elections | 37 files | Data loaders (17), routes, learn pages | Not measured | — | — | — | — | — |
@@ -85,5 +85,5 @@ Whole API (all domains, `src/`): 89.6% lines and 74.5% branches from the CI `Run
 ## Priority gaps
 
 1. Shared UI is thinly tested. `@barrelsgd/ui` feeds every app, so a regression there spreads furthest, and its 19 test files cover `src/lib` only, not the components. `gms` and `theme` have no tests.
-2. Coverage floors are enforced in CI for the whole API and for web apps admin, auth, bookings, cap, events, gms, gmsdash, mbia and signal (`web-coverage` job in `ci-web.yml`). gaa-admin's floor is checked only locally: a full run takes about 41 minutes, so it is not in CI yet. cms, elections, docs and the shared packages have no floor.
+2. Coverage floors are enforced in CI for the whole API and for web apps admin, auth, bookings, cap, events, gaa-admin, gms, gmsdash, mbia and signal (`web-coverage` job in `ci-web.yml`). cms, elections, docs and the shared packages have no floor.
 3. Design system: `packages/ui` is brand-neutral (no `--gm-*` tokens); the GMS palette lives in `packages/gms`. The design grades above are from the November 2026 audits and have not been re-run.

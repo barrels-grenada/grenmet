@@ -1,0 +1,60 @@
+# The writer of the shared Playwright browser cache, and a standing writer of
+# the shared pnpm store (./.github/actions/setup-node). Saved from pushes to dev
+# and main only: a pull request into dev reads dev's copy, and every ref can read
+# main's (the merge queue, staging and releases). Each push to either runs this,
+# which also brings back an evicted copy and picks up a new lockfile or
+# Playwright version (docs/operations/release-runbook.md, "Shared dependency
+# caches").
+
+name: Shared caches
+
+on:
+  push:
+    branches: [dev, main]
+
+# One run per branch at a time; a newer push replaces a waiting one.
+concurrency:
+  group: ci-shared-caches-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm shared caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js with pnpm
+        uses: ./.github/actions/setup-node
+        with:
+          turbo-cache: "false"
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the Playwright browser
+        id: browser-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
+          lookup-only: true
+
+      - name: Install Chromium
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        run: bash scripts/ci/install-chromium.sh
+
+      - name: Save the Playwright browser
+        if: steps.browser-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}

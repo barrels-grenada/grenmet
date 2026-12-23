@@ -4,11 +4,11 @@ Pure, reads typed METAR text only. Reuses the token patterns of ``metar.py`` (th
 register's own METAR check), so a group is read the same way in both places.
 """
 
-import re
 from dataclasses import dataclass
 from typing import Literal
 
-from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, TREND_WORDS
+from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_groups
+from .value_limits import WIND_DIRECTION_MAX, WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
 
@@ -74,31 +74,34 @@ def flight_category(
     return _CATEGORIES[rank]
 
 
+def _possible_knots(typed: str | None) -> int | None:
+    """A typed speed, or None for none and for one outside ``value_limits``."""
+    if typed is None or int(typed) > WIND_MAX_KT:
+        return None
+    return int(typed)
+
+
 def decode(metar_text: str) -> DecodedMetar:
     """Read wind, visibility and ceiling from the main body of a METAR or SPECI."""
-    tokens = [t for t in re.split(r"[\s=]+", metar_text.strip().upper()) if t]
-    end = next(
-        (i for i, t in enumerate(tokens) if t in TREND_WORDS or t == "RMK"),
-        len(tokens),
-    )
-    body = tokens[:end]
     direction: int | None = None
     variable = False
     speed: int | None = None
     gust: int | None = None
     visibility: int | None = None
     heights: list[int] = []
-    for token in body:
+    for token in main_groups(metar_text):
         if wind := _WIND.match(token):
             raw_direction, raw_speed, raw_gust = wind.groups()
+            if raw_direction != "VRB" and int(raw_direction) > WIND_DIRECTION_MAX:
+                continue  # a typing error: its speed is not sure either
             variable = raw_direction == "VRB"
             direction = None if variable else int(raw_direction)
-            speed = int(raw_speed)
-            gust = None if raw_gust is None else int(raw_gust)
+            speed = _possible_knots(raw_speed)
+            gust = _possible_knots(raw_gust)
         elif token == "CAVOK":
             visibility = CAVOK_VISIBILITY_M
-        elif visibility is None and _VISIBILITY.match(token):
-            visibility = int(token)
+        elif visibility is None and (seen := _VISIBILITY.match(token)):
+            visibility = int(seen[1])
         elif layer := _LAYER.match(token):
             amount, base, _ = layer.groups()
             if amount in ("BKN", "OVC") and base != "///":

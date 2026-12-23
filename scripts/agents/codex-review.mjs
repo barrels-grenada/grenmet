@@ -128,6 +128,13 @@ const CAPABILITY_PROPERTIES = [
 const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
 // systemd exit status for a CAPABILITIES step failure.
 const CAPABILITY_UNSUPPORTED_STATUS = 218;
+// Exit status when the diff is over the size limit: the review cannot run, and
+// repeating it cannot help, so callers tell it apart from other failures. It
+// must stay outside systemd's range (200 to 245). Only the final mapping in
+// `run` can produce it, from the private marker the oversize path returns, so
+// no process status (the reviewer's, gh's) can be mistaken for it.
+export const DIFF_TOO_LARGE_STATUS = 4;
+const DIFF_TOO_LARGE_MARKER = Symbol("diff-too-large");
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -243,7 +250,8 @@ export function reviewConfig({
   }
   const roots = [...new Set([workspaceRoot, pinnedRoot])];
   return [
-    'model = "gpt-6-luna"',
+    'model = "gpt-6.3-astra"',
+    'model_reasoning_effort = "high"',
     `default_permissions = ${tomlString(REVIEW_PERMISSION_PROFILE)}`,
     "",
     `[permissions.${REVIEW_PERMISSION_PROFILE}]`,
@@ -566,11 +574,15 @@ export function collectReviewDiff(root, info, spawn = spawnSync) {
   );
   const diff = String(result.stdout ?? "");
   if (
-    result.status !== 0 ||
-    result.error ||
-    Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES ||
-    diff.length === 0
+    result.error?.code === "ENOBUFS" ||
+    (result.status === 0 &&
+      Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES)
   ) {
+    const error = new Error("The diff is over the review size limit.");
+    error.diffTooLarge = true;
+    throw error;
+  }
+  if (result.status !== 0 || result.error || diff.length === 0) {
     throw new Error("Could not collect a complete bounded diff for review.");
   }
   return diff;
@@ -742,6 +754,21 @@ function checkReview(root, info, spawn) {
   return 0;
 }
 
+/** The CLI is signed in with ChatGPT, not with an API key that would be billed. */
+export function hasChatgptLogin(spawn, { bin = "codex", cwd, env }) {
+  // Never print login output: API login may include key details.
+  const auth = spawn(bin, ["login", "status"], {
+    cwd,
+    encoding: "utf8",
+    env,
+    timeout: 30_000,
+  });
+  return (
+    auth.status === 0 &&
+    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
+  );
+}
+
 function subscriptionHome({
   workspaceRoot,
   pinnedRoot,
@@ -758,27 +785,12 @@ function subscriptionHome({
     );
     return null;
   }
-  let auth;
   try {
-    // Never print login output: API login may include key details.
-    auth = spawn("codex", ["login", "status"], {
-      cwd: workspaceRoot,
-      encoding: "utf8",
-      env: isolated.env,
-      timeout: 30_000,
-    });
+    if (hasChatgptLogin(spawn, { cwd: workspaceRoot, env: isolated.env })) {
+      return isolated;
+    }
   } catch {
-    isolated.release();
-    console.error(
-      "Review not started: sign in to the Codex CLI with ChatGPT. API-key billing is not enabled by this runner."
-    );
-    return null;
-  }
-  if (
-    auth.status === 0 &&
-    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
-  ) {
-    return isolated;
+    // Not provably a ChatGPT login: refused below.
   }
   isolated.release();
   console.error(
@@ -893,7 +905,7 @@ export function run(args, deps = {}) {
       );
       return 1;
     }
-    return runReview({
+    const status = runReview({
       root,
       spawn,
       info,
@@ -902,6 +914,10 @@ export function run(args, deps = {}) {
       runtimeRoot,
       createHome: deps.createReviewCodexHome ?? createReviewCodexHome,
     });
+    // The one place the oversize status is produced: a plain number equal to
+    // it (from a process) becomes 1.
+    if (status === DIFF_TOO_LARGE_MARKER) return DIFF_TOO_LARGE_STATUS;
+    return status === DIFF_TOO_LARGE_STATUS ? 1 : status;
   } finally {
     release();
   }
@@ -964,7 +980,13 @@ function runReview({
     let diff;
     try {
       diff = collectReviewDiff(root, info, spawn);
-    } catch {
+    } catch (error) {
+      if (error?.diffTooLarge) {
+        console.error(
+          "Review not started: the diff for the pinned head is over the size limit."
+        );
+        return DIFF_TOO_LARGE_MARKER;
+      }
       console.error(
         "Review not started: could not collect a complete bounded diff for the pinned head."
       );

@@ -7,11 +7,10 @@ import bcrypt
 import jwt
 from fastapi.concurrency import run_in_threadpool
 
+from src.auth import signed_jwt
 from src.auth.config import auth_settings
 from src.auth.password_policy import BCRYPT_MAX_BYTES
 from src.email_config import email_settings
-
-ALGORITHM = "HS256"
 
 #: ``typ`` claim of an access token (#2185). Every JWT signed with ``SECRET_KEY``
 #: names its type, so a password-reset or subscription token can never pass as one.
@@ -25,16 +24,20 @@ ACCEPT_UNTYPED_ACCESS_TOKENS = True
 def decode_access_token(token: str) -> dict[str, Any]:
     """The verified claims of an access token. Raises ``jwt.InvalidTokenError``.
 
-    The only place ``src`` verifies an access token's signature
-    (``tests/auth/test_token_types.py``): it also refuses a JWT of another type."""
-    claims: dict[str, Any] = jwt.decode(
-        token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM]
+    The one way ``src`` verifies an access token (``tests/auth/test_token_types.py``):
+    it refuses another type and, for the new form, checks the key id, the issuer and
+    the audience of the token's own app (#2919)."""
+    current_types: tuple[str | None, ...] = (ACCESS_TOKEN_TYPE,)
+    if ACCEPT_UNTYPED_ACCESS_TOKENS:
+        current_types += (None,)
+    claims = signed_jwt.verify(
+        token,
+        typ=ACCESS_TOKEN_TYPE,
+        audience=lambda found: signed_jwt.access_audience(found.get("app")),
+        current_types=current_types,
     )
-    token_type = claims.get("typ")
-    if token_type is None and ACCEPT_UNTYPED_ACCESS_TOKENS:
-        return claims
-    if token_type != ACCESS_TOKEN_TYPE:
-        raise jwt.InvalidTokenError("Not an access token")
+    if "aud" in claims and "exp" not in claims:
+        raise jwt.InvalidTokenError("Access tokens expire")
     return claims
 
 
@@ -71,9 +74,7 @@ def create_access_token(
         to_encode["sid"] = session_id
     if app is not None:
         to_encode["app"] = app
-    return jwt.encode(
-        to_encode, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
-    )
+    return signed_jwt.sign(to_encode)
 
 
 def get_password_hash(password: str) -> str:
@@ -149,8 +150,6 @@ def generate_password_reset_token(email: str) -> str:
     """
     now = datetime.now(UTC)
     expires = now + timedelta(hours=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
-    return jwt.encode(
-        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithm="HS256",
+    return signed_jwt.sign(
+        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"}
     )

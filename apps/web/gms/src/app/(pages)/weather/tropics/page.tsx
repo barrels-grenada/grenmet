@@ -6,7 +6,7 @@ export default function TropicalWeatherOutlookPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Tropical Weather Outlook issued by GMS with source attribution."
+        description="Tropical systems that could affect us in the next seven days."
         title="Tropical Weather Outlook"
       />
       <PublishedProducts kinds={["outlook"]} />

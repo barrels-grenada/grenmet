@@ -34,6 +34,15 @@ MAX_IMPORT_CHARS = 5 * 1024 * 1024
 
 # XML 1.0 Char production: what a CAP document may carry at all.
 WMO_OID = re.compile(r"2\.49\.0\.1\.\d+\.\d+")
+# CAP 1.2: an identifier and a sender hold no spaces, commas, "<" or "&".
+_CAP_NAME = re.compile(r"[^\s,<&]+")
+
+
+def cap_name_problem(value: str, field: str) -> str | None:
+    """Why ``value`` cannot be a CAP identifier or sender; ``None`` when it can."""
+    if _CAP_NAME.fullmatch(value):
+        return None
+    return f"{field} must follow the CAP character rules: no spaces, commas, < or &"
 
 
 def _xml_char(char: str) -> bool:
@@ -366,6 +375,10 @@ class CapAlertPublic(BaseModel):
     # Desk detail read only (``GET /cap/alerts/{id}``): the creator and everyone who
     # saved an edit. Each counts as an author for self-approval and for review.
     author_user_ids: list[uuid.UUID] = Field(default_factory=list)
+    # Desk detail read only: whether today's approval policy lets an author approve
+    # their own warning. False on every other read. For showing the right buttons;
+    # ``approve_alert`` reads the policy again and decides.
+    self_approval_allowed: bool = False
     # The author approved their own warning (ADR-0023 amendment 2026-12-20).
     self_approved: bool = False
     # Self-approved and no colleague has marked it reviewed yet.
@@ -533,6 +546,14 @@ class CapSettingsUpdate(BaseModel):
     feed_limit: int | None = Field(default=None, ge=1, le=500)
     signing_enabled: bool | None = None
     signing_certificate_ref: str | None = Field(default=None, max_length=255)
+
+    @field_validator("sender")
+    @classmethod
+    def _sender_follows_cap(cls, value: str | None) -> str | None:
+        """Every message carries it, and every later message repeats it."""
+        if value is not None and (problem := cap_name_problem(value, "sender")):
+            raise ValueError(problem)
+        return value
 
     @field_validator("web")
     @classmethod

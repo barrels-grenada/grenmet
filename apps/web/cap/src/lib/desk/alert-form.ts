@@ -59,7 +59,11 @@ export interface AlertFormState {
   categories: CapCategory[];
   colour: GmsColour | null;
   fields: AlertFields;
+  /** An imported draft's retired product, sent back as it came until one is chosen. */
+  importedLevel?: CapNameValue[];
   product: GmsProduct | null;
+  /** The saved draft had Advisory, which is why no product is chosen. */
+  retiredProduct?: boolean;
   sectors: SectorKey[];
   /** Source bulletin parameters to save (empty: none linked). */
   sourceParameters: CapNameValue[];
@@ -76,6 +80,8 @@ export interface EditCarryOver {
   otherInfo: CapInfoCreate[];
   /** Parameters of the first info block the form does not manage. */
   otherParameters: CapNameValue[];
+  /** A retired product was dropped from a later block. */
+  removedFromOtherInfo?: boolean;
 }
 
 const SOURCE_PARAMETERS = new Set([
@@ -89,12 +95,8 @@ const MANAGED_PARAMETERS = new Set([
   SECTORS_PARAMETER,
   ...SOURCE_PARAMETERS,
 ]);
-const PRODUCTS: readonly GmsProduct[] = [
-  "Outlook",
-  "Watch",
-  "Warning",
-  "Advisory",
-];
+/** The offered products. A draft saved with a retired one opens with none chosen. */
+const PRODUCTS: readonly GmsProduct[] = ["Outlook", "Watch", "Warning"];
 
 /**
  * The status a new warning starts with. Staging is for rehearsal, so a new
@@ -237,6 +239,49 @@ export function infoToCreate(info: CapInfoPublic): CapInfoCreate {
   };
 }
 
+const isRetiredProduct = (item: CapNameValue) =>
+  item.value_name === PRODUCT_PARAMETER && item.value === "Advisory";
+
+/**
+ * An information block the desk does not edit, without a retired product the
+ * API would refuse on every save. Another service's warning is kept as sent.
+ */
+function carriedInfo(info: CapInfoPublic, imported: boolean): CapInfoCreate {
+  const block = infoToCreate(info);
+  return imported
+    ? block
+    : {
+        ...block,
+        parameters: (block.parameters ?? []).filter(
+          (item) => !isRetiredProduct(item)
+        ),
+      };
+}
+
+/** Another service's retired product and its colour, to send back as they came. */
+function importedLevel(
+  parameters: CapNameValue[],
+  importSource: string | null | undefined
+): CapNameValue[] | undefined {
+  if (!(importSource && parameters.some(isRetiredProduct))) {
+    return;
+  }
+  return parameters.filter(
+    (item) =>
+      item.value_name === PRODUCT_PARAMETER ||
+      item.value_name === AWARENESS_PARAMETER
+  );
+}
+
+/**
+ * The form does not show an All Clear mark, so a warning written over the text must not
+ * keep it: the public list would leave the warning out. Another service's own draft is
+ * kept as sent for as long as its severity says that it does not warn.
+ */
+const withoutAllClear = (types: CapInfoCreate["response_types"]) =>
+  types?.filter((type) => type !== "AllClear");
+const WARNS: readonly CapSeverity[] = ["Extreme", "Severe", "Moderate"];
+
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
   alert: CapAlertPublic,
@@ -274,6 +319,8 @@ export function formFromAlert(
         web: first?.web ?? "",
       },
       product,
+      importedLevel: importedLevel(parameters, alert.import_source),
+      retiredProduct: parameters.some(isRetiredProduct),
       sectors: parseSectors(parameterValue(parameters, SECTORS_PARAMETER)),
       sourceParameters: parameters.filter((item) =>
         SOURCE_PARAMETERS.has(item.value_name)
@@ -284,12 +331,19 @@ export function formFromAlert(
         audience: first?.audience,
         event_codes: first?.event_codes,
         resources: first ? infoToCreate(first).resources : [],
-        response_types: first?.response_types,
+        response_types: alert.import_source
+          ? first?.response_types
+          : withoutAllClear(first?.response_types),
       },
-      otherInfo: rest.map(infoToCreate),
+      otherInfo: rest.map((info) =>
+        carriedInfo(info, Boolean(alert.import_source))
+      ),
       otherParameters: parameters.filter(
         (item) => !MANAGED_PARAMETERS.has(item.value_name)
       ),
+      removedFromOtherInfo:
+        !alert.import_source &&
+        rest.some((info) => (info.parameters ?? []).some(isRetiredProduct)),
     },
   };
 }
@@ -312,10 +366,13 @@ export function blockingError(
   if (form.categories.length === 0) {
     return "Select at least one CAP category.";
   }
-  if (!form.product) {
-    return "Choose the product: Outlook, Watch, Warning or Small Craft Advisory.";
+  if (!(form.product || form.importedLevel)) {
+    const choose = "Choose the product: Outlook, Watch or Warning.";
+    return form.retiredProduct
+      ? `This draft had Advisory, which is no longer offered. ${choose} For a green advisory, issue a green GMS alert in the GMS portal.`
+      : choose;
   }
-  if (needsColour(catalogue, form.product) && !form.colour) {
+  if (form.product && needsColour(catalogue, form.product) && !form.colour) {
     return `Choose a colour for this ${form.product}.`;
   }
   return null;
@@ -327,9 +384,12 @@ function buildInfo(
   carryOver: EditCarryOver | null
 ): CapInfoCreate {
   const { fields } = form;
-  const product = form.product as GmsProduct;
+  const extras = carryOver?.infoExtras;
   return {
-    ...(carryOver?.infoExtras ?? {}),
+    ...extras,
+    ...(WARNS.includes(fields.severity) && {
+      response_types: withoutAllClear(extras?.response_types),
+    }),
     areas: form.areas,
     categories: form.categories,
     certainty: fields.certainty,
@@ -343,7 +403,9 @@ function buildInfo(
     language: fields.language.trim() || "en",
     onset: toIsoOrNull(fields.onset),
     parameters: [
-      ...levelParameters(catalogue, product, form.colour),
+      ...(form.product
+        ? levelParameters(catalogue, form.product, form.colour)
+        : (form.importedLevel ?? [])),
       ...sectorParameters(form.sectors),
       ...form.sourceParameters,
       ...(carryOver?.otherParameters ?? []),

@@ -88,7 +88,10 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. No expiry job, no integration events.
-- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. The desk's `TAF CNL <icao>` header is mapped to `TAF AMD <icao> ... CNL` for the encoder only (`iwxxm_source_text`). Tests `tests/aviationmet/test_taf_iwxxm.py`.
+- **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the platform's coding rules say about its text; null for any other TAF. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
+- **Text form**: a period that ends at midnight ends at hour 24 (`1800/1824`); a cancellation reads `TAF AMD <icao> ... CNL` (rows issued before 23 Dec 2026 read `TAF CNL <icao> ...`).
+- **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification through `src/verification_sources.py`; no author, checker or issuer leaves the module.
+- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. `iwxxm_source_text` maps the older `TAF CNL <icao>` header to `TAF AMD <icao> ... CNL`. Tests `tests/aviationmet/test_taf_iwxxm.py`.
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 

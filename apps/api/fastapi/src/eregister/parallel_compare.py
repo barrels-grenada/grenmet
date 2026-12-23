@@ -1,7 +1,8 @@
 """Hour-by-hour comparison of the 78958 parallel run (#4227).
 
-During the two-week run each hour is recorded twice: the old way (the monthly hourly
-sheet, "CL1", saved as CSV) and in eRegister (``GET /api/v1/eregister/export``, JSON).
+During the two-week run each hour is in three records: the paper register, the Excel sheet
+(the monthly hourly sheet, "CL1") and eRegister. Two of them can be read as a file: the
+Excel sheet, saved as CSV, and eRegister (``GET /api/v1/eregister/export``, JSON).
 This module lines the two up per UTC hour and lists every difference as one line:
 hour, element, both values and a reason. An hour of the period that neither record
 holds is a difference too, so a missed observation never reads as a match (#3041).
@@ -14,7 +15,6 @@ ignored; the sheet's own calculated dew point and humidity may differ from the
 register's formula by the same tolerance the importer uses.
 """
 
-import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
@@ -62,8 +62,6 @@ WEATHER_OMITTED = (2, 3, 5, 6)
 #: The highest code of each weather element that is "without significance" (WMO-No. 306
 #: Vol. I.1, 12.2.6.2). When nothing is above them the weather group is left out.
 PLAIN_WEATHER = {"present_wx": 3, "past_wx_1": 2, "past_wx_2": 2}
-#: The highest layer height code is 21 000 m; the sheet keeps metres / 10.
-MAX_SHEET_HEIGHT = 2100
 #: Calculated elements with the largest gap still counted as the same observation
 #: (dew point in tenths of a degree, humidity in percent).
 TOLERANCES = {
@@ -72,20 +70,20 @@ TOLERANCES = {
 }
 ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
 
-ONLY_OLD = "recorded in the old system, not accepted in eRegister"
-ONLY_NEW = "accepted in eRegister, not recorded in the old system"
-NEITHER = "not recorded in the old system, not accepted in eRegister"
+ONLY_OLD = "recorded in the Excel sheet, not accepted in eRegister"
+ONLY_NEW = "accepted in eRegister, not recorded in the Excel sheet"
+NEITHER = "not recorded in the Excel sheet, not accepted in eRegister"
 DIFFERENT = "values differ"
 DUPLICATE = "more than one record for this hour (first one used)"
 OFF_HOUR = "accepted in eRegister at a time that is not on the hour"
-BLANK_OLD = "old record has no value"
+BLANK_OLD = "the Excel sheet has no value"
 BLANK_NEW = "eRegister has no value"
 #: Why two values that are not the same are no difference. Listed beside the
 #: differences, so that a reviewer sees each one and can object.
 PASSED_PLAIN_WEATHER = (
     "not counted: weather without significance (WMO-No. 306, 12.2.6.2)"
 )
-PASSED_NO_INDICATOR = "not counted: the old record has no weather indicator"
+PASSED_NO_INDICATOR = "not counted: the Excel sheet has no weather indicator"
 PASSED_TOLERANCE = "not counted: calculated value within the tolerance"
 #: Stands for a sheet cell that holds something else than a value, so it never reads
 #: as blank.
@@ -110,7 +108,7 @@ class Difference:
         ]
 
 
-REPORT_HEADER = ["hour_utc", "element", "old_system", "eregister", "reason"]
+REPORT_HEADER = ["hour_utc", "element", "excel_sheet", "eregister", "reason"]
 
 
 @dataclass(frozen=True)
@@ -151,11 +149,6 @@ def _fields(row: Mapping[str, Any]) -> Mapping[str, Any]:
     return nested if isinstance(nested, Mapping) else fields
 
 
-def _finite(cell: str) -> float | None:
-    value = _number(cell)
-    return value if value is not None and math.isfinite(value) else None
-
-
 def _moment(value: object) -> datetime:
     """The UTC time of an export row; an unreadable one raises ``ValueError``."""
     if isinstance(value, datetime):
@@ -180,23 +173,25 @@ def _left_out(cells: Sequence[str], coded: Mapping[str, str]) -> dict[str, str]:
     That is the weather beside an indicator other than 1, and the form and height of a
     cloud layer without an amount. A zero there means nothing was recorded, except for
     weather that the indicator says is included, and for a layer's form 0 (cirrus)
-    beside a height.
+    beside a height. A cell that holds no code is left to ``_unreadable``, never rounded.
     """
     found: dict[str, str] = {}
-    included = _finite(cells[cl1_import.WEATHER_INDICATOR]) in WEATHER_INCLUDED
-    present = _finite(cells[cl1_import.PRESENT_WEATHER])
+    indicator = cl1_import.whole_number(cells[cl1_import.WEATHER_INDICATOR])
+    included = indicator in WEATHER_INCLUDED
+    present = cl1_import.whole_number(cells[cl1_import.PRESENT_WEATHER])
     if present or (included and present is not None):
-        found["present_wx"] = f"{round(present):02d}"
-    past = _finite(cells[cl1_import.PAST_WEATHER])
+        found["present_wx"] = f"{present:02d}"
+    past = cl1_import.whole_number(cells[cl1_import.PAST_WEATHER])
     if past or (included and past is not None):
-        digits = f"{round(past):02d}"
+        digits = f"{past:02d}"
         found |= {"past_wx_1": digits[0], "past_wx_2": digits[1]}
     for n, (_, form_column, height_column) in enumerate(
         cl1_import.LAYER_COLUMNS, start=1
     ):
-        form, height = _finite(cells[form_column]), _finite(cells[height_column])
+        form = cl1_import.whole_number(cells[form_column])
+        height = cl1_import.finite_number(cells[height_column])
         if form or (form is not None and height):
-            found[f"s3_layer{n}_form"] = str(round(form))
+            found[f"s3_layer{n}_form"] = str(form)
         if height:
             found[f"s3_layer{n}_height"] = cl1_import.height_code(height)
     return {name: value for name, value in found.items() if not coded.get(name)}
@@ -225,13 +220,20 @@ def _unreadable(
 ) -> dict[str, str]:
     """``UNREADABLE`` for each field whose sheet cell holds something else than a value.
 
-    The importer raises no issue for the 909 group, or for the form and height of a
-    layer without an amount, so those cells are read here, and it turns a height that
-    no cloud can have into the nearest code. It does raise one for a layer's empty
-    height: that is an incomplete record, not an unreadable one.
+    The importer does not read the form and height of a layer without an amount, so
+    those cells are read here. It names that layer, and one with an empty height: both
+    are incomplete records, not unreadable ones, and are compared as they are. Past
+    weather is one cell for two fields, W1 and W2, and the importer names the first.
+    A warning is about a value that was read.
     """
-    fields = {issue.field for issue in issues}
-    columns = {"s3_group_909": cl1_import.GROUP_909}
+    fields = {
+        i.field
+        for i in issues
+        if i.severity == "error" and i.code != cl1_import.INCOMPLETE_LAYER
+    }
+    if "past_wx_1" in fields:
+        fields.add("past_wx_2")
+    columns: dict[str, int] = {}
     for n, (_, form, height) in enumerate(cl1_import.LAYER_COLUMNS, start=1):
         columns |= {f"s3_layer{n}_form": form, f"s3_layer{n}_height": height}
     for name, column in columns.items():
@@ -239,10 +241,11 @@ def _unreadable(
         if not cell:
             fields.discard(name)
             continue
-        value = _finite(cell)
-        if value is None or (
-            name.endswith("_height") and not 0 <= value <= MAX_SHEET_HEIGHT
-        ):
+        if name.endswith("_height"):
+            value = cl1_import.finite_number(cell)
+            if value is None or not cl1_import.is_sheet_height(value):
+                fields.add(name)
+        elif cl1_import.whole_number(cell) is None:
             fields.add(name)
     return dict.fromkeys(fields, UNREADABLE)
 
@@ -252,7 +255,7 @@ def old_hours(
     utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
     duplicates: list[datetime] | None = None,
 ) -> tuple[dict[datetime, dict[str, str]], list[str]]:
-    """The old record by UTC hour, and a line for every sheet row that cannot be read.
+    """The Excel sheet by UTC hour, and a line for every sheet row that cannot be read.
 
     A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
     appended to ``duplicates``.
@@ -264,11 +267,6 @@ def old_hours(
     hours: dict[datetime, dict[str, str]] = {}
     unreadable: list[str] = []
     for number, cells in cl1_import.read_sheet(sheet):
-        if len(cells) < cl1_import.MIN_COLUMNS:
-            raise cl1_import.Cl1FormatError(
-                f"Sheet row {number} has {len(cells)} columns; "
-                f"expected {cl1_import.MIN_COLUMNS}."
-            )
         report = cl1_import.convert_row(number, cells, zone)
         if report.observed_at in hours and duplicates is not None:
             duplicates.append(report.observed_at)

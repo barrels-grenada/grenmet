@@ -398,9 +398,41 @@ async def test_static_map_is_drawn_after_everything_that_sends(
     async with _client(lambda _request: httpx.Response(200)) as client:
         await process_due_jobs(session=db_async, http_client=client)
 
-    assert ran[-2:] == ["publish.static_map"] * 2
-    assert "publish.static_map" not in ran[:-2]
-    assert ran.count("publish.email") == ran.count("publish.push") == 2
+    messages = ["publish.email", "publish.push", "publish.webhooks"]
+    files = ["publish.pdf", "publish.last_known_good"]
+    assert sorted(ran[:6]) == sorted(messages * 2)
+    assert sorted(ran[6:10]) == sorted(files * 2)
+    assert ran[10:] == ["publish.social_image"] * 2 + ["publish.static_map"] * 2
+
+
+async def test_new_email_is_claimed_before_an_older_card(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A redraw of an old warning's card must not hold back a new warning."""
+    ran: list[str] = []
+
+    async def record(*, job: CapJobEvent, **_: object) -> dict[str, object]:
+        ran.append(job.kind)
+        return {}
+
+    for kind in ("publish.social_image", "publish.email"):
+        monkeypatch.setitem(KIND_HANDLERS, kind, record)
+    alert = await _add_published_alert(db_async)
+    for kind, age in (("publish.social_image", 10), ("publish.email", 0)):
+        db_async.add(
+            CapJobEvent(
+                alert_id=alert.id,
+                kind=kind,
+                payload={"alert_id": str(alert.id)},
+                created_at=utc_now() - timedelta(minutes=age),
+            )
+        )
+    await db_async.commit()
+
+    async with _client(lambda _request: httpx.Response(200)) as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+
+    assert ran == ["publish.email"]
 
 
 async def test_publish_batch_runs_every_side_effect_for_an_alert(
@@ -845,14 +877,14 @@ async def test_job_abandoned_on_the_final_attempt_is_failed_and_reported(
 async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
     db_async: AsyncSession,
 ) -> None:
-    """Jobs queued before MQTT and WIS2 were retired are not left to exhaust."""
+    """Jobs queued before MQTT was retired are not left to exhaust."""
     from src.cap.publish.dispatch import (
         RETIRED_CHANNEL_REASON,
         retire_unconfigured_channel_jobs,
     )
 
     queued = await _add_job(db_async, "publish.mqtt")
-    failed = await _add_job(db_async, "publish.wis2box")
+    failed = await _add_job(db_async, "publish.mqtt")
     failed.status = CapJobStatus.FAILED
     failed.attempts = 5
     db_async.add(failed)

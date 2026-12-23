@@ -1,9 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BodyTooLargeError, MAX_BODY_BYTES, readBody } from "./inputs";
+import {
+  actionFormSchema,
+  BodyTooLargeError,
+  MAX_BODY_BYTES,
+  readBody,
+} from "./inputs";
 
 const LIMIT_PATTERN = /PROXY_BODY_LIMIT_BYTES = (\d+) \* 1024;/u;
+// The setting sits inside `experimental`, next to any other key that object holds.
+// Its value is the constant alone: only a comma or the closing brace may follow it.
+const LIMIT_SETTING =
+  /experimental:\s*\{[^}]*\bproxyClientMaxBodySize:\s*PROXY_BODY_LIMIT_BYTES\s*(?:,[^}]*)?\}/u;
+const LIMIT_KEY = /\bproxyClientMaxBodySize\b/gu;
 const JSON_TYPE = { "content-type": "application/json" };
 
 /** A request whose body streams in chunks and has no Content-Length. */
@@ -28,6 +38,20 @@ function chunked(chunks: Uint8Array[], onCancel?: () => void) {
   } as RequestInit);
   return { getSent: () => sent, request };
 }
+
+describe("incident action text", () => {
+  it.each(["\r\n", "\r", "\n"])(
+    "counts %j once at the 2,000 character limit",
+    (lineBreak) => {
+      const first = "a".repeat(999);
+      const second = "b".repeat(1000);
+      const text = `${first}${lineBreak}${second}`;
+      expect(actionFormSchema.parse({ text }).text).toBe(`${first}\n${second}`);
+      const over = actionFormSchema.safeParse({ text: `${text}x` });
+      expect(over.success).toBe(false);
+    }
+  );
+});
 
 describe("readBody size cap", () => {
   it("refuses a declared Content-Length over the cap without reading", async () => {
@@ -72,9 +96,9 @@ describe("framework body buffer", () => {
     const bytes = Number(limit?.[1]) * 1024;
     expect(bytes).toBeGreaterThan(MAX_BODY_BYTES);
     expect(bytes).toBeLessThanOrEqual(MAX_BODY_BYTES + 4096);
-    expect(source).toContain(
-      "experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES }"
-    );
+    // One mention only, so a commented-out copy cannot stand in for the setting.
+    expect(source.match(LIMIT_KEY)).toHaveLength(1);
+    expect(source).toMatch(LIMIT_SETTING);
     // The Worker entry bounds bodies with the same constant (#2351).
     const entry = readFileSync(
       join(process.cwd(), "body-limit-worker.mjs"),

@@ -24,6 +24,7 @@ const PROFILE_KEY = "flood";
 const DRAFT_BUTTON = /Draft new version/u;
 const SAVE_BUTTON = "Save as new draft version";
 const IMPACT_LEVEL_LABEL = /impact: what it looks like/u;
+const ADVISORY_LABEL = /Advisory/u;
 const KEY_HINT_TAKEN =
   "A profile with this key already exists. Draft a new version from it instead.";
 
@@ -231,5 +232,45 @@ describe("ProfileVersionDrafter", () => {
       })[0] as HTMLElement
     );
     expect(screen.getAllByLabelText(IMPACT_LEVEL_LABEL)).toHaveLength(4);
+  });
+
+  it("starts a new profile without an Advisory template", () => {
+    editor({ source: null, buttonLabel: "Start a new profile" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start a new profile" })
+    );
+    expect(screen.queryByLabelText(ADVISORY_LABEL)).toBeNull();
+    for (const product of ["Outlook", "Watch", "Warning"]) {
+      expect(
+        screen.getByRole("checkbox", { name: `${product} template` })
+      ).toBeInTheDocument();
+    }
+    expect(starterProfile().templates?.map((t) => t.level)).toEqual([
+      "Watch",
+      "Warning",
+    ]);
+  });
+
+  it("keeps a stored Advisory template readable, and does not offer it again once removed", () => {
+    const definition = starterProfile();
+    definition.templates = [
+      {
+        level: "Advisory",
+        headline: "Old advisory wording",
+        description: "",
+        instruction: "",
+      },
+    ];
+    editor({ source: { definition, key: PROFILE_KEY, version: 2 } });
+    fireEvent.click(screen.getByRole("button", { name: DRAFT_BUTTON }));
+    expect(screen.getByLabelText("Advisory headline")).toHaveValue(
+      "Old advisory wording"
+    );
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Advisory (retired) template" })
+    );
+
+    expect(screen.queryByLabelText(ADVISORY_LABEL)).toBeNull();
   });
 });

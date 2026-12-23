@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 const REASON_LABEL = /^Reason/u;
@@ -181,6 +182,214 @@ it("asks for the authenticator code when issuing a link needs step-up, then issu
   ).toHaveValue("https://auth.example/activate#token=private");
   expect(posts).toBe(2);
 });
+
+it("locks the activation panels while a code is asked for, and unlocks them on cancel", async () => {
+  const refused = () =>
+    HttpResponse.json(
+      { detail: "Step-up required", code: "step_up_required" },
+      { status: 403 }
+    );
+  server.use(
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/activation",
+      refused
+    ),
+    http.post(
+      "http://localhost/api/v1/auth/onboarding/test-user/admin-activate",
+      refused
+    )
+  );
+  mount();
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
+  expect(screen.getByRole("checkbox")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByRole("checkbox")).toBeEnabled();
+  expect(screen.getByRole("region", { name: "Account setup" })).toHaveFocus();
+
+  fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
+  fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+    target: { value: "Verified in person at the front desk" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm activation" }));
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
+  expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  expect(screen.getByTestId("admin-account-actions")).toHaveFocus();
+  expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
+  expect(screen.getByLabelText(REASON_LABEL)).toHaveValue(
+    "Verified in person at the front desk"
+  );
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+});
+
+it.each([
+  ["an activation link", "at once"],
+  ["an activation link", "after the code"],
+  ["an activation by hand", "at once"],
+  ["an activation by hand", "after the code"],
+])(
+  "says so when %s is refused %s, and the dialog was closed",
+  async (what, when) => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    const last = when === "at once" ? 1 : 2;
+    async function refuse() {
+      asked();
+      if (asked.mock.calls.length === last) await held;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    }
+    const base = "http://localhost/api/v1/auth";
+    server.use(
+      http.post(`${base}/onboarding/test-user/activation`, refuse),
+      http.post(`${base}/onboarding/test-user/admin-activate`, refuse),
+      http.post(`${base}/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" })
+      )
+    );
+    const { unmount } = mount();
+    if (what === "an activation link") {
+      fireEvent.click(await screen.findByRole("checkbox"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Create activation link" })
+      );
+    } else {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Activate account" })
+      );
+      fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+        target: { value: "Verified in person at the front desk" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Confirm activation" })
+      );
+    }
+    if (last === 2) {
+      fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    }
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(last));
+    unmount();
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "A change for staff@example.com was not made: it needs a fresh two-step check. Open the person again to make it."
+      )
+    );
+  }
+);
+
+it.each([
+  [
+    "Revoke activation link",
+    "staff@example.com: Unable to revoke the link. Try again.",
+  ],
+  [
+    "Replace activation link",
+    "staff@example.com: Unable to issue a link. Refresh the account and try again.",
+  ],
+  ["Confirm activation", "staff@example.com: Something went wrong. Try again."],
+])(
+  "says in a toast that %s failed when the dialog was closed before the answer",
+  async (action, words) => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    issued = true;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    async function fail() {
+      asked();
+      await held;
+      return new HttpResponse(null, { status: 503 });
+    }
+    const base = "http://localhost/api/v1/auth/onboarding/test-user";
+    server.use(
+      http.post(`${base}/activation`, fail),
+      http.delete(`${base}/activation`, fail),
+      http.post(`${base}/admin-activate`, fail)
+    );
+    const { unmount } = mount();
+    fireEvent.click(await screen.findByRole("checkbox"));
+    if (action === "Confirm activation") {
+      fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
+      fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+        target: { value: "Verified in person at the front desk" },
+      });
+    }
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
+
+it.each([
+  [
+    "a mail that could not be sent",
+    false,
+    "error",
+    "staff@example.com: The mail could not be sent. Check the mail settings, then try again.",
+  ],
+  [
+    "a mail that was sent",
+    true,
+    "success",
+    "staff@example.com: Verification email sent to staff@example.com.",
+  ],
+] as const)(
+  "tells in a toast about %s when the dialog was closed before the answer",
+  async (_, delivered, kind, words) => {
+    const said = vi.spyOn(toast, kind);
+    said.mockClear();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    server.use(
+      http.post(
+        "http://localhost/api/v1/auth/onboarding/test-user/resend-verification",
+        async () => {
+          asked();
+          await held;
+          return HttpResponse.json({ delivered, message: "" });
+        }
+      )
+    );
+    const { unmount } = mount();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend verification email" })
+    );
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Asked for it at the front desk" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send verification email" })
+    );
+    await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    unmount();
+    answer();
+    await waitFor(() => expect(said).toHaveBeenCalledExactlyOnceWith(words));
+  }
+);
 
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;

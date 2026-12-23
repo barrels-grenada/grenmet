@@ -660,9 +660,7 @@ export function StaffSetupManager({
       />
       {organisationId && (
         <Button onClick={() => setUnassigned(!unassigned)} variant="outline">
-          {unassigned
-            ? "Show organisation staff"
-            : "Show accounts awaiting employer assignment"}
+          {unassigned ? "Show organisation staff" : LIST_HINT}
         </Button>
       )}
       {unassigned && (

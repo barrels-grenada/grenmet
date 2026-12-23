@@ -7,6 +7,7 @@ wrote, so "ours" is recognised in the same bytes that wis2box would publish.
 
 import base64
 import csv
+import gzip
 import io
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -202,11 +203,11 @@ async def _set_send(db_async: AsyncSession, observation: str, **values: Any) -> 
 
 
 async def _set_times(observation: str, **moments: datetime) -> None:
-    """When the register saved (``created_at``) or approved (``qc_at``) a version."""
+    """When the register saved (``updated_at``) or decided about (``qc_at``) a version."""
     for name, moment in moments.items():
         await send_tests.register_exec(
             {
-                "created_at": "UPDATE register_observations SET created_at = :at"
+                "updated_at": "UPDATE register_observations SET updated_at = :at"
                 " WHERE id = :i",
                 "qc_at": "UPDATE register_observations SET qc_at = :at WHERE id = :i",
                 "observed_at": "UPDATE register_observations SET observed_at = :at"
@@ -220,7 +221,7 @@ async def _set_times(observation: str, **moments: datetime) -> None:
 async def _sent(
     client: httpx.AsyncClient, db_async: AsyncSession, observation: str | None = None
 ) -> tuple[str, str]:
-    """An approved hour whose file wis2box has since ``SENT``: (id, the file)."""
+    """An hour that was approved, and whose file wis2box has, since ``SENT``."""
     if observation is None:
         observation = await send_tests.save(client)
     accepted = await client.post(send_tests.qc_url(observation, "accept"))
@@ -229,7 +230,25 @@ async def _sent(
     assert (await superseded._publish(db_async)).failed == 0
     naive = SENT.replace(tzinfo=None)
     await _set_send(db_async, observation, sent_at=naive, created_at=naive)
+    await _set_times(observation, updated_at=SENT, qc_at=SENT)
     return observation, content
+
+
+async def _approved_without_hand_over(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """The worker or the API died between the approval and the hand-over."""
+
+    async def crashed(**_kwargs: object) -> None:
+        return None
+
+    observation = await send_tests.save(client)
+    with monkeypatch.context() as crash:
+        crash.setattr(sends, "dispatch_after_acceptance", crashed)
+        accepted = await client.post(send_tests.qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    await _set_times(observation, updated_at=SENT, qc_at=SENT)
+    return observation
 
 
 async def _look(
@@ -314,22 +333,81 @@ async def test_someone_new_on_duty_is_not_told_an_old_hour_again(
     assert len(await _told(db_async, observer)) == 1
 
 
-async def test_an_hour_is_given_thirty_minutes_from_the_hand_over(
+@pytest.mark.parametrize("step", ["updated_at", "qc_at"])
+async def test_an_hour_is_given_thirty_minutes_from_its_last_save_or_approval(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    step: str,
+) -> None:
+    observation, _ = await _sent(send_client[0], db_async)
+    # Three hours late, at night: the hour is old, the step is not.
+    night = OBSERVED + timedelta(hours=3)
+    await _set_times(observation, **{step: night})
+
+    assert await _look(db_async, network, redis, night + timedelta(minutes=29)) == 0
+    assert network.requests == []
+    assert await _told(db_async, observer) == []
+    assert await _look(db_async, network, redis, night + timedelta(minutes=31)) >= 1
+
+
+async def test_only_the_hours_of_the_observer_are_expected(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
 ) -> None:
-    observation, _ = await _sent(send_client[0], db_async)
-    # Approved three hours late, at night: the hour is old, the hand-over is not.
-    night = OBSERVED + timedelta(hours=3)
-    await _set_send(db_async, observation, sent_at=night.replace(tzinfo=None))
-
-    assert await _look(db_async, network, redis, night + timedelta(minutes=29)) == 0
+    await _sent(send_client[0], db_async)
+    schedule = (
+        "UPDATE observations.stations SET schedule = 'hybrid', source_kind = 'manual',"
+        " manual_hours_utc = ARRAY[{}]::smallint[]"
+    )
+    await send_tests.register_exec(schedule.format(11))
+    assert await _look(db_async, network, redis) == 0
     assert network.requests == []
+
+    await send_tests.register_exec(schedule.format(12))
+    assert await _look(db_async, network, redis) >= 1
+    assert len(await _told(db_async, observer)) == 1
+
+
+async def test_an_hour_older_than_the_window_is_not_looked_at(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    await _sent(send_client[0], db_async)
+    end = OBSERVED + network_seen.WINDOW
+
+    assert await _look(db_async, network, redis, end + timedelta(minutes=1)) == 0
     assert await _told(db_async, observer) == []
-    assert await _look(db_async, network, redis, night + timedelta(minutes=31)) >= 1
+    assert await _look(db_async, network, redis, end) >= 1
+
+
+async def test_a_seen_report_that_is_reopened_and_edited_is_looked_at_again(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, content = await _sent(send_client[0], db_async)
+    network.add(_bufr(content))
+    assert await _look(db_async, network, redis) == 0
+
+    # The same version, approved again with another value. A file goes out only once.
+    body = {**send_tests.FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    await send_tests.set_body(observation, body)
+    again = LATER + timedelta(hours=1)
+    await _set_times(observation, updated_at=again, qc_at=again)
+
+    assert await _look(db_async, network, redis, again + timedelta(minutes=31)) >= 1
+    assert len(await _told(db_async, observer)) == 1
 
 
 async def test_a_seen_hour_is_silent_and_is_not_asked_for_again(
@@ -384,7 +462,7 @@ async def test_a_file_that_waits_in_the_queue_is_told(
     redis: Redis,
 ) -> None:
     observation = await superseded._accepted_with_queued_file(send_client[0])
-    await _set_send(db_async, observation, created_at=SENT.replace(tzinfo=None))
+    await _set_times(observation, updated_at=SENT, qc_at=SENT)
 
     await _look(db_async, network, redis)
 
@@ -527,10 +605,10 @@ async def test_a_report_that_went_out_before_its_hour_is_seen(
 ) -> None:
     observation, content = await _sent(send_client[0], db_async)
     approved = OBSERVED - timedelta(minutes=8)
-    await _set_send(db_async, observation, sent_at=approved.replace(tzinfo=None))
+    await _set_times(observation, updated_at=approved, qc_at=approved)
     network.add(_bufr(content), published=OBSERVED - timedelta(minutes=6))
 
-    # The time runs from the hour, which is later than the hand-over.
+    # The time runs from the hour, which is later than the approval.
     assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=29)) == 0
     assert network.requests == []
     assert await _look(db_async, network, redis, OBSERVED + timedelta(minutes=31)) == 0
@@ -546,88 +624,60 @@ async def test_an_approved_hour_that_was_never_handed_over_is_told(
     redis: Redis,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    client, _ = send_client
-
-    async def crashed(**_kwargs: object) -> None:
-        return None
-
-    observation = await send_tests.save(client)
-    with monkeypatch.context() as crash:
-        crash.setattr(sends, "dispatch_after_acceptance", crashed)
-        accepted = await client.post(send_tests.qc_url(observation, "accept"))
-    assert accepted.status_code == 200, accepted.text
-    await _set_times(observation, qc_at=SENT)
+    await _approved_without_hand_over(send_client[0], monkeypatch)
 
     assert await _look(db_async, network, redis, SENT + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis) >= 1
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
 
     (told,) = await _told(db_async, observer)
-    assert "never handed over for sending. Tell your GMS lead." in told.body
-    assert network.requests == []
+    assert "no hand-over for sending was found. Tell your GMS lead." in told.body
 
 
-@pytest.mark.parametrize("approved_after", [True, False])
-async def test_the_approval_decides_whether_sending_was_on(
+@pytest.mark.parametrize("by_design", [False, True])
+async def test_a_failed_send_that_was_told_already_is_not_told_here(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
-    monkeypatch: pytest.MonkeyPatch,
-    approved_after: bool,
+    by_design: bool,
 ) -> None:
-    client, _ = send_client
-
-    async def crashed(**_kwargs: object) -> None:
-        return None
-
-    observation = await send_tests.save(client)
-    with monkeypatch.context() as crash:
-        crash.setattr(sends, "dispatch_after_acceptance", crashed)
-        accepted = await client.post(send_tests.qc_url(observation, "accept"))
-    assert accepted.status_code == 200, accepted.text
-    await _switch(client, False)
-    await _switch(client, True)
-    switched_on = datetime.now(UTC)
-    # The hour itself is from before the switch in both cases.
-    minutes = timedelta(minutes=5 if approved_after else -5)
-    await _set_times(
+    observation, _ = await _sent(send_client[0], db_async)
+    await _set_send(
+        db_async,
         observation,
-        observed_at=switched_on - timedelta(hours=2),
-        qc_at=switched_on + minutes,
+        status=STATUS_FAILED,
+        updated_at=(SENT + timedelta(minutes=5)).replace(tzinfo=None),
+        refused_by_policy=by_design,
     )
 
-    now = switched_on + timedelta(minutes=36)
-    assert (await _look(db_async, network, redis, now) >= 1) is approved_after
-    assert len(await _told(db_async, observer)) == int(approved_after)
+    # ``gms.send_failed`` leaves out a refusal by design, so nobody heard of that one.
+    assert (await _look(db_async, network, redis) >= 1) is by_design
+    assert len(await _told(db_async, observer)) == int(by_design)
 
 
-async def test_an_approved_hour_whose_send_was_refused_is_not_told(
+async def test_an_hour_approved_again_after_a_failed_send_is_told(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
 ) -> None:
-    client, _ = send_client
-    await send_tests.register_exec(
-        "UPDATE observations.stations SET schedule = 'automatic',"
-        " source_kind = 'automatic'"
+    observation, _ = await _sent(send_client[0], db_async)
+    await _set_send(
+        db_async,
+        observation,
+        status=STATUS_FAILED,
+        updated_at=SENT.replace(tzinfo=None),
     )
-    observation = await send_tests.save(client)
-    accepted = await client.post(send_tests.qc_url(observation, "accept"))
-    assert accepted.status_code == 200, accepted.text
-    row = await superseded._wis2_row(db_async, observation)
-    assert (row.status, row.refused_by_policy) == (STATUS_FAILED, True)
-    # The hours are the observer's again: only the refusal keeps the check silent.
-    await send_tests.register_exec(
-        "UPDATE observations.stations SET schedule = 'manual', source_kind = 'manual'"
-    )
-    await _set_times(observation, qc_at=SENT)
+    again = SENT + timedelta(hours=1)
+    await _set_times(observation, updated_at=again, qc_at=again)
 
-    assert await _look(db_async, network, redis) == 0
-    assert await _told(db_async, observer) == []
+    assert await _look(db_async, network, redis, again + timedelta(minutes=29)) == 0
+    assert await _look(db_async, network, redis, again + timedelta(minutes=31)) >= 1
+    (told,) = await _told(db_async, observer)
+    assert "no hand-over for sending was found" in told.body
 
 
 @pytest.mark.parametrize("change", ["corrected", "reopened", "switched-off"])
@@ -723,7 +773,7 @@ async def test_a_correction_that_stays_a_draft_is_told(
     original, _ = await _sent(client, db_async)
     correction = await send_tests._correction_of(client, original)
     saved = OBSERVED + timedelta(hours=2)
-    await _set_times(correction, created_at=saved)
+    await _set_times(correction, updated_at=saved)
 
     assert await _look(db_async, network, redis, saved + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
@@ -745,7 +795,7 @@ async def test_after_a_rejected_correction_the_first_report_is_looked_at_again(
     network.add(_bufr(content))
     assert await _look(db_async, network, redis) == 0
     correction = await send_tests._correction_of(client, original)
-    await _set_times(correction, created_at=LATER)
+    await _set_times(correction, updated_at=LATER)
     told_at = LATER + timedelta(minutes=31)
     assert await _look(db_async, network, redis, told_at) >= 1
 
@@ -754,7 +804,9 @@ async def test_after_a_rejected_correction_the_first_report_is_looked_at_again(
         send_tests.qc_url(correction, "reject"), json={"reason": "Not needed"}
     )
     assert rejected.status_code == 200, rejected.text
-    for minutes in (10, 20):
+    # The first report stands again from now on, so its time starts again.
+    await _set_times(original, updated_at=told_at)
+    for minutes in (31, 41):
         await _look(db_async, network, redis, told_at + timedelta(minutes=minutes))
 
     assert [row.entity_type for row in await _told(db_async, observer)] == [
@@ -763,24 +815,28 @@ async def test_after_a_rejected_correction_the_first_report_is_looked_at_again(
     ]
 
 
-async def test_a_correction_of_an_hour_too_old_to_send_is_not_told(
+async def test_many_old_corrections_do_not_hide_a_present_draft(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
 ) -> None:
-    client, _ = send_client
-    correction = await send_tests._correction_of(client, await send_tests.save(client))
-    now = OBSERVED + timedelta(days=32)
-    await _set_times(correction, created_at=now - timedelta(hours=1))
+    draft = await send_tests.save(send_client[0])
+    await send_tests.register_exec(
+        "INSERT INTO register_observations (id, station_id, kind, observed_at, body,"
+        " actor_id, supersedes_id, state, updated_at)"
+        " SELECT gen_random_uuid(), station_id, kind,"
+        " observed_at - make_interval(hours => n), body, actor_id, id, 'draft', :at"
+        " FROM register_observations, generate_series(21, 1021) n WHERE id = :i",
+        at=SENT,
+        i=draft,
+    )
+    await _set_times(draft, updated_at=SENT)
 
-    assert await _look(db_async, network, redis, now) == 0
-    assert await _told(db_async, observer) == []
-    # The same correction a day and a half earlier could still be sent.
-    now -= timedelta(hours=36)
-    await _set_times(correction, created_at=now - timedelta(hours=1))
-    assert await _look(db_async, network, redis, now) >= 1
+    assert await _look(db_async, network, redis) >= 1
+    (told,) = await _told(db_async, observer)
+    assert "30 Mar 12:00 UTC" in told.title
 
 
 # --- drafts and the sending switch ----------------------------------------------
@@ -795,7 +851,7 @@ async def test_an_hour_with_only_a_draft_is_told_after_thirty_minutes(
 ) -> None:
     draft = await send_tests.save(send_client[0])
     saved = OBSERVED + timedelta(minutes=10)
-    await _set_times(draft, created_at=saved)
+    await _set_times(draft, updated_at=saved)
 
     assert await _look(db_async, network, redis, saved + timedelta(minutes=29)) == 0
     assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
@@ -807,22 +863,55 @@ async def test_an_hour_with_only_a_draft_is_told_after_thirty_minutes(
     assert network.requests == []
 
 
-async def test_the_time_of_a_reopened_report_runs_from_its_reopening(
+async def test_the_time_of_an_edited_draft_runs_from_its_last_save(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
 ) -> None:
-    observation = await send_tests.save(send_client[0])
-    await send_tests.set_state(observation, "qc_pending")
-    reopened = OBSERVED + timedelta(hours=3)
-    await _set_times(
-        observation, created_at=OBSERVED + timedelta(minutes=10), qc_at=reopened
+    client, _ = send_client
+    draft = await send_tests.save(client)
+    # The observer saves the same draft again, three hours later.
+    again = await client.post(
+        "/api/v1/eregister/observations",
+        json={
+            "station_id": "78958",
+            "kind": "SYNOP",
+            "observed_at": OBSERVED.isoformat(),
+            "body": {**send_tests.FULL_ROW, "source": "eregister-workbook"},
+        },
     )
+    assert (again.status_code, again.json()["id"]) == (200, draft)
+    edited = OBSERVED + timedelta(hours=3)
+    await _set_times(draft, updated_at=edited)
 
-    assert await _look(db_async, network, redis, reopened + timedelta(minutes=29)) == 0
-    assert await _look(db_async, network, redis, reopened + timedelta(minutes=31)) >= 1
+    assert await _look(db_async, network, redis, edited + timedelta(minutes=29)) == 0
+    assert await _look(db_async, network, redis, edited + timedelta(minutes=31)) >= 1
+    assert len(await _told(db_async, observer)) == 1
+
+
+async def test_the_newest_version_of_the_hour_is_the_expected_one(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    _, content = await _sent(client, db_async)
+    network.add(_bufr(content))
+    # A second report of the same hour, keyed ten minutes later.
+    second = await send_tests.save(
+        client, observed_at=(OBSERVED + timedelta(minutes=10)).isoformat()
+    )
+    saved = LATER + timedelta(minutes=10)
+    await _set_times(second, updated_at=saved)
+
+    # It is not due yet, and the report before it is no longer the expected one.
+    assert await _look(db_async, network, redis) == 0
+    assert network.requests == []
+    assert await _look(db_async, network, redis, saved + timedelta(minutes=31)) >= 1
     (told,) = await _told(db_async, observer)
     assert "still not approved" in told.body
 
@@ -850,23 +939,47 @@ async def test_the_check_is_silent_while_sending_is_off(
     assert await _told(db_async, observer) == []
 
 
-async def test_a_draft_from_before_sending_went_on_is_not_told(
+@pytest.mark.parametrize("after", [False, True])
+async def test_only_hours_after_the_last_switch_on_are_expected(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
+    after: bool,
 ) -> None:
     client, _ = send_client
     draft = await send_tests.save(client)
     await _switch(client, False)
     await _switch(client, True)
+    switched_on = datetime.now(UTC)
+    hour = switched_on + timedelta(minutes=5 if after else -5)
+    await _set_times(draft, observed_at=hour, updated_at=hour)
 
-    # The switch went on today, long after the hour of the draft.
-    now = datetime.now(UTC) + timedelta(minutes=1)
-    before = now - timedelta(hours=2)
-    await _set_times(draft, observed_at=before, created_at=before)
-    assert await _look(db_async, network, redis, now) == 0
+    now = switched_on + timedelta(minutes=36)
+    assert (await _look(db_async, network, redis, now) >= 1) is after
+    assert len(await _told(db_async, observer)) == int(after)
+
+
+async def test_an_hour_from_before_sending_was_off_and_on_is_not_looked_at(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stated limit: whoever turns the switch is there and looks."""
+    client, _ = send_client
+    observation = await _approved_without_hand_over(client, monkeypatch)
+    now = datetime.now(UTC)
+    hour = now - timedelta(hours=2)
+    await _set_times(observation, observed_at=hour, updated_at=hour, qc_at=hour)
+    await _switch(client, False)
+    await _switch(client, True)
+
+    assert await _look(db_async, network, redis, now + timedelta(minutes=1)) == 0
+    assert network.requests == []
     assert await _told(db_async, observer) == []
 
 
@@ -910,6 +1023,14 @@ def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
             lambda: httpx.Response(200, content=b" " * (wis2_replay.MAX_BYTES + 1)),
             True,
         ),
+        (
+            lambda: httpx.Response(
+                200,
+                headers={"Content-Encoding": "gzip"},
+                content=gzip.compress(b'{"numberMatched": 0, "features": []}'),
+            ),
+            True,
+        ),
     ],
     ids=[
         "unreachable",
@@ -920,6 +1041,7 @@ def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
         "incomplete",
         "malformed",
         "too-large",
+        "compressed",
     ],
 )
 async def test_a_network_that_cannot_be_read_is_told_once_and_never_as_missing(
@@ -950,7 +1072,36 @@ async def test_a_network_that_cannot_be_read_is_told_once_and_never_as_missing(
     assert [row.entity_type for row in await _told(db_async, observer)] == [
         network_seen.LOOK,
         network_seen.NOT_SEEN,
+        network_seen.SEEN,
     ]
+    over = (await _told(db_async, observer))[-1]
+    assert over.title == "The check of WMO's network works again"
+    # That is said once.
+    await _look(db_async, network, redis, LATER + timedelta(minutes=60))
+    assert len(await _told(db_async, observer)) == 3
+
+
+async def test_our_own_report_that_cannot_be_encoded_has_its_own_text(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _sent(send_client[0], db_async)
+
+    def broken(_content: str) -> bytes:
+        raise bufr.ConversionError("no")
+
+    monkeypatch.setattr(bufr, "to_bufr", broken)
+    assert await _look(db_async, network, redis) == 0
+    await _look(db_async, network, redis, LATER + timedelta(minutes=20))
+
+    (told,) = await _told(db_async, observer)
+    assert told.entity_type == network_seen.LOOK
+    assert "could not be made into a WMO message" in told.body
+    assert "could not read WMO's public network" not in told.body
 
 
 @pytest.mark.parametrize(
@@ -983,6 +1134,22 @@ async def test_an_answer_that_is_not_what_was_asked_is_no_look(
 
     (told,) = await _told(db_async, observer)
     assert told.entity_type == network_seen.LOOK
+
+
+async def test_the_oldest_message_that_was_asked_for_is_fresh(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    await _sent(send_client[0], db_async)
+    network.pulse_age = wis2_replay.FRESH_WITHIN
+
+    # The question has whole seconds; the clock of the job does not.
+    now = LATER + timedelta(milliseconds=900)
+    assert await _look(db_async, network, redis, now) >= 1
+    assert len(await _told(db_async, observer)) == 1
 
 
 async def test_a_relief_observer_is_not_told_the_same_outage_again(
@@ -1061,6 +1228,9 @@ async def test_only_the_cache_topic_and_the_station_are_asked_and_counted(
     assert asked.params["topic"] == TOPIC
     assert asked.params["wigos_station_identifier"] == WIGOS
     assert asked.params["datetime"] == "2026-03-30T11:00:00Z/.."
+    for request in network.requests:
+        assert request.headers["Accept-Encoding"] == "identity"
+        assert request.headers["Cache-Control"] == "no-cache"
 
 
 async def test_the_check_never_changes_a_send(

@@ -61,6 +61,10 @@ def make_client() -> httpx.AsyncClient:
     )
 
 
+#: Uncompressed, so ``MAX_BYTES`` counts what arrives; and never an older answer.
+_AS_IS: Final = {"Accept-Encoding": "identity", "Cache-Control": "no-cache"}
+
+
 def _stamp(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -68,9 +72,13 @@ def _stamp(moment: datetime) -> str:
 async def _get(client: httpx.AsyncClient, params: dict[str, str]) -> dict[str, Any]:
     body = bytearray()
     try:
-        async with client.stream("GET", ITEMS_URL, params=params) as response:
+        async with client.stream(
+            "GET", ITEMS_URL, params=params, headers=_AS_IS
+        ) as response:
             if response.status_code != 200:
                 raise ReplayError("http_status")
+            if response.headers.get("Content-Encoding", "identity") != "identity":
+                raise ReplayError("compressed")
             async for chunk in response.aiter_bytes():
                 body.extend(chunk)
                 if len(body) > MAX_BYTES:
@@ -122,11 +130,14 @@ def _is_fresh_cache_message(feature: object, now: datetime) -> bool:
     if not isinstance(properties, dict):
         return False
     topic, published = properties.get("topic"), _time(properties.get("pubtime"))
+    # Whole seconds, as asked: the source answers with the oldest messages first, and
+    # it hears many in one second.
+    earliest = now.replace(microsecond=0) - FRESH_WITHIN
     return (
         isinstance(topic, str)
         and topic.startswith("cache/")
         and published is not None
-        and now - FRESH_WITHIN <= published <= now
+        and earliest <= published <= now
     )
 
 

@@ -65,7 +65,7 @@ function ReportRow(props: { readonly now: Date; readonly report: ReportView }) {
         Reported {dayTimeText(report.reportedAt, props.now)}
         {report.photos > 0 ? photos : ""}
       </p>
-      <p className="flex items-center gap-2 font-semibold">
+      <p className="flex items-start gap-2 font-semibold">
         {statusLine(report, props.now)}
       </p>
       {report.answer ? (

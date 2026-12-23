@@ -254,8 +254,23 @@ describe("due times", () => {
     const card = (await screen.findByText("Go here again")).parentElement;
     expect(card).toHaveTextContent("Washroom 1");
     expect(card).toHaveTextContent("By 11:30 am");
+    expect(screen.getByText("Next round by 11:30 am")).toBeInTheDocument();
     // Past its time, and still nobody is told off: only the server can know.
     expect(document.body.textContent).not.toMatch(RE_JUDGED);
+  });
+
+  it("does not say all done while a next round is to come", async () => {
+    server({
+      [SHIFTS]: () =>
+        json(200, [
+          { ...shift, areas: [{ ...washroom, dueAt: "2026-12-10T17:00:00Z" }] },
+        ]),
+      [VISITS]: () => json(200, [visit("2026-12-10T10:20:00Z")]),
+    });
+    setup();
+    expect(await screen.findByText("Go here again")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1")).toBeInTheDocument();
+    expect(screen.queryByText(RE_ALL_DONE)).toBeNull();
   });
 
   it("leaves a later round alone while an area has not been seen", async () => {

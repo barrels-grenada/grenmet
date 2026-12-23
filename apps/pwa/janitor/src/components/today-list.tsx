@@ -122,7 +122,7 @@ function DoneRow(props: {
             : "Done, waiting to send"}
         </p>
         {done.completedAt && done.area.dueAt ? (
-          <p>Next round: {byText(done.area.dueAt, props.now)}</p>
+          <p>{byText(done.area.dueAt, props.now, "Next round by")}</p>
         ) : null}
       </div>
       {onPhoto ? (
@@ -228,7 +228,7 @@ function ShiftSection(props: {
         <ul aria-label="Not scanned yet">
           {rest.map((area) => (
             <li
-              className="border-pwa-rule flex min-h-14 items-center justify-between gap-3 border-t py-3 text-lg leading-snug font-bold last:border-b"
+              className="border-pwa-rule flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-t py-3 text-lg leading-snug font-bold last:border-b"
               key={area.id}
             >
               <span className="min-w-0 break-words">{area.name}</span>{" "}
@@ -352,7 +352,7 @@ export function TodayList(props: {
         </div>
       ) : null}
 
-      {total > 0 && done === total ? (
+      {total > 0 && done === total && !next ? (
         <p className="flex items-center gap-2 text-lg font-semibold">
           <TickIcon />
           Every area on your list is done.

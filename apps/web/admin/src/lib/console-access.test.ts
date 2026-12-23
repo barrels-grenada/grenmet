@@ -4,6 +4,37 @@ import { accessForPath, canOpen } from "./console-access";
 const holder = (...keys: string[]) => ({ isSuperuser: false, keys });
 
 describe("accessForPath", () => {
+  it("reader can list organisations", () => {
+    const reader = holder(
+      "app.barrels-admin.access",
+      "organisations.platform.read"
+    );
+    expect(accessForPath("/organisations")).toBe("organisations.platform.read");
+    expect(canOpen(reader, accessForPath("/organisations"))).toBe(true);
+  });
+
+  it("reader cannot open organisation subpages", () => {
+    const reader = holder(
+      "app.barrels-admin.access",
+      "organisations.platform.read",
+      "organisations.platform.manage"
+    );
+    for (const path of [
+      "/organisations/",
+      "/organisations/new",
+      "/organisations/org_1",
+      "/organisations/org_1/members",
+    ]) {
+      expect(accessForPath(path)).toBe("superuser");
+      expect(canOpen(reader, accessForPath(path))).toBe(false);
+    }
+  });
+
+  it("unrelated holder is refused", () => {
+    const staff = holder("app.barrels-admin.access", "user.read.all");
+    expect(canOpen(staff, accessForPath("/organisations"))).toBe(false);
+  });
+
   it("maps sections and their sub-pages to one key", () => {
     expect(accessForPath("/audit")).toBe("audit.entries.read");
     expect(accessForPath("/invoices/42")).toBe("billing.manage");
@@ -22,6 +53,7 @@ describe("accessForPath", () => {
   it("leaves the overview open and does not match prefix lookalikes", () => {
     expect(accessForPath("/")).toBe("any");
     expect(accessForPath("/invoices-old")).toBe("any");
+    expect(accessForPath("/organisations-old")).toBe("any");
   });
 });
 

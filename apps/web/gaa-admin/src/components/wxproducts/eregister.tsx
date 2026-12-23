@@ -492,6 +492,13 @@ export function ERegister() {
   } | null>(null);
   const approvingRef = useRef(false);
 
+  // An approval without an answer holds up only its own hour. Any other hour is
+  // looked up in the register before it is saved.
+  function pendingApproval(): PendingApproval | null {
+    const pending = unconfirmedRef.current;
+    return pending?.iso === observationDate.toISOString() ? pending : null;
+  }
+
   // The id of the accepted observation for this hour holding exactly these
   // values, if the register still has it accepted. Saving them again would only
   // make a correction of what was already approved. The record approved in this
@@ -535,7 +542,7 @@ export function ERegister() {
   ): Promise<SaveOutcome> {
     // An unclear accept is settled before anything is saved: the register may
     // already hold this hour approved, and a save would correct it.
-    const pending = unconfirmedRef.current;
+    const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
       const sameValues = pending.key === JSON.stringify(structuredValues);
@@ -806,7 +813,7 @@ export function ERegister() {
 
   async function runApproval(confirmed?: RegisterObservationRead) {
     const key = JSON.stringify(structuredValues);
-    const pending = unconfirmedRef.current;
+    const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
       if (settled.kind === "approved") {
@@ -844,7 +851,7 @@ export function ERegister() {
 
   async function acceptSaved(saved: RegisterObservationRead, key: string) {
     const { id } = saved;
-    const pending = { id, iso: saved.observed_at, key };
+    const pending = { id, iso: observationDate.toISOString(), key };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
     let decided: Awaited<
@@ -1070,8 +1077,10 @@ export function ERegister() {
           // The checked METAR belongs to the values it was built from: editing
           // them falls back to the local preview until the next check.
           if (key !== "metar_text") setExpectedMetar(null);
-          // Editing after a decision or a question starts the approval over.
+          // Editing after a decision or a question starts the approval over, and a
+          // check that still runs is dropped.
           setApprovalStatus("idle");
+          setValidationState("idle");
           setSaveState((current) =>
             current === "unchanged" ? "idle" : current
           );

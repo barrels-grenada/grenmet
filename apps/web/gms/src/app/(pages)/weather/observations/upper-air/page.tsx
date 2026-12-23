@@ -16,7 +16,7 @@ export default function UpperAirPage() {
         description="Soundings through the depth of the atmosphere."
         title="Upper air"
       />
-      <PlaceholderNotice product="The sounding data on this page" />
+      <PlaceholderNotice product="The sounding data" />
       <PageSection heading="Why soundings matter">
         <Prose
           paragraphs={[

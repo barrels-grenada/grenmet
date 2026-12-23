@@ -30,7 +30,11 @@ from src.exceptions import AppException
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 from tests.cap import test_cap_delivery as delivery_tests
 from tests.cap.test_cap_delivery import _alert, _reader
-from tests.cap.test_cap_lineage import cancel_message_for, publish_new
+from tests.cap.test_cap_lineage import (
+    cancel_message_for,
+    publish_new,
+    publish_update_of,
+)
 from tests.cap.test_cap_state_machine import _publish_approved
 from tests.factories import make_user
 
@@ -659,23 +663,23 @@ async def test_a_job_without_a_snapshot_id_uses_the_latest_snapshot(
     job = await _job(db_async, alert)
     snapshot = await db_async.get(CapSnapshot, job.snapshot_id)
     assert snapshot is not None
-    # An older snapshot of the same alert, with other text: only the newest may be sent.
+    # A newer snapshot of the same alert, with other bytes: only the newest may be
+    # sent. (The older one used to be the added row, which a wrong pick passed too.)
+    newer_xml = snapshot.xml + "\n<!-- newer -->"
     db_async.add(
         CapSnapshot(
             alert_id=alert.id,
             identifier=alert.identifier,
-            xml="<older/>",
-            content_hash="0" * 64,
-            generated_at=snapshot.generated_at - timedelta(hours=1),
+            xml=newer_xml,
+            content_hash="1" * 64,
+            generated_at=snapshot.generated_at + timedelta(hours=1),
         )
     )
     job.snapshot_id = None
     db_async.add(job)
     await db_async.commit()
     result = await _handler(db_async, job)
-    assert (configured / str(result["key"])).read_bytes() == snapshot.xml.encode(
-        "utf-8"
-    )
+    assert (configured / str(result["key"])).read_bytes() == newer_xml.encode("utf-8")
 
 
 async def test_a_job_naming_another_alerts_snapshot_fails(
@@ -711,3 +715,147 @@ async def test_a_job_with_no_snapshot_at_all_fails(
         await _handler(db_async, job)
     assert raised.value.details["error"] == "snapshot not found"
     assert _files(configured) == []
+
+
+async def test_a_late_update_is_dropped_once_its_cancel_was_handed_over(
+    db_async: AsyncSession,
+    configured: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Alert and Cancel are written; the Update, failed once, is never written."""
+    _ = configured
+    seen: list[str] = []
+    failing = {"on": False}
+    real = wis2_channel.default_sink
+
+    def sink_factory(config: Wis2boxIncomingConfig) -> object:
+        inner = real(config)
+        assert inner is not None
+
+        def sink(key: str, body: bytes, content_type: str) -> None:
+            if failing["on"]:
+                raise OSError("storage unavailable")
+            seen.append(key.rsplit("/", 1)[1].split("_", 1)[0])
+            inner(key, body, content_type)
+
+        return sink
+
+    monkeypatch.setattr(wis2_channel, "default_sink", sink_factory)
+    user = await make_user(db_async, superuser=True)
+    original, _ = await publish_new(db_async, user)
+    await _run(db_async, await _job(db_async, await _row(db_async, original.id)))
+    newer, _ = await publish_update_of(db_async, user, original.id)
+    update_job = await _job(db_async, await _row(db_async, newer.id))
+    failing["on"] = True
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.FAILED
+    failing["on"] = False
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=newer.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, newer.identifier)
+    assert [r.identifier for r in cancel.references] == [
+        newer.identifier,
+        original.identifier,
+    ]
+    cancel_job = await _job(db_async, await _row(db_async, cancel.id))
+    # While the Cancel is being handed over, the Update waits: it is tried again later.
+    cancel_job.status = CapJobStatus.RUNNING
+    await db_async.commit()
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.FAILED
+    assert update_job.result is not None
+    assert update_job.result["error"] == "LaterMessageRunning"
+    assert seen == ["alert"]
+    cancel_job.status = CapJobStatus.QUEUED
+    await db_async.commit()
+    await _run(db_async, cancel_job)
+    assert cancel_job.status == CapJobStatus.SUCCEEDED
+    assert seen == ["alert", "cancel"]
+
+    # The retry the dispatcher makes, and a retry by hand: nothing is written.
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.SKIPPED
+    assert update_job.result is not None
+    assert "later message" in str(update_job.result["reason"])
+    by_hand = await _handler(db_async, update_job)
+    assert by_hand["skipped"] is True
+    # The first Alert's own job, run again, is dropped too.
+    again = await _handler(
+        db_async, await _job(db_async, await _row(db_async, original.id))
+    )
+    assert again["skipped"] is True
+    assert seen == ["alert", "cancel"]
+
+
+async def test_waiting_for_a_later_message_uses_up_no_attempt(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    """On its last attempt an Update waits for its Cancel. When that hand-off then fails
+    for good, the Update is still tried."""
+    user = await make_user(db_async, superuser=True)
+    original, _ = await publish_new(db_async, user)
+    newer, _ = await publish_update_of(db_async, user, original.id)
+    update_job = await _job(db_async, await _row(db_async, newer.id))
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=newer.id,
+        payload=CapAlertAction(note="Hazard has ended"),
+    )
+    cancel = await cancel_message_for(db_async, newer.identifier)
+    cancel_job = await _job(db_async, await _row(db_async, cancel.id))
+    last = dispatch.DEFAULT_MAX_ATTEMPTS - 1
+    update_job.attempts = last
+    cancel_job.status = CapJobStatus.RUNNING
+    await db_async.commit()
+    for _ in range(3):
+        await _run(db_async, update_job)
+        assert update_job.attempts == last
+        assert update_job.next_retry_at is not None
+        assert update_job.result is not None
+        assert update_job.result["error"] == "LaterMessageRunning"
+    cancel_job.status = CapJobStatus.FAILED
+    cancel_job.attempts = dispatch.DEFAULT_MAX_ATTEMPTS
+    await db_async.commit()
+    await _run(db_async, update_job)
+    assert update_job.status == CapJobStatus.SUCCEEDED
+    assert len(_files(configured)) == 1
+
+
+async def _row(db: AsyncSession, alert_id: object) -> CapAlert:
+    row = await db.get(CapAlert, alert_id)
+    assert row is not None
+    await db.refresh(row)
+    return row
+
+
+async def test_the_delivery_view_says_whether_the_sender_or_the_document_was_wrong(
+    db_async: AsyncSession, configured: Path
+) -> None:
+    _ = configured
+    alert = await _alert(db_async)
+    job = await _job(db_async, alert)
+    settings = await db_async.scalar(select(CapSettings))
+    assert settings is not None
+    settings.sender = "changed@example.org"
+    db_async.add(settings)
+    await db_async.commit()
+    await _run(db_async, job)
+    assert delivery.error_class(job) == "SenderMismatch"
+    settings.sender = alert.sender
+    db_async.add(settings)
+    await db_async.commit()
+    snapshot = await db_async.get(CapSnapshot, job.snapshot_id)
+    assert snapshot is not None
+    snapshot.xml = snapshot.xml.replace(alert.identifier, "urn:other:message")
+    db_async.add(snapshot)
+    job.attempts = 0
+    job.status = CapJobStatus.QUEUED
+    db_async.add(job)
+    await db_async.commit()
+    await _run(db_async, job)
+    assert delivery.error_class(job) == "XmlMismatch"

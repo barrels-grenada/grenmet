@@ -20,13 +20,17 @@ export default function GlossaryPage() {
           headers={["Term", "Meaning"]}
           rows={[
             [
-              "Advisory",
-              "Conditions that are hazardous for some users or activities, below warning level",
+              "Outlook",
+              "A hazard is being monitored ahead of a possible event",
             ],
-            ["Watch", "Hazardous conditions are likely; prepare"],
             [
-              "Warning",
-              "Hazardous conditions are expected or occurring; act now",
+              "Watch",
+              "A hazardous event is possible or becoming more likely; prepare",
+            ],
+            ["Warning", "A hazardous event is expected or occurring; act now"],
+            [
+              "Advisory",
+              "A green GMS alert about conditions to keep in mind, below warning level. In a tsunami message it is more serious: stay out of the water and off beaches",
             ],
             [
               "CAP",

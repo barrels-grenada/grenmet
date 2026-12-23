@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = 10
     # At checkout, replace connections older than this many seconds in every async pool.
     DB_POOL_RECYCLE: int = 1800
-    # Alembic (main database) waits this long for a lock before it fails. A migration
+    # Alembic (every history) waits this long for a lock before it fails. A migration
     # queued behind a leaked session then fails fast and the deploy stops, instead of
     # queueing every app query behind it. Postgres interval: 10s, 500ms, 1min; 0 disables.
     MIGRATION_LOCK_TIMEOUT: str = "10s"

@@ -1316,10 +1316,30 @@ it("Email waits for an accepted observation and is disabled with the reason unti
 });
 
 it("emails an approved hour that is older than the newest 24", async () => {
-  await openApprovedWithTheSameValues();
+  checked([]);
+  mocks.email.mockResolvedValue({ data: QUEUED });
+  const nextHour = Date.parse(ACCEPTED.observed_at) + 3_600_000;
+  await openEntryForm(
+    Array.from({ length: 24 }, (_, index) => ({
+      ...ACCEPTED,
+      id: `newer-${index}`,
+      observed_at: new Date(nextHour + index * 3_600_000).toISOString(),
+    })).reverse()
+  );
+  // Only the look at who holds the hour finds it.
+  mocks.list.mockImplementation(() =>
+    Promise.resolve({
+      data: { observations: [{ ...ACCEPTED, body: checkedValues() }] },
+    })
+  );
   approve();
   await screen.findByText(APPROVED_TEXT);
-  expect(isEnabled("Email observation")).toBe(true);
+  clickButton("Email observation");
+  clickButton("Confirm");
+  await waitFor(() => expect(mocks.email).toHaveBeenCalledTimes(1));
+  expect(mocks.email.mock.calls[0]?.[0]).toMatchObject({
+    path: { observation_id: ACCEPTED.id },
+  });
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
@@ -1419,6 +1439,68 @@ describe("a new observation", () => {
     const sent = mocks.validate.mock.calls[2]?.[0].body;
     expect(sent.workbook.air_temp).toBe("");
     expect(sent.observed_at).toBe("2026-11-08T13:00:00.000Z");
+  });
+
+  describe("after an approval of the last hour without an answer", () => {
+    const NEXT = {
+      ...SAVED,
+      id: "obs-next",
+      observed_at: "2026-11-08T13:00:00Z",
+    };
+
+    async function openNextHour(lastHour: object[]) {
+      mocks.accept.mockRejectedValueOnce(new Error("network"));
+      await keyAir();
+      approve();
+      await screen.findByText(UNCONFIRMED);
+      press("Observation archive");
+      vi.setSystemTime(new Date("2026-11-08T13:05:00Z"));
+      press("New observation");
+
+      const last = Date.parse(SAVED.observed_at);
+      mocks.list.mockImplementation(({ query }) =>
+        Promise.resolve({
+          data: {
+            observations:
+              Date.parse(query.observed_at) === last ? lastHour : [],
+          },
+        })
+      );
+      mocks.create.mockResolvedValue({ data: NEXT });
+      mocks.accept.mockResolvedValue({ data: { ...NEXT, state: "accepted" } });
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "290" },
+      });
+    }
+
+    const savedNext = () => mocks.create.mock.calls[1]?.[0].body;
+
+    it.each([
+      ["is still not known", []],
+      ["turned out approved", [ACCEPTED]],
+    ])(
+      "saves and approves the next hour when the last one %s",
+      async (_, last) => {
+        await openNextHour(last);
+        approve();
+        await screen.findByText(APPROVED_TEXT);
+        expect(savedNext()).toMatchObject({
+          body: { air_temp: "290" },
+          observed_at: "2026-11-08T13:00:00.000Z",
+        });
+        expect(mocks.accept.mock.calls[1]?.[0]).toMatchObject({
+          path: { observation_id: NEXT.id },
+        });
+        expect(mocks.correct).not.toHaveBeenCalled();
+      }
+    );
+
+    it("saves a draft of the next hour", async () => {
+      await openNextHour([]);
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      expect(savedNext().observed_at).toBe("2026-11-08T13:00:00.000Z");
+    });
   });
 
   it("takes the hour when it is pressed, not when the page was opened", async () => {
@@ -1615,6 +1697,25 @@ describe("a new observation", () => {
       })
     );
     expect(screen.queryByText(issue.message, { exact: false })).toBeNull();
+    expect(screen.queryByText("Checked")).toBeNull();
+  });
+
+  it("stays usable when the METAR is edited while the checks run", async () => {
+    let answer: (value: object) => void = () => undefined;
+    mocks.validate.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await keyAir();
+    press("Validate observation");
+    await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText("METAR or SPECI as sent"), {
+      target: { value: "METAR TGPY 081200Z" },
+    });
+    await act(async () => answer({ data: { issues: [], valid: true } }));
+    expect(isDisabled("Validate observation")).toBe(false);
+    expect(isDisabled("Save and approve")).toBe(false);
     expect(screen.queryByText("Checked")).toBeNull();
   });
 

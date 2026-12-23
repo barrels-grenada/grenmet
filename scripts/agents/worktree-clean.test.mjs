@@ -419,13 +419,36 @@ test("a stash on the branch or a process in the worktree keeps it", (t) => {
   );
 });
 
+test("post-merge cleanup keeps a recent worktree and one outside the managed folders", (t) => {
+  const f = mergedFixture(t);
+  const gh = (args) =>
+    args[1] === "view"
+      ? { status: 0, stdout: JSON.stringify({ headRefName: "task" }) }
+      : f.options.gh(args);
+  const options = { ...f.options, gh, checkout: f.root };
+  assert.ok(
+    cleanupAfterMerge(1, options).includes("outside the managed worktree")
+  );
+  const roots = [join(f.path, "..")];
+  assert.ok(
+    cleanupAfterMerge(1, { ...options, roots }).includes("recently active")
+  );
+  assert.ok(existsSync(f.path));
+});
+
 test("cleanupAfterMerge finds the PR branch and never throws", (t) => {
   const f = mergedFixture(t);
   const gh = (args) =>
     args[1] === "view"
       ? { status: 0, stdout: JSON.stringify({ headRefName: "task" }) }
       : f.options.gh(args);
-  const line = cleanupAfterMerge(1, { ...f.options, gh, checkout: f.root });
+  const line = cleanupAfterMerge(1, {
+    ...f.options,
+    gh,
+    checkout: f.root,
+    minAgeMs: 0,
+    roots: [join(f.path, "..")],
+  });
   assert.ok(line.startsWith("worktree cleanup: removed "));
   assert.ok(line.endsWith(" and branch task"));
   const failed = cleanupAfterMerge(1, {

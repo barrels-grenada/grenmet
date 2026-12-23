@@ -19,14 +19,11 @@ branch_labels = None
 depends_on = None
 
 
-# A write transaction held open on either table would otherwise hang the deploy, with
-# later writes queued behind this statement's lock request. A timeout raises the lock
-# error the deploy script already retries on. env.py runs the chain in one transaction,
-# so SET LOCAL holds for every statement below.
+# A write transaction held open on either table must not hang the deploy: env.py sets
+# MIGRATION_LOCK_TIMEOUT for the whole chain, and the deploy retries on its error.
 
 
 def upgrade() -> None:
-    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute(  # migration-safety: one row per station and hour of AWC comparison, a few thousand a year, so the build is instant
         "CREATE INDEX awc_crosscheck_gms_observation_idx"
         " ON awc_crosscheck (gms_observation_id)"
@@ -37,6 +34,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute("DROP INDEX observations.qc_limits_station_idx")
     op.execute("DROP INDEX awc_crosscheck_gms_observation_idx")

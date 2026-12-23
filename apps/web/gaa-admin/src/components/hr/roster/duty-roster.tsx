@@ -236,13 +236,19 @@ export function DutyRoster() {
   async function createPeriod() {
     if (!activeDepartmentId) return;
     const range = monthRange(monthDate);
-    await createPeriodMutation.mutateAsync({
-      body: {
-        department_id: activeDepartmentId,
-        period_start: range.start,
-        period_end: range.end,
-      },
-    });
+    try {
+      await createPeriodMutation.mutateAsync({
+        body: {
+          department_id: activeDepartmentId,
+          period_start: range.start,
+          period_end: range.end,
+        },
+      });
+    } catch (error) {
+      reportError(error, "roster-create-period");
+      toast.error(hrApiErrorMessage(error));
+      return;
+    }
     await queryClient.invalidateQueries({
       queryKey: hrListPeriodsQueryKey({
         query: {

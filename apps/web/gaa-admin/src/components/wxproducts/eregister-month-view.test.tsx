@@ -24,6 +24,8 @@ import { IMPORT_NOTE_PREFIX, NO_FILTERS } from "./eregister-month";
 import { MonthWorkbook } from "./eregister-month-view";
 
 const DAY_14 = /^Wed 14 Oct/u;
+const NO_REVIEW_ANSWER = /not certain that the day was reviewed/u;
+const REVIEW_NOTE = /note/iu;
 
 function observation(
   overrides: Partial<RegisterObservationRead>
@@ -160,6 +162,24 @@ describe("MonthWorkbook", () => {
         "20 records marked reviewed. 3 left for someone else: you recorded them. 1 already reviewed."
       )
     ).toBeTruthy();
+  });
+
+  it("frees the day review and keeps the note when no answer arrives", async () => {
+    mocks.list.mockResolvedValue(listing([observation({})]));
+    mocks.reviewDay.mockRejectedValue(new TypeError("Failed"));
+    render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+    await screen.findByText("Historical");
+    const note = screen.getByRole("textbox", { name: REVIEW_NOTE });
+    fireEvent.change(note, { target: { value: "Checked against the book" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
+
+    expect(await screen.findByText(NO_REVIEW_ANSWER)).toBeTruthy();
+    expect(note).toHaveValue("Checked against the book");
+    expect(
+      screen.getByRole("button", { name: "Review this day" })
+    ).toBeEnabled();
   });
 
   it("hides the day review without eregister.days.review", async () => {

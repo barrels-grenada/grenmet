@@ -4,6 +4,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { reportError } from "@/lib/report-error";
 import type { StationSettings } from "./eregister-derived";
 import { PendingSettingsNote, SectionCard } from "./eregister-ui";
 
@@ -71,7 +72,13 @@ export function StationSettingsCard({ onSave, settings }: Props) {
     }
     setStatus("saving");
     setStatus(
-      await onSave(Object.fromEntries(parsed) as unknown as StationSettings)
+      await onSave(
+        Object.fromEntries(parsed) as unknown as StationSettings
+      ).catch((caught: unknown): SettingsSaveResult => {
+        // Without a connection the save rejects instead of answering.
+        reportError(caught, "eregister-station-settings");
+        return "error";
+      })
     );
   }
 

@@ -451,7 +451,8 @@ export function ManageBooking({
               disabled={busy || !pick}
               onClick={() => {
                 if (pick) {
-                  run(
+                  // run() shows its own failure and frees the button.
+                  void run(
                     () => actions.reschedule(token, pick),
                     "Your booking has moved."
                   );

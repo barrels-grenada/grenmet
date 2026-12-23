@@ -219,7 +219,8 @@ export function CoverPhoto({
             const file = event.target.files?.[0];
             event.target.value = "";
             if (file) {
-              upload(file);
+              // upload() shows its own failure and frees the button.
+              void upload(file);
             }
           }}
           ref={input}

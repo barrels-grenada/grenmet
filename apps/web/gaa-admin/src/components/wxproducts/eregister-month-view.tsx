@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
 import type {
   Filters,
@@ -328,8 +329,18 @@ function DayReview({
         station_id: STATION_ID,
       },
       throwOnError: false,
+    }).catch((caught: unknown) => {
+      // Without a connection the call rejects, whatever throwOnError says.
+      reportError(caught, "eregister-review-day");
+      return null;
     });
     setBusy(false);
+    if (result === null) {
+      setMessage(
+        "No answer arrived, so it is not certain that the day was reviewed. Try again: records already reviewed are left alone."
+      );
+      return;
+    }
     if (result.response?.status === 403) {
       setMessage("Your account cannot review the register.");
       return;

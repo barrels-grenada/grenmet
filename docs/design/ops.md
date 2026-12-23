@@ -1,11 +1,11 @@
 ---
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
+  primary: "#150578"
+  primary-accent: "#1565e6"
   background: "#ffffff"
   foreground: "#111827"
-  muted-foreground: "#6b7280"
-  border: "#d0d5dd"
+  muted-foreground: "#5d6472"
+  border: "#cfe0f3"
   warning: "#ff9900"
   destructive: "#cc0033"
 ---

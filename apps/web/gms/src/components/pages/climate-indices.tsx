@@ -177,7 +177,7 @@ export function ClimateIndicesSection({
       className="mb-8 space-y-3 lg:mb-12"
     >
       <h2
-        className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
+        className="font-gm-heading text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="climate-indices"
       >
         Climate indices for Grenada

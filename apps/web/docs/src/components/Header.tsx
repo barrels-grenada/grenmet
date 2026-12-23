@@ -78,7 +78,7 @@ export function Header({
           }
         />
         <Link aria-label="Home" href={"/" as Route} onClick={closeMobileNav}>
-          <Logo className="h-7 w-auto" variant="monogram" />
+          <Logo className="h-7 w-auto" />
         </Link>
       </div>
       <div className="flex items-center gap-5">

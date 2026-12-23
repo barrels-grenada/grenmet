@@ -3,34 +3,36 @@ version: alpha
 name: GMS Institutional
 description: Calm public-safety authority — navy-anchored, legible first, colour reserved for meaning.
 colors:
-  primary: "#0b132b"
-  blue: "#2878f5"
-  blue-ink: "#0b63ee"
-  sky: "#37a3ef"
-  sky-ink: "#0f70b5"
-  lime: "#b9ee63"
-  lime-ink: "#3f7a0f"
+  primary: "#150578"
+  blue: "#2076ff"
+  blue-ink: "#1565e6"
+  sky: "#33a1fd"
+  sky-ink: "#0b6bbd"
+  cloud: "#a2d6f9"
+  pale: "#f5fafe"
+  night: "#0c0344"
+  orange: "#fe9920"
   surface-page: "#ffffff"
-  surface: "#f3f8fc"
-  surface-panel: "#eaf3fb"
-  surface-secondary: "#eaf2fb"
-  surface-muted: "#e4eef7"
+  surface: "#f5fafe"
+  surface-panel: "#ecf6fe"
+  surface-secondary: "#ecf6fe"
+  surface-muted: "#e6f2fd"
   text-primary: "#111827"
   text-secondary: "#4b5563"
-  text-muted: "#6b7280"
+  text-muted: "#5d6472"
   text-inverse: "#ffffff"
-  border: "#d0d5dd"
+  border: "#cfe0f3"
   border-input: "#85888d"
   risk-green: "#00843d"
   risk-yellow: "#ffe923"
   risk-amber: "#ff9900"
   risk-red: "#cc0033"
   risk-grey: "#dcdcdc"
-  sky-deep: "#0a2c6b"
-  sky-mid: "#1558b8"
-  sky-light: "#2a82d8"
-  navy-raised: "#0f1a36"
-  navy-panel: "#16244a"
+  sky-deep: "#150578"
+  sky-mid: "#1565e6"
+  sky-light: "#2076ff"
+  navy-raised: "#1c0f6e"
+  navy-panel: "#27179a"
 typography:
   display:
     fontFamily: Noto Sans
@@ -92,9 +94,9 @@ typography:
     fontSize: 46px
     fontWeight: 700
     lineHeight: 1
-  display-condensed:
-    fontFamily: Barlow Condensed
-    fontSize: 38px
+  heading-display:
+    fontFamily: Cabin
+    fontSize: 30px
     fontWeight: 700
     lineHeight: 1
   data:
@@ -154,10 +156,6 @@ components:
     backgroundColor: "{colors.surface-page}"
     textColor: "{colors.sky-ink}"
     rounded: "{rounded.full}"
-  tag-lime:
-    backgroundColor: "{colors.surface-page}"
-    textColor: "{colors.lime-ink}"
-    rounded: "{rounded.full}"
   focus-ring:
     backgroundColor: "{colors.blue}"
   panel:
@@ -185,7 +183,7 @@ components:
     backgroundColor: "{colors.risk-grey}"
     textColor: "{colors.text-primary}"
   highlight-chip:
-    backgroundColor: "{colors.lime}"
+    backgroundColor: "{colors.cloud}"
     textColor: "{colors.primary}"
     rounded: "{rounded.full}"
 ---
@@ -243,22 +241,24 @@ the YAML is `--gm-navy`; every other key is `--gm-<key>`.
 
 | Name           | Value     | Token                    | Role                                                                                                                    |
 | -------------- | --------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Navy           | `#0b132b` | `--gm-navy`              | Headings, primary buttons (`--primary`), dark surfaces. 18.38:1 on white.                                               |
-| Blue           | `#2878f5` | `--gm-blue`              | Fills, borders, focus rings, display type ≥24px. 4.12:1 — never small text.                                             |
-| Blue ink       | `#0b63ee` | `--gm-blue-ink`          | Links, small blue text, fill behind small white text. 5.21:1.                                                           |
-| Sky            | `#37a3ef` | `--gm-sky`               | Secondary fills, chart series, `--accent`. Dark text on top (6.46:1).                                                   |
-| Sky ink        | `#0f70b5` | `--gm-sky-ink`           | Small sky-hued text and icons. 5.24:1.                                                                                  |
-| Lime           | `#b9ee63` | `--gm-lime`              | Nutmeg accent. **Fill only**; best on navy (13.55:1).                                                                   |
-| Lime ink       | `#3f7a0f` | `--gm-lime-ink`          | Only where lime must read as text. 5.25:1.                                                                              |
+| Navy | `#150578` | `--gm-navy` | Headings, primary buttons (`--primary`), masthead. 15.85:1 on white. |
+| Bright blue | `#2076ff` | `--gm-blue` | Large areas and large white text only (4.1:1). Never small text. |
+| Action blue | `#1565e6` | `--gm-blue-ink` | Links, buttons, small blue text, fill behind small white text. 5.2:1. |
+| Sky | `#33a1fd` | `--gm-sky` | Fills, chart series, `--accent`. Navy text on top, never white. |
+| Sky ink | `#0b6bbd` | `--gm-sky-ink` | Small sky-hued text and icons. 5.45:1. |
+| Cloud | `#a2d6f9` | `--gm-cloud`, `--gm-accent` | Soft fills. `--gm-accent` is the highlight on navy and sky grounds (text, icons, focus rings) and a fill with navy text. |
+| Pale | `#f5fafe` | `--gm-pale` | Quiet page bands. |
+| Night | `#0c0344` | `--gm-night` | Dark page. |
+| Orange | `#fe9920` | `--gm-orange`, `--gm-icon-sun` | **Logo and weather icons only.** It is almost the amber warning colour, so no orange buttons, links or banners. |
 | Page           | `#ffffff` | `--gm-surface-page`      | Page background (`bg-background`).                                                                                      |
-| Surface        | `#f3f8fc` | `--gm-surface`           | Table heads, captions, quiet bands.                                                                                     |
-| Panel          | `#eaf3fb` | `--gm-surface-panel`     | Grouped panels, compact footers.                                                                                        |
-| Secondary      | `#eaf2fb` | `--gm-surface-secondary` | Secondary buttons and chips.                                                                                            |
-| Muted          | `#e4eef7` | `--gm-surface-muted`     | Muted fills, skeletons.                                                                                                 |
+| Surface        | `#f5fafe` | `--gm-surface`           | Table heads, captions, quiet bands.                                                                                     |
+| Panel          | `#ecf6fe` | `--gm-surface-panel`     | Grouped panels, compact footers.                                                                                        |
+| Secondary      | `#ecf6fe` | `--gm-surface-secondary` | Secondary buttons and chips.                                                                                            |
+| Muted          | `#e6f2fd` | `--gm-surface-muted`     | Muted fills, skeletons.                                                                                                 |
 | Text primary   | `#111827` | `--gm-text-primary`      | Body text; dark text on light fills. 17.74:1.                                                                           |
 | Text secondary | `#4b5563` | `--gm-text-secondary`    | Supporting copy, table cells. 7.07:1 on `surface`.                                                                      |
-| Text muted     | `#6b7280` | `--gm-text-muted`        | Labels, metadata — **on white only** (4.83:1; 4.31:1 on `surface-panel` fails AA).                                      |
-| Border         | `#d0d5dd` | `--gm-border`            | Dividers and container edges. Decorative only (1.47:1).                                                                 |
+| Text muted | `#5d6472` | `--gm-text-muted` | Labels, metadata. At least 4.5:1 on every light surface. |
+| Border         | `#cfe0f3` | `--gm-border`            | Dividers and container edges. Decorative only (1.47:1).                                                                 |
 | Input border   | `#85888d` | `--gm-border-input`      | Outlines of inputs, selects, checkboxes (`--input` in the brand layer). 3.56:1 on white, ≥3.17:1 on every surface tint. |
 
 **Bold sky** (public site `apps/web/gms`, approved 28 Sep 2026). The home hero and
@@ -266,23 +266,24 @@ the dark masthead use these; nothing else does.
 
 | Name         | Value                   | Token                                      | Role                                                                 |
 | ------------ | ----------------------- | ------------------------------------------ | -------------------------------------------------------------------- |
-| Sky deep     | `#0a2c6b`               | `--gm-sky-deep`                            | Gradient top. 13.25:1 with white.                                    |
-| Sky mid      | `#1558b8`               | `--gm-sky-mid`                             | Gradient middle. 6.73:1 with white.                                  |
-| Sky light    | `#2a82d8`               | `--gm-sky-light`                           | Gradient bottom. **3.97:1** — large text only.                       |
+| Sky deep | `#150578` | `--gm-sky-deep` | Gradient top. 15.85:1 with white. |
+| Sky mid | `#1565e6` | `--gm-sky-mid` | Gradient middle. 5.2:1 with white. |
+| Sky light | `#2076ff` | `--gm-sky-light` | Gradient bottom. **4.1:1**: large text only. |
 | Sky gradient | 170° deep → mid → light | `--gm-gradient-sky` (`bg-gm-gradient-sky`) | Home hero only.                                                      |
-| Scrim        | navy at 42%             | `--gm-scrim` (`bg-gm-scrim`)               | Panels behind small text on the gradient (~7.5:1 at the light stop). |
-| Navy raised  | `#0f1a36`               | `--gm-navy-raised`                         | Mega-menu panel under the navy masthead.                             |
-| Navy panel   | `#16244a`               | `--gm-navy-panel`                          | Featured card inside the navy menu.                                  |
+| Scrim        | navy at 42%             | `--gm-scrim` (`bg-gm-scrim`)               | Panels behind small text on the gradient (over 8:1 at the light stop). |
+| Navy raised  | `#1c0f6e`               | `--gm-navy-raised`                         | Mega-menu panel under the navy masthead.                             |
+| Navy panel   | `#27179a`               | `--gm-navy-panel`                          | Featured card inside the navy menu.                                  |
 
 **Dark mode** (public site only, approved 29 Sep 2026). `.gm-site.dark` in
-the foundation swaps surfaces (page `#0c1427`, surface `#111b32`, panel
-`#15223e`, muted `#1a2846`), text (`#e6ecf5` / `#b3bfd2` / `#8e9bb1`), border
-`#2a3858`, input border `#6b7fa3` and the inks (blue `#79b4ff`, sky `#6fc3ff`,
-lime `#b9ee63`). All text clears AA on every dark surface; the input border
-clears 3:1. Kit hues, navy fills, the sky gradient and hazard fills do not
-change; hazard foregrounds stay dark ink. `.gm-paper` keeps printable products
-light. Headings use `text-gm-heading` (navy on light, white on dark), never
-`text-gm-navy`, which stays for text on lime and fills. The site opens in light
+the foundation swaps surfaces (page `#0c0344`, surface `#160a5c`, panel
+`#1c0f6e`, muted `#22128f`), text (`#f2f4ff` / `#d3dcfa` / `#a9b4e0`), border
+`#3b2ea0`, input border `#7a78c4` and the inks (blue `#8ecbff`, sky `#6fc3ff`).
+All text clears AA on every dark surface and the input border clears 3:1
+(`apps/web/gms/src/lib/theme-contrast.test.ts` holds every pair, light and
+dark). Brand hues, navy fills, the sky gradient and hazard fills do not change;
+hazard foregrounds stay dark ink. `.gm-paper` keeps printable products light.
+Headings use `text-gm-heading` (navy on light, white on dark), never
+`text-gm-navy`, which stays for text on the accent and for fills. The site opens in light
 and has a two-state Light / Dark toggle (`ThemeToggle`, `@barrelsgd/theme`); it
 does not follow the device and has no Auto choice (owner, 1 Nov 2026, #1001). A
 visitor who stored the old Auto choice moves to light.
@@ -309,17 +310,18 @@ Public-guidance aliases: `gm-weather-severity-{low,be-aware,be-prepared,take-act
 ## Typography
 
 Noto Sans (`font-sans`; `font-document` for printable output) for all running text
-and UI. Bold sky adds Barlow Condensed (`font-gm-display`) for large numerals and
-uppercase section headings only — never body text, labels or data tables. Coded data —
+and UI. Headings are Cabin (`h1` to `h4` by default, `font-gm-heading` elsewhere;
+printable papers keep their document face). Barlow Condensed (`font-gm-display`)
+is for large numerals only. Coded data —
 METAR/TAF/SYNOP, station IDs — uses `font-mono` (JetBrains Mono where loaded, else
 system mono).
 
 | Role               | Weight                    | Size / line height | Utilities                                                                           |
 | ------------------ | ------------------------- | ------------------ | ----------------------------------------------------------------------------------- |
 | Display (rare)     | bold                      | 34 / 36            | `text-heading-lg leading-heading-lg`                                                |
-| Page title (h1)    | condensed bold, uppercase | 38 / 1             | `PageHeader`: `font-gm-display text-gm-display uppercase tracking-wide`             |
+| Page title (h1) | Cabin bold, uppercase | 30 / 1 | `PageHeader`: `font-gm-heading text-gm-display uppercase tracking-wide` |
 | Sub-heading        | bold                      | 26 / 32            | `text-heading-base leading-heading-base`                                            |
-| Section title (h2) | condensed bold            | 30 / 36            | `PageSection`: `font-gm-display text-heading-md leading-heading-md` (sentence case) |
+| Section title (h2) | Cabin bold | 30 / 36 | `PageSection`: `font-gm-heading text-heading-md leading-heading-md` (sentence case) |
 | Card title         | bold                      | 22 / 28            | `text-heading-sm leading-heading-sm`                                                |
 | Nav                | semibold                  | 20 / 28            | `text-nav leading-nav`                                                              |
 | Body, lead         | regular                   | 16 / 24            | `text-body-base leading-body-base`                                                  |
@@ -330,7 +332,7 @@ system mono).
 | Micro              | regular                   | 10 / 16            | `text-micro leading-micro` — metadata only                                          |
 | Hero numeral       | condensed 600             | 84–124 / 0.9       | `font-gm-display text-gm-numeral-hero` — current temperature only                   |
 | Stat numeral       | condensed bold            | 46 / 1             | `font-gm-display text-gm-numeral`                                                   |
-| Condensed display  | condensed bold, uppercase | 38 / 1             | `font-gm-display text-gm-display uppercase` — section h2 on the home page           |
+| Heading display | Cabin bold, uppercase | 30 / 1 | `font-gm-heading text-gm-display uppercase`: section h2 on the home page |
 
 - Always pair `text-<step>` with `leading-<step>`. Never raw `text-xl`/`text-3xl`.
 - Headings bold, UI emphasis semibold, body regular. No light weights.
@@ -381,14 +383,14 @@ Five radii only; nest concentrically (child radius ≤ parent).
 Each: **Role** · **Specs** · **Context**.
 
 - **Button** (`@barrelsgd/ui/components/ui/button`) · Primary action · `default` = navy fill, white text, `font-medium`, `rounded-lg`; header CTA `h-11 rounded-md px-4 font-semibold text-body-base` · One primary per view; others `outline`/`secondary`. Loading keeps the label and adds a spinner.
-- **Stat tile** (`apps/web/gms/src/components/pages/stat-tiles.tsx`) · Headline figures · `rounded-gm-card border border-gm-border bg-background p-4 lg:p-5`; muted uppercase tracked `text-label` label, navy condensed bold `text-heading-lg` value · 1/2/4-col grid, `gap-3`.
+- **Stat tile** (`apps/web/gms/src/components/pages/stat-tiles.tsx`) · Headline figures · `rounded-gm-card border border-gm-border bg-background p-4 lg:p-5`; muted uppercase tracked `text-label` label, navy condensed bold `text-heading-lg` figure · 1/2/4-col grid, `gap-3`.
 - **Info table** (`…/pages/info-table.tsx`) · Reference data · `rounded-gm-card border`; head `bg-gm-surface` navy bold uppercase tracked `text-label`; cells `text-body` secondary; `monoColumns` for coded data · Wrapped in a focusable, labelled `section` that scrolls sideways, so keyboard users can reach and scroll it (owner, 13 Nov 2026); always has a caption, which also names the region.
-- **Page header / section** (`page-header.tsx`, `pages/page-section.tsx`) · Titles · h1 navy condensed uppercase `text-gm-display`, subtitle secondary `text-body-base`; h2 navy condensed `text-heading-md`, `mb-3 lg:mb-4` · Every page.
+- **Page header / section** (`page-header.tsx`, `pages/page-section.tsx`) · Titles · h1 navy Cabin uppercase `text-gm-display`, subtitle secondary `text-body-base`; h2 navy Cabin `text-heading-md`, `mb-3 lg:mb-4` · Every page.
 - **Issued product** (`/weather/issued/[id]`) · One title, Grenada issue and validity times, then the PDF and feed links. Morning, midday and evening forecasts lead with the forecaster’s words and facts. Dated days use `InfoTable`, one card per day on phones. Keep the issued wording, units and precision. Separate alerts at issue time from the link to current alerts. The heading of the forecast names the day of issue. The time of publication and the revision stay in view; “Full forecast paper” opens the paper. An alert snapshot that cannot be read says so, and each alert names its colour level in words. Other products show the paper in full.
 - **Link list** (`…/pages/link-list.tsx`) · Onward links · 2-col grid of `rounded-gm-card` bordered cards, blue-ink arrow, border turns blue-ink on hover; no shadow.
 - **Alert status line** (`alertsSummary` in `apps/web/gms/src/lib/cap-alerts.ts`, re-exported from `cap.ts`) · The live warning state · exactly one wording everywhere: "No active alerts", "<level> · <n> active" (e.g. "Be prepared · 1 active", level from the most severe alert), or "Alerts unavailable"; under "No active alerts" the guidance line and the legend's green row read "Nothing in effect. Plan as normal."; when nothing at all is in effect `/alerts` lists both checks once ("Warnings and watches: none in effect", "Green alerts: none in effect") instead of two empty sections (owner, 13 Nov 2026); surface coloured by `WARNING_LEVEL_SURFACE` · Header pill (icon and colour on phones, words from the width where the bar has room; owner, 10 Nov 2026; more than 22 characters stand on two lines, at the same size), mobile menu top row, mobile accordion title, desktop panel header, Alerts menu card — all link to `/alerts`.
 - **Alert card** (`@barrelsgd/gms/components/alert-card`) · A CAP warning · severity strip `gm-warning-*-bg/-fg`, `rounded-t-lg`, `font-document`; strip title states severity in words · The only place hazard colours are large fills.
-- **Sky hero** (`apps/web/gms/src/components/home/sky-hero.tsx`, table layout approved 9 Oct 2026) · The latest reading and the five-day forecast as one set of tabs · the brand line "Your spice weather" (display face, uppercase), then a Now tab and five day tabs, and the selected tab's panel under them; Now is selected on `/`, a dated route selects its day (`/weather` selects today) · Phones: a picture card for the selected tab (Now: pin, observed time · station, hero numeral, weather, feels like; a day: date · Forecast, maximum, sky in words, minimum; both with a small sky scene, same height), then a six-column strip whose first column is Now · Tablet and desktop: the Now card is the first tab beside the five day tabs · Day tabs: day, date, coloured sky icon (rain sky, sun lime; from the forecaster's Conditions choice, rain words win; a chosen Clear or Fair is the sun, tonight the moon of the "Tonight" tile with the word "Clear" or "Fair"; "clear" in the text alone names no sky; no known sky, no icon and no word), maximum and minimum; after the evening forecast today's tab reads "Tonight" with its low on top, and the Now card links "Tonight: …, low …"; chance of rain is in the day panel, not the row (owner, 10 Nov 2026); each links to its dated route · Panels use one reading grid: icon, bold value, optional small qualifier, label; two columns on phones, four on tablets, auto-fill on desktop; air quality spans the row on phones · Now panel: wind, gusts, humidity, dew point, pressure (trend as an arrow), visibility, cloud cover, UV, rain, air quality · Day panel: maximum and minimum (in the picture card on phones), Forecast chip, date, the forecaster's words, then wind, gusts, chance of rain, rainfall, humidity, cloud cover, seas (sea state as qualifier), swell, sunrise, sunset, high tides, low tides, visibility, air quality; forecasts carry no feels like or UV · One Metric / Imperial switch sets every unit, sits in the first hero card and is remembered (owner, 1 Nov 2026): metric shows °C, km/h and mm, imperial °F, mph and inches; the API keeps WMO units (knots, see the units section of `docs/web/gms-reference.md`). No shortcut buttons under the hero. No provenance chips (owner decision); a reading older than two hours says "Last observed 13:00". Today's card says when its forecast was issued, on the scrim when that was another day. Level tags are neutral, never hazard colours. Warnings never sit in the hero.
+- **Sky hero** (`apps/web/gms/src/components/home/sky-hero.tsx`, table layout approved 9 Oct 2026) · The latest reading and the five-day forecast as one set of tabs · the brand line "Your spice weather" (heading face, uppercase), then a Now tab and five day tabs, and the selected tab's panel under them; Now is selected on `/`, a dated route selects its day (`/weather` selects today) · Phones: a picture card for the selected tab (Now: pin, observed time · station, hero numeral, weather, feels like; a day: date · Forecast, maximum, sky in words, minimum; both with a small sky scene, same height), then a six-column strip whose first column is Now · Tablet and desktop: the Now card is the first tab beside the five day tabs · Day tabs: day, date, coloured sky icon (rain sky, sun orange; from the forecaster's Conditions choice, rain words win; a chosen Clear or Fair is the sun, tonight the moon of the "Tonight" tile with the word "Clear" or "Fair"; "clear" in the text alone names no sky; no known sky, no icon and no word), maximum and minimum; after the evening forecast today's tab reads "Tonight" with its low on top, and the Now card links "Tonight: …, low …"; chance of rain is in the day panel, not the row (owner, 10 Nov 2026); each links to its dated route · Panels use one reading grid: icon, bold value, optional small qualifier, label; two columns on phones, four on tablets, auto-fill on desktop; air quality spans the row on phones · Now panel: wind, gusts, humidity, dew point, pressure (trend as an arrow), visibility, cloud cover, UV, rain, air quality · Day panel: maximum and minimum (in the picture card on phones), Forecast chip, date, the forecaster's words, then wind, gusts, chance of rain, rainfall, humidity, cloud cover, seas (sea state as qualifier), swell, sunrise, sunset, high tides, low tides, visibility, air quality; forecasts carry no feels like or UV · One Metric / Imperial switch sets every unit, sits in the first hero card and is remembered (owner, 1 Nov 2026): metric shows °C, km/h and mm, imperial °F, mph and inches; the API keeps WMO units (knots, see the units section of `docs/web/gms-reference.md`). No shortcut buttons under the hero. No provenance chips (owner decision); a reading older than two hours says "Last observed 13:00". Today's card says when its forecast was issued, on the scrim when that was another day. Level tags are neutral, never hazard colours. Warnings never sit in the hero.
 - **Location switcher** (`apps/web/gms/src/components/home/location-switcher.tsx`) · Choose a place on the sky hero · pill links on `bg-gm-scrim`, current place white with navy text and a pin · Enabled places: MBIA and Carriacou (owner, 1 Nov 2026). Renders only when two or more places are enabled; a place without its own station data shows the national forecast, labelled, never another station's reading.
 - **Home page order** (`apps/web/gms/src/components/home/home-sections.tsx`; homepage v2, owner 1 Nov 2026) · Alerts (only when something is in force or the feed is down) → sky hero → From the Desk → Weather now → Earth & Weather → Grenada in data → Explore & discover → footer · Section backgrounds alternate white and surface. The weather site has no public sign-in (removal of the hidden button: #1006). Discover's "Tonight" tile shows "Moon and tides coming soon" with the sun times, never a calculated moon phase, until the almanac database holds the moon figures (owner, 5 Nov 2026); the tile stays, so the section is never empty.
 - **Sun and moon** (`/weather/sun-and-sky`) · Show sunrise, sunset and day length for seven days starting today in Grenada. Credit the Point Salines calculation below the table. Only moon phases carry a compact notice.
@@ -398,7 +400,7 @@ Each: **Role** · **Specs** · **Context**.
 - **Footer** (`apps/web/gms/src/components/footer.tsx`) · Top: "Get official alerts first" (app, WhatsApp, email, alerts feed) beside "In an emergency" (911, NaDMA, local radio); then the full logo, published contacts, social links and link columns; then the legal row · No staff sign-in link.
 - **Site search** (`…/site-search.tsx`) · Find any page or article · masthead button and `/`; `CommandDialog` with local ranking · Planned pages show "coming soon".
 - **Breadcrumbs** (`apps/web/gms/src/components/site-breadcrumbs.tsx`) · Where am I · Home › section (sitemap anchor or section page) › URL ancestors; current page omitted (the `h1` names it); `text-body-sm` secondary, blue-ink hover · Automatic on every standing page; logic in `src/lib/breadcrumbs.ts`.
-- **Logo** (`@barrelsgd/gms/components/logo`) · Brand mark · variants `primary | submark | wordmark` (raster pairs) and `monogram | icon` (inline vector, `currentColor`); size via `className` only (`h-9 w-auto` header, `size-7` icon); dark mode handled automatically. Placement: the `monogram` (the kit's secondary "GMS" logo, the owner's preferred mark) in headers and other tight bars; the `primary` lockup where the full name earns its space (footer, official documents); `icon` below ~32px; `submark` (badge) only at 180px and above.
+- **Logo** (`@barrelsgd/gms/components/logo`) · Brand mark · variants `primary | submark | wordmark | monogram | icon`, all raster from the official files (`monogram` shows the full lockup until there is a short version); size via `className` only (`h-9 w-auto` header, `size-7` icon); dark mode handled automatically. Placement: the `monogram` (the kit's secondary "GMS" logo, the owner's preferred mark) in headers and other tight bars; the `primary` lockup where the full name earns its space (footer, official documents); `icon` below ~32px; `submark` (badge) only at 180px and above.
 - **Badge / Alert / Dialog / Tabs** (`@barrelsgd/ui`) · Already branded by the GMS brand layer — don't restyle per app.
 
 ### States every surface must design
@@ -423,7 +425,7 @@ table. Keep the list of periods with too few days reported.
 **Do**
 
 - Use the `-ink` variant for text under 24px regular / 18.66px bold and icons under ~24px.
-- Colour headings with `text-gm-heading`; keep `text-gm-navy` for text on lime or other fixed light fills.
+- Colour headings with `text-gm-heading`; keep `text-gm-navy` for text on the accent or other fixed light fills.
 - Check both themes: an ink used as a fill behind white text lightens in dark mode, so give it `dark:text-gm-navy`.
 - Put small white text on `bg-gm-blue-ink`, never on `bg-gm-blue`.
 - State severity in words _and_ colour ("Amber warning — be prepared").
@@ -437,11 +439,11 @@ table. Keep the list of periods with too few days reported.
 **Don't**
 
 - Hardcode a hex, `px` size or radius, or add values to Tailwind config.
-- Put lime text on white (1.36:1), sky as small text (2.75:1), or muted text on a tinted panel.
+- Put `gm-accent` or cloud text on a light ground, sky as small text (2.7:1), or white text on sky.
+- Use `gm-orange` anywhere but the logo and weather icons.
 - Use a hazard colour for decoration, or a brand hue to signal danger.
 - Stack shadows on in-page cards, or use radii beyond the five above.
 - Set `width`/`height` on the logo or hardcode an asset path.
-- Use the retired sun orange or any warm brand tone.
 - Use a gradient anywhere but the home hero, or put small text on it without `bg-gm-scrim`.
 - Reach for generic "AI" styling: gradient-filled text, glassmorphism, emoji icons, card-kit grids with no hierarchy.
 - Add or change a `--gm-*` token without approval.
@@ -469,13 +471,13 @@ Guidelines to this lane:
 ## Agent prompt guide
 
 Quick reference: navy `gm-navy` ink/primary · blue ink `gm-blue-ink` links · sky
-`gm-sky` accent fill · lime `gm-lime` fill on navy · borders `gm-border` · body
-`gm-text-primary`/`gm-text-secondary` · white page · Noto Sans (Barlow Condensed for big numerals) · sky gradient on the home hero only · 5 radii.
+`gm-sky` accent fill · `gm-accent` on navy · borders `gm-border` · body
+`gm-text-primary`/`gm-text-secondary` · white page · Noto Sans, Cabin headings (Barlow Condensed for big numerals) · sky gradient on the home hero only · 5 radii.
 
 Before coding, write a two-line plan — the page's single most important element, and its one primary action — then check it against _Overview_ principles.
 
 1. "Build a stat-tile row for today's rainfall, wind and pressure per `docs/design/gms.md`: bordered `rounded` tiles, muted label, navy bold value, `tabular-nums`, 4 columns on `lg`."
 2. "Add a station observations table with `InfoTable`; METAR in `monoColumns`; caption states the observation time; no custom colours."
 3. "Create a warnings section with `AlertCard` per active warning, plus an explicit empty state 'No warnings in force' when there are none."
-4. "Design a navy hero band with a lime chip and white `text-heading-lg` heading. No blue text on navy; one CTA."
+4. "Design a navy hero band with a `gm-accent` chip and white `text-heading-lg` heading. No blue text on navy; one CTA."
 5. "Add a secondary action beside the primary Button: `outline` variant, `rounded-md`, no new colours."

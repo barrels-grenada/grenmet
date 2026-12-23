@@ -40,7 +40,7 @@ export function HomeSection({
           {/* Phones stack the link under the heading so the heading gets the full
               width ("Questions about the weather" took three lines beside it). */}
           <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
-            <h2 className="font-gm-display text-gm-display text-gm-heading min-w-0 font-bold tracking-wide text-balance uppercase">
+            <h2 className="font-gm-heading text-gm-display text-gm-heading min-w-0 font-bold tracking-wide text-balance uppercase">
               {title}
             </h2>
             {link && (

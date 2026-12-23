@@ -33,7 +33,7 @@ export function WarningTakeover({ alerts }: { alerts: AlertsResult }) {
           Take action now
         </p>
         <h2
-          className="font-gm-display text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
+          className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
           id="takeover-title"
         >
           {urgent.length === 1

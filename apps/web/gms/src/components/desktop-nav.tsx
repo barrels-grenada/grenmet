@@ -27,7 +27,7 @@ interface DesktopNavProps {
 // current section. nowrap plus tighter padding below xl keeps all seven on
 // one line at 1024px.
 const TRIGGER =
-  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-lime focus-visible:ring-2 focus-visible:ring-gm-lime focus-visible:ring-inset data-popup-open:border-b-gm-lime xl:px-3";
+  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-accent focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset data-popup-open:border-b-gm-accent xl:px-3";
 
 const MENU_LINK =
   "block py-1 text-body text-gm-text-inverse/90 leading-body outline-none hover:text-gm-text-inverse hover:underline focus-visible:underline";
@@ -92,7 +92,7 @@ function Featured({
   const eyebrow =
     "font-bold text-gm-text-inverse/75 text-label uppercase leading-label tracking-wider";
   const cta =
-    "mt-1 flex items-center gap-1 font-semibold text-body text-gm-lime leading-body hover:underline";
+    "mt-1 flex items-center gap-1 font-semibold text-body text-gm-accent leading-body hover:underline";
 
   if (feature.kind === "alerts") {
     return (
@@ -164,14 +164,14 @@ function Panel({
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-[repeat(4,minmax(0,1fr))_16rem] gap-x-7 gap-y-5 px-6 pt-6 pb-7 xl:px-8">
       <div className="border-gm-text-inverse/15 col-span-full flex items-baseline gap-4 border-b pb-3">
-        <h2 className="font-gm-display text-gm-display text-gm-text-inverse font-bold tracking-wide uppercase">
+        <h2 className="font-gm-heading text-gm-display text-gm-text-inverse font-bold tracking-wide uppercase">
           {section.label}
         </h2>
         <p className="text-body text-gm-text-inverse/80 leading-body">
           {section.blurb}
         </p>
         <NavigationMenuPrimitive.Link
-          className="text-body text-gm-lime leading-body ml-auto flex items-center gap-1 font-semibold whitespace-nowrap hover:underline"
+          className="text-body text-gm-accent leading-body ml-auto flex items-center gap-1 font-semibold whitespace-nowrap hover:underline"
           render={<Link href={section.href as Route} />}
         >
           All {section.label.toLowerCase()}

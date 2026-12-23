@@ -46,7 +46,7 @@ export function Layout({
           >
             <div className={catalogue ? "hidden" : "hidden lg:flex"}>
               <Link aria-label="Home" href="/">
-                <Logo className="h-7 w-auto" variant="monogram" />
+                <Logo className="h-7 w-auto" />
               </Link>
             </div>
             <Header catalogue={catalogue} />

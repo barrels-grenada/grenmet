@@ -38,7 +38,7 @@ const ICON_ROW_CLASS = "h-10";
 const LIFT = 7;
 
 const TAB =
-  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 focus-visible:ring-2 focus-visible:ring-gm-lime focus-visible:ring-inset";
+  "flex h-full flex-col items-center px-0 pt-2 pb-2 text-center outline-none hover:bg-gm-text-inverse/10 focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset";
 
 /** The selected tab is a lighter column; there is no other marker. */
 const CURRENT = "bg-gm-text-inverse/20";

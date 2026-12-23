@@ -3,6 +3,7 @@ import {
   Geist_Mono,
   Inter,
   JetBrains_Mono,
+  Cabin,
   Noto_Sans,
   Schibsted_Grotesk,
 } from "next/font/google";
@@ -53,6 +54,14 @@ const schibstedGrotesk = Schibsted_Grotesk({
   fallback: ["system-ui", "sans-serif"],
 });
 
+// GMS heading face (--gm-font-heading in the GMS foundation).
+const cabin = Cabin({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-cabin",
+  fallback: ["system-ui", "sans-serif"],
+});
+
 export const fontRegistry = {
   inter: { label: "Inter", font: inter },
   geist: { label: "Geist", font: geist },
@@ -65,9 +74,11 @@ export const fontRegistry = {
 export type FontKey = keyof typeof fontRegistry;
 
 /** Space-joined next/font className list — apply to `<html className>`. */
-export const fontVars = Object.values(fontRegistry)
-  .map((f) => f.font.variable)
-  .join(" ");
+// Cabin is for headings only, so it is not in the switcher's registry.
+export const fontVars = [
+  ...Object.values(fontRegistry).map((f) => f.font.variable),
+  cabin.variable,
+].join(" ");
 
 /** `{ key, label }[]` for the font-switcher dropdown. */
 export const fontOptions = Object.entries(fontRegistry).map(([key, f]) => ({

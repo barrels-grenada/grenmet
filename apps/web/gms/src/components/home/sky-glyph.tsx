@@ -24,7 +24,7 @@ export function SkyGlyph({
     return (
       <MoonIcon
         aria-hidden="true"
-        className={cn("text-gm-lime shrink-0", className)}
+        className={cn("text-gm-icon-sun shrink-0", className)}
         fill="currentColor"
       />
     );
@@ -52,7 +52,7 @@ export function SkyGlyph({
       )}
       {sky === "partly-cloudy" && (
         <>
-          <circle cx="15.5" cy="7.5" fill="var(--gm-risk-yellow)" r="4.2" />
+          <circle cx="15.5" cy="7.5" fill="var(--gm-icon-sun)" r="4.2" />
           <path
             d={CLOUD}
             fill="currentColor"
@@ -62,10 +62,10 @@ export function SkyGlyph({
       )}
       {sky === "sunny" && (
         <>
-          <circle cx="12" cy="12" fill="var(--gm-risk-yellow)" r="5" />
+          <circle cx="12" cy="12" fill="var(--gm-icon-sun)" r="5" />
           <path
             d={RAYS}
-            stroke="var(--gm-risk-yellow)"
+            stroke="var(--gm-icon-sun)"
             strokeLinecap="round"
             strokeWidth="2"
           />

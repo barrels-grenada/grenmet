@@ -12,7 +12,7 @@ const RAYS = Array.from({ length: 8 }, (_, i) => {
 
 function Sun({ big }: { big: boolean }) {
   return (
-    <g className="text-gm-lime">
+    <g className="text-gm-icon-sun">
       {big && (
         <g stroke="currentColor" strokeLinecap="round" strokeWidth={4}>
           {RAYS.map(({ from, to }) => (

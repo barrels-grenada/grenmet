@@ -36,7 +36,7 @@ export interface LivePreviewProps {
 }
 
 /** --gm-blue-ink: Outlooks are a heads-up, never a warning colour. */
-const OUTLOOK_HEX = "#0b63ee";
+const OUTLOOK_HEX = "#1565e6";
 
 /** Yellow, orange and grey fills need dark text; the rest take white. */
 const DARK_TEXT_SEVERITIES = new Set<CapSeverity>([
@@ -227,7 +227,7 @@ export function ReadinessChecklist({
               }}
               className={cn(
                 "flex size-4 flex-shrink-0 items-center justify-center rounded-full border",
-                item.ok ? "border-gm-lime-ink" : "border-gm-border"
+                item.ok ? "border-gm-risk-green" : "border-gm-border"
               )}
               transition={{ duration: 0.15 }}
             >
@@ -237,7 +237,7 @@ export function ReadinessChecklist({
                   fill="none"
                   height="8"
                   initial={{ pathLength: 0, opacity: 0 }}
-                  stroke="var(--gm-lime-ink)"
+                  stroke="var(--gm-risk-green)"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2.5"

@@ -191,56 +191,43 @@ components. Only GMS surfaces import it:
 dependency direction is one-way: `@barrelsgd/ui` must never reference `--gm-*`,
 and a component needing a brand colour belongs in that brand's package.
 
-### GMS palette (Mini Brand Presentation 2026)
+### GMS palette (2026 identity)
 
-The official kit. `packages/gms/src/styles/foundation.css` carries these values
-verbatim — do not round or re-derive them.
+The new logo and colours replace the old ones (owner, 23 Dec 2026). Values live in
+`packages/gms/src/styles/foundation.css`.
 
 | Token | Value | Role |
 |---|---|---|
-| `--gm-navy` | `#0b132b` | Authority. Primary dark surface, ink on light. |
-| `--gm-blue` | `#2878f5` | Primary brand blue. Fills, borders, large display type. |
-| `--gm-sky` | `#37a3ef` | Atmosphere. Secondary fills and chart series. |
-| `--gm-lime` | `#b9ee63` | Nutmeg accent. **Fill only** — never ink on light. |
+| `--gm-navy` | `#150578` | Primary dark surface, ink on light. 15.85:1 on white. |
+| `--gm-blue` | `#2076ff` | Large areas and large white text only (4.1:1). |
+| `--gm-blue-ink` | `#1565e6` | Links, buttons, small blue text. 5.2:1. |
+| `--gm-sky` | `#33a1fd` | Fills and chart series. Navy text on top. |
+| `--gm-sky-ink` | `#0b6bbd` | Small sky-hued text. 5.45:1. |
+| `--gm-cloud` | `#a2d6f9` | Soft fills. |
+| `--gm-pale` | `#f5fafe` | Quiet page bands. |
+| `--gm-night` | `#0c0344` | Dark page. |
+| `--gm-orange` | `#fe9920` | Logo and weather icons only. |
 
-**Lime follows the artwork, not the brand document.** The Mini Brand
-Presentation specifies `#ccf5ab`, but every icon file in the 2026 logo delivery
-paints the leaf `#b9ee63`, and the artwork is what a reader actually sees. The
-token moved to match it on 11 Sep 2026. The change is contrast-neutral: dark
-text on lime went 14.54:1 → 13.07:1, and lime on white 1.22:1 → 1.36:1, so it
-remains a fill-only colour. `--gm-lime-ink` is unaffected — it is a separate
-green, not a derivative. **Pending the designer's confirmation** that the deeper
-green is deliberate rather than a stale export; revert here and in
-`packages/gms/src/styles/foundation.css` if it is not.
+**Roles.** `--gm-accent` (cloud) is the highlight on navy and sky grounds and a
+fill with navy text. `--gm-icon-sun` (orange) colours sun and sunrise icons.
+`--gm-font-heading` (Cabin) is the heading face. A later theme swaps roles, not
+brand colours.
 
-**The ink rule.** The kit hues do not clear WCAG AA (4.5:1) against white as
-small text — blue is 4.12:1, sky 2.75:1, lime 1.36:1. Each therefore carries a
-darkened, hue-preserving ink at the ~5.2:1 headroom the shift ramp already uses:
+**Orange is not an accent.** `#fe9920` and the amber warning `#ff9900` cannot be
+told apart, so apps never use orange for buttons, links, banners or chips. Hazard
+colours follow the CAP risk scale and do not follow the brand.
 
-| Token | Value | On white |
-|---|---|---|
-| `--gm-blue-ink` | `#0b63ee` | 5.21:1 |
-| `--gm-sky-ink` | `#0f70b5` | 5.24:1 |
-| `--gm-lime-ink` | `#3f7a0f` | 5.25:1 |
+**The ink rule.** Text under 24px regular or 18.66px bold, and icons under about
+24px, use an ink. Small **white** text sits on `bg-gm-blue-ink` or navy, never on
+`bg-gm-blue`. `apps/web/gms/src/lib/theme-contrast.test.ts` checks every token
+pair in light and dark.
 
-Contrast is symmetric, so an ink is also the fill to use when small **white**
-text sits on it — a `bg-gm-blue` button with a 14px white label must be
-`bg-gm-blue-ink`. `--gm-navy` needs no ink: it clears white at 18.38:1.
+**Input border.** `--gm-border` (`#cfe0f3`) is a decorative hairline. Controls
+identified by their outline need 3:1 (WCAG 1.4.11), so the GMS brand layer maps
+`--input` to `--gm-border-input` (`#85888d`).
 
-Pick by size, not by habit:
-
-- Text under 24px regular / 18.66px bold, and icons under ~24px → **ink**.
-- Larger display type, decorative fills, borders and focus rings → **brand hue**.
-- `--gm-lime-ink` is a green in the lime hue, not the kit colour. Use it only
-  where lime must read as ink; prefer lime as a fill on navy (13.55:1).
-
-**Input border.** `--gm-border` (`#d0d5dd`, 1.47:1 on white) is a decorative
-hairline. Controls identified by their outline need ≥3:1 (WCAG 1.4.11), so the
-GMS brand layer maps `--input` to `--gm-border-input` (`#85888d`, 3.56:1 on
-white, ≥3.17:1 on every `--gm-surface*` tint). Added 24 Sep 2026.
-
-**Retired.** `--gm-sun` (`#ff981e`) is gone — the 2026 kit has no warm tone.
-Former uses now take the lime accent.
+**Emails and printed products** still carry the earlier colours and logo; they
+change separately.
 
 ### How a GMS surface picks up the brand
 
@@ -283,62 +270,34 @@ unaffected.
 
 ### Logo
 
-`@barrelsgd/gms/components/logo` renders the 2026 artwork in five variants.
-The three full lockups pair a raster asset for light surfaces with one for dark;
-the two marks are inline vectors:
+`@barrelsgd/gms/components/logo` renders the official GMS artwork in five
+variants, from PNG files in `packages/gms/src/assets/logo`. No vector files exist
+yet. That folder and the table in `components/logo.tsx` are the one place to swap
+them. Never redraw, trace or recolour the artwork.
 
 | Variant | Ratio | Light surface | Dark surface |
 |---|---|---|---|
-| `primary` | 2.99:1 | `logo-primary-navy` | `logo-primary-white` |
-| `wordmark` | 2.51:1 | `logo-wordmark-navy` | `logo-wordmark-white` |
-| `submark` | 1.01:1 | `logo-submark-navy` | `logo-submark-blue` |
-| `monogram` | 2.41:1 | vector, `--gm-navy` | vector, white |
-| `icon` | 0.61:1 | vector, `--gm-blue` | vector, white |
+| `primary` | 4.19:1 | `primary-navy` | `primary-white` |
+| `monogram` | 4.19:1 | as `primary` | as `primary` |
+| `wordmark` | 2.73:1 | `wordmark-navy` | `wordmark-white` |
+| `submark` | 1:1 | `submark-navyblue` | `submark-white` |
+| `icon` | 1:1 | `icon` | `icon` |
 
-`primary` and `wordmark` are one geometry in two inks, so a theme flip never
-shifts layout. `submark` is the badge, which carries its own field — the navy
-badge on light, the blue badge on dark, because the navy badge's outer ring
-disappears against `--gm-navy`.
+`monogram` is the compact slot in headers and tight bars. It shows the full
+lockup until the designer delivers a short "mark plus GMS" version. Keep the full
+lockup at least 120px wide (`h-7` is 117px, so prefer `h-8` or more) and the
+icon at least 24px.
 
-**Vector marks.** `icon` (the bare mark) and `monogram` (the mark plus "GMS" —
-at `h-9` about 87px wide, between the ~122px lockup and the ~22px icon) are the
-kit's outlined paths inlined in `packages/gms/src/components/logo-marks.tsx`.
-A `.svg` static import is not used because `gaa-admin` runs `@svgr/webpack`, so
-the same import would be a component there and a URL elsewhere. Inline paths
-are bundler-independent, fill with `currentColor`, and take their ink from the
-`.gm-logo` rule in `packages/gms/src/styles/foundation.css` — one element, no
-image request, no light/dark pair. (The kit's `GMS navy.svg` droplet declares no
-fill; inlining with `currentColor` sidesteps that defect.)
+The caller constrains the size (`className="h-9 w-auto"` for a lockup,
+`className="size-7"` for the icon); never set `width`/`height` on it.
 
-**Lockups stay raster until the kit is fixed.** The kit's primary-lockup SVGs
-set "GRENADA METEOROLOGICAL SERVICE" as live `<text>` in Corbel, which ships
-only with Windows — elsewhere it falls back to a generic sans. Ask the designer
-for the lockups with text converted to outlines; then they can move to
-`logo-marks.tsx` the same way.
+Favicons and home-screen icons are made from the icon file: `favicon.ico`
+(16, 32, 48), `favicon-16x16`/`32x32` and a 180px `apple-icon.png` on white. A
+simpler mark for 16px is wanted from the designer.
 
-**Where each variant goes.** The owner prefers the kit's secondary logos (the
-`monogram`). Use it in headers and other tight bars: the `gms`, `docs`,
-`cap` and `gmsdash` headers. Keep the
-`primary` lockup where the full name earns its space: the `gms` footer, the
-`gaa-admin` sidebar and official documents. `auth` no longer shows the GMS logo. Use
-`icon` below ~32px, and the `submark` badge only at 180px and above.
-
-The caller constrains the size — `className="h-9 w-auto"` for a lockup,
-`className="size-7"` for the icon (the vector keeps its ratio inside the box).
-Never set `width`/`height` on it: every variant is a fixed ratio (see the table)
-and hardcoded dimensions distort them.
-
-Three further lockups ship in `packages/gms/src/assets/logo` for design use and
-are deliberately not exposed as variants: `logo-primary-color` (the kit's
-full-colour white-background lockup), `logo-stacked-white` (the kit's stacked
-hero lockup) and `logo-icon-navy`. `logo-icon-color` and `logo-icon-white`
-were retired when `icon` became a vector.
-
-Favicons derive from the mark, not the badge: at 16-48px the badge's ring text
-degrades into noise, so `favicon.ico` and `favicon-16/32` are a navy disc with
-the white mark, which also holds contrast on light and dark browser tabs. The
-real badge is used at 180px and above (`apple-touch-icon`, `android-chrome-*`),
-where the ring text is legible.
+`docs` is a Barrels product: it keeps the earlier vector mark
+(`apps/web/docs/src/components/logo-marks.tsx`) until the Barrels look is designed.
+`auth` shows no GMS logo.
 
 **Open item.** `--gm-shift-day` (`#a35c00`) still derives from the retired
 orange. The duty-roster ramp needs a replacement tone that stays

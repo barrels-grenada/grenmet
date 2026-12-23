@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <div className="mx-auto max-w-xl space-y-5 px-4 py-10">
       <div className="space-y-3">
-        <h1 className="font-gm-display text-gm-display text-gm-heading font-bold tracking-wide uppercase">
+        <h1 className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide uppercase">
           Page not found
         </h1>
         <p className="text-body-base text-gm-text-secondary leading-body-base">

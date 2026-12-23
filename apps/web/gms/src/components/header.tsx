@@ -103,7 +103,7 @@ export function Header({ alerts, green }: HeaderProps) {
         </div>
 
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 xl:px-8">
-          {/* The `dark` scope inks the GMS monogram white on navy. */}
+          {/* The `dark` scope picks the white GMS logo on navy. */}
           <Link
             aria-label="Grenada Meteorological Service — home"
             className="dark shrink-0"
@@ -139,7 +139,7 @@ export function Header({ alerts, green }: HeaderProps) {
               aria-controls="site-menu"
               aria-expanded={navOpen}
               aria-label={navOpen ? "Close navigation" : "Open navigation"}
-              className="hover:bg-gm-text-inverse/10 focus-visible:ring-gm-lime flex size-11 items-center justify-center rounded-md outline-none focus-visible:ring-2 lg:hidden"
+              className="hover:bg-gm-text-inverse/10 focus-visible:ring-gm-accent flex size-11 items-center justify-center rounded-md outline-none focus-visible:ring-2 lg:hidden"
               onClick={toggleNav}
               ref={menuButtonRef}
               type="button"

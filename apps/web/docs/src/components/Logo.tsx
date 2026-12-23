@@ -1,1 +1,11 @@
-export { Logo } from "@barrelsgd/gms/components/logo";
+import { cn } from "@barrelsgd/ui/lib/utils";
+import { MonogramMark } from "./logo-marks";
+
+export function Logo({ className }: { readonly className?: string }) {
+  return (
+    <MonogramMark
+      alt="Grenada Meteorological Service"
+      className={cn("gm-logo", className)}
+    />
+  );
+}

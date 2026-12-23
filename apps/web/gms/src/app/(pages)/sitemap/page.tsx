@@ -14,7 +14,7 @@ import {
 export const metadata = { title: "Sitemap" };
 
 const SECTION_HEADING =
-  "font-bold font-gm-display text-gm-heading text-heading-md leading-heading-md";
+  "font-bold font-gm-heading text-gm-heading text-heading-md leading-heading-md";
 
 export default function SitemapPage() {
   return (

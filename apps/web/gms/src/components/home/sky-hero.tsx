@@ -181,7 +181,7 @@ export function SkyHero({
           </h1>
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
             {/* Brand line: large bold type, readable on the gradient. */}
-            <p className="font-gm-display text-heading-md leading-heading-md font-bold tracking-wide uppercase">
+            <p className="font-gm-heading text-heading-md leading-heading-md font-bold tracking-wide uppercase">
               Your spice weather
             </p>
             {switcher}

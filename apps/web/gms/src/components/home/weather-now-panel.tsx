@@ -133,7 +133,7 @@ export function WeatherNowPanel({
             className={cn(
               "text-caption leading-caption hover:bg-gm-text-inverse/10 sm:text-body sm:leading-body flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:whitespace-nowrap",
               tab === key &&
-                "bg-gm-text-inverse/15 ring-gm-lime ring-2 ring-inset"
+                "bg-gm-text-inverse/15 ring-gm-accent ring-2 ring-inset"
             )}
             id={`${baseId}-${key}`}
             key={key}
@@ -187,7 +187,7 @@ export function WeatherNowPanel({
               <button
                 className={cn(
                   STAGE,
-                  "border-gm-border text-body-base leading-body-base hover:bg-gm-navy-panel focus-visible:ring-gm-lime flex flex-col items-center justify-center gap-2 border px-6 text-center font-semibold outline-none focus-visible:ring-2"
+                  "border-gm-border text-body-base leading-body-base hover:bg-gm-navy-panel focus-visible:ring-gm-accent flex flex-col items-center justify-center gap-2 border px-6 text-center font-semibold outline-none focus-visible:ring-2"
                 )}
                 onClick={() => {
                   setRequested(true);
@@ -261,7 +261,7 @@ export function WeatherNowPanel({
             </p>
             <p className="text-body leading-body">{note.text}</p>
             {note.link && (
-              <p className="text-body leading-body [&_a]:text-gm-lime">
+              <p className="text-body leading-body [&_a]:text-gm-accent">
                 <RelatedLinkAnchor link={note.link} />
               </p>
             )}
@@ -269,7 +269,7 @@ export function WeatherNowPanel({
         )}
 
         <Link
-          className="text-body text-gm-lime leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
+          className="text-body text-gm-accent leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
           href={active.href as Route}
         >
           Open the full {active.label.toLowerCase()} page

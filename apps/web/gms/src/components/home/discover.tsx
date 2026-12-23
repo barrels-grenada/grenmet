@@ -77,7 +77,7 @@ export function skyCard(now: Date, note: DiscoverContent["skyNote"]): Card {
       `Sunrise ${clock12(TIME.format(sunrise))} · sunset ${clock12(TIME.format(sunset))}`,
     href: "/weather/sun-and-sky",
     Icon: MoonIcon,
-    tone: "bg-gm-navy text-gm-lime",
+    tone: "bg-gm-navy text-gm-accent",
   };
 }
 
@@ -109,7 +109,7 @@ function cmsCards(
           detail: `${quiz.questionCount} questions`,
           href: quizHref(quiz.slug),
           Icon: CloudRainIcon,
-          tone: "bg-gm-lime text-gm-navy",
+          tone: "bg-gm-accent text-gm-navy",
         }
       : null,
     fact: fact

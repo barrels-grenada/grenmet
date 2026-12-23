@@ -474,12 +474,12 @@ function AreaMap({
           >
             <Layer
               id="cap-polygon-fill"
-              paint={{ "fill-color": "#37a3ef", "fill-opacity": 0.3 }}
+              paint={{ "fill-color": "#33a1fd", "fill-opacity": 0.3 }}
               type="fill"
             />
             <Layer
               id="cap-polygon-line"
-              paint={{ "line-color": "#0f70b5", "line-width": 2 }}
+              paint={{ "line-color": "#0b6bbd", "line-width": 2 }}
               type="line"
             />
           </Source>
@@ -499,7 +499,7 @@ function AreaMap({
             <Layer
               id="cap-polygon-draft-line"
               paint={{
-                "line-color": "#0f70b5",
+                "line-color": "#0b6bbd",
                 "line-width": 2,
                 "line-dasharray": [2, 2],
               }}

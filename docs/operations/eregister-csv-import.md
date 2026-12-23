@@ -44,7 +44,8 @@ uv run --frozen --package fast-back python scripts/import_cl1_synop.py \
 
 Without `--apply` nothing is saved. The output and the `--report` file list every
 issue: a row whose pressure and dry bulb are both empty or zero is an hour that
-was not observed; two or more rows for one hour, values the register would refuse,
+was not observed; two or more rows for one hour (a row that holds nothing at all
+does not count), values the register would refuse,
 a typed cell with a fraction or text (a wind speed of 10.4), and a cloud layer with
 a form or a height but no amount block that hour.
 
@@ -56,7 +57,8 @@ a form or a height but no amount block that hour.
   hour in this list beside an hour with two rows usually means a mistyped day.
 - **Two rows for one hour.** None of them is saved, because nobody can say which one is
   right. The output names the rows. Correct the day or the hour, or delete the wrong row,
-  and run again.
+  and run again. A row counts also when it has no pressure and no dry bulb but holds
+  something else, such as a wind. Only a row that holds nothing at all does not.
 - **Warnings that a person must look at.** A sea level pressure of 0 in an observed hour is
   stored as 1000.0 hPa, and a dry bulb of 0 as 0.0 °C. A remark of more than 4000
   characters is cut there. A layer height that no code has is stored as the nearest one. An

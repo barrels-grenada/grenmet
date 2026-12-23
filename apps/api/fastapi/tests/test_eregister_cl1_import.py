@@ -516,6 +516,18 @@ def test_a_row_of_zeros_does_not_refuse_the_observed_row_of_its_hour() -> None:
         assert {r.status for r in check(rows)} == {"not_observed", "ready"}
 
 
+def test_a_row_with_any_value_counts_beside_another_row_of_its_hour() -> None:
+    """Nothing is saved from it without a pressure and a dry bulb, but it was typed: the
+    day or the hour of the full row beside it can be the slip."""
+    wind = [*cells()[:4], *[""] * 33]
+    wind[6], wind[7] = "9", "12"
+    for rows in ([wind, cells()], [cells(), wind]):
+        reports = check(rows)
+        assert [r.status for r in reports] == ["blocked", "blocked"]
+        assert [r.saveable() for r in reports] == [None, None]
+        assert [errors(r)["time_utc"] for r in reports] == ["duplicate_hour"] * 2
+
+
 def test_a_value_too_long_for_the_register_blocks_the_hour_without_crashing() -> None:
     reports = check([cells(c8=100), cells(c3=13, c7=1000)])
     assert [r.status for r in reports] == ["blocked", "blocked"]
@@ -648,6 +660,21 @@ def test_values_beyond_the_last_column_are_named() -> None:
     assert "SMITH" not in why
     with pytest.raises(cl1_import.Cl1FormatError, match="column BA and 2 more rows"):
         cl1_import.read_sheet(as_csv(*[[*cells(), *[""] * 15, "1"]] * 7))
+
+
+def test_a_heading_beyond_the_last_column_refuses_the_file() -> None:
+    """A column put in before the last one moves what stands under it, and a row whose
+    own last cell is empty is no wider than before."""
+
+    def headed(header: list[str]) -> str:
+        buffer = io.StringIO()
+        csv.writer(buffer).writerows([header, cells()])
+        return buffer.getvalue()
+
+    with pytest.raises(cl1_import.Cl1FormatError, match="row 1 in column AL"):
+        cl1_import.read_sheet(headed([*HEADER[:36], "NEW", *HEADER[36:]]))
+    # Empty cells after the last heading are left as they are.
+    assert len(cl1_import.read_sheet(headed([*HEADER, "", " "]))) == 1
 
 
 # The last cell of the file starts with a quotation mark, and the rest is missing.

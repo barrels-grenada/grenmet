@@ -188,8 +188,9 @@ function extremesNote(
   const timely = outOfDate
     ? []
     : [
-        otherDay && dayNote(otherDay, lowest, highest),
-        dueNote(lowest, highest),
+        otherDay
+          ? dayNote(otherDay, lowest, highest)
+          : dueNote(lowest, highest),
       ];
   return [...timely, provisionalNote(lowest, highest)]
     .filter(Boolean)

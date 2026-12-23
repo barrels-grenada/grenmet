@@ -40,6 +40,7 @@ const OUT_OF_DATE = /Out of date/u;
 const PROVISIONAL = /provisional/u;
 const TODAY = /today/iu;
 const HIGHEST_SO_FAR = /highest so far/u;
+const HIGHEST_TODAY = /Highest today/u;
 
 describe("<NowCard> on the homepage weather box", () => {
   it("labels a reading within two hours as Now", () => {
@@ -169,6 +170,24 @@ describe("<NowCard> when a side figure is not approved yet", () => {
     );
     expect(screen.getByText("lowest so far on 9 Nov")).toBeInTheDocument();
     expect(screen.queryByText(TODAY)).toBeNull();
+  });
+
+  it("announces no first reading beside the figures of another day", () => {
+    // 23:58 on the 10th, with the reading of 00:00 on the 11th already stored.
+    render(
+      <NowCard
+        current={currentConditions({
+          ...observation("2026-11-11T00:00"),
+          max_temperature_due_at: "2026-11-11T18:00:00Z",
+          min_temperature_c: 25.4,
+        })}
+        fallbackTemperature={null}
+        now={new Date("2026-11-11T03:58:00Z")}
+        station="MBIA"
+      />
+    );
+    expect(screen.getByText("Lowest is for 11 Nov")).toBeInTheDocument();
+    expect(screen.queryByText(HIGHEST_TODAY)).toBeNull();
   });
 
   it("puts what is to come before what is provisional", () => {

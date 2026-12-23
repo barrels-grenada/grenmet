@@ -227,12 +227,13 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
             if len(cells) < MIN_COLUMNS
         ],
     )
-    # The column only: what stands there may be a name.
+    # The column only: what stands there may be a name. The first row counts too: a
+    # column put into the sheet shows there when no row is wider for it.
     _refuse_rows(
         f"Values beyond the last column ({_column_letters(MIN_COLUMNS - 1)})",
         [
             f"row {number} in column {_column_letters(column)}"
-            for number, cells in held
+            for number, cells in [(1, rows[0]), *held]
             if (column := _first_beyond(cells)) is not None
         ],
     )
@@ -733,11 +734,14 @@ def _mark_duplicates(reports: Sequence[HourReport]) -> set[int]:
     """Block all rows that share one UTC hour; return their row numbers.
 
     Nobody can say which of them is the right one: a mistyped day puts a good row at
-    the hour of another. A row of zeros holds nothing, so it does not count.
+    the hour of another. A row of zeros holds nothing, so it does not count. An hour
+    not observed that holds other values does.
     """
     by_hour: dict[datetime, list[HourReport]] = defaultdict(list)
     for report in reports:
-        if report.observed_at is not None and report.status != "not_observed":
+        # An hour not observed has an issue only when it holds values.
+        empty = report.status == "not_observed" and not report.issues
+        if report.observed_at is not None and not empty:
             by_hour[report.observed_at].append(report)
     repeated: set[int] = set()
     for hour, same in by_hour.items():

@@ -106,6 +106,9 @@ function InfoFacts({ info }: { readonly info: CapInfoPublic }) {
       <Fact term="Areas">
         {(info.areas ?? []).map((area) => area.area_desc).join("; ") || "None"}
       </Fact>
+      <Fact term="Starts">
+        {info.effective ? grenadaTime(info.effective) : "When it is published"}
+      </Fact>
       <Fact term="Expires">{grenadaTime(info.expires)}</Fact>
     </>
   );
@@ -392,7 +395,7 @@ export function EmergencyDialog({
 }: {
   readonly alert: CapAlertPublic;
   readonly finalFocus: FinalFocus;
-  /** What the public loses until the start of this Update; it blocks nothing. */
+  /** What to know before the button (`emergencyNotice`); it blocks nothing. */
   readonly notice: string | null;
   readonly onClose: () => void;
   readonly onConfirm: (importConfirmed: boolean) => void;

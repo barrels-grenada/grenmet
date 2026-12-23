@@ -2606,8 +2606,9 @@ preserves legacy unsigned API submissions; gaa-admin requires a signature for it
 Sign & submit action. Proxy submitters sign as themselves, never as the employee.
 
 `GET /api/v1/hr/signed-documents/me` lists the caller's signed/subject records.
-`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the signer,
-subject, or an HR document reader scoped over the subject and organisation.
+`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the subject,
+the signer (of a copy about somebody else only while they work for that organisation,
+as in the list), or an HR document reader scoped over the subject and organisation.
 Authorized HR form responses include `signed_document_id` when a signed copy exists.
 PDF download names are human and dated in Grenada time, never UUIDs (headers only;
 routes are unchanged), e.g. `GMS Morning Forecast 2026-10-23 0700 (rev 3).pdf` or
@@ -3062,6 +3063,11 @@ superseded messages out of GMS's Ended list. No database migration.
 `expectedRevision`, and `changeSummary`. It uses the same browser session/CSRF
 and product-kind permissions as authoring. It returns normalized `values`,
 publication-readiness `errors`, and UTC `checked_at`, with `Cache-Control: no-store`.
+The `warnings` list is empty by default and never blocks publication.
+It advises when the bulletin number does not follow the last alert published of the same kind (for a tropical system: of the same system name) that is in force at the issue time, or when it repeats the number of that alert while both are valid.
+It says nothing after an All clear, when the last number is not a whole number from 1 to 999, or when the optional `id` names an alert that was published before.
+If the numbers cannot be compared, the answer is still 200 and `warnings` says so.
+Publishing does not repeat this check: two forecasters who preview at the same time both get no warning.
 It does not save, issue, reserve a revision, or grant publication approval.
 Content errors return 200 with a nonempty errors list; malformed input returns
 422 and unauthorized requests return 401/403. The editor requires a successful

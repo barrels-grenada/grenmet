@@ -372,6 +372,7 @@ function ProductEditor({
   const canRaise = useCanRaiseToWarning();
   const [raisedKey, setRaisedKey] = useState("");
   const [preview, setPreview] = useState<ProductValues | null>(null);
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([]);
   const [pdfRequest, setPdfRequest] = useState<PdfPreviewRequest | null>(null);
   const [pdfExpanded, setPdfExpanded] = useState(false);
   const [reviewed, setReviewed] = useState(false);
@@ -420,6 +421,8 @@ function ProductEditor({
         )
       : "";
   const lastOffer = useRef({ number: "", issuedAt: "" });
+  const lastWritten = useRef("");
+  const numberTyped = useRef(false);
   useEffect(() => {
     const last = lastOffer.current;
     if (!proposedNumber) return;
@@ -427,9 +430,12 @@ function ProductEditor({
     if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
     lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    // Only an empty or previously offered number is replaced, never a typed one.
-    if (current && current !== last.number) return;
+    // A typed number stays until the forecaster empties the field, also when it
+    // equals an offer. Any other number is replaced only if the desk wrote it.
+    if (current && (numberTyped.current || current !== lastWritten.current))
+      return;
     if (current === proposedNumber) return;
+    lastWritten.current = proposedNumber;
     // Only an untouched new form takes the number as its starting point. In any
     // other the rest of the form stays and the number is an unsaved change.
     if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
@@ -671,6 +677,7 @@ function ProductEditor({
     startTransition(async () => {
       try {
         const result = await previewProductAction({
+          id,
           kind,
           values,
           guidance,
@@ -690,6 +697,7 @@ function ProductEditor({
         replaceValues(result.preview.values);
         setMessage("");
         setPreview(result.preview.values);
+        setPreviewWarnings(result.preview.warnings);
         const reviewedGuidance = result.preview.guidance ?? guidance;
         setGuidance(reviewedGuidance);
         setPreviewGuidance(JSON.stringify(reviewedGuidance));
@@ -759,6 +767,8 @@ function ProductEditor({
                   kind={kind}
                   onChange={(next) => {
                     if (WEATHER_TYPE.test(f.key)) changeWeather(f.key, next);
+                    if (f.key === "bulletinNumber")
+                      numberTyped.current = next !== "";
                     input.handleChange(next);
                   }}
                   value={input.state.value}
@@ -893,7 +903,6 @@ function ProductEditor({
                       focusRequest={summaryFocus}
                       onFollow={followProblem}
                       problems={problems}
-                      warnings={[]}
                     />
                     <fieldset
                       className="space-y-4"
@@ -1273,6 +1282,12 @@ function ProductEditor({
                         Review before publication
                       </p>
                       <ProductContentView content={{ kind, values: preview }} />
+                      <ProductErrorSummary
+                        focusRequest={0}
+                        onFollow={followProblem}
+                        problems={[]}
+                        warnings={previewWarnings}
+                      />
                       <label className="flex items-start gap-3 text-sm">
                         <input
                           checked={reviewed}

@@ -110,7 +110,7 @@ function OfficialReport({
           kind="forecast"
           now={now}
           source="Grenada Meteorological Service, TAF for Maurice Bishop International (TGPY)"
-          status="verified"
+          status="issued"
           time={report.reported_at}
           validTo={report.valid_until}
         />

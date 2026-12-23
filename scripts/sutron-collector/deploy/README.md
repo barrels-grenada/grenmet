@@ -137,3 +137,56 @@ collector cannot damage the legacy system even by accident.
    `SURFACE`, and `delete_from_server` set so files do not accumulate.
 3. The three variables listed in `NEW_SURFACE_VARIABLES`
    (`PRESQFE`, `PRESQFF`, `WNDGUSTD`), created before the first ingestion.
+
+## Optional delivery to the station API
+
+Wait for the station readings route and station pairing to be available.
+As the service user, work in the collector directory with one archive per
+station. Set `API_URL` to the HTTPS base including `/api/v1`, without
+credentials or query parameters. Use a private directory for device state.
+
+```bash
+mkdir -m 700 private
+venv/bin/sutron-collector pair --api-url "$API_URL" --state-file private/device.json
+venv/bin/sutron-collector push --store archive/observations.db --state-file private/device.json
+```
+
+Enter the one-use code at the hidden prompt. Check the label, station,
+expiry and token prefix before pushing. Keep the state file at mode 0600.
+The first push includes the whole archive. To exclude earlier readings add
+`--since 2026-01-01T00:00:00Z` to **every** push, including the unit.
+The excluded count applies to that run only.
+
+- **Ready** sends oldest first, then reports the remaining count and oldest
+  time in a heartbeat even when the archive is empty. A concurrent run exits.
+- **Waiting** keeps unconfirmed readings for retry. Exit 1 reports failure.
+  The timer respects the saved delay, up to an hour. Status 0 in a retry
+  message means no usable response. Check the clock if future rows wait.
+- **Stopped** follows a 401 on either request. Exit 3 persists across restarts.
+  Uploads and heartbeats stop. Polls continue. Obtain a new code for the
+  same organisation and station and repeat `pair` with `--replace`. A failed
+  replacement leaves the old file intact. After confirming delivery, revoke
+  the old device if still active.
+- **Set aside** means a single reading failed validation or exceeded the size
+  limit. A refused reading is set aside only in a run where the server accepted
+  others; if every reading is refused, all are kept and the run fails. Check the
+  tag, time and HTTP reason in the journal or the `push_delivery.result` column.
+  A corrected logger line becomes eligible again. To send set-aside readings
+  again, delete their `push_delivery` rows.
+- **Clock ahead** readings (more than ten minutes past this computer's time)
+  wait until that time has passed and are then sent with the time they hold.
+  Correct the clock and check these readings.
+  Conflicts count as sent. The API gives a count, so the journal lists the
+  batch's candidate tags and times.
+
+Install the independent timer from the directory containing the units.
+
+```bash
+sudo cp sutron-push.service sutron-push.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sutron-push.timer
+journalctl -u sutron-push.service -n 20 --no-pager
+```
+
+`sudo systemctl disable --now sutron-push.timer` stops scheduling deliveries.
+The polling timer and serial port are independent.

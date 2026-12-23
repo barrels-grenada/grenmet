@@ -1,0 +1,217 @@
+"""Delivery receipts in the existing archive. Finish every SQL statement before I/O."""
+
+import sqlite3
+import sys
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sutron_collector.push_client import Client, Device, Refusal, encode
+
+LIMIT = 256 * 1024
+# This many refusals with nothing accepted point at the server or the contract,
+# not at the readings.
+MAX_UNPROVEN = 100
+PREFIX = b'{"readings":['
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS push_delivery (
+    station_id INTEGER NOT NULL, observed_at TEXT NOT NULL, tag TEXT NOT NULL,
+    raw_line TEXT NOT NULL, result TEXT NOT NULL, retry BLOB,
+    PRIMARY KEY (station_id, observed_at, tag)
+) WITHOUT ROWID
+"""
+# A corrected logger line is a new delivery, even if saved during the POST.
+WAITING = """
+FROM observations AS o LEFT JOIN push_delivery AS d
+USING (station_id, observed_at, tag)
+WHERE (d.result IS NULL OR d.result IN ('retry', 'waiting') OR d.raw_line != o.raw_line)
+"""
+
+
+@dataclass
+class Reading:
+    station: int
+    at: str
+    tag: str
+    raw: str
+    wire: bytes
+
+
+def reading(row: sqlite3.Row) -> Reading:
+    raw = row["raw_line"]
+    fields = raw.split()
+    # The archive's decimal column can lose leading zeros and an explicit sign.
+    wire = encode(
+        {
+            "observed_at": row["observed_at"],
+            "tag": row["tag"],
+            "value": fields[1] if len(fields) >= 3 else row["value"],
+            "status": row["status_tokens"].split(),
+            "raw": raw,
+        }
+    )
+    return Reading(row["station_id"], row["observed_at"], row["tag"], raw, wire)
+
+
+class Queue:
+    def __init__(self, db: sqlite3.Connection, since: datetime | None) -> None:
+        self.db = db
+        db.row_factory = sqlite3.Row
+        db.execute(SCHEMA)
+        self.accepted = 0
+        self.refused: list[tuple[Reading, int]] = []
+        self.where = WAITING
+        self.params: tuple[str, ...] = ()
+        if since:
+            if since.utcoffset() is None:
+                raise ValueError
+            self.params = (since.isoformat(),)
+            excluded = db.execute(
+                "SELECT count(*) "
+                + WAITING
+                + " AND julianday(o.observed_at) < julianday(?)",
+                self.params,
+            ).fetchone()[0]
+            print(f"excluded={excluded}")
+            self.where += " AND julianday(o.observed_at) >= julianday(?)"
+
+    def pending(self) -> tuple[int, str | None]:
+        # SQLite takes the bare column from the row supplying the sole MIN.
+        count, oldest, _ = self.db.execute(
+            "SELECT count(*), o.observed_at, min(julianday(o.observed_at)) "
+            + self.where,
+            self.params,
+        ).fetchone()
+        return count, oldest
+
+    def record(self, rows: list[Reading], result: str) -> None:
+        with self.db:
+            self.db.executemany(
+                "INSERT OR REPLACE INTO push_delivery VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        r.station,
+                        r.at,
+                        r.tag,
+                        r.raw,
+                        result,
+                        r.wire if result == "retry" else None,
+                    )
+                    for r in rows
+                ],
+            )
+
+    def set_aside(self, item: Reading, status: int) -> None:
+        reason = f"HTTP {status}"
+        self.record([item], reason)
+        print(f"set aside {item.tag} {item.at} ({reason})", file=sys.stderr)
+
+    def send(self, client: Client, device: Device, rows: list[Reading]) -> None:
+        body = PREFIX + b",".join(r.wire for r in rows) + b"]}"
+        if len(rows) == 1 and len(body) > LIMIT:
+            # Our own limit: no server answer is needed to know it cannot go.
+            self.set_aside(rows[0], 413)
+            return
+        try:
+            # A crash after the POST must replay this exact batch, even after a poll.
+            self.record(rows, "retry")
+            reply = client.post(
+                "/eregister/public/station-readings/" + device.binding_id,
+                body,
+                device.device_token,
+            )
+            counts = [reply.get(k, -1) for k in ("stored", "duplicates", "conflicts")]
+            if any(type(n) is not int or n < 0 for n in counts):
+                raise Refusal()
+            if sum(counts) != len(rows):
+                raise Refusal()
+            try:
+                received = datetime.fromisoformat(reply["received_at"])
+                ahead = datetime.fromisoformat(rows[-1].at) - received
+                if ahead > timedelta(minutes=10):
+                    print("check clock against API receipt", file=sys.stderr)
+            except KeyError, TypeError, ValueError:
+                raise Refusal() from None
+        except Refusal as error:
+            if error.status not in (400, 413, 422):
+                raise
+            if len(rows) > 1:
+                self.record(rows, "waiting")
+                middle = len(rows) // 2
+                self.send(client, device, rows[:middle])
+                self.send(client, device, rows[middle:])
+                return
+            # Decided once the server has accepted something in this run.
+            self.record(rows, "waiting")
+            self.refused.append((rows[0], error.status))
+            if not self.accepted and len(self.refused) >= MAX_UNPROVEN:
+                raise
+            return
+        self.record(rows, "sent")
+        self.accepted += len(rows)
+        print(f"stored={counts[0]} duplicates={counts[1]} conflicts={counts[2]}")
+        if counts[2]:
+            # The receipt identifies the batch, not individual conflicts.
+            print("conflict candidates", *(f"{r.tag}@{r.at}" for r in rows))
+
+    def drain(self, client: Client, device: Device, now: datetime) -> None:
+        """Send what waits. A refused reading is set aside only if others pass."""
+        try:
+            self._send_backlog(client, device, now)
+        finally:
+            if self.accepted:
+                for item, status in self.refused:
+                    self.set_aside(item, status)
+        if self.refused and not self.accepted:
+            print("Every reading sent was refused; all are kept.", file=sys.stderr)
+            raise Refusal(self.refused[-1][1])
+
+    def _send_backlog(self, client: Client, device: Device, now: datetime) -> None:
+        # Page a stable list of keys. Avoid rescanning the whole archive for every
+        # batch or keeping a read cursor open across network calls.
+        self.db.execute(
+            "CREATE TEMP TABLE backlog AS SELECT o.station_id, o.observed_at, o.tag "
+            + self.where
+            + " ORDER BY d.retry IS NULL, julianday(o.observed_at), o.tag",
+            self.params,
+        )
+        first, last = self.db.execute(
+            "SELECT min(station_id), max(station_id) FROM observations"
+        ).fetchone()
+        if first != last:
+            print("Use a separate archive for each station.", file=sys.stderr)
+            raise ValueError
+        offset = 0
+        while True:
+            page = self.db.execute(
+                """SELECT o.*, d.retry, d.raw_line AS original FROM backlog AS b
+                   JOIN observations AS o USING (station_id, observed_at, tag)
+                   LEFT JOIN push_delivery AS d USING (station_id, observed_at, tag)
+                   WHERE b.rowid > ? ORDER BY b.rowid LIMIT 500""",
+                (offset,),
+            ).fetchall()
+            batch: list[Reading] = []
+            size = len(PREFIX) + 2
+            for row in page:
+                if row["retry"]:
+                    item = Reading(
+                        row["station_id"],
+                        row["observed_at"],
+                        row["tag"],
+                        row["original"],
+                        row["retry"],
+                    )
+                else:
+                    if page[0]["retry"]:
+                        break
+                    item = reading(row)
+                if datetime.fromisoformat(item.at) > now + timedelta(minutes=10):
+                    print(f"check clock {item.tag} {item.at}", file=sys.stderr)
+                    break
+                size += len(item.wire) + bool(batch)
+                if batch and size > LIMIT:
+                    break
+                batch.append(item)
+            if not batch:
+                return
+            self.send(client, device, batch)
+            offset += len(batch)

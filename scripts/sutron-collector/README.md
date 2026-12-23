@@ -77,6 +77,12 @@ sutron-collector replay \
 
 Confirm that SURFACE has not already ingested that poll before replaying it.
 
+## Station delivery
+
+The optional `pair` and `push` commands use a separate timer and the existing
+archive. See [setup, delivery states and recovery after a 401](deploy/README.md#optional-delivery-to-the-station-api).
+The receiving route is still pending.
+
 ## Phase 1 boundary
 
 Included:

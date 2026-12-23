@@ -1,13 +1,25 @@
 import argparse
+import fcntl
+import getpass
 import json
+import os
+import random
+import sqlite3
+import stat
 import sys
-from collections.abc import Sequence
+import tempfile
+import warnings
+from collections.abc import Callable, Sequence
+from contextlib import closing
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from sutron_collector.collector import Collector
+from sutron_collector.collector import Clock, Collector, utc_now
 from sutron_collector.models import CollectedBatch
+from sutron_collector.push_client import Client, Device, Refusal
+from sutron_collector.push_queue import Queue
 from sutron_collector.store import ObservationStore
 from sutron_collector.surface_export import render_surface_csv, surface_filename
 from sutron_collector.transport import SerialSettings, SerialTransport
@@ -57,6 +69,18 @@ def build_parser() -> argparse.ArgumentParser:
     replay.add_argument("--station-code", default=DEFAULT_STATION_CODE)
     replay.add_argument("--collected-at", required=True, help="exact ISO timestamp")
     replay.add_argument("--output-dir", required=True)
+
+    pair = subcommands.add_parser("pair", help="exchange a station pairing code")
+    pair.add_argument("--api-url", required=True)
+    pair.add_argument("--replace", action="store_true")
+    push = subcommands.add_parser("push", help="deliver waiting station readings once")
+    push.add_argument("--store", type=Path, required=True)
+    push.add_argument("--since", help="inclusive ISO timestamp with timezone")
+    for command in (pair, push):
+        command.add_argument("--state-file", type=Path, required=True)
+        command.add_argument(
+            "--allow-local-http", action="store_true", help="loopback tests only"
+        )
 
     return parser
 
@@ -143,9 +167,173 @@ def _write_batch(
     sys.stdout.write(f"wrote {target}\n")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    arguments = build_parser().parse_args(argv)
+def _load(path: Path) -> Device | None:
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd) as source:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise PermissionError
+        if stat.S_IMODE(info.st_mode) != 0o600:
+            raise PermissionError
+        return Device(**json.load(source))
+
+
+def _save(path: Path, device: Device) -> None:
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as target:
+            json.dump(asdict(device), target)
+            target.flush()
+            os.fsync(fd)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def _pair(args: argparse.Namespace, old: Device | None) -> int:
+    if old and not args.replace:
+        print("Already paired. Use --replace to pair again.", file=sys.stderr)
+        return 1
+    client = Client(args.api_url, args.allow_local_http)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        code = getpass.getpass("Pairing code: ").strip()
+    try:
+        device, label = client.pair(code)
+    except Refusal as error:
+        print(f"Pairing failed (status {error.status}).", file=sys.stderr)
+        return 1
+    if old and (old.organisation_id, old.binding_id) != (
+        device.organisation_id,
+        device.binding_id,
+    ):
+        print("Replacement must match the paired station.", file=sys.stderr)
+        return 1
+    prefix = device.device_token.removeprefix("bdt_")[:8]
+    if prefix == device.device_token or code in prefix:
+        print("Pairing failed: unexpected token form.", file=sys.stderr)
+        return 1
+    _save(args.state_file, device)
+    print(
+        f"{label} station={device.binding_id} expires={device.expires_at} "
+        f"prefix={prefix}"
+    )
+    return 0
+
+
+def _push(
+    args: argparse.Namespace, device: Device, clock: Clock, jitter: Callable[[], float]
+) -> int:
+    if device.stopped:
+        print("Stopped. Pair again with --replace.", file=sys.stderr)
+        return 3
+    seconds = clock().timestamp()
+    # No delay is longer than an hour: a later time was saved by a wrong clock.
+    if seconds < device.retry_at <= seconds + 3600:
+        print("Waiting for retry.")
+        return 0
+    client = Client(device.url, args.allow_local_http)
+    since = datetime.fromisoformat(args.since) if args.since else None
+    failures: list[Refusal] = []
+    with args.store.open("rb") as archive:
+        fcntl.flock(archive, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with closing(sqlite3.connect(args.store)) as db:
+            queue = Queue(db, since)
+            try:
+                queue.drain(client, device, clock())
+            except Refusal as error:
+                failures.append(error)
+            if not failures or failures[0].status != 401:
+                try:
+                    client.heartbeat(device, *queue.pending())
+                except Refusal as error:
+                    failures.append(error)
+    if any(error.status == 401 for error in failures):
+        device.stopped = True
+        _save(args.state_file, device)
+        print("Stopped (401). Pair again with --replace.", file=sys.stderr)
+        return 3
+    if failures:
+        now = clock()
+        if queue.accepted:
+            # The line works: a long backlog must not wait longer each time.
+            device.failures = 0
+        backoff = 30 * 2 ** min(device.failures, 7) * (1 + jitter() / 4)
+        delay = max(backoff, *(error.delay(now) for error in failures))
+        device.failures += 1
+        device.retry_at = now.timestamp() + min(delay, 3600)
+        _save(args.state_file, device)
+        print(f"Retry scheduled (status {failures[0].status}).", file=sys.stderr)
+        return 1
+    if device.failures:
+        device.failures = 0
+        device.retry_at = 0
+        _save(args.state_file, device)
+    return 0
+
+
+def _station_command(
+    args: argparse.Namespace, clock: Clock, jitter: Callable[[], float]
+) -> int:
+    path: Path = args.state_file
+    try:
+        # Lock a stable neighbour because the state inode changes on each save.
+        with path.with_name(path.name + ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            device = _load(path)
+            if args.command == "pair":
+                return _pair(args, device)
+            if device is None:
+                print("Pair the station first.", file=sys.stderr)
+                return 1
+            return _push(args, device, clock, jitter)
+    except BlockingIOError:
+        if args.command == "push":
+            return 0
+        print("A push is running. Try again in a moment.", file=sys.stderr)
+    except PermissionError:
+        print("Check file ownership and state permissions (0600).", file=sys.stderr)
+    except (OSError, sqlite3.Error) as error:
+        # The class only: a message could carry a path or a value.
+        print(
+            f"Could not use the archive or state file ({type(error).__name__}).",
+            file=sys.stderr,
+        )
+    except (
+        EOFError,
+        getpass.GetPassWarning,
+        ValueError,
+        TypeError,
+        KeyError,
+        RecursionError,
+        OverflowError,
+    ):
+        print(
+            "Check station pairing, HTTPS URL, archive and timestamp.", file=sys.stderr
+        )
+    return 1
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    clock: Clock = utc_now,
+    jitter: Callable[[], float] = random.random,
+) -> int:
+    parser = build_parser()
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] in ("pair", "push"):
+        arguments, extra = parser.parse_known_args(args)
+        if extra:
+            parser.error("unexpected argument for station delivery")
+    else:
+        arguments = parser.parse_args(args)
     command = cast(str, arguments.command)
+    if command in ("pair", "push"):
+        return _station_command(arguments, clock, jitter)
     if command == "replay":
         collected_at = datetime.fromisoformat(cast(str, arguments.collected_at))
         if collected_at.utcoffset() is None:

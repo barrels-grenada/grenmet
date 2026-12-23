@@ -79,6 +79,18 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "template_version_organisation_idx",
+        "template_version",
+        ["organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
+        "template_version_template_idx",
+        "template_version",
+        ["template_id", "organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "template_version_one_draft_key",
         "template_version",
         ["template_id"],
@@ -131,6 +143,12 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "plan_template_idx",
+        "plan",
+        ["template_id", "organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "plan_organisation_idx", "plan", ["organisation_id"], schema="inspections"
     )
     op.create_table(
@@ -157,9 +175,15 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "plan_period_organisation_idx",
+        "plan_period",
+        ["organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "plan_period_plan_idx",
         "plan_period",
-        ["plan_id", "starts_at"],
+        ["plan_id", "organisation_id", "starts_at"],
         schema="inspections",
     )
     op.create_table(
@@ -230,6 +254,18 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "inspection_plan_idx",
+        "inspection",
+        ["plan_id", "organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
+        "inspection_version_idx",
+        "inspection",
+        ["template_version_id", "organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "inspection_history_idx",
         "inspection",
         ["organisation_id", "started_at"],
@@ -238,7 +274,7 @@ def upgrade() -> None:
     op.create_index(
         "inspection_template_idx",
         "inspection",
-        ["template_id", "started_at"],
+        ["template_id", "organisation_id", "started_at"],
         schema="inspections",
     )
     op.create_index(
@@ -286,7 +322,7 @@ def upgrade() -> None:
     op.create_index(
         "answer_current_idx",
         "answer",
-        ["inspection_id", "criterion_key", "effective_at"],
+        ["inspection_id", "organisation_id", "criterion_key", "effective_at"],
         schema="inspections",
     )
     op.create_table(
@@ -314,9 +350,15 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "correction_organisation_idx",
+        "correction",
+        ["organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "correction_inspection_idx",
         "correction",
-        ["inspection_id", "created_at"],
+        ["inspection_id", "organisation_id", "created_at"],
         schema="inspections",
     )
     op.create_table(
@@ -346,6 +388,9 @@ def upgrade() -> None:
         sa.Column("work_order_id", sa.String(100), nullable=True),
         sa.Column("work_order_number", sa.String(40), nullable=True),
         sa.Column("work_order_status", sa.String(20), nullable=True),
+        sa.Column("work_order_reason", sa.Text(), nullable=True),
+        sa.Column("work_order_version", sa.Integer(), nullable=True),
+        sa.Column("work_order_attempts", sa.Integer(), nullable=False),
         sa.Column("safety_case_id", sa.String(100), nullable=True),
         sa.Column("safety_case_reference", sa.String(40), nullable=True),
         sa.Column("closed_by", sa.Uuid(), nullable=True),
@@ -372,6 +417,12 @@ def upgrade() -> None:
         schema="inspections",
     )
     op.create_index(
+        "finding_inspection_idx",
+        "finding",
+        ["inspection_id", "organisation_id"],
+        schema="inspections",
+    )
+    op.create_index(
         "finding_open_idx",
         "finding",
         ["organisation_id", "status", "raised_at"],
@@ -392,6 +443,12 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "organisation_id", "file_id", name="photo_organisation_id_key"
         ),
+        schema="inspections",
+    )
+    op.create_index(
+        "photo_file_idx",
+        "photo",
+        ["file_id"],
         schema="inspections",
     )
 

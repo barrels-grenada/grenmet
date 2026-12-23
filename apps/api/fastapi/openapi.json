@@ -140735,6 +140735,17 @@
             ],
             "title": "Work Order Status"
           },
+          "work_order_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Reason"
+          },
           "awaiting_check": {
             "type": "boolean",
             "title": "Awaiting Check"
@@ -140817,6 +140828,7 @@
           "work_order_id",
           "work_order_number",
           "work_order_status",
+          "work_order_reason",
           "awaiting_check",
           "safety_case_id",
           "safety_case_reference",

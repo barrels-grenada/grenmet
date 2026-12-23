@@ -84,6 +84,10 @@ export const findingPublicSchema = z.object({
    */
   work_order_status: z.union([z.string(), z.null().nullable()]),
   /**
+   * Work Order Reason
+   */
+  work_order_reason: z.union([z.string(), z.null().nullable()]),
+  /**
    * Awaiting Check
    */
   awaiting_check: z.boolean(),

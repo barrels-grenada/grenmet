@@ -126,6 +126,8 @@ class TemplateVersion(Base):
             unique=True,
             postgresql_where=sa.text("status = 'published'"),
         ),
+        sa.Index("template_version_organisation_idx", "organisation_id"),
+        sa.Index("template_version_template_idx", "template_id", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -149,6 +151,7 @@ class Plan(Base):
         _one_of("frequency", PlanFrequency),
         sa.UniqueConstraint("id", "organisation_id"),
         sa.Index("plan_organisation_idx", "organisation_id"),
+        sa.Index("plan_template_idx", "template_id", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -181,7 +184,8 @@ class PlanPeriod(Base):
     __tablename__ = "plan_period"
     __table_args__ = (
         _parent("plan_id", "plan"),
-        sa.Index("plan_period_plan_idx", "plan_id", "starts_at"),
+        sa.Index("plan_period_plan_idx", "plan_id", "organisation_id", "starts_at"),
+        sa.Index("plan_period_organisation_idx", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -205,8 +209,12 @@ class Inspection(Base):
         sa.UniqueConstraint("organisation_id", "client_key"),
         sa.UniqueConstraint("plan_id", "due_at"),
         sa.Index("inspection_history_idx", "organisation_id", "started_at"),
-        sa.Index("inspection_template_idx", "template_id", "started_at"),
+        sa.Index(
+            "inspection_template_idx", "template_id", "organisation_id", "started_at"
+        ),
         sa.Index("inspection_due_idx", "organisation_id", "due_at"),
+        sa.Index("inspection_plan_idx", "plan_id", "organisation_id"),
+        sa.Index("inspection_version_idx", "template_version_id", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -248,7 +256,11 @@ class Answer(Base):
         _parent("inspection_id", "inspection"),
         sa.UniqueConstraint("organisation_id", "client_key"),
         sa.Index(
-            "answer_current_idx", "inspection_id", "criterion_key", "effective_at"
+            "answer_current_idx",
+            "inspection_id",
+            "organisation_id",
+            "criterion_key",
+            "effective_at",
         ),
         {"schema": SCHEMA},
     )
@@ -278,7 +290,13 @@ class Correction(Base):
     __tablename__ = "correction"
     __table_args__ = (
         _parent("inspection_id", "inspection"),
-        sa.Index("correction_inspection_idx", "inspection_id", "created_at"),
+        sa.Index(
+            "correction_inspection_idx",
+            "inspection_id",
+            "organisation_id",
+            "created_at",
+        ),
+        sa.Index("correction_organisation_idx", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -302,6 +320,7 @@ class Finding(Base):
         sa.UniqueConstraint("id", "organisation_id"),
         sa.UniqueConstraint("inspection_id", "criterion_key"),
         sa.Index("finding_open_idx", "organisation_id", "status", "raised_at"),
+        sa.Index("finding_inspection_idx", "inspection_id", "organisation_id"),
         {"schema": SCHEMA},
     )
 
@@ -326,6 +345,10 @@ class Finding(Base):
     work_order_id: Mapped[str | None] = mapped_column(String(100))
     work_order_number: Mapped[str | None] = mapped_column(String(40))
     work_order_status: Mapped[str | None] = mapped_column(String(20))
+    work_order_reason: Mapped[str | None] = mapped_column(Text)
+    #: The highest ``version`` heard; an older message changes nothing.
+    work_order_version: Mapped[int | None]
+    work_order_attempts: Mapped[int] = mapped_column(default=0)
     #: The place for a later link to a safety case; nothing writes it yet.
     safety_case_id: Mapped[str | None] = mapped_column(String(100))
     safety_case_reference: Mapped[str | None] = mapped_column(String(40))
@@ -340,6 +363,7 @@ class Photo(Base):
     __tablename__ = "photo"
     __table_args__ = (
         sa.UniqueConstraint("organisation_id", "file_id"),
+        sa.Index("photo_file_idx", "file_id"),
         {"schema": SCHEMA},
     )
 

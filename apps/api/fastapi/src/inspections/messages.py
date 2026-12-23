@@ -1,10 +1,13 @@
 """The outbox contract with work orders (ADR-0026, ADR-0067). No module imports.
 
 ``workorders.open`` is sent once per finding. ``workorders.changed`` comes back;
-it updates what the finding shows and never closes it.
+it is sent at opening and at every change of status, updates what the finding
+shows and never closes it. ``refused`` means no work order exists.
 """
 
-from pydantic import Field
+from typing import Self
+
+from pydantic import Field, model_validator
 
 from src.models import BaseModel
 
@@ -13,6 +16,8 @@ WORK_ORDER_CHANGED_TOPIC = "workorders.changed"
 FINDING_KIND = "inspections.finding"
 #: Work order statuses that mean the job is reported done.
 DONE_STATUSES = frozenset({"done", "closed"})
+#: No work order was made: the product is off or would not take it.
+REFUSED_STATUS = "refused"
 #: Finding severity to work order priority.
 PRIORITIES = {"low": "low", "medium": "normal", "high": "high", "critical": "urgent"}
 
@@ -28,9 +33,19 @@ class WorkOrderOpen(BaseModel):
 
 
 class WorkOrderChanged(BaseModel):
-    organisation_id: str | None = None
+    organisation_id: str
     source_kind: str = Field(max_length=60)
     source_id: str = Field(max_length=100)
-    work_order_id: str = Field(min_length=1, max_length=100)
-    number: str | int | None = None
+    order_id: str | None = Field(default=None, min_length=1, max_length=100)
+    order_number: str | int | None = None
     status: str = Field(min_length=1, max_length=20)
+    version: int | None = Field(default=None, ge=0)
+    reason: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def names_the_order(self) -> Self:
+        if self.status != REFUSED_STATUS and (
+            self.order_id is None or self.version is None
+        ):
+            raise ValueError("a work order needs order_id and version")
+        return self

@@ -1,5 +1,9 @@
 # Inspections reference
 
+**Status:** Active reference  
+**Owner:** Airport operations inspections module  
+**Last updated:** 2026-12-23
+
 API for checklists, plans, inspections and findings (`src/inspections`, #1881).
 No screens yet. All routes are under `/api/v1/inspections/org`, take a signed-in
 member and the `X-Barrels-Organisation` header, and need the `inspections`
@@ -75,11 +79,22 @@ times already missed stay missed.
 `POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
 `workorders.open` once: `organisation_id`, `source_kind`
 `inspections.finding`, `source_id`, `title`, `description`, `place`, `priority`
-(`low`, `normal`, `high`, `urgent`). `workorders.changed` takes `source_kind`,
-`source_id`, `work_order_id`, `number`, `status` for the message's
-organisation. `done` or `closed` sets `awaiting_check`; a person then solves the
-finding. Without a work order module the message waits in the outbox and the
-finding works alone.
+(`low`, `normal`, `high`, `urgent`). Until an answer comes,
+`work_order_number` is null: asked, not ordered.
+
+`workorders.changed` takes `organisation_id`, `source_kind`, `source_id`,
+`order_id`, `order_number`, `status`, `version` and an optional `reason`, at
+opening and at each change of status.
+
+- A `version` not higher than the stored one is ignored.
+- `refused` (no `order_id`, `order_number` or `version`): no work order exists.
+  The finding goes back to `open` with `work_order_status` `refused` and
+  `work_order_reason`, and can be asked for again.
+- `done` or `closed` sets `awaiting_check`; a person then solves the finding.
+  The message never closes it.
+
+Without a work order module the message waits in the outbox and the finding
+works alone.
 
 ## The starter checklist
 

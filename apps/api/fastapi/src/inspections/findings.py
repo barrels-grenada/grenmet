@@ -143,6 +143,10 @@ async def order_work(
     if finding.status == FindingStatus.WORK_ORDERED.value:
         return finding
     move_finding(finding, FindingStatus.WORK_ORDERED)
+    # Counted so that asking again after a refusal sends a new message.
+    finding.work_order_attempts += 1
+    finding.work_order_status = None
+    finding.work_order_reason = None
     description = "\n\n".join(
         part for part in (finding.description, finding.immediate_action) if part
     )
@@ -150,7 +154,7 @@ async def order_work(
         session,
         topic=WORK_ORDER_OPEN_TOPIC,
         organisation_id=organisation_id,
-        dedupe_key=f"{FINDING_KIND}:{finding.id}",
+        dedupe_key=f"{FINDING_KIND}:{finding.id}:{finding.work_order_attempts}",
         payload=WorkOrderOpen(
             organisation_id=organisation_id,
             source_kind=FINDING_KIND,

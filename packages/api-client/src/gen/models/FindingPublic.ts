@@ -31,6 +31,7 @@ export type FindingPublic = {
   work_order_id: string | null;
   work_order_number: string | null;
   work_order_status: string | null;
+  work_order_reason: string | null;
   awaiting_check: boolean;
   safety_case_id: string | null;
   safety_case_reference: string | null;

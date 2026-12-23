@@ -336,7 +336,10 @@ class FindingPublic(BaseModel):
     age_days: int
     work_order_id: str | None
     work_order_number: str | None
+    #: ``refused``: no work order exists; ``work_order_reason`` says why and it
+    #: can be asked for again.
     work_order_status: str | None
+    work_order_reason: str | None
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
     safety_case_id: str | None

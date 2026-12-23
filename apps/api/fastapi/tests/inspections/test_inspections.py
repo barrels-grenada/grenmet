@@ -396,20 +396,7 @@ async def test_work_order_message_once_and_answers(org: Org) -> None:
     assert rows[0].payload["priority"] == "normal"
 
     def changed(organisation_id: str, status: str) -> outbox.OutboxMessage:
-        return outbox.OutboxMessage(
-            id=uuid.uuid4(),
-            organisation_id=organisation_id,
-            topic="workorders.changed",
-            payload={
-                "source_kind": "inspections.finding",
-                "source_id": finding,
-                "work_order_id": "wo_1",
-                "number": "WO-1",
-                "status": status,
-            },
-            dedupe_key=uuid.uuid4().hex,
-            attempts=0,
-        )
+        return _work_order_message(organisation_id, finding, status, version=2)
 
     other = await Org(org.client, org.db).make()
     with pytest.raises(outbox.TerminalFailure):
@@ -425,6 +412,91 @@ async def test_work_order_message_once_and_answers(org: Org) -> None:
     await org.call("POST", f"{path}/solve", note, by=org.inspector, status=403)
     assert (await org.call("POST", f"{path}/solve", note))["status"] == "solved"
     await org.call("POST", f"{path}/accept", {"reason": "No"}, status=409)
+
+
+def _work_order_message(
+    organisation_id: str,
+    finding: str,
+    status: str,
+    *,
+    version: int | None,
+    reason: str | None = None,
+) -> outbox.OutboxMessage:
+    refused = status == "refused"
+    return outbox.OutboxMessage(
+        id=uuid.uuid4(),
+        organisation_id=organisation_id,
+        topic="workorders.changed",
+        payload={
+            "organisation_id": organisation_id,
+            "source_kind": "inspections.finding",
+            "source_id": finding,
+            "order_id": None if refused else "wo_1",
+            "order_number": None if refused else "WO-1",
+            "status": status,
+            "version": version,
+            "reason": reason,
+        },
+        dedupe_key=uuid.uuid4().hex,
+        attempts=0,
+    )
+
+
+async def _asked(org: Org) -> tuple[str, str]:
+    finding = await org.failed_finding()
+    path = f"/findings/{finding}"
+    await org.call("POST", f"{path}/work-order")
+    return finding, path
+
+
+async def _hear(
+    org: Org, finding: str, status: str, version: int | None, reason: str | None = None
+) -> None:
+    await outbox_handlers.work_order_changed(
+        org.db,
+        _work_order_message(org.id, finding, status, version=version, reason=reason),
+    )
+    await org.db.commit()
+
+
+async def test_a_late_older_work_order_message_changes_nothing(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 3)
+    await _hear(org, finding, "open", 1)
+    told = await org.call("GET", path)
+    assert told["work_order_status"] == "done"
+    assert told["awaiting_check"] is True
+    assert told["status"] == "work_ordered"
+
+
+async def test_the_same_work_order_message_twice(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "open", 1)
+    first = await org.call("GET", path)
+    assert first["work_order_number"] == "WO-1"
+    await _hear(org, finding, "open", 1)
+    assert await org.call("GET", path) == first
+
+
+async def test_a_refused_work_order_can_be_asked_for_again(org: Org) -> None:
+    finding, path = await _asked(org)
+    for _ in range(2):
+        await _hear(org, finding, "refused", None, "Work orders are off")
+    told = await org.call("GET", path)
+    assert told["status"] == "open"
+    assert told["work_order_status"] == "refused"
+    assert told["work_order_reason"] == "Work orders are off"
+    assert told["work_order_number"] is None
+    again = await org.call("POST", f"{path}/work-order")
+    assert again["status"] == "work_ordered"
+    assert again["work_order_status"] is None
+    sent = await org.db.scalars(
+        select(outbox.Outbox.id).where(
+            outbox.Outbox.topic == "workorders.open",
+            outbox.Outbox.organisation_id == org.id,
+        )
+    )
+    assert len(sent.all()) == 2
 
 
 async def test_who_may_accept_and_open_list_by_severity(org: Org) -> None:

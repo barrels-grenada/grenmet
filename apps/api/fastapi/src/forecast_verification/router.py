@@ -94,17 +94,23 @@ class TafStartHour(IntEnum):
         "The organisation's issued TAFs scored against the METARs and SPECIs that "
         "followed, in five minute steps: ceiling, visibility and flight category, "
         "wind, gusts and weather, over the whole TAF and by hours after validity "
-        "began, with how the TEMPO and PROB groups fared. Days are UTC days on which "
-        "validity began, by default the last 30 that are over, at most 92. Amendments "
-        "are not scored. A rate is null when there was nothing to count. A period with "
-        "more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422)."
+        "began, with how the TEMPO and PROB groups fared. The period is one whole calendar "
+        "month by the UTC day on which validity began, by default the last whose TAFs "
+        "have all ended. Amendments are not scored. A rate is null when there was "
+        "nothing to count. The scores describe a month and not a single TAF: a month "
+        "with fewer than 10 TAFs that a report can be held against is refused (422), "
+        "one start hour is given only in a month with at least 10 TAFs of every start "
+        "hour that was used, and an element with fewer than 10 TAFs behind it counts "
+        "as nothing to count. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are "
+        "refused too."
     ),
     operation_id="forecastVerificationOrgTafs",
     responses={
         **AUTHENTICATED,
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
-            "description": "Too many requests; try again later",
+            "description": "Too many requests, or the last score this account asked "
+            "for is still being worked out; try again later",
         },
         503: {
             "model": ApiError,
@@ -127,7 +133,7 @@ async def taf_verification(
         Query(
             ge=EARLIEST_DAY,
             le=LATEST_DAY,
-            description="First day; 29 days before the last if left out",
+            description="First day of the month; may be left out",
         ),
     ] = None,
     end: Annotated[
@@ -135,7 +141,7 @@ async def taf_verification(
         Query(
             ge=EARLIEST_DAY,
             le=LATEST_DAY,
-            description="Last day; yesterday if left out",
+            description="Last day of the month; may be left out",
         ),
     ] = None,
     start_hour: Annotated[
@@ -150,6 +156,7 @@ async def taf_verification(
     first, last = taf_service.period(start, end)
     return await taf_service.taf_verification(
         session,
+        account=str(org.user.id),
         organisation_id=org.organisation_id,
         aerodrome=aerodrome,
         start=first,

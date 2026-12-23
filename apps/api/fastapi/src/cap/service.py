@@ -850,15 +850,17 @@ async def validate_alert(
     *, session: AsyncSession, current_user: User, alert_id: uuid.UUID
 ) -> CapValidationResult:
     require_permission(current_user=current_user, permission_key="cap.alert.read")
-    alert = await _to_public(
-        session=session,
-        alert=await get_alert_or_404(session=session, alert_id=alert_id),
-    )
+    row = await get_alert_or_404(session=session, alert_id=alert_id)
+    alert = await _to_public(session=session, alert=row)
     result = validate_cap_alert(alert)
+    # Only here: publish refuses a retired product before its own validation.
+    retired = await _retired_product_errors(session=session, alert=row)
     repeats = await _recent_repeat_warnings(session=session, public=alert)
-    if not repeats:
-        return result
-    return result.model_copy(update={"warnings": [*result.warnings, *repeats]})
+    return CapValidationResult(
+        is_valid=result.is_valid and not retired,
+        errors=[*result.errors, *retired],
+        warnings=[*result.warnings, *repeats],
+    )
 
 
 REPEAT_WINDOW = timedelta(minutes=60)
@@ -919,26 +921,37 @@ async def _recent_repeat_warnings(
     return []
 
 
-async def _require_current_product(*, session: AsyncSession, alert: CapAlert) -> None:
-    """A draft saved with the retired Advisory product is not issued (22 Dec 2026).
+async def _retired_product_errors(
+    *, session: AsyncSession, alert: CapAlert
+) -> list[str]:
+    """Why an unpublished draft with the retired Advisory product cannot go out.
 
-    Cancel messages and another service's warnings go out as they are.
+    Empty for Cancel messages, another service's warnings and anything published.
     """
-    if alert.import_source or alert.msg_type == CapMessageType.CANCEL:
-        return
+    if (
+        alert.import_source
+        or alert.msg_type == CapMessageType.CANCEL
+        or not can_transition(alert.lifecycle_state, "emergency_publish")
+    ):
+        return []
     for info in await _info_rows(session=session, alert_id=alert.id):
         if any(
             item.get("value_name") == PRODUCT_PARAMETER
             and item.get("value") == GmsProduct.ADVISORY.value
             for item in info.parameters or []
         ):
-            raise CapValidationFailedError(
-                [
-                    "This draft still has the retired product Advisory. Open Edit "
-                    "draft, choose Outlook, Watch or Warning, and save, or ask a "
-                    "colleague who can edit."
-                ]
-            )
+            return [
+                "This draft still has the retired product Advisory. Open Edit "
+                "draft, choose Outlook, Watch or Warning, and save, or ask a "
+                "colleague who can edit."
+            ]
+    return []
+
+
+async def _require_current_product(*, session: AsyncSession, alert: CapAlert) -> None:
+    """A draft saved with the retired Advisory product is not issued (22 Dec 2026)."""
+    if errors := await _retired_product_errors(session=session, alert=alert):
+        raise CapValidationFailedError(errors)
 
 
 async def submit_alert(
@@ -1290,7 +1303,7 @@ async def _publish(
         or any(item.import_source is not None for item in replaced),
     )
     for predecessor in replaced:
-        enqueue_picture_redraws(session=session, alert=predecessor)
+        enqueue_picture_redraws(session=session, alert=predecessor, standing="replaced")
     await notify_warning_changed(session=session, alert=alert, actor=current_user)
     await publish_alert_step(session, public)
     audit_payload: dict[str, object] = {"snapshot_id": str(snapshot.id)}
@@ -1446,7 +1459,7 @@ async def cancel_alert(
         imported=alert.import_source is not None
         or cancellation.import_source is not None,
     )
-    enqueue_picture_redraws(session=session, alert=alert)
+    enqueue_picture_redraws(session=session, alert=alert, standing="cancelled")
     _record_audit(
         session=session,
         alert_id=alert.id,
@@ -1567,7 +1580,7 @@ async def expire_alert(
         timestamp_field="expired_at",
         # Queued in the same transaction as the state change.
         after_state_check=lambda ended: enqueue_picture_redraws(
-            session=session, alert=ended
+            session=session, alert=ended, standing="ended"
         ),
     )
     # Expiring removes the alert from the active feeds; invalidate the public

@@ -264,3 +264,64 @@ async def test_flags_route_lists_only_flagged_values(
     assert other.json() == {"observations": []}
     bad = await client.get(FLAGS, params={"limit": 0}, headers=headers)
     assert bad.status_code == 422
+
+
+RANGE_ONLY: dict[str, Any] = {**OFF, "range_min": 0, "range_max": 360}
+STEP_PAIR: dict[str, Any] = {"max_step": 90, "step_window_minutes": 15}
+SPIKE_PAIR: dict[str, Any] = {"spike_window": 6, "spike_sigma": 3}
+
+
+@pytest.mark.parametrize(
+    ("element", "patch", "named"),
+    [
+        ("wind_direction", {"stuck_count": 6}, "stuck check does"),
+        ("wind_direction", SPIKE_PAIR, "spike check does"),
+        ("precipitation", STEP_PAIR, "step check does"),
+        ("precipitation", {"stuck_count": 6, **SPIKE_PAIR}, "stuck and spike checks"),
+        ("wind_speed", STEP_PAIR, "step check does"),
+        ("air_temp", {"stuck_count": 6}, "stuck check does"),
+        ("max_temperature", STEP_PAIR, "step check does"),
+        ("min_temperature", {"stuck_count": 6, **SPIKE_PAIR}, "stuck and spike checks"),
+    ],
+)
+async def test_a_check_that_does_not_suit_the_element_is_refused(
+    send_client: Client,
+    db_async: AsyncSession,
+    element: str,
+    patch: dict[str, Any],
+    named: str,
+) -> None:
+    client, _ = send_client
+    headers = await _grant(db_async, READ, SET)
+    response = await client.put(
+        put_url(element), json={**RANGE_ONLY, **patch}, headers=headers
+    )
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert named in detail
+    assert element in detail
+    assert (await client.get(LIST, headers=headers)).json() == {"limits": []}
+
+
+@pytest.mark.parametrize(
+    ("element", "patch"),
+    [
+        ("wind_direction", STEP_PAIR),
+        ("precipitation", {}),
+        ("max_temperature", {}),
+        ("wind_speed", {}),
+        ("station_pressure", {**STEP_PAIR, "stuck_count": 6, **SPIKE_PAIR}),
+    ],
+)
+async def test_suitable_checks_are_saved(
+    send_client: Client,
+    db_async: AsyncSession,
+    element: str,
+    patch: dict[str, Any],
+) -> None:
+    client, _ = send_client
+    headers = await _grant(db_async, SET)
+    response = await client.put(
+        put_url(element), json={**RANGE_ONLY, **patch}, headers=headers
+    )
+    assert response.status_code == 200, response.text

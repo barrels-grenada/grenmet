@@ -1,10 +1,11 @@
 """TAF lifecycle: draft, check, issue, AMD, CNL, two-person rule, archive (#4101)."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.aviationmet import transitions
 from src.aviationmet.models import Taf, TafStatus
 from src.aviationmet.rendering_taf import render_taf
+from src.aviationmet.schemas_taf import TafUpdate
 from src.organisations.role_bundles import ROLE_BUNDLES
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_warning_routes import (
@@ -439,6 +441,14 @@ async def test_validation_refuses_bad_forecasts(
         response = await async_client.post(TAFS, headers=h, json=_body(**changes))
         assert response.status_code == 422, (changes, response.text)
 
+    # The page refuses the same ones (taf.test.ts in gaa-admin).
+    for code in ("CNL", "NIL", "RAIN", "TEMPO", "VC", "-NSW", "-", "TSRAGRSNGS"):
+        odd = _body()
+        odd["forecast"]["base"]["weather"] = [code]
+        refused = await async_client.post(TAFS, headers=h, json=odd)
+        assert refused.status_code == 422, (code, refused.text)
+        assert "Present weather is a coded group" in refused.text
+
     outside = _body()
     outside["forecast"]["changes"][0]["to_time"] = (
         start + timedelta(hours=40)
@@ -450,6 +460,23 @@ async def test_validation_refuses_bad_forecasts(
     )
     ended["forecast"]["changes"] = []
     assert (await async_client.post(TAFS, headers=h, json=ended)).status_code == 422
+
+
+async def test_the_weather_groups_a_forecaster_writes_are_accepted() -> None:
+    """The page accepts the same ones (taf.test.ts in gaa-admin)."""
+    codes = "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC"
+    begins = datetime(2026, 12, 18, 12, tzinfo=UTC)
+    for code in codes.split():
+        base = {"wind_speed_kt": 10, "visibility_m": 4000, "weather": [code]}
+        taf = TafUpdate.model_validate(
+            {
+                "aerodrome": "TGPY",
+                "valid_from": begins,
+                "valid_to": begins + timedelta(hours=24),
+                "forecast": {"base": base, "changes": []},
+            }
+        )
+        assert taf.forecast.base.weather == [code]
 
 
 async def test_another_organisation_cannot_see_a_taf(
@@ -708,13 +735,14 @@ async def test_a_sound_draft_has_no_findings_and_a_weak_group_is_named(
     tempo.update({"visibility_m": None, "weather": []})
     # The main forecast has CB already: this group adds nothing significant.
     tempo["clouds"] = [{"amount": "SCT", "height_ft": 1800, "cloud_type": "CB"}]
-    body["forecast"]["base"]["weather"] = ["ABCD"]
+    body["forecast"]["base"]["wind_direction_deg"] = 95
     weak = await _draft(async_client, world, forecast=body["forecast"])
     found = {(f["severity"], f["code"], f["group"]) for f in weak["findings"]}
     start = datetime.fromisoformat(body["valid_from"]) + timedelta(hours=2)
     period = f"{start:%d%H}/{start + timedelta(hours=3):%d%H}"
+    wind = next(group for group in weak["text"].split() if group.startswith("095"))
     assert found == {
-        ("error", "unknown_group", "ABCD"),
+        ("error", "wind_direction", wind),
         ("warning", "taf_change_criteria", f"TEMPO {period}"),
     }
 
@@ -736,18 +764,83 @@ async def test_findings_never_stop_a_check_or_an_issue(
     assert issued.json()["findings"] is None
 
 
+async def test_a_group_may_begin_in_the_hour_an_amendment_begins() -> None:
+    """An amendment begins now, 1437 UTC; its text says hour 14, and so may a TEMPO."""
+    begins = datetime(2026, 12, 18, 14, 37, tzinfo=UTC)
+
+    def amended(indicator: str, start: datetime) -> TafUpdate:
+        ends = None if indicator == "FM" else datetime(2026, 12, 18, 16, tzinfo=UTC)
+        change = {"indicator": indicator, "from_time": start, "to_time": ends}
+        return TafUpdate.model_validate(
+            {
+                "aerodrome": "TGPY",
+                "valid_from": begins,
+                "valid_to": datetime(2026, 12, 19, 6, tzinfo=UTC),
+                "forecast": {
+                    "base": {"wind_speed_kt": 10, "visibility_m": 9999},
+                    "changes": [{**change, "weather": ["NSW"]}],
+                },
+            }
+        )
+
+    assert amended("TEMPO", begins.replace(minute=0)).forecast.changes
+    assert amended("FM", begins).forecast.changes
+    for indicator, start, reason in (
+        ("TEMPO", begins.replace(hour=13, minute=0), "inside the TAF's validity"),
+        ("TEMPO", begins, "whole hours"),
+        ("FM", begins.replace(minute=0), "inside the TAF's validity"),
+        # It would change nothing, and no reader accepts it.
+        ("FM", datetime(2026, 12, 19, 6, tzinfo=UTC), "inside the TAF's validity"),
+    ):
+        with pytest.raises(ValidationError, match=reason):
+            amended(indicator, start)
+
+
+async def test_whole_hours_are_whole_hours_utc() -> None:
+    """The text gives UTC hours: a zone half an hour out would move the group."""
+
+    def tempo(offset: timedelta) -> TafUpdate:
+        zone = timezone(offset)
+        return TafUpdate.model_validate(
+            {
+                "aerodrome": "TGPY",
+                "valid_from": datetime(2026, 12, 18, 6, tzinfo=UTC),
+                "valid_to": datetime(2026, 12, 19, 6, tzinfo=UTC),
+                "forecast": {
+                    "base": {"wind_speed_kt": 10, "visibility_m": 9999},
+                    "changes": [
+                        {
+                            "indicator": "TEMPO",
+                            "from_time": datetime(2026, 12, 18, 15, tzinfo=zone),
+                            "to_time": datetime(2026, 12, 18, 17, tzinfo=zone),
+                            "weather": ["NSW"],
+                        }
+                    ],
+                },
+            }
+        )
+
+    assert tempo(timedelta(hours=-4)).forecast.changes
+    with pytest.raises(ValidationError, match="whole hours"):
+        tempo(timedelta(hours=5, minutes=30))
+
+
 async def test_a_fault_in_the_rules_is_a_finding_not_a_failed_request(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    def broken(*_args: object, **_kwargs: object) -> None:
-        raise RuntimeError("rule fault")
+    def broken(_kind: object, _aerodrome: object, text: str, **_: object) -> None:
+        raise RuntimeError(text)
 
     monkeypatch.setattr("src.aviationmet.service_taf.validate_aviation", broken)
     world = await _world(db_async)
     draft = await _draft(async_client, world)
     assert [f["code"] for f in draft["findings"]] == ["check_failed"]
+    logged = [m for m in caplog.messages if "coding check failed" in m]
+    assert f"TAF {draft['id']} coding check failed at test_taf.py:" in logged[0]
+    assert draft["text"].split("Z ")[1] not in caplog.text
     path, headers = f"{TAFS}/{draft['id']}", world.h(world.forecaster)
     listed = await async_client.get(TAFS, headers=headers)
     assert listed.status_code == 200, listed.text

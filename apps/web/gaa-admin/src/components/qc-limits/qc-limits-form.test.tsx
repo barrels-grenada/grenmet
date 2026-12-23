@@ -99,3 +99,16 @@ it("fills the form from an existing row", () => {
   expect(screen.getByLabelText("Element")).toHaveValue("wind_speed");
   expect(screen.getByLabelText("Highest value")).toHaveValue("80");
 });
+
+it("shows why the API refused a check for the element", async () => {
+  const detail = "The stuck check does not suit wind_direction.";
+  mocks.put.mockResolvedValue({
+    data: undefined,
+    error: { detail },
+    response: { status: 422 },
+  });
+  render(<QcLimitsForm limits={[]} />);
+  fill("wind_direction", "360");
+  fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+});

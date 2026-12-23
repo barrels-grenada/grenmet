@@ -18,6 +18,7 @@ from src.utils.datetime import utc_now
 
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import TafDifference, TafReportCheck
+from .service_taf import fault_place
 
 logger = logging.getLogger(__name__)
 
@@ -73,17 +74,21 @@ async def _check(taf: Taf) -> TafReportCheck:
             return NO_REPORT
         return compare(taf, report)
     except Exception as exc:
-        # The TAF id is enough to run it again; the texts stay out of the log.
+        # The TAF id and the place are enough to find it; the texts stay out of the log.
         logger.error(
-            "aviationmet TAF %s could not be compared",
+            "aviationmet TAF %s could not be compared at %s",
             taf.id,
+            fault_place(exc),
             extra={"area": "aviationmet", "error_type": type(exc).__name__},
         )
         return NO_REPORT
 
 
 def compare(taf: Taf, report: aerodrome_reports.AerodromeReport) -> TafReportCheck:
-    read = taf_reader.parse(taf.issued_text or "", _aware(taf.issued_at or utc_now()))
+    # Every weather group the desk accepts, also those without an IWXXM code.
+    read = taf_reader.parse(
+        taf.issued_text or "", _aware(taf.issued_at or utc_now()), any_weather=True
+    )
     found = taf_watch.differences(read, report.text, _aware(report.observed_at))
     return TafReportCheck(
         report=report.text,

@@ -51,6 +51,7 @@ async def _taf(
     *,
     began_hours_ago: int,
     status: str = "issued",
+    body: str = "09012KT 9999 FEW018",
 ) -> str:
     start = utc_now().replace(minute=0, second=0, microsecond=0) - timedelta(
         hours=began_hours_ago
@@ -71,9 +72,7 @@ async def _taf(
         checked_at=issued if signed else None,
         issued_by=world.forecaster.id if signed else None,
         issued_at=issued if signed else None,
-        issued_text=(
-            f"TAF TGPY {issued:%d%H%M}Z {start:%d%H}/{end:%d%H} 09012KT 9999 FEW018="
-        ),
+        issued_text=(f"TAF TGPY {issued:%d%H%M}Z {start:%d%H}/{end:%d%H} {body}="),
     )
     db.add(taf)
     await db.commit()
@@ -141,6 +140,21 @@ async def test_agreement_no_report_and_a_report_from_before_the_taf(
     assert agreed is not None
     assert agreed["report"].endswith(FAIR)
     assert agreed["differences"] == []
+
+
+async def test_weather_the_desk_accepts_is_compared(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    """``RADZ`` has no IWXXM code, and is a valid TAF all the same."""
+    world = await _world(db_async)
+    current = await _taf(
+        db_async, world, began_hours_ago=3, body="09012KT 5000 RADZ BKN012"
+    )
+    reports.give(FAIR)
+    check = await _read(async_client, world, current)
+    assert check is not None
+    assert check["report"].endswith(FAIR)
+    assert [d["element"] for d in check["differences"]]
 
 
 async def test_a_fault_never_hides_the_taf(

@@ -1,8 +1,14 @@
 # Staging promotion automation
 
-**Status:** On, hold cleared (`PROMOTE_STAGING_HOLD` is not set; owner decision 12 Dec 2026 to keep automation on): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the hourly weekday cuts run; the owner approves production releases, one approval per window, two windows a day (about 07:30 and 13:30 Grenada; 2-3 and 15-21 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
+**Status:** Built. `PROMOTE_STAGING_ENABLED` switches the automation on, `PROMOTE_STAGING_HOLD`
+pauses it and a Staging Smoke gate can block a cut ([Operating it](#operating-it)).
+Automatic rollback of production has its own switch, `AUTO_ROLLBACK_ENABLED`
+(`docs/operations/release-runbook.md`). Today's values are in the repository's
+variables on GitHub, not in this file. While the automation is on, agents never open
+or merge the staging PR by hand. The owner approves production releases
+(`docs/scrum.md` → Release).  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-22
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -174,9 +180,21 @@ and repeat step 2.
   `gh pr merge <num> --disable-auto`. Clear the hold with
   `gh variable delete PROMOTE_STAGING_HOLD`.
 - **Turn off:** `gh variable set PROMOTE_STAGING_ENABLED --body false`.
+- **Smoke gate:** before it opens a PR, the workflow reads the newest finished
+  automatic Staging Smoke run. If that run did not succeed, the promotion fails with
+  "Promotion blocked". Only automatic runs count: a smoke run started by hand does not
+  clear the gate. When there is no finished automatic run at all, the cut goes on.
+  Re-run the failed run until it is green (`gh run rerun <run-id> --failed`). When the fix
+  itself must ship through a
+  promotion, the owner sets the gate off for that cut
+  (`gh variable set PROMOTE_STAGING_SMOKE_GATE --body off`) and removes it
+  afterwards (`gh variable delete PROMOTE_STAGING_SMOKE_GATE`). Only the value
+  `off` turns the gate off. An agent never changes this setting. A dry run, a held run and a
+  switched-off workflow do
+  not run the gate.
 - **Run once by hand:** `gh workflow run promote-staging.yml` (add
   `-f dry_run=true` to only print the body). `dry_run` is the workflow's only
-  input: a manual run still needs the switch on and no hold.
+  input: a manual run still needs the switch on, no hold and a passing smoke gate.
 - **It skipped:** read the run summary. Usual reasons: switch off, hold on,
   `dev` not ahead, dev CI red, or dev CI still running after the wait (the next
   backup slot, the next day, or a manual run, retries).

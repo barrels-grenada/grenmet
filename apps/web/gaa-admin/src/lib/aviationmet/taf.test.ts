@@ -22,6 +22,7 @@ const RE_24 = /24 hours/u;
 const RE_WIND = /needs a wind speed/u;
 const RE_CAVOK = /CAVOK/u;
 const RE_INSIDE = /inside the TAF/u;
+const RE_WHOLE_HOURS = /whole hours/u;
 const RE_LATE = /late/u;
 
 const NOW = new Date("2026-12-17T09:00:00Z");
@@ -192,6 +193,25 @@ describe("validateTafForm", () => {
     expect(r.errors.base?.weather).toBeTruthy();
   });
 
+  it("accepts and refuses the weather groups the API does", () => {
+    const weatherError = (weather: string) =>
+      validateTafForm(
+        { ...GOOD, base: { ...GOOD.base, weather } },
+        { kind: "new" },
+        NOW
+      ).errors.base?.weather;
+    // The same lists as in the API's tests/aviationmet/test_taf.py.
+    const good =
+      "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC";
+    for (const code of good.split(" ")) {
+      expect(weatherError(code), code).toBeUndefined();
+    }
+    const bad = "CNL NIL RAIN TEMPO VC -NSW - TSRAGRSNGS";
+    for (const code of bad.split(" ")) {
+      expect(weatherError(code), code).toBeTruthy();
+    }
+  });
+
   it("checks change groups lie inside the validity", () => {
     const r = validateTafForm(
       {
@@ -210,6 +230,64 @@ describe("validateTafForm", () => {
       NOW
     );
     expect(r.errors.changes?.[0]?.fromTime).toMatch(RE_INSIDE);
+  });
+
+  it("asks for whole hours, except for FM", () => {
+    const at = (indicator: string, fromTime: string, toTime: string) =>
+      validateTafForm(
+        {
+          ...GOOD,
+          changes: [
+            {
+              ...EMPTY_TAF_FORM.base,
+              fromTime,
+              indicator,
+              speed: "20",
+              toTime,
+            },
+          ],
+        },
+        { kind: "new" },
+        NOW
+      ).errors.changes?.[0]?.fromTime;
+    expect(at("TEMPO", "2026-12-17T15:10", "2026-12-17T16:00")).toMatch(
+      RE_WHOLE_HOURS
+    );
+    expect(at("TEMPO", "2026-12-17T15:00", "2026-12-17T15:40")).toMatch(
+      RE_WHOLE_HOURS
+    );
+    expect(at("TEMPO", "2026-12-17T15:00", "2026-12-17T16:00")).toBeUndefined();
+    expect(at("FM", "2026-12-17T15:10", "")).toBeUndefined();
+    // At the end of the TAF it would change nothing.
+    expect(at("FM", GOOD.validTo, "")).toMatch(RE_INSIDE);
+  });
+
+  it("lets a group begin in the hour an amendment begins", () => {
+    const original = taf({
+      valid_from: "2026-12-17T12:00:00Z",
+      valid_to: "2026-12-18T12:00:00Z",
+    });
+    const at = (fromTime: string) =>
+      validateTafForm(
+        {
+          ...GOOD,
+          changes: [
+            {
+              ...EMPTY_TAF_FORM.base,
+              fromTime,
+              indicator: "TEMPO",
+              speed: "20",
+              toTime: "2026-12-17T16:00",
+            },
+          ],
+          validFrom: "2026-12-17T14:37",
+          validTo: "2026-12-18T12:00",
+        },
+        { kind: "amend", original },
+        NOW
+      ).errors;
+    expect(at("2026-12-17T14:00")).toEqual({});
+    expect(at("2026-12-17T13:00").changes?.[0]?.fromTime).toMatch(RE_INSIDE);
   });
 
   it("FM takes no end time, others need one", () => {

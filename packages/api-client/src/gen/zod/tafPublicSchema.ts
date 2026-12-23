@@ -64,8 +64,12 @@ export const tafPublicSchema = z.object({
   text: z.string(),
   /**
    * Findings
+   * What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
    */
   findings: z.union([z.array(aviationIssueSchema), z.null().nullable()]),
+  /**
+   * The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
+   */
   report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
   /**
    * Drafted By

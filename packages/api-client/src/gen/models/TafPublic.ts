@@ -30,7 +30,13 @@ export type TafPublic = {
   } | null;
   revision: number;
   text: string;
+  /**
+   * @description What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
+   */
   findings: AviationIssue[] | null;
+  /**
+   * @description The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
+   */
   report_check: TafReportCheck | null;
   /**
    * Format: `uuid`

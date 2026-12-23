@@ -72,7 +72,9 @@ describe("organisation layout (admin shell)", () => {
     );
     expect(screen.getAllByText("Grenada Airports Authority").length).toBe(1);
     expect(
-      screen.getByRole("button", { name: "Account menu for Sam Staff" })
+      screen.getByRole("button", {
+        name: "Account menu for SS Sam Staff staff@example.com",
+      })
     ).toBeInTheDocument();
     // One skip link, from the shell.
     expect(screen.getAllByRole("link", { name: SKIP_LINK })).toHaveLength(1);

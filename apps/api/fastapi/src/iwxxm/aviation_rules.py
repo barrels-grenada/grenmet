@@ -56,6 +56,14 @@ WEATHER = re.compile(
     rf"^(?P<int>[-+]|VC)?(?P<desc>MI|BC|PR|DR|BL|SH|TS|FZ)?"
     rf"(?P<ph>(?:{PRECIP})+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?$"
 )
+
+
+def is_weather(token: str) -> bool:
+    """A present weather group. ``VC`` alone is a prefix that says nothing."""
+    match = WEATHER.match(token)
+    return match is not None and bool(match["desc"] or match["ph"])
+
+
 RECENT = re.compile(
     r"^RE(?:FZ(?:DZ|RA)|SH(?:RA|SN|GR|GS|PL|SG)|TS(?:RA|SN|GR|GS|PL|SG)?|"
     r"DZ|RA|SN|SG|PL|GR|GS|UP|BLSN|BLDU|BLSA|SS|DS|FC|VA)$"
@@ -1068,6 +1076,13 @@ def _cross_checks(r: _Report, section: _Section) -> None:
 def _check_min_visibility(
     r: _Report, token: str, match: re.Match[str], prevailing: int
 ) -> None:
+    if not match.group(1).isdigit():
+        r.error(
+            "minvis_missing",
+            "Leave out a minimum visibility that was not measured.",
+            token,
+        )
+        return
     metres = int(match.group(1))
     if match.group(2) in (None, "NDV"):
         r.error(
@@ -1406,10 +1421,11 @@ class _Span:
 
 def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
     """Two groups of one kind that state the same element at the same time leave the
-    reader to guess which applies. Each group is named once, with the first it overlaps:
-    a finding for every pair would let one long message fill the answer."""
+    reader to guess which applies. Each element is named once, with the first group it
+    overlaps: a finding for every pair would let one long message fill the answer."""
+    left = set(new.stated)
     for other in spans:
-        both = sorted(new.stated & other.stated)
+        both = sorted(left & other.stated)
         if (
             other.kind == new.kind
             and new.start < other.end
@@ -1422,7 +1438,9 @@ def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
                 "a reader cannot tell which applies.",
                 new.name,
             )
-            break
+            left.difference_update(both)
+            if not left:
+                break
     spans.append(new)
 
 

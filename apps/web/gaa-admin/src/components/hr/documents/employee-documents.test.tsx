@@ -293,6 +293,58 @@ describe("employee documents", () => {
     );
   });
 
+  describe("file formats (#2922)", () => {
+    async function openUpload() {
+      show();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Upload document" })
+      );
+      return screen.getByLabelText("File");
+    }
+
+    it("offers only PDF and image files", async () => {
+      const input = await openUpload();
+      expect(input).toHaveAttribute(
+        "accept",
+        ".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff"
+      );
+      // Said before a file is chosen, and read out with the field.
+      expect(input).toHaveAccessibleDescription(
+        expect.stringContaining("Save a Word or Excel document as PDF first")
+      );
+      expect(input).toHaveAccessibleDescription(
+        expect.stringContaining("PDF or image (PNG, JPEG, WebP or TIFF)")
+      );
+    });
+
+    it("shows the API's refusal when an Office file is sent", async () => {
+      const refusal =
+        "This type of file is not accepted. Upload a PDF or an image (PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first.";
+      uploadDocument.mockReturnValue({
+        unwrap: () =>
+          Promise.reject(
+            Object.assign(new Error("Request failed"), {
+              status: 400,
+              data: { detail: refusal },
+            })
+          ),
+      });
+      const input = await openUpload();
+      const file = new File(["office"], "contract.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      fireEvent.change(screen.getByLabelText("Title"), {
+        target: { value: "Contract" },
+      });
+      fireEvent.change(input, { target: { files: [file] } });
+      fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
+      expect(uploadDocument).toHaveBeenCalledTimes(1);
+      // The form stays open with what was typed, so the person can try again.
+      expect(screen.getByLabelText("Title")).toHaveValue("Contract");
+    });
+  });
+
   describe("file size (#2351)", () => {
     const LIMIT = 25 * 1024 * 1024;
 

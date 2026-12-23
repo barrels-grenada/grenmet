@@ -68,6 +68,8 @@ class TempoTally:
     benign: int = 0
     #: Conditions did not vary; TEMPO was no closer and made the pilot plan for worse.
     hurt: int = 0
+    #: Too few TAFs stand behind ``justified`` to show how those slots turned out.
+    few_justified: bool = False
 
     def settle(self, *, justified: bool, closer: bool, hit: bool, worse: bool) -> bool:
         """Count one slot; ``True`` when the TEMPO forecast is the one that counts."""
@@ -99,6 +101,8 @@ class ProbTally:
     verified_with_weather: int = 0
     improved: int = 0
     hurt: int = 0
+    #: Too few TAFs stand behind ``with_weather`` to show how often it was verified.
+    few_with_weather: bool = False
 
     def settle(
         self, *, worse: bool, closer: int, hit: bool, weather_seen: bool
@@ -138,12 +142,14 @@ class GroupTallies:
 
 @dataclass(frozen=True)
 class Overlay:
-    """A TEMPO or PROB group over the slots ``start`` to ``end`` (exclusive)."""
+    """A TEMPO or PROB group, or a BECMG group while its change is under way, over the
+    slots ``start`` to ``end`` (exclusive)."""
 
     start: int
     end: int
     probability: bool
     group: Group
+    becoming: bool = False
 
 
 def closer_category(

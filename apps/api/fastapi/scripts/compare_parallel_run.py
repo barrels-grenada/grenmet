@@ -1,14 +1,14 @@
-"""Compare the 78958 parallel run hour by hour: old hourly sheet against eRegister.
+"""Compare the 78958 parallel run hour by hour: the Excel sheet against eRegister.
 
 Reads two files and writes nothing to any database:
 
-* the old system's record: the monthly hourly sheet (CL1) saved as CSV, the same sheet
+* the Excel sheet: the monthly hourly sheet (CL1) saved as CSV, the same sheet
   ``import_cl1_synop.py`` reads; hours are local standard time;
 * eRegister's record: ``GET /api/v1/eregister/export?station_id=78958&format=json``
   saved to a file (accepted rows only).
 
     uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
-        --old /home/<you>/private/78958/january.csv \
+        --sheet /home/<you>/private/78958/january.csv \
         --export /home/<you>/private/78958/export.json \
         --report /home/<you>/private/78958/differences.csv \
         --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
@@ -17,7 +17,7 @@ Every difference is one line: hour, element, both values, reason. An hour of the
 period that is in neither file is a difference. What a rule let pass (for example
 weather without significance) is listed after them with the rule. Exit status 0 only when every hour of
 the period is in both records and matches; 1 when there is any difference or an
-unreadable old row; 2 when the files or the period cannot be used. Keep real sheets
+unreadable sheet row; 2 when the files or the period cannot be used. Keep real sheets
 and exports outside the repository, never inside it.
 """
 
@@ -65,7 +65,9 @@ def _same_file(report: Path, source: Path) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--old", required=True, type=Path, help="hourly sheet (CSV)")
+    parser.add_argument(
+        "--sheet", required=True, type=Path, help="hourly Excel sheet (CSV)"
+    )
     parser.add_argument("--export", required=True, type=Path, help="export (JSON)")
     parser.add_argument("--report", type=Path, help="write the differences as CSV")
     parser.add_argument(
@@ -86,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.end - args.start > MAX_PERIOD:
         parser.error(f"the period is longer than {MAX_PERIOD.days} days")
     if args.report and any(
-        _same_file(args.report, source) for source in (args.old, args.export)
+        _same_file(args.report, source) for source in (args.sheet, args.export)
     ):
         parser.error("--report would overwrite one of the two records")
 
@@ -95,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         new_dup: list[datetime] = []
         off_hour: list[datetime] = []
         old, unreadable = parallel_compare.old_hours(
-            args.old.read_text(encoding="utf-8"), args.utc_offset_hours, old_dup
+            args.sheet.read_text(encoding="utf-8"), args.utc_offset_hours, old_dup
         )
         rows = json.loads(args.export.read_text(encoding="utf-8"))
         if not isinstance(rows, list):
@@ -126,14 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Hours in both records: {result.hours_compared} of {result.hours_expected}; "
         f"identical: {result.hours_matching}; "
-        f"differences: {len(result.differences)}; old rows unreadable: {len(unreadable)}; "
+        f"differences: {len(result.differences)}; sheet rows unreadable: {len(unreadable)}; "
         f"period: {args.start:%Y-%m-%dT%H:%MZ} to {args.end:%Y-%m-%dT%H:%MZ}"
     )
     for item in unreadable:
-        print(f"  old record cannot be read: {item}")
+        print(f"  cannot be read: {item}")
     for diff in result.differences:
         hour, element, before, after, reason = diff.as_row()
-        print(f"  {hour} {element}: old={before!r} eregister={after!r} ({reason})")
+        print(f"  {hour} {element}: excel={before!r} eregister={after!r} ({reason})")
     # Never silent: what a rule let pass is named, with the values it was about.
     allowed = Counter(
         (diff.reason, diff.element, diff.old, diff.eregister)
@@ -142,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         for diff in result.passed
     )
     for (rule, element, before, after), count in sorted(allowed.items()):
-        values = f": old={before!r} eregister={after!r}" if before or after else ""
+        values = f": excel={before!r} eregister={after!r}" if before or after else ""
         print(f"  {element}{values} ({rule}); hours: {count}")
     if args.report:
         try:

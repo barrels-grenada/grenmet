@@ -89,7 +89,7 @@ export function ProblemDesk({
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <section
         aria-labelledby="problem-list"
         className={cn("space-y-3", selectedId && "hidden lg:block")}
@@ -131,7 +131,7 @@ export function ProblemDesk({
           className="space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:p-1"
         >
           <Button
-            className="lg:hidden"
+            className="-ml-4 gap-1.5 lg:hidden"
             render={<Link href={problemsHref({ page, status })} />}
             size="touch"
             variant="ghost"
@@ -242,8 +242,8 @@ function ProblemDetail({
           {PROBLEM_LABELS[problem.category]}, {problem.areaName}
         </h2>
         <p className="text-muted-foreground text-base break-words md:text-sm">
-          {problem.buildingName}. Reported by {problem.reporter},{" "}
-          {problemTime(problem.reportedAt, now)}.
+          {problem.buildingName}. {problemTime(problem.reportedAt, now)},
+          reported by {problem.reporter}.
         </p>
       </header>
 
@@ -406,6 +406,7 @@ function NotListed({
           : "It may still be new, or further back in the list."}
       </p>
       <Button
+        className="min-h-11 lg:min-h-0"
         render={<Link href={problemsHref({ problem: id, status: other })} />}
         variant="outline"
       >

@@ -114,6 +114,7 @@ export default async function JanitorProblemsPage({
         <nav aria-label="Pages" className="flex flex-wrap gap-2">
           {page > 1 ? (
             <Button
+              className="min-h-11 lg:min-h-0"
               render={<Link href={problemsHref({ page: page - 1, status })} />}
               size="sm"
               variant="outline"
@@ -124,6 +125,7 @@ export default async function JanitorProblemsPage({
           ) : null}
           {older ? (
             <Button
+              className="min-h-11 lg:min-h-0"
               render={<Link href={problemsHref({ page: page + 1, status })} />}
               size="sm"
               variant="outline"

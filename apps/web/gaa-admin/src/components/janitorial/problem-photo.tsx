@@ -37,6 +37,7 @@ export function ProblemPhoto({
         {label} could not be loaded
         <Button
           aria-label={`Try ${label} again`}
+          className="min-h-11 lg:min-h-0"
           disabled={link.isFetching}
           onClick={() => link.refetch()}
           type="button"

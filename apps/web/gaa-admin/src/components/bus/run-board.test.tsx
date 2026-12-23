@@ -3,6 +3,7 @@ import {
   configureApiClient,
   transportListRunBoardQueryKey,
 } from "@barrelsgd/api-client";
+import { SessionUserProvider } from "@barrelsgd/auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -36,17 +37,26 @@ import { BusRunDetail } from "./run-detail";
 import {
   at,
   board,
+  cancelledRun,
   DARIO,
   DAY,
   KEISHA,
   lateRun,
+  OWEN,
+  ROSA,
   run,
   underWayRun,
 } from "./run-fixtures";
 
 const BASE = "http://localhost";
 const RUNS = `${BASE}/api/v1/transport/admin/runs`;
+const DRIVERS = `${BASE}/api/v1/transport/admin/drivers`;
+const HANDLERS = `${BASE}/api/v1/transport/admin/run-handlers`;
+const CANCELLATIONS = `${BASE}/api/v1/transport/admin/run-cancellations`;
 const NOW = Date.parse(at("04:24"));
+const ANSEL = "00000000-0000-4000-8000-000000000005";
+const SET_DRIVER = /^Set a driver/u;
+const NO_DRIVERS = /^Nobody has the driver role yet/u;
 const CHANGE_DRIVER = /^Change driver or bus/u;
 const NEXT_DAY = /^Wednesday 13 January\./u;
 const REFRESHES = /Refreshes every/u;
@@ -54,17 +64,30 @@ const OLD_AGE = /17 minutes ago/u;
 const NOT_REFRESHED = /could not be refreshed/u;
 const DARIO_PENN = /Dario Penn/u;
 const QUIET = /Quiet for/u;
+const PAST_14 = /14 minutes past its time/u;
+const PAST_16 = /16 minutes past its time/u;
+const CHECKED_426 = /Checked 4:26 am, less than a minute ago/u;
+const NOT_HANDLED = /nobody is handling it/u;
+const HANDLE = /^I am handling this/u;
+const TAKE_OVER = /^Take over/u;
+const STOP_HANDLING = /^Stop handling this/u;
+const CANCEL_RUN = /^Cancel this run/u;
+const NO_WAY_BACK = /This cannot be undone\./u;
 const CHANGED_TO = /It is now Keisha Rowe, Bus 1\./u;
 
 let answer: RunBoard;
 let askedDays: (string | null)[];
 let keys: string[];
 let sent: unknown;
+let drivers: { name: string | null; userId: string }[];
 
 const server = setupServer(
   http.get(RUNS, ({ request }) => {
     askedDays.push(new URL(request.url).searchParams.get("day"));
-    return HttpResponse.json(answer);
+    return HttpResponse.json({
+      ...answer,
+      checkedAt: new Date().toISOString(),
+    });
   }),
   http.get(`${BASE}/api/v1/auth/access/me`, () =>
     HttpResponse.json({
@@ -73,6 +96,16 @@ const server = setupServer(
       permission_keys: keys,
     })
   ),
+  http.get(DRIVERS, () => HttpResponse.json({ drivers })),
+  http.put(HANDLERS, async ({ request }) => {
+    sent = await request.json();
+    return HttpResponse.json(lateRun());
+  }),
+  http.put(CANCELLATIONS, async ({ request }) => {
+    const body = (await request.json()) as { reason: string };
+    sent = body;
+    return HttpResponse.json(cancelledRun({ cancelReason: body.reason }));
+  }),
   http.put(
     `${BASE}/api/v1/transport/admin/run-drivers`,
     async ({ request }) => {
@@ -98,6 +131,11 @@ beforeEach(() => {
   askedDays = [];
   keys = ["transport.view", "transport.dispatch.manage"];
   sent = undefined;
+  drivers = [
+    { name: "Ansel Boyd", userId: ANSEL },
+    { name: "Dario Penn", userId: DARIO },
+    { name: "Keisha Rowe", userId: KEISHA },
+  ];
 });
 afterEach(() => {
   server.resetHandlers();
@@ -105,30 +143,41 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+/** Rosa is signed in. */
+function AtTheDesk({ children }: { children: React.ReactNode }) {
+  return (
+    <SessionUserProvider
+      user={{
+        email: "desk@example.com",
+        full_name: "Rosa Lindo",
+        id: ROSA,
+        is_active: true,
+        is_superuser: false,
+      }}
+    >
+      {children}
+    </SessionUserProvider>
+  );
+}
+
 function withClient(children: React.ReactNode) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      {children}
+      <AtTheDesk>{children}</AtTheDesk>
     </QueryClientProvider>
   );
 }
 
 async function showBoard(runs: OfficeRunView[], day: string | null = null) {
   answer = board(runs, day ?? DAY);
-  withClient(
-    <BusRunBoard day={day} first={{ board: answer, checkedAt: NOW }} />
-  );
+  withClient(<BusRunBoard day={day} first={answer} />);
   await vi.waitFor(() => expect(askedDays).toHaveLength(1));
 }
 
 async function showRun(item: OfficeRunView, others: OfficeRunView[] = []) {
   answer = board([item, ...others], item.serviceDate);
   withClient(
-    <BusRunDetail
-      day={item.serviceDate}
-      first={{ board: answer, checkedAt: NOW }}
-      tripId={item.tripId}
-    />
+    <BusRunDetail day={item.serviceDate} first={answer} tripId={item.tripId} />
   );
   await vi.waitFor(() => expect(askedDays).toHaveLength(1));
 }
@@ -141,7 +190,7 @@ const failRefresh = (status = 503) =>
   );
 
 describe("the board of today", () => {
-  it("starts with the run that needs a call, then missed, under way, later, ended", async () => {
+  it("starts with the run that needs a call, then missed, under way, cancelled, later, ended", async () => {
     await showBoard([
       run({
         endedAt: at("03:58"),
@@ -153,6 +202,7 @@ describe("the board of today", () => {
       underWayRun(),
       run({ departsAt: at("03:20"), standing: "missed" }),
       lateRun(),
+      cancelledRun(),
     ]);
     const headings = screen
       .getAllByRole("heading", { level: 2 })
@@ -161,10 +211,11 @@ describe("the board of today", () => {
       "4:10\u00a0am, Route 2, North coast, to the airport",
       "Missed, 1",
       "Under way, 1",
+      "Cancelled, 1",
       "Later, 1",
       "Ended, 1",
     ]);
-    const call = screen.getByRole("region", { name: "Needs a call now" });
+    const call = screen.getByRole("region", { name: "Not started on time" });
     expect(call).toHaveTextContent(
       "14 minutes past its time. Dario Penn, Bus 4. First stop Fern Valley."
     );
@@ -236,14 +287,29 @@ describe("the board of today", () => {
   });
 });
 
+describe("a wrong clock on the laptop", () => {
+  it("counts lateness by the API's clock", async () => {
+    answer = board([lateRun()]);
+    server.use(
+      http.get(RUNS, () => {
+        askedDays.push(null);
+        return HttpResponse.json({ ...answer, checkedAt: at("04:26") });
+      })
+    );
+    vi.setSystemTime(Date.parse(at("03:00")));
+    withClient(<BusRunBoard day={null} first={answer} />);
+    expect(screen.getByText(PAST_14)).toBeVisible();
+    expect(await screen.findByText(PAST_16)).toBeVisible();
+    expect(screen.getByText(CHECKED_426)).toBeVisible();
+  });
+});
+
 describe("the server's first answer", () => {
-  const page = (
-    client: QueryClient,
-    first: OfficeRunView[],
-    checkedAt = NOW
-  ) => (
+  const page = (client: QueryClient, first: OfficeRunView[]) => (
     <QueryClientProvider client={client}>
-      <BusRunBoard day={null} first={{ board: board(first), checkedAt }} />
+      <AtTheDesk>
+        <BusRunBoard day={null} first={board(first)} />
+      </AtTheDesk>
     </QueryClientProvider>
   );
 
@@ -260,9 +326,11 @@ describe("the server's first answer", () => {
 
   it("wins over an older board left from an earlier visit", async () => {
     const client = new QueryClient();
-    client.setQueryData(transportListRunBoardQueryKey(), board([lateRun()]), {
-      updatedAt: NOW - 240_000,
-    });
+    client.setQueryData(
+      transportListRunBoardQueryKey(),
+      board([lateRun()], DAY, at("04:20")),
+      { updatedAt: NOW - 240_000 }
+    );
     answer = board([underWayRun()]);
     render(page(client, [underWayRun()]));
     expect(screen.queryByText(DARIO_PENN)).not.toBeInTheDocument();
@@ -352,13 +420,7 @@ describe("one run", () => {
 
   it("explains a run that left the board", async () => {
     answer = board([]);
-    withClient(
-      <BusRunDetail
-        day={DAY}
-        first={{ board: answer, checkedAt: NOW }}
-        tripId={9}
-      />
-    );
+    withClient(<BusRunDetail day={DAY} first={answer} tripId={9} />);
     expect(
       screen.getByRole("heading", {
         name: "This run is not on the board of Tuesday 12 January",
@@ -369,19 +431,50 @@ describe("one run", () => {
 
   it("shows no action to somebody who may only look", async () => {
     keys = ["transport.view"];
-    await showRun(lateRun(), [underWayRun()]);
+    await showRun(lateRun({ handledAt: at("04:20"), handlerUserId: ROSA }), [
+      underWayRun(),
+    ]);
     // Another answer after the rights have come: still nothing to press.
     await pass(30_000);
     await vi.waitFor(() => expect(askedDays.length).toBeGreaterThan(1));
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("offers no button while there is no driver to choose", async () => {
+  it("offers every driver, also for a day on which nobody drives yet", async () => {
     await showRun(run());
+    fireEvent.click(await screen.findByRole("button", { name: SET_DRIVER }));
+    await screen.findByRole("option", { name: "Ansel Boyd" });
     expect(
-      await screen.findByText("There is no list of drivers to choose from yet.")
-    ).toBeVisible();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      screen.getAllByRole("option").map((option) => option.textContent)
+    ).toEqual(["Choose a driver", "Ansel Boyd", "Dario Penn", "Keisha Rowe"]);
+  });
+
+  it("says that nobody is a driver yet", async () => {
+    drivers = [];
+    await showRun(run());
+    fireEvent.click(await screen.findByRole("button", { name: SET_DRIVER }));
+    expect(await screen.findByText(NO_DRIVERS)).toBeVisible();
+  });
+
+  it("keeps the bus to be changed when the list of drivers fails", async () => {
+    server.use(
+      http.get(DRIVERS, () =>
+        HttpResponse.json({ detail: "down" }, { status: 503 })
+      )
+    );
+    await showRun(lateRun());
+    fireEvent.click(await screen.findByRole("button", { name: CHANGE_DRIVER }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The list of drivers could not be loaded."
+    );
+    expect(screen.getByLabelText("Driver")).toHaveValue(DARIO);
+    server.resetHandlers();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load the drivers again" })
+    );
+    expect(
+      await screen.findByRole("option", { name: "Ansel Boyd" })
+    ).toBeInTheDocument();
   });
 
   it("sets a driver and a bus and asks for the board again", async () => {
@@ -390,6 +483,7 @@ describe("one run", () => {
     fireEvent.click(await screen.findByRole("button", { name: CHANGE_DRIVER }));
     const dialog = await screen.findByRole("dialog");
     const driver = within(dialog).getByLabelText("Driver");
+    await within(dialog).findByRole("option", { name: "Keisha Rowe" });
     expect(driver).toHaveValue(DARIO);
     fireEvent.change(driver, { target: { value: KEISHA } });
     expect(
@@ -441,5 +535,145 @@ describe("one run", () => {
     await pass(30_000);
     expect(await screen.findByText(CHANGED_TO)).toBeVisible();
     expect(screen.getByLabelText("Bus (optional)")).toHaveValue("Bus 4");
+  });
+});
+
+describe("somebody is handling a late run", () => {
+  it("calms the red, keeps the run on top and names the person", async () => {
+    const late = lateRun();
+    await showBoard([late]);
+    expect(await screen.findByText(NOT_HANDLED)).toBeInTheDocument();
+    expect(screen.getByRole("article")).toHaveClass("border-destructive");
+    answer = board([
+      {
+        ...late,
+        handledAt: at("04:20"),
+        handlerName: "Owen Marsh",
+        handlerUserId: OWEN,
+      },
+    ]);
+    await pass(30_000);
+    expect(
+      await screen.findByText("Owen Marsh is handling this, since 4:20 am.")
+    ).toBeVisible();
+    expect(screen.getByRole("article")).not.toHaveClass("border-destructive");
+    expect(screen.getByText("Not started")).not.toHaveClass("text-destructive");
+    expect(screen.queryByText(NOT_HANDLED)).not.toBeInTheDocument();
+    expect(screen.queryByText("No calls needed")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: TAKE_OVER })
+    ).toBeVisible();
+  });
+
+  it("takes the run on in the person's own name, and lets go of it", async () => {
+    const late = lateRun();
+    await showBoard([late]);
+    const mine = {
+      ...late,
+      handledAt: at("04:24"),
+      handlerName: "Rosa Lindo",
+      handlerUserId: ROSA,
+    };
+    const button = await screen.findByRole("button", { name: HANDLE });
+    button.focus();
+    answer = board([mine]);
+    fireEvent.click(button);
+    expect(
+      await screen.findByText("You are handling this, since 4:24 am.")
+    ).toBeVisible();
+    expect(sent).toEqual({
+      handling: true,
+      serviceDate: DAY,
+      tripId: late.tripId,
+    });
+    const stopIt = await screen.findByRole("button", { name: STOP_HANDLING });
+    expect(stopIt).toHaveFocus();
+    await waitFor(() =>
+      expect(stopIt).toHaveAttribute("aria-disabled", "false")
+    );
+    answer = board([late]);
+    fireEvent.click(stopIt);
+    expect(await screen.findByRole("button", { name: HANDLE })).toBeVisible();
+    expect(sent).toMatchObject({ handling: false });
+  });
+
+  it("offers it for a missed run, not for one that goes as planned", async () => {
+    await showRun(run({ departsAt: at("03:20"), standing: "missed" }));
+    expect(await screen.findByRole("button", { name: HANDLE })).toBeVisible();
+  });
+});
+
+describe("cancelling a run", () => {
+  const openForm = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: CANCEL_RUN }));
+    return screen.findByRole("dialog", { name: "Cancel this run?" });
+  };
+  const confirm = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the run" }));
+
+  it("asks first, and does nothing without a reason", async () => {
+    await showRun(underWayRun());
+    const dialog = await openForm();
+    expect(dialog).toHaveTextContent(NO_WAY_BACK);
+    expect(dialog).toHaveTextContent(
+      "This bus is already under way. 12 checked in."
+    );
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "   " },
+    });
+    confirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Write a reason first."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep the run" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(sent).toBeUndefined();
+  });
+
+  it("sends the reason and then shows it without any action", async () => {
+    const planned = run();
+    await showRun(planned);
+    await openForm();
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: " The bus has a fault " },
+    });
+    answer = board([
+      cancelledRun({
+        cancelReason: "The bus has a fault",
+        tripId: planned.tripId,
+      }),
+    ]);
+    confirm();
+    // The words also stand in the open form, so look for the page's own line.
+    const label = await screen.findByText("Reason, as riders see it:");
+    expect(label.parentElement).toHaveTextContent("The bus has a fault");
+    expect(sent).toEqual({
+      reason: "The bus has a fault",
+      serviceDate: DAY,
+      tripId: planned.tripId,
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    );
+  });
+
+  it("keeps the form and says why when it is refused", async () => {
+    server.use(
+      http.put(CANCELLATIONS, () =>
+        HttpResponse.json({ detail: "This run has ended" }, { status: 409 })
+      )
+    );
+    await showRun(underWayRun());
+    await openForm();
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "The road is closed" },
+    });
+    confirm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This run has ended"
+    );
+    expect(screen.getByLabelText("Reason")).toHaveValue("The road is closed");
   });
 });

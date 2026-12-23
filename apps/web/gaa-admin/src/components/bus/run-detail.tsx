@@ -1,6 +1,7 @@
 "use client";
 
-import type { OfficeRunView } from "@barrelsgd/api-client";
+import type { OfficeRunView, RunBoard } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Card } from "@barrelsgd/ui/components/ui/card";
 import {
@@ -12,12 +13,13 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import {
+  canChange,
   clock,
   dayLabel,
   directionText,
-  driversOnBoard,
   driverText,
   grenadaDay,
+  inOfficeWindow,
   lateness,
   leaves,
   minutesPastDeparture,
@@ -26,6 +28,7 @@ import {
   stopMark,
 } from "@/lib/transport/runs";
 import { BusAccessNeeded, BusHeader } from "./portal";
+import { CancelRun, canHandle, HandledLine, HandleRun } from "./run-actions";
 import {
   ACTION_SIZE,
   BehindNotice,
@@ -34,9 +37,9 @@ import {
   StopDot,
   UnconfirmedBadge,
 } from "./run-parts";
-import { canOfferDriver, SetDriver } from "./set-driver";
-import type { FirstBoard, LiveBoard } from "./use-run-board";
-import { useCanSetDrivers, useRunBoard } from "./use-run-board";
+import { SetDriver } from "./set-driver";
+import type { LiveBoard } from "./use-run-board";
+import { useCanDispatch, useRunBoard } from "./use-run-board";
 
 /** One run with its stops. It reads the board of its service day. */
 export function BusRunDetail({
@@ -45,11 +48,11 @@ export function BusRunDetail({
   tripId,
 }: {
   day: string;
-  first: FirstBoard;
+  first: RunBoard;
   tripId: number;
 }) {
   const live = useRunBoard(day, first);
-  const canSetDrivers = useCanSetDrivers();
+  const canDispatch = useCanDispatch();
   if (live.forbidden) {
     return <BusAccessNeeded />;
   }
@@ -75,6 +78,7 @@ export function BusRunDetail({
       </BusHeader>
       <BehindNotice live={live} />
       <RunState live={live} past={day < today} run={run} />
+      {canDispatch ? <RunActions live={live} run={run} /> : null}
       <Card className="gap-3 p-4">
         <div className="flex flex-col justify-between gap-3 @2xl:flex-row @2xl:items-center">
           <div className="min-w-0 space-y-1 text-sm break-words">
@@ -87,7 +91,13 @@ export function BusRunDetail({
               <p className="text-muted-foreground">No bus set.</p>
             ) : null}
           </div>
-          {canSetDrivers ? <DriverAction live={live} run={run} /> : null}
+          {canDispatch && canChange(run, live.now) ? (
+            <SetDriver
+              className={ACTION_SIZE}
+              run={run}
+              runs={live.board.runs}
+            />
+          ) : null}
         </div>
       </Card>
       <Stops live={live} run={run} />
@@ -167,6 +177,14 @@ function RunState({
         {run.routeName}, {directionText(run)}. {run.shiftName} shift.
       </p>
       {lines.length > 0 ? <p>{lines.join(" ")}</p> : null}
+      {run.standing === "cancelled" ? (
+        <p>
+          <span className="font-medium">Reason, as riders see it:</span>{" "}
+          {run.cancelReason}
+        </p>
+      ) : (
+        <HandledLine now={live.now} run={run} />
+      )}
       <p>
         {run.checkIns === 0
           ? "Nobody has checked in."
@@ -184,16 +202,17 @@ function startText(run: OfficeRunView): string | null {
   return `Started ${clock(run.startedAt)}${late === null ? "" : `, ${minutesText(late)} late`}.`;
 }
 
-function DriverAction({ live, run }: { live: LiveBoard; run: OfficeRunView }) {
-  const drivers = driversOnBoard(live.board.runs);
-  if (canOfferDriver(run, drivers, live.now)) {
-    return <SetDriver className={ACTION_SIZE} drivers={drivers} run={run} />;
-  }
-  if (run.status === "ended" || drivers.length > 0) return null;
+/** What the office can do with the whole run. */
+function RunActions({ live, run }: { live: LiveBoard; run: OfficeRunView }) {
+  const user = useSessionUser();
+  const handle = canHandle(run, user.id) && inOfficeWindow(run, live.now);
+  const cancel = canChange(run, live.now);
+  if (!(handle || cancel)) return null;
   return (
-    <p className="text-muted-foreground text-sm @2xl:max-w-64">
-      There is no list of drivers to choose from yet.
-    </p>
+    <div className="flex flex-col gap-2 @2xl:flex-row">
+      {handle ? <HandleRun className={ACTION_SIZE} run={run} /> : null}
+      {cancel ? <CancelRun className={ACTION_SIZE} run={run} /> : null}
+    </div>
   );
 }
 
@@ -251,9 +270,13 @@ function StopSeen({
           {clock(stop.reachedAt)}
         </p>
         {late ? <p className="text-muted-foreground">{late.text}</p> : null}
+        {stop.reachedLate ? (
+          <p className="text-muted-foreground">Phone sent it later</p>
+        ) : null}
       </div>
     );
   }
+  if (run.standing === "cancelled") return null;
   if (stopMark(run, stop) === "not_marked") {
     return <p className="text-right">Not marked</p>;
   }

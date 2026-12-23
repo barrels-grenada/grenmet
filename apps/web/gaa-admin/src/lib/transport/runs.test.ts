@@ -1,30 +1,34 @@
 import { describe, expect, it } from "vitest";
 import {
   at,
+  cancelledRun,
   DARIO,
   DAY,
   lateRun,
+  OWEN,
   run,
   stop,
   underWayRun,
 } from "@/components/bus/run-fixtures";
 import {
   boardAge,
+  canChange,
   clock,
   dayLabel,
-  driversOnBoard,
   driverText,
   grenadaDay,
+  handledSince,
   lastMarkedStop,
   lateBadge,
   lateness,
   leaves,
   minutesText,
+  needsSomebody,
+  otherRunsOf,
   parseDay,
   quietMinutes,
   sectionRuns,
   stopMark,
-  takesDriver,
 } from "./runs";
 
 const ids = (runs: { tripId: number }[]) => runs.map((item) => item.tripId);
@@ -94,6 +98,22 @@ describe("the order of the board", () => {
     expect(ids(sections.ended)).toEqual(ids([endedLast, endedEarly]));
   });
 
+  it("puts a late run that somebody is handling after the others", () => {
+    const handled = lateRun({
+      departsAt: at("04:00"),
+      handledAt: at("04:20"),
+      handlerUserId: OWEN,
+    });
+    const waiting = lateRun({ departsAt: at("04:12") });
+    const cancelled = cancelledRun();
+    const sections = sectionRuns([handled, cancelled, waiting]);
+    expect(ids(sections.call)).toEqual(ids([waiting, handled]));
+    expect(ids(sections.cancelled)).toEqual(ids([cancelled]));
+    expect(needsSomebody(waiting)).toBe(true);
+    expect(needsSomebody(handled)).toBe(false);
+    expect(needsSomebody(cancelled)).toBe(false);
+  });
+
   it("puts an open run of last night before today's runs", () => {
     const today = underWayRun({ departsAt: at("00:10") });
     const lastNight = underWayRun({
@@ -118,15 +138,18 @@ describe("the last stop and how late it was", () => {
     ]);
   });
 
-  it("expects nothing more of an ended run", () => {
-    const ended = underWayRun({ standing: "ended", status: "ended" });
-    expect(ended.stops.map((item) => stopMark(ended, item))).toEqual([
-      "marked",
-      "not_marked",
-      "marked",
-      "not_marked",
-    ]);
-  });
+  it.each(["ended", "cancelled"] as const)(
+    "expects nothing more of a run that is %s",
+    (status) => {
+      const ended = underWayRun({ standing: status, status });
+      expect(ended.stops.map((item) => stopMark(ended, item))).toEqual([
+        "marked",
+        "not_marked",
+        "marked",
+        "not_marked",
+      ]);
+    }
+  );
 
   it("compares with the planned time, and says about when that is not firm", () => {
     const moving = underWayRun();
@@ -166,16 +189,27 @@ describe("the last stop and how late it was", () => {
 });
 
 describe("drivers", () => {
-  it("offers each driver of the board once, with their runs", () => {
-    const [dario, keisha] = driversOnBoard([
+  it("tells what else a driver has, without the cancelled runs", () => {
+    const late = lateRun();
+    const next = lateRun({ departsAt: at("06:00") });
+    const runs = [
+      late,
+      next,
       underWayRun(),
-      lateRun(),
-      lateRun({ departsAt: at("06:00") }),
+      cancelledRun({ driverUserId: DARIO }),
       run(),
-    ]);
-    expect(dario).toMatchObject({ id: DARIO, name: "Dario Penn" });
-    expect(dario?.runs).toHaveLength(2);
-    expect(keisha?.name).toBe("Keisha Rowe");
+    ];
+    expect(ids(otherRunsOf(DARIO, late, runs))).toEqual(ids([next]));
+    expect(otherRunsOf("", late, runs)).toEqual([]);
+  });
+
+  it("says since when a run is handled, with the date after midnight", () => {
+    const handled = lateRun({ handledAt: at("04:20"), handlerUserId: OWEN });
+    expect(handledSince(handled, Date.parse(at("04:24")))).toBe("4:20\u00a0am");
+    expect(handledSince(handled, Date.parse(at("00:10", "2027-01-13")))).toBe(
+      "4:20\u00a0am, Tuesday 12 January"
+    );
+    expect(handledSince(lateRun(), Date.parse(at("04:24")))).toBeNull();
   });
 
   it("tells no driver from a driver without a name", () => {
@@ -185,31 +219,30 @@ describe("drivers", () => {
     );
   });
 
-  it("takes a driver from yesterday to 14 days ahead, not on an ended run", () => {
+  it("changes a run from yesterday to 14 days ahead, until it is over", () => {
     const now = Date.parse(at("04:24"));
-    const on = (serviceDate: string) => takesDriver(run({ serviceDate }), now);
+    const on = (serviceDate: string) => canChange(run({ serviceDate }), now);
     expect(on("2027-01-10")).toBe(false);
     expect(on("2027-01-11")).toBe(true);
     expect(on("2027-01-26")).toBe(true);
     expect(on("2027-01-27")).toBe(false);
-    expect(takesDriver(run({ status: "ended" }), now)).toBe(false);
+    expect(canChange(run({ status: "ended" }), now)).toBe(false);
+    expect(canChange(cancelledRun(), now)).toBe(false);
   });
 });
 
 describe("the age of the board", () => {
-  const checked = Date.parse(at("04:24"));
-
   it("is fresh, then behind, then old", () => {
-    expect(boardAge(checked, checked + 40_000, false)).toEqual({
+    expect(boardAge(40_000, false)).toEqual({
       behind: false,
       old: false,
       text: "less than a minute ago",
     });
-    expect(boardAge(checked, checked + 80_000, false)).toMatchObject({
+    expect(boardAge(80_000, false)).toMatchObject({
       behind: true,
       old: false,
     });
-    expect(boardAge(checked, checked + 17 * 60_000, false)).toEqual({
+    expect(boardAge(17 * 60_000, false)).toEqual({
       behind: true,
       old: true,
       text: "17 minutes ago",
@@ -217,13 +250,7 @@ describe("the age of the board", () => {
   });
 
   it("is behind at once when a refresh fails", () => {
-    expect(boardAge(checked, checked + 1000, true).behind).toBe(true);
-  });
-
-  it("does not turn negative when the laptop's clock is behind", () => {
-    expect(boardAge(checked, checked - 600_000, false).text).toBe(
-      "less than a minute ago"
-    );
+    expect(boardAge(1000, true).behind).toBe(true);
   });
 
   it("writes long spans in hours", () => {

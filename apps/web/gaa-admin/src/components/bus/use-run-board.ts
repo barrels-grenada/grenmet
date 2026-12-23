@@ -12,18 +12,14 @@ import { boardAge } from "@/lib/transport/runs";
 const REFRESH_MS = 30_000;
 const TICK_MS = 5000;
 
-/** What the server read for the first view, and when. */
-export interface FirstBoard {
-  board: RunBoard;
-  checkedAt: number;
-}
-
 export interface LiveBoard {
   age: BoardAge;
   board: RunBoard;
+  /** When the API read the board, by the API's own clock. */
   checkedAt: number;
   /** The server took the right to read the board away. */
   forbidden: boolean;
+  /** The API's clock now: its reading time and what has passed here since. */
   now: number;
   refresh: () => void;
   refreshing: boolean;
@@ -38,11 +34,16 @@ function statusOf(error: unknown): number | undefined {
   return status ?? response?.status;
 }
 
-/** The clock of the page; the first render uses the server's reading time. */
-function useNow(start: number): number {
-  const [now, setNow] = useState(start);
+/** When the page opened and the time now, on this device; null on the server. */
+function useDeviceClock(): { now: number; openedAt: number } | null {
+  const [time, setTime] = useState<{ now: number; openedAt: number } | null>(
+    null
+  );
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const tick = () => {
+      const now = Date.now();
+      setTime((before) => ({ now, openedAt: before?.openedAt ?? now }));
+    };
     tick();
     const timer = setInterval(tick, TICK_MS);
     // A tab that was hidden or a laptop that slept shows its real age at once.
@@ -52,14 +53,14 @@ function useNow(start: number): number {
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
-  return now;
+  return time;
 }
 
 /**
  * The board of `day` (null: today, which moves on at midnight in Grenada). It
  * asks again every 30 seconds and always knows how old its answer is.
  */
-export function useRunBoard(day: string | null, first: FirstBoard): LiveBoard {
+export function useRunBoard(day: string | null, first: RunBoard): LiveBoard {
   const query = useTransportListRunBoard(
     day === null ? {} : { query: { day } },
     {
@@ -74,20 +75,30 @@ export function useRunBoard(day: string | null, first: FirstBoard): LiveBoard {
       },
     }
   );
-  const now = useNow(first.checkedAt);
+  const device = useDeviceClock();
   // The server's answer stays out of the query cache: on the server that cache
   // is shared by every request, so it would show one visitor's board to the
-  // next. The newer of the two answers counts.
+  // next. The newer of the two answers counts, by the API's clock.
+  const firstAt = Date.parse(first.checkedAt);
   const asked =
-    query.data && query.dataUpdatedAt >= first.checkedAt ? query.data : null;
-  const checkedAt = asked ? query.dataUpdatedAt : first.checkedAt;
-  const failed = query.isError && query.errorUpdatedAt >= checkedAt;
+    query.data && Date.parse(query.data.checkedAt) >= firstAt
+      ? query.data
+      : null;
+  const board = asked ?? first;
+  const checkedAt = Date.parse(board.checkedAt);
+  // The age is what has passed on this device, so a wrong clock cannot make a
+  // board look new. A page brought back later still counts its first reading.
+  const receivedAt = asked
+    ? query.dataUpdatedAt
+    : Math.min(device?.openedAt ?? firstAt, firstAt);
+  const passed = device ? Math.max(0, device.now - receivedAt) : 0;
+  const failed = query.isError && query.errorUpdatedAt >= receivedAt;
   return {
-    age: boardAge(checkedAt, now, failed),
-    board: asked ?? first.board,
+    age: boardAge(passed, failed),
+    board,
     checkedAt,
     forbidden: failed && statusOf(query.error) === 403,
-    now: Math.max(now, checkedAt),
+    now: checkedAt + passed,
     refresh: () => {
       query.refetch();
     },
@@ -96,10 +107,11 @@ export function useRunBoard(day: string | null, first: FirstBoard): LiveBoard {
 }
 
 /**
- * Whether to show the driver controls; false until the rights have loaded. The
- * API reads the grant without an assignment scope, so match the all-scope keys.
+ * Whether to show what the office can do with a run; false until the rights
+ * have loaded. The API reads the grant without an assignment scope, so match
+ * the all-scope keys.
  */
-export function useCanSetDrivers(): boolean {
+export function useCanDispatch(): boolean {
   const { data } = useAuthGetEffectiveAccess();
   return (
     data?.is_superuser === true ||

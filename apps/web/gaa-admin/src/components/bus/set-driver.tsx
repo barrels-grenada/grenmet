@@ -1,7 +1,10 @@
 "use client";
 
 import type { OfficeRunView } from "@barrelsgd/api-client";
-import { transportListRunBoardQueryKey } from "@barrelsgd/api-client";
+import {
+  transportListRunBoardQueryKey,
+  useTransportListDrivers,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Dialog,
@@ -24,31 +27,22 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import type { KnownDriver } from "@/lib/transport/runs";
-import { driverText, leaves, takesDriver } from "@/lib/transport/runs";
+import { driverText, leaves, otherRunsOf, runName } from "@/lib/transport/runs";
 import { errorMessage, setRunDriver } from "./api";
-
-/** Whether the button below can do anything for this run. */
-export function canOfferDriver(
-  run: OfficeRunView,
-  drivers: readonly KnownDriver[],
-  now: number
-): boolean {
-  return drivers.length > 0 && takesDriver(run, now);
-}
 
 /** Set or change the driver and the bus of one run. */
 export function SetDriver({
   className,
-  drivers,
   run,
+  runs,
 }: {
   className?: string;
-  drivers: readonly KnownDriver[];
   run: OfficeRunView;
+  /** The whole board: it tells what else a driver has that day. */
+  runs: readonly OfficeRunView[];
 }) {
   const [open, setOpen] = useState(false);
-  const name = `${leaves(run, run.serviceDate)} run, Route ${run.routeNumber}`;
+  const name = runName(run);
   const label =
     run.driverUserId === null ? "Set a driver" : "Change driver or bus";
   return (
@@ -66,10 +60,10 @@ export function SetDriver({
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           {open ? (
             <DriverForm
-              drivers={drivers}
               name={name}
               onDone={() => setOpen(false)}
               run={run}
+              runs={runs}
             />
           ) : null}
         </DialogContent>
@@ -79,15 +73,15 @@ export function SetDriver({
 }
 
 function DriverForm({
-  drivers,
   name,
   onDone,
   run,
+  runs,
 }: {
-  drivers: readonly KnownDriver[];
   name: string;
   onDone: () => void;
   run: OfficeRunView;
+  runs: readonly OfficeRunView[];
 }) {
   const id = useId();
   const queryClient = useQueryClient();
@@ -107,12 +101,7 @@ function DriverForm({
   });
   const changedMeanwhile =
     before.driver !== run.driverUserId || before.bus !== run.busLabel;
-  const others = (
-    drivers.find((driver) => driver.id === driverId)?.runs ?? []
-  ).filter(
-    (other) =>
-      other.tripId !== run.tripId || other.serviceDate !== run.serviceDate
-  );
+  const others = otherRunsOf(driverId, run, runs);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -154,34 +143,22 @@ function DriverForm({
           </p>
         ) : null}
       </div>
-      <Field>
-        <FieldLabel htmlFor={`${id}-driver`}>Driver</FieldLabel>
-        <NativeSelect
-          aria-describedby={`${id}-driver-hint`}
-          className="w-full"
-          id={`${id}-driver`}
-          onChange={(event) => setDriverId(event.target.value)}
-          required
-          value={driverId}
-        >
-          <NativeSelectOption value="">Choose a driver</NativeSelectOption>
-          {drivers.map((driver) => (
-            <NativeSelectOption key={driver.id} value={driver.id}>
-              {driver.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <FieldDescription id={`${id}-driver-hint`}>
-          {others.length > 0
+      <DriverSelect
+        hint={
+          others.length > 0
             ? `Also drives ${others
                 .map(
                   (other) =>
                     `the ${leaves(other, run.serviceDate)}, Route ${other.routeNumber}`
                 )
                 .join("; ")}.`
-            : "Only drivers who already have a run on this day can be chosen here."}
-        </FieldDescription>
-      </Field>
+            : null
+        }
+        id={`${id}-driver`}
+        onChange={setDriverId}
+        run={run}
+        value={driverId}
+      />
       <Field>
         <FieldLabel htmlFor={`${id}-bus`}>Bus (optional)</FieldLabel>
         <Input
@@ -210,5 +187,77 @@ function DriverForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** Every active driver, asked for when the form opens. */
+function DriverSelect({
+  hint,
+  id,
+  onChange,
+  run,
+  value,
+}: {
+  hint: string | null;
+  id: string;
+  onChange: (driverId: string) => void;
+  run: OfficeRunView;
+  value: string;
+}) {
+  const list = useTransportListDrivers({
+    query: { networkMode: "always", retry: false },
+  });
+  const drivers = list.data?.drivers ?? [];
+  // The run's own driver stays to be chosen, so the bus can still be changed.
+  const unlisted =
+    run.driverUserId !== null &&
+    !drivers.some((driver) => driver.userId === run.driverUserId);
+  let state = hint;
+  if (list.isPending) state = "Loading the drivers…";
+  else if (list.isSuccess && drivers.length === 0) {
+    state =
+      "Nobody has the driver role yet. Whoever manages accounts can give it.";
+  }
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>Driver</FieldLabel>
+      <NativeSelect
+        aria-describedby={`${id}-hint`}
+        className="w-full"
+        id={id}
+        onChange={(event) => onChange(event.target.value)}
+        required
+        value={value}
+      >
+        <NativeSelectOption value="">Choose a driver</NativeSelectOption>
+        {unlisted ? (
+          <NativeSelectOption value={run.driverUserId ?? ""}>
+            {driverText(run)}
+            {list.isSuccess ? " (no longer a driver)" : ""}
+          </NativeSelectOption>
+        ) : null}
+        {drivers.map((driver) => (
+          <NativeSelectOption key={driver.userId} value={driver.userId}>
+            {driver.name ?? "Driver without a name"}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <FieldDescription id={`${id}-hint`}>{state}</FieldDescription>
+      {list.isError ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="text-destructive" role="alert">
+            The list of drivers could not be loaded.
+          </p>
+          <Button
+            disabled={list.isFetching}
+            onClick={() => list.refetch()}
+            type="button"
+            variant="outline"
+          >
+            Load the drivers again
+          </Button>
+        </div>
+      ) : null}
+    </Field>
   );
 }

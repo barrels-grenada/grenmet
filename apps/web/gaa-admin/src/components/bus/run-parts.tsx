@@ -3,6 +3,7 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import {
+  Ban,
   Check,
   CircleAlert,
   CircleDashed,
@@ -13,14 +14,20 @@ import {
   X,
 } from "lucide-react";
 import type { StopMark } from "@/lib/transport/runs";
-import { clock, dayLabel, lateBadge, stopMark } from "@/lib/transport/runs";
+import {
+  clock,
+  dayLabel,
+  lateBadge,
+  needsSomebody,
+  stopMark,
+} from "@/lib/transport/runs";
 import type { LiveBoard } from "./use-run-board";
 
 /** A thumb's size on a phone, the portal's own size at a desk. */
 export const ACTION_SIZE = "h-11 @2xl:h-9";
 
 /** Red outline and words on the page's own ground: 4.5 to 1 in both themes. */
-const ALARM = "border-destructive text-destructive";
+export const ALARM = "border-destructive text-destructive";
 
 /** A capital for a badge that starts with "about". */
 function capital(text: string): string {
@@ -29,7 +36,8 @@ function capital(text: string): string {
 
 /**
  * The state of a run in words, sign and colour. An `old` board is told in the
- * past tense and without colour, so nobody acts on it as if it were new.
+ * past tense and without colour, so nobody acts on it as if it were new. A run
+ * that somebody is handling keeps its words and loses the red.
  */
 export function RunBadge({
   old,
@@ -48,13 +56,19 @@ export function RunBadge({
           <Clock aria-hidden="true" /> Was not started
         </Badge>
       ) : (
-        <Badge className={ALARM} variant="outline">
+        <Badge
+          className={needsSomebody(run) ? ALARM : undefined}
+          variant="outline"
+        >
           <CircleAlert aria-hidden="true" /> Not started
         </Badge>
       );
     case "missed":
       return (
-        <Badge className={old || past ? undefined : ALARM} variant="outline">
+        <Badge
+          className={!(old || past) && needsSomebody(run) ? ALARM : undefined}
+          variant="outline"
+        >
           <X aria-hidden="true" /> Missed
         </Badge>
       );
@@ -89,6 +103,12 @@ export function RunBadge({
         <Badge variant="solid-success">
           <Check aria-hidden="true" /> Ended
           {run.endedAt ? ` ${clock(run.endedAt)}` : ""}
+        </Badge>
+      );
+    case "cancelled":
+      return (
+        <Badge variant="outline">
+          <Ban aria-hidden="true" /> Cancelled
         </Badge>
       );
     default:

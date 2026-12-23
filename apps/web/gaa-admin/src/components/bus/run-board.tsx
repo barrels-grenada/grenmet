@@ -1,6 +1,6 @@
 "use client";
 
-import type { OfficeRunView } from "@barrelsgd/api-client";
+import type { OfficeRunView, RunBoard } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Empty,
@@ -13,12 +13,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
-import type { KnownDriver, RunSections } from "@/lib/transport/runs";
+import type { RunSections } from "@/lib/transport/runs";
 import {
+  canChange,
   clock,
   dayLabel,
   directionText,
-  driversOnBoard,
   driverText,
   grenadaDay,
   lastMarkedStop,
@@ -26,12 +26,14 @@ import {
   leaves,
   minutesPastDeparture,
   minutesText,
+  needsSomebody,
   quietMinutes,
   runHref,
   sectionRuns,
 } from "@/lib/transport/runs";
 import { DayPicker } from "./day-picker";
 import { BusAccessNeeded, BusHeader } from "./portal";
+import { HandledLine, HandleRun } from "./run-actions";
 import {
   ACTION_SIZE,
   BehindNotice,
@@ -40,9 +42,9 @@ import {
   StopDots,
   UnconfirmedBadge,
 } from "./run-parts";
-import { canOfferDriver, SetDriver } from "./set-driver";
-import type { FirstBoard, LiveBoard } from "./use-run-board";
-import { useCanSetDrivers, useRunBoard } from "./use-run-board";
+import { SetDriver } from "./set-driver";
+import type { LiveBoard } from "./use-run-board";
+import { useCanDispatch, useRunBoard } from "./use-run-board";
 
 /** How many later and ended runs show before the rest is asked for. */
 const SHORT_LIST = 3;
@@ -56,16 +58,17 @@ export function BusRunBoard({
   first,
 }: {
   day: string | null;
-  first: FirstBoard;
+  first: RunBoard;
 }) {
   const live = useRunBoard(day, first);
-  const canSetDrivers = useCanSetDrivers();
+  const canDispatch = useCanDispatch();
   if (live.forbidden) {
     return <BusAccessNeeded />;
   }
   const { board } = live;
-  const drivers = canSetDrivers ? driversOnBoard(board.runs) : [];
-  const calls = board.runs.filter((run) => run.standing === "late").length;
+  const calls = board.runs.filter(
+    (run) => run.standing === "late" && needsSomebody(run)
+  ).length;
   return (
     <div className="@container space-y-6">
       <BusHeader
@@ -77,13 +80,13 @@ export function BusRunBoard({
       <BehindNotice live={live} />
       <p className="sr-only" role="status">
         {calls > 0 && !live.age.old
-          ? `${calls} ${calls === 1 ? "run has" : "runs have"} not started.`
+          ? `${calls} ${calls === 1 ? "run has" : "runs have"} not started and nobody is handling ${calls === 1 ? "it" : "them"}.`
           : ""}
       </p>
       {board.runs.length === 0 ? (
         <NoRuns day={board.day} />
       ) : (
-        <Sections drivers={drivers} live={live} today={day === null} />
+        <Sections canDispatch={canDispatch} live={live} today={day === null} />
       )}
     </div>
   );
@@ -116,11 +119,11 @@ function runKey(run: OfficeRunView): string {
 }
 
 function Sections({
-  drivers,
+  canDispatch,
   live,
   today,
 }: {
-  drivers: readonly KnownDriver[];
+  canDispatch: boolean;
   live: LiveBoard;
   today: boolean;
 }) {
@@ -133,10 +136,10 @@ function Sections({
   return (
     <div className="space-y-6">
       {sections.call.length > 0 ? (
-        <section aria-label="Needs a call now" className="space-y-3">
+        <section aria-label="Not started on time" className="space-y-3">
           {sections.call.map((run) => (
             <CallCard
-              drivers={drivers}
+              canDispatch={canDispatch}
               key={runKey(run)}
               live={live}
               run={run}
@@ -153,6 +156,7 @@ function Sections({
         runs={sections.underWay}
         title={past ? "Not ended" : "Under way"}
       />
+      <RunGroup row={row} runs={sections.cancelled} title="Cancelled" />
       <RunGroup
         limit={limit}
         note={withoutDriver(sections.later)}
@@ -195,11 +199,11 @@ function AllIsWell({ now, sections }: { now: number; sections: RunSections }) {
 }
 
 function CallCard({
-  drivers,
+  canDispatch,
   live,
   run,
 }: {
-  drivers: readonly KnownDriver[];
+  canDispatch: boolean;
   live: LiveBoard;
   run: OfficeRunView;
 }) {
@@ -210,7 +214,9 @@ function CallCard({
     <article
       className={cn(
         "bg-card flex flex-col gap-4 rounded-xl border p-4 @2xl:flex-row @2xl:items-center @2xl:justify-between",
-        !live.age.old && "border-destructive ring-destructive ring-1"
+        !live.age.old &&
+          needsSomebody(run) &&
+          "border-destructive ring-destructive ring-1"
       )}
     >
       <div className="min-w-0 space-y-1 text-sm break-words">
@@ -236,10 +242,18 @@ function CallCard({
             Its planned time is not confirmed, so it may leave at another time.
           </p>
         ) : null}
+        <HandledLine now={live.now} run={run} />
       </div>
       <div className="flex shrink-0 flex-col gap-2 @2xl:flex-row">
-        {canOfferDriver(run, drivers, live.now) ? (
-          <SetDriver className={ACTION_SIZE} drivers={drivers} run={run} />
+        {canDispatch && canChange(run, live.now) ? (
+          <>
+            <HandleRun className={ACTION_SIZE} run={run} />
+            <SetDriver
+              className={ACTION_SIZE}
+              run={run}
+              runs={live.board.runs}
+            />
+          </>
         ) : null}
         <Button
           aria-label={`Open the ${time} run, Route ${run.routeNumber}`}
@@ -357,8 +371,16 @@ function Progress({
   past: boolean;
   run: OfficeRunView;
 }) {
+  if (run.standing === "cancelled") {
+    return <p>{run.cancelReason}</p>;
+  }
   if (run.standing === "missed") {
-    return <p className="text-muted-foreground">No start was marked.</p>;
+    return (
+      <>
+        <p className="text-muted-foreground">No start was marked.</p>
+        <HandledLine now={live.now} run={run} />
+      </>
+    );
   }
   if (run.standing === "scheduled") {
     const minutes = live.age.old ? null : minutesPastDeparture(run, live.now);
@@ -384,6 +406,9 @@ function Progress({
           : ` Quiet for ${minutesText(quiet)}, may have no signal.`}
       </p>
       {run.checkIns > 0 ? <p>{run.checkIns} checked in</p> : null}
+      {run.standing === "under_way" ? (
+        <HandledLine now={live.now} run={run} />
+      ) : null}
     </>
   );
 }

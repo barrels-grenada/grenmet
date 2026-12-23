@@ -11,6 +11,9 @@ export function at(time: string, day = DAY): string {
 
 export const DARIO = "00000000-0000-4000-8000-000000000001";
 export const KEISHA = "00000000-0000-4000-8000-000000000002";
+/** The person at the desk in the tests, and a colleague. */
+export const ROSA = "00000000-0000-4000-8000-000000000003";
+export const OWEN = "00000000-0000-4000-8000-000000000004";
 
 export function stop(
   sequence: number,
@@ -20,6 +23,7 @@ export function stop(
 ): OfficeRunView["stops"][number] {
   return {
     reachedAt: reached === null ? null : at(reached),
+    reachedLate: false,
     scheduledAt: scheduled === null ? null : at(scheduled),
     sequence,
     stopId: sequence,
@@ -35,12 +39,17 @@ export function run(overrides: Partial<OfficeRunView> = {}): OfficeRunView {
   return {
     arrivesAt: at("05:30"),
     busLabel: null,
+    cancelReason: null,
     checkIns: 0,
     departsAt: at("04:10"),
     direction: "inbound",
     driverName: null,
     driverUserId: null,
     endedAt: null,
+    handledAt: null,
+    handlerName: null,
+    handlerUserId: null,
+    reopenUntil: null,
     routeId: 2,
     routeName: "North coast",
     routeNumber: 2,
@@ -54,6 +63,8 @@ export function run(overrides: Partial<OfficeRunView> = {}): OfficeRunView {
     stops: [stop(1, "Fern Valley", "04:10"), stop(2, "Airport", "05:30")],
     timetableStatus: "confirmed",
     tripId: nextTrip,
+    undoStopSequence: null,
+    undoStopUntil: null,
     ...overrides,
   };
 }
@@ -88,7 +99,20 @@ export const underWayRun = (overrides: Partial<OfficeRunView> = {}) =>
     ...overrides,
   });
 
-export const board = (runs: OfficeRunView[], day = DAY): RunBoard => ({
+export const cancelledRun = (overrides: Partial<OfficeRunView> = {}) =>
+  run({
+    cancelReason: "The road at Upper Field is closed",
+    standing: "cancelled",
+    status: "cancelled",
+    ...overrides,
+  });
+
+export const board = (
+  runs: OfficeRunView[],
+  day = DAY,
+  checkedAt = at("04:24")
+): RunBoard => ({
+  checkedAt,
   day,
   runs,
 });

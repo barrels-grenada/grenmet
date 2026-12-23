@@ -26,7 +26,7 @@ import { staffAccess, viewerAccess } from "@/components/bus/test-fixtures";
 import BusPage from "./page";
 import BusRunPage from "./runs/[day]/[tripId]/page";
 
-const first = { board: board([]), checkedAt: 1 };
+const first = board([]);
 
 async function failure(load: () => Promise<unknown>): Promise<string> {
   try {

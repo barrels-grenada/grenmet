@@ -92,11 +92,10 @@ export async function getTimetableVersion(versionId: number) {
   }
 }
 
-/** The runs of a day and when they were read; without a day, today's board. */
-export async function getRunBoard(day: string | null) {
-  const board = await transportGet(
+/** The runs of a day; without a day, today's board. */
+export function getRunBoard(day: string | null) {
+  return transportGet(
     day === null ? "/admin/runs" : `/admin/runs?day=${day}`,
     transportListRunBoardResponseSchema
   );
-  return { board, checkedAt: Date.now() };
 }

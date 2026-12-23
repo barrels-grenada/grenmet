@@ -11,8 +11,8 @@ const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const LATE_BADGE_MINUTES = 3;
 /** A bus with no mark for this long is called quiet, never broken down. */
 const QUIET_MINUTES = 20;
-/** The API sets drivers from yesterday up to this many days ahead. */
-const ASSIGN_AHEAD_DAYS = 14;
+/** The office changes runs from yesterday up to this many days ahead. */
+const CHANGE_AHEAD_DAYS = 14;
 
 const WEEKDAYS = [
   "Sunday",
@@ -111,14 +111,36 @@ export function driverText(run: OfficeRunView): string {
   return run.driverName ?? "Driver without a name";
 }
 
+/** A run in a button's name or a message: "4:10 am run, Route 2". */
+export function runName(run: OfficeRunView): string {
+  return `${leaves(run, run.serviceDate)} run, Route ${run.routeNumber}`;
+}
+
+/** Since when somebody handles the run; the date only when it is not today. */
+export function handledSince(run: OfficeRunView, now: number): string | null {
+  if (run.handledAt === null) return null;
+  const day = grenadaDay(run.handledAt);
+  const time = clock(run.handledAt);
+  return day === grenadaDay(now) ? time : `${time}, ${dayLabel(day)}`;
+}
+
+/** Late or missed, and nobody has said yet that they are handling it. */
+export function needsSomebody(run: OfficeRunView): boolean {
+  return (
+    run.handlerUserId === null &&
+    (run.standing === "late" || run.standing === "missed")
+  );
+}
+
 /** The address of one run: its service day and its trip. */
 export function runHref(run: OfficeRunView): string {
   return `/bus/runs/${run.serviceDate}/${run.tripId}`;
 }
 
 export interface RunSections {
-  /** Late to start: somebody should pick up the phone. */
+  /** Late to start: those that nobody is handling yet come first. */
   call: OfficeRunView[];
+  cancelled: OfficeRunView[];
   ended: OfficeRunView[];
   later: OfficeRunView[];
   missed: OfficeRunView[];
@@ -141,7 +163,10 @@ export function sectionRuns(runs: readonly OfficeRunView[]): RunSections {
   const endOf = (run: OfficeRunView) =>
     Date.parse(run.endedAt ?? run.departsAt);
   return {
-    call: having("late"),
+    call: having("late").sort(
+      (a, b) => Number(needsSomebody(b)) - Number(needsSomebody(a))
+    ),
+    cancelled: having("cancelled"),
     ended: having("ended").sort((a, b) => endOf(b) - endOf(a)),
     later: having("scheduled"),
     missed: having("missed"),
@@ -172,6 +197,11 @@ export function minutesPastDeparture(
   return minutes >= 1 ? minutes : null;
 }
 
+/** Ended or cancelled: nothing more is expected of the run. */
+export function isOver(run: OfficeRunView): boolean {
+  return run.status === "ended" || run.status === "cancelled";
+}
+
 export type StopMark = "marked" | "not_marked" | "to_come";
 
 /** The furthest stop the driver marked, whatever order the marks came in. */
@@ -183,13 +213,11 @@ export function lastMarkedStop(run: OfficeRunView): RunStopView | null {
   return last;
 }
 
-/** A stop before the last mark, or on an ended run, was never marked. */
+/** A stop before the last mark, or on a run that is over, was never marked. */
 export function stopMark(run: OfficeRunView, stop: RunStopView): StopMark {
   if (stop.reachedAt) return "marked";
   const last = lastMarkedStop(run)?.sequence ?? 0;
-  return run.status === "ended" || stop.sequence < last
-    ? "not_marked"
-    : "to_come";
+  return isOver(run) || stop.sequence < last ? "not_marked" : "to_come";
 }
 
 /**
@@ -227,39 +255,33 @@ export function quietMinutes(run: OfficeRunView, now: number): number | null {
   return minutes >= QUIET_MINUTES ? minutes : null;
 }
 
-export interface KnownDriver {
-  id: string;
-  name: string;
-  runs: OfficeRunView[];
+/** What else a driver has on this board; a cancelled run takes no time. */
+export function otherRunsOf(
+  driverId: string,
+  run: OfficeRunView,
+  runs: readonly OfficeRunView[]
+): OfficeRunView[] {
+  return runs.filter(
+    (other) =>
+      driverId !== "" &&
+      other.driverUserId === driverId &&
+      other.status !== "cancelled" &&
+      (other.tripId !== run.tripId || other.serviceDate !== run.serviceDate)
+  );
 }
 
-/**
- * The drivers already on this board, each with their runs. It stands in for the
- * driver list the API does not offer yet, so it can only offer these people.
- */
-export function driversOnBoard(runs: readonly OfficeRunView[]): KnownDriver[] {
-  const drivers = new Map<string, KnownDriver>();
-  for (const run of runs) {
-    if (run.driverUserId === null) continue;
-    const known = drivers.get(run.driverUserId) ?? {
-      id: run.driverUserId,
-      name: driverText(run),
-      runs: [],
-    };
-    known.runs.push(run);
-    drivers.set(run.driverUserId, known);
-  }
-  return [...drivers.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Whether the API would still take a driver for this run. */
-export function takesDriver(run: OfficeRunView, now: number): boolean {
+/** Whether the office may still change anything of a run of this day. */
+export function inOfficeWindow(run: OfficeRunView, now: number): boolean {
   const today = grenadaDay(now);
   return (
-    run.status !== "ended" &&
     run.serviceDate >= addDays(today, -1) &&
-    run.serviceDate <= addDays(today, ASSIGN_AHEAD_DAYS)
+    run.serviceDate <= addDays(today, CHANGE_AHEAD_DAYS)
   );
+}
+
+/** Whether the run still takes a driver, or can still be cancelled. */
+export function canChange(run: OfficeRunView, now: number): boolean {
+  return !isOver(run) && inOfficeWindow(run, now);
 }
 
 /** From this age a board is told in the past tense and calls for nothing. */
@@ -274,12 +296,8 @@ export interface BoardAge {
   text: string;
 }
 
-export function boardAge(
-  checkedAt: number,
-  now: number,
-  failed: boolean
-): BoardAge {
-  const age = Math.max(0, now - checkedAt);
+/** What to say of a board that was read `age` milliseconds ago. */
+export function boardAge(age: number, failed: boolean): BoardAge {
   const minutes = Math.floor(age / MINUTE_MS);
   return {
     behind: failed || age > BEHIND_MS,

@@ -13,6 +13,7 @@ import { hrApiErrorMessage } from "../hr/api-error";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -112,6 +113,11 @@ function SignInSetupDetails({
   // Locked while a link is made or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
 
+  function sayFailed(message: string) {
+    if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
+    else setError(message);
+  }
+
   async function create(afterCode = false) {
     setError(null);
     try {
@@ -119,22 +125,20 @@ function SignInSetupDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed, reason: trimmedReason },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
       resetIssue();
     } catch (caught) {
       if (isStepUpRequired(caught)) {
-        if (stepUp.isGone()) toast.info(notMadeMessage(user.email));
+        const notMade = notMadeMessage(user.email);
+        if (stepUp.isGone()) toast.info(notMade);
         else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => create(true));
+        else stepUp.ask(() => create(true), { notMade });
         return;
       }
       const refusal = describeRefusal(caught);
-      if (refusal === null) {
-        reportError(caught, "sign-in-setup");
-        setError("Something went wrong. Try again.");
-      } else {
-        setError(refusal);
-      }
+      if (refusal === null) reportError(caught, "sign-in-setup");
+      sayFailed(refusal ?? "Something went wrong. Try again.");
     }
   }
 
@@ -149,7 +153,7 @@ function SignInSetupDetails({
       if (refusal === null) {
         reportError(caught, "sign-in-setup");
       }
-      setError(refusal ?? "Unable to revoke the link. Try again.");
+      sayFailed(refusal ?? "Unable to revoke the link. Try again.");
     }
   }
 

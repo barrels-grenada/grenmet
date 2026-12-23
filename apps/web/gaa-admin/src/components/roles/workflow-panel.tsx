@@ -301,6 +301,8 @@ export function WorkflowPanel() {
   });
   const people = useQuery({
     queryKey: ["workflow-people"],
+    // readAllPages tries each page twice itself, and never a refusal.
+    retry: false,
     queryFn: async () => {
       const all = await readAllPages((page, size) =>
         authGetUsers({ query: { page, size } }).unwrap()

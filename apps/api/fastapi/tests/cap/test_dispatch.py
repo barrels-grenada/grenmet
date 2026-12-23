@@ -398,9 +398,11 @@ async def test_static_map_is_drawn_after_everything_that_sends(
     async with _client(lambda _request: httpx.Response(200)) as client:
         await process_due_jobs(session=db_async, http_client=client)
 
-    assert ran[-2:] == ["publish.static_map"] * 2
-    assert "publish.static_map" not in ran[:-2]
-    assert ran.count("publish.email") == ran.count("publish.push") == 2
+    messages = ["publish.email", "publish.push", "publish.webhooks"]
+    files = ["publish.pdf", "publish.last_known_good"]
+    assert sorted(ran[:6]) == sorted(messages * 2)
+    assert sorted(ran[6:10]) == sorted(files * 2)
+    assert ran[10:] == ["publish.social_image"] * 2 + ["publish.static_map"] * 2
 
 
 async def test_new_email_is_claimed_before_an_older_card(

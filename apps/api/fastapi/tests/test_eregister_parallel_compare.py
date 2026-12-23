@@ -290,6 +290,11 @@ def test_script_refuses_a_period_that_cannot_be_checked(
         ({"c10": 120}, "present_wx"),
         ({"c36": "x"}, "s3_group_909"),
         ({"c36": 120}, "s3_group_909"),
+        # Never rounded to the code that eRegister holds.
+        ({"c7": 9.4}, "wind_speed"),
+        ({"c13": 302.4}, "air_temp"),
+        ({"c36": 0.4}, "s3_group_909"),
+        ({"c22": 0, "c23": 7.6}, "s3_layer1_form"),
         # A layer without an amount is no layer for the importer.
         ({"c22": "", "c23": "x"}, "s3_layer1_form"),
         ({"c22": 0, "c24": "x"}, "s3_layer1_height"),
@@ -310,6 +315,42 @@ def test_an_old_cell_that_cannot_be_read_is_never_a_match(
     (diff,) = result.differences
     assert (diff.element, diff.old) == (element, parallel_compare.UNREADABLE)
     assert (result.hours_compared, result.hours_matching) == (1, 0)
+
+
+@pytest.mark.parametrize("indicator", [1, 2, 4, 0, ""])
+@pytest.mark.parametrize("past", ["22.6", "nan", "x", 120])
+def test_past_weather_that_is_no_code_makes_both_digits_unreadable(
+    indicator: object, past: object
+) -> None:
+    """One cell holds W1 and W2, and 22.6 is never the 23 that eRegister may hold."""
+    old, _ = parallel_compare.old_hours(sheet(row(c9=indicator, c11=past)))
+    fields = dict(old[HOUR]) | {"past_wx_1": "2", "past_wx_2": "3"}
+    found = parallel_compare.compare(
+        old, parallel_compare.new_hours([export_row(fields)])
+    ).differences
+    assert [(d.element, d.old, d.eregister) for d in found] == [
+        ("past_wx_1", parallel_compare.UNREADABLE, "2"),
+        ("past_wx_2", parallel_compare.UNREADABLE, "3"),
+    ]
+
+
+@pytest.mark.parametrize(("pressure", "dry_bulb"), [("nan", 0), (0, "inf"), ("x", "")])
+def test_an_unreadable_row_is_in_the_comparison_in_both_row_orders(
+    pressure: object, dry_bulb: object
+) -> None:
+    unread = row(c12=pressure, c13=dry_bulb)
+    for rows in ([unread, row()], [row(), unread]):
+        twice: list[datetime] = []
+        old, _ = parallel_compare.old_hours(sheet(*rows), duplicates=twice)
+        assert twice == [HOUR]
+        assert (parallel_compare.UNREADABLE in old[HOUR].values()) is (
+            rows[0] is unread
+        )
+
+
+def test_a_height_a_hair_above_the_highest_code_is_that_code() -> None:
+    old, _ = parallel_compare.old_hours(sheet(row(c24="2100.000021")))
+    assert old[HOUR]["s3_layer1_height"] == "88"
 
 
 def test_an_unreadable_cell_is_shown_beside_the_value_in_eregister() -> None:
@@ -359,6 +400,17 @@ def test_what_only_the_sheet_holds_is_a_difference(
     # The same values in both records are a match.
     same = parallel_compare.new_hours([export_row(dict(old[HOUR]))])
     assert parallel_compare.compare(old, same).differences == []
+
+
+def test_an_indicator_with_a_formula_remainder_still_says_included() -> None:
+    """Past weather 00 beside indicator 4 is a report, so eRegister must hold it."""
+    changes: dict[str, object] = {"c9": "4.0000000001", "c10": 0, "c11": 0}
+    old, _ = parallel_compare.old_hours(sheet(row(**changes)))
+    assert old[HOUR]["station_wx_indicator"] == "4"
+    fields = dict(old[HOUR]) | dict.fromkeys(parallel_compare.PLAIN_WEATHER, "")
+    new = parallel_compare.new_hours([export_row(fields)])
+    found = parallel_compare.compare(old, new).differences
+    assert {d.element for d in found} == set(parallel_compare.PLAIN_WEATHER)
 
 
 @pytest.mark.parametrize(
@@ -558,14 +610,30 @@ def test_an_export_of_another_station_is_refused() -> None:
         parallel_compare.new_hours([other])
 
 
-def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
+def test_short_sheet_row_exits_with_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     args = _files(tmp_path, sheet(row()[:10]), [])
     assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+    assert "row 2 has 10" in capsys.readouterr().out
 
 
-def test_a_number_too_large_to_read_exits_with_2(tmp_path: Path) -> None:
-    args = _files(tmp_path, sheet(row(c12="inf")), [])
-    assert compare_parallel_run.main([*args, *ONE_HOUR]) == 2
+def test_a_cell_that_the_import_only_warns_about_can_be_read() -> None:
+    """A pressure of 0 and a height between two codes are values, not unreadable."""
+    [hour] = parallel_compare.old_hours(sheet(row(c12=0, c24=46)))[0].values()
+    assert hour["msl_pressure"] == "0000"
+    assert hour["s3_layer1_height"] == "15"
+
+
+@pytest.mark.parametrize("cell", ["inf", "nan", "1e999"])
+def test_a_cell_that_is_no_number_is_listed_and_does_not_stop_the_day(
+    tmp_path: Path, cell: str
+) -> None:
+    args = _files(tmp_path, sheet(row(c12=cell)), [export_row(matching_fields())])
+    report = tmp_path / "report.csv"
+    assert compare_parallel_run.main([*args, *ONE_HOUR, "--report", str(report)]) == 1
+    [_header, line] = report.read_text(encoding="utf-8").splitlines()
+    assert parallel_compare.UNREADABLE in line
 
 
 def test_a_file_problem_exits_with_2_and_shows_no_folder(

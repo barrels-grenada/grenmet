@@ -29,7 +29,7 @@ export interface OverviewProps {
   now: number;
   run: OverviewRun | null;
   summary: OverviewSummary | null;
-  /** Latest issued TAF per aerodrome; null when the call failed. */
+  /** TAF in force per aerodrome; null when the call failed. */
   tafs: readonly GmsProTaf[] | null;
   /** GMS warnings in effect; null when the call failed. */
   warnings: readonly GmsProWarning[] | null;
@@ -181,7 +181,7 @@ function TafPanel({ tafs }: Readonly<{ tafs: readonly GmsProTaf[] | null }>) {
   if (!taf) {
     return (
       <p className="text-muted-foreground text-sm" role="status">
-        No TAF has been issued yet. Only issued TAFs appear here.
+        No TAF is in force. One that was issued ahead appears when it begins.
       </p>
     );
   }
@@ -247,7 +247,7 @@ export function Overview({
           <TafPanel tafs={tafs} />
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <Plane aria-hidden="true" className="size-3.5" />
-            The latest issued TAF, shown as GMS issued it.
+            The TAF in force, shown as GMS issued it.
           </p>
         </div>
       </div>

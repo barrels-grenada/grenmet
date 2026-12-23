@@ -37,8 +37,8 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 | `planner` | Product manager and analyst: spec, acceptance criteria, thin slices, open questions | No | opus | medium |
 | `architect` | Design options, trade-offs, blast radius, ADR advice | No | fable | high |
 | `api-engineer` | FastAPI routes, services, migrations, OpenAPI and client sync, with tests | Yes | sonnet | medium |
-| `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku | medium |
-| `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku | medium |
+| `designer` | UI and UX: how a screen looks, reads and works, and its Next.js code, against the design lane spec and generated client | Yes | opus | medium |
+| `integrator` | Joins page and API in one branch and one PR: contract, client, end-to-end test, green CI | Yes | sonnet | medium |
 | `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet | medium |
 | `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | high |
 | `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | sonnet | medium |
@@ -47,7 +47,7 @@ An orchestrating session hands each builder `.claude/agents/builder.md` as its b
 
 ### Choosing the model
 
-The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Codex runs on `gpt-6.3-astra` at high effort. See #2752 for the original role decisions.
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit`. The rule (owner, 24 Oct 2026, kept 6 Dec 2026): designer: Opus (owner, 22 December 2026: best model per task), Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Codex runs on `gpt-6.3-astra` at high effort. See #2752 for the original role decisions.
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
@@ -74,17 +74,19 @@ The orchestrator keeps every report in its context for the rest of the session, 
 ```text
 request → planner (spec, slices)
         → architect (only if schema, API contract or several layers change)
-        → qa-engineer (failing tests from the acceptance criteria)
-        → api-engineer / web-engineer (make them pass, API first)
+        → integrator (contract in a few lines, when there is a page and an API)
+        → designer + api-engineer (own branches, at the same time)
+        → integrator (one branch, end-to-end test, opens the one PR; without one, the role that builds opens it)
         → code-reviewer + security-reviewer on every PR
-        → /commit (gates) → PR → CI + fresh-context review
+        → CI green → the lead lands that PR (`land` skill)
         → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the daily production release (morning summary, `docs/scrum.md` → Release)
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
 role ("use the planner", "get a code review") or let the `team-roles` skill
 select it. A role sees only the brief you give it, so name the files, the
-acceptance criteria and what is out of scope.
+acceptance criteria and what is out of scope. For a new screen or changed flow,
+the lead also passes the `designer` its references.
 
 Mixing tools is encouraged: a diff written in Codex gets its fresh-context
 review in Claude Code, and the reverse. The review worker provides a bounded

@@ -22,7 +22,7 @@ export const forecastVerificationOrgTafsQueryAerodromeSchema = z
 
 /**
  * Start
- * First day; 29 days before the last if left out
+ * First day of the month; may be left out
  */
 export const forecastVerificationOrgTafsQueryStartSchema = z
   .union([z.iso.date(), z.null().nullable()])
@@ -30,7 +30,7 @@ export const forecastVerificationOrgTafsQueryStartSchema = z
 
 /**
  * End
- * Last day; yesterday if left out
+ * Last day of the month; may be left out
  */
 export const forecastVerificationOrgTafsQueryEndSchema = z
   .union([z.iso.date(), z.null().nullable()])

@@ -203,6 +203,9 @@ async def test_the_route_returns_days_and_a_summary(
     body = response.json()
     assert body["station_id"] == "78958"
     assert "national" in body["basis"]
+    # The page names the register as the staff know it, and says what a day is.
+    assert "wxRegister" in body["basis"]
+    assert "midnight in Grenada" in body["basis"]
     assert (body["start"], body["end"]) == (
         (TODAY - timedelta(days=30)).isoformat(),
         (TODAY - timedelta(days=1)).isoformat(),

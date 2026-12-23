@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.cap.common import feed_grace_ends_at, feed_grace_expired, is_plain_http
+from src.cap.content_version import content_version
 from src.cap.exceptions import (
     CapAlertNotFoundError,
 )
@@ -143,20 +144,29 @@ def _alert_selectinload_options() -> list[Any]:
 
 
 async def _to_public(
-    *, session: AsyncSession, alert: CapAlert, redact_internal: bool = False
+    *,
+    session: AsyncSession,
+    alert: CapAlert,
+    redact_internal: bool = False,
+    fresh: bool = False,
 ) -> CapAlertPublic:
     # Re-fetch with all children eager-loaded, then render via the loaded builder
     # so a single query set replaces the previous per-child (N+1) lookups. Callers
     # commit/flush their changes before rendering, so the reload sees fresh data.
+    # ``fresh`` reads the rows again even when this session already holds them.
     result = await session.execute(
         select(CapAlert)
         .where(CapAlert.id == alert.id)
         .options(*_alert_selectinload_options())
+        .execution_options(populate_existing=fresh)
     )
     loaded = result.scalars().first()
     if loaded is None:
         raise CapAlertNotFoundError()
-    return _to_public_from_loaded(loaded, redact_internal=redact_internal)
+    public = _to_public_from_loaded(loaded, redact_internal=redact_internal)
+    if not redact_internal:
+        public.content_version = content_version(public)
+    return public
 
 
 def _area_to_public(area: CapArea) -> CapAreaPublic:

@@ -117,6 +117,8 @@ DOMAIN = Domain(
     # The alerts in the daily newsletter (subscriptions imports no CAP code).
     registrations=(
         "src.cap.newsletter_source",
+        # Queued warning mail is dropped once its warning ends (#4798).
+        "src.cap.mail_check",
         # The warnings in force for wxproducts advisories (#3249).
         "src.cap.advisory_source",
         # Alerts submitted for approval, for the approvals inbox (#4445).

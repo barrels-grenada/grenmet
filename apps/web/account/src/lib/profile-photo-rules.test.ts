@@ -1,3 +1,4 @@
+import { NOT_SENT, NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { describe, expect, it } from "vitest";
 import { profilePhotoErrorMessage } from "./profile-photo-error";
 import {
@@ -45,6 +46,10 @@ describe("profilePhotoProblem", () => {
 });
 
 describe("profilePhotoErrorMessage", () => {
+  it("says that a press without signal was not sent", () => {
+    expect(profilePhotoErrorMessage(new NotSentError())).toBe(NOT_SENT);
+  });
+
   it("shows the API's detail for the statuses written for the person", () => {
     for (const status of [413, 415, 422, 503]) {
       expect(

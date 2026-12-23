@@ -1,6 +1,5 @@
 import type { WarningCreate, WarningPublic } from "@barrelsgd/api-client";
 import { warningCreateSchema } from "@barrelsgd/api-client";
-import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
 
 /**
  * Form rules for aerodrome and wind-shear warnings. They mirror
@@ -401,7 +400,7 @@ export function actionErrorMessage(error: unknown): string {
     case 422:
       return "The API refused the warning. Check the fields.";
     default:
-      return lostConnectionMessage(error) ?? "Something went wrong. Try again.";
+      return "Something went wrong. Try again.";
   }
 }
 

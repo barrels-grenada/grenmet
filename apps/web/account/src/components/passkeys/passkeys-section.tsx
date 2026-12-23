@@ -7,7 +7,7 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { lostConnectionMessage } from "@barrelsgd/ui/lib/lost-connection";
+import { notSentMessage } from "@barrelsgd/ui/lib/not-sent";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
@@ -68,7 +68,7 @@ function PasskeyRow({
       onNotice({
         tone: "error",
         text:
-          lostConnectionMessage(error) ??
+          notSentMessage(error) ??
           "The passkey could not be renamed. Try again.",
       });
     }
@@ -93,7 +93,7 @@ function PasskeyRow({
       onNotice({
         tone: "error",
         text:
-          lostConnectionMessage(error) ??
+          notSentMessage(error) ??
           "The passkey could not be removed. Try again.",
       });
     }

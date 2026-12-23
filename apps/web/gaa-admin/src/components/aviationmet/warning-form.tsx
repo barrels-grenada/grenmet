@@ -5,7 +5,6 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { gotNoAnswer } from "@barrelsgd/ui/lib/lost-connection";
 import { useState } from "react";
 import type {
   FieldErrors,
@@ -63,14 +62,11 @@ export function WarningForm({
   now,
   onCancel,
   onCreated,
-  onNoAnswer,
   organisationId,
 }: {
   now: () => Date;
   onCancel: () => void;
   onCreated: (id: string) => void;
-  /** The save may have arrived: the desk reads its lists again. */
-  onNoAnswer?: () => void;
   organisationId: string;
 }) {
   const [values, setValues] = useState(() => initialValues(now()));
@@ -106,10 +102,7 @@ export function WarningForm({
         headers: { "X-Barrels-Organisation": organisationId },
       },
       {
-        onError: (error) => {
-          setFormError(actionErrorMessage(error));
-          if (gotNoAnswer(error)) onNoAnswer?.();
-        },
+        onError: (error) => setFormError(actionErrorMessage(error)),
         onSuccess: (warning) => onCreated(warning.id),
       }
     );

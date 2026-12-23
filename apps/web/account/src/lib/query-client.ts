@@ -1,4 +1,4 @@
-import { refuseWhenOffline } from "@barrelsgd/ui/lib/lost-connection";
+import { refuseWhenOffline } from "@barrelsgd/ui/lib/not-sent";
 import {
   MutationCache,
   onlineManager,

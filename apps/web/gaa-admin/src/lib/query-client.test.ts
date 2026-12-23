@@ -1,4 +1,5 @@
 import { ResponseError } from "@barrelsgd/api-client";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,7 @@ vi.mock("sonner", () => ({ toast: { dismiss: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
-import { queryClient, SAYS_LOST_ITSELF } from "./query-client";
+import { queryClient } from "./query-client";
 
 afterEach(() => {
   queryClient.clear();
@@ -38,17 +39,12 @@ it.each([
 });
 
 describe("a press without signal", () => {
-  function setOnline(online: boolean) {
-    vi.stubGlobal("navigator", { onLine: online });
-    onlineManager.setOnline(online);
-  }
-
-  it("fails at once, says that nothing was sent, and sends nothing later", async () => {
+  it("fails at once, says so, and is never sent later", async () => {
     // As the page does: this is what resumes held mutations on "online".
     queryClient.mount();
     const send = vi.fn().mockResolvedValue("sent");
     const press = new MutationObserver(queryClient, { mutationFn: send });
-    setOnline(false);
+    onlineManager.setOnline(false);
     press.mutate(undefined).catch(() => undefined);
     await vi.waitFor(() =>
       expect(press.getCurrentResult()).toMatchObject({
@@ -56,12 +52,10 @@ describe("a press without signal", () => {
         status: "error",
       })
     );
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining("Nothing was sent"),
-      expect.anything()
-    );
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith(NOT_SENT, expect.anything());
 
-    setOnline(true);
+    onlineManager.setOnline(true);
     await queryClient.resumePausedMutations();
     expect(send).not.toHaveBeenCalled();
 
@@ -69,8 +63,27 @@ describe("a press without signal", () => {
     expect(toast.dismiss).not.toHaveBeenCalled();
     await expect(press.mutate(undefined)).resolves.toBe("sent");
     expect(send).toHaveBeenCalledTimes(1);
-    expect(toast.dismiss).toHaveBeenCalledWith("lost-connection");
+    expect(toast.dismiss).toHaveBeenCalledWith("not-sent");
     queryClient.unmount();
+  });
+
+  it("refuses only the second of two calls when the signal goes in between", async () => {
+    const first = vi.fn(() => {
+      onlineManager.setOnline(false);
+      return Promise.resolve("first");
+    });
+    const second = vi.fn();
+    await new MutationObserver(queryClient, { mutationFn: first }).mutate(
+      undefined
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    await expect(
+      new MutationObserver(queryClient, { mutationFn: second }).mutate(
+        undefined
+      )
+    ).rejects.toThrow("You are offline.");
+    expect(second).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(NOT_SENT, expect.anything());
   });
 
   it("sends when the browser called itself offline from the start", async () => {
@@ -81,29 +94,11 @@ describe("a press without signal", () => {
     await expect(press.mutate(undefined)).resolves.toBe("sent");
   });
 
-  it("leaves the words to a page that has its own", async () => {
-    const press = new MutationObserver(queryClient, {
-      meta: SAYS_LOST_ITSELF,
-      mutationFn: () => Promise.reject(new TypeError("Failed to fetch")),
-    });
-    await expect(press.mutate(undefined)).rejects.toThrow("Failed to fetch");
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it("does not claim that when the answer was lost, and never tries twice", async () => {
-    setOnline(true);
-    const send = vi.fn(() => {
-      setOnline(false);
-      return Promise.reject(new TypeError("Failed to fetch"));
-    });
+  it("leaves a call that left and got no answer to the page", async () => {
+    const send = vi.fn(() => Promise.reject(new TypeError("Failed to fetch")));
     const press = new MutationObserver(queryClient, { mutationFn: send });
     await expect(press.mutate(undefined)).rejects.toThrow("Failed to fetch");
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining("It may or may not have arrived."),
-      expect.anything()
-    );
-    setOnline(true);
-    await queryClient.resumePausedMutations();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(1);
   });
 });

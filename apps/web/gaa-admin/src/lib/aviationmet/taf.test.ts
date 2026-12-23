@@ -1,9 +1,4 @@
 import type { TafPublic } from "@barrelsgd/api-client";
-import {
-  NO_ANSWER,
-  NOT_SENT,
-  NotSentError,
-} from "@barrelsgd/ui/lib/lost-connection";
 import { describe, expect, it } from "vitest";
 import type { TafFormValues } from "./taf";
 import {
@@ -384,9 +379,5 @@ describe("tafActionError", () => {
     expect(tafActionError(refusal(403))).toBe(
       "You are not allowed to do that."
     );
-  });
-  it("says in plain words that the connection was lost", () => {
-    expect(tafActionError(new NotSentError())).toBe(NOT_SENT);
-    expect(tafActionError(new TypeError("Failed to fetch"))).toBe(NO_ANSWER);
   });
 });

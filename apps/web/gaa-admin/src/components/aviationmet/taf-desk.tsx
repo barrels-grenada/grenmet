@@ -13,8 +13,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
 import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
-import { formatDesk } from "@/lib/aviationmet/warnings";
-import { listTrouble, StaleNotice } from "./desk-lists";
+import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
 
@@ -249,9 +248,9 @@ function Desk({
   if (lists.some((list) => list.isPending)) {
     return <p role="status">Loading TAFs…</p>;
   }
-  const trouble = listTrouble(lists);
-  const denied = trouble === "denied";
-  if (denied || trouble === "failed") {
+  const failed = lists.find((list) => list.isError);
+  if (failed) {
+    const denied = errorStatus(failed.error) === 403;
     return (
       <div>
         <Header {...headerProps} />
@@ -320,14 +319,11 @@ function Desk({
         </p>
       ) : null}
 
-      <StaleNotice onRetry={refetchAll} trouble={trouble} />
-
       {drafting ? (
         <TafForm
           mode={{ kind: "new" }}
           now={() => new Date()}
           onCancel={() => setDrafting(false)}
-          onNoAnswer={refetchAll}
           onSaved={(id) => {
             setDrafting(false);
             setSelected(id);

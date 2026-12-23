@@ -12,7 +12,7 @@ import { isJourneyStack } from "./journey-stack";
 const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
 const CLOCK_PATH = "/api/v1/hr/attendance/clock";
 const CODE = "e2e-no-such-clock-point";
-const NOTHING_SENT = /Nothing was sent/u;
+const NOT_SENT = /This was not sent and will not be sent later/u;
 
 test("a clock-in pressed without signal is not sent when the network returns", {
   tag: "@journey-offline-press",
@@ -46,9 +46,8 @@ test("a clock-in pressed without signal is not sent when the network returns", {
 
     await context.setOffline(true);
     await press.click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: NOTHING_SENT })
-    ).toBeVisible();
+    // One match only: the message is shown once per press.
+    await expect(page.getByText(NOT_SENT)).toBeVisible();
     await expect(code).toHaveValue(CODE);
     await expect(press).toBeEnabled();
 

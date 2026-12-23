@@ -17,6 +17,7 @@ import {
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -94,8 +95,6 @@ type SaveOutcome =
   | { kind: "approved"; id: string }
   | { kind: "confirm"; holder: RegisterObservationRead }
   | { kind: "rejected" }
-  /** No answer: the save may or may not have arrived. */
-  | { kind: "lost" }
   | null;
 
 // The form is locked while it asks the register or runs the checks. Without an answer
@@ -528,9 +527,6 @@ export function ERegister() {
     record: RegisterObservationRead;
   } | null>(null);
 
-  // The values of a save that got no answer, until the register says what it holds.
-  const uncertainRef = useRef<string | null>(null);
-
   // Approved observations by the values and the date keyed for them, an approval still
   // waiting to be confirmed, and a guard against two approvals running at once.
   const approvedRef = useRef<Map<string, RegisterObservationRead>>(new Map());
@@ -670,18 +666,15 @@ export function ERegister() {
     if (hour.kind === "stop") return hour.outcome;
     // A yes only authorises a correction of the entry shown in the question.
     if (!confirmed) {
-      const created = await answerOf(
-        eregisterCreateRegisterObservation({
-          body: record,
-          // What this form saw: the register refuses when it holds anything else by now.
-          query:
-            hour.kind === "free"
-              ? { expect_empty: true }
-              : { updated_at: hour.holder.updated_at },
-          throwOnError: false,
-        })
-      );
-      if (!created) return settleSave();
+      const created = await eregisterCreateRegisterObservation({
+        body: record,
+        // What this form saw: the register refuses when it holds anything else by now.
+        query:
+          hour.kind === "free"
+            ? { expect_empty: true }
+            : { updated_at: hour.holder.updated_at },
+        throwOnError: false,
+      });
       if (created.response?.status !== 409) return finishSave(created);
       // The hour changed since the look, or this draft was already sent.
       const looked = hour.kind === "replace" ? hour.holder : null;
@@ -708,7 +701,6 @@ export function ERegister() {
     confirmed?: RegisterObservationRead
   ): Promise<HourCheck> {
     const holder = await hourHolder(iso);
-    uncertainRef.current = null;
     if (!holder) {
       return ofHour().some(holdsHour)
         ? { kind: "stop", outcome: rejectedSince() }
@@ -757,58 +749,17 @@ export function ERegister() {
     );
   }
 
-  // Only the two calls that write can leave a save uncertain: null when no answer came.
-  async function answerOf(write: Promise<SaveResult>) {
-    try {
-      return await write;
-    } catch {
-      uncertainRef.current = formKey;
-      return null;
-    }
-  }
-
-  // After a write without an answer the register says whether it arrived. When it does
-  // not answer either, the look throws and the save stays uncertain.
-  async function settleSave(): Promise<SaveOutcome> {
-    const hour = await checkHour();
-    if (hour.kind === "stop") return hour.outcome;
-    if (hour.kind === "replace" && hour.unchanged) {
-      return finishSave({ data: hour.holder });
-    }
-    setSaveState("error");
-    return null;
-  }
-
-  // Three results: saved (or what holds the hour instead), null when nothing was
-  // saved, and lost while nobody can say.
-  async function trySave(
-    confirmed?: RegisterObservationRead
-  ): Promise<SaveOutcome> {
-    let outcome: SaveOutcome = null;
-    try {
-      outcome = await saveObservation(confirmed);
-    } catch {
-      setSaveState("error");
-    }
-    if (outcome || uncertainRef.current !== formKey) return outcome;
-    setSaveState("lost");
-    return { kind: "lost" };
-  }
-
   async function saveCorrection(
     holder: RegisterObservationRead,
     body: Record<string, string>
   ): Promise<SaveOutcome> {
-    const corrected = await answerOf(
-      eregisterCorrectRegisterObservation({
-        // The version that was shown: a later one is refused, and the form asks again.
-        body: { body },
-        path: { observation_id: holder.id },
-        query: { updated_at: holder.updated_at },
-        throwOnError: false,
-      })
-    );
-    if (!corrected) return settleSave();
+    const corrected = await eregisterCorrectRegisterObservation({
+      // The version that was shown: a later one is refused, and the form asks again.
+      body: { body },
+      path: { observation_id: holder.id },
+      query: { updated_at: holder.updated_at },
+      throwOnError: false,
+    });
     if (corrected.response?.status === 409) {
       // A correction or another save may have won the race since the lookup.
       const next = await hourHolder(holder.observed_at);
@@ -849,14 +800,26 @@ export function ERegister() {
     return { kind: "saved", record: saved };
   }
 
+  // These calls are no mutations, so nothing else looks at the signal before a press.
+  function noSignal(): boolean {
+    const online = onlineManager.isOnline();
+    setSaveState((current) => {
+      if (!online) return "offline";
+      return current === "offline" ? "idle" : current;
+    });
+    return !online;
+  }
+
+  // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
-    setSaving(true);
     if (action === "draft") closeApprovalQuestion();
+    if (noSignal()) return null;
+    setSaving(true);
     try {
-      const result = await trySave(confirmed);
+      const result = await saveObservation(confirmed);
       if (result?.kind === "confirm") {
         // Another entry holds the hour, or other values in the same one: the readings
         // are only here, and nothing of them can be sent.
@@ -874,6 +837,9 @@ export function ERegister() {
         setApprovalStatus("idle");
       }
       return result;
+    } catch {
+      setSaveState("error");
+      return null;
     } finally {
       setSaving(false);
     }
@@ -891,8 +857,7 @@ export function ERegister() {
     if (saved?.key === formKey) return saved.record.id;
     const result = await persistDraft("draft");
     if (!result || result.kind === "rejected") return null;
-    // The form says these itself: a question, or a save that may have arrived.
-    if (result.kind === "confirm" || result.kind === "lost") return;
+    if (result.kind === "confirm") return;
     return result.kind === "saved" ? result.record.id : result.id;
   });
 
@@ -997,11 +962,6 @@ export function ERegister() {
       setApprovalMessage("Not approved: the observation was not saved.");
       return;
     }
-    if (result?.kind === "lost") {
-      setApprovalStatus("error");
-      setApprovalMessage("Not approved: the save got no answer.");
-      return;
-    }
     if (!result) {
       setApprovalStatus("error");
       setApprovalMessage(
@@ -1019,6 +979,13 @@ export function ERegister() {
 
   async function acceptSaved(saved: RegisterObservationRead) {
     const { id } = saved;
+    if (!onlineManager.isOnline()) {
+      setApprovalStatus("error");
+      setApprovalMessage(
+        "Saved as a draft. You are offline: the approval was not sent and will not be sent later. Press again when the signal is back."
+      );
+      return;
+    }
     const pending = { body: saved.body, id, iso, key: formKey };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
@@ -1097,7 +1064,7 @@ export function ERegister() {
   // form stuck on "Approving…". The lock is the ref and the busy flag, not the
   // visible status, which moves while a run is still going.
   async function guardedApproval(work: () => Promise<void>) {
-    if (approvingRef.current) return;
+    if (approvingRef.current || noSignal()) return;
     approvingRef.current = true;
     setApprovalBusy(true);
     setApprovalStatus("working");
@@ -1167,7 +1134,6 @@ export function ERegister() {
   function startEmpty(at: Date) {
     formRef.current += 1;
     savedRef.current = null;
-    uncertainRef.current = null;
     setReplacement(null);
     setTypedAt(at);
     setStructuredValues(emptyForm(sessionUser.full_name, hourOf(at)));
@@ -1327,20 +1293,17 @@ export function ERegister() {
       {unfinished ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm">
           <p role="status">
-            {saveState === "lost"
-              ? `The observation of ${observedAt.replace("T", " ")} UTC may or may not be saved. Continue it and save again: the register then says which.`
-              : `The observation of ${observedAt.replace("T", " ")} UTC is not saved. Continue it, or remove it and start the next one.`}
+            The observation of {observedAt.replace("T", " ")} UTC is not saved.
+            Continue it, or remove it and start the next one.
           </p>
-          {saveState === "lost" ? null : (
-            <Button
-              disabled={working}
-              onClick={() => startEmpty(new Date())}
-              size="sm"
-              variant="outline"
-            >
-              Remove it and start empty
-            </Button>
-          )}
+          <Button
+            disabled={working}
+            onClick={() => startEmpty(new Date())}
+            size="sm"
+            variant="outline"
+          >
+            Remove it and start empty
+          </Button>
         </div>
       ) : null}
 

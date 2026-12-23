@@ -24,8 +24,6 @@ const RE_CHANGED = /changed since you read it/u;
 const RE_LATE = /Issuing now is late/u;
 const RE_VALID_START = /00, 06, 12 or 18Z exactly/u;
 const RE_ACCESS_FAILED = /could not check what you may do/u;
-const RE_NO_ANSWER = /may or may not have arrived/u;
-const RE_STALE = /could not be read again and may be out of date/u;
 const RE_REASON = /Give the reason/u;
 const RE_STATUS_DRAFT = /Draft, waiting for a check/u;
 
@@ -519,57 +517,6 @@ describe("TafDesk drafting", () => {
       valid_from: routineWindow().from.replace(":00Z", ":00.000Z"),
       valid_to: routineWindow().to.replace(":00Z", ":00.000Z"),
     });
-  });
-});
-
-describe("TafDesk without an answer to a save", () => {
-  async function saveWithoutAnswer(arrive: () => void) {
-    server.use(
-      http.post(`${API}/tafs`, () => {
-        arrive();
-        return HttpResponse.error();
-      })
-    );
-    renderDesk();
-    fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
-    const from = (await screen.findByLabelText(
-      "Valid from"
-    )) as HTMLInputElement;
-    await waitFor(() => expect(from.value).toBe(routineWindow().fromInput));
-    fireEvent.change(
-      screen.getByLabelText("Wind speed (kt)", { selector: "#base-speed" }),
-      { target: { value: "10" } }
-    );
-    fireEvent.change(
-      screen.getByLabelText("Visibility (m)", { selector: "#base-vis" }),
-      { target: { value: "9999" } }
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    await screen.findByText(RE_NO_ANSWER);
-  }
-  const speed = () =>
-    (
-      screen.getByLabelText("Wind speed (kt)", {
-        selector: "#base-speed",
-      }) as HTMLInputElement
-    ).value;
-
-  it("reads the lists again, so the draft that arrived is there to see", async () => {
-    await saveWithoutAnswer(() => {
-      rows = [taf()];
-    });
-    expect(
-      (await screen.findAllByRole("button", { name: RE_ROW })).length
-    ).toBeGreaterThan(0);
-    expect(speed()).toBe("10");
-  });
-
-  it("keeps the form and says so when the lists cannot be read again", async () => {
-    await saveWithoutAnswer(() => {
-      server.use(http.get(`${API}/tafs`, () => HttpResponse.error()));
-    });
-    expect(await screen.findByText(RE_STALE)).toBeTruthy();
-    expect(speed()).toBe("10");
   });
 });
 

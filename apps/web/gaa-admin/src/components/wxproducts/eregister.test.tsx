@@ -1,4 +1,5 @@
-import { NO_ANSWER } from "@barrelsgd/ui/lib/lost-connection";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -1523,10 +1524,8 @@ const AIR = "Air Temperature (TTT)";
 const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
-const MAYBE_SAVED =
-  /The observation of 2026-11-08 12:00 UTC may or may not be saved/u;
-const REMOVE_IT = "Remove it and start empty";
-const SEND_NOT_SAVED = /the observation is not saved/u;
+const APPROVAL_NOT_SENT =
+  /Saved as a draft\. You are offline: the approval was not sent/u;
 const NOT_STORED = /Draft could not be saved/u;
 const NOT_CHECKED =
   "Not saved: the checks could not run. What you typed is still here. Try again.";
@@ -2247,76 +2246,50 @@ describe("a new observation", () => {
     });
     await keyAir();
     press("Save draft");
-    // The register is asked at once, so nothing is called unsaved.
+    await screen.findByText(NOT_STORED);
+    press("Save draft");
     await screen.findByText(DRAFT_SAVED);
-    expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.correct).not.toHaveBeenCalled();
-    press("Observation archive");
-    expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
-    expect(screen.queryByRole("button", { name: REMOVE_IT })).toBeNull();
   });
 
-  it("says that nothing was saved when the register holds nothing after a lost answer", async () => {
-    mocks.create.mockRejectedValue(new TypeError("Failed to fetch"));
-    await keyAir();
-    press("Save draft");
-    await screen.findByText(NOT_STORED);
-    expect(screen.queryByText(NO_ANSWER)).toBeNull();
-  });
-
-  /** The network goes with the save, so nobody can say whether it arrived. */
-  function networkGoesWithTheSave() {
-    mocks.create.mockImplementation(() => {
-      mocks.list.mockRejectedValue(new TypeError("Failed to fetch"));
-      return Promise.reject(new TypeError("Failed to fetch"));
-    });
-  }
-
-  it("does not call a save without an answer unsaved", async () => {
-    networkGoesWithTheSave();
-    await keyAir();
-    press("Save draft");
-    await screen.findByText(NO_ANSWER);
-    expect(screen.queryByText(NOT_STORED)).toBeNull();
-    expect(boxValue(AIR)).toBe("284");
-    expect(isDisabled("Save draft")).toBe(false);
-    approve();
-    await screen.findByText("Not approved: the save got no answer.");
-
-    // Not known is not unsaved: the archive does not offer to remove it.
-    press("Observation archive");
-    expect(screen.getByText(MAYBE_SAVED)).toBeTruthy();
-    expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
-    expect(screen.queryByRole("button", { name: REMOVE_IT })).toBeNull();
-
-    // The register answers again and holds these values.
-    registerHoldsAsSaved({ ...SAVED, actor_id: "user-me" });
+  it("says that a save without signal was not sent, and sends it only when pressed again", async () => {
     mocks.create.mockResolvedValue({ data: SAVED });
-    fireEvent.click(screen.getByRole("button", { name: CONTINUE_ENTRY }));
+    await keyAir();
+    onlineManager.setOnline(false);
+    try {
+      press("Save draft");
+      await screen.findByText(NOT_SENT);
+      expect(screen.queryByText(NOT_STORED)).toBeNull();
+      expect(boxValue(AIR)).toBe("284");
+      const checks = mocks.validate.mock.calls.length;
+      approve();
+      expect(screen.getAllByText(NOT_SENT)).toHaveLength(1);
+      expect(mocks.validate).toHaveBeenCalledTimes(checks);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(mocks.create).not.toHaveBeenCalled();
+    await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
     press("Save draft");
     await screen.findByText(DRAFT_SAVED);
-    expect(screen.queryByText(NO_ANSWER)).toBeNull();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
   });
 
-  it("says one thing when the save before a send got no answer", async () => {
-    networkGoesWithTheSave();
-    await keyAir();
-    press("Send last obs");
-    press("Confirm");
-    await screen.findByText(NO_ANSWER);
-    await waitFor(() => expect(isDisabled("Save draft")).toBe(false));
-    expect(screen.queryByText(SEND_NOT_SAVED)).toBeNull();
-    expect(mocks.publish).not.toHaveBeenCalled();
-  });
-
-  it("does not say that it may have arrived when the network goes before the save", async () => {
-    await keyAir();
-    mocks.list.mockRejectedValue(new TypeError("Failed to fetch"));
-    press("Save draft");
-    await screen.findByText(NOT_STORED);
-    expect(screen.queryByText(NO_ANSWER)).toBeNull();
-    expect(mocks.create).not.toHaveBeenCalled();
+  it("does not send an approval when the signal goes after the save", async () => {
+    mocks.create.mockImplementation(() => {
+      onlineManager.setOnline(false);
+      return Promise.resolve({ data: SAVED });
+    });
+    try {
+      await keyAir();
+      approve();
+      await screen.findByText(APPROVAL_NOT_SENT);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(mocks.accept).not.toHaveBeenCalled();
   });
 
   it("saves nothing while the register cannot say who holds the hour", async () => {

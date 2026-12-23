@@ -1,13 +1,7 @@
 import type { WarningPublic } from "@barrelsgd/api-client";
-import {
-  NO_ANSWER,
-  NOT_SENT,
-  NotSentError,
-} from "@barrelsgd/ui/lib/lost-connection";
 import { describe, expect, it } from "vitest";
 import type { WarningFormValues } from "./warnings";
 import {
-  actionErrorMessage,
   checkRule,
   countdown,
   deskAccess,
@@ -303,14 +297,5 @@ describe("deskAccess", () => {
       canCheck: false,
       canIssue: false,
     });
-  });
-});
-
-describe("actionErrorMessage", () => {
-  it("says in plain words that the connection was lost", () => {
-    expect(actionErrorMessage(new NotSentError())).toBe(NOT_SENT);
-    expect(actionErrorMessage(new TypeError("Failed to fetch"))).toBe(
-      NO_ANSWER
-    );
   });
 });

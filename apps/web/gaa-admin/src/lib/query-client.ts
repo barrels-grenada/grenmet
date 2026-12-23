@@ -1,7 +1,4 @@
-import {
-  lostConnectionMessage,
-  refuseWhenOffline,
-} from "@barrelsgd/ui/lib/lost-connection";
+import { notSentMessage, refuseWhenOffline } from "@barrelsgd/ui/lib/not-sent";
 import {
   MutationCache,
   onlineManager,
@@ -65,25 +62,20 @@ const queryCache = new QueryCache({
   },
 });
 
-const LOST_TOAST = "lost-connection";
-
-/** Mutation `meta` of a page that says a lost connection in its own words. */
-export const SAYS_LOST_ITSELF = { saysLostItself: true };
+const NOT_SENT_TOAST = "not-sent";
 
 const mutationCache = new MutationCache({
   // Runs before the call of every mutation: what it throws ends the press.
   onMutate: () => refuseWhenOffline(onlineManager.isOnline()),
   // A press that went through ends the message about the one that did not.
   onSuccess: () => {
-    toast.dismiss(LOST_TOAST);
+    toast.dismiss(NOT_SENT_TOAST);
   },
-  onError: (error, _variables, _result, mutation) => {
+  onError: (error) => {
     if (isAuthFailure(error)) handleAuthFailure();
     // Said here for every page; one toast also for many presses.
-    const lost = lostConnectionMessage(error);
-    if (lost && !mutation.meta?.saysLostItself) {
-      toast.error(lost, { duration: 15_000, id: LOST_TOAST });
-    }
+    const words = notSentMessage(error);
+    if (words) toast.error(words, { duration: 15_000, id: NOT_SENT_TOAST });
   },
 });
 

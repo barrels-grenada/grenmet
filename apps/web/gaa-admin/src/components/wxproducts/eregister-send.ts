@@ -96,9 +96,8 @@ function errorDetail(error: unknown, status: number | undefined): string {
 /**
  * Email and WIS2 actions for the observation being keyed. `ensureSaved`
  * validates and saves the workbook (when it changed) and resolves its id, or
- * null when saving failed, or undefined when the form says itself why there is
- * nothing to send yet: the observer decides whether to replace an entry, or the
- * save got no answer. Both need a new send request.
+ * null when saving failed, or undefined while the observer decides whether
+ * to replace an entry. A replacement needs a new send request.
  */
 export function useObservationSends(
   ensureSaved: () => Promise<string | null | undefined>

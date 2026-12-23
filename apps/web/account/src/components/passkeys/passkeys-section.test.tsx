@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { configureApiClient } from "@barrelsgd/api-client";
-import { NOT_SENT } from "@barrelsgd/ui/lib/lost-connection";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import {
   cleanup,

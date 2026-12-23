@@ -15,12 +15,12 @@ import type { DeskAccess, DeskSection } from "@/lib/aviationmet/warnings";
 import {
   countdown,
   deskAccess,
+  errorStatus,
   formatDesk,
   isInForce,
   sectionOf,
   statusLabel,
 } from "@/lib/aviationmet/warnings";
-import { listTrouble, StaleNotice } from "./desk-lists";
 import { WarningPanel } from "./warning-detail";
 import { WarningForm } from "./warning-form";
 
@@ -217,9 +217,9 @@ function Desk({
   if (lists.some((list) => list.isPending)) {
     return <p role="status">Loading warnings…</p>;
   }
-  const trouble = listTrouble(lists);
-  const denied = trouble === "denied";
-  if (denied || trouble === "failed") {
+  const failed = lists.find((list) => list.isError);
+  if (failed) {
+    const denied = errorStatus(failed.error) === 403;
     return (
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -310,8 +310,6 @@ function Desk({
         </p>
       ) : null}
 
-      <StaleNotice onRetry={refetchAll} trouble={trouble} />
-
       {drafting ? (
         <WarningForm
           now={() => new Date()}
@@ -321,7 +319,6 @@ function Desk({
             setSelected(id);
             refetchAll();
           }}
-          onNoAnswer={refetchAll}
           organisationId={organisationId}
         />
       ) : null}

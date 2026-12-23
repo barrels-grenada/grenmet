@@ -13,7 +13,12 @@ import {
   WARNINGS_SECTION,
   warningsSection,
 } from "@/lib/picture";
-import { inDoubt, learn, PUBLIC_SITE } from "@/lib/public-warnings";
+import {
+  inDoubt,
+  isOlderNews,
+  learn,
+  PUBLIC_SITE,
+} from "@/lib/public-warnings";
 
 /** The aviation warnings must show a new warning within 30 s (#3783): poll at half that. */
 export const POLL_MS = 15_000;
@@ -344,6 +349,8 @@ export function NowView({
   const [readHere, setReadHere] = useState(now);
 
   const takeTurn = useTurns();
+  // When the picture on the screen was made.
+  const madeAt = useRef(initialPicture.generated_at);
 
   const refresh = useCallback(async () => {
     const overtaken = takeTurn();
@@ -359,12 +366,16 @@ export function NowView({
       }
       if (!response.ok) throw new Error(`status ${response.status}`);
       const next = (await response.json()) as ScreenPicture;
-      if (overtaken()) return;
+      // Each part is judged by its own time, whenever it was asked for.
+      const late = overtaken();
+      setPublicWarnings((known) => learn(known, next.public_warnings, late));
+      if (isOlderNews(next.generated_at, madeAt.current, late)) return;
+      madeAt.current = next.generated_at;
       setPicture(next);
-      setPublicWarnings((known) => learn(known, next.public_warnings));
       setLastGood(new Date());
       setReadHere(Date.now());
-      setFailed(false);
+      // A later read that failed still says that the screen cannot refresh.
+      if (!late) setFailed(false);
     } catch {
       if (overtaken()) return;
       setFailed(true);
@@ -397,10 +408,8 @@ export function NowView({
   // Missing, unreadable or future-dated (over 1 minute) generation time is untrustworthy too.
   const dated = Number.isFinite(generated) && generated - now <= FUTURE_SKEW_MS;
   const dataOld = !dated || now - generated > DATA_STALE_MS;
-  const lastGoodAt = lastGood.getTime();
-  const shownSince = dataOld && dated ? generated : lastGoodAt;
   // Without a time to trust, nothing is said about what was so at some moment.
-  const shownAt = dated ? formatTime(new Date(shownSince).toISOString()) : null;
+  const shownAt = dated ? formatTime(new Date(generated).toISOString()) : null;
   const unanswered = failed || now - readHere > staleMs;
   const stale = unanswered || dataOld;
 

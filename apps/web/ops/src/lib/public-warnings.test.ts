@@ -3,7 +3,7 @@ import type {
   PublicWarningLater,
   PublicWarnings,
 } from "@barrelsgd/api-client";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicWarningsList } from "@/lib/public-warnings";
 import { learn, mostSevere, readFeed } from "@/lib/public-warnings";
 
@@ -165,21 +165,22 @@ describe("readFeed, for a list a moment older than the screen", () => {
     starts,
   });
 
-  it("counts a start and an end that have come since the list was made", () => {
+  it("counts a start that has come since the list was made", () => {
     const read = readFeed(
       feed({
         groups: [
           {
             name: "Flood",
-            alerts: [
-              ends("test-ends-now", "2026-12-24T16:00:30Z"),
-              ends("test-ends-next", "2026-12-24T16:00:31Z"),
-            ],
+            alerts: [ends("test-ends-next", "2026-12-24T16:00:31Z")],
           },
         ],
         later: [
           begins("test-starts-now", "2026-12-24T16:00:30Z"),
           begins("test-starts-next", "2026-12-24T16:00:31Z"),
+          {
+            ...begins("test-over", "2026-12-24T16:00:10Z"),
+            expires: "2026-12-24T16:00:30Z",
+          },
         ],
       }),
       NOW
@@ -194,6 +195,22 @@ describe("readFeed, for a list a moment older than the screen", () => {
     ]);
     // One that has begun is told like any in effect, with its end only.
     expect(read.inEffect.some((one) => "starts" in one)).toBe(false);
+  });
+
+  it("cannot say what is left when one in effect has ended since", () => {
+    // The API names only the strongest running part: a weaker one may run on.
+    const read = readFeed(
+      feed({
+        groups: [
+          {
+            name: "Flood",
+            alerts: [ends("test-ends-now", "2026-12-24T16:00:30Z"), storm],
+          },
+        ],
+      }),
+      NOW
+    );
+    expect(read).toEqual({ status: "unavailable" });
   });
 
   it("names a warning once, by the stronger of its parts that run", () => {
@@ -218,5 +235,34 @@ describe("readFeed, for a list a moment older than the screen", () => {
       ["test-flood", "Extreme"],
     ]);
     expect(read.later).toEqual([]);
+  });
+});
+
+describe("learn, of answers that hold older news", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const listOf = (as_of: string) => readFeed(feed({ as_of }), NOW);
+  const newer = listOf("2026-12-24T16:00:20Z");
+  const older = listOf("2026-12-24T16:00:05Z");
+
+  it("keeps the newer list, and takes a newer one also when it comes late", () => {
+    const known = learn(null, newer);
+    expect(learn(known, older)).toBe(known);
+    expect(learn(learn(null, older), newer, true)).toEqual({
+      current: true,
+      last: newer,
+    });
+  });
+
+  it("lets a failure that was overtaken say nothing", () => {
+    const known = learn(null, newer);
+    expect(learn(known, { status: "unavailable" }, true)).toBe(known);
+    expect(learn(known, { status: "unavailable" }).current).toBe(false);
   });
 });

@@ -478,3 +478,60 @@ describe("a picture dated in the future", () => {
     expect(aviation).not.toHaveTextContent("None was active");
   });
 });
+
+describe("answers that hold older news", () => {
+  const fresh = picture({
+    generated_at: "2026-12-16T12:00:20Z",
+    sections: [{ key: "aviationmet", enabled: true, items: [warning] }],
+  });
+  const cached = picture({ generated_at: "2026-12-16T12:00:05Z" });
+
+  it.each([
+    ["the older copy comes to the later read", [fresh, cached], [0, 1]],
+    ["the newer one comes to the earlier read, last", [fresh, cached], [1, 0]],
+  ])("never replace a newer picture: %s", async (_, bodies, order) => {
+    const answers: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push(resolve);
+          })
+      )
+    );
+    render(<NowView initialPicture={picture()} org="gaa" pollMs={1000} />);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    for (const turn of order) {
+      await act(async () => {
+        answers[turn]?.(
+          new Response(JSON.stringify(bodies[turn]), { status: 200 })
+        );
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+    expect(screen.getByText(warning.title)).toBeInTheDocument();
+  });
+});
+
+describe("what is said about the past", () => {
+  it("names when the picture was made, not when it arrived", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "2026-12-16T11:57:00Z" })}
+        org="gaa"
+        pollMs={1000}
+      />
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      formatTime("2026-12-16T11:57:00Z")
+    );
+    expect(
+      screen.getByRole("region", { name: "Aviation warnings" })
+    ).toHaveTextContent(
+      `None was active at ${formatTime("2026-12-16T11:57:00Z")}`
+    );
+  });
+});

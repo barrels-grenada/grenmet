@@ -40,9 +40,10 @@ const asRunning = ({
 
 /**
  * The public feed as the Now view shows it. The API decides what is in effect, what
- * starts later and what is gone. The list can be a little older than this moment, so a
- * start or an end that has come since counts by the warning's own times. Practice is
- * set apart, so that it never reaches a screen as a warning.
+ * starts later and what is gone. The list can be a little older than this moment: a
+ * start that has come since counts by the warning's own times, and after an end of one
+ * in effect the list is not known until the API has made a new one. Practice is set
+ * apart, so that it never reaches a screen as a warning.
  */
 export function readFeed(
   feed: PublicWarnings,
@@ -57,6 +58,9 @@ export function readFeed(
   const hasBegun = ({ starts }: PublicWarningLater) =>
     Date.parse(starts) <= now;
   const started = feed.groups.flatMap((group) => group.alerts);
+  // The API names only the strongest running part of a warning. When one it named has
+  // ended since, a weaker part may still run: the list cannot say what is left.
+  if (started.some(over)) return { status: "unavailable" };
   const later = feed.later ?? [];
   const running = [...started, ...later.filter(hasBegun).map(asRunning)]
     .filter((one) => !over(one))
@@ -124,12 +128,40 @@ export function inDoubt(
   return unanswered || (last !== null && now - Date.parse(last.asOf) > OLD_MS);
 }
 
+/**
+ * Whether an answer holds older news than what the screen has. Its own time says so,
+ * also of an answer that was asked for later: it may be a copy kept on the way. Where
+ * the times cannot say (the same, unreadable, or not yet come), the answer to the read
+ * asked for last stands: `late` says that a later one has answered already.
+ */
+export function isOlderNews(
+  made: string,
+  shown: string,
+  late: boolean
+): boolean {
+  const next = Date.parse(made);
+  const kept = Date.parse(shown);
+  const cannotSay =
+    next === kept ||
+    !Number.isFinite(next - kept) ||
+    kept - Date.now() > FUTURE_SKEW_MS;
+  return cannotSay ? late : next < kept;
+}
+
 /** An answer without the list (an older server) counts as a failed read. */
 export function learn(
   known: PublicWarningsKnown | null,
-  read: PublicWarningsRead | undefined
+  read: PublicWarningsRead | undefined,
+  late = false
 ): PublicWarningsKnown {
-  return read?.status === "ok"
-    ? { current: true, last: read }
-    : { current: false, last: known?.last ?? null };
+  if (read?.status !== "ok") {
+    // A failure that a later answer has overtaken says nothing.
+    return late && known
+      ? known
+      : { current: false, last: known?.last ?? null };
+  }
+  if (known?.last && isOlderNews(read.asOf, known.last.asOf, late)) {
+    return known;
+  }
+  return { current: true, last: read };
 }

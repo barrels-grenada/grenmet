@@ -450,3 +450,81 @@ async def test_somebody_without_the_right_gets_403_not_a_409(
     )
 
     assert response.status_code == 403, response.text
+
+
+async def _setup_holder(db: AsyncSession) -> tuple[User, uuid.UUID]:
+    """Somebody with HR Setup for the organisation, without the key for a grade."""
+    holder = await make_user(db)
+    holder_id = holder.id
+    role, _ = await make_role_with_permission(db, "hr.setup.manage")
+    await assign_role(db, user=holder, role=role, scope=RoleAssignmentScope.ALL)
+    return holder, holder_id
+
+
+@pytest.mark.asyncio
+async def test_a_missing_key_for_the_grade_is_a_403_also_on_an_old_page(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """The keys are checked first: only who may save learns that the page is old."""
+    _, person = await _seed(db_async)
+    pid = person.id
+    if await db_async.get(Grade, "GRADE_VER_C") is None:
+        db_async.add(
+            Grade(id="GRADE_VER_C", department_id=DEPT, code="C", label="C", rank=2)
+        )
+        await db_async.commit()
+    _, hid = await _setup_holder(db_async)
+
+    another_grade = await async_client.put(
+        SETUP.format(pid),
+        json={**_same("not-the-version"), "grade_id": "GRADE_VER_C"},
+        headers=_headers(hid),
+    )
+    details_only = await async_client.put(
+        SETUP.format(pid), json=_same("not-the-version"), headers=_headers(hid)
+    )
+
+    assert another_grade.status_code == 403, another_grade.text
+    assert details_only.status_code == 409, details_only.text
+
+
+@pytest.mark.asyncio
+async def test_the_first_grade_after_a_move_needs_the_key_for_a_grade(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """A move clears the grade, and that opens no way around the key for a grade."""
+    from src.hr import service as hr_service
+
+    caller, person = await _seed(db_async)
+    pid = person.id
+    await hr_service.update_employment_for_user(
+        session=db_async,
+        current_user=caller,
+        target_user_id=pid,
+        employment_update=EmploymentUpdate(department_id=OTHER_DEPT),
+        console_guard=TRUSTED,
+    )
+    holder, hid = await _setup_holder(db_async)
+    choose = {"department_id": OTHER_DEPT, "grade_id": OTHER_GRADE}
+
+    refused = await async_client.put(
+        SETUP.format(pid), json=choose, headers=_headers(hid)
+    )
+
+    assert refused.status_code == 403, refused.text
+    db_async.expire_all()
+    record = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == pid)
+    )
+    assert record is not None
+    assert record.grade_id is None
+
+    await db_async.refresh(holder)
+    with_key, _ = await make_role_with_permission(db_async, "hr.employment.grade")
+    await assign_role(
+        db_async, user=holder, role=with_key, scope=RoleAssignmentScope.ALL
+    )
+    allowed = await async_client.put(
+        SETUP.format(pid), json=choose, headers=_headers(hid)
+    )
+    assert allowed.status_code == 200, allowed.text

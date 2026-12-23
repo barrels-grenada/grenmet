@@ -471,6 +471,14 @@ async def save_staff(
     ).first()
     # What is stored now, for the version check; a new record is not stored yet.
     stored_employment = employment
+    # The last grade of somebody who is employed. A move on the Users page clears the
+    # one of the employment; the credential still says that there was one, so the first
+    # grade after a move needs the grade key like any other change of grade.
+    last_grade_id = (
+        employment.grade_id or (credential.grade_id if credential else None)
+        if employment
+        else None
+    )
     department = await department_for(session, body.department_id)
     if employment and employment.organisation_id != department.organisation_id:
         raise AppException(
@@ -517,7 +525,7 @@ async def save_staff(
                 "organisation-wide HR employment authority",
                 403,
             )
-    elif employment.grade_id is not None and employment.grade_id != body.grade_id:
+    elif last_grade_id is not None and last_grade_id != body.grade_id:
         # Same department, another grade: its own key (#4134), at the department.
         await require_organisation_permission(
             session,

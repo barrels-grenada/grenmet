@@ -17,6 +17,7 @@ const NOT_LOADED = /could not be loaded/u;
 const RETRY_NAME = /^Retry /u;
 const ALERT = "11111111-2222-4333-8444-555555555555";
 const base = { attempts: 0, key: "email", label: "Email" } as const;
+const NO_MAIL = { accepted: 0, failed: 0, skipped: 0, waiting: 0 };
 
 describe("AlertDelivery", () => {
   it("shows only positive email counts and explains acceptance", () => {
@@ -45,14 +46,18 @@ describe("AlertDelivery", () => {
     expect(within(push).getByText("Delivered")).toBeTruthy();
   });
 
-  it("keeps the old wording when counts are unavailable", () => {
+  it.each([
+    ["no email was queued", "No subscribers", NO_MAIL],
+    ["the numbers were deleted", "Result no longer kept", null],
+    ["the answer is from before the numbers", "Delivered", undefined],
+  ])("says what is known of the emails when %s", (_when, words, recipients) => {
     render(
       <AlertDelivery
         alertId={ALERT}
-        channels={[{ ...base, status: "succeeded", recipients: null }]}
+        channels={[{ ...base, status: "succeeded", recipients }]}
       />
     );
-    expect(screen.getByText("Delivered")).toBeTruthy();
+    expect(screen.getByText(words)).toBeTruthy();
   });
 
   it("shows each channel with status, attempts and the error class", () => {

@@ -89,6 +89,14 @@ async def test_only_finished_jobs_count(db_async: AsyncSession) -> None:
                 status=CapJobStatus.SUCCEEDED,
                 result={"queued": 1, "subscribers": 1},
             ),
+            # It failed before it queued anything, so no email can tell.
+            CapJobEvent(
+                alert_id=alert.id,
+                kind="publish.email",
+                status=CapJobStatus.FAILED,
+                updated_at=old,
+                result={"error_class": "PublishError"},
+            ),
             # Queued, running and skipped jobs prove no delivery.
             CapJobEvent(
                 alert_id=alert.id, kind="publish.push", status=CapJobStatus.QUEUED
@@ -108,6 +116,8 @@ async def test_only_finished_jobs_count(db_async: AsyncSession) -> None:
     assert by_key["social"].last_error_class == "ImageError"
     assert "secret" not in by_key["social"].model_dump_json()
     assert by_key["email"].last_success_at is None
+    assert by_key["email"].last_failure_at == old
+    assert by_key["email"].last_error_class == "PublishError"
     assert by_key["push"].last_success_at is None
     assert by_key["push"].last_failure_at is None
     assert by_key["webhooks"].last_success_at is None

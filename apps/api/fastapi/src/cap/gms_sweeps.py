@@ -10,7 +10,7 @@ Notifications carry a summary and a link only.
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import String, cast, exists, func, select
+from sqlalchemy import Exists, String, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.delivery import mail_prefixes
@@ -119,18 +119,33 @@ async def delivery_failed(session: AsyncSession, now: datetime | None = None) ->
 
 
 async def email_failed(session: AsyncSession, now: datetime | None = None) -> int:
-    """Tell the duty team once when mail fails after the job succeeded."""
+    """Tell the duty team when emails of a warning failed for good after the job succeeded.
+
+    At most twice for each job: with the numbers so far when others still wait after
+    ``MAIL_WAIT``, and with the final numbers when none waits. So a first small number
+    is not the last word.
+    """
     moment = gms_sweeps.utc_moment(now)
     end = gms_sweeps.naive_utc(moment)
     prefix = f"{gms.SEND_FAILED}:cap_mail:"
-    # The usual dedupe key is per person. Skip jobs already reported to an
-    # earlier shift too, and keep each warning's link in its own notice.
-    reported = exists().where(
-        Notification.event_key == gms.SEND_FAILED,
-        Notification.group_key == prefix + cast(CapJobEvent.id, String),
-    )
+    so_far = ":so_far"
+
+    # The usual dedupe key is per person. Look at what an earlier shift was told
+    # too, and keep each warning's link in its own notice.
+    def reported(suffix: str) -> Exists:
+        return exists().where(
+            Notification.event_key == gms.SEND_FAILED,
+            Notification.group_key == prefix + cast(CapJobEvent.id, String) + suffix,
+        )
+
     jobs = await session.execute(
-        select(CapJobEvent.id, CapJobEvent.created_at, CapAlert.id, CapAlert.identifier)
+        select(
+            CapJobEvent.id,
+            CapJobEvent.created_at,
+            CapAlert.id,
+            CapAlert.identifier,
+            reported(so_far),
+        )
         .join(CapAlert, CapAlert.id == CapJobEvent.alert_id)
         .where(
             CapJobEvent.kind == "publish.email",
@@ -138,28 +153,37 @@ async def email_failed(session: AsyncSession, now: datetime | None = None) -> in
             CapJobEvent.updated_at.between(end - DELIVERY_LOOKBACK, end),
             CapAlert.status == CapStatus.ACTUAL,
             CapAlert.scope == CapScope.PUBLIC,
-            ~reported,
+            ~reported(""),
         )
+        .order_by(CapJobEvent.created_at.desc())
+        .limit(gms_sweeps.MAX_ROWS)
     )
     recipients = None
     told = 0
-    for job_id, queued_at, alert_id, identifier in jobs:
+    for job_id, queued_at, alert_id, identifier, told_so_far in jobs:
         counts = await mail_counts.count_mail(
             session, *mail_prefixes(alert_id, identifier)
         )
-        if not counts.failed or (counts.waiting and queued_at + MAIL_WAIT > end):
+        if not counts.failed:
+            continue
+        if counts.waiting and (told_so_far or queued_at + MAIL_WAIT > end):
             continue
         if recipients is None:
             recipients = await gms.duty_or_holders(
                 session, gms.SENDER_PERMISSIONS, now=moment
             )
         total = counts.total
-        detail = (
-            f"None of the {total} emails of a warning could be delivered."
-            if counts.failed == total
-            else f"{counts.failed} of {total} emails of a warning could not be delivered."
-        )
         key = f"{prefix}{job_id}"
+        if counts.waiting:
+            key += so_far
+            detail = (
+                f"{counts.failed} of {total} emails of a warning could not be delivered "
+                f"so far. Still waiting: {counts.waiting}."
+            )
+        elif counts.failed == total:
+            detail = f"None of the {total} emails of a warning could be delivered."
+        else:
+            detail = f"{counts.failed} of {total} emails of a warning could not be delivered."
         told += await gms.tell(
             session,
             gms.SEND_FAILED,

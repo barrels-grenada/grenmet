@@ -80,7 +80,7 @@ async def get_channel_status(
             last_success_at=await _public_feed_published_at(session),
         )
     ]
-    kinds = [kind for key, _, kind in JOB_CHANNELS if key != "email"]
+    kinds = [kind for _, _, kind in JOB_CHANNELS]
     # A push or webhook job with nobody to send to delivers nothing.
     sent = CapJobEvent.result["count"].as_integer()
     delivered = sa.and_(
@@ -115,11 +115,13 @@ async def get_channel_status(
     mail = await mail_counts.count_mail(
         session, EMAIL_PREFIX, OLD_EMAIL_PREFIX, include_nested=True
     )
-    times["publish.email"] = (
-        mail.last_sent_at,
-        mail.last_failure_at,
-        mail.last_error_class,
-    )
+    # An email counts when the mail service took it, not when its job ended. A job that
+    # failed before it queued anything is a failure too: the later one is shown.
+    _, job_failed_at, job_class = times.get("publish.email", (None, None, None))
+    failed_at, error = mail.last_failure_at, mail.last_error_class
+    if job_failed_at and (failed_at is None or job_failed_at > failed_at):
+        failed_at, error = job_failed_at, job_class
+    times["publish.email"] = (mail.last_sent_at, failed_at, error)
     for key, label, kind in JOB_CHANNELS:
         ok, bad, cls = times.get(kind, (None, None, None))
         channels.append(

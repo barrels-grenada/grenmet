@@ -70,16 +70,20 @@ function publicFeedWords(alert: Reach): string {
   return listed ? drillWords(alert) : "Not on the website";
 }
 
+const MAIL_OUTCOMES = ["accepted", "failed", "waiting", "skipped"] as const;
+
 function statusWords(
   channel: CapDeliveryChannelPublic,
   alert: Reach | undefined
 ): string {
-  if (
-    channel.key === "email" &&
-    channel.recipients &&
-    channel.status === "succeeded"
-  ) {
-    return "Sent";
+  if (channel.key === "email" && channel.status === "succeeded") {
+    const { recipients } = channel;
+    // The numbers go after 90 days. An answer without the field is from an older API.
+    if (recipients === null) return "Result no longer kept";
+    if (recipients)
+      return MAIL_OUTCOMES.some((key) => recipients[key] > 0)
+        ? "Sent"
+        : "No subscribers";
   }
   return channel.key === "public_feed" &&
     channel.status === "succeeded" &&
@@ -87,8 +91,6 @@ function statusWords(
     ? publicFeedWords(alert)
     : STATUS_WORDS[channel.status];
 }
-
-const MAIL_OUTCOMES = ["accepted", "failed", "waiting", "skipped"] as const;
 
 function MailCounts({
   counts,

@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import RoleAssignmentScope
+from src.auth.models import RoleAssignmentScope, User
 from src.cap import channel_status, delivery, gms_sweeps
-from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
+from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
 from src.cap.schemas import CapDeliveryChannelPublic
 from src.exceptions import AppException
 from src.notifications import gms
@@ -126,19 +126,28 @@ async def test_mails_named_the_way_before_are_still_counted(
     db_async: AsyncSession,
 ) -> None:
     alert = await _add_published_alert(db_async)
+    # Another warning whose identifier looks like the id of the first one.
+    other = await _add_published_alert(db_async)
+    other.identifier = str(alert.id)
     now = utc_now()
     db_async.add_all(
         [
-            _job(alert, 2, now),
+            _job(alert, 3, now),
+            _job(other, 1, now),
             _mail(_named_before(alert.identifier), "sent", now),
             _mail(_named_before(alert.identifier), "failed", now),
+            _mail(_named(alert), "sent", now),
+            _mail(_named_before(other.identifier), "failed", now),
         ]
     )
     await db_async.commit()
 
     counted = (await _email(db_async, alert)).recipients
     assert counted is not None
-    assert (counted.accepted, counted.failed) == (1, 1)
+    assert (counted.accepted, counted.failed) == (2, 1)
+    counted = (await _email(db_async, other)).recipients
+    assert counted is not None
+    assert (counted.accepted, counted.failed) == (0, 1)
     view = await channel_status.get_channel_status(
         session=db_async, current_user=await make_user(db_async, superuser=True)
     )
@@ -182,6 +191,15 @@ async def test_latest_mail_times_and_safe_error_class(db_async: AsyncSession) ->
     db_async.add_all(
         [
             _job(alert, 4, earlier),
+            # A job that failed earlier: the later failure is the one shown.
+            CapJobEvent(
+                alert_id=alert.id,
+                kind="publish.email",
+                status=CapJobStatus.FAILED,
+                result={"error_class": "PublishError"},
+                created_at=earlier - timedelta(minutes=5),
+                updated_at=earlier - timedelta(minutes=5),
+            ),
             first,
             second,
             Outbox(
@@ -236,6 +254,87 @@ async def test_final_mail_failure_cannot_retry_the_job(db_async: AsyncSession) -
     assert refused.value.status_code == 409
 
 
+async def _sender(db: AsyncSession) -> User:
+    """Somebody who is told when a warning's emails fail."""
+    sender = await make_user(db)
+    role, _ = await make_role_with_permission(db, "cap.integrations.manage")
+    await assign_role(db, user=sender, role=role, scope=RoleAssignmentScope.ALL)
+    return sender
+
+
+async def _told(db: AsyncSession, sender: User) -> list[str]:
+    """What the person was told of failed emails, oldest first."""
+    notes = await db.scalars(
+        select(Notification)
+        .where(
+            Notification.event_key == gms.SEND_FAILED,
+            Notification.recipient_user_id == sender.id,
+        )
+        .order_by(Notification.created_at)
+    )
+    return [note.body for note in notes]
+
+
+async def test_a_first_small_number_is_not_the_last_word(
+    db_async: AsyncSession,
+) -> None:
+    sender = await _sender(db_async)
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    queued = now - timedelta(minutes=40)
+    db_async.add(_job(alert, 3, queued))
+    db_async.add_all(
+        _mail(_named(alert), outcome, queued)
+        for outcome in ("failed", "pending", "retry")
+    )
+    await db_async.commit()
+    first = (
+        "1 of 3 emails of a warning could not be delivered so far. Still waiting: 2."
+    )
+
+    moment = now.replace(tzinfo=UTC)
+    for _ in range(2):  # the second run says nothing new
+        await gms_sweeps.email_failed(db_async, moment)
+        await db_async.commit()
+        assert await _told(db_async, sender) == [first]
+
+    await db_async.execute(
+        update(OutboundEmail)
+        .where(OutboundEmail.dedupe_key.startswith(f"{_named(alert)}:"))
+        .values(status="failed", next_retry_at=None)
+    )
+    await db_async.commit()
+    for _ in range(2):
+        await gms_sweeps.email_failed(db_async, moment + timedelta(minutes=5))
+        await db_async.commit()
+        assert await _told(db_async, sender) == [
+            first,
+            "None of the 3 emails of a warning could be delivered.",
+        ]
+
+
+@pytest.mark.parametrize(
+    ("status", "scope"),
+    [
+        (CapStatus.EXERCISE, CapScope.PUBLIC),
+        (CapStatus.ACTUAL, CapScope.RESTRICTED),
+    ],
+)
+async def test_no_duty_notice_for_an_exercise_or_a_restricted_warning(
+    db_async: AsyncSession, status: CapStatus, scope: CapScope
+) -> None:
+    sender = await _sender(db_async)
+    alert = await _add_published_alert(db_async)
+    alert.status = status
+    alert.scope = scope
+    now = utc_now()
+    db_async.add_all([_job(alert, 1, now), _mail(_named(alert), "failed", now)])
+    await db_async.commit()
+    await gms_sweeps.email_failed(db_async, now.replace(tzinfo=UTC))
+    await db_async.commit()
+    assert await _told(db_async, sender) == []
+
+
 @pytest.mark.parametrize(
     ("outcomes", "minutes", "expected"),
     [
@@ -253,7 +352,7 @@ async def test_final_mail_failure_cannot_retry_the_job(db_async: AsyncSession) -
         (
             ("failed", "pending"),
             30,
-            "1 of 2 emails of a warning could not be delivered.",
+            "1 of 2 emails of a warning could not be delivered so far. Still waiting: 1.",
         ),
         (("sent", "sent"), 31, None),
         (("failed", "failed"), 24 * 60 + 1, None),
@@ -265,9 +364,7 @@ async def test_duty_notice_once(
     minutes: int,
     expected: str | None,
 ) -> None:
-    sender = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "cap.integrations.manage")
-    await assign_role(db_async, user=sender, role=role, scope=RoleAssignmentScope.ALL)
+    sender = await _sender(db_async)
     alert = await _add_published_alert(db_async)
     now = utc_now()
     queued = now - timedelta(minutes=minutes)

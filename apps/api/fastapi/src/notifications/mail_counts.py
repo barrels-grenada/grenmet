@@ -39,7 +39,7 @@ def _under(prefix: str, *, include_nested: bool) -> sa.ColumnElement[bool]:
 
 
 async def count_mail(
-    session: AsyncSession, *prefixes: str, include_nested: bool = False
+    session: AsyncSession, prefix: str, *more: str, include_nested: bool = False
 ) -> MailCounts:
     """Count one batch, or all batches under the prefixes with include_nested.
 
@@ -86,7 +86,9 @@ async def count_mail(
         )
         .where(
             OutboundEmail.dedupe_key.is_not(None),
-            sa.or_(*(_under(p, include_nested=include_nested) for p in prefixes)),
+            sa.or_(
+                *(_under(p, include_nested=include_nested) for p in (prefix, *more))
+            ),
         )
     )
     pending, accepted, failures, skipped, sent_at, failed_at, error = (

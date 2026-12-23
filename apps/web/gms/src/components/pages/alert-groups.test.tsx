@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AlertGroups } from "@/components/pages/alert-groups";
-import type { AlertsResult } from "@/lib/cap-alerts";
+import type { AlertsResult, LaterWarning } from "@/lib/cap-alerts";
 import { severityLevel } from "@/lib/cap-alerts";
 import {
   WARNING_LEVEL_SURFACE,
@@ -12,7 +12,7 @@ import {
 const OTHER_WARNINGS = /^Other warnings in effect:/u;
 const NOT_LIVE = /Exercise: not a live warning/u;
 const OTHER_LATER = /^Other warnings that start later: Gale Warning\./u;
-const LATER = {
+const LATER: LaterWarning = {
   areas: ["South"],
   event: "Gale Warning",
   expires: "2026-10-19T04:00:00Z",
@@ -22,7 +22,7 @@ const LATER = {
   severity: "Extreme",
   starts: "2026-10-18T22:00:00Z",
   status: "Actual",
-} as const;
+};
 const COMING: AlertsResult = {
   activeCount: 0,
   groups: [],

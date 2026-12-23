@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WarningRibbon } from "@/components/warning-ribbon";
-import type { AlertsResult } from "@/lib/cap-alerts";
+import type { AlertsResult, LaterWarning } from "@/lib/cap-alerts";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const NONE: AlertsResult = { activeCount: 0, groups: [], status: "ok" };
-const LATER = {
+const LATER: LaterWarning = {
   areas: ["South"],
   event: "Gale Warning",
   expires: "2026-10-19T04:00:00Z",
@@ -15,7 +15,7 @@ const LATER = {
   severity: "Extreme",
   starts: "2026-10-18T22:00:00Z",
   status: "Actual",
-} as const;
+};
 
 it("is silent only while no warning is in effect or to come", () => {
   const { container, rerender } = render(<WarningRibbon alerts={NONE} />);

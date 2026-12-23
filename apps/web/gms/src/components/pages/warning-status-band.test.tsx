@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
-import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus, LaterWarning } from "@/lib/cap-alerts";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const INCOMPLETE_LIST = /this list may be incomplete/u;
@@ -11,7 +11,7 @@ const GREEN_OK = /Green alerts OK/u;
 const GREEN_NOT_RESPONDING = /Green alerts not responding/u;
 const ALL_CLEAR: AlertsResult = { status: "ok", groups: [], activeCount: 0 };
 const UNAVAILABLE: AlertsResult = { status: "unavailable" };
-const LATER = {
+const LATER: LaterWarning = {
   areas: ["South"],
   event: "Gale Warning",
   expires: "2026-10-19T04:00:00Z",
@@ -21,7 +21,7 @@ const LATER = {
   severity: "Extreme",
   starts: "2026-10-18T22:00:00Z",
   status: "Actual",
-} as const;
+};
 
 describe("WarningStatusBand icon", () => {
   it("uses a shield check only for the all-clear", () => {

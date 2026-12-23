@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
+import type { AlertsResult, GreenStatus, LaterWarning } from "@/lib/cap-alerts";
 import {
   alertsDisplayLevel,
   alertsLevel,
@@ -9,7 +9,7 @@ import {
 } from "@/lib/cap-alerts";
 
 const NONE: AlertsResult = { status: "ok", activeCount: 0, groups: [] };
-const LATER = {
+const LATER: LaterWarning = {
   areas: ["South"],
   event: "Gale Warning",
   expires: "2026-10-19T04:00:00Z",
@@ -19,7 +19,7 @@ const LATER = {
   severity: "Extreme",
   starts: "2026-10-18T22:00:00Z",
   status: "Actual",
-} as const;
+};
 const COMING: AlertsResult = { ...NONE, later: [LATER] };
 const green = (
   count: number,

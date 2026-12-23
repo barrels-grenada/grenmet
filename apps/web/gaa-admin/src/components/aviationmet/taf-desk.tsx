@@ -11,9 +11,18 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
-import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
-import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
+import type { TafAccess, TafPlaces, TafSection } from "@/lib/aviationmet/taf";
+import {
+  MAX_START_AHEAD_MS,
+  placesOf,
+  sectionOf,
+  statusLabel,
+  tafAccess,
+  VALIDITY_MS,
+} from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { startOrganisation } from "@/lib/start-organisation";
+import type { TafView } from "./taf-detail";
 import { TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
 
@@ -34,10 +43,12 @@ function useTafList(organisationId: string, query: ListQuery) {
 function Row({
   now,
   onOpen,
+  places,
   taf,
 }: {
   now: Date;
   onOpen: () => void;
+  places: TafPlaces;
   taf: TafPublic;
 }) {
   return (
@@ -50,7 +61,7 @@ function Row({
         <span className="font-medium">
           {taf.message_type} {taf.aerodrome}
         </span>{" "}
-        <span>{statusLabel(taf, now)}</span>
+        <span>{statusLabel(taf, now, places.get(taf.id))}</span>
         <span className="text-muted-foreground block text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </span>
@@ -64,6 +75,7 @@ function Section({
   more,
   now,
   onOpen,
+  places,
   tafs,
   title,
 }: {
@@ -71,6 +83,7 @@ function Section({
   more: boolean;
   now: Date;
   onOpen: (id: string) => void;
+  places: TafPlaces;
   tafs: TafPublic[];
   title: string;
 }) {
@@ -86,6 +99,7 @@ function Section({
               key={taf.id}
               now={now}
               onOpen={() => onOpen(taf.id)}
+              places={places}
               taf={taf}
             />
           ))}
@@ -102,6 +116,33 @@ function Section({
 
 function more(list: { count: number; data: unknown[] } | undefined): boolean {
   return (list?.count ?? 0) > (list?.data.length ?? 0);
+}
+
+/**
+ * The newest come first. A TAF begins at most 24 hours after it is drafted, so what is
+ * older than the last one shown can only run for as long as that one could.
+ */
+function moreOpen(
+  list: { count: number; data: TafPublic[] } | undefined,
+  now: Date
+): boolean {
+  const last = list?.data.at(-1);
+  if (!(more(list) && last)) return false;
+  const longest = MAX_START_AHEAD_MS + VALIDITY_MS;
+  return Date.parse(last.created_at) + longest > now.getTime();
+}
+
+/** Every list as one, and where each issued TAF stands. */
+function viewOf(
+  lists: ({ data: TafPublic[] } | undefined)[],
+  now: Date
+): TafView {
+  const byId = new Map<string, TafPublic>();
+  for (const list of lists) {
+    for (const taf of list?.data ?? []) byId.set(taf.id, taf);
+  }
+  const tafs = [...byId.values()];
+  return { places: placesOf(tafs, now), tafs };
 }
 
 /** An AMD is edited against the TAF it amends, so its end is held fixed. */
@@ -239,6 +280,14 @@ function Desk({
   const refetchAll = () => {
     for (const list of lists) list.refetch();
   };
+  const readAgain = async () => {
+    const fresh = await Promise.all(lists.map((list) => list.refetch()));
+    if (fresh.some((list) => list.isError)) return null;
+    return viewOf(
+      fresh.map((list) => list.data),
+      new Date()
+    );
+  };
   const open = (id: string) => {
     setSelected(id);
     setDrafting(false);
@@ -268,16 +317,18 @@ function Desk({
     );
   }
 
-  const byId = new Map<string, TafPublic>();
-  for (const list of lists) {
-    for (const taf of list.data?.data ?? []) byId.set(taf.id, taf);
-  }
+  const view = viewOf(
+    lists.map((list) => list.data),
+    now
+  );
+  const { places } = view;
   const sections: Record<TafSection, TafPublic[]> = {
     issued: [],
     recent: [],
+    upcoming: [],
     waiting: [],
   };
-  for (const taf of byId.values()) sections[sectionOf(taf, now)].push(taf);
+  for (const taf of view.tafs) sections[sectionOf(taf, now, places)].push(taf);
   sections.recent.sort((x, y) => y.created_at.localeCompare(x.created_at));
 
   return (
@@ -338,17 +389,30 @@ function Desk({
         <div className="space-y-6">
           <Section
             empty="No TAFs in force"
-            more={more(issued.data)}
+            more={moreOpen(issued.data, now)}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.issued}
             title="In force"
           />
+          {sections.upcoming.length > 0 ? (
+            <Section
+              empty=""
+              more={false}
+              now={now}
+              onOpen={open}
+              places={places}
+              tafs={sections.upcoming}
+              title="Issued, not yet valid"
+            />
+          ) : null}
           <Section
             empty="No drafts waiting"
             more={more(drafts.data) || more(checked.data)}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.waiting}
             title="Waiting for a check or issue"
           />
@@ -357,6 +421,7 @@ function Desk({
             more={more(recent.data)}
             now={now}
             onOpen={open}
+            places={places}
             tafs={sections.recent}
             title="Recent"
           />
@@ -370,6 +435,7 @@ function Desk({
             onChanged={refetchAll}
             onOpen={open}
             organisationId={organisationId}
+            readAgain={readAgain}
             renderEditor={(taf, done) => (
               <DraftEditor
                 done={done}
@@ -379,6 +445,7 @@ function Desk({
               />
             )}
             tafId={selected}
+            view={view}
           />
         ) : null}
       </div>
@@ -398,7 +465,7 @@ export function TafDesk() {
   // The id the API stores in `drafted_by` and `checked_by` decides who may check and issue.
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  const organisationId = chosenOrg ?? startOrganisation(memberships);
   const effective = useAviationmetGetMyAccess(
     { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
     { query: { enabled: organisationId !== null, retry: false } }

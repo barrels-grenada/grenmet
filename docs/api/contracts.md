@@ -466,6 +466,8 @@ gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 Three narrow reads share one gate, `src.gmspro.access.GmsProReader` (same access
 as above; no `org`-zone key): `GET /api/v1/aviationmet/gmspro/tafs/latest`,
 `GET /api/v1/eregister/gmspro/metar/latest` and `GET /api/v1/cap/gmspro/warnings`.
+The TAF read returns the TAF or AMD in force at each aerodrome (since #4768: one issued
+ahead appears when it begins, and an aerodrome whose TAF was cancelled has none).
 The METAR read returns `{ metar: null | { icao, raw_text, observed_at, wind,
 visibility_m, ceiling_ft, flight_category } }` for TGPY: the newest accepted
 observation with a METAR, flight category from NWS/AWC thresholds. The warnings read
@@ -3136,9 +3138,12 @@ override, which applies again while it still matches that record. `bufr` and `iw
 create and correct bodies are read-only and ignored on write.
 
 `POST .../{id}/review` takes an optional `updated_at`, the value the reviewer saw
-when opening the record (to the second). If the record was saved or decided since (accept, reject and reopen also move
-`updated_at`), the review is refused with `409`; a change within the same second is
-not detected; omitting it keeps the earlier behaviour.
+when opening the record. If the record was saved or decided since (accept, reject and reopen also move
+`updated_at`), the review is refused with `409`; omitting it keeps the earlier behaviour.
+The register gives `updated_at` of an observation to the microsecond, so send it back
+exactly as received. Only a review, of one observation or of a day, compares a value
+without a part of a second to the second: an older page sends it like that. Saves and
+decisions compare it exactly.
 
 Recording and reading the register (`POST` and `GET
 /api/v1/eregister/observations`, `GET .../{id}/sends`) need one of
@@ -3173,7 +3178,7 @@ correction is saved as `historical` too). The `state` filter of the list accepts
 `query`) and a `note` (required for a query); it marks every reviewable SYNOP of that
 day (historical, draft, qc_pending and accepted) that is not yet reviewed, skips the
 reviewer's own records and records already reviewed, audits each mark, and answers
-`{reviewed, skipped_own, skipped_already, skipped_changed}`. Problems in a record do not exclude it. The optional `seen` (a list of `{id, updated_at}` as loaded, at most 500) is the stale-record guard: when sent, a record missing from it or saved since (compared to the whole second, as in the single review) is skipped and counted in `skipped_changed`, never marked; omitted, nothing is guarded and `skipped_changed` is 0. The call needs `eregister.days.review` (the single review needs `eregister.observations.review`, which does not allow it). A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
+`{reviewed, skipped_own, skipped_already, skipped_changed}`. Problems in a record do not exclude it. The optional `seen` (a list of `{id, updated_at}` as loaded, at most 500) is the stale-record guard: when sent, a record missing from it or saved since (compared as in the single review) is skipped and counted in `skipped_changed`, never marked; omitted, nothing is guarded and `skipped_changed` is 0. The call needs `eregister.days.review` (the single review needs `eregister.observations.review`, which does not allow it). A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
 Public `PublicObservation.status` gains `historical`, and a month summary's
 `provisional` flag does not count historical records as provisional.
 
@@ -3273,8 +3278,12 @@ workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.m
 
 `POST /api/v1/eregister/observations/{id}/accept`, `.../reject` and `.../reopen`
 (body `{"reason": "..."}`, `200` with the `RegisterObservationRead`) move a SYNOP
-between `draft`/`qc_pending`, `accepted` and `rejected`. Any register staff
-member (`eregister.observe`, `eregister.qc` or `eregister.send`) may use them;
+between `draft`/`qc_pending`, `accepted` and `rejected`. Each request may include
+the `updated_at` shown when the entry was opened. If the stored time is another
+one, the API returns `409` and leaves the entry unchanged.
+
+Each needs its own key: `eregister.observations.accept`, `eregister.observations.reject`
+and `eregister.observations.reopen`. The three eRegister roles hold all three, so
 the observer accepts their own observation alone, there is no required second
 person. Accepting validates the workbook (`422`) and then queues the WIS2 file
 and the email at once (best effort: a refused hand-off, for example an hour the
@@ -3318,17 +3327,26 @@ is a string.
 
 There is one live observation per station, time and kind (partial unique
 index): saving again as the observer of an unsent draft
-updates it in place (`200`, same `id`); otherwise `409`.
+updates it in place (`200`, same `id`); otherwise `409`. A form says what it saw, in the
+query: `expect_empty=true` for an hour without an entry, or `updated_at` of the draft it
+shows. When the hour holds anything else by then, also the same account's own draft from
+another tab, or when the draft was rejected since, the answer is `409` and nothing
+changes. Both are optional, and in the query
+because an API without them refuses unknown fields in the body but not in the query.
 `POST .../{id}/correct` (body `{"body": {...}, "reason": "..."}`, `201`) saves a
 replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
-it is rejected or already superseded. Accepting a replacement of an hour already
+it is rejected or already superseded, or when the optional `updated_at` in the query (the
+entry the observer chose to replace) is not the stored one: then nothing changes. Accepting a replacement of an hour already
 sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
 subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
 correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
-`expected_metar` with the `COR` modifier. `.../publish` (WIS2) answers
+`expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
+warning `long_past` on `day`, except for a correction: the form takes the month from its
+clock, so a mistyped day can land a month back. It is never refused, because missed hours
+are keyed late from paper. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review

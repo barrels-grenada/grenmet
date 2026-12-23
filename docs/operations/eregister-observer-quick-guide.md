@@ -52,6 +52,9 @@ This guide names no person and no contact: your GMS lead gives you those.
    For the next hour go back to **Observation archive** and press **New observation**: the form is
    empty again. Do not just change the hour. If the button says **Continue** with an hour, that hour is
    not saved yet.
+   Before you save, look at the date under **Observation hour**. You can key the coming hour from one
+   hour before it, also when a new day or month starts. If a yellow note says that the hour is a day
+   or more ago and you are not entering a missed hour, correct the day and the hour.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
@@ -105,7 +108,7 @@ This guide names no person and no contact: your GMS lead gives you those.
 - Already approved: change the boxes and press **Save and approve** again. The
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
-  carries a correction label.
+  carries a correction label, and the suggested METAR then starts with **METAR COR**.
 - **Look for the yellow banner on the first screen before you correct an approved hour too.** If it is
   missing, leave the correction as a draft and call your GMS lead.
 - **During the run a correction here does not reach WMO.** If eRegister shows a mistake after the
@@ -122,13 +125,18 @@ This guide names no person and no contact: your GMS lead gives you those.
   works only on a draft or an entry awaiting QC, not on an approved one; to undo an
   approved entry, Reopen it first or correct it. Rejected entries are never sent or
   shown publicly. Nothing is deleted.
+- If somebody rejected the entry while you had it open, the form says so and saves nothing. Ask why
+  first. Save again only if your values are right: that makes a new entry.
+- If the form says that a colleague or another tab changed the entry after you saved it, **your values
+  are not approved.** Look at the entry in the observation list first. Press **Save and approve** again
+  only if your values are right: the form asks before it replaces the others.
 - Never retype an hour to hide a mistake: correct it, so the trail is honest.
 
 ## If something does not work
 
 - **Cannot sign in or no register access:** go on with everything else you do for the hour today,
   and tell your GMS lead. Do not use someone else's account.
-- **"Draft could not be saved" or "could not be approved":** try once more. If it
+- **"Not saved: the checks could not run", "Draft could not be saved" or "could not be approved":** try once more. If it
   fails again, tell your GMS lead. The hour is safe in the paper register, which is always
   the record.
 - **The page or the whole app is down:** keep observing, and go on with everything else you do for

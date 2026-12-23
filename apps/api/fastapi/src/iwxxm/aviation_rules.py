@@ -56,6 +56,17 @@ WEATHER = re.compile(
     rf"^(?P<int>[-+]|VC)?(?P<desc>MI|BC|PR|DR|BL|SH|TS|FZ)?"
     rf"(?P<ph>(?:{PRECIP})+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?$"
 )
+
+
+def is_weather(token: str) -> bool:
+    """A present weather group. Without a phenomenon only TS, VCTS and VCSH say
+    anything (``_check_weather``): a bare SH or VC does not."""
+    match = WEATHER.match(token)
+    if match is None:
+        return False
+    return bool(match["ph"]) or match["desc"] == "TS" or token == "VCSH"
+
+
 RECENT = re.compile(
     r"^RE(?:FZ(?:DZ|RA)|SH(?:RA|SN|GR|GS|PL|SG)|TS(?:RA|SN|GR|GS|PL|SG)?|"
     r"DZ|RA|SN|SG|PL|GR|GS|UP|BLSN|BLDU|BLSA|SS|DS|FC|VA)$"
@@ -1068,6 +1079,13 @@ def _cross_checks(r: _Report, section: _Section) -> None:
 def _check_min_visibility(
     r: _Report, token: str, match: re.Match[str], prevailing: int
 ) -> None:
+    if not match.group(1).isdigit():
+        r.error(
+            "minvis_missing",
+            "Leave out a minimum visibility that was not measured.",
+            token,
+        )
+        return
     metres = int(match.group(1))
     if match.group(2) in (None, "NDV"):
         r.error(
@@ -1406,10 +1424,11 @@ class _Span:
 
 def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
     """Two groups of one kind that state the same element at the same time leave the
-    reader to guess which applies. Each group is named once, with the first it overlaps:
-    a finding for every pair would let one long message fill the answer."""
+    reader to guess which applies. Each element is named once, with the first group it
+    overlaps: a finding for every pair would let one long message fill the answer."""
+    left = set(new.stated)
     for other in spans:
-        both = sorted(new.stated & other.stated)
+        both = sorted(left & other.stated)
         if (
             other.kind == new.kind
             and new.start < other.end
@@ -1422,7 +1441,9 @@ def _check_overlap(r: _Report, spans: list[_Span], new: _Span) -> None:
                 "a reader cannot tell which applies.",
                 new.name,
             )
-            break
+            left.difference_update(both)
+            if not left:
+                break
     spans.append(new)
 
 
@@ -1475,6 +1496,21 @@ def _validate_taf(
     groups = 0
     spans: list[_Span] = []
     prevailing = _change_state(base, NO_WEATHER)
+    latest = 0  # start of the latest group so far, in minutes
+
+    def check_order(name: str, start: int) -> None:
+        """TEMPO, BECMG and PROB groups alone say the same in any order."""
+        nonlocal latest
+        if start < latest and last_fm is not None:
+            r.warn(
+                "group_order",
+                "This group begins before one that is written before it. An FM group "
+                "ends every group written before it: enter the groups in order of time.",
+                name,
+            )
+        # Not one outside the validity: a day before it reads as a day of the next month.
+        if window and start < window[1] * 60:
+            latest = max(latest, start)
 
     def check_change(group: str, section: _Section, *, replaces: bool) -> None:
         nonlocal prevailing
@@ -1512,9 +1548,12 @@ def _validate_taf(
                         "FM time lies outside the TAF validity.",
                         token,
                     )
-                if last_fm is not None and start * 60 + minute <= last_fm:
+                begins = start * 60 + minute
+                before, last_fm = last_fm, begins
+                if before is not None and begins <= before:
                     r.error("fm_order", "FM groups follow in time order.", token)
-                last_fm = start * 60 + minute
+                else:
+                    check_order(token, begins)
             i = _taf_elements(r, tokens, i, section, base=False)
             _taf_complete(r, section, token)
             name = token
@@ -1539,6 +1578,8 @@ def _validate_taf(
             name = f"{group} {tokens[i]}" if TAF_PERIOD.match(tokens[i]) else group
             i += 1
             i = _taf_elements(r, tokens, i, section, base=False)
+            if start_hour is not None:
+                check_order(name, start_hour * 60)
             if start_hour is not None and end_hour is not None:
                 _check_overlap(
                     r,

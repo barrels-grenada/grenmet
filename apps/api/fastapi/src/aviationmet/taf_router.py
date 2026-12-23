@@ -22,6 +22,7 @@ from .schemas_taf import (
     TafCancel,
     TafCheck,
     TafCreate,
+    TafDetail,
     TafIwxxm,
     TafNextWindow,
     TafPage,
@@ -142,17 +143,21 @@ async def create_taf(*, session: SessionDep, org: Writer, payload: TafCreate) ->
 
 @router.get(
     "/org/tafs/{taf_id}",
-    response_model=TafPublic,
+    response_model=TafDetail,
     summary="Read a TAF",
     description="The TAF with its rendered text, authorship and lead time.",
     operation_id="aviationmetGetTaf",
     responses=READ_ERRORS,
 )
 async def get_taf(*, session: SessionDep, org: Reader, taf_id: str) -> Any:
-    return _public(
-        await service_taf.get_taf(
-            session, organisation_id=org.organisation_id, taf_id=taf_id
-        )
+    taf = await service_taf.get_taf(
+        session, organisation_id=org.organisation_id, taf_id=taf_id
+    )
+    return TafDetail.model_validate(
+        {
+            **_public(taf).model_dump(),
+            "changes_taken_in_at": await service_taf.changes_taken_in_at(session, taf),
+        }
     )
 
 
@@ -235,7 +240,9 @@ async def check_taf(
     description=(
         "Needs a check by a different person (403 when the issuer is the "
         "checker). Records the issue time and the lead time; issuing an AMD "
-        "supersedes the TAF it amends and records the delta."
+        "supersedes the TAF it amends and records the delta. An AMD is refused "
+        "(409) once a newer TAF was issued for the same aerodrome and period, or the "
+        "next TAF has begun."
     ),
     operation_id="aviationmetIssueTaf",
     responses=WRITE_ERRORS,
@@ -254,9 +261,14 @@ async def issue_taf(*, session: SessionDep, org: Issuer, taf_id: str) -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Amend an issued TAF (AMD)",
     description=(
-        "Creates an AMD draft copied from the issued TAF, owned by the caller, "
-        "with the reason. Edit, check and issue it as any draft. One open "
-        "amendment per TAF (409); only an issued TAF that has not ended."
+        "Creates an AMD draft from the issued TAF for the hours that are left, "
+        "owned by the caller, with the reason: a TEMPO or PROB that is over is "
+        "left out, a BECMG or FM that is complete is part of the base forecast, "
+        "and a group under way begins with the amendment. Edit, check and issue "
+        "it as any draft. One open amendment per TAF (409); only an issued or "
+        "cancelled TAF that has not ended and that no newer TAF for the same "
+        "period or begun next TAF has replaced. The amendment of a cancelled TAF "
+        "replaces the cancellation."
     ),
     operation_id="aviationmetAmendTaf",
     responses=WRITE_ERRORS,
@@ -281,7 +293,8 @@ async def amend_taf(
     status_code=status.HTTP_201_CREATED,
     summary="Cancel an issued TAF (CNL)",
     description=(
-        "Withdraws an issued TAF that has not ended. Returns the CNL message, "
+        "Withdraws an issued TAF that has not ended and that no newer TAF for the "
+        "same period or begun next TAF has replaced (409). Returns the CNL message, "
         "issued at once and archived; the TAF becomes `cancelled`."
     ),
     operation_id="aviationmetCancelTaf",

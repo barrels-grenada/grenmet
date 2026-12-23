@@ -11,6 +11,10 @@ TAF verification program that the Caribbean Institute for Meteorology and Hydrol
 of the United States National Weather Service (NWS). Nothing has to be collected or typed
 in: the TAFs come from the TAF desk and the reports from the weather database.
 
+This is the check after the event: was the TAF right? The check before it, whether the TAF
+is written correctly, is the coding rules on the TAF desk
+([WMO conformance](eregister-wmo-conformance.md)).
+
 ## Where it is
 
 | What | Where |
@@ -21,15 +25,26 @@ in: the TAFs come from the TAF desk and the reports from the weather database.
 | TAFs | `aviationmet/verification_source.py`: original TAFs of the caller's organisation |
 | Reports | `aviation_reports/verification_source.py`: METAR and SPECI of the aerodrome |
 
-The route takes `aerodrome` (default TGPY), `start` and `end` (UTC days on which validity
-began; the last 30 that are over by default, at most 92), `start_hour` (0, 6, 12 or 18)
-and `include_groups` (off leaves out TEMPO and PROB). Results are computed on request and
-not stored. They name no forecaster, by design. An account may ask 10 times a minute, and
-each API process works out one score at a time; a request that waits 15 seconds for its turn
-gets a 503 with `Retry-After`. A period with more than 1000 TAFs, or with 20,000 METARs or
-20,000 SPECIs, is refused, never cut short. A score of one day and one start hour is the
-score of a single TAF, which a roster could link to a forecaster: decide who may see that
-before a screen is built.
+The route takes `aerodrome` (default TGPY), `start` and `end` (the first and last UTC day of
+one calendar month in which validity began), `start_hour` (0, 6, 12 or 18) and
+`include_groups` (off leaves out TEMPO and PROB). Results are computed on request and not
+stored. They name no forecaster, by design. More than 1000 TAFs, 20,000 METARs or 20,000
+SPECIs are refused, never cut short.
+
+**By the month.** The scores describe the forecasts of a month, never a single TAF or its
+forecaster. The route gives one whole calendar month, once its last TAF has ended: the
+scores of December are there from 06 UTC on 2 January. A month needs at least 10 TAFs that a
+report can be held against, one start hour needs as many of every start hour that was used,
+and an element with fewer than 10 TAFs behind it has no result (0 hours, no rates). The least
+of 10 holds for each element, start hour and choice of groups. The gust
+speed, and what became of the hours in which a TEMPO was justified or the weather of a PROB was
+seen, need 10 TAFs of their own.
+Anything else is refused (422). The owner decides whether anyone may see more than that,
+before a screen shows it.
+
+**One at a time.** An account may ask 10 times a minute and may have one score running or
+waiting; another one gets a 429. Each API process works out one score at a time, and a
+request that waits 15 seconds for its turn gets a 503. Both answers carry `Retry-After`.
 
 For reports kept outside the platform, save the TAFs and the METARs of a month as two text
 files outside the repository, then from `apps/api/fastapi`:
@@ -38,12 +53,22 @@ files outside the repository, then from `apps/api/fastapi`:
 uv run --frozen --package fast-back python scripts/verify_tafs.py --tafs /home/<you>/private/taf.txt --metars /home/<you>/private/metar.txt --month 2026-11
 ```
 
+The script also counts what the coding rules say about those TAFs, and names every TAF it
+could not read, with the reason, and every message whose header is damaged.
+
 ## Method
 
 Forecast and observation are compared every five minutes. A report holds until the next,
 for at most 65 minutes. Across a longer gap each side covers at most 90 minutes; the rest
 is unobserved and not scored. Every hour of weather counts once for each TAF that covers it,
 overall and by hours after validity began: 0-3, 3-6, 6-12, 12-18, 18-24 and 24-30.
+
+A report that says nothing (NIL, slashes only, not readable, or stored without its text) ends
+the one before it, and its time is unobserved. Of a report and its corrections (COR, CCA, CCB)
+the last one says what was observed. No weather in a report means dry only when its visibility or its cloud was
+measured. An FM group replaces everything written before it
+([MET.TR.220](https://www.legislation.gov.uk/eur/2017/373/annex/V/division/SPECIFIC/adopted)): a
+BECMG that is not complete by then never is, and a TEMPO or PROB group ends there.
 
 | Category | Ceiling | Visibility |
 | --- | --- | --- |
@@ -92,6 +117,61 @@ Justified, should be prevailing, benign and hurt add up to all TEMPO hours.
 **PROB.** The worse forecast always counts. The verified rate of a PROB30 or PROB40 group
 should be near 0.3 to 0.4. PROB30 TEMPO and PROB40 TEMPO are scored as PROB.
 
+## Rain that matters
+
+Most rain in the reports of a tropical aerodrome is light, and a TAF does not have to
+mention light rain. The score of all rain is therefore low by nature. `moderate_rain`
+counts by the same rules with light rain, forecast or observed, read as no rain. Both are
+shown: the first says how often it rained unannounced, the second whether the rain that
+limits an aircraft was forecast.
+
+## ICAO accuracy
+
+`icao_accuracy` holds the TAF against the *operationally desirable accuracy* of ICAO
+Annex 3, Attachment B: a range for each element, and the share of cases that should fall
+inside it. It is guidance, not a limit a TAF must meet.
+
+| Element | In range | Share asked |
+| --- | --- | --- |
+| Wind direction | within 20 degrees | 80% |
+| Wind speed | within 5 kt | 80% |
+| Visibility | within 200 m up to 800 m, within 30% above | 80% |
+| Precipitation | occurs in both, or in neither | 80% |
+| Cloud amount | below 1500 ft within one category; above, BKN or OVC in both or in neither | 70% |
+| Cloud height | within 100 ft up to 1000 ft, within 30% above | 70% |
+
+ICAO does not say how to count. The counting follows the Hong Kong Observatory, which
+publishes its method and yearly results, so the figures can be set beside each other:
+
+- The share is time in range over time verified. Ranges are measured from the forecast
+  value, and 30% of a visibility is widened to the next value that can be written.
+- Precipitation is moderate or heavy, or a thunderstorm. Light rain is not counted.
+- Cloud amount is not counted from 5000 ft up. Cloud height is verified only while BKN or OVC
+  is both forecast and observed and at least one of the two is below 5000 ft: often few
+  hours, so look at `hours` first.
+- A TEMPO or PROB group earns at most half of its period, because a temporary change fills
+  less than that. One that never comes true costs a third of its period. The period is the
+  whole time of the group that reports cover, also for an element that is verified for only
+  part of it, such as the cloud height. A BECMG group is treated the same way until its
+  change is complete.
+
+It differs from Hong Kong in these points: ICAO's own wind limits are kept, where Hong Kong
+allows a TAF 60 degrees and 10 kt; time is counted in steps of five minutes, not one; the
+direction is verified when more than 5 kt was observed and neither wind is variable; and of
+two groups that name an element at once, only the one that began first counts, and of one
+start the one written first.
+
+## Better than the last report?
+
+`skill` compares the TAF with *persistence*: the last complete report sent before the TAF was
+issued, at most three hours old by its own time, kept as the forecast for the whole period.
+A correction sent after the issue is used for what was observed, not for what was known.
+Both are scored by the same categories and only over the time in which both can be verified:
+where the TAF gives no visibility, the last report is not counted either. A skill of 1 is a perfect TAF, 0 is no better
+than the last report, and below 0 is worse. In settled weather persistence is nearly always
+right, and one needless TEMPO makes the skill strongly negative: read it over months that
+had weather.
+
 ## Where the 2007 workbook and its manual disagree
 
 The manual is followed. The workbook's macros do something else in these places, so results
@@ -122,6 +202,12 @@ results by forecaster.
   was a rewrite, not the workbook itself, and it did not cover wind, gusts or PROB.
 - Flight categories match the Aviation Weather Center's own decode on every recorded TGPY
   METAR in the test corpus (December 2026).
+- The worked example of the Hong Kong Observatory's note (a TAF with a TEMPO, a BECMG and an
+  FM group, 1500 of 1800 minutes in range) is a test.
+- The ICAO accuracy of the prevailing forecasts of one real month, worked out by a second
+  program that shares no code with this one, agreed within 0.1 percentage point for wind
+  direction, wind speed, visibility, precipitation and cloud amount. That month had no hour
+  to compare for cloud height, and the rule for temporary groups was not part of it.
 - Not reproduced: the 2007 results for Grenada. The TAFs and METARs behind them are lost.
 
 ## Limits
@@ -129,10 +215,18 @@ results by forecaster.
 A short sample says little: read a month or more, and look at the hours observed beside
 every rate. A high share of right hours mostly reflects fair weather, so judge low cloud,
 poor visibility and rain by POD, FAR and CSI. The scores describe the TAFs of one
-aerodrome, not public forecasts ([forecast quality](forecast-quality.md)). They are not
-the ICAO Annex 3 accuracy figures, which use other limits.
+aerodrome, not public forecasts ([forecast quality](forecast-quality.md)). The categories
+of the 2007 program and ICAO's ranges are different questions: only `icao_accuracy` may be
+quoted as the ICAO figures.
+
+The message forms of the United States are not read: a TAF with `P6SM` or `SKC` counts as
+unreadable, and a visibility in statute miles in a report is an unknown visibility.
 
 ## Sources
 
 *Aviation Verify* user manual (NWS) and *TAF Verification Program* (CIMH), with the
 workbook `CMOTafV` (2007). The files are not in this repository.
+
+ICAO accuracy: Hong Kong Observatory,
+[Technical Note 105](https://www.hko.gov.hk/en/publica/tn/files/tn105a.pdf), with ICAO's
+table, the method and the results of 2011 to 2020.

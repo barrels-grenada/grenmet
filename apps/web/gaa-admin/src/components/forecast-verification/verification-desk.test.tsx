@@ -118,6 +118,24 @@ describe("VerificationDesk", () => {
     expect(lastDays).toBe("30");
   });
 
+  it("gives every column of numbers its unit", async () => {
+    renderDesk();
+    await screen.findByText("Hit");
+    const heads = screen
+      .getAllByRole("columnheader")
+      .map((head) => head.textContent?.trim());
+    expect(heads).toEqual([
+      "Day",
+      "Max °C (forecast / observed)",
+      "Max error (°C)",
+      "Min °C (forecast / observed)",
+      "Min error (°C)",
+      "Rain (forecast, observed)",
+      "Rain result",
+    ]);
+    expect(screen.getByText("Days scored for rain")).toBeInTheDocument();
+  });
+
   it("asks for the chosen window", async () => {
     renderDesk();
     await screen.findByText("Hit");
@@ -142,6 +160,14 @@ describe("VerificationDesk", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Try again later"
     );
+  });
+
+  it("reads the scores of the GAA, also for a person who belongs to several", async () => {
+    const club = { ...ORG.organisation, id: "club", name: "A", slug: "a" };
+    orgs = [{ ...ORG, organisation: club }, ORG];
+    renderDesk();
+    await screen.findByText("Hit");
+    expect(lastOrg).toBe("org1");
   });
 
   it("says so when the user has no organisation", async () => {

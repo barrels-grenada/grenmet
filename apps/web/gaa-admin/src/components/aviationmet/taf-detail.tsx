@@ -1,6 +1,6 @@
 "use client";
 
-import type { TafPublic } from "@barrelsgd/api-client";
+import type { TafDetail, TafPublic } from "@barrelsgd/api-client";
 import {
   useAviationmetAmendTaf,
   useAviationmetCancelTaf,
@@ -22,14 +22,15 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
-import type { TafAccess } from "@/lib/aviationmet/taf";
+import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
   cancelRule,
   canEditDraft,
+  changedText,
   checkRule,
+  issuedLeadText,
   issueRule,
-  leadTimeText,
   previewLeadMinutes,
   statusLabel,
   tafActionError,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { CodingFindings } from "./coding-findings";
+import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
@@ -62,7 +64,7 @@ export function timeline(
     });
   }
   if (taf.issued_at) {
-    const lead = leadTimeText(taf.lead_time_minutes);
+    const lead = issuedLeadText(taf);
     rows.push({
       at: taf.issued_at,
       text: `Issued by ${who(taf.issued_by, me)}${lead ? `, ${lead}` : ""}`,
@@ -74,11 +76,13 @@ export function timeline(
 function Summary({
   me,
   now,
+  place,
   taf,
 }: {
   me: string | null;
   now: Date;
-  taf: TafPublic;
+  place: TafPlace | undefined;
+  taf: TafDetail;
 }) {
   // Once issued the text can no longer change, so its findings are no longer shown.
   const isOpen = taf.status === "draft" || taf.status === "checked";
@@ -88,7 +92,7 @@ function Summary({
         <h2 className="text-base font-medium">
           {taf.message_type} {taf.aerodrome}
         </h2>
-        <p className="text-sm">{statusLabel(taf, now)}</p>
+        <p className="text-sm">{statusLabel(taf, now, place)}</p>
         <p className="text-muted-foreground text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </p>
@@ -99,6 +103,13 @@ function Summary({
           {taf.text}
         </pre>
       </section>
+      {taf.changes_taken_in_at ? (
+        <p className="text-sm">
+          Changes that were complete at {formatDesk(taf.changes_taken_in_at)}{" "}
+          are now part of the base forecast. Check its wind, visibility, weather
+          and cloud.
+        </p>
+      ) : null}
       {isOpen ? (
         <section aria-label="Coding check" className="space-y-1">
           {taf.findings ? (
@@ -122,13 +133,7 @@ function Summary({
           <h3 className="text-sm font-medium">
             Changed from the TAF it amends
           </h3>
-          <ul className="text-sm">
-            {Object.entries(taf.delta).map(([group, lines]) => (
-              <li key={group}>
-                {group}: {lines.join("; ")}
-              </li>
-            ))}
-          </ul>
+          <p className="text-sm">{changedText(taf.delta)}</p>
         </div>
       ) : null}
       <div>
@@ -299,30 +304,36 @@ function ReasonForm({
 }
 
 function AmendControls({
+  busy,
   headers,
   onAmended,
   options,
+  send,
   taf,
 }: {
+  busy: boolean;
   headers: Headers;
   onAmended: (id: string) => void;
   options: Options;
+  send: (action: () => void) => void;
   taf: TafPublic;
 }) {
   const amend = useAviationmetAmendTaf();
   return (
     <ReasonForm
       action="Amend this TAF"
-      busy={amend.isPending}
+      busy={busy || amend.isPending}
       id="amend-reason"
       label="Amendment reason"
       onSubmit={(reason) =>
-        amend.mutate(
-          { body: { reason }, headers, path: { taf_id: taf.id } },
-          {
-            onError: options.onError,
-            onSuccess: (draft) => onAmended(draft.id),
-          }
+        send(() =>
+          amend.mutate(
+            { body: { reason }, headers, path: { taf_id: taf.id } },
+            {
+              onError: options.onError,
+              onSuccess: (draft) => onAmended(draft.id),
+            }
+          )
         )
       }
       variant="outline"
@@ -331,12 +342,16 @@ function AmendControls({
 }
 
 function CancelControls({
+  busy,
   headers,
   options,
+  send,
   taf,
 }: {
+  busy: boolean;
   headers: Headers;
   options: Options;
+  send: (action: () => void) => void;
   taf: TafPublic;
 }) {
   const cancel = useAviationmetCancelTaf();
@@ -345,7 +360,7 @@ function CancelControls({
     <>
       <ReasonForm
         action="Cancel TAF"
-        busy={cancel.isPending}
+        busy={busy || cancel.isPending}
         id="cancel-reason"
         label="Cancellation reason"
         onSubmit={setReason}
@@ -368,13 +383,15 @@ function CancelControls({
             <AlertDialogAction
               disabled={cancel.isPending}
               onClick={() =>
-                cancel.mutate(
-                  {
-                    body: { reason: reason ?? "" },
-                    headers,
-                    path: { taf_id: taf.id },
-                  },
-                  options
+                send(() =>
+                  cancel.mutate(
+                    {
+                      body: { reason: reason ?? "" },
+                      headers,
+                      path: { taf_id: taf.id },
+                    },
+                    options
+                  )
                 )
               }
             >
@@ -387,6 +404,12 @@ function CancelControls({
   );
 }
 
+/** The TAFs the desk has read, and where each issued one stands. */
+export interface TafView {
+  places: TafPlaces;
+  tafs: TafPublic[];
+}
+
 export interface TafPanelProps {
   access: TafAccess;
   me: string | null;
@@ -394,8 +417,11 @@ export interface TafPanelProps {
   onChanged: () => void;
   onOpen: (id: string) => void;
   organisationId: string;
+  /** The lists as they are now, or null when they cannot be read. */
+  readAgain: () => Promise<TafView | null>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
+  view: TafView;
 }
 
 export function TafPanel({
@@ -405,8 +431,10 @@ export function TafPanel({
   onChanged,
   onOpen,
   organisationId,
+  readAgain,
   renderEditor,
   tafId,
+  view,
 }: TafPanelProps) {
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetTaf(
@@ -416,6 +444,8 @@ export function TafPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reading, setReading] = useState(false);
+  const panel = useInView(query.data !== undefined);
 
   if (query.isPending) return <p role="status">Loading TAF…</p>;
   if (query.isError || !query.data) {
@@ -445,9 +475,30 @@ export function TafPanel({
     onSuccess: reload,
   };
 
+  /** Someone else may have issued a TAF since the lists were read. */
+  async function send(rule: typeof amendRule, action: () => void) {
+    setReading(true);
+    const latest = await readAgain();
+    setReading(false);
+    // The desk itself says so when the lists cannot be read.
+    if (latest === null) return;
+    if (rule(taf, latest.places, latest.tafs)) {
+      action();
+      return;
+    }
+    setConflict(true);
+    setMessage(
+      "Nothing was sent: this TAF was replaced or cancelled after you opened it."
+    );
+  }
+
   return (
-    <section aria-label="TAF detail" className="space-y-4">
-      <Summary me={me} now={now} taf={taf} />
+    <section
+      aria-label="TAF detail"
+      className="scroll-mt-20 space-y-4"
+      ref={panel}
+    >
+      <Summary me={me} now={now} place={view.places.get(taf.id)} taf={taf} />
       {taf.status === "draft" || taf.status === "checked" ? (
         <ReviewControls
           access={access}
@@ -460,19 +511,27 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && amendRule(taf, now) ? (
+      {access.canAmend && amendRule(taf, view.places, view.tafs) ? (
         <AmendControls
+          busy={reading}
           headers={headers}
           onAmended={(id) => {
             onChanged();
             onOpen(id);
           }}
           options={options}
+          send={(action) => send(amendRule, action)}
           taf={taf}
         />
       ) : null}
-      {access.canCancel && cancelRule(taf, now) ? (
-        <CancelControls headers={headers} options={options} taf={taf} />
+      {access.canCancel && cancelRule(taf, view.places) ? (
+        <CancelControls
+          busy={reading}
+          headers={headers}
+          options={options}
+          send={(action) => send(cancelRule, action)}
+          taf={taf}
+        />
       ) : null}
       {message ? (
         <div className="text-destructive text-sm" role="alert">

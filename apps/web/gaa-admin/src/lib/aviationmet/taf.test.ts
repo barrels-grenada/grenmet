@@ -4,13 +4,17 @@ import type { TafFormValues } from "./taf";
 import {
   amendRule,
   cancelRule,
+  changedText,
   checkRule,
   EMPTY_TAF_FORM,
+  issuedLeadText,
   issueRule,
   leadTimeText,
   parseClouds,
+  placesOf,
   routineWindowError,
   sectionOf,
+  statusLabel,
   tafAccess,
   tafActionError,
   validateTafForm,
@@ -22,6 +26,7 @@ const RE_24 = /24 hours/u;
 const RE_WIND = /needs a wind speed/u;
 const RE_CAVOK = /CAVOK/u;
 const RE_INSIDE = /inside the TAF/u;
+const RE_WHOLE_HOURS = /whole hours/u;
 const RE_LATE = /late/u;
 
 const NOW = new Date("2026-12-17T09:00:00Z");
@@ -191,6 +196,25 @@ describe("validateTafForm", () => {
     expect(r.errors.base?.weather).toBeTruthy();
   });
 
+  it("accepts and refuses the weather groups the API does", () => {
+    const weatherError = (weather: string) =>
+      validateTafForm(
+        { ...GOOD, base: { ...GOOD.base, weather } },
+        { kind: "new" },
+        NOW
+      ).errors.base?.weather;
+    // The same lists as in the API's tests/aviationmet/test_taf.py.
+    const good =
+      "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW NSC SQ FC";
+    for (const code of good.split(" ")) {
+      expect(weatherError(code), code).toBeUndefined();
+    }
+    const bad = "CNL NIL RAIN TEMPO VC SH -SH VCFZ MI -NSW - TSRAGRSNGS";
+    for (const code of bad.split(" ")) {
+      expect(weatherError(code), code).toBeTruthy();
+    }
+  });
+
   it("checks change groups lie inside the validity", () => {
     const r = validateTafForm(
       {
@@ -209,6 +233,64 @@ describe("validateTafForm", () => {
       NOW
     );
     expect(r.errors.changes?.[0]?.fromTime).toMatch(RE_INSIDE);
+  });
+
+  it("asks for whole hours, except for FM", () => {
+    const at = (indicator: string, fromTime: string, toTime: string) =>
+      validateTafForm(
+        {
+          ...GOOD,
+          changes: [
+            {
+              ...EMPTY_TAF_FORM.base,
+              fromTime,
+              indicator,
+              speed: "20",
+              toTime,
+            },
+          ],
+        },
+        { kind: "new" },
+        NOW
+      ).errors.changes?.[0]?.fromTime;
+    expect(at("TEMPO", "2026-12-17T15:10", "2026-12-17T16:00")).toMatch(
+      RE_WHOLE_HOURS
+    );
+    expect(at("TEMPO", "2026-12-17T15:00", "2026-12-17T15:40")).toMatch(
+      RE_WHOLE_HOURS
+    );
+    expect(at("TEMPO", "2026-12-17T15:00", "2026-12-17T16:00")).toBeUndefined();
+    expect(at("FM", "2026-12-17T15:10", "")).toBeUndefined();
+    // At the end of the TAF it would change nothing.
+    expect(at("FM", GOOD.validTo, "")).toMatch(RE_INSIDE);
+  });
+
+  it("lets a group begin in the hour an amendment begins", () => {
+    const original = taf({
+      valid_from: "2026-12-17T12:00:00Z",
+      valid_to: "2026-12-18T12:00:00Z",
+    });
+    const at = (fromTime: string) =>
+      validateTafForm(
+        {
+          ...GOOD,
+          changes: [
+            {
+              ...EMPTY_TAF_FORM.base,
+              fromTime,
+              indicator: "TEMPO",
+              speed: "20",
+              toTime: "2026-12-17T16:00",
+            },
+          ],
+          validFrom: "2026-12-17T14:37",
+          validTo: "2026-12-18T12:00",
+        },
+        { kind: "amend", original },
+        NOW
+      ).errors;
+    expect(at("2026-12-17T14:00")).toEqual({});
+    expect(at("2026-12-17T13:00").changes?.[0]?.fromTime).toMatch(RE_INSIDE);
   });
 
   it("FM takes no end time, others need one", () => {
@@ -307,19 +389,20 @@ describe("rules", () => {
     );
   });
   it("amend and cancel need an issued TAF that has not ended", () => {
-    const issued = taf({ status: "issued" });
-    expect(amendRule(issued, NOW)).toBe(true);
-    expect(cancelRule(issued, NOW)).toBe(true);
-    expect(
-      cancelRule(taf({ status: "issued", message_type: "CNL" }), NOW)
-    ).toBe(false);
-    expect(
-      amendRule(
-        taf({ status: "issued", valid_to: "2026-12-17T08:00:00Z" }),
-        NOW
-      )
-    ).toBe(false);
-    expect(cancelRule(taf({ status: "cancelled" }), NOW)).toBe(false);
+    const rules = (over: Partial<TafPublic>) => {
+      const one = taf(over);
+      const places = placesOf([one], NOW);
+      return [amendRule(one, places, [one]), cancelRule(one, places)];
+    };
+    expect(rules({ status: "issued" })).toEqual([true, true]);
+    for (const over of [
+      { message_type: "CNL", status: "issued" },
+      { status: "issued", valid_to: "2026-12-17T08:00:00Z" },
+      { status: "cancelled" },
+      { status: "draft" },
+    ] as const) {
+      expect(rules(over)).toEqual([false, false]);
+    }
   });
 });
 
@@ -346,17 +429,103 @@ describe("display", () => {
     expect(leadTimeText(-15)).toMatch(RE_LATE);
     expect(leadTimeText(null)).toBe("");
   });
-  it("sorts a TAF into one section", () => {
-    expect(sectionOf(taf(), NOW)).toBe("waiting");
-    expect(sectionOf(taf({ status: "checked" }), NOW)).toBe("waiting");
-    expect(sectionOf(taf({ status: "issued" }), NOW)).toBe("issued");
+  it("does not call an amendment late: it begins when it is drafted", () => {
+    const late = { lead_time_minutes: -1 };
+    expect(issuedLeadText(taf({ ...late, message_type: "AMD" }))).toBe("");
+    expect(issuedLeadText(taf({ ...late, message_type: "TAF" }))).toMatch(
+      RE_LATE
+    );
     expect(
-      sectionOf(
-        taf({ status: "issued", valid_to: "2026-12-17T08:00:00Z" }),
-        NOW
-      )
+      issuedLeadText(taf({ lead_time_minutes: 90, message_type: "AMD" }))
+    ).toBe("issued 1 h 30 min before validity");
+  });
+  it("names what an amendment changed in the words of the form", () => {
+    expect(changedText({ changed: ["valid_from", "changes"] })).toBe(
+      "Start of validity, change groups"
+    );
+    expect(changedText({ changed: [] })).toBe("Nothing");
+  });
+  it("sorts a TAF into one section", () => {
+    const section = (over: Partial<TafPublic>) => {
+      const one = taf(over);
+      return sectionOf(one, NOW, placesOf([one], NOW));
+    };
+    expect(section({})).toBe("waiting");
+    expect(section({ status: "checked" })).toBe("waiting");
+    const today = {
+      valid_from: "2026-12-17T06:00:00Z",
+      valid_to: "2026-12-18T06:00:00Z",
+    };
+    expect(section({ status: "issued", ...today })).toBe("issued");
+    // An amendment may start later than the TAF it replaced did.
+    const later = { ...today, valid_from: "2026-12-17T10:00:00Z" };
+    expect(section({ message_type: "AMD", status: "issued", ...later })).toBe(
+      "issued"
+    );
+    expect(
+      section({ status: "issued", valid_to: "2026-12-17T08:00:00Z" })
     ).toBe("recent");
-    expect(sectionOf(taf({ status: "superseded" }), NOW)).toBe("recent");
+    expect(section({ status: "superseded" })).toBe("recent");
+  });
+  it("keeps an issued TAF that has not begun apart from those in force", () => {
+    const next = taf({
+      status: "issued",
+      valid_from: new Date(NOW.getTime() + 3_600_000).toISOString(),
+      valid_to: new Date(NOW.getTime() + 25 * 3_600_000).toISOString(),
+    });
+    expect(sectionOf(next, NOW, placesOf([next], NOW))).toBe("upcoming");
+  });
+});
+
+describe("placesOf", () => {
+  const hour = (h: number) =>
+    new Date(NOW.getTime() + h * 3_600_000).toISOString();
+  const issued = (id: string, from: number, over = {}) =>
+    taf({
+      id,
+      issued_at: hour(from - 2),
+      status: "issued",
+      valid_from: hour(from),
+      valid_to: hour(from + 24),
+      ...over,
+    });
+  it("gives each aerodrome its own TAF in force, and names the replaced one", () => {
+    const older = issued("older", -9);
+    const current = issued("current", -3);
+    const elsewhere = issued("elsewhere", -9, { aerodrome: "TGPZ" });
+    const places = placesOf(
+      [issued("ahead", 3), older, current, elsewhere],
+      NOW
+    );
+    expect(Object.fromEntries(places)).toEqual({
+      ahead: "next",
+      current: "in-force",
+      elsewhere: "in-force",
+      older: "replaced",
+    });
+    expect(sectionOf(older, NOW, places)).toBe("recent");
+    expect(statusLabel(older, NOW, places.get("older"))).toBe(
+      "Replaced by a later TAF"
+    );
+    expect(statusLabel(current, NOW, places.get("current"))).toBe("Issued");
+  });
+  it("gives a TAF of another length a place too: it counts from 24 hours before its end", () => {
+    // The check asks for 24 hours; one stored before it did may differ.
+    const placed = (from: number, hours: number) =>
+      placesOf(
+        [issued("old", from, { valid_to: hour(from + hours) })],
+        NOW
+      ).get("old");
+    expect(placed(-5, 6)).toBe("in-force");
+    expect(placed(-5, 30)).toBe("next");
+    expect(placed(-7, 30)).toBe("in-force");
+    expect(placed(-7, 6)).toBeUndefined();
+  });
+  it("offers nothing on a TAF whose own status has moved on since the lists were read", () => {
+    const places = placesOf([issued("t1", -3)], NOW);
+    const moved = issued("t1", -3, { status: "superseded" });
+    expect(cancelRule(moved, places)).toBe(false);
+    expect(amendRule(moved, places, [moved])).toBe(false);
   });
 });
 

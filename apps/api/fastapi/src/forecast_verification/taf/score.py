@@ -1,17 +1,28 @@
 """Compare each slot of each TAF with the report in force and count the result."""
 
-from collections import Counter
+import math
+from bisect import bisect_left
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from typing import Literal, get_args
 
 from src.iwxxm import taf as taf_reader
 from src.verification_sources import IssuedTaf
 
 from . import conditions, groups
+from .accuracy import Accuracy, AccuracyElement, Within, measure, states
 from .conditions import Conditions, TafPhenomenon, scored_weather
-from .groups import GroupTallies, Overlay
+from .groups import (
+    GroupTallies,
+    Overlay,
+    ProbTally,
+    ProbWeatherTally,
+    TempoTally,
+)
 from .timeline import (
+    SLOT_SECONDS,
     SLOTS_PER_HOUR,
     VFR_CEILING,
     Timeline,
@@ -33,6 +44,11 @@ LIGHT_FORECAST_KT = 5
 LIGHT_OBSERVED_KT = 6
 #: Direction is verified when the observed wind is stronger than this.
 DIRECTION_ABOVE_KT = 5
+#: How old the report behind the persistence forecast may be when a TAF is issued.
+PERSISTENCE_REACH = timedelta(hours=3)
+
+#: What a TAF and the last report are compared on, in the order they are shown.
+SkillElement = Literal["ceiling", "visibility", "flight_category", "wind"]
 
 
 @dataclass
@@ -59,6 +75,19 @@ class Events:
         self.false_alarms += forecast and not observed
 
 
+#: What is counted together in a ``Tally``, and so shown or withheld together.
+_MEASURES: dict[str, tuple[str, ...]] = {
+    "ceiling": ("ceiling",),
+    "visibility": ("visibility",),
+    "flight": ("flight",),
+    "direction": ("direction",),
+    "speed": ("speed",),
+    "wind": ("wind", "light_wind", "gust"),
+    "gust_speed": ("gust_speed",),
+    "weather": ("weather", "weather_slots"),
+}
+
+
 @dataclass
 class Tally:
     """Slots counted for one projection."""
@@ -74,16 +103,36 @@ class Tally:
     wind: Hits = field(default_factory=Hits)
     light_wind: Events = field(default_factory=Events)
     gust: Events = field(default_factory=Events)
-    #: Of the gust hits: the forecast gust speed was right too.
-    gust_speed_right: int = 0
+    #: The gust hits, by whether the forecast gust speed was right too.
+    gust_speed: Hits = field(default_factory=Hits)
     weather: dict[TafPhenomenon, Events] = field(
         default_factory=lambda: {p: Events() for p in TafPhenomenon}
     )
+    #: Slots in which weather was compared, also when there was none.
+    weather_slots: int = 0
+
+    def compared(self) -> dict[str, int]:
+        """Slots compared for each measure."""
+        return {
+            "ceiling": self.ceiling.total(),
+            "visibility": self.visibility.total(),
+            "flight": self.flight.total(),
+            "direction": self.direction.total,
+            "speed": self.speed.total,
+            "wind": self.wind.total,
+            "gust_speed": self.gust_speed.total,
+            "weather": self.weather_slots,
+        }
+
+    def clear(self, measure: str) -> None:
+        empty = Tally()
+        for name in _MEASURES[measure]:
+            setattr(self, name, getattr(empty, name))
 
     def add(self, other: Tally) -> None:
         for name in ("ceiling", "visibility", "flight"):
             getattr(self, name).update(getattr(other, name))
-        for name in ("direction", "speed", "wind"):
+        for name in ("direction", "speed", "wind", "gust_speed"):
             mine, theirs = getattr(self, name), getattr(other, name)
             mine.total += theirs.total
             mine.hits += theirs.hits
@@ -93,7 +142,18 @@ class Tally:
             event.hits += more.hits
             event.misses += more.misses
             event.false_alarms += more.false_alarms
-        self.gust_speed_right += other.gust_speed_right
+        self.weather_slots += other.weather_slots
+
+
+@dataclass
+class Versus:
+    """The TAF beside the report known at its issue, over the slots in which both can
+    be verified, so neither is ever counted over more time than the other."""
+
+    slots: int = 0
+    #: Slots in the right category.
+    taf_right: int = 0
+    report_right: int = 0
 
 
 @dataclass
@@ -102,6 +162,14 @@ class Result:
         default_factory=lambda: {p: Tally() for p in PROJECTIONS}
     )
     groups: GroupTallies = field(default_factory=GroupTallies)
+    accuracy: Accuracy = field(default_factory=Accuracy)
+    #: Each TAF against the report known at its issue, kept as the forecast for all
+    #: of its period.
+    skill: dict[SkillElement, Versus] = field(
+        default_factory=lambda: {name: Versus() for name in get_args(SkillElement)}
+    )
+    #: Rain that is not light, counted by the same rules as all rain.
+    moderate_rain: dict[tuple[int, int], Events] = field(default_factory=dict)
     tafs_scored: int = 0
     #: Texts the TAF reader refuses. They are counted, never guessed at.
     tafs_unreadable: int = 0
@@ -109,12 +177,100 @@ class Result:
     reports_unreadable: int = 0
     slots: int = 0
     slots_observed: int = 0
+    #: UTC hour in which validity began to the TAFs with a report, also of the start
+    #: hours that were not asked for.
+    tafs_by_start: Counter[int] = field(default_factory=Counter)
+    #: For each start hour, the TAFs that added to each count of ``counted``, also of
+    #: the start hours that were not asked for.
+    contributors: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+    #: The same for the TAFs with a TEMPO or PROB group that speaks for the count, in a
+    #: score without those groups.
+    groups_left_out: defaultdict[int, Counter[tuple[object, ...]]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+
+    def counted(self) -> dict[tuple[object, ...], int]:
+        """Slots behind each result that is shown, and behind each rate that is taken
+        over only part of them."""
+        found: dict[tuple[object, ...], int] = {
+            ("projection", span, name): slots
+            for span, tally in self.projections.items()
+            for name, slots in tally.compared().items()
+        }
+        found |= {("accuracy", e): w.slots for e, w in self.accuracy.elements.items()}
+        found |= {("skill", e): both.slots for e, both in self.skill.items()}
+        found |= {("tempo", e): t.slots for e, t in self.groups.tempo.items()}
+        found |= {
+            ("tempo_justified", e): t.justified for e, t in self.groups.tempo.items()
+        }
+        found |= {("prob", e): p.slots for e, p in self.groups.prob.items()}
+        found |= {
+            ("prob_with_weather", e): p.with_weather
+            for e, p in self.groups.prob.items()
+        }
+        found |= {
+            ("prob_weather", p): w.slots for p, w in self.groups.prob_weather.items()
+        }
+        return found
+
+    def withhold(self, least: int, *, each_start: bool = False) -> None:
+        """Empty every result that fewer than ``least`` TAFs stand behind, or with
+        ``each_start`` fewer than that of any start hour that was used. The same holds
+        for the groups that a score leaves out, where there are any.
+
+        The whole TAF is the sum of its projections, so what is withheld from one is
+        not in the sum either."""
+
+        def few(*key: object) -> bool:
+            hours = [hour for hour, tafs in self.tafs_by_start.items() if tafs]
+            behind = [self.contributors[hour][key] for hour in hours]
+            left_out = [self.groups_left_out[hour][key] for hour in hours]
+            if not each_start:
+                behind, left_out = [sum(behind)], [sum(left_out)]
+            return min(behind, default=0) < least or any(
+                0 < tafs < least for tafs in left_out
+            )
+
+        for span, tally in self.projections.items():
+            for name in _MEASURES:
+                if few("projection", span, name):
+                    tally.clear(name)
+                    if name == "weather":
+                        self.moderate_rain[span] = Events()
+        for element in self.accuracy.elements:
+            if few("accuracy", element):
+                self.accuracy.elements[element] = Within()
+        for part in self.skill:
+            if few("skill", part):
+                self.skill[part] = Versus()
+        for group, tempo in self.groups.tempo.items():
+            tempo.few_justified = few("tempo_justified", group)
+            if few("tempo", group):
+                self.groups.tempo[group] = TempoTally()
+        for group, prob in self.groups.prob.items():
+            prob.few_with_weather = few("prob_with_weather", group)
+            if few("prob", group):
+                self.groups.prob[group] = ProbTally()
+        for phenomenon in self.groups.prob_weather:
+            if few("prob_weather", phenomenon):
+                self.groups.prob_weather[phenomenon] = ProbWeatherTally()
 
     def overall(self) -> Tally:
         total = Tally()
         for tally in self.projections.values():
             total.add(tally)
         return total
+
+
+@dataclass(frozen=True)
+class SentReport:
+    """A report as a forecaster could know it: its own time and when it was sent."""
+
+    observed_at: datetime
+    issued_at: datetime
+    seen: Conditions
 
 
 @dataclass(frozen=True)
@@ -125,10 +281,22 @@ class _Plan:
     end: int
     #: ``(first slot, conditions)`` in time order; each holds until the next.
     prevailing: tuple[tuple[int, Conditions], ...]
+    #: The TEMPO, PROB and BECMG groups in the order written.
     overlays: tuple[Overlay, ...]
 
 
-def _plan(taf: taf_reader.Taf) -> _Plan | None:
+def _until(slot: int, groups_before: Iterable[Overlay]) -> list[Overlay]:
+    """The groups cut off at ``slot``, without those that begin later."""
+    return [
+        replace(group, end=min(group.end, slot))
+        for group in groups_before
+        if group.start < slot
+    ]
+
+
+def _plan(taf: taf_reader.Taf, *, light_rain: bool) -> _Plan | None:
+    """An FM group replaces all that is written before it (Part-MET, MET.TR.220): a
+    change not complete by then never is, and a TEMPO or PROB group ends."""
     if taf.base is None or taf.valid_from is None or taf.valid_to is None:
         return None
     start, end = slot_of(taf.valid_from), slot_of(taf.valid_to)
@@ -136,13 +304,22 @@ def _plan(taf: taf_reader.Taf) -> _Plan | None:
     overlays: list[Overlay] = []
     for change in taf.changes:
         group = conditions.taf_group(
-            change, temporary=change.indicator not in ("FROM", "BECOMING")
+            change,
+            temporary=change.indicator not in ("FROM", "BECOMING"),
+            light_rain=light_rain,
         )
         if change.indicator == "FROM":
-            steps.append((slot_of(change.start), True, group))
+            begin = slot_of(change.start)
+            steps = [step for step in steps if step[0] < begin]
+            overlays = _until(begin, overlays)
+            steps.append((begin, True, group))
         elif change.indicator == "BECOMING":
             # The change is certain only once its period has ended.
-            steps.append((slot_of(change.end), False, group))
+            begin, done = slot_of(change.start), slot_of(change.end)
+            steps.append((done, False, group))
+            overlays.append(
+                Overlay(begin, done, probability=False, group=group, becoming=True)
+            )
         else:
             overlays.append(
                 Overlay(
@@ -152,7 +329,9 @@ def _plan(taf: taf_reader.Taf) -> _Plan | None:
                     group=group,
                 )
             )
-    current = conditions.stated_in_full(conditions.taf_group(taf.base))
+    current = conditions.stated_in_full(
+        conditions.taf_group(taf.base, light_rain=light_rain)
+    )
     prevailing = [(start, current)]
     for slot, complete, group in sorted(steps, key=lambda step: step[0]):
         current = (
@@ -177,41 +356,113 @@ def _compare(tally: Tally, seen: Conditions, forecast: Conditions) -> None:
     if seen.weather is not None and forecast.weather is not None:
         was = scored_weather(seen.weather, seen.visibility)
         called = scored_weather(forecast.weather, forecast.visibility)
+        tally.weather_slots += 1
         for phenomenon, events in tally.weather.items():
             events.count(forecast=phenomenon in called, observed=phenomenon in was)
     if seen.wind is not None and forecast.wind is not None:
         _compare_wind(tally, seen.wind, forecast.wind)
 
 
+def _direction_right(seen: conditions.Wind, forecast: conditions.Wind) -> bool | None:
+    """``None`` when there is no direction to verify."""
+    if (
+        seen.speed <= DIRECTION_ABOVE_KT
+        or seen.direction is None
+        or forecast.direction is None
+    ):
+        return None
+    gap = direction_gap(seen.direction, forecast.direction)
+    return gap <= groups.DIRECTION_HIT_DEG
+
+
+def _speed_right(seen: conditions.Wind, forecast: conditions.Wind) -> bool:
+    return abs(seen.speed - forecast.speed) < groups.SPEED_HIT_KT
+
+
+def _wind_right(seen: conditions.Wind, forecast: conditions.Wind) -> bool:
+    """Direction and speed together; a light wind only has to be forecast as light."""
+    if seen.speed <= LIGHT_OBSERVED_KT:
+        return forecast.speed <= LIGHT_FORECAST_KT
+    return (
+        _speed_right(seen, forecast) and _direction_right(seen, forecast) is not False
+    )
+
+
 def _compare_wind(
     tally: Tally, seen: conditions.Wind, forecast: conditions.Wind
 ) -> None:
-    direction_right = True
-    if (
-        seen.speed > DIRECTION_ABOVE_KT
-        and seen.direction is not None
-        and forecast.direction is not None
-    ):
-        gap = direction_gap(seen.direction, forecast.direction)
-        direction_right = gap <= groups.DIRECTION_HIT_DEG
+    direction_right = _direction_right(seen, forecast)
+    if direction_right is not None:
         tally.direction.count(direction_right)
     light = seen.speed <= LIGHT_OBSERVED_KT
-    called_light = forecast.speed <= LIGHT_FORECAST_KT
-    tally.light_wind.count(forecast=called_light, observed=light)
-    if light:
-        tally.wind.count(called_light)
-    else:
-        right = abs(seen.speed - forecast.speed) < groups.SPEED_HIT_KT
-        tally.speed.count(right)
-        tally.wind.count(right and direction_right)
+    tally.light_wind.count(forecast=forecast.speed <= LIGHT_FORECAST_KT, observed=light)
+    if not light:
+        tally.speed.count(_speed_right(seen, forecast))
+    tally.wind.count(_wind_right(seen, forecast))
     tally.gust.count(forecast=forecast.gust is not None, observed=seen.gust is not None)
     if seen.gust is not None and forecast.gust is not None:
-        tally.gust_speed_right += abs(seen.gust - forecast.gust) < groups.GUST_HIT_KT
+        tally.gust_speed.count(abs(seen.gust - forecast.gust) < groups.GUST_HIT_KT)
+
+
+def _categories_right(
+    seen: Conditions, forecast: Conditions
+) -> tuple[bool | None, ...]:
+    """In the right category or not, in the order of ``SkillElement``; ``None`` when
+    the report or the forecast does not state it."""
+    ceiling = visibility = flight = wind = None
+    if seen.ceiling is not None and forecast.ceiling is not None:
+        ceiling = seen.ceiling == forecast.ceiling
+    if seen.visibility is not None and forecast.visibility is not None:
+        visibility = seen.visibility == forecast.visibility
+        if seen.ceiling is not None and forecast.ceiling is not None:
+            flight = conditions.flight_category(
+                seen.ceiling, seen.visibility
+            ) == conditions.flight_category(forecast.ceiling, forecast.visibility)
+    if seen.wind is not None and forecast.wind is not None:
+        wind = _wind_right(seen.wind, forecast.wind)
+    return ceiling, visibility, flight, wind
+
+
+def _against_last_report(
+    result: Result, seen: Conditions, forecast: Conditions, known: Conditions
+) -> None:
+    for versus, taf, report in zip(
+        result.skill.values(),
+        _categories_right(seen, forecast),
+        _categories_right(seen, known),
+        strict=True,
+    ):
+        if taf is not None and report is not None:
+            versus.slots += 1
+            versus.taf_right += taf
+            versus.report_right += report
 
 
 def _projection(slots_in: int) -> tuple[int, int] | None:
     hour = slots_in // SLOTS_PER_HOUR
     return next((p for p in PROJECTIONS if p[0] <= hour < p[1]), None)
+
+
+def _known_at(issued_at: datetime, sent: Sequence[SentReport]) -> Conditions | None:
+    """The last complete report sent before a TAF was issued, at most three hours old.
+
+    ``sent`` is in the order of the reports' own times, and of one time in the order in
+    which they were sent: a correction counts from when it was sent, and from then on
+    the report it corrects no longer does."""
+    index = bisect_left(sent, issued_at, key=lambda report: report.observed_at)
+    settled: datetime | None = None
+    while index > 0:
+        index -= 1
+        report = sent[index]
+        if issued_at - report.observed_at > PERSISTENCE_REACH:
+            break
+        if report.issued_at >= issued_at or report.observed_at == settled:
+            continue
+        settled = report.observed_at
+        seen = report.seen
+        if None not in (seen.wind, seen.visibility, seen.ceiling, seen.weather):
+            return seen
+    return None
 
 
 def _score_one(
@@ -222,6 +473,7 @@ def _score_one(
     first: int,
     last: int,
     use_groups: bool,
+    known: Conditions | None,
 ) -> None:
     step = 0
     for slot in range(plan.start, min(plan.end, last)):
@@ -238,15 +490,50 @@ def _score_one(
         forecast = plan.prevailing[step][1]
         if use_groups:
             for overlay in plan.overlays:
-                if overlay.start <= slot < overlay.end:
+                if not overlay.becoming and overlay.start <= slot < overlay.end:
                     forecast = groups.apply(
                         slot, overlay, forecast, seen, timeline, result.groups
                     )
         _compare(result.projections[projection], seen, forecast)
+        if known is not None:
+            _against_last_report(result, seen, forecast, known)
+
+
+def _spoken_for(
+    plan: _Plan, timeline: Timeline, *, first: int, last: int
+) -> set[tuple[object, ...]]:
+    """The counts of ``Result.counted`` for which a TEMPO or PROB group of the TAF says
+    something while there is a report."""
+    found: set[tuple[object, ...]] = set()
+    for overlay in plan.overlays:
+        seen = [
+            slot
+            for slot in range(max(overlay.start, first), min(overlay.end, last))
+            if timeline.observed.get(slot) is not None
+        ]
+        if overlay.becoming or not seen:
+            continue
+        group = overlay.group
+        measures: set[str] = set()
+        if group.ceiling is not None:
+            measures |= {"ceiling", "flight"}
+        if group.visibility is not None:
+            # Fog and mist count as weather by the visibility.
+            measures |= {"visibility", "flight", "weather"}
+        if group.weather is not None:
+            measures.add("weather")
+        if group.wind is not None:
+            measures |= {"direction", "speed", "wind", "gust_speed"}
+        spans = {_projection(slot - plan.start) for slot in seen}
+        found |= {("projection", span, name) for span in spans for name in measures}
+        skill = {"flight_category" if name == "flight" else name for name in measures}
+        found |= {("skill", name) for name in skill}
+        found |= {("accuracy", e) for e in AccuracyElement if states(e, group)}
+    return found
 
 
 def read_tafs(
-    issued: Iterable[IssuedTaf], *, start_hour: int | None = None
+    issued: Iterable[IssuedTaf],
 ) -> tuple[list[tuple[datetime, taf_reader.Taf]], int]:
     """The TAFs to score, with their issue times, and how many could not be read.
 
@@ -257,13 +544,11 @@ def read_tafs(
     unreadable = 0
     for item in sorted(issued, key=lambda i: i.issued_at):
         try:
-            taf = taf_reader.parse(item.text, item.issued_at)
+            taf = taf_reader.parse(item.text, item.issued_at, any_weather=True)
         except taf_reader.TafParseError:
             unreadable += 1
             continue
         if taf.base is None or taf.valid_from is None or taf.status == "AMENDMENT":
-            continue
-        if start_hour is not None and taf.valid_from.hour != start_hour:
             continue
         key = (taf.icao, taf.valid_from)
         if key not in chosen or item.issued_at <= taf.valid_from:
@@ -276,32 +561,64 @@ def score(
     timeline: Timeline,
     *,
     until: datetime,
+    sent: Sequence[SentReport] = (),
     start_hour: int | None = None,
     use_groups: bool = True,
+    light_rain: bool = True,
 ) -> Result:
     """Score TAFs of one aerodrome against its reports, up to ``until``.
 
-    A slot before the TAF was issued is not scored: hindsight is not skill.
+    A slot before the TAF was issued is not scored: hindsight is not skill. ``sent``
+    are the reports to compare each TAF with, in the order ``_known_at`` asks for;
+    without them there is no comparison.
     ``use_groups`` off scores the prevailing forecast alone, to show whether the
-    TEMPO and PROB groups helped."""
-    result = Result()
-    tafs, result.tafs_unreadable = read_tafs(issued, start_hour=start_hour)
+    TEMPO and PROB groups helped. ``light_rain`` off reads light rain in a TAF as no
+    rain, for the rain score alone: give it a timeline of reports read the same way,
+    and do not take the accuracy from it."""
+    # The other start hours are only counted: how many TAFs stand behind each result.
+    result, others = Result(), Result()
+    tafs, result.tafs_unreadable = read_tafs(issued)
+    counted = {True: result.counted(), False: others.counted()}
     for issued_at, taf in tafs:
-        plan = _plan(taf)
-        if plan is None:
+        plan = _plan(taf, light_rain=light_rain)
+        if plan is None or taf.valid_from is None:
             continue
         # The first whole slot after the issue time.
-        first = slot_of(issued_at + timedelta(seconds=149))
-        before = result.slots_observed
+        first = math.ceil(issued_at.timestamp() / SLOT_SECONDS)
+        last = min(plan.end, slot_of(until))
+        begins = taf.valid_from.hour
+        asked = start_hour in (None, begins)
+        into = result if asked else others
+        before = into.slots_observed
         _score_one(
-            result,
+            into,
             plan,
             timeline,
             first=first,
-            last=slot_of(until),
+            last=last,
             use_groups=use_groups,
+            known=_known_at(issued_at, sent),
         )
-        result.tafs_scored += result.slots_observed > before
+        if light_rain:
+            measure(
+                into.accuracy,
+                plan.prevailing,
+                [o for o in plan.overlays if use_groups or o.becoming],
+                timeline.observed,
+                first=first,
+                last=last,
+            )
+        scored = into.slots_observed > before
+        result.tafs_scored += scored and asked
+        result.tafs_by_start[begins] += scored
+        now = into.counted()
+        result.contributors[begins].update(
+            key for key in now if now[key] > counted[asked][key]
+        )
+        counted[asked] = now
+        result.groups_left_out[begins].update(
+            () if use_groups else _spoken_for(plan, timeline, first=first, last=last)
+        )
     return result
 
 

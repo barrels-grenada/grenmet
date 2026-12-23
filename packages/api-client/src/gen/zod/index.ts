@@ -18,6 +18,7 @@ export { accountProfilePublicSchema } from "./accountProfilePublicSchema.js";
 export { accountProfileUpdateSchema } from "./accountProfileUpdateSchema.js";
 export { accountSecurityPublicSchema } from "./accountSecurityPublicSchema.js";
 export { accountSessionRequestSchema } from "./accountSessionRequestSchema.js";
+export { accuracyElementSchema } from "./accuracyElementSchema.js";
 export { achievementRuleSchema } from "./achievementRuleSchema.js";
 export { activationAccountCreateSchema } from "./activationAccountCreateSchema.js";
 export { activationConfirmSchema } from "./activationConfirmSchema.js";
@@ -5693,6 +5694,8 @@ export {
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
   eregisterCorrectRegisterObservationPathSchema,
+  eregisterCorrectRegisterObservationQuerySchema,
+  eregisterCorrectRegisterObservationQueryUpdatedAtSchema,
   eregisterCorrectRegisterObservationResponseSchema,
   eregisterCorrectRegisterObservationStatus201Schema,
   eregisterCorrectRegisterObservationStatus401Schema,
@@ -5704,6 +5707,9 @@ export {
 export {
   eregisterCreateRegisterObservationBodySchema,
   eregisterCreateRegisterObservationErrorSchema,
+  eregisterCreateRegisterObservationQueryExpectEmptySchema,
+  eregisterCreateRegisterObservationQuerySchema,
+  eregisterCreateRegisterObservationQueryUpdatedAtSchema,
   eregisterCreateRegisterObservationResponseSchema,
   eregisterCreateRegisterObservationStatus200Schema,
   eregisterCreateRegisterObservationStatus201Schema,
@@ -14187,6 +14193,7 @@ export { synopWorkbookSchema } from "./synopWorkbookSchema.js";
 export { tableStatePublicSchema } from "./tableStatePublicSchema.js";
 export { tableStateSchema } from "./tableStateSchema.js";
 export { tableStateUpdateSchema } from "./tableStateUpdateSchema.js";
+export { tafAccuracySchema } from "./tafAccuracySchema.js";
 export { tafAmendSchema } from "./tafAmendSchema.js";
 export { tafCancelSchema } from "./tafCancelSchema.js";
 export { tafCategoryScoreSchema } from "./tafCategoryScoreSchema.js";
@@ -14195,6 +14202,7 @@ export { tafChangeSchema } from "./tafChangeSchema.js";
 export { tafCheckSchema } from "./tafCheckSchema.js";
 export { tafCoverageSchema } from "./tafCoverageSchema.js";
 export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafDetailSchema } from "./tafDetailSchema.js";
 export { tafEventScoreSchema } from "./tafEventScoreSchema.js";
 export { tafForecastSchema } from "./tafForecastSchema.js";
 export { tafGroupElementSchema } from "./tafGroupElementSchema.js";
@@ -14211,6 +14219,8 @@ export { tafProbWeatherScoreSchema } from "./tafProbWeatherScoreSchema.js";
 export { tafProjectionScoreSchema } from "./tafProjectionScoreSchema.js";
 export { tafPublicSchema } from "./tafPublicSchema.js";
 export { tafScoreSchema } from "./tafScoreSchema.js";
+export { tafSkillPropertiesElementEnumSchema } from "./tafSkillPropertiesElementEnumSchema.js";
+export { tafSkillSchema } from "./tafSkillSchema.js";
 export { tafStartHourSchema } from "./tafStartHourSchema.js";
 export { tafStatusSchema } from "./tafStatusSchema.js";
 export { tafTempoScoreSchema } from "./tafTempoScoreSchema.js";

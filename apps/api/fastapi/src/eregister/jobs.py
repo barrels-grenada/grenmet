@@ -71,7 +71,7 @@ async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
 async def check_network_seen(ctx: dict[str, Any]) -> int:
-    """Alert when an approved hour is not on WMO's network (#4756). Reads only."""
+    """Alert when an approved hour is not seen on WMO's network (#4756). Reads only."""
     from src.database import async_session_factory
     from src.eregister import database as register_database
     from src.eregister import network_seen

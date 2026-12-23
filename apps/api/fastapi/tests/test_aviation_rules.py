@@ -326,7 +326,7 @@ def test_both_ways_to_write_midnight_are_one_time(period: str, group: str) -> No
     [
         "TEMPO 18{0:02d}/19{1:02d} 4000",
         "BECMG 18{0:02d}/19{1:02d} {2:03d}40KT",
-        "X{2}",
+        "X{3}",
     ],
 )
 def test_one_long_message_is_checked_at_once(group: str) -> None:
@@ -335,7 +335,7 @@ def test_one_long_message_is_checked_at_once(group: str) -> None:
     parts = ["TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018"]
     while sum(len(p) + 1 for p in parts) < 5960:
         i = len(parts)
-        parts.append(group.format(6 + i % 8, i % 7, i % 36 * 10))
+        parts.append(group.format(6 + i % 8, i % 7, i % 36 * 10, i))
     message = " ".join(parts) + "="
     assert 5900 < len(message) <= 6000
     began = time.perf_counter()
@@ -343,6 +343,28 @@ def test_one_long_message_is_checked_at_once(group: str) -> None:
     assert time.perf_counter() - began < 2
     # At most a few for each group, never one for every pair.
     assert 0 < len(found) < 4 * len(parts)
+
+
+def test_a_group_is_told_about_each_element_that_overlaps() -> None:
+    message = (
+        "TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018 TEMPO 1808/1812 4000 "
+        "TEMPO 1812/1816 09030KT TEMPO 1810/1814 18030KT 2000="
+    )
+    found = [
+        i.message.split(":")[0]
+        for i in validate_aviation("TAF", "TGPY", message)
+        if i.code == "changes_overlap"
+    ]
+    assert found == [
+        "It overlaps TEMPO 1808/1812 and both state the visibility",
+        "It overlaps TEMPO 1812/1816 and both state the wind",
+    ]
+
+
+@pytest.mark.parametrize("group", ["////", "////NE"])
+def test_a_second_visibility_that_is_missing_is_a_finding(group: str) -> None:
+    message = f"METAR TGPY 181400Z 09013KT 3000 {group} SHRA BKN014 25/23 Q1014="
+    assert "minvis_missing" in errors(message, "METAR")
 
 
 def test_a_group_is_named_once_with_the_first_it_overlaps() -> None:
@@ -457,6 +479,42 @@ def test_taf_fm_groups() -> None:
         fm.replace("06010KT 9999 SCT025", "06010KT SCT025"), "TAF"
     )
     assert "change_outside" in errors(fm.replace("FM190200", "FM192200"), "TAF")
+
+
+@pytest.mark.parametrize(
+    ("groups", "named"),
+    [
+        ("TEMPO 1814/1816 3000 SHRA FM181200 12018KT 9999 SCT020", "FM181200"),
+        (
+            "FM181200 12018KT 9999 SCT020 BECMG 1810/1812 4000 BR",
+            "BECMG 1810/1812",
+        ),
+        ("FM181230 12018KT 9999 SCT020 TEMPO 1812/1814 3000 SHRA", "TEMPO 1812/1814"),
+        # In order, begun together, or without an FM: nothing to say.
+        ("FM181200 12018KT 9999 SCT020 TEMPO 1814/1816 3000 SHRA", None),
+        ("TEMPO 1812/1816 3000 SHRA FM181200 12018KT 9999 SCT020", None),
+        ("TEMPO 1814/1816 3000 SHRA BECMG 1810/1812 12018KT", None),
+        # The day before the validity is named as outside; the group after it is in order.
+        ("FM172300 12018KT 9999 SCT020 TEMPO 1814/1816 3000 SHRA", None),
+        (
+            "TEMPO 1814/1816 3000 SHRA BECMG 1810/1812 12018KT "
+            "FM181800 09010KT 9999 FEW020",
+            None,
+        ),
+    ],
+)
+def test_taf_groups_around_an_fm_are_in_order_of_time(
+    groups: str, named: str | None
+) -> None:
+    text = f"TAF TGPY 180400Z 1806/1906 09010KT 9999 FEW020 {groups}="
+    issued = datetime(2026, 12, 18, 4, tzinfo=UTC)
+    found = [
+        i
+        for i in validate_aviation("TAF", "TGPY", text, issued_at=issued)
+        if i.code == "group_order"
+    ]
+    assert [i.group for i in found] == ([named] if named else [])
+    assert all(i.severity == "warning" for i in found)
 
 
 def test_taf_prob_groups() -> None:

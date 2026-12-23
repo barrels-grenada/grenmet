@@ -166,6 +166,7 @@ export default async function GroupPage({ params }: { params: Params }) {
                   <Link
                     className="border-border bg-card hover:border-foreground flex items-center gap-3 rounded-2xl border p-3"
                     href={`/people/${member.handle}`}
+                    prefetch={false}
                   >
                     <PersonAvatar name={member.name} />
                     <div className="min-w-0">

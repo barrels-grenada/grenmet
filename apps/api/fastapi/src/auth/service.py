@@ -14,6 +14,7 @@ from src.auth import (
     dob,
     placeholders,
     profile_completed,
+    sessions,
     shown_names,
     usernames,
 )
@@ -226,9 +227,7 @@ async def create_user(
             "An account already uses that username or email.", 409
         ) from error
     await session.refresh(db_obj)
-    logger.info(
-        "User created", extra={"user_id": str(db_obj.id), "email": db_obj.email}
-    )
+    logger.info("User created", extra={"user_id": str(db_obj.id)})
     return db_obj
 
 
@@ -692,7 +691,7 @@ async def set_password(
     audit_action: str = PASSWORD_CHANGED,
     keep_session_id: uuid.UUID | None = None,
 ) -> None:
-    """Set the password, end every session and challenge, and audit it (#2916).
+    """Set the password, revoke sessions, clear challenges and audit it (#2916).
 
     ``keep_session_id`` spares the session that made the change (#3083): the person
     stays signed in on this device and every other one ends. Left out, all end.
@@ -700,15 +699,20 @@ async def set_password(
     ``audit_action`` is ``password_changed`` (the signed-in change) or
     ``password_reset`` (the emailed link). The row holds no password or hash."""
     user.hashed_password = await get_password_hash_async(new_password)
-    user.password_changed_at = utc_now()
+    changed_at = utc_now()
+    user.password_changed_at = changed_at
     session.add(user)
+    # Autoflush is off, so flush now to lock the account before challenges and sessions.
+    await session.flush()
     from src.auth.modern_models import AuthChallenge
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
-    ended = delete(AuthSession).where(AuthSession.user_id == user.id)
-    if keep_session_id is not None:
-        ended = ended.where(AuthSession.id != keep_session_id)
-    await session.execute(ended)
+    await sessions.revoke_sessions_for_password_change(
+        session=session,
+        user_id=user.id,
+        changed_at=changed_at,
+        keep_session_id=keep_session_id,
+    )
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED

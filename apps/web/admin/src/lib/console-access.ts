@@ -22,11 +22,6 @@ export function canOpen(holder: ConsoleHolder, access: SectionAccess): boolean {
   return holder.keys.includes(access);
 }
 
-/**
- * Organisations, moderation and payments stay superuser-only until their API routes
- * take a key (they are `AdminUser` or `MfaAdminUser` today). Bookings listings use
- * the right key, but no console role carries it yet. See apps/web/admin/AGENTS.md.
- */
 /** Longest section prefix first, so `/bookings/listings` never falls back to a shorter one. */
 const SECTION_ACCESS: readonly (readonly [string, SectionAccess])[] = [
   ["/organisations", "superuser"],
@@ -48,6 +43,9 @@ const SECTION_ACCESS: readonly (readonly [string, SectionAccess])[] = [
 
 /** The access a path needs. An unlisted path (the overview) is open to any console person. */
 export function accessForPath(path: string): SectionAccess {
+  // Only the list accepts readers. Creation, details and actions use the prefix gate.
+  if (path === "/organisations") return "organisations.platform.read";
+
   const match = SECTION_ACCESS.find(
     ([prefix]) => path === prefix || path.startsWith(`${prefix}/`)
   );

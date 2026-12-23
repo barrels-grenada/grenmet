@@ -25,7 +25,7 @@ type HrGetStatusStaffingResponses = {
 
 /**
  * `GET /api/v1/hr/status-reports/staffing`
- * @description Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.
+ * @description Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission. Recorded arrival, departure and review status (null otherwise) are returned to holders of timesheet.read.department over the department, and to each person for their own shift.
  * @summary Get planned shift staffing
  */
 export function hrGetStatusStaffing<ThrowOnError extends boolean = true>(

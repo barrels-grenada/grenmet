@@ -57,9 +57,13 @@ def validation_issues(
     station: derive.PressureSettings | None = None,
     history: dict[int, SynopWorkbook] | None = None,
     *,
+    station_id: str | None = None,
     stored: bool = False,
 ) -> list[SynopValidationIssue]:
-    """Issues for a body. ``stored`` checks a saved body as it is (the record)."""
+    """Issues for a body. ``stored`` checks a saved body as it is (the record).
+
+    ``station_id`` is the station of the observation; the workbook may name another.
+    """
     # First: the workbook below holds text only, so another type would look missing.
     if wrong_types := value_types.check(body):
         return wrong_types
@@ -78,7 +82,7 @@ def validation_issues(
             for error in exc.errors()
         ]
     issues, _decoded = rules.validate_synop(
-        workbook, station, history, recompute=not stored
+        workbook, station, history, recompute=not stored, station_id=station_id
     )
     return [*issues, *rules.check_observation_time(workbook, observed_at)]
 
@@ -146,10 +150,15 @@ def require_valid_synop(
     station: derive.PressureSettings | None = None,
     history: dict[int, SynopWorkbook] | None = None,
     *,
+    station_id: str | None = None,
     stored: bool = False,
 ) -> None:
     """422 with the issues when the coded workbook has errors; warnings pass."""
-    refuse_errors(validation_issues(body, observed_at, station, history, stored=stored))
+    refuse_errors(
+        validation_issues(
+            body, observed_at, station, history, station_id=station_id, stored=stored
+        )
+    )
 
 
 def refuse_errors(issues: list[SynopValidationIssue]) -> None:
@@ -330,7 +339,9 @@ async def create(
     station, notes = await _saved_station(register, data.station_id)
     if data.kind == "SYNOP":
         history = await history_for(register, data.station_id, data.observed_at)
-        require_valid_synop(data.body, data.observed_at, station, history)
+        require_valid_synop(
+            data.body, data.observed_at, station, history, station_id=data.station_id
+        )
     values = data.model_dump()
     values.update(_server_records(notes))
     values["body"] = derive.apply_to_body(values["body"], station)
@@ -426,7 +437,13 @@ async def correct(
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":
         history = await history_for(register, old["station_id"], old["observed_at"])
-        require_valid_synop(data.body, old["observed_at"], station, history)
+        require_valid_synop(
+            data.body,
+            old["observed_at"],
+            station,
+            history,
+            station_id=old["station_id"],
+        )
     values: dict[str, Any] = {
         **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
@@ -481,7 +498,10 @@ def listing_row(
     item.actor_name = names.get(str(row["actor_id"]))
     if row["kind"] == "SYNOP":
         item.issues = validation_issues(
-            stored_body, row["observed_at"], None, stored=True
+            stored_body,
+            row["observed_at"],
+            station_id=row["station_id"],
+            stored=True,
         )
         # Only an importer draft nobody has touched: a reviewed, corrected or
         # edited row keeps its own warnings.

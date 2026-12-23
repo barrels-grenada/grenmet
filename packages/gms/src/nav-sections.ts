@@ -120,7 +120,7 @@ export const NAV_SECTIONS: NavSection[] = [
           link(
             "Marine",
             "/alerts/bulletins/marine",
-            "Small craft advisories and rough seas"
+            "Small craft alerts and rough seas"
           ),
           link(
             "Coastal",
@@ -402,10 +402,10 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         heading: "Sun & sky",
         links: [
-          coming(
+          link(
             "Sunrise, sunset and moon",
             "/weather/sun-and-sky",
-            "Sun times, twilight and moon phase"
+            "Sun times and day length for seven days"
           ),
           link(
             "Night sky",
@@ -458,9 +458,9 @@ export const NAV_SECTIONS: NavSection[] = [
             "High-resolution wave modelling"
           ),
           link(
-            "Small craft advisories",
+            "Small craft alerts and warnings",
             "/marine/small-craft",
-            "Advisories in effect for small vessels"
+            "Marine alerts and warnings for small vessels"
           ),
         ],
       },
@@ -593,7 +593,7 @@ export const NAV_SECTIONS: NavSection[] = [
             "/climate/temperature",
             "Highs, lows and averages"
           ),
-          coming(
+          link(
             "Historical data",
             "/climate/historical",
             "Past observations through the record"

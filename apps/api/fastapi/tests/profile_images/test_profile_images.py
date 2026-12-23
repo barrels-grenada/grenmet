@@ -2,6 +2,7 @@
 
 import io
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -17,9 +18,11 @@ from src.auth.models import RoleAssignmentScope, UserImage
 from src.organisations.models import MembershipRole
 from src.profile_images import images
 from src.profile_images.exceptions import ProfileImageInvalidError
+from src.staff.models import EmploymentStatus
 from src.storage import service as storage
 from src.storage.config import StorageConfig
 from src.storage.service import StorageService
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -319,7 +322,55 @@ async def test_hr_removes_an_unsuitable_photo_and_it_is_audited(
             select(AuditEntry).where(AuditEntry.record_type == "profile_image")
         )
     ).all()
-    assert any(entry.entity_id == str(owner.id) for entry in history)
+    removal = [entry for entry in history if entry.entity_id == str(owner.id)]
+    # The entry names the person's employer, so the log can be read per organisation.
+    assert [(entry.action, entry.organisation_id) for entry in removal] == [
+        ("delete", department.organisation_id)
+    ]
+
+
+async def test_removing_the_photo_of_someone_with_no_employer_names_no_organisation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await _with_photo(async_client, db_async)
+    superuser = await make_user(db_async, superuser=True)
+    response = await async_client.delete(
+        f"{URL}/org/{owner.id}", headers=headers_for(superuser)
+    )
+    assert response.status_code == 204
+    entry = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.record_type == "profile_image")
+        )
+    ).one()
+    assert (entry.entity_id, entry.organisation_id) == (str(owner.id), None)
+
+
+@pytest.mark.parametrize("left", ["ended", "last day passed"])
+async def test_a_photo_removed_after_employment_ended_names_no_organisation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, left: str
+) -> None:
+    owner = await _with_photo(async_client, db_async)
+    department = await make_department(db_async)
+    employment = await make_employee(db_async, user=owner, department_id=department.id)
+    if left == "ended":
+        employment.status = EmploymentStatus.TERMINATED
+    else:
+        employment.end_date = local_today() - timedelta(days=1)
+    await db_async.commit()
+    superuser = await make_user(db_async, superuser=True)
+
+    response = await async_client.delete(
+        f"{URL}/org/{owner.id}", headers=headers_for(superuser)
+    )
+
+    assert response.status_code == 204
+    entry = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.record_type == "profile_image")
+        )
+    ).one()
+    assert (entry.entity_id, entry.organisation_id) == (str(owner.id), None)
 
 
 async def test_colleagues_without_hr_rights_cannot_remove_a_photo(

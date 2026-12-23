@@ -13,6 +13,7 @@ const notoSans = Noto_Sans({
   display: "swap",
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {

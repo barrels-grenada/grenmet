@@ -13,6 +13,12 @@ const minutes = (hhmm: string) => {
 };
 
 describe("sunTimes for Grenada", () => {
+  it("returns both times on the requested day at the end of the year", () => {
+    const { sunrise, sunset } = sunTimes("2026-12-31");
+    expect(sunrise.toISOString().slice(0, 10)).toBe("2026-12-31");
+    expect(sunset.toISOString().slice(0, 10)).toBe("2026-12-31");
+  });
+
   it("matches the GMS forecast sheet of 29 Sep 2026 within a few minutes", () => {
     const { sunrise, sunset } = sunTimes("2026-09-29");
     // Issued forecast: sunrise 05:58, sunset 17:56 AST.

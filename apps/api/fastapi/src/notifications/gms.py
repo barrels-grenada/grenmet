@@ -37,6 +37,7 @@ REVIEW_REQUESTED = "gms.review_requested"
 WARNING_CHANGED = "gms.warning_changed"
 WARNING_EXPIRING = "gms.warning_expiring"
 OBSERVATION_MISSING = "gms.observation_missing"
+OBSERVATION_NOT_ON_NETWORK = "gms.observation_not_on_network"
 SEND_FAILED = "gms.send_failed"
 RECORD_QUERY = "gms.record_query"
 NHC_PRODUCT = "gms.nhc_product"
@@ -139,6 +140,22 @@ def register() -> None:
             variables=("station", "hour"),
             receivers=GMS_RECEIVERS,
             grouped=True,
+        ),
+        EventDef(
+            key=OBSERVATION_NOT_ON_NETWORK,
+            label="Observation not on WMO's network",
+            description=(
+                "An hourly report or a correction was not approved or not found on WMO's "
+                "network in time, has arrived after all, or the network could not be read."
+            ),
+            audience=_AUDIENCE.format(
+                "The observer on duty; with no roster or nobody on shift, all register staff who record observations"
+            ),
+            title="{{ subject }}",
+            body="{{ detail }}",
+            variables=("subject", "detail"),
+            receivers=GMS_RECEIVERS,
+            urgent=True,
         ),
         EventDef(
             key=SEND_FAILED,

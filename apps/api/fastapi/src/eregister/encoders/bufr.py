@@ -47,6 +47,8 @@ PERCENT_TOLERANCE = 1.0
 # The CSV "precipitation" column is template descriptor #3# (the 6RRRtR group: amount for
 # the period), not the 1-hour (#1#) or 6-hour (#2#) totals.
 PRECIPITATION_KEY = "#3#totalPrecipitationOrTotalWaterEquivalent"
+# Groups 58 and 59: positive for a rise, negative for a fall.
+PRESSURE_CHANGE_24H_KEY = "24HourPressureChange"
 
 # ecCodes keys read back from the message (decoded with unpack).
 IDENTITY_KEYS = (
@@ -59,6 +61,7 @@ TIME_KEYS = ("year", "month", "day", "hour", "minute")
 VALUE_KEYS = (
     "nonCoordinatePressure",
     "pressureReducedToMeanSeaLevel",
+    PRESSURE_CHANGE_24H_KEY,
     "airTemperature",
     "dewpointTemperature",
     "relativeHumidity",
@@ -241,6 +244,13 @@ def compare(
                 "msl_pressure_pa",
                 "pressureReducedToMeanSeaLevel",
                 decoded.mean_sea_level_pressure_pa,
+                values,
+                PRESSURE_TOLERANCE_PA,
+            ),
+            _numeric(
+                "pressure_change_24h_pa",
+                PRESSURE_CHANGE_24H_KEY,
+                decoded.pressure_change_24h_pa,
                 values,
                 PRESSURE_TOLERANCE_PA,
             ),

@@ -2,13 +2,7 @@ import { Logo } from "@barrelsgd/gms/components/logo";
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { BellIcon } from "lucide-react";
 import Link from "next/link";
-import {
-  siFacebook,
-  siInstagram,
-  siWhatsapp,
-  siX,
-  siYoutube,
-} from "simple-icons";
+import { siFacebook, siInstagram, siWhatsapp } from "simple-icons";
 import { GMS_CONTACTS } from "@/lib/contacts";
 
 const COLUMNS = [
@@ -55,23 +49,18 @@ const COLUMNS = [
 ] as const;
 
 /*
- * Social accounts. PLACEHOLDER URLs: these are generic platform home pages
- * until GMS supplies its own account links. Replace each `href` here (one place)
- * when the owner sends them. Icons are simple-icons marks (CC0), drawn as
- * inline SVG from their path data. simple-icons has no LinkedIn mark, so that
- * network shows "in" in the same round button (owner, 10 Nov 2026), drawn as a
- * path rather than text since 11 Nov 2026: visible text must be part of the
- * link's accessible name (WCAG 2.5.3, axe label-content-name-mismatch), and "in"
- * is not.
+ * GMS's own social accounts only. X, YouTube and LinkedIn stood here with the
+ * network's front page as a placeholder until 22 Dec 2026; add one back when GMS
+ * gives its account. Icons are simple-icons marks (CC0), drawn as inline SVG from
+ * their path data. simple-icons has no LinkedIn mark: draw "in" as a path, never
+ * as text, because visible text must be part of the link's accessible name (WCAG
+ * 2.5.3, axe label-content-name-mismatch).
  */
-const IN_GLYPH =
-  "M5 9.5h3V19H5zM6.5 4.8a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5M10.5 9.5h2.9v1.3c.5-.9 1.6-1.6 3.1-1.6 2.6 0 3.5 1.6 3.5 4.1V19h-3v-5.1c0-1.2-.3-2-1.4-2-1.2 0-1.7.9-1.7 2V19h-3.4z";
 const SOCIAL: readonly {
   href: string;
   icon: string;
   label: string;
 }[] = [
-  { label: "X", href: "https://x.com", icon: siX.path },
   {
     label: "Facebook",
     href: "https://www.facebook.com/share/1E5eWWgjK8/",
@@ -82,8 +71,6 @@ const SOCIAL: readonly {
     href: "https://www.instagram.com/spiceweather473",
     icon: siInstagram.path,
   },
-  { label: "YouTube", href: "https://youtube.com", icon: siYoutube.path },
-  { label: "LinkedIn", href: "https://linkedin.com", icon: IN_GLYPH },
   {
     label: "WhatsApp",
     href: "https://wa.me/14735345234",

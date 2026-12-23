@@ -600,7 +600,7 @@ def test_sheet_gaps_become_one_note_listing_what_the_sheet_lacks() -> None:
         [
             _issue("missing_station_pressure", "station_pressure"),
             keep,
-            _issue("missing_pressure_change", "pressure_tendency"),
+            _issue("missing_pressure_change_24h", "s3_baro_change_24h"),
             _issue("rainfall_omitted_at_main_hour", "precip_indicator"),
             _issue("missing_txtn", "s3_max_temp"),
         ]
@@ -612,7 +612,7 @@ def test_sheet_gaps_become_one_note_listing_what_the_sheet_lacks() -> None:
     ]
     assert merged[1].message == (
         "Not in the hourly sheet this hour was imported from, so left blank: "
-        "station pressure, pressure tendency, rainfall and maximum and minimum "
+        "station pressure, 24-hour pressure change, rainfall and maximum and minimum "
         "temperatures."
     )
 

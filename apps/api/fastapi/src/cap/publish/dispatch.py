@@ -33,8 +33,13 @@ from src.cap.publish import (
     push_channel,
     wis2_channel,
 )
-from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
-from src.cap.tasks import PICTURE_KINDS
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _prior_delivered,
+    _prior_next_hook,
+)
+from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -46,6 +51,8 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 #: Client-level timeout for the shared job client (httpx's implicit default was 5 s).
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
+# A job that waits for another one looks again after this long.
+_DEFERRED_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 DEFAULT_MAX_ATTEMPTS = 5
 
@@ -133,11 +140,14 @@ async def _no_longer_in_force(
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if (
-        job.kind in ALWAYS_RUN_KINDS
-        or job.kind in PICTURE_KINDS
-        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
-    ):
+    if job.kind in ALWAYS_RUN_KINDS or job.kind in PICTURE_KINDS:
+        return None
+    return await alert_not_in_force(session=session, alert=alert)
+
+
+async def alert_not_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
+    """Why an Alert message no longer stands, or None. Cancel and Update always do."""
+    if alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE):
         return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
@@ -246,6 +256,11 @@ async def dispatch_job(
             # and the exhausted-job check reports it. Every other error retries.
             job.attempts = max(job.attempts, max_attempts)
             job.next_retry_at = None
+        elif isinstance(exc, PublishDeferred):
+            # It waits for another job, which ends or counts as dead after
+            # _STALE_RUNNING: the attempts are for sending (#913).
+            job.attempts -= 1
+            job.next_retry_at = utc_now() + timedelta(seconds=_DEFERRED_SECONDS)
         elif _webhooks_moved_on(job, previous_result) and rounds < (
             WEBHOOK_PROGRESS_ROUNDS_MAX
         ):
@@ -429,9 +444,10 @@ async def process_due_jobs(
                         _no_picture_drawing(now=now),
                     ),
                 )
-                # Every picture waits for every message, of this warning or
-                # another, and a map for every card too.
+                # Across all due warnings, claim messages before storage,
+                # then pictures, with the maps last.
                 .order_by(
+                    CapJobEvent.kind.not_in(MESSAGE_KINDS),
                     CapJobEvent.kind.in_(PICTURE_KINDS),
                     CapJobEvent.kind == "publish.static_map",
                     CapJobEvent.created_at,

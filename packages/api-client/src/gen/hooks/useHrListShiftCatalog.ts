@@ -65,7 +65,7 @@ export function hrListShiftCatalogQueryOptions(
 
 /**
  * `GET /api/v1/hr/rosters/shifts`
- * @description Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage) to include deactivated shift types for management screens.
+ * @description Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage or roster.shift_types.manage) to include deactivated shift types for management screens.
  * @summary List shift catalog
  */
 export function useHrListShiftCatalog<

@@ -32,6 +32,20 @@ vi.mock("./shift-types-manager", () => ({
     <p>Shared shifts: {canManage ? "editable" : "read only"}</p>
   ),
 }));
+vi.mock("./holidays-manager", () => ({
+  HolidaysManager: ({
+    canManage,
+    canRemove,
+  }: {
+    canManage: boolean;
+    canRemove: boolean;
+  }) => (
+    <p>
+      Holidays: {canManage ? "editable" : "read only"},{" "}
+      {canRemove ? "removable" : "kept"}
+    </p>
+  ),
+}));
 vi.mock("./balance-import", () => ({
   BalanceImport: () => <p>Balance import</p>,
 }));
@@ -46,6 +60,11 @@ vi.mock("./notification-settings", () => ({
   NotificationSettings: () => null,
 }));
 const BASE = "http://localhost";
+const SHARED_LIST_KEYS = [
+  "roster.shift_types.manage",
+  "roster.holidays.manage",
+  "roster.holidays.remove",
+];
 const first = { id: "gaa", code: "GAA", name: "Grenada Airports Authority" };
 const second = { id: "example", code: "EXAMPLE", name: "Example Employer" };
 const server = setupServer(
@@ -140,8 +159,8 @@ it("does not permit shared editing from organisation-wide authority", async () =
       HttpResponse.json({
         is_superuser: false,
         role_names: ["global-roster-admin"],
-        permission_keys: ["roster.manage"],
-        all_scope_permission_keys: ["roster.manage"],
+        permission_keys: SHARED_LIST_KEYS,
+        all_scope_permission_keys: SHARED_LIST_KEYS,
         global_permission_keys: [],
       })
     )
@@ -153,29 +172,61 @@ it("does not permit shared editing from organisation-wide authority", async () =
   expect(
     await screen.findByText("Shared shifts: read only")
   ).toBeInTheDocument();
-});
-
-it("permits shared editing from preserved unscoped authority", async () => {
-  actor.is_superuser = false;
-  server.use(
-    http.get(`${BASE}/api/v1/auth/access/me`, () =>
-      HttpResponse.json({
-        is_superuser: false,
-        role_names: ["legacy-global-roster-admin"],
-        permission_keys: ["roster.manage"],
-        all_scope_permission_keys: ["roster.manage"],
-        global_permission_keys: ["roster.manage"],
-      })
-    )
-  );
-  show();
-  const selector = await screen.findByLabelText("Employer organisation");
-  fireEvent.change(selector, { target: { value: "gaa" } });
-  fireEvent.click(screen.getByRole("tab", { name: "Shift types" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Holidays" }));
   expect(
-    await screen.findByText("Shared shifts: editable")
+    await screen.findByText("Holidays: read only, kept")
   ).toBeInTheDocument();
 });
+
+it.each([
+  {
+    held: ["roster.manage"],
+    shifts: "read only",
+    holidays: "read only, kept",
+  },
+  {
+    held: ["roster.shift_types.manage"],
+    shifts: "editable",
+    holidays: "read only, kept",
+  },
+  {
+    held: ["roster.holidays.manage"],
+    shifts: "read only",
+    holidays: "editable, kept",
+  },
+  {
+    held: ["roster.holidays.remove"],
+    shifts: "read only",
+    holidays: "read only, removable",
+  },
+])(
+  "opens each shared list with its own key held without a scope: $held",
+  async ({ held, shifts, holidays }) => {
+    actor.is_superuser = false;
+    server.use(
+      http.get(`${BASE}/api/v1/auth/access/me`, () =>
+        HttpResponse.json({
+          is_superuser: false,
+          role_names: ["legacy-global-roster-admin"],
+          permission_keys: held,
+          all_scope_permission_keys: held,
+          global_permission_keys: held,
+        })
+      )
+    );
+    show();
+    const selector = await screen.findByLabelText("Employer organisation");
+    fireEvent.change(selector, { target: { value: "gaa" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Shift types" }));
+    expect(
+      await screen.findByText(`Shared shifts: ${shifts}`)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Holidays" }));
+    expect(
+      await screen.findByText(`Holidays: ${holidays}`)
+    ).toBeInTheDocument();
+  }
+);
 
 it("needs roster.rules.manage, not roster.manage, to edit roster rules", async () => {
   actor.is_superuser = false;

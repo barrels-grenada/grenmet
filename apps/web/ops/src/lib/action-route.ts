@@ -9,14 +9,14 @@ import {
   DRAFT_MAX_AGE,
   DRAFT_PATH_COOKIE,
   draftCookies,
+  SIGNED_OUT_REASON,
 } from "@/lib/draft";
 import { env } from "@/lib/env";
-import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import { BodyTooLargeError, readBody } from "@/lib/inputs";
+import type { FormKind } from "@/lib/notice";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
-import { isSameOrigin } from "@/lib/request-guards";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
-
-export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
 
 const AFTER_PATH = /[?#]/u;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -35,13 +35,13 @@ const STATUS: Record<ActionResult["kind"], number> = {
 export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
-  return "Your session ended. Sign in again.";
+  return SIGNED_OUT_REASON;
 }
 
 /**
- * The shared shape of the two write routes: same-origin only, a signed-in
+ * The shared shape of the write routes: same-origin only, a signed-in
  * person, a size-capped validated body. A script answers JSON; a plain form
- * post (scripts off) gets a redirect back to the Now view and a short-lived
+ * post (scripts off) gets a redirect back to its page and a short-lived
  * flash cookie with the outcome, so a link alone can never show a notice.
  */
 export async function handleAction<S extends z.ZodType>(
@@ -66,14 +66,15 @@ export async function handleAction<S extends z.ZodType>(
     );
   }
   const session = await getSession();
+  const json = wantsJson(request);
   if (!session) {
+    if (!json) return signInAfterPost(request);
     return NextResponse.json(
       { error: "signed-out" },
       { headers: NO_STORE, status: 401 }
     );
   }
   const { org } = await params;
-  const json = wantsJson(request);
   let raw: unknown;
   try {
     raw = await readBody(request);
@@ -95,10 +96,10 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
-  const response = redirectBack(
+  const response = answerForm(
     request,
     form,
-    invalid ? "invalid" : result.kind,
+    invalid ? { kind: "invalid" } : result,
     back ?? `/${encodeURIComponent(org)}`
   );
   if (keep !== undefined) {
@@ -111,6 +112,18 @@ export async function handleAction<S extends z.ZodType>(
     });
   }
   return response;
+}
+
+/** A plain post goes back to its page, or through sign-in if the session ended. */
+function answerForm(
+  request: Request,
+  form: FormKind,
+  { kind }: { kind: ActionResult["kind"] | "invalid" },
+  back: string
+) {
+  return kind === "signed-out"
+    ? signInAfterPost(request)
+    : redirectBack(request, form, kind, back);
 }
 
 /** Keeps what was typed when the post was refused; clears it once it went in. */

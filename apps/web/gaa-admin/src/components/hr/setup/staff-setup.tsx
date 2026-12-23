@@ -98,15 +98,13 @@ function StaffEditor({
             expectedUserId={staff.user_id}
             grades={grades}
             onDone={(result) => {
-              onAdded(`Done. ${result.message}`);
-              onSaved();
-            }}
-            onNotKnown={(text) => {
-              onAdded(text);
+              onAdded(result.message);
               onSaved();
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
+            // Reading everything again here would end what is typed for somebody else.
+            whereToLook="with “Refresh onboarding status” above"
           />
         </div>
       )}
@@ -609,11 +607,7 @@ export function StaffSetupManager({
       if (generation === requestGeneration.current) setLoading(false);
     }
   }, [organisationId, unassigned]);
-  // An answer can come after the other list was chosen: what is on the screen is read again.
-  const newestLoad = useRef(load);
-  const reload = useCallback(() => newestLoad.current(), []);
   useEffect(() => {
-    newestLoad.current = load;
     // load() catches, reports and shows its own errors.
     void load();
     return () => {
@@ -621,21 +615,10 @@ export function StaffSetupManager({
     };
   }, [load]);
   if (loading) return <p role="status">Loading staff setup…</p>;
-  const told = added ? <p role="status">{added}</p> : null;
-  if (error) {
-    return (
-      <div className="space-y-3">
-        {told}
-        <p role="alert">{error}</p>
-        <Button onClick={load} type="button" variant="outline">
-          Try again
-        </Button>
-      </div>
-    );
-  }
+  if (error) return <p role="alert">{error}</p>;
   return (
     <div className="space-y-6">
-      {told}
+      {added && <p role="status">Done. {added}</p>}
       <p>
         Complete verified staff details here.{" "}
         <Link className="underline" href="/users">
@@ -645,7 +628,7 @@ export function StaffSetupManager({
       </p>
       <CreateAccountDialog
         onCreated={async () => {
-          if (unassigned || !organisationId) await reload();
+          if (unassigned || !organisationId) await load();
           else setUnassigned(true);
         }}
       />
@@ -664,7 +647,7 @@ export function StaffSetupManager({
         </p>
       )}
       <OrganisationChart staff={staff} />
-      <CatalogueSetup onSaved={reload} organisationId={organisationId} />
+      <CatalogueSetup onSaved={load} organisationId={organisationId} />
       {grades.length === 0 && (
         <p role="alert">
           No grades are configured. Preview and import the missing reference
@@ -690,7 +673,7 @@ export function StaffSetupManager({
             grades={grades}
             key={JSON.stringify(person)}
             onAdded={setAdded}
-            onSaved={reload}
+            onSaved={load}
             organisationId={organisationId}
             staff={person}
           />
@@ -700,9 +683,9 @@ export function StaffSetupManager({
         )}
       </div>
       <h2 className="text-xl font-semibold">Grades</h2>
-      <CreateGrade onSaved={reload} organisationId={organisationId} />
+      <CreateGrade onSaved={load} organisationId={organisationId} />
       {grades.map((grade) => (
-        <GradeEditor grade={grade} key={grade.id} onSaved={reload} />
+        <GradeEditor grade={grade} key={grade.id} onSaved={load} />
       ))}
       <h2 className="text-xl font-semibold">Approval policies</h2>
       <p className="text-muted-foreground">
@@ -710,7 +693,7 @@ export function StaffSetupManager({
         their original policy.
       </p>
       {policies.map((policy) => (
-        <PolicyEditor key={policy.key} onSaved={reload} policy={policy} />
+        <PolicyEditor key={policy.key} onSaved={load} policy={policy} />
       ))}
     </div>
   );

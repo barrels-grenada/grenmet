@@ -141,7 +141,7 @@ it("requires identity confirmation, displays blockers, and can revoke a private 
     ).not.toBeInTheDocument()
   );
 });
-it("keeps the private link nowhere once its panel is closed", async () => {
+it("keeps the private link nowhere but on the screen", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -159,7 +159,6 @@ it("keeps the private link nowhere once its panel is closed", async () => {
   await screen.findByDisplayValue(
     "https://auth.example/activate#token=private"
   );
-  unmount();
   const kept = () =>
     JSON.stringify(
       client
@@ -168,6 +167,8 @@ it("keeps the private link nowhere once its panel is closed", async () => {
         .map(({ state }) => state)
     );
   await waitFor(() => expect(kept()).not.toContain("token=private"));
+  unmount();
+  expect(kept()).not.toContain("token=private");
 });
 
 it("asks for the authenticator code when issuing a link needs step-up, then issues once (#3424)", async () => {

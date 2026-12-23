@@ -336,7 +336,7 @@ describe("employee documents", () => {
         expect(alert.textContent).toBe(
           "This type of file is not accepted. Upload a PDF or an image (PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first."
         );
-        expect(alert).toHaveFocus();
+        await waitFor(() => expect(alert).toHaveFocus());
         input.focus();
         fireEvent.submit(form);
         expect(screen.getByRole("alert")).toHaveFocus();
@@ -382,7 +382,6 @@ describe("employee documents", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toBe(refusal);
-      // The message is drawn first, and gets the focus right after.
       await waitFor(() => expect(alert).toHaveFocus());
       expect(uploadDocument).toHaveBeenCalledTimes(1);
       // The form stays open with what was typed, so the person can try again.

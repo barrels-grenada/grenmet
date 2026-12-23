@@ -232,7 +232,7 @@ def _rain(report: RowReport, cells: Mapping[str, str], at: datetime | None) -> N
                 report,
                 name,
                 "very_wet_day",
-                f"{cell} mm in one day is very high; please confirm it.",
+                f"{tenths / 10:.1f} mm in one day is very high; please confirm it.",
                 "warning",
             )
     report.fields.setdefault(at, {})[name] = code
@@ -268,7 +268,7 @@ def _temperature(
             report,
             name,
             "unusual_temperature",
-            f"{cell} °C is outside the usual {low}–{high} °C for Grenada; please "
+            f"{value:.1f} °C is outside the usual {low}–{high} °C for Grenada; please "
             "check the thermometer reading.",
             "warning",
         )
@@ -305,7 +305,7 @@ def _extremes(report: RowReport, cells: Mapping[str, str], at: datetime | None) 
             report,
             "s3_max_temp",
             "max_below_min",
-            f"The highest temperature {high} is below the lowest {low}.",
+            f"The highest temperature {high:.1f} is below the lowest {low:.1f}.",
         )
         return
     target = report.fields.setdefault(at, {})
@@ -457,7 +457,7 @@ def check_against_hourly(
                     "s3_max_temp",
                     "air_above_max",
                     f"The {at - timedelta(hours=utc_offset_hours):%d %b %H:%M} local dry "
-                    f"bulb {c} is above the highest {report.max_c}.",
+                    f"bulb {c:.1f} is above the highest {report.max_c:.1f}.",
                     "warning",
                 )
                 break
@@ -469,7 +469,7 @@ def check_against_hourly(
                     "s3_min_temp",
                     "air_below_min",
                     f"The {at - timedelta(hours=utc_offset_hours):%d %b %H:%M} local dry "
-                    f"bulb {c} is below the lowest {report.min_c}.",
+                    f"bulb {c:.1f} is below the lowest {report.min_c:.1f}.",
                     "warning",
                 )
                 break

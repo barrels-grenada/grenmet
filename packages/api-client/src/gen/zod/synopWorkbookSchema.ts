@@ -315,7 +315,7 @@ export const synopWorkbookSchema = z.object({
   s3_remarks: z.union([z.string().max(4000), z.null().nullable()]).optional(),
   /**
    * Metar Text
-   * The METAR typed or copied by the observer; each element is compared with the observation (warnings only).
+   * The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error.
    */
   metar_text: z.union([z.string().max(400), z.null().nullable()]).optional(),
   /**

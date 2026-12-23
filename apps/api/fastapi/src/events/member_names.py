@@ -10,12 +10,14 @@ keeps working (``people._profile_by_handle`` accepts both).
 What a member chooses is shown as chosen; ``people.update_profile`` refuses a name or
 address that would not be. The check follows the account as it is now, so a chosen
 address is replaced by the neutral one when the email address later starts the same
-way. A name added to the account later is not published here.
+way, unless it is the member's own name. A name added to the account later is not
+published here.
 """
 
 import base64
 import re
 import secrets
+import unicodedata
 from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
@@ -35,6 +37,7 @@ from .models import MemberProfile
 #: Shown to other members when a person has no name to show.
 NO_NAME = "Member"
 NAME_LENGTH = 80
+_MADE_LENGTH = 20
 
 _SEPARATORS = re.compile(r"[^a-z0-9]+")
 _TAKEN_SUFFIX = re.compile(r"-[0-9a-f]{4}$")
@@ -42,9 +45,13 @@ _NEUTRAL_HANDLE = re.compile(r"m-([a-z2-7]{26})")
 _KEY_BYTES, _BLOCK_BYTES = 32, 16
 
 
+def _in_address_form(text: str) -> str:
+    return _SEPARATORS.sub("-", text.lower()).strip("-")
+
+
 def handle_base(text: str) -> str:
     """The page address made from a name, before a suffix keeps it unique."""
-    base = _SEPARATORS.sub("-", text.lower()).strip("-")[:20] or "member"
+    base = _in_address_form(text)[:_MADE_LENGTH] or "member"
     return base if len(base) > 1 else f"{base}-member"
 
 
@@ -100,17 +107,45 @@ class ShownMember:
         return schemas.PersonChip(handle=self.handle, display_name=self.name or NO_NAME)
 
 
+def _letters(text: str) -> str:
+    """Only the letters and digits, so a hyphen, dot or accent makes no other text."""
+    return _SEPARATORS.sub("", unicodedata.normalize("NFKD", text.lower()))
+
+
+def _spells(handle: str, text: str) -> bool:
+    """Whether an address says this text: all of it, or what an address made here keeps
+    of it. A part says it only when the text is longer than such an address, and then at
+    least as much as one holds, with an accented letter as its plain letter or left out."""
+    typed, whole = _letters(handle), _letters(text)
+    if not whole:
+        return False
+    if typed in (whole, _letters(handle_base(text))):
+        return True
+    form = _in_address_form(text)
+    return (
+        len(form) > _MADE_LENGTH
+        and len(typed) >= len(_letters(form[:_MADE_LENGTH]))
+        and (whole.startswith(typed) or _letters(form).startswith(typed))
+    )
+
+
 def _made_from(handle: str, text: str) -> bool:
-    base = handle_base(text)
-    return handle == base or _TAKEN_SUFFIX.sub("", handle) == base
+    whole = _in_address_form(handle)
+    return _spells(whole, text) or _spells(_TAKEN_SUFFIX.sub("", whole), text)
 
 
-def _made_from_own_name(handle: str, name: str, start_of_email: str) -> bool:
+def _made_from_own_name(handle: str, name: str, email_starts: list[str]) -> bool:
     """Whether an address was made from the account's own name, which is fine when the
     email address starts with that name too."""
-    return handle == handle_base(name) or (
-        _made_from(handle, name) and handle != handle_base(start_of_email)
+    return _spells(handle, name) or (
+        _made_from(handle, name)
+        and not any(_spells(handle, start) for start in email_starts)
     )
+
+
+def _with_and_without_tag(text: str) -> list[str]:
+    """Mail for "asha+events@" also reaches "asha@", so both are left out."""
+    return [text, text.split("+", 1)[0]]
 
 
 def _plain(text: str) -> str:
@@ -160,25 +195,22 @@ def shown_member(
     """What to show for one profile, given its account's name and email address."""
     own_first = _first_name(first, last, email)
     own_names = [own_first, f"{own_first} {last or ''}"] if own_first else []
-    start_of_email = email.split("@", 1)[0]
+    email_starts = _with_and_without_tag(email.split("@", 1)[0])
     name = shown_names.stored_name(saved)
-    not_names = [start_of_email]
+    not_names = list(email_starts)
     if not own_first:
-        not_names.append(first or "")
+        not_names += _with_and_without_tag(first or "")
     if name is None:
-        not_names += [saved, saved.split(" ", 1)[0]]
+        not_names += [saved, *_with_and_without_tag(saved.split(" ", 1)[0])]
     # A profile saved with no name keeps its neutral address, whatever the account's
     # name is now.
     readable = name is not None and any(
-        _made_from_own_name(handle, own, start_of_email) for own in own_names
+        _made_from_own_name(handle, own, email_starts) for own in own_names
     )
-    if not readable and any(
-        _made_from(handle, text) for text in not_names if text.strip()
-    ):
+    if not readable and any(_made_from(handle, text) for text in not_names):
         handle = neutral_handle(user_id)
     if name != own_first and _plain(name or "") in {
-        _plain(NO_NAME),
-        _plain(start_of_email),
+        _plain(text) for text in (NO_NAME, *email_starts)
     }:
         name = None
     return ShownMember(handle, name)

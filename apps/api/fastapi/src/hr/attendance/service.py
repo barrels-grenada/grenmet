@@ -502,16 +502,23 @@ async def read_review(
             if correction
             else record.workflow_instance_id
         )
-        allowed = bool(
-            await session.scalar(
-                select(WorkflowStepInstance.id)
-                .where(
-                    WorkflowStepInstance.workflow_instance_id == instance_id,
-                    WorkflowStepInstance.required_user_id == current_user.id,
-                )
-                .limit(1)
+        named_workflow_id = await session.scalar(
+            select(WorkflowStepInstance.workflow_instance_id)
+            .where(
+                WorkflowStepInstance.workflow_instance_id == instance_id,
+                WorkflowStepInstance.required_user_id == current_user.id,
             )
+            .limit(1)
         )
+        if named_workflow_id is not None:
+            # As for a timesheet: the workflow's live detail policy decides (employer
+            # membership and view authority); a recorded ID is not a grant.
+            await workflow_service.read_workflow_instance_details(
+                session=session,
+                current_user=current_user,
+                workflow_instance_id=named_workflow_id,
+            )
+            allowed = True
     if not allowed:
         raise AppException("Attendance access denied", 403)
     rows = (

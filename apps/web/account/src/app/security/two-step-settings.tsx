@@ -39,6 +39,8 @@ function readForm(form: HTMLFormElement, key: string): string {
   return String(new FormData(form).get(key) ?? "").trim();
 }
 
+const LATE_CODES =
+  "New recovery codes were made. Your old codes no longer work. Open and save the new ones before you leave or reload this page.";
 const OLD_CODES_UNSURE = "Your old codes may no longer work.";
 
 type SetupStep =
@@ -194,6 +196,7 @@ function SetupDialog({
  * inside the dialog and the change goes on once it is accepted.
  */
 function ConfirmDialog({
+  busy = false,
   children,
   description,
   error,
@@ -208,6 +211,8 @@ function ConfirmDialog({
   title,
   destructive = false,
 }: {
+  /** The form in `children` waits for its answer: the dialog cannot be closed. */
+  busy?: boolean;
   children?: ReactNode;
   description: string;
   destructive?: boolean;
@@ -226,8 +231,13 @@ function ConfirmDialog({
   title: string;
 }) {
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      open={open}
+    >
+      <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         {children ?? (
           <form
             className="space-y-5"
@@ -271,15 +281,18 @@ function ConfirmDialog({
  * together with a recovery code, which the API checks with its lockouts (#1533).
  */
 function LostAuthenticatorForm({
+  busy,
   hasPassword,
   onBack,
+  onBusy,
   onDone,
 }: {
+  busy: boolean;
   hasPassword: boolean;
   onBack: () => void;
+  onBusy: (busy: boolean) => void;
   onDone: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [codeSent, setCodeSent] = useState(false);
 
@@ -301,7 +314,7 @@ function LostAuthenticatorForm({
       onSubmit={async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
-        setBusy(true);
+        onBusy(true);
         setError("");
         try {
           const result = await disableMfaWithRecoveryCode({
@@ -315,7 +328,7 @@ function LostAuthenticatorForm({
           reportError(error, "auth-two-step");
           setError("That did not work. Try again in a moment.");
         } finally {
-          setBusy(false);
+          onBusy(false);
         }
       }}
     >
@@ -388,7 +401,12 @@ function LostAuthenticatorForm({
       >
         {busy ? "Working…" : "Turn off two-step verification"}
       </button>
-      <button className={outlineButton} onClick={onBack} type="button">
+      <button
+        className={outlineButton}
+        disabled={busy}
+        onClick={onBack}
+        type="button"
+      >
         Back
       </button>
     </form>
@@ -421,6 +439,7 @@ export function TwoStepSettings({
   // New codes that came after their dialog was closed: shown only when asked for.
   const [lateCodes, setLateCodes] = useState<string[]>([]);
   const [lostApp, setLostApp] = useState(false);
+  const [lostBusy, setLostBusy] = useState(false);
   // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
   const { drop, gate, locked, run, running } = useConfirmGate({
     hasPassword,
@@ -436,8 +455,15 @@ export function TwoStepSettings({
     setDialog(next);
   }
 
+  function showLateCodes() {
+    showDialog("replace");
+    setNewCodes(lateCodes);
+    setLateCodes([]);
+  }
+
   function turnedOff() {
     setEnabled(false);
+    setOffUnsure(false);
     setRemaining(0);
     showDialog(null);
   }
@@ -449,12 +475,12 @@ export function TwoStepSettings({
   async function change<T>(
     task: () => Promise<GuardedResult<T>>,
     onOk: (value: T, late: boolean) => void,
-    onFailure: (late: boolean) => void,
+    onFailure: () => void,
     note = ""
   ) {
     function fail(message: string) {
       setChangeError(`${message} ${note}`.trim());
-      onFailure(false);
+      onFailure();
     }
     setChangeError("");
     await run(
@@ -470,7 +496,7 @@ export function TwoStepSettings({
       {
         onLateFailure: (error) => {
           if (error) reportError(error, "auth-two-step");
-          onFailure(true);
+          onFailure();
         },
       }
     );
@@ -549,6 +575,46 @@ export function TwoStepSettings({
     );
   }
 
+  // What the codes dialog shows instead of its question.
+  let codesView: ReactNode;
+  if (newCodes.length > 0) {
+    codesView = (
+      <div className="space-y-5">
+        <DialogHeader>
+          <DialogTitle>Save your recovery codes</DialogTitle>
+          <DialogDescription>You won't see these again.</DialogDescription>
+        </DialogHeader>
+        <SaveCodesWarning />
+        <RecoveryCodes codes={newCodes} />
+        <button
+          className={primaryButtonClass}
+          onClick={() => showDialog(null)}
+          type="button"
+        >
+          I've saved my codes
+        </button>
+      </div>
+    );
+  } else if (lateCodes.length > 0) {
+    // Reopened before the answer came: offer those codes, never a second set.
+    codesView = (
+      <div className="space-y-5">
+        <DialogHeader>
+          <DialogTitle>New recovery codes</DialogTitle>
+          <DialogDescription role="status">{LATE_CODES}</DialogDescription>
+        </DialogHeader>
+        <button
+          className={primaryButtonClass}
+          disabled={locked}
+          onClick={showLateCodes}
+          type="button"
+        >
+          Show new codes
+        </button>
+      </div>
+    );
+  }
+
   return (
     <>
       <SettingsRow
@@ -583,11 +649,8 @@ export function TwoStepSettings({
           lateCodes.length > 0 ? (
             <button
               className={outlineButton}
-              onClick={() => {
-                showDialog("replace");
-                setNewCodes(lateCodes);
-                setLateCodes([]);
-              }}
+              disabled={locked}
+              onClick={showLateCodes}
               type="button"
             >
               Show new codes
@@ -611,7 +674,7 @@ export function TwoStepSettings({
       >
         {lateCodes.length > 0 ? (
           <p className="text-foreground text-sm" role="status">
-            New recovery codes were made. Your old codes no longer work.
+            {LATE_CODES}
           </p>
         ) : null}
         {codesUnsure ? (
@@ -652,26 +715,11 @@ export function TwoStepSettings({
         submitLabel="Create new codes"
         title="New recovery codes"
       >
-        {newCodes.length > 0 ? (
-          <div className="space-y-5">
-            <DialogHeader>
-              <DialogTitle>Save your recovery codes</DialogTitle>
-              <DialogDescription>You won't see these again.</DialogDescription>
-            </DialogHeader>
-            <SaveCodesWarning />
-            <RecoveryCodes codes={newCodes} />
-            <button
-              className={primaryButtonClass}
-              onClick={() => showDialog(null)}
-              type="button"
-            >
-              I've saved my codes
-            </button>
-          </div>
-        ) : undefined}
+        {codesView}
       </ConfirmDialog>
 
       <ConfirmDialog
+        busy={lostBusy}
         description={
           hasPassword
             ? "Your account will be protected by your password only, and your recovery codes stop working."
@@ -693,7 +741,10 @@ export function TwoStepSettings({
         }
         gate={gate}
         locked={locked}
-        onConfirm={() => change(disableMfa, turnedOff, setOffUnsure)}
+        onConfirm={() =>
+          // Any failure can be a lost answer: only a success clears this.
+          change(disableMfa, turnedOff, () => setOffUnsure(true))
+        }
         onOpenChange={(open) => showDialog(open ? "disable" : null)}
         open={dialog === "disable"}
         running={running}
@@ -702,8 +753,10 @@ export function TwoStepSettings({
       >
         {lostApp ? (
           <LostAuthenticatorForm
+            busy={lostBusy}
             hasPassword={hasPassword}
             onBack={() => setLostApp(false)}
+            onBusy={setLostBusy}
             onDone={turnedOff}
           />
         ) : undefined}

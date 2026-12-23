@@ -593,7 +593,7 @@ describe("one change at a time", () => {
     expect(screen.queryByText("CODE-ONE")).toBeNull();
     press("Close");
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "New recovery codes were made. Your old codes no longer work."
+      "Your old codes no longer work. Open and save the new ones before you leave or reload this page."
     );
     expect(screen.queryByText("CODE-ONE")).toBeNull();
     press("Show new codes");
@@ -603,6 +603,95 @@ describe("one change at a time", () => {
       await screen.findByRole("button", { name: "Re-generate" })
     ).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("makes one set of codes when the same dialog is reopened before the answer", async () => {
+    const { answer, held } = hold<{
+      status: "ok";
+      value: { codes: string[] };
+    }>();
+    vi.mocked(replaceRecoveryCodes).mockReturnValueOnce(held);
+    press("Re-generate");
+    press(NEW_CODES);
+    press("Close");
+    press("Re-generate");
+    expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
+    answer(ok({ codes: ["CODE-ONE"] }));
+    expect(
+      await screen.findByRole("button", { name: "Show new codes" })
+    ).toBeEnabled();
+    expect(screen.queryByText("CODE-ONE")).toBeNull();
+    expect(screen.queryByRole("button", { name: NEW_CODES })).toBeNull();
+    press("Close");
+    press("Show new codes");
+    expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
+    expect(replaceRecoveryCodes).toHaveBeenCalledOnce();
+  });
+
+  it("locks waiting codes while another change runs", async () => {
+    const codes = hold<{ status: "ok"; value: { codes: string[] } }>();
+    const off = hold<typeof REFUSED>();
+    vi.mocked(replaceRecoveryCodes).mockReturnValueOnce(codes.held);
+    vi.mocked(disableMfa).mockReturnValueOnce(off.held);
+    press("Re-generate");
+    press(NEW_CODES);
+    press("Close");
+    codes.answer(ok({ codes: ["CODE-ONE"] }));
+    await screen.findByRole("button", { name: "Show new codes" });
+    press("Turn off");
+    press(TURN_OFF);
+    press("Close");
+    expect(
+      await screen.findByRole("button", { name: "Show new codes" })
+    ).toBeDisabled();
+    off.answer(REFUSED);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Show new codes" })
+      ).toBeEnabled()
+    );
+  });
+
+  it("keeps the doubt about a turn-off when a lost answer is followed by a refusal", async () => {
+    vi.mocked(disableMfa)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(REFUSED);
+    press("Turn off");
+    press(TURN_OFF);
+    await screen.findByRole("alert");
+    press(TURN_OFF);
+    await waitFor(() => expect(disableMfa).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: TURN_OFF })).toBeEnabled()
+    );
+    press("Close");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Reload this page and check."
+      )
+    );
+  });
+
+  it("stays open while the turn-off with a recovery code runs", async () => {
+    const { answer, held } = hold<typeof REFUSED>();
+    vi.mocked(disableMfaWithRecoveryCode).mockReturnValueOnce(held);
+    press("Turn off");
+    press("Lost your authenticator?");
+    typeInto("Account password", "secret-password");
+    typeInto("Recovery code", "RECOVERY-1");
+    press(TURN_OFF);
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("Recovery code"), {
+      key: "Escape",
+    });
+    expect(screen.getByLabelText("Recovery code")).toHaveValue("RECOVERY-1");
+    answer(REFUSED);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That did not work"
+    );
+    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
   });
 });
 

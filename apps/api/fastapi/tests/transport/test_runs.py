@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,7 @@ from alembic import command
 from src import integration_events
 from src.auth.models import Role, User
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.auth.utils import create_access_token
 from src.hr.roster.models import PublicHoliday
 from src.main import app
 from src.transport.config import transport_settings
@@ -598,3 +599,75 @@ async def test_an_unavailable_transport_database_is_503(
     monkeypatch.setattr("src.transport.database.create_session", lambda: None)
     response = await world.client.get(f"{ME}/runs", headers=headers_for(world.driver))
     assert response.status_code == 503
+
+
+def app_headers(user: User, app_key: str = "bus") -> dict[str, str]:
+    token = create_access_token(user.id, timedelta(minutes=5), app=app_key)
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def _bus_member(db: AsyncSession, user: User) -> None:
+    role = await db.scalar(select(Role).where(Role.name == "bus-member"))
+    assert role is not None
+    await db.refresh(user, ["roles"])
+    user.roles.append(role)
+    await db.commit()
+
+
+async def test_the_bus_app_sign_in_reaches_the_driver_and_rider_routes(
+    world: World, clock: dict[str, datetime], db_async: AsyncSession
+) -> None:
+    run = await world.run(1)
+    await _bus_member(db_async, world.driver)
+    await _bus_member(db_async, world.rider)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    client = world.client
+
+    mine = await client.get(f"{ME}/runs", headers=app_headers(world.driver))
+    assert [r["runId"] for r in mine.json()["runs"]] == [run]
+    step = await client.post(
+        f"{ME}/run-steps",
+        json={"runId": run, "step": "start", "deviceTime": "2026-03-10T14:45:00Z"},
+        headers=app_headers(world.driver) | {"Idempotency-Key": "app-start"},
+    )
+    assert step.status_code == 200, step.text
+    rider = app_headers(world.rider)
+    assert (
+        await client.get(f"{ME}/stops/1/next-bus", headers=rider)
+    ).status_code == 200
+    checked = await client.post(
+        f"{ME}/check-ins",
+        json={"tripId": 1, "serviceDate": TUESDAY, "stopId": 1},
+        headers=rider,
+    )
+    assert checked.status_code == 200, checked.text
+    # The app's sign-in adds no permission: a rider is not a driver.
+    assert (await client.get(f"{ME}/runs", headers=rider)).status_code == 403
+
+
+async def test_the_bus_app_sign_in_reaches_nothing_else(
+    world: World, db_async: AsyncSession
+) -> None:
+    for user in (world.office, world.driver, world.viewer):
+        await _bus_member(db_async, user)
+    client = world.client
+    office = app_headers(world.office)
+    for path in (f"{ADMIN}/runs", "/api/v1/transport/access"):
+        assert (await client.get(path, headers=office)).status_code == 401
+    assignment = await client.put(
+        f"{ADMIN}/run-drivers",
+        json={
+            "tripId": 1,
+            "serviceDate": TUESDAY,
+            "driverUserId": str(world.driver.id),
+        },
+        headers=office,
+    )
+    assert assignment.status_code == 401
+    # Another app's session, and a member who lost the app, are refused.
+    other = app_headers(world.driver, "janitor")
+    assert (await client.get(f"{ME}/runs", headers=other)).status_code == 401
+    stranger = app_headers(world.rider)
+    assert (
+        await client.get(f"{ME}/stops/1/next-bus", headers=stranger)
+    ).status_code == 401

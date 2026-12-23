@@ -17,6 +17,8 @@ DOMAIN = Domain(
     ),
     permissions=(
         # Transport — staff bus service (admin portal, driver app, staff app)
+        # Sign-in to apps/pwa/bus (ADR-0079, #2894); held through bus-member.
+        PermissionDef("app.bus.access", "Sign in to the Bus app"),
         PermissionDef("transport.view", "View the bus admin portal"),
         PermissionDef("transport.ride", "Register for and ride the staff bus"),
         PermissionDef("transport.drive", "Operate runs in the bus driver app"),

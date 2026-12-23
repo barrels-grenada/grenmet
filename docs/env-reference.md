@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-392 variables.
+395 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BOOKINGS_SSO_CLIENT_SECRET` | api: auth; web: bookings | yes | no | hidden (secret) |
 | `BREACH_CHECK_ENABLED` | api: auth | no | no | unset |
 | `BROWSER_SESSION_COOKIE_NAME` | api: auth | no | no | `"admin_session"` |
+| `BUS_APP_URL` | api: auth | no | no | `"https://bus.barrels.gd"` |
 | `CAMS_DATASET_ID` | api: environmental | no | no | `"cams-global-atmospheric-composition-forecasts"` |
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
 | `CAP_APP_URL` | api: auth | no | no | `"http://localhost:3010"` |
@@ -371,6 +372,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
+| `TRANSPORT_LATE_START_MINUTES` | api: transport | no | no | `10` |
+| `TRANSPORT_OFFICE_PHONE` | api: transport | no | no | unset |
 | `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash, hr, ops | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |

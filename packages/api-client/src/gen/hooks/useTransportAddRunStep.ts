@@ -65,7 +65,7 @@ export function transportAddRunStepMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/transport/me/run-steps`
- * @description For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false.
+ * @description For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. Takes the account sign-in or the Bus app's.
  * @summary Start a run, mark a stop or end a run
  */
 export function useTransportAddRunStep<TContext>(

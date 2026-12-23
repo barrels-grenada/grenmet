@@ -72972,7 +72972,7 @@
           "transport"
         ],
         "summary": "List my bus runs today",
-        "description": "The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight.",
+        "description": "The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight. Takes the account sign-in or the Bus app's.",
         "operationId": "transportListMyRuns",
         "responses": {
           "200": {
@@ -73043,7 +73043,7 @@
           "transport"
         ],
         "summary": "Start a run, mark a stop or end a run",
-        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false.",
+        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddRunStep",
         "security": [
           {
@@ -73175,7 +73175,7 @@
           "transport"
         ],
         "summary": "Next bus at a stop",
-        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow.",
+        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow. Takes the account sign-in or the Bus app's.",
         "operationId": "transportListNextBuses",
         "security": [
           {
@@ -73269,7 +73269,7 @@
           "transport"
         ],
         "summary": "Check in on boarding",
-        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in.",
+        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddCheckIn",
         "requestBody": {
           "content": {

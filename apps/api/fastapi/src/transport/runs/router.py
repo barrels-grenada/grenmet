@@ -17,7 +17,7 @@ from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.transport.dependencies import TransportSession
+from src.transport.dependencies import BusUser, TransportSession
 
 from . import events, schemas, service
 
@@ -56,11 +56,12 @@ DriverDispatcher = Annotated[User, Depends(set_driver_dispatcher)]
     description=(
         "The runs assigned to the signed-in driver today (Grenada), in order, "
         "with yesterday's runs that are still open past midnight."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses=READ,
 )
 async def list_my_runs(
-    *, user: BrowserUser, session: TransportSession, main: SessionDep
+    *, user: BusUser, session: TransportSession, main: SessionDep
 ) -> Any:
     return await service.list_my_runs(session, main, user)
 
@@ -99,12 +100,13 @@ async def _publish(
         "For the assigned driver. The server's time is the record. A mark made "
         "offline is applied once per Idempotency-Key; marks may arrive in any "
         "order, and one the run has passed answers 200 with applied false."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses={**WRITE, **BAD_REQUEST},
 )
 async def add_run_step(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
     response: Response,
@@ -127,12 +129,13 @@ async def add_run_step(
         "Up to three buses still to call today, with planned times. basis says "
         "whether the driver has marked a stop; no arrival time is estimated. With "
         "none left, the first bus of tomorrow."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses={**READ, **NOT_FOUND},
 )
 async def list_next_buses(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
     stop_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
@@ -147,12 +150,13 @@ async def list_next_buses(
     description=(
         "Records that the signed-in rider boarded. It reserves no seat. Sending "
         "it again returns the first check-in."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses=WRITE,
 )
 async def add_check_in(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.CheckInInput,

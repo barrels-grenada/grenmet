@@ -64,7 +64,9 @@ TREND_WORDS = frozenset({"TEMPO", "BECMG", "NOSIG"})
 REMARK_WORDS = ("RMK", "REMARK")  # also as RMKS, RMK: or REMARKS
 
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
-_VISIBILITY = re.compile(r"^\d{4}$")
+_VARIATION = re.compile(r"^(\d{3})V(\d{3})$")
+# NDV: an automatic station that cannot tell whether a direction differs.
+_VISIBILITY = re.compile(r"^(\d{4})(?:NDV)?$")
 _LAYER = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3}|///)(CB|TCU)?$")
 _VERTICAL = re.compile(r"^VV(\d{3}|///)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
@@ -85,7 +87,7 @@ _GROUP = re.compile(
     r"^(?:METAR|SPECI|COR|CC[A-Z]|AUTO|NIL|\d{6}Z|TEMPO|BECMG|NOSIG"
     # Wind: 09015KT, 09015G25KT, VRB02KT, and its variation 060V120.
     r"|(?:VRB|(?:[0-2]\d|3[0-6])\d)(?:\d\d|[1-9]\d\d)(?:G(?:\d\d|[1-9]\d\d))?(?:KT|MPS)"
-    r"|(?:[0-2]\d|3[0-6])\dV(?:[0-2]\d|3[0-6])\d|WS|TKOF|LDG|ALL|WS\d{3}/\d{5}KT"
+    r"|\d{3}V\d{3}|WS|TKOF|LDG|ALL|WS\d{3}/\d{5}KT"
     # Visibility (1 1/2SM is joined to 11/2SM: nothing reads miles), and runways:
     # visual range, state.
     r"|CAVOK|(?:\d{4}|////)(?:NDV|[NS]?[EW]?)"
@@ -105,7 +107,7 @@ _GROUP = re.compile(
 )
 _STATION = re.compile(r"^(?:[A-Z]{4}|K[A-Z\d]{3})$")
 _BEFORE_STATION = re.compile(r"^(?:METAR|SPECI)?(?:COR|CC[A-Z])?$")
-LONGEST_START = 9  # METARCCA has 8 letters, so nine tokens are more than that
+LONGEST_START = 8  # METARCCA, when every letter is typed apart
 LONGEST_SPLIT = 5  # VRB 05 G 15 KT
 VISIBILITY_STEP = 50  # the finest step a visibility is reported in
 # Only for the words of the message, not for what is refused.
@@ -453,9 +455,11 @@ def _whole_degrees(token: str) -> int:
 
 def _is_group(token: str, tokens: list[str], at: int) -> bool:
     """Whether a token is a whole group; ``tokens`` up to ``at`` stand before it."""
-    before = "".join(tokens[: min(at, LONGEST_START)])
-    station = _STATION.match(token) and _BEFORE_STATION.match(before)
-    return bool(station or _GROUP.match(token))
+    if _GROUP.match(token):
+        return True
+    if at > LONGEST_START or not _STATION.match(token):
+        return False
+    return bool(_BEFORE_STATION.match("".join(tokens[:at])))
 
 
 def _is_number(token: str) -> bool:
@@ -464,8 +468,9 @@ def _is_number(token: str) -> bool:
 
 
 def _can_be_visibility(token: str) -> bool:
-    return bool(_VISIBILITY.match(token)) and (
-        int(token) % VISIBILITY_STEP == 0 or int(token) == VISIBILITY_METAR_TOP
+    seen = _VISIBILITY.match(token)
+    return seen is not None and (
+        int(seen[1]) % VISIBILITY_STEP == 0 or int(seen[1]) == VISIBILITY_METAR_TOP
     )
 
 
@@ -533,10 +538,17 @@ def _unreadable(token: str) -> tuple[str, str]:
 def _group_problems(groups: list[str], at: int) -> list[tuple[str, str]]:
     """(code, sentence) for the typed group ``at`` this place if it cannot be saved."""
     token = groups[at]
-    standard = _WIND.match(token) or _TEMPERATURE.match(token)
+    ends = _VARIATION.match(token)
+    standard = ends or _WIND.match(token) or _TEMPERATURE.match(token)
     named = "" if standard else f" ({token})"
     problems: list[str | None]
-    if wind := _ANY_WIND.match(token):
+    if ends:
+        form = _WIND_FORM
+        problems = [
+            value_limits.direction_problem("METAR wind variation", int(end))
+            for end in ends.groups()
+        ]
+    elif wind := _ANY_WIND.match(token):
         direction, directed, alone, gust, unit = wind.groups()
         indicator = "1" if unit == "MPS" else ""
         form = _WIND_FORM
@@ -657,9 +669,7 @@ def _visibility_issues(
             if unsupported
             else []
         )
-    typed = next(
-        (int(t) for t in tokens if _VISIBILITY.match(t) and not _WIND.match(t)), None
-    )
+    typed = next((int(m[1]) for t in tokens if (m := _VISIBILITY.match(t))), None)
     if typed is None:
         return [
             _warn(

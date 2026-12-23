@@ -162,6 +162,15 @@ def test_visibility_codes_give_the_metar_scale(code: int, lowest: int) -> None:
     assert values[0] == lowest
 
 
+@pytest.mark.parametrize(
+    ("typed", "warns"),
+    [("9999NDV", False), ("0800NDV", True), ("0800 NDV", True), ("////NDV", True)],
+)
+def test_a_visibility_with_ndv_is_compared(typed: str, warns: bool) -> None:
+    found = codes(f"07015KT {typed} NSC 28/21 Q1013", total_cloud="0")
+    assert found == ({"metar_visibility"} if warns else set())
+
+
 def test_a_visibility_range_accepts_every_value_inside_it() -> None:
     # VV 60 = 10 to 11 km is 9999; VV 05 = 500 to 600 m -> 500, 550.
     assert metar.visibility_values(5) == (500, 550)

@@ -100,8 +100,8 @@ def decode(metar_text: str) -> DecodedMetar:
             gust = _possible_knots(raw_gust)
         elif token == "CAVOK":
             visibility = CAVOK_VISIBILITY_M
-        elif visibility is None and _VISIBILITY.match(token):
-            visibility = int(token)
+        elif visibility is None and (seen := _VISIBILITY.match(token)):
+            visibility = int(seen[1])
         elif layer := _LAYER.match(token):
             amount, base, _ = layer.groups()
             if amount in ("BKN", "OVC") and base != "///":

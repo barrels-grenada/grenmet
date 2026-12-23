@@ -173,6 +173,18 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
         *(
             (
                 typed,
+                f"METAR wind variation {degrees}° is not possible: the limit is 360°.",
+            )
+            for typed, degrees in (
+                ("060V361", 361),
+                ("361V060", 361),
+                ("060V 369", 369),
+                ("999V120", 999),
+            )
+        ),
+        *(
+            (
+                typed,
                 f"METAR wind direction ({typed}) {degrees}° is not possible: "
                 f"the limit is 360°. {LIKE_A_WIND}",
             )
@@ -233,6 +245,7 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "///15KT",
         "090//KT",
         "36015KT",
+        "060V360",
         "8/1",
         "1/2",
         "28/",
@@ -404,7 +417,6 @@ def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
         ("090300 KMH", ["090300", "KMH"]),
         ("28/21 /60", ["/60"]),
         ("0800 5KT", ["5KT"]),
-        ("999V120", ["999V120"]),
         ("METAR CCA COR TGPY", ["TGPY"]),
         ("9999 TGPY", ["TGPY"]),
     ],
@@ -464,6 +476,7 @@ BLANKS = [
     ("28/2 1", "28/21"),
     ("FEW 018 CB", "FEW018CB"),
     ("CAV OK", "CAVOK"),
+    ("0800 NDV", "0800NDV"),
     ("28 /21", "28/21"),
     ("28 / 21", "28/21"),
     ("28/ 21", "28/21"),

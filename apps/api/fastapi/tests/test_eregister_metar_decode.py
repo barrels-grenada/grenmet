@@ -69,6 +69,22 @@ def test_a_direction_above_360_gives_no_wind(typed: str) -> None:
     assert (result.visibility_m, result.ceiling_ft) == (9999, 4000)
 
 
+@pytest.mark.parametrize(
+    ("typed", "metres", "category"),
+    [
+        ("0800NDV", 800, "LIFR"),
+        ("0800 NDV", 800, "LIFR"),
+        ("9999NDV", 9999, "MVFR"),
+        ("////NDV", None, None),
+    ],
+)
+def test_a_visibility_of_an_automatic_station_is_read(
+    typed: str, metres: int | None, category: str | None
+) -> None:
+    result = decode(f"METAR TGPY 221400Z AUTO 07015KT {typed} BKN025 27/23 Q1014")
+    assert (result.visibility_m, result.flight_category) == (metres, category)
+
+
 def test_a_visibility_is_not_read_as_the_start_of_a_wind() -> None:
     result = decode("METAR TGPY 221400Z 0800 5KT BKN040 27/23 Q1014")
     assert (result.visibility_m, result.wind_speed_kt) == (800, None)

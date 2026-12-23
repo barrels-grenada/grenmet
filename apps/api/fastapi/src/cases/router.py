@@ -25,6 +25,7 @@ from . import (
     hazard_links,
     hazard_router,
     report_place_router,
+    report_sort_router,
     service,
 )
 from .dependencies import CaseContext, has_key, require_case_permission
@@ -900,3 +901,4 @@ router.include_router(hazard_link_router.router)
 router.include_router(hazard_router.router)
 router.include_router(hazard_control_router.router)
 router.include_router(report_place_router.router)
+router.include_router(report_sort_router.router)

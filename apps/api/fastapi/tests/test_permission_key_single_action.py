@@ -309,6 +309,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "report-places",
             "report-settings",
             "reports",
+            "sort",
             "new-code",
             "hazards",
             "controls",

@@ -1,5 +1,7 @@
 """Request and response bodies of reports without sign-in (ADR-0069 decisions 3 and 9)."""
 
+from enum import StrEnum
+
 from pydantic import Field, field_validator
 
 from src.models import BaseModel, UtcDateTime
@@ -107,3 +109,58 @@ class PublicReportAccepted(BaseModel):
     """The only answer to a report: no id, no number."""
 
     received: bool
+
+
+# --- sorting (staff) ----------------------------------------------------------------
+
+
+class ReportOutcome(StrEnum):
+    CASE = "case"
+    INCIDENT = "incident"
+    CLOSE = "close"
+
+
+class ReportSort(BaseModel):
+    """Sort one report. ``case`` needs ``title``; ``incident`` needs ``incident_id``
+    (an incident the sorter may see); ``close`` needs ``reason``."""
+
+    outcome: ReportOutcome
+    title: str | None = Field(default=None, max_length=200)
+    incident_id: str | None = Field(default=None, max_length=100)
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class PublicReportEntry(BaseModel):
+    """A report as staff read it. The name and contact are never part of it: see
+    ``ReportContact``."""
+
+    id: str
+    status: str
+    words: str
+    where: str | None
+    occurred_at: UtcDateTime | None
+    received_at: UtcDateTime
+    place_id: str
+    place_name: str
+    has_contact: bool
+    photo_file_id: str | None
+    case_id: str | None
+    case_reference: str | None
+    incident_id: str | None
+    close_reason: str | None
+    sorted_at: UtcDateTime | None
+
+
+class ReportPage(BaseModel):
+    data: list[PublicReportEntry]
+    count: int
+    page: int
+    size: int
+    total_pages: int
+
+
+class ReportContact(BaseModel):
+    """What the person left. Reading it is recorded."""
+
+    name: str | None
+    contact: str | None

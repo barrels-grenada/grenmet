@@ -66,7 +66,7 @@ export function hrListMyShiftSwapsQueryOptions(
 
 /**
  * `GET /api/v1/hr/shift-swaps/me`
- * @description Return shift swap requests created by the current user, newest first.
+ * @description Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.
  * @summary List my shift swap requests
  */
 export function useHrListMyShiftSwaps<

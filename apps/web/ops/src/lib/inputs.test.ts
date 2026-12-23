@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BodyTooLargeError, MAX_BODY_BYTES, readBody } from "./inputs";
+import {
+  actionFormSchema,
+  BodyTooLargeError,
+  MAX_BODY_BYTES,
+  readBody,
+} from "./inputs";
 
 const LIMIT_PATTERN = /PROXY_BODY_LIMIT_BYTES = (\d+) \* 1024;/u;
 // The setting sits inside `experimental`, next to any other key that object holds.
@@ -33,6 +38,20 @@ function chunked(chunks: Uint8Array[], onCancel?: () => void) {
   } as RequestInit);
   return { getSent: () => sent, request };
 }
+
+describe("incident action text", () => {
+  it.each(["\r\n", "\r", "\n"])(
+    "counts %j once at the 2,000 character limit",
+    (lineBreak) => {
+      const first = "a".repeat(999);
+      const second = "b".repeat(1000);
+      const text = `${first}${lineBreak}${second}`;
+      expect(actionFormSchema.parse({ text }).text).toBe(`${first}\n${second}`);
+      const over = actionFormSchema.safeParse({ text: `${text}x` });
+      expect(over.success).toBe(false);
+    }
+  );
+});
 
 describe("readBody size cap", () => {
   it("refuses a declared Content-Length over the cap without reading", async () => {

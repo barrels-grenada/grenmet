@@ -19,7 +19,9 @@ from typing import Any
 
 import httpx
 
+from . import metar
 from .config import awc_settings
+from .metar import _VISIBILITY
 
 USER_AGENT = "barrels-grenada-verification"
 SOURCE = "aviationweather.gov"
@@ -38,7 +40,6 @@ OUTCOME_MALFORMED = "malformed"
 OUTCOME_INTERNAL_ERROR = "internal_error"
 
 _WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
-_VISIBILITY = re.compile(r"^(\d{4}|CAVOK)$")
 _TEMPERATURE = re.compile(r"^(M?\d{2}|//)/(M?\d{2}|//)=?$")
 _QNH = re.compile(r"^Q(\d{4}|////)=?$")
 
@@ -185,16 +186,17 @@ def elements(text: str | None) -> dict[str, Any]:
     out: dict[str, Any] = dict.fromkeys(ELEMENTS)
     if not text:
         return out
-    tokens = text.split()
+    tokens = metar.main_groups(text)
     wind_at = next((i for i, t in enumerate(tokens) if _wind(t) is not None), -1)
     if wind_at >= 0:
         out["wind"] = _wind(tokens[wind_at])
     # Visibility is the first four-digit group after the wind (or anywhere, if no wind).
     for token in tokens[wind_at + 1 :]:
-        visibility = _VISIBILITY.match(token)
-        if visibility is not None:
-            value = visibility.group(1)
-            out["visibility"] = value if value == "CAVOK" else int(value)
+        if token == "CAVOK":
+            out["visibility"] = token
+            break
+        if visibility := _VISIBILITY.match(token):
+            out["visibility"] = int(visibility[1])
             break
     for token in tokens:
         temperature = _TEMPERATURE.match(token)

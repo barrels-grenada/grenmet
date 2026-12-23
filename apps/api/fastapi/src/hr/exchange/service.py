@@ -15,6 +15,7 @@ from src.hr.dependencies import get_shift_swap_request_or_404
 from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
+    ShiftSwapNotFoundError,
 )
 from src.hr.models import EDITABLE_STATUSES, RequestStatus
 from src.hr.signatures import service as signature_service
@@ -106,10 +107,16 @@ async def preview_shift_swap_pdf(
 async def list_my_shift_swap_requests(
     *, session: AsyncSession, current_user: User, skip: int = 0, limit: int = 100
 ) -> tuple[list[ShiftSwapRequest], int]:
-    """Shift swaps the current user filed or is the counterpart of."""
+    """Shift swaps the current user filed, and those sent to them as the colleague.
+
+    A form its author is still writing (a draft, or returned for changes) is not
+    shown to the colleague it names: it may never be sent, or not to them."""
     base = select(ShiftSwapRequest).where(
         (ShiftSwapRequest.requesting_user_id == current_user.id)
-        | (ShiftSwapRequest.counterpart_user_id == current_user.id)
+        | (
+            (ShiftSwapRequest.counterpart_user_id == current_user.id)
+            & ShiftSwapRequest.status.not_in(EDITABLE_STATUSES)
+        )
     )
     total = await session.scalar(select(func.count()).select_from(base.subquery()))
     result = await session.execute(
@@ -172,6 +179,25 @@ async def create_shift_swap_request(
     return request
 
 
+async def _own_request_to_change(
+    session: AsyncSession, current_user: User, shift_swap_id: uuid.UUID
+) -> ShiftSwapRequest:
+    """The requester's own exchange, locked and as last saved. An edit, a send and a
+    delete all start here, before they look at its status, so each waits for the one
+    before it and sees what that one saved."""
+    request = await session.scalar(
+        select(ShiftSwapRequest)
+        .where(ShiftSwapRequest.id == shift_swap_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if request is None:
+        raise ShiftSwapNotFoundError()
+    if request.requesting_user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    return request
+
+
 async def submit_shift_swap_request(
     *,
     session: AsyncSession,
@@ -183,11 +209,7 @@ async def submit_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 
@@ -252,11 +274,7 @@ async def update_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 
@@ -292,11 +310,7 @@ async def delete_shift_swap_request(
     require_permission(
         current_user=current_user, permission_key="shift_swap.request.create.self"
     )
-    request = await get_shift_swap_request_or_404(
-        session=session, shift_swap_id=shift_swap_id
-    )
-    if request.requesting_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED)
+    request = await _own_request_to_change(session, current_user, shift_swap_id)
     if request.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_SHIFT_SWAP_NOT_DRAFT)
 

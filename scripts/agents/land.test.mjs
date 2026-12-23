@@ -1,7 +1,16 @@
 import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +25,7 @@ import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   classifyPaths,
   clean,
+  defaultGh,
   EXIT,
   evaluate,
   loadPull,
@@ -28,6 +38,7 @@ import {
 } from "./land.mjs";
 import { verdictFor } from "./review-gate.mjs";
 
+const APP_STOPPED = /gh-as-app: stopped, no App token/u;
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
   "API Client Generation": "ci-api-client.yml",
@@ -154,6 +165,7 @@ const check = (name, bucket) => ({
   state: bucket.toUpperCase(),
   workflow: "CI",
 });
+const BASE_TIP = "e".repeat(40);
 const GREEN = [check("CI Success", "pass"), check("Build Web Apps", "pass")];
 
 function pull(overrides = {}) {
@@ -189,6 +201,7 @@ function fakeGh({
   pr = pull(),
   checks = GREEN,
   files = [ORDINARY],
+  policy = "/infra/ @team\n/infra/open/",
   comments = [],
   mergeFails = false,
   mergeIgnored = false,
@@ -321,6 +334,13 @@ function fakeGh({
         return { status: 1, stderr: "502", stdout: "" };
       return ok((liveRequired ?? requiredCheckNames()).join("\n"));
     }
+    if (group === "api" && action.endsWith("/branches/dev"))
+      return ok({ commit: { sha: BASE_TIP } });
+    if (
+      group === "api" &&
+      action.endsWith(`/contents/.github/CODEOWNERS?ref=${BASE_TIP}`)
+    )
+      return ok({ content: Buffer.from(policy).toString("base64") });
     if (group === "api" && action.includes("/check-runs")) {
       // The required checks by name on the head: all passing unless a test says.
       const runs =
@@ -605,6 +625,30 @@ test("a missing risk label on high-risk paths still asks for the line", () => {
   assert.equal(exitCode, EXIT.BLOCKED);
   assert.match(text, REVIEW_PATHS_ROW);
   assert.match(text, BLOCKED_LABEL);
+});
+
+test("base CODEOWNERS covers infra and both sides of renames", () => {
+  const owned = "infra/postgres/config.sql";
+  for (const file of [
+    owned,
+    { filename: ORDINARY, previous_filename: owned, status: "renamed" },
+    { filename: owned, previous_filename: ORDINARY, status: "renamed" },
+  ]) {
+    const result = land(["7", "--merge"], { files: [file] });
+    assert.equal(result.exitCode, EXIT.OWNER_MERGE);
+    assert.deepEqual(result.merges, []);
+  }
+});
+
+test("a later ownerless rule clears base ownership", () => {
+  const policy = `/${ORDINARY} @team\n/${ORDINARY}`;
+  assert.equal(land(["7"], { policy }).exitCode, EXIT.READY);
+});
+
+test("invalid base CODEOWNERS blocks land", () => {
+  const result = land(["7", "--merge"], { policy: "/infra/ invalid" });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.deepEqual(result.merges, []);
 });
 
 test("OWNER-MERGE: an owner-merge path is listed and never merged", () => {
@@ -1023,6 +1067,23 @@ test("--merge re-reads head and base just before merging and stops on a change",
   assert.equal(retargeted.exitCode, EXIT.BLOCKED);
   assert.match(retargeted.text, REFUSED_RETARGET);
   assert.deepEqual(retargeted.merges, []);
+});
+
+test("--merge --head merges only the reviewed head, also when a push lands in between", () => {
+  const before = land(["7", "--merge", "--head", OLD]);
+  assert.equal(before.exitCode, EXIT.BLOCKED);
+  assert.match(before.text, STALE_HEAD);
+  assert.deepEqual(before.merges, []);
+  const during = land(["7", "--merge", "--head", HEAD], {
+    secondView: { headRefOid: OLD },
+  });
+  assert.equal(during.exitCode, EXIT.BLOCKED);
+  assert.match(during.text, REFUSED_CHANGED);
+  assert.deepEqual(during.merges, []);
+  const same = land(["7", "--merge", "--head", HEAD]);
+  assert.equal(same.exitCode, EXIT.READY);
+  assert.equal(same.merges.length, 1);
+  assert.ok(same.merges[0].join(" ").includes(`--match-head-commit ${HEAD}`));
 });
 
 test("a hook that throws is a refusal, never a merge", () => {
@@ -1643,4 +1704,71 @@ test("a removal followed by a new queue entry or a new commit is not EJECTED", (
 test("an unreadable timeline does not invent an ejection", () => {
   const result = land(["7"], { timelineFails: true });
   assert.ok(!result.text.includes("EJECTED"));
+});
+
+// A fake gh on PATH that says which token it got; no real key is read.
+function asApp(args, { key, token = true }) {
+  const root = mkdtempSync(join(tmpdir(), "land-gh-"));
+  const saved = { ...process.env };
+  try {
+    const cache = join(root, "cache");
+    mkdirSync(cache);
+    mkdirSync(join(root, "config"));
+    if (key) {
+      writeFileSync(join(root, "config", "barrels-factory.pem"), "not a key");
+      writeFileSync(
+        join(root, "config", "barrels-factory.json"),
+        JSON.stringify({ app_id: 1, installation_id: 77 })
+      );
+      writeFileSync(
+        join(cache, "token-77.json"),
+        JSON.stringify({
+          expires_at: new Date(
+            Date.now() + (token ? 3_600_000 : -1)
+          ).toISOString(),
+          token: "app-token-test",
+        })
+      );
+    }
+    const fake = join(root, "gh");
+    writeFileSync(
+      fake,
+      '#!/bin/sh\necho "token=$GH_TOKEN"\necho "refused" >&2\nexit 1\n'
+    );
+    chmodSync(fake, 0o755);
+    Object.assign(process.env, {
+      GH_TOKEN: "",
+      GRENMET_FACTORY_APP: "on",
+      GRENMET_FACTORY_CACHE_DIR: cache,
+      GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+      PATH: `${root}:${process.env.PATH}`,
+    });
+    return defaultGh(args);
+  } finally {
+    for (const name of Object.keys(process.env))
+      if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
+test("only the pinned merge command runs as the App, and only where its key exists", () => {
+  const pinned = ["pr", "merge", "7", "--merge", "--match-head-commit", HEAD];
+  assert.equal(asApp(pinned, { key: true }).stdout, "token=app-token-test\n");
+  assert.equal(
+    asApp(["api", "user"], { key: true }).stdout,
+    "token=\n",
+    "an App token cannot answer reads such as gh api user"
+  );
+  const stopped = asApp(pinned, { key: true, token: false });
+  assert.notEqual(stopped.status, 0);
+  assert.equal(stopped.stdout, "", "no merge with another login");
+  assert.match(stopped.stderr, APP_STOPPED, "the reason reaches the report");
+  const fallback = asApp(pinned, { key: false });
+  assert.equal(fallback.stdout, "token=\n");
+  assert.equal(
+    fallback.stderr,
+    "refused\n",
+    "the wrapper's warning must not hide GitHub's reason"
+  );
 });

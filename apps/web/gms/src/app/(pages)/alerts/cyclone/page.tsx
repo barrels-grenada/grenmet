@@ -25,7 +25,7 @@ export default async function CyclonePage() {
         description="Watches and warnings for Grenada, Carriacou and Petite Martinique."
         title="Tropical cyclone information"
       />
-      <ExerciseBanner result={alerts} />
+      <ExerciseBanner only={["Tropical Cyclone"]} result={alerts} />
       <PageSection heading="In effect now">
         <LiveAlertGroups
           emptyLabel="No tropical cyclone watch or warning is in effect for the tri-island state."

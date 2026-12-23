@@ -63,7 +63,10 @@ export default async function SetupHolidaysPage({
       </nav>
       {load.ok ? (
         <>
-          <SharedCatalogueNote noun="Holidays" />
+          <SharedCatalogueNote
+            noun="Holidays"
+            permission="roster.holidays.manage"
+          />
           <HolidayForm orgSlug={organisation.slug} />
           {load.holidays.length === 0 ? (
             <p className="text-muted-foreground">No holidays set for {year}.</p>

@@ -61,6 +61,36 @@ def test_an_impossible_wind_or_gust_is_left_out() -> None:
     assert decode("070250G250KT").wind_gust_kt == 250
 
 
+@pytest.mark.parametrize("typed", ["99915G25KT", "999 15KT", "36115KT"])
+def test_a_direction_above_360_gives_no_wind(typed: str) -> None:
+    result = decode(f"METAR TGPY 221400Z {typed} 9999 BKN040 27/23 Q1014")
+    assert (result.wind_direction_deg, result.wind_variable) == (None, False)
+    assert (result.wind_speed_kt, result.wind_gust_kt) == (None, None)
+    assert (result.visibility_m, result.ceiling_ft) == (9999, 4000)
+
+
+@pytest.mark.parametrize(
+    ("typed", "metres", "category"),
+    [
+        ("0800NDV", 800, "LIFR"),
+        ("0800 NDV", 800, "LIFR"),
+        ("9999NDV", 9999, "MVFR"),
+        ("////NDV", None, None),
+    ],
+)
+def test_a_visibility_of_an_automatic_station_is_read(
+    typed: str, metres: int | None, category: str | None
+) -> None:
+    result = decode(f"METAR TGPY 221400Z AUTO 07015KT {typed} BKN025 27/23 Q1014")
+    assert (result.visibility_m, result.flight_category) == (metres, category)
+
+
+def test_a_visibility_is_not_read_as_the_start_of_a_wind() -> None:
+    result = decode("METAR TGPY 221400Z 0800 5KT BKN040 27/23 Q1014")
+    assert (result.visibility_m, result.wind_speed_kt) == (800, None)
+    assert decode("36015KT 9999").wind_direction_deg == 360
+
+
 def test_cavok_is_clear_and_variable_wind_has_no_direction() -> None:
     result = decode("METAR TGPY 191200Z VRB02KT CAVOK 30/24 Q1013")
     assert result.wind_variable
@@ -76,6 +106,23 @@ def test_vertical_visibility_is_the_ceiling_and_trends_are_ignored() -> None:
     assert result.wind_speed_kt == 0
     assert (result.visibility_m, result.ceiling_ft) == (800, 200)
     assert result.flight_category == "LIFR"
+
+
+@pytest.mark.parametrize(
+    ("groups", "ceiling", "category"),
+    [
+        ("9999 BKN008///", 800, "IFR"),
+        ("9999NDV BKN008///", 800, "IFR"),
+        ("9999 OVC004///", 400, "LIFR"),
+        ("9999 FEW004/// BKN012///", 1200, "MVFR"),
+        ("9999 BKN012/// VV008", 800, "IFR"),
+    ],
+)
+def test_a_cloud_whose_kind_was_not_observed_is_a_ceiling_too(
+    groups: str, ceiling: int, category: str
+) -> None:
+    result = decode(f"METAR TGPY 221400Z AUTO 07015KT {groups} 27/23 Q1014")
+    assert (result.ceiling_ft, result.flight_category) == (ceiling, category)
 
 
 def test_overcast_below_a_few_layers_takes_the_lowest_ceiling_layer() -> None:

@@ -13,8 +13,8 @@ const NO_ACCESS = "You cannot change shift types in this organisation.";
 /**
  * Add a shift type (`existingCode` empty) or change one. The shift catalogue
  * is shared, so the slug check only proves the person acts from an
- * organisation of theirs; the API decides with `roster.manage`. An edit keeps
- * the code from the path, never from the form.
+ * organisation of theirs; the API decides with `roster.shift_types.manage`. An
+ * edit keeps the code from the path, never from the form.
  */
 export async function saveShiftAction(
   orgSlug: string,

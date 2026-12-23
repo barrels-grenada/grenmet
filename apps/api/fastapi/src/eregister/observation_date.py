@@ -14,6 +14,10 @@ CODE: Final = "impossible_date"
 #: The form dates a report keyed just before the hour up to an hour ahead
 #: (``eregister-time.ts``), so the register accepts the same.
 AHEAD: Final = timedelta(hours=1)
+LONG_PAST: Final = "long_past"
+#: From here on an entry gets a note. A day typed one too low is 23 to 24 hours back;
+#: the hours of a shift that are keyed late from paper are less.
+LONG_AGO: Final = timedelta(hours=20)
 #: An entry or a draft import. The register's own day views start here too
 #: (``missing_hours.EARLIEST_DAY``, ``qms.EARLIEST_DAY``).
 EARLIEST_ENTRY: Final = datetime(2000, 1, 1, tzinfo=UTC)
@@ -41,6 +45,33 @@ def _utc_text(moment: datetime) -> str:
         return moment.isoformat()
     # Not strftime for the year: it does not pad years before 1000 on every platform.
     return f"{utc.year:04d}-{utc:%m-%d %H:%M} UTC"
+
+
+def long_past(observed_at: datetime, *, now: datetime) -> list[SynopValidationIssue]:
+    """A note when an entry is for an hour long past, perhaps by a mistyped day.
+
+    The form takes the month from its clock, so a day keyed too early lands a month
+    back, where the hour is often empty and nothing else would ask. A note and no
+    refusal: missed hours are keyed late from paper.
+    """
+    if observed_at.tzinfo is None:
+        observed_at = observed_at.replace(tzinfo=UTC)
+    ago = now - observed_at
+    if ago < LONG_AGO:
+        return []
+    days = round(ago / timedelta(days=1))
+    return [
+        SynopValidationIssue(
+            field="day",
+            code=LONG_PAST,
+            message=(
+                f"This hour is {days} day{'' if days == 1 else 's'} ago: "
+                f"{_utc_text(observed_at)}. If you are not entering a missed hour, "
+                "check the day and the hour."
+            ),
+            severity="warning",
+        )
+    ]
 
 
 def check(

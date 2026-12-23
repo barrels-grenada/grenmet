@@ -34,9 +34,9 @@ export function SetupLoadProblem({
   if (shared && (reason === "not-admin" || reason === "not-found")) {
     return (
       <p className="text-muted-foreground">
-        {noun} are shared by every organisation. Reading and changing them needs
-        the roster manager permission across all organisations, which this
-        account does not have.
+        {noun} are shared by every organisation. This account may not see them
+        here, and changing them needs a permission held across all
+        organisations.
       </p>
     );
   }
@@ -56,13 +56,19 @@ export function SetupLoadProblem({
 }
 
 /** Said on screens whose data belongs to the country or every organisation, not this one. */
-export function SharedCatalogueNote({ noun }: { noun: string }) {
+export function SharedCatalogueNote({
+  noun,
+  permission,
+}: {
+  noun: string;
+  /** The key the API asks for when they are changed. */
+  permission: "roster.holidays.manage" | "roster.shift_types.manage";
+}) {
   return (
     <p className="text-muted-foreground text-sm">
       {noun} are shared by every organisation, not just this one. Changing them
-      needs the roster manager permission across all organisations (global
-      <code> roster.manage</code>); if you only manage this organisation, a save
-      is refused.
+      needs a permission of its own (<code>{permission}</code>) held across all
+      organisations; if you only manage this organisation, a save is refused.
     </p>
   );
 }

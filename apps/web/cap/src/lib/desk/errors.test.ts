@@ -107,6 +107,23 @@ describe("describeDeskError", () => {
     ]);
   });
 
+  it("says a warning was changed when the API's comparison finds it", () => {
+    const result = describeDeskError(
+      Object.assign(new Error("failed"), {
+        data: { code: "CAP_ALERT_CHANGED", detail: "Changed." },
+        name: "ResponseError",
+        status: 409,
+      })
+    );
+    expect(result).toEqual({
+      items: [],
+      kind: "changed",
+      status: 409,
+      title:
+        "This warning was changed after you opened it. Read it again before you go on.",
+    });
+  });
+
   it("explains the imported-alert confirmation", () => {
     const result = describeDeskError(
       failure(409, "This alert was imported. ... confirm_imported set to true.")

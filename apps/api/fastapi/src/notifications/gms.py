@@ -37,6 +37,7 @@ REVIEW_REQUESTED = "gms.review_requested"
 WARNING_CHANGED = "gms.warning_changed"
 WARNING_EXPIRING = "gms.warning_expiring"
 OBSERVATION_MISSING = "gms.observation_missing"
+OBSERVATION_NOT_ON_NETWORK = "gms.observation_not_on_network"
 SEND_FAILED = "gms.send_failed"
 RECORD_QUERY = "gms.record_query"
 NHC_PRODUCT = "gms.nhc_product"
@@ -96,8 +97,8 @@ def register() -> None:
             description="A weather warning was published, replaced by an update, or cancelled.",
             audience=_AUDIENCE.format("All GMS staff"),
             title="Warning {{ action }}: {{ headline }}",
-            body="{{ identifier }} was {{ action }}.",
-            variables=("action", "headline", "identifier"),
+            body="{{ identifier }} was {{ action }}.{{ more }}",
+            variables=("action", "headline", "identifier", "more"),
             receivers=GMS_RECEIVERS,
             urgent=True,
         ),
@@ -139,6 +140,22 @@ def register() -> None:
             variables=("station", "hour"),
             receivers=GMS_RECEIVERS,
             grouped=True,
+        ),
+        EventDef(
+            key=OBSERVATION_NOT_ON_NETWORK,
+            label="Observation not seen on WMO's network",
+            description=(
+                "An hourly report or a correction was not approved or not found on WMO's "
+                "network in time, has arrived after all, or the network could not be read."
+            ),
+            audience=_AUDIENCE.format(
+                "The observer on duty; with no roster or nobody on shift, all register staff who record observations"
+            ),
+            title="{{ subject }}",
+            body="{{ detail }}",
+            variables=("subject", "detail"),
+            receivers=GMS_RECEIVERS,
+            urgent=True,
         ),
         EventDef(
             key=SEND_FAILED,
@@ -312,6 +329,7 @@ async def tell(
     dedupe_key: str | None = None,
     exclude: Collection[uuid.UUID] = (),
     group_key: str | None = None,
+    recipients_only: bool = False,
 ) -> int:
     """Queue a GMS event in the caller's transaction (the caller commits)."""
     return await notification_service.notify(
@@ -326,4 +344,5 @@ async def tell(
         dedupe_key=dedupe_key,
         exclude=exclude,
         group_key=group_key,
+        recipients_only=recipients_only,
     )

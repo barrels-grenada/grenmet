@@ -67,8 +67,10 @@ describe("AlertCard", () => {
     msgType: "Alert",
     replacedBy: null,
     onset: null,
+    others: [],
     sent: "2026-10-18T12:00:00Z",
     severity: "Severe",
+    startsLater: false,
     status: "Actual",
     urgency: "Immediate",
   };

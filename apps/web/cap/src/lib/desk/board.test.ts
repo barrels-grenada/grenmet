@@ -95,6 +95,28 @@ describe("Cancel messages on the board", () => {
     });
   });
 
+  it("mark only the warning they withdrew, not the earlier messages they also name", () => {
+    const replaced = deskAlert({
+      id: "id-first",
+      identifier: "gms-first",
+      lifecycle_state: "EXPIRED",
+    });
+    const cancel = {
+      ...cancelOf("gms-rain"),
+      references: ["gms-rain", "gms-first"].map((identifier) => ({
+        identifier,
+        sender: "meteorology@gaa.gd",
+        sent: NOW_ISO,
+      })) as never,
+    };
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[cancel]], [[replaced], [cancelled]]],
+      NOW
+    );
+    expect(sections[4]?.marks?.["id-warning"]).toHaveProperty("cancelled");
+    expect(sections[4]?.marks?.["id-first"]).toBeUndefined();
+  });
+
   it("go under Ended, marked as such, when no ended warning matches", () => {
     const orphan = cancelOf("not-here");
     const sections = boardSections(
@@ -139,6 +161,31 @@ describe("alerts awaiting review that are older than the lists", () => {
         "id-old",
       ]);
       expect(section?.marks?.["id-cancel"]).toEqual({ awaitingReview: true });
+    }
+  });
+
+  it("leave out a Cancel message that is approved but not published", () => {
+    const approved = {
+      ...cancel,
+      lifecycle_state: "APPROVED" as const,
+      published_at: null,
+    };
+    const inForce = deskAlert({
+      id: "id-live",
+      identifier: "gms-old",
+      lifecycle_state: "PUBLISHED",
+    });
+    // In the list of its stage, or older than that list: one card under Approved.
+    for (const list of [[approved], []]) {
+      const sections = boardSections(
+        [[[]], [[]], [list], [[inForce]], [[], []]],
+        NOW,
+        undefined,
+        [approved]
+      );
+      expect(sections[2]?.alerts).toEqual([approved]);
+      expect(sections[4]?.alerts).toEqual([]);
+      expect(sections[4]?.marks).toEqual({});
     }
   });
 

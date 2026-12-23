@@ -1,29 +1,11 @@
-// Vector marks from the 2026 brand kit (temp-files/design/logo), inlined as
-// paths so they render identically in every app. A .svg import cannot be used:
-// gaa-admin runs @svgr/webpack, so the same import would be a component there
-// and a URL elsewhere (see ../assets/images.d.ts).
-//
-// Both marks are single-ink: every path fills with `currentColor`, and the
-// `.gm-logo` rule in ../styles/foundation.css picks the ink per theme. The
-// full lockups stay raster until the kit supplies them with the wordmark text
-// converted to outlines — the kit SVGs set it as live Corbel text, which only
-// Windows ships.
+// The mark docs showed before GMS took its new logo. Docs is a Barrels product,
+// so it does not take the new one; it keeps this until the Barrels look is
+// designed. Single ink: the paths fill with currentColor (.gm-logo).
 
 interface MarkPath {
   readonly d: string;
   readonly rule: "evenodd" | "nonzero";
 }
-
-const ICON_PATHS: readonly MarkPath[] = [
-  {
-    d: "M1288.848,0c509.293,176.943 765.743,745.576 465.369,1137.798c-151.886,-144.3 -409.219,-342.749 -357.278,-580.334c71.982,-329.258 30.376,-345.174 -108.091,-557.464Z",
-    rule: "evenodd",
-  },
-  {
-    d: "M1144.132,3710.93c-165.2,0.932 -336.369,-29.214 -504.027,-90.081c-436.594,-158.501 -1014.555,-1217.55 -310.907,-1896.436c443.392,-427.789 1037.795,-385.48 1216.387,-621.101c0,0 776.983,896.874 696.738,1584.871c-79.615,682.599 -556.368,1019.33 -1097.314,1022.742c-123.906,-287.878 -111.717,-318.25 -147.805,-492.378c134.307,17.063 256.082,19.253 390.488,-33.136c325.979,-127.062 480.641,-430.351 472.56,-736.081c-8.349,-315.888 -120.876,-664.821 -555.848,-1192.173c85.744,201.531 153.084,412.243 174.861,608.626c-252.625,-112.49 -434.253,-110.629 -632.867,-26.165c-355.589,151.22 -420.046,498.972 -420.064,499.071c-45.736,257.656 18.787,424.348 81.314,540.984c105.767,197.291 439.124,617.235 636.483,831.257Zm283.063,-1318.82c55.709,157.222 -34.213,334.819 -200.681,396.346c-166.468,61.527 -346.848,-16.166 -402.557,-173.388c-55.709,-157.222 34.213,-334.819 200.681,-396.346c166.468,-61.527 346.848,16.166 402.557,173.388Z",
-    rule: "evenodd",
-  },
-];
 
 const MONOGRAM_PATHS: readonly MarkPath[] = [
   {
@@ -75,12 +57,7 @@ function Mark({
   );
 }
 
-/** The bare spiral-and-leaf mark (kit "icon only"). */
-export function IconMark(props: MarkProps) {
-  return <Mark {...props} paths={ICON_PATHS} viewBox="0 0 2249 3711" />;
-}
-
-/** The mark with "GMS" (kit "secondary logos"). */
+/** The mark with "GMS". */
 export function MonogramMark(props: MarkProps) {
   return <Mark {...props} paths={MONOGRAM_PATHS} viewBox="0 0 5643 2343" />;
 }

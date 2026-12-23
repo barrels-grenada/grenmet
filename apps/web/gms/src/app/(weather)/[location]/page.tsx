@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
+import { HomeSections } from "@/components/home/home-sections";
 import { WeatherSurface } from "@/components/home/weather-surface";
 import { locationBySlug, prefixedLocationParams } from "@/lib/locations";
 
 /**
- * Today for a non-default place, e.g. `/carriacou`. Only enabled places are
+ * Home for a non-default place, e.g. `/carriacou`: the hero for that place over
+ * the same sections as `/`, so choosing a place works like a tab (owner, 23 Dec
+ * 2026). Only enabled places are
  * generated; any other slug is a 404 (and real routes always win).
  */
 export const dynamicParams = false;
@@ -16,7 +19,12 @@ type Params = Promise<{ location: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const place = locationBySlug((await params).location);
-  return { title: place ? `${place.name} weather` : "Weather" };
+  return place
+    ? {
+        title: `${place.name} weather`,
+        description: `The official forecast, current conditions and warnings for ${place.name}, from the Grenada Meteorological Service.`,
+      }
+    : { title: "Weather" };
 }
 
 export default async function LocationHomePage({ params }: { params: Params }) {
@@ -25,8 +33,9 @@ export default async function LocationHomePage({ params }: { params: Params }) {
     notFound();
   }
   return (
-    <div className="pb-12">
+    <>
       <WeatherSurface location={place} />
-    </div>
+      <HomeSections />
+    </>
   );
 }

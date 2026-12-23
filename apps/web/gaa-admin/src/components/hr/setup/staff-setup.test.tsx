@@ -1366,3 +1366,173 @@ it("a refusal also takes away the dialog of a new account and its link", async (
     screen.queryByRole("button", { name: "Create activation link" })
   ).toBeNull();
 });
+
+const STALE =
+  "Somebody changed this person after the page was read. Look at the new values, then save again.";
+
+it("sends the version of the row it shows on the details form, and on the form for approval", async () => {
+  const saved: unknown[] = [];
+  const added: unknown[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        {
+          ...user,
+          grade_id: "GMS_SENIOR_TECH",
+          registration_pending: true,
+          version: "v-seen-1",
+        },
+      ])
+    ),
+    http.put(
+      `${BASE}/api/v1/hr/setup/staff/${user.user_id}`,
+      async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({ message: "Staff setup saved" });
+      }
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+      added.push(await request.json());
+      return HttpResponse.json({
+        user_id: user.user_id,
+        email: user.email,
+        account_created: false,
+        approved: true,
+        department_id: "meteorological_department",
+        grade_id: "GMS_SENIOR_TECH",
+        roles_granted: [],
+        roles_already_held: [],
+        email_sent: true,
+        message: "Approved.",
+      });
+    })
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  saveSetup();
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]).toMatchObject({ expected_version: "v-seen-1" });
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  await waitFor(() => expect(added).toHaveLength(1));
+  expect(added[0]).toMatchObject({ expected_version: "v-seen-1" });
+});
+
+it("shows the sentence of the API after a 409 on the details form, reads again and keeps what is typed", async () => {
+  let reads = 0;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => {
+      reads++;
+      return HttpResponse.json([
+        { ...user, grade_id: "GMS_SENIOR_TECH", version: `v-${reads}` },
+      ]);
+    }),
+    http.put(`${BASE}/api/v1/hr/setup/staff/${user.user_id}`, () =>
+      HttpResponse.json({ detail: STALE }, { status: 409 })
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  typeNumber("MET-555");
+  const before = reads;
+  saveSetup();
+  expect(await screen.findByText(STALE)).toBeInTheDocument();
+  await waitFor(() => expect(reads).toBeGreaterThan(before));
+  expect(screen.getByLabelText("Verified employee number")).toHaveValue(
+    "MET-555"
+  );
+});
+
+it("keeps the sentence of the API after a 409 on the form for approval, also when the read stores another grade", async () => {
+  let reads = 0;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json(TWO_GRADES)
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () => {
+      reads++;
+      // The second read has another grade stored, so the form starts anew.
+      return HttpResponse.json([
+        {
+          ...user,
+          department_id: reads > 1 ? "other_department" : user.department_id,
+          grade_id: reads > 1 ? "GMS_OTHER_TECH" : "GMS_SENIOR_TECH",
+          registration_pending: true,
+          version: `v-${reads}`,
+        },
+      ]);
+    }),
+    http.post(`${BASE}/api/v1/hr/org/staff`, () =>
+      HttpResponse.json({ detail: STALE }, { status: 409 })
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  const before = reads;
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(`${user.email}: ${STALE}`)
+  );
+  await waitFor(() => expect(reads).toBeGreaterThan(before));
+});
+
+it("shows Choose a grade for an empty grade, with the supervisors of the person's present department", async () => {
+  const colleague = {
+    ...user,
+    user_id: "00000000-0000-4000-8000-000000000009",
+    name: "Same Department",
+    email: "same@example.com",
+    employment_ready: true,
+    version: "v-c",
+  };
+  const elsewhere = {
+    ...colleague,
+    user_id: "00000000-0000-4000-8000-00000000000a",
+    name: "Other Department",
+    email: "elsewhere@example.com",
+    department_id: "other_department",
+  };
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json(TWO_GRADES)
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        { ...user, grade_id: "", version: "v-1" },
+        colleague,
+        elsewhere,
+      ])
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  const grade = screen.getAllByLabelText("Grade")[0] as HTMLSelectElement;
+  expect(grade).toHaveValue("");
+  expect(grade.selectedOptions[0]).toHaveTextContent("Choose a grade");
+  const supervisor = screen.getAllByLabelText("Supervisor")[0] as HTMLElement;
+  expect(supervisor).toHaveTextContent("Same Department");
+  expect(supervisor).not.toHaveTextContent("Other Department");
+});
+
+it("saves as before when the row has no version", async () => {
+  const saved: unknown[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json(GRADES)),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([{ ...user, grade_id: "GMS_SENIOR_TECH" }])
+    ),
+    http.put(
+      `${BASE}/api/v1/hr/setup/staff/${user.user_id}`,
+      async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({ message: "Staff setup saved" });
+      }
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  saveSetup();
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]).not.toHaveProperty("expected_version", expect.any(String));
+});

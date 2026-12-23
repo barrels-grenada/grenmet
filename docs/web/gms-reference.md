@@ -165,8 +165,13 @@ src/app/
   `nav-sections.test.ts` fails if a built link has no route or a planned link is
   shadowed by one. Build the page, then drop `planned`.
   A built page whose product is not issued yet (its page says "Not yet available
-  from GMS") is marked `coming()` instead: it keeps its real route and shows a
-  "Coming" label in the menu, drawer, sitemap and section index (`isComing`).
+  from GMS") is marked `coming()` instead: it keeps its real route (`isComing`).
+  The helper name (`link`, `coming`, `planned`) is the only record of a page's
+  status, so a finished page moves by changing it to `link`. An unfinished page
+  is left out of the menu, the drawer, the section index pages and the footer
+  (`isUnfinishedPath`) and out of the HTML sitemap; no page announces it (owner,
+  23 Dec 2026). Its sentence (the fourth argument; no dates) says for the team
+  what it will hold. Site search and its address keep working.
   Moved or retired addresses go into `ROUTE_MOVES` (for example the product
   archive moves to `/weather/archive`, disaster management, construction, education
   and media move to `/about/…`, and `/alerts/marine`, `/alerts/advisories`,
@@ -229,8 +234,10 @@ src/app/
   panels); wider screens put the card on the left and the tabs over the panel
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
   station" (or "Last observed …" past two hours), temperature with the day's
-  lowest and highest so far either side (from the 08:00 and the 14:00 reading on; an older reading names its day), sky (observer's words, else cloud),
-  feels like and wind with gusts, and a link to today's forecast. Day card:
+  lowest and highest so far either side (an older reading names its day), sky (observer's words, else cloud),
+  feels like and wind with gusts, one line when the lowest or highest is provisional
+  (its hour is not accepted yet) or still to come ("Highest today: first reading at
+  14:00"), and a link to today's forecast. Day card:
   date, on today the time of issue (day, date and time; marked when it is from
   another day or missing), low, high, chance of rain, sky, wind with gusts, the forecaster's
   sentence. Tabs: high, a filled sky icon (`sky-glyph.tsx`) on the line, rain

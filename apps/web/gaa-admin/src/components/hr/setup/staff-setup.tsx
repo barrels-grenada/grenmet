@@ -29,7 +29,7 @@ import {
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
-import { AddStaffForm } from "./add-staff-form";
+import { AddStaffForm, isConflict } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
 import { CreateGrade } from "./create-grade";
 import {
@@ -147,6 +147,7 @@ function StaffEditor({
             defaultGradeId={now.grade}
             email={staff.email}
             expectedUserId={staff.user_id}
+            expectedVersion={staff.version}
             grades={grades}
             key={now.grade}
             onDone={(result) => {
@@ -155,6 +156,10 @@ function StaffEditor({
               void readPerson();
             }}
             onNotKnown={(text) => {
+              toast.error(text);
+              void readPerson();
+            }}
+            onStale={(text) => {
               toast.error(text);
               void readPerson();
             }}
@@ -205,6 +210,7 @@ function StaffEditor({
                 String(form.get("service_details_source") || "").trim() || null,
               supervisor_id: String(form.get("supervisor_id") || "") || null,
               mailbox_ready: form.get("mailbox_ready") === "on",
+              expected_version: staff.version,
             });
             toast.success(
               moved
@@ -218,6 +224,9 @@ function StaffEditor({
             }
           } catch (error) {
             setMessage(hrApiErrorMessage(error));
+            // Somebody changed the person after this page was read: read it again.
+            // What is typed stays, because each field has its stored value as its key.
+            if (isConflict(error)) void readPerson();
           } finally {
             setBusy(false);
           }

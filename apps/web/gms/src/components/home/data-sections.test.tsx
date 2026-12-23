@@ -7,6 +7,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   GrenadaInData,
+  MonthFigures,
   SectorDeskCard,
   SectorWeek,
 } from "@/components/home/data-sections";
@@ -306,7 +307,7 @@ it("shows the live month summary with its provisional label", async () => {
     ...SUMMARY,
     last_observation_at: new Date().toISOString(),
   });
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.getByText("12.3")).toBeInTheDocument();
   expect(screen.getByText("32.6")).toBeInTheDocument();
   // No "Month to date · … · provisional · to 18 October" line (owner, 28 Oct 2026).
@@ -318,7 +319,7 @@ it("shows a figure not reported yet as words only, without a dash", async () => 
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   // The fixture has no heavy rain days, wind or gusts.
   vi.mocked(fetchMonthSummary).mockResolvedValue({ ...SUMMARY });
-  const { container } = render(await GrenadaInData());
+  const { container } = render(await MonthFigures());
   expect(screen.getAllByText("Not reported yet").length).toBeGreaterThan(0);
   expect(container.textContent).not.toContain("\u2014");
   // Every label stays, so readers see which figures are still to come.
@@ -336,7 +337,7 @@ it("explains why one rain report cannot establish a dry spell", async () => {
     longest_dry_spell_days: 1,
     current_dry_spell_days: 1,
   });
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.queryByText("Longest dry spell")).toBeNull();
   expect(
     screen.getByText(
@@ -349,7 +350,7 @@ it("explains why one rain report cannot establish a dry spell", async () => {
 it("never calls a month summary an old reading", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchMonthSummary).mockResolvedValue({ ...SUMMARY });
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.queryByText(OLD_READING)).not.toBeInTheDocument();
 });
@@ -357,10 +358,19 @@ it("never calls a month summary an old reading", async () => {
 it("shows an unavailable state instead of figures when the summary is missing", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchMonthSummary).mockResolvedValue(null);
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.getByRole("status")).toHaveTextContent("not available");
   expect(screen.queryByText("32.6")).not.toBeInTheDocument();
   expect(screen.queryByText(RAIN_UNIT)).not.toBeInTheDocument();
+});
+
+it("names its section on the home page and leads to Climate", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  const section = await GrenadaInData();
+  expect(section?.props).toMatchObject({
+    link: { href: "/climate" },
+    title: "Grenada in data",
+  });
 });
 
 it.each([

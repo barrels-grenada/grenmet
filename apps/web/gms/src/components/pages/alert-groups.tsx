@@ -44,8 +44,7 @@ function AlertCard({
   const starts = "starts" in alert ? formatWarningTime(alert.starts) : null;
   const until = formatWarningTime(alert.expires);
   const linked = hasWarningPage(alert.status);
-  const frame =
-    "rounded-gm-card border-gm-border bg-background grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border";
+  const frame = "ui-card grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden";
   // A drill never wears a level colour or heading: it is not a live warning.
   const body = (
     <>
@@ -56,7 +55,7 @@ function AlertCard({
       <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
         <span
           className={cn(
-            "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+            "ui-kicker w-fit rounded px-2 py-0.5",
             linked
               ? WARNING_LEVEL_SURFACE[level]
               : "border-gm-border text-gm-text-secondary border"
@@ -130,9 +129,7 @@ function GroupCard({
 }) {
   return (
     <section aria-label={group.name}>
-      <h3 className="text-gm-text-secondary text-label leading-label mb-2 font-bold tracking-wider uppercase">
-        {group.name}
-      </h3>
+      <h3 className="ui-kicker text-gm-text-secondary mb-2">{group.name}</h3>
       <ul className="flex flex-col gap-3">
         {group.alerts.map((alert) => (
           <AlertCard alert={alert} icons={icons} key={alert.identifier} />
@@ -216,7 +213,7 @@ export function AlertGroups({
 }) {
   if (result.status === "unavailable") {
     return (
-      <div className="rounded-gm-card border-gm-risk-amber bg-gm-surface border p-4 lg:p-5">
+      <div className="ui-note border-gm-risk-amber p-4 lg:p-5">
         <p className="text-body text-gm-text-secondary leading-body">
           Warning information cannot be retrieved right now. This does not mean
           there are no warnings in effect — check the Grenada Meteorological
@@ -250,9 +247,9 @@ export function AlertGroups({
   if (later.length > 0) empty = NONE_YET;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4 lg:gap-5">
       {total === 0 ? (
-        <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
+        <div className="ui-card flex flex-col gap-2 p-4 lg:p-5">
           <p className="text-body text-gm-text-secondary leading-body">
             {empty}
           </p>

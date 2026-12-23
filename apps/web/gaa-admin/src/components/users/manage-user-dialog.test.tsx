@@ -10,6 +10,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -31,7 +32,10 @@ import {
   END_DATE_EXPLANATION,
 } from "@/lib/employment-end";
 import { reportError } from "@/lib/report-error";
-import { CHANGED_ELSEWHERE_NOTICE } from "./employment-section";
+import {
+  CHANGED_ELSEWHERE_NOTICE,
+  MOVED_GRADE_NOTICE,
+} from "./employment-section";
 import { ManageUserDialog, NO_EMPLOYMENT_NOTICE } from "./manage-user-dialog";
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
@@ -909,6 +913,36 @@ describe("ManageUserDialog — last day of employment", () => {
       (bodies[0] as { employment: { department_id: string } }).employment
         .department_id
     ).toBe("dept_admin");
+  });
+
+  it("says after a move that the old grade was cleared and where the new one is chosen", async () => {
+    const bodies: unknown[] = [];
+    server.use(recordWith({}), patchRecord(bodies));
+    renderDialog();
+    expect(screen.queryByText(MOVED_GRADE_NOTICE, { exact: false })).toBeNull();
+    fireEvent.change(await screen.findByLabelText("Department"), {
+      target: { value: "dept_admin" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    const note = await screen.findByText(MOVED_GRADE_NOTICE, { exact: false });
+    expect(note).toHaveTextContent("HR Setup");
+    expect(
+      within(note).getByRole("link", { name: "HR Setup" })
+    ).toHaveAttribute("href", "/hr-setup");
+  });
+
+  it("says nothing about a grade when the save does not move the person", async () => {
+    const bodies: unknown[] = [];
+    server.use(recordWith({}), patchRecord(bodies));
+    renderDialog();
+    fireEvent.change(await screen.findByLabelText("Employee #"), {
+      target: { value: "MET-77" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(screen.queryByText(MOVED_GRADE_NOTICE, { exact: false })).toBeNull();
   });
 });
 

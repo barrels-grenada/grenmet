@@ -2295,6 +2295,11 @@ fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). 
 carry no cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
+
+`GET /api/v1/cap/alerts/{id}/delivery` requires `cap.alert.read`. After the email job succeeds, its `recipients` field gives four counts. `waiting` includes scheduled retries. `accepted` means the mail service accepted the email. `failed` counts final failures. `skipped` counts mail set aside without sending. No addresses, subjects or service messages are returned.
+
+Waiting mail makes the status `running`. Otherwise the first positive count in the order accepted, failed, skipped gives `succeeded`, `failed` or `skipped`. No subscribers gives four zeros and `succeeded`. If all queued rows are gone, the status stays `succeeded` with `recipients` set to null. Other channels and email jobs that have yet to succeed also have null counts. `POST /api/v1/cap/alerts/{id}/delivery/{channel}/retry` requires `cap.delivery.retry` and returns 409 when the job succeeded, even if all its emails failed.
+
 `POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.review`, split from `cap.alert.approve` in #3424) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
 
 `GET /api/v1/cap/gms-catalogue` (permission `cap.alert.read` or `app.weather.access`, either desk) returns the GMS warning catalogue: the hazard groups and event names, the category labels (`category_labels`: a list of `{key, label}` objects, one per CAP category), the parish geocodes (`ISO3166-2:GD`), and the product and colour rules (MeteoAlarm awareness code and CAP severity per colour). It is read-only; the desk reads it instead of keeping its own copy. The rules change only through a reviewed code change.
@@ -2508,7 +2513,7 @@ Since #3424 the lists every organisation shares have their own keys instead of `
 
 Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
 
-`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). Such a transfer ends every role assignment in the organisation except the person's own staff access and the member account (an older console role that is linked to the account itself stays); a change within the department ends none. A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; a department transfer on `PATCH` also clears the employment's grade (a grade belongs to one department; `position` goes too when it is the old grade's label and the request names none), and the new grade is chosen in HR Setup, which needs `hr.employment.grade` as any other change of grade (#2274); when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). Such a transfer ends every role assignment in the organisation except the person's own staff access and the member account (an older console role that is linked to the account itself stays); a change within the department ends none. A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
 
 ### CAP hazard profiles
 
@@ -2652,7 +2657,7 @@ approval state at submission, while later decisions live in the workflow.
 
 `GET /api/v1/wxwatch/metadata?day=YYYY-MM-DD` accepts the existing bearer token or session cookie and returns `{groups: [{productKey, name, synopticImages}]}`. Each group contains all eight UTC three-hour slots, with null for missing images. Selection floors observations into their three-hour bucket; GOES-19 uses the closest observation to the bucket start, other sources use the latest fetch. Date bounds are inclusive midnight to exclusive next midnight. Responses are private/no-store; missing database configuration returns 503. Raw collector metadata is not exposed.
 
-`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested GOES-19 image per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and the NOAA/NESDIS public-domain attribution. Only `goes19` rows are exposed; no storage paths. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown or non-GOES ids). The GMS site proxies images at `/api/satellite/{id}`.
+`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
 
 `GET /api/v1/wxwatch/ready` is an anonymous availability check returning 204 or 503 without image data. FastAPI uses its own `WXWATCH_DATABASE_URL`. Gaa-admin no longer connects directly to this database. FastAPI owns archive writes and migrations through `src/wxwatch/alembic.ini`. Legacy Drizzle history is verified before adoption. The collector has no SQL writer. Existing three-hour selection is retained for compatibility; product identities are source-qualified and each image reports timestamp provenance. Legacy records are explicitly `legacy_unknown`.
 
@@ -2871,11 +2876,14 @@ than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `max_temperature_c` and `min_temperature_c` are the
-highest and lowest so far on the Grenada day of the reading: of the maxima read from
-14:00 on (minima from 08:00 on) and that day's air temperatures. Each is null until the
-first of them has been read, because the groups of the earlier main hours repeat those
-of the day before. `status` is `accepted` for an approved hour,
+present weather and cloud cover. The day's highest is null until the 14:00 reading in
+Grenada and its lowest until the 08:00 one: the groups of the earlier main hours repeat
+yesterday's. `max_temperature_due_at` and `min_temperature_due_at` hold that time while it
+is still to come. After that the highest is the highest of the maxima read since and of
+the day's air temperatures, and the lowest likewise, so the highest never falls during
+the day and is never below `temperature_c`; `max_temperature_provisional` and
+`min_temperature_provisional` are true when the hour a value comes from is not accepted
+yet, whatever `status` says. `status` is `accepted` for an approved hour,
 `provisional` only for an imported hour not yet accepted, and `historical` for an
 imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
@@ -2908,7 +2916,9 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true while a contributing
-imported hour is not yet `accepted`; a keyed draft and a correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
+imported hour is not yet `accepted`; for a dry or wet spell across New Year that includes
+its days outside the year and the day before or after that ends it. A keyed draft and a
+correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional, to_date}` under the same rules, whichever
 `year` was asked for; `to_date` (also on `climate`) is true until the year is over.
@@ -2926,9 +2936,9 @@ MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not y
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
-section 3 maximum/minimum groups and the air temperatures, with the time of
-each; a maximum from before 14:00 or a minimum from before 08:00 on the 1st is that of
-the day before and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
+section 3 maximum/minimum groups and the hourly air temperatures (coded, `0324`, or
+decimal), with the time of each; a maximum from before 14:00 or a minimum from before
+08:00 on the 1st is the day before's and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its
@@ -3349,15 +3359,24 @@ replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
 it is rejected or already superseded, or when the optional `updated_at` in the query (the
 entry the observer chose to replace) is not the stored one: then nothing changes. Accepting a replacement of an hour already
-sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
-subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
-correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
+sent to WIS2 sends a correction (`ObservationSend.is_correction`, with the BBB indicator
+`CCA` for the first correction and `CCB` for the next in
+`ObservationSend.correction_indicator`). An email is one when another report of the
+station for the same time went out, by email or to WIS2: then the subject starts `COR` and
+the text carries the indicator, the letter after the highest one emailed for that time. A
+replacement of a draft nobody received is an ordinary report, and a repeat of the same
+report keeps the label of the first email. An email whose observation was replaced or
+changed while it waited is a `409`, as for WIS2. When the database stops the hand-off after
+an approval, the approval still answers as saved and the send history lists it as failed. Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
 warning `long_past` on `day`, except for a correction: the form takes the month from its
 clock, so a mistyped day can land a month back. It is never refused, because missed hours
-are keyed late from paper. `.../publish` (WIS2) answers
+are keyed late from paper. The list gives the same warning for an entry that waits for
+approval and was entered 20 hours or more after its hour (not for a correction or an
+imported sheet). A correction that leaves out `station_name` or `aerodrome_icao` keeps the
+value of the entry it replaces; `null` clears it. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review
@@ -3734,6 +3753,18 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
 
+`StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
+change: of the employment its department, grade, employee number, type, start, continuous
+service, probation and source facts and supervisor, of the credential `mailbox_ready`; not
+status, approval or roles. `StaffInput.expected_version` (`PUT /hr/setup/staff/{user_id}`) and
+`StaffAddInput.expected_version` (`POST /hr/org/staff`) are optional: when given and the stored
+state is another one, the answer is 409 ("Somebody changed this person after the page was
+read…") with nothing written, no role ended and no mail sent. The check runs after the
+permission checks (a caller without the right gets 403, never the 409), under the lock on the
+person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
+in its own department: the employment's grade when it belongs to the employment's department,
+else the credential's when it belongs to it, else empty.
+
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning
 such an account requires an explicitly chosen department; email domains and
@@ -3862,7 +3893,7 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 | `GET /auth/users/me/profile`   | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name, address, preferred_name, onboarding_skipped}`. `preferred_name` is what the account app greets the person by, or null; `onboarding_skipped` is true once the person skipped the profile set-up (any device) (#3427). `address` is the person's own postal address in Grenada, `{line_1, line_2, town, parish}` (`parish` is `SAINT_GEORGE`, `SAINT_ANDREW`, `SAINT_DAVID`, `SAINT_JOHN`, `SAINT_MARK`, `SAINT_PATRICK`, `CARRIACOU` or `PETITE_MARTINIQUE`; `line_2` may be null), or null; the country is always Grenada and is not sent (#3427). `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null. `date_of_birth` is the person's own date or null, `kid_safe_defaults` is true with no date or under 13 in Grenada time (apps read it, never the date), and `date_of_birth_ever_set` is the marker that a date was once set (#3425)                                                                                                                                                                                                                                                                                                                                                             |
 | `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) `phone`, `preferred_name` (up to 100 characters; blank or null clears it) and `onboarding_skipped` (true records the skip, false undoes it; null leaves it, #3427); control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. `date_of_birth` (a real date, not future, 1900 or later; null removes it): once set it can only move later, and an earlier date or a re-add after removal is 403 (#3425). `address` (`{line_1, line_2, town, parish}`: `line_1` and `town` required, up to 255 and 100 characters after cleaning, `line_2` optional up to 255, `parish` one of the eight values above, no other key; saved as a whole, null removes it; 422 otherwise; a deleted account is 409; only the person reads it back, and the audit row says `added`, `changed` or `removed` with no address text) (#3427). At most 10 a minute per account (429) |
 
-`phone` is `user.contact_phone`, the one phone number of the person (#2732): `GET` and `PATCH /hr/profile/me` read and write the same value (`identity.phone`, and `profile.phone` on the PATCH, which the GMS portal keeps sending; a Grenadian local form such as `440 1234` or `473 440 1234`, or a valid E.164 number, is saved as E.164 to the account number; any other text is accepted and kept as typed in the legacy `user_profile.phone` (no new refusal; the 30-character limit is unchanged) and `identity.phone` shows it in place of the account number). `title` and `middle_name` are the user's own name fields, the same ones the HR profile reads. A contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
+`phone` is `user.contact_phone`, the one phone number of the person (#2732): `GET` and `PATCH /hr/profile/me` read and write the same value (`identity.phone`, and `profile.phone` on the PATCH; a Grenadian local form such as `440 1234` or `473 440 1234`, or a valid E.164 number, is saved as E.164 to the account number; any other text is accepted and kept as typed in the legacy `user_profile.phone` (no new refusal; the 30-character limit is unchanged) and `identity.phone` shows it in place of the account number). `title` and `middle_name` are the user's own name fields, the same ones the HR profile reads. A contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
 
 ## Profile photos (#1303)
 

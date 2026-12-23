@@ -795,10 +795,12 @@ export { incidentsCreateAttachment } from "./clients/incidentsCreateAttachment.j
 export { incidentsCreateCategory } from "./clients/incidentsCreateCategory.js";
 export { incidentsCreateChecklistItem } from "./clients/incidentsCreateChecklistItem.js";
 export { incidentsCreateDamage } from "./clients/incidentsCreateDamage.js";
+export { incidentsCreateDepartmentComment } from "./clients/incidentsCreateDepartmentComment.js";
 export { incidentsCreateIncident } from "./clients/incidentsCreateIncident.js";
 export { incidentsCreateNote } from "./clients/incidentsCreateNote.js";
 export { incidentsCreateParty } from "./clients/incidentsCreateParty.js";
 export { incidentsCreateResource } from "./clients/incidentsCreateResource.js";
+export { incidentsCreateSafetyComment } from "./clients/incidentsCreateSafetyComment.js";
 export { incidentsCreateTimelineEntry } from "./clients/incidentsCreateTimelineEntry.js";
 export { incidentsGetIncident } from "./clients/incidentsGetIncident.js";
 export { incidentsListCategories } from "./clients/incidentsListCategories.js";
@@ -5413,6 +5415,11 @@ export {
   useIncidentsCreateDamage,
 } from "./hooks/useIncidentsCreateDamage.js";
 export {
+  incidentsCreateDepartmentCommentMutationKey,
+  incidentsCreateDepartmentCommentMutationOptions,
+  useIncidentsCreateDepartmentComment,
+} from "./hooks/useIncidentsCreateDepartmentComment.js";
+export {
   incidentsCreateIncidentMutationKey,
   incidentsCreateIncidentMutationOptions,
   useIncidentsCreateIncident,
@@ -5432,6 +5439,11 @@ export {
   incidentsCreateResourceMutationOptions,
   useIncidentsCreateResource,
 } from "./hooks/useIncidentsCreateResource.js";
+export {
+  incidentsCreateSafetyCommentMutationKey,
+  incidentsCreateSafetyCommentMutationOptions,
+  useIncidentsCreateSafetyComment,
+} from "./hooks/useIncidentsCreateSafetyComment.js";
 export {
   incidentsCreateTimelineEntryMutationKey,
   incidentsCreateTimelineEntryMutationOptions,
@@ -8345,11 +8357,16 @@ export type { IncidentChecklistItemPublic } from "./models/IncidentChecklistItem
 export type { IncidentChecklistItemUpdate } from "./models/IncidentChecklistItemUpdate.js";
 export type { IncidentCheckPublic } from "./models/IncidentCheckPublic.js";
 export type { IncidentCheckUpdate } from "./models/IncidentCheckUpdate.js";
+export type { IncidentCommentCreate } from "./models/IncidentCommentCreate.js";
 export type { IncidentCreate } from "./models/IncidentCreate.js";
 export type { IncidentDamageCreate } from "./models/IncidentDamageCreate.js";
 export type { IncidentDamagePublic } from "./models/IncidentDamagePublic.js";
 export type { IncidentDetail } from "./models/IncidentDetail.js";
+export type { IncidentKind } from "./models/IncidentKind.js";
+export { incidentKind } from "./models/IncidentKind.js";
 export type { IncidentNoteCreate } from "./models/IncidentNoteCreate.js";
+export type { IncidentNoteKind } from "./models/IncidentNoteKind.js";
+export { incidentNoteKind } from "./models/IncidentNoteKind.js";
 export type { IncidentNotePublic } from "./models/IncidentNotePublic.js";
 export type { IncidentPage } from "./models/IncidentPage.js";
 export type { IncidentPartyCreate } from "./models/IncidentPartyCreate.js";
@@ -8358,9 +8375,13 @@ export { incidentPartyKind } from "./models/IncidentPartyKind.js";
 export type { IncidentPartyPublic } from "./models/IncidentPartyPublic.js";
 export type { IncidentPartyUpdate } from "./models/IncidentPartyUpdate.js";
 export type { IncidentPublic } from "./models/IncidentPublic.js";
+export type { IncidentRecurrence } from "./models/IncidentRecurrence.js";
+export { incidentRecurrence } from "./models/IncidentRecurrence.js";
 export type { IncidentReopen } from "./models/IncidentReopen.js";
 export type { IncidentResourceCreate } from "./models/IncidentResourceCreate.js";
 export type { IncidentResourcePublic } from "./models/IncidentResourcePublic.js";
+export type { IncidentSeverity } from "./models/IncidentSeverity.js";
+export { incidentSeverity } from "./models/IncidentSeverity.js";
 export type { IncidentStatus } from "./models/IncidentStatus.js";
 export { incidentStatus } from "./models/IncidentStatus.js";
 export type { IncidentTimelineCreate } from "./models/IncidentTimelineCreate.js";
@@ -20021,11 +20042,14 @@ export { incidentChecklistItemPublicSchema } from "./zod/incidentChecklistItemPu
 export { incidentChecklistItemUpdateSchema } from "./zod/incidentChecklistItemUpdateSchema.js";
 export { incidentCheckPublicSchema } from "./zod/incidentCheckPublicSchema.js";
 export { incidentCheckUpdateSchema } from "./zod/incidentCheckUpdateSchema.js";
+export { incidentCommentCreateSchema } from "./zod/incidentCommentCreateSchema.js";
 export { incidentCreateSchema } from "./zod/incidentCreateSchema.js";
 export { incidentDamageCreateSchema } from "./zod/incidentDamageCreateSchema.js";
 export { incidentDamagePublicSchema } from "./zod/incidentDamagePublicSchema.js";
 export { incidentDetailSchema } from "./zod/incidentDetailSchema.js";
+export { incidentKindSchema } from "./zod/incidentKindSchema.js";
 export { incidentNoteCreateSchema } from "./zod/incidentNoteCreateSchema.js";
+export { incidentNoteKindSchema } from "./zod/incidentNoteKindSchema.js";
 export { incidentNotePublicSchema } from "./zod/incidentNotePublicSchema.js";
 export { incidentPageSchema } from "./zod/incidentPageSchema.js";
 export { incidentPartyCreateSchema } from "./zod/incidentPartyCreateSchema.js";
@@ -20033,9 +20057,11 @@ export { incidentPartyKindSchema } from "./zod/incidentPartyKindSchema.js";
 export { incidentPartyPublicSchema } from "./zod/incidentPartyPublicSchema.js";
 export { incidentPartyUpdateSchema } from "./zod/incidentPartyUpdateSchema.js";
 export { incidentPublicSchema } from "./zod/incidentPublicSchema.js";
+export { incidentRecurrenceSchema } from "./zod/incidentRecurrenceSchema.js";
 export { incidentReopenSchema } from "./zod/incidentReopenSchema.js";
 export { incidentResourceCreateSchema } from "./zod/incidentResourceCreateSchema.js";
 export { incidentResourcePublicSchema } from "./zod/incidentResourcePublicSchema.js";
+export { incidentSeveritySchema } from "./zod/incidentSeveritySchema.js";
 export { incidentStatusSchema } from "./zod/incidentStatusSchema.js";
 export {
   incidentsCloseIncidentErrorSchema,
@@ -20115,6 +20141,22 @@ export {
   incidentsCreateDamageStatus422Schema,
 } from "./zod/incidentsCreateDamageSchema.js";
 export {
+  incidentsCreateDepartmentCommentBodySchema,
+  incidentsCreateDepartmentCommentErrorSchema,
+  incidentsCreateDepartmentCommentHeadersSchema,
+  incidentsCreateDepartmentCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateDepartmentCommentPathIncidentIdSchema,
+  incidentsCreateDepartmentCommentPathSchema,
+  incidentsCreateDepartmentCommentResponseSchema,
+  incidentsCreateDepartmentCommentStatus201Schema,
+  incidentsCreateDepartmentCommentStatus400Schema,
+  incidentsCreateDepartmentCommentStatus401Schema,
+  incidentsCreateDepartmentCommentStatus403Schema,
+  incidentsCreateDepartmentCommentStatus404Schema,
+  incidentsCreateDepartmentCommentStatus409Schema,
+  incidentsCreateDepartmentCommentStatus422Schema,
+} from "./zod/incidentsCreateDepartmentCommentSchema.js";
+export {
   incidentsCreateIncidentBodySchema,
   incidentsCreateIncidentErrorSchema,
   incidentsCreateIncidentHeadersSchema,
@@ -20177,6 +20219,22 @@ export {
   incidentsCreateResourceStatus422Schema,
 } from "./zod/incidentsCreateResourceSchema.js";
 export {
+  incidentsCreateSafetyCommentBodySchema,
+  incidentsCreateSafetyCommentErrorSchema,
+  incidentsCreateSafetyCommentHeadersSchema,
+  incidentsCreateSafetyCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateSafetyCommentPathIncidentIdSchema,
+  incidentsCreateSafetyCommentPathSchema,
+  incidentsCreateSafetyCommentResponseSchema,
+  incidentsCreateSafetyCommentStatus201Schema,
+  incidentsCreateSafetyCommentStatus400Schema,
+  incidentsCreateSafetyCommentStatus401Schema,
+  incidentsCreateSafetyCommentStatus403Schema,
+  incidentsCreateSafetyCommentStatus404Schema,
+  incidentsCreateSafetyCommentStatus409Schema,
+  incidentsCreateSafetyCommentStatus422Schema,
+} from "./zod/incidentsCreateSafetyCommentSchema.js";
+export {
   incidentsCreateTimelineEntryBodySchema,
   incidentsCreateTimelineEntryErrorSchema,
   incidentsCreateTimelineEntryHeadersSchema,
@@ -20226,9 +20284,12 @@ export {
   incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
   incidentsListIncidentsQueryCategoryIdSchema,
   incidentsListIncidentsQueryExerciseSchema,
+  incidentsListIncidentsQueryKindSchema,
   incidentsListIncidentsQueryPageSchema,
   incidentsListIncidentsQueryQSchema,
+  incidentsListIncidentsQueryReportOverdueSchema,
   incidentsListIncidentsQuerySchema,
+  incidentsListIncidentsQuerySeveritySchema,
   incidentsListIncidentsQuerySizeSchema,
   incidentsListIncidentsQueryStatusSchema,
   incidentsListIncidentsResponseSchema,

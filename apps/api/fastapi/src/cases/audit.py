@@ -79,14 +79,15 @@ def register() -> None:
         entity_id_attr="organisation_id",
         label="Settings for reports without sign-in",
     )
-    # The code is the secret of the address and the printed label: masked for readers
-    # without ``audit.view_sensitive``.
+    # The code is the secret of the address and the printed label: the history says that
+    # it was replaced, never what it was.
     registry.track(
         ReportPlace,
         record_type="report_place",
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         sensitive=("code",),
+        without_values=("code",),
         label="Report place",
     )
     # A report's content (words, place, time, name, contact, photo) is a stranger's text

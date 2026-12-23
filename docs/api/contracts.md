@@ -4066,6 +4066,21 @@ Another organisation's records are 404.
 - Response: `POST /incidents/{incident_id}/timeline` (time-stamped actions, insert only),
   `/notes` (insert only; private needs `.private` to write and to see),
   `PATCH /incidents/{incident_id}/checks/{check_id}` (`done`, open incidents only).
+- Report fields (#1878, all optional, set on create and change, locked on close):
+  `kind` (`near_miss`, `incident`, `accident`), `severity` (`no_harm`, `minor`,
+  `moderate`, `severe`, `fatal`), `immediate_causes` (up to 5,000 characters),
+  `recurrence` (`unlikely`, `possible`, `likely`); the list filters by `kind` and
+  `severity`. A person carries `treatment` (1,000) and `treated_by` (120): health data,
+  returned only with `incidents.incidents.private` (null otherwise), never in the list.
+- Two comments: `POST /incidents/{incident_id}/department/comments`
+  (`incidents.department.comment`) and `POST /incidents/{incident_id}/safety/comments`
+  (`incidents.safety.comment`). Notes with `kind` `department` or `safety`, insert only;
+  the detail names the latest of each (`department_comment`, `safety_comment`) and all stay
+  in `notes`. Bundles `incidents-department-commenter` and `incidents-safety-office`;
+  closed incidents refuse (409).
+- Due at the safety office within 48 hours of `occurred_at`, worked out and never stored:
+  `report_due_at`, `report_overdue` (still a draft past it) and `reported_late` (opened
+  after it); an exercise has none. The list takes `report_overdue`. A late entry is accepted.
 - Opening, closing and reopening enqueue `opslog.entry_post` with record
   `incidents.incident`, so the operations log gets an automatic entry when the
   organisation has it.

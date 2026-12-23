@@ -164,6 +164,14 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
+        # Incident report comments: one bundle for the person who writes the
+        # department's comment and one for the safety office. Held by no other bundle.
+        "incidents-department-commenter": frozenset(
+            {"incidents.incidents.read", "incidents.department.comment"}
+        ),
+        "incidents-safety-office": frozenset(
+            {"incidents.incidents.read", "incidents.safety.comment"}
+        ),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -514,6 +522,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "incidents-manager": (
             "Incident manager",
             "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
+        ),
+        "incidents-department-commenter": (
+            "Incident department comment",
+            "Read incidents and write the department's comment on an incident report.",
+        ),
+        "incidents-safety-office": (
+            "Incident safety office",
+            "Read incidents and write the safety office's comment on an incident report.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",

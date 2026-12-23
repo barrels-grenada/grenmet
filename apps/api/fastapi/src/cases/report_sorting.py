@@ -164,7 +164,10 @@ async def sort_report(
             payload=CaseCreate(
                 title=title,
                 description=report.words,
-                location=report.where_detail,
+                # The place of the label first, then what the person added to it.
+                location=", ".join(filter(None, [row.place_name, report.where_detail]))[
+                    :200
+                ],
                 occurred_at=(
                     report.occurred_at.replace(tzinfo=UTC)
                     if report.occurred_at

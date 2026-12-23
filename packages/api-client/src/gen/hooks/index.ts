@@ -4237,6 +4237,11 @@ export {
   useIncidentsCreateDamage,
 } from "./useIncidentsCreateDamage.js";
 export {
+  incidentsCreateDepartmentCommentMutationKey,
+  incidentsCreateDepartmentCommentMutationOptions,
+  useIncidentsCreateDepartmentComment,
+} from "./useIncidentsCreateDepartmentComment.js";
+export {
   incidentsCreateIncidentMutationKey,
   incidentsCreateIncidentMutationOptions,
   useIncidentsCreateIncident,
@@ -4256,6 +4261,11 @@ export {
   incidentsCreateResourceMutationOptions,
   useIncidentsCreateResource,
 } from "./useIncidentsCreateResource.js";
+export {
+  incidentsCreateSafetyCommentMutationKey,
+  incidentsCreateSafetyCommentMutationOptions,
+  useIncidentsCreateSafetyComment,
+} from "./useIncidentsCreateSafetyComment.js";
 export {
   incidentsCreateTimelineEntryMutationKey,
   incidentsCreateTimelineEntryMutationOptions,

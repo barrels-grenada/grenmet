@@ -10373,11 +10373,14 @@ export { incidentChecklistItemPublicSchema } from "./incidentChecklistItemPublic
 export { incidentChecklistItemUpdateSchema } from "./incidentChecklistItemUpdateSchema.js";
 export { incidentCheckPublicSchema } from "./incidentCheckPublicSchema.js";
 export { incidentCheckUpdateSchema } from "./incidentCheckUpdateSchema.js";
+export { incidentCommentCreateSchema } from "./incidentCommentCreateSchema.js";
 export { incidentCreateSchema } from "./incidentCreateSchema.js";
 export { incidentDamageCreateSchema } from "./incidentDamageCreateSchema.js";
 export { incidentDamagePublicSchema } from "./incidentDamagePublicSchema.js";
 export { incidentDetailSchema } from "./incidentDetailSchema.js";
+export { incidentKindSchema } from "./incidentKindSchema.js";
 export { incidentNoteCreateSchema } from "./incidentNoteCreateSchema.js";
+export { incidentNoteKindSchema } from "./incidentNoteKindSchema.js";
 export { incidentNotePublicSchema } from "./incidentNotePublicSchema.js";
 export { incidentPageSchema } from "./incidentPageSchema.js";
 export { incidentPartyCreateSchema } from "./incidentPartyCreateSchema.js";
@@ -10385,9 +10388,11 @@ export { incidentPartyKindSchema } from "./incidentPartyKindSchema.js";
 export { incidentPartyPublicSchema } from "./incidentPartyPublicSchema.js";
 export { incidentPartyUpdateSchema } from "./incidentPartyUpdateSchema.js";
 export { incidentPublicSchema } from "./incidentPublicSchema.js";
+export { incidentRecurrenceSchema } from "./incidentRecurrenceSchema.js";
 export { incidentReopenSchema } from "./incidentReopenSchema.js";
 export { incidentResourceCreateSchema } from "./incidentResourceCreateSchema.js";
 export { incidentResourcePublicSchema } from "./incidentResourcePublicSchema.js";
+export { incidentSeveritySchema } from "./incidentSeveritySchema.js";
 export { incidentStatusSchema } from "./incidentStatusSchema.js";
 export {
   incidentsCloseIncidentErrorSchema,
@@ -10467,6 +10472,22 @@ export {
   incidentsCreateDamageStatus422Schema,
 } from "./incidentsCreateDamageSchema.js";
 export {
+  incidentsCreateDepartmentCommentBodySchema,
+  incidentsCreateDepartmentCommentErrorSchema,
+  incidentsCreateDepartmentCommentHeadersSchema,
+  incidentsCreateDepartmentCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateDepartmentCommentPathIncidentIdSchema,
+  incidentsCreateDepartmentCommentPathSchema,
+  incidentsCreateDepartmentCommentResponseSchema,
+  incidentsCreateDepartmentCommentStatus201Schema,
+  incidentsCreateDepartmentCommentStatus400Schema,
+  incidentsCreateDepartmentCommentStatus401Schema,
+  incidentsCreateDepartmentCommentStatus403Schema,
+  incidentsCreateDepartmentCommentStatus404Schema,
+  incidentsCreateDepartmentCommentStatus409Schema,
+  incidentsCreateDepartmentCommentStatus422Schema,
+} from "./incidentsCreateDepartmentCommentSchema.js";
+export {
   incidentsCreateIncidentBodySchema,
   incidentsCreateIncidentErrorSchema,
   incidentsCreateIncidentHeadersSchema,
@@ -10529,6 +10550,22 @@ export {
   incidentsCreateResourceStatus422Schema,
 } from "./incidentsCreateResourceSchema.js";
 export {
+  incidentsCreateSafetyCommentBodySchema,
+  incidentsCreateSafetyCommentErrorSchema,
+  incidentsCreateSafetyCommentHeadersSchema,
+  incidentsCreateSafetyCommentHeaderXBarrelsOrganisationSchema,
+  incidentsCreateSafetyCommentPathIncidentIdSchema,
+  incidentsCreateSafetyCommentPathSchema,
+  incidentsCreateSafetyCommentResponseSchema,
+  incidentsCreateSafetyCommentStatus201Schema,
+  incidentsCreateSafetyCommentStatus400Schema,
+  incidentsCreateSafetyCommentStatus401Schema,
+  incidentsCreateSafetyCommentStatus403Schema,
+  incidentsCreateSafetyCommentStatus404Schema,
+  incidentsCreateSafetyCommentStatus409Schema,
+  incidentsCreateSafetyCommentStatus422Schema,
+} from "./incidentsCreateSafetyCommentSchema.js";
+export {
   incidentsCreateTimelineEntryBodySchema,
   incidentsCreateTimelineEntryErrorSchema,
   incidentsCreateTimelineEntryHeadersSchema,
@@ -10578,9 +10615,12 @@ export {
   incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
   incidentsListIncidentsQueryCategoryIdSchema,
   incidentsListIncidentsQueryExerciseSchema,
+  incidentsListIncidentsQueryKindSchema,
   incidentsListIncidentsQueryPageSchema,
   incidentsListIncidentsQueryQSchema,
+  incidentsListIncidentsQueryReportOverdueSchema,
   incidentsListIncidentsQuerySchema,
+  incidentsListIncidentsQuerySeveritySchema,
   incidentsListIncidentsQuerySizeSchema,
   incidentsListIncidentsQueryStatusSchema,
   incidentsListIncidentsResponseSchema,

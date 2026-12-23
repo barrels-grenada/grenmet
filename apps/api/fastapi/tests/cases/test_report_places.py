@@ -4,10 +4,10 @@ import re
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit import registry
-from src.cases import audit
+from src.audit.models import AuditEntry
 from src.cases.hazard_models import ReportPlace
 from tests.cases.hazard_support import make_crew
 from tests.cases.test_cases_safety import API
@@ -147,8 +147,26 @@ async def test_a_programme_holds_a_bounded_number_of_places(
     assert refused.status_code == 409
 
 
-async def test_a_place_code_is_masked_in_the_history() -> None:
-    audit.register()
-    tracked = registry.tracked(ReportPlace)
-    assert tracked is not None
-    assert "code" in tracked.sensitive
+async def test_a_place_code_never_enters_the_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The history says that the code was replaced, and never what it was or is."""
+    crew = await make_crew(db_async)
+    placer = crew.h(crew.placer)
+    place = (
+        await async_client.post(PLACES, headers=placer, json={"name": "Gate 1"})
+    ).json()
+    renewed = await async_client.post(
+        f"{PLACES}/{place['id']}/new-code", headers=placer
+    )
+    assert renewed.status_code == 200, renewed.text
+    entries = (
+        await db_async.scalars(
+            select(AuditEntry.changes).where(AuditEntry.record_id == place["id"])
+        )
+    ).all()
+    fields = [change["field"] for changes in entries for change in changes]
+    assert fields.count("code") == 2  # made, then replaced
+    stored = str(entries)
+    assert place["code"] not in stored
+    assert renewed.json()["code"] not in stored

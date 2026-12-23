@@ -98099,7 +98099,7 @@
           "incidents"
         ],
         "summary": "List incidents",
-        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out.",
+        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise).",
         "operationId": "incidentsListIncidents",
         "security": [
           {
@@ -98171,6 +98171,54 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IncidentKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IncidentSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "name": "report_overdue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Overdue"
             }
           },
           {
@@ -99161,6 +99209,258 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/IncidentNoteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentNotePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/org/incidents/{incident_id}/department/comments": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Add the department's comment",
+        "description": "The comment of the department concerned. Insert only: a later comment stands above the earlier one, and both stay readable in `notes`. Needs `incidents.department.comment`. A closed incident refuses (409).",
+        "operationId": "incidentsCreateDepartmentComment",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentNotePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/org/incidents/{incident_id}/safety/comments": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Add the safety office's comment",
+        "description": "The comment of the safety office. Insert only: a later comment stands above the earlier one, and both stay readable in `notes`. Needs `incidents.safety.comment`. A closed incident refuses (409).",
+        "operationId": "incidentsCreateSafetyComment",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCommentCreate"
               }
             }
           }
@@ -145456,6 +145756,22 @@
         "type": "object",
         "title": "IncidentChecklistItemUpdate"
       },
+      "IncidentCommentCreate": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "IncidentCommentCreate",
+        "description": "A comment of the department or of the safety office (never private)."
+      },
       "IncidentCreate": {
         "properties": {
           "title": {
@@ -145516,6 +145832,48 @@
             "type": "boolean",
             "title": "Exercise",
             "default": false
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "immediate_causes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Causes"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -145753,6 +146111,69 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "immediate_causes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Causes"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Due At"
+          },
+          "report_overdue": {
+            "type": "boolean",
+            "title": "Report Overdue",
+            "default": false
+          },
+          "reported_late": {
+            "type": "boolean",
+            "title": "Reported Late",
+            "default": false
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/IncidentCheckPublic"
@@ -145773,6 +146194,26 @@
             },
             "type": "array",
             "title": "Notes"
+          },
+          "department_comment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentNotePublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "safety_comment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentNotePublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "attachments": {
             "items": {
@@ -145832,6 +146273,16 @@
         "title": "IncidentDetail",
         "description": "Checks in order, the timeline oldest first, notes oldest first. Private\nnotes appear only for holders of ``incidents.incidents.private``."
       },
+      "IncidentKind": {
+        "type": "string",
+        "enum": [
+          "near_miss",
+          "incident",
+          "accident"
+        ],
+        "title": "IncidentKind",
+        "description": "How serious the occurrence was in kind: it nearly happened, it happened, or\nsomeone or something was harmed."
+      },
       "IncidentNoteCreate": {
         "properties": {
           "text": {
@@ -145851,6 +146302,16 @@
           "text"
         ],
         "title": "IncidentNoteCreate"
+      },
+      "IncidentNoteKind": {
+        "type": "string",
+        "enum": [
+          "note",
+          "department",
+          "safety"
+        ],
+        "title": "IncidentNoteKind",
+        "description": "``note`` is any ordinary note; the other two are the two comments of the\nreport: one of the department and one of the safety office."
       },
       "IncidentNotePublic": {
         "properties": {
@@ -145886,6 +146347,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/IncidentNoteKind",
+            "default": "note"
           }
         },
         "type": "object",
@@ -146003,6 +146468,30 @@
             ],
             "title": "Injury Notes"
           },
+          "treatment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment"
+          },
+          "treated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treated By"
+          },
           "statement": {
             "anyOf": [
               {
@@ -146115,6 +146604,28 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment"
+          },
+          "treated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treated By"
           }
         },
         "type": "object",
@@ -146133,7 +146644,7 @@
           "updated_at"
         ],
         "title": "IncidentPartyPublic",
-        "description": "``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer\nholds ``incidents.incidents.private``."
+        "description": "``contact_*``, ``injury_notes``, ``treatment``, ``treated_by`` and\n``statement`` are null unless the viewer holds ``incidents.incidents.private``."
       },
       "IncidentPartyUpdate": {
         "properties": {
@@ -146218,6 +146729,30 @@
               }
             ],
             "title": "Injury Notes"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment"
+          },
+          "treated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treated By"
           },
           "statement": {
             "anyOf": [
@@ -146366,6 +146901,69 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "immediate_causes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Causes"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Due At"
+          },
+          "report_overdue": {
+            "type": "boolean",
+            "title": "Report Overdue",
+            "default": false
+          },
+          "reported_late": {
+            "type": "boolean",
+            "title": "Reported Late",
+            "default": false
           }
         },
         "type": "object",
@@ -146388,6 +146986,16 @@
           "updated_at"
         ],
         "title": "IncidentPublic"
+      },
+      "IncidentRecurrence": {
+        "type": "string",
+        "enum": [
+          "unlikely",
+          "possible",
+          "likely"
+        ],
+        "title": "IncidentRecurrence",
+        "description": "How likely the same thing is to happen again."
       },
       "IncidentReopen": {
         "properties": {
@@ -146528,6 +147136,17 @@
           "created_at"
         ],
         "title": "IncidentResourcePublic"
+      },
+      "IncidentSeverity": {
+        "type": "string",
+        "enum": [
+          "no_harm",
+          "minor",
+          "moderate",
+          "severe",
+          "fatal"
+        ],
+        "title": "IncidentSeverity"
       },
       "IncidentStatus": {
         "type": "string",
@@ -146690,11 +147309,53 @@
               }
             ],
             "title": "Location"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "immediate_causes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Causes"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "IncidentUpdate",
-        "description": "Only the fields sent change. The category can change only on a draft."
+        "description": "Only the fields sent change. The category can change only on a draft. Send\n``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``."
       },
       "IncidentWeather": {
         "properties": {

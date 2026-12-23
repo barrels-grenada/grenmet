@@ -151,7 +151,9 @@ async def test_a_report_becomes_a_case_with_its_words_and_place(
     detail = case.json()
     assert detail["title"] == "Bird strike risk"
     assert detail["description"] == "A bird strike near the gate"
-    assert detail["location"] == "Near gate 4"
+    # The place of the label first, then what the person added to it.
+    assert report["place_name"]
+    assert detail["location"] == f"{report['place_name']}, Near gate 4"
     assert detail["source"]["kind"] == "cases.public_report"
     assert detail["source"]["available"] is True
     again = await async_client.post(

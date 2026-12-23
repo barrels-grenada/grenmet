@@ -39,6 +39,40 @@ class IncidentTimelineKind(str, Enum):
     REOPENED = "reopened"
 
 
+class IncidentKind(str, Enum):
+    """How serious the occurrence was in kind: it nearly happened, it happened, or
+    someone or something was harmed."""
+
+    NEAR_MISS = "near_miss"
+    INCIDENT = "incident"
+    ACCIDENT = "accident"
+
+
+class IncidentSeverity(str, Enum):
+    NO_HARM = "no_harm"
+    MINOR = "minor"
+    MODERATE = "moderate"
+    SEVERE = "severe"
+    FATAL = "fatal"
+
+
+class IncidentRecurrence(str, Enum):
+    """How likely the same thing is to happen again."""
+
+    UNLIKELY = "unlikely"
+    POSSIBLE = "possible"
+    LIKELY = "likely"
+
+
+class IncidentNoteKind(str, Enum):
+    """``note`` is any ordinary note; the other two are the two comments of the
+    report: one of the department and one of the safety office."""
+
+    NOTE = "note"
+    DEPARTMENT = "department"
+    SAFETY = "safety"
+
+
 def _values(enum: type[Enum]) -> str:
     return ", ".join(f"'{member.value}'" for member in enum)
 
@@ -152,6 +186,21 @@ class Incident(Base):
         sa.CheckConstraint(
             "(weather_report IS NULL) = (weather_source IS NULL)", name="weather_pair"
         ),
+        sa.CheckConstraint(
+            f"kind IS NULL OR kind IN ({_values(IncidentKind)})", name="kind"
+        ),
+        sa.CheckConstraint(
+            f"severity IS NULL OR severity IN ({_values(IncidentSeverity)})",
+            name="severity",
+        ),
+        sa.CheckConstraint(
+            f"recurrence IS NULL OR recurrence IN ({_values(IncidentRecurrence)})",
+            name="recurrence",
+        ),
+        sa.CheckConstraint(
+            "immediate_causes IS NULL OR char_length(immediate_causes) <= 5000",
+            name="immediate_causes",
+        ),
         sa.Index("incident_organisation_created_idx", "organisation_id", "created_at"),
         {"schema": SCHEMA},
     )
@@ -187,6 +236,11 @@ class Incident(Base):
     opened_at: Mapped[datetime | None]
     closed_at: Mapped[datetime | None]
     closed_by: Mapped[uuid.UUID | None]
+    #: The report's classification. All optional: older rows have none.
+    kind: Mapped[str | None] = mapped_column(String(10))
+    severity: Mapped[str | None] = mapped_column(String(10))
+    immediate_causes: Mapped[str | None] = mapped_column(Text)
+    recurrence: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -252,6 +306,7 @@ class IncidentNote(Base):
     __tablename__ = "note"
     __table_args__ = (
         sa.CheckConstraint("char_length(text) BETWEEN 1 AND 5000", name="text"),
+        sa.CheckConstraint(f"kind IN ({_values(IncidentNoteKind)})", name="kind"),
         sa.Index("note_incident_created_idx", "incident_id", "created_at"),
         {"schema": SCHEMA},
     )
@@ -266,6 +321,10 @@ class IncidentNote(Base):
     author_id: Mapped[uuid.UUID]
     text: Mapped[str] = mapped_column(Text)
     private: Mapped[bool] = mapped_column(default=False)
+    #: ``note`` unless it is the department's or the safety office's comment.
+    kind: Mapped[str] = mapped_column(
+        String(10), default=IncidentNoteKind.NOTE.value, server_default="note"
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
@@ -342,6 +401,12 @@ class IncidentParty(Base):
             f"affiliation IN ({_values(IncidentAffiliation)})", name="affiliation"
         ),
         sa.CheckConstraint("char_length(name) BETWEEN 1 AND 120", name="name"),
+        sa.CheckConstraint(
+            "treatment IS NULL OR char_length(treatment) <= 1000", name="treatment"
+        ),
+        sa.CheckConstraint(
+            "treated_by IS NULL OR char_length(treated_by) <= 120", name="treated_by"
+        ),
         {"schema": SCHEMA},
     )
 
@@ -363,6 +428,9 @@ class IncidentParty(Base):
     contact_email: Mapped[str | None] = mapped_column(String(320))
     injured: Mapped[bool] = mapped_column(default=False)
     injury_notes: Mapped[str | None] = mapped_column(String(1000))
+    #: First aid or treatment given, and by whom: health data like ``injury_notes``.
+    treatment: Mapped[str | None] = mapped_column(String(1000))
+    treated_by: Mapped[str | None] = mapped_column(String(120))
     statement: Mapped[str | None] = mapped_column(Text)
     added_by: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

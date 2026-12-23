@@ -3,6 +3,7 @@
 import type { TafPublic } from "@barrelsgd/api-client";
 import {
   aviationmetGetMyAccessQueryKey,
+  aviationmetListTafs,
   aviationmetListTafsQueryKey,
   aviationmetListTafsQueryOptions,
   aviationmetNextTafWindowQueryKey,
@@ -186,6 +187,7 @@ function more(list: { count: number; data: unknown[] } | undefined): boolean {
 
 /** Every list of the desk, the place of each TAF and the section it belongs to. */
 function useTafLists(organisationId: string, now: Date) {
+  const client = useQueryClient();
   useTimedReads(organisationId);
   const drafts = useTafList(organisationId, LISTS.drafts);
   const checked = useTafList(organisationId, LISTS.checked);
@@ -195,10 +197,17 @@ function useTafLists(organisationId: string, now: Date) {
   const refetchAll = () => {
     for (const list of lists) list.refetch();
   };
-  const readAgain = async (): Promise<TafPlaces> => {
-    const fresh = await current.refetch();
-    if (fresh.isError || !fresh.data) return null;
-    return placesIn(fresh.data.data, [], fresh.dataUpdatedAt, new Date());
+  // Not through the query library, which can hold it (lib/read-before-sending.ts).
+  const readAgain = async (signal: AbortSignal): Promise<TafPlaces> => {
+    const fresh = await aviationmetListTafs({
+      headers: { "X-Barrels-Organisation": organisationId },
+      query: LISTS.current,
+      signal,
+      throwOnError: true,
+    }).unwrap();
+    const at = new Date();
+    client.setQueryData(listKey(organisationId, LISTS.current), fresh);
+    return placesIn(fresh.data, [], at.getTime(), at);
   };
   const others = [drafts, checked, recent].flatMap(
     (list) => list.data?.data ?? []

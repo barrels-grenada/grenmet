@@ -18,6 +18,8 @@ const NOW = new Date("2026-12-23T12:00:00Z");
 const LATER = "2026-12-23T18:00:00Z";
 const EARLIER = "2026-12-23T06:00:00Z";
 const TOMORROW = "2026-12-24T12:00:00Z";
+/** 10:00 in Grenada. */
+const TEN = "2026-12-23T14:00:00Z";
 const ALL_CLEAR = /all.clear/iu;
 const UNKNOWN = /unknown/iu;
 
@@ -163,7 +165,9 @@ describe("AlertsPanel", () => {
     const [first, second] = screen.getAllByRole("listitem");
     expect(first).toHaveTextContent("Haze");
     expect(first).not.toHaveTextContent("Starts");
-    expect(second).toHaveTextContent("HurricaneStarts Wed 14:00 AST");
+    expect(second).toHaveTextContent(
+      "HurricaneStarts Wed 14:00 AST, up to Extreme"
+    );
     expect(second).toHaveTextContent("Extreme");
   });
 
@@ -174,57 +178,50 @@ describe("AlertsPanel", () => {
     expect(container).not.toHaveTextContent("No warning in effect");
   });
 
-  it("shows the level in effect and says when a higher one starts", async () => {
-    inEffect(
-      warning(
-        "w1",
-        coming("Extreme", "Red from eight", "2026-12-24T00:00:00Z"),
-        coming("Extreme", "Red from two"),
-        coming("Severe", "Orange from two"),
-        part("Moderate", "Yellow now")
-      ),
-      warning("w2", part("Severe", "Swells"), coming("Minor", "Swells ease"))
-    );
-    render(await AlertsPanel({}));
-    const [first, second] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent("Swells");
-    expect(first).not.toHaveTextContent("from");
-    expect(second).toHaveTextContent("Yellow nowExtreme from Wed 14:00 AST");
-    expect(second).toHaveTextContent("Moderate");
-  });
-
   it.each([
     [
       "before it starts",
-      [],
-      "Yellow from tenStarts Wed 10:00 AST, Extreme from Wed 14:00 AST",
-      "Moderate",
+      [
+        coming("Extreme", "Red from two"),
+        coming("Moderate", "Yellow from ten", TEN),
+      ],
+      "Red from twoStarts Wed 10:00 AST, up to Extreme",
+      "Extreme",
     ],
     [
       "in effect",
-      [part("Minor", "Green now")],
-      "Green nowModerate from Wed 10:00 AST, Extreme from Wed 14:00 AST",
-      "Minor",
+      [
+        coming("Extreme", "Red from two"),
+        coming("Severe", "Orange from ten", TEN),
+        part("Moderate", "Yellow now"),
+      ],
+      "Yellow nowNext part starts Wed 10:00 AST, up to Extreme",
+      "Moderate",
+    ],
+    [
+      "with a higher level that ends before the next part starts",
+      [
+        part("Extreme", "Red until noon", "2026-12-23T16:00:00Z"),
+        part("Moderate", "Yellow all day", TOMORROW),
+        coming("Severe", "Orange from two"),
+      ],
+      "Red until noonNext part starts Wed 14:00 AST, up to Severe",
+      "Extreme",
+    ],
+    [
+      "with a lower level to come",
+      [part("Severe", "Swells"), coming("Minor", "Swells ease")],
+      "SwellsNext part starts Wed 14:00 AST, up to Minor",
+      "Severe",
     ],
   ])(
-    "names every start that raises the level of a warning, %s",
-    async (_, now, words, level) => {
-      inEffect(
-        warning(
-          "w1",
-          coming("Extreme", "Red from two"),
-          // Neither a rise nor the first start.
-          coming("Moderate", "Yellow from noon", "2026-12-23T16:00:00Z"),
-          coming("Moderate", "Yellow from ten", "2026-12-23T14:00:00Z"),
-          ...now
-        )
-      );
+    "says when the next part of a warning starts and how high it can go, %s",
+    async (_, info, words, level) => {
+      inEffect(warning("w1", ...info));
       render(await AlertsPanel({}));
       const [row] = rows();
       expect(row).toContain(words);
       expect(row).toContain(`CAP alert${level}`);
-      expect(row).not.toContain("16:00");
-      expect(row).not.toContain("12:00");
     }
   );
 

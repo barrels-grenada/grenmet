@@ -895,6 +895,73 @@ it("shows the new state of an account when the list cannot be read again", async
   expect(within(table).getAllByText("Deactivated")).toHaveLength(2);
 });
 
+it("shows the new state of an account that the list does not bring any more", async () => {
+  let working = true;
+  serveMany(() => working);
+  renderUsers();
+  await screen.findByText(ALL_101);
+  search("Number101");
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  server.use(
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
+      working = false;
+      return HttpResponse.json({});
+    }),
+    http.patch(`${BASE}/api/v1/auth/users/:id`, () =>
+      HttpResponse.json({ ...MANY[100], is_active: false })
+    )
+  );
+  // This save works, and the list that is read after it comes without page 2.
+  fireEvent.change(await manage.findByLabelText("Position"), {
+    target: { value: "Forecaster" },
+  });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await screen.findByText("Not all staff could be loaded.");
+  await waitFor(() =>
+    expect(
+      manage.getByRole("button", { name: "Deactivate account" })
+    ).toBeEnabled()
+  );
+  fireEvent.click(manage.getByRole("button", { name: "Deactivate account" }));
+  const reactivate = await manage.findByRole("button", {
+    name: "Reactivate account",
+  });
+  // Also once the list was read again, still without page 2.
+  await waitFor(() => expect(reactivate).toBeEnabled());
+  expect(reactivate).toBeVisible();
+});
+
+it("fills the Role cell when the account of a row is reactivated", async () => {
+  let active = false;
+  server.use(
+    http.get(ASSIGNMENTS, () =>
+      HttpResponse.json({
+        data: [
+          {
+            ...ROLE_ASSIGNMENTS.data[0],
+            is_effective: active,
+            user_id: "u-3",
+          },
+        ],
+        count: 1,
+      })
+    ),
+    http.patch(`${BASE}/api/v1/auth/users/u-3`, () => {
+      active = true;
+      return HttpResponse.json({ ...USERS.data[2], is_active: true });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  expect(within(table).queryByText("staff")).toBeNull();
+  const user = userEvent.setup();
+  const actions = within(table).getAllByRole("button", { name: OPEN_ACTIONS });
+  await user.click(actions[2] as HTMLElement);
+  fireEvent.click(await screen.findByText("Reactivate account"));
+  expect(await within(table).findByText("staff")).toBeInTheDocument();
+});
+
 it("shows in Manage what the list says about its person now", async () => {
   let active = true;
   server.use(

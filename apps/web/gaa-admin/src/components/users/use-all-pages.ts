@@ -20,20 +20,19 @@ import { readPages } from "@/lib/read-pages";
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 
 /**
- * Puts a person as the API returned them after a change into the list. The list is read
- * again after a change too, but that can fail, and then the old state would stay there.
+ * Puts a person as the API returned them after a change into the list, also when the last
+ * reading did not bring them. The list is read again after a change too, but that can fail,
+ * and then the old state would stay in the table and in Manage.
  */
 export function rememberUser(queryClient: QueryClient, changed: UserPublic) {
-  queryClient.setQueryData<Pages<UserPublic>>(
-    ALL_USERS,
-    (list) =>
-      list && {
-        ...list,
-        items: list.items.map((user) =>
-          user.id === changed.id ? changed : user
-        ),
-      }
-  );
+  queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
+    if (!list) return;
+    const items = list.items.map((user) =>
+      user.id === changed.id ? changed : user
+    );
+    if (!items.includes(changed)) items.push(changed);
+    return { ...list, items };
+  });
 }
 
 export function useAllUsers() {

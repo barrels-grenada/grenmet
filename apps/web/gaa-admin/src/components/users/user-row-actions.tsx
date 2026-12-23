@@ -1,7 +1,11 @@
 "use client";
 
 import type { UserPublic } from "@barrelsgd/api-client";
-import { authGetUsersQueryKey, useAuthUpdateUser } from "@barrelsgd/api-client";
+import {
+  authGetRoleAssignmentsQueryKey,
+  authGetUsersQueryKey,
+  useAuthUpdateUser,
+} from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -27,6 +31,7 @@ import { reportError } from "@/lib/report-error";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
+  notKnownMessage,
   notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
 } from "./superuser-action-error";
@@ -46,7 +51,18 @@ export function UserRowActions({
   const updateUserMutation = useAuthUpdateUser();
   const stepUp = useStepUpRetry();
 
+  /** The account decides which roles count, so the Role column is read again too. */
+  async function readAgain() {
+    await queryClient.invalidateQueries({
+      queryKey: authGetUsersQueryKey({}),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: authGetRoleAssignmentsQueryKey({}),
+    });
+  }
+
   async function toggleActive(afterStepUp = false) {
+    const done = user.is_active ? "deactivated" : "reactivated";
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -67,16 +83,17 @@ export function UserRowActions({
         return;
       }
       const failure = describeSuperuserFailure(error);
-      if (failure.unexpected) reportError(error, "user-row-actions");
-      toast.error(failure.message);
+      if (failure.unexpected) {
+        reportError(error, "user-row-actions");
+        toast.error(
+          notKnownMessage(`${user.username} was ${done}`, "the account")
+        );
+      } else toast.error(`${user.username}: ${failure.message}`);
+      await readAgain();
       return;
     }
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    toast.success(
-      `${user.username} ${user.is_active ? "deactivated" : "reactivated"}`
-    );
+    await readAgain();
+    toast.success(`${user.username} ${done}`);
   }
 
   return (

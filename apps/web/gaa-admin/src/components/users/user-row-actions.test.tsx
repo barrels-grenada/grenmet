@@ -166,7 +166,7 @@ describe("UserRowActions reactivation", () => {
     await reactivate();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Something went wrong. Try again."
+        "It is not known whether holder was reactivated: something went wrong. Check the account before you try again."
       )
     );
     expect(reportError).toHaveBeenCalled();

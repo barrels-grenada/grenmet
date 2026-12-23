@@ -1,6 +1,10 @@
-import type { PublicMonthSummary, SectorOutlook } from "@barrelsgd/api-client";
+import type {
+  PublicMonthSummary,
+  PublicPublishedProduct,
+  SectorOutlook,
+} from "@barrelsgd/api-client";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   GrenadaInData,
   SectorDeskCard,
@@ -8,7 +12,11 @@ import {
 } from "@/components/home/data-sections";
 import type { HomeContent } from "@/lib/cms";
 import { fetchHomeContent } from "@/lib/cms";
-import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
+import {
+  fetchMonthSummary,
+  fetchPublishedProducts,
+  fetchSectorOutlook,
+} from "@/lib/products";
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();
@@ -24,11 +32,29 @@ vi.mock("@/lib/cms", async (importOriginal) => {
 });
 vi.mock("@/lib/products", () => ({
   fetchMonthSummary: vi.fn(),
+  fetchPublishedProducts: vi.fn(),
   fetchSectorOutlook: vi.fn(),
 }));
+
+/** A morning forecast issued on the day the tests run, so it is in force. */
+const morningForecast: PublicPublishedProduct = {
+  id: "11111111-1111-4111-8111-111111111111",
+  kind: "morning",
+  revision: 1,
+  publishedAt: "2026-10-28T11:00:00Z",
+  values: { issuedAt: "2026-10-28T07:00" },
+};
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-28T15:00:00Z"));
+  vi.mocked(fetchPublishedProducts).mockResolvedValue({
+    status: "ok",
+    products: [morningForecast],
+  });
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 const RAIN_UNIT = "mm";
@@ -518,4 +544,36 @@ it("says all sectors when an untagged warning affects everyone, and writes each 
   ).toBeInTheDocument();
   const row = screen.getByRole("list", { name: "Sectors this week" });
   expect(within(row).getAllByText("Orange")).toHaveLength(6);
+});
+
+it.each([
+  ["no forecast is published", { status: "ok" as const, products: [] }],
+  [
+    "the last forecast has expired",
+    {
+      status: "ok" as const,
+      products: [
+        {
+          ...morningForecast,
+          publishedAt: "2026-10-20T11:00:00Z",
+          values: { issuedAt: "2026-10-20T07:00" },
+        },
+      ],
+    },
+  ],
+  [
+    "the forecasts cannot be read",
+    { status: "unavailable" as const, products: [] as [] },
+  ],
+])("never says anyone can plan as normal when %s", async (_case, result) => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([]));
+  vi.mocked(fetchPublishedProducts).mockResolvedValue(result);
+  await renderCard();
+  const article = screen.getByRole("article");
+  expect(article).toHaveAccessibleName("No alerts or warnings in effect");
+  expect(article).toHaveTextContent(
+    "There is no current GMS forecast to show."
+  );
+  expect(article).not.toHaveTextContent("plan as normal");
 });

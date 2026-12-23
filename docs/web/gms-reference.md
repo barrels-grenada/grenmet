@@ -216,7 +216,10 @@ src/app/
   lists may be incomplete (the notices sit together in one status region); the
   card ends with "Updated" and the outlook's `as_of` in Grenada time; an empty
   sector says "No alert or warning impacts published for this sector", never
-  "minimal". Nothing is typed in the CMS.
+  "minimal". With nothing published, the card says the sectors can plan as
+  normal only while a public forecast is in force (`hasForecastInForce`, the
+  desk briefing's rule); otherwise it says no alerts or warnings are in effect
+  and there is no current GMS forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
 - **Home hero:** a card for the selected tab
@@ -297,7 +300,7 @@ src/app/
 
 - **Provenance and staleness (foundations plan NFRs):** every public data block
   carries `<Provenance>` (`components/pages/provenance.tsx`): source, observed or
-  issued time in Grenada time, status (provisional, verified, external) and, for
+  issued time in Grenada time, status (issued for a forecast, which is verified only afterwards; checked and accepted, or provisional, for an observation; external) and, for
   external sources such as NOAA GOES, "Not a GMS product". Limits live in
   `lib/freshness.ts`: observations two hours (`OBSERVATION_STALE_AFTER_MS`,
   hourly SYNOP), forecasts judged by their valid-to time (`forecastValidity`;

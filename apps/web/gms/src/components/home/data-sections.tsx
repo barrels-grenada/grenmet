@@ -24,9 +24,14 @@ import {
 } from "@/components/home/home-section";
 import { StatFigure } from "@/components/home/stat-figure";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
+import { hasForecastInForce } from "@/lib/desk-feed";
 import type { MonthGroupKey } from "@/lib/month-summary";
 import { dataMonth, monthStats } from "@/lib/month-summary";
-import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
+import {
+  fetchMonthSummary,
+  fetchPublishedProducts,
+  fetchSectorOutlook,
+} from "@/lib/products";
 import type { Level, SectorTile } from "@/lib/sector-outlook";
 import {
   buildSectorTiles,
@@ -141,7 +146,7 @@ function WeekNotices({
  * the week's GMS alerts and CAP warnings, the picture area, one row of the six
  * sector icons coloured by their highest level (all six always shown), and a
  * link to the full week. Everything comes from GMS admin; an unreachable feed
- * says so. Editors can hide it with the `explore-today` switch. With
+ * says so. The forecasts are the desk row's own read (cached per request). Editors can hide it with the `explore-today` switch. With
  * `header: false` the byline goes (the page section already names it).
  */
 export async function SectorDeskCard({
@@ -150,13 +155,18 @@ export async function SectorDeskCard({
   header?: boolean;
 } = {}) {
   if (await isSectionHidden("explore-today")) return null;
-  const [week, { cardPictures }] = await Promise.all([
+  const [week, { cardPictures }, { products }] = await Promise.all([
     loadWeek(),
     fetchHomeContent(),
+    fetchPublishedProducts(),
   ]);
   const { outlook, tiles } = week;
   const summary = tiles
-    ? weekSummary(tiles, outlook?.complete !== false)
+    ? weekSummary(
+        tiles,
+        outlook?.complete !== false,
+        hasForecastInForce(products)
+      )
     : null;
   return (
     <li className={DESK_CARD_ITEM}>

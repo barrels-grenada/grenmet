@@ -54,6 +54,9 @@ async function withdraw(
   expect(response.status(), "withdrawing the journey's warning").toBe(200);
 }
 
+const THIS_IS_REAL = /^This is real\. .*The public gets: /u;
+const REAL_BUTTON = /^Publish real (?:warning|update)$/u;
+
 /**
  * The check runs by itself; then one button, one tick and one button take the
  * draft through review, approval and publishing.
@@ -65,8 +68,8 @@ async function publishFromDraft(page: Page) {
     .click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByText("This goes to the public now")).toBeVisible();
-  await dialog.getByLabel("I have checked this warning").check();
-  await dialog.getByRole("button", { name: "Approve and publish now" }).click();
+  await dialog.getByRole("checkbox", { name: THIS_IS_REAL }).check();
+  await dialog.getByRole("button", { name: REAL_BUTTON }).click();
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
 }
 

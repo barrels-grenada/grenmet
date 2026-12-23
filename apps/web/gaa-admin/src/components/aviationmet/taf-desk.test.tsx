@@ -33,6 +33,7 @@ const RE_ROW = /TAF TGPY/u;
 const RE_AMENDMENT = /AMD TGPY/u;
 const RE_MORE = /More TAFs exist/u;
 const RE_DENIED = /TAF access needed/u;
+const PLAIN = "Write as plain text";
 const RE_GONE = /TAF TGPY Cancelled/u;
 const RE_NOTHING_SENT = /Nothing was sent/u;
 const RE_TAKEN_IN =
@@ -259,6 +260,22 @@ describe("TafDesk states", () => {
     expect(screen.getByText(RE_NEXT)).toBeTruthy();
   });
 
+  it("is titled TAF and links to the plain-text composer", async () => {
+    renderDesk();
+    await screen.findByText("No TAFs in force");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("TAF");
+    expect(screen.getByRole("link", { name: PLAIN }).getAttribute("href")).toBe(
+      "/wxproducts/aviation?kind=TAF"
+    );
+  });
+
+  it("offers plain text to a person who is in no organisation", async () => {
+    orgs = [];
+    renderDesk();
+    await screen.findByRole("alert");
+    expect(screen.getByRole("link", { name: PLAIN })).toBeTruthy();
+  });
+
   it("explains a 403 in words", async () => {
     server.use(
       http.get(`${API}/tafs`, () =>
@@ -267,6 +284,8 @@ describe("TafDesk states", () => {
     );
     renderDesk();
     expect(await screen.findByText(RE_DENIED)).toBeTruthy();
+    // Once, as the way forward.
+    expect(screen.getAllByRole("link", { name: PLAIN })).toHaveLength(1);
   });
 
   it("hides Draft without the write key, and says when access cannot be read", async () => {

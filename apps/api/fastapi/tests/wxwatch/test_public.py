@@ -1,4 +1,4 @@
-"""Public satellite endpoints: unauthenticated, GOES-only, cache-friendly."""
+"""Public pictures: unauthenticated, two named sources only, cache-friendly."""
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -23,6 +23,20 @@ ROWS = [
         "104_bad.png",
         "goes19",
         "goes19:bad.png",
+    ),
+    (
+        "ec/old.png",
+        "2026-09-17T03:00:00Z",
+        "2026091703_medium-wind-10m.png",
+        "ecmwf_charts",
+        "ecmwf_charts:medium-wind-10m.png",
+    ),
+    (
+        "ec/new.png",
+        "2026-09-17T06:00:00Z",
+        "2026091706_medium-wind-10m.png",
+        "ecmwf_charts",
+        "ecmwf_charts:medium-wind-10m.png",
     ),
 ]
 
@@ -56,7 +70,7 @@ async def public_database(weather_engine):
 
 
 @pytest.mark.no_db_reset
-async def test_latest_is_anonymous_goes_only_newest_per_product(
+async def test_latest_is_anonymous_public_sources_only_newest_per_product(
     async_client, public_database
 ):
     assert public_database is None
@@ -67,11 +81,20 @@ async def test_latest_is_anonymous_goes_only_newest_per_product(
     assert "stale-while-revalidate=60," in response.headers["cache-control"]
     assert "stale-if-error" in response.headers["cache-control"]
     images = response.json()["images"]
-    assert [image["product"] for image in images] == ["cloud.png", "ir.png"]
+    assert [image["product"] for image in images] == [
+        "cloud.png",
+        "ir.png",
+        "medium-wind-10m.png",
+    ]
     cloud = images[0]
     assert cloud["observed_at"].startswith("2026-09-17T06:10:00")
     assert cloud["image_url"].endswith(f"/wxwatch/public/images/{cloud['id']}")
     assert "NOAA" in cloud["attribution"]
+    wind = images[2]
+    assert wind["observed_at"].startswith("2026-09-17T06:00:00")
+    assert wind["source"] == "ECMWF"
+    assert "CC BY 4.0" in wind["attribution"]
+    assert "not an official GMS forecast" in wind["attribution"]
     assert "storage_path" not in cloud
     assert "new.png" not in response.text
     assert "gnca" not in response.text
@@ -85,6 +108,13 @@ async def test_latest_filters_by_product_and_returns_empty_honestly(
     assert public_database is None
     one = await async_client.get("/api/v1/wxwatch/public/latest?product=ir.png")
     assert [i["product"] for i in one.json()["images"]] == ["ir.png"]
+    wind = await async_client.get(
+        "/api/v1/wxwatch/public/latest?product=medium-wind-10m.png"
+    )
+    assert [i["source"] for i in wind.json()["images"]] == ["ECMWF"]
+    # The full key of another source is not a way in.
+    other = await async_client.get("/api/v1/wxwatch/public/latest?product=cimss:x")
+    assert other.json() == {"images": []}
     none = await async_client.get("/api/v1/wxwatch/public/latest?product=missing")
     assert none.status_code == 200
     assert none.json() == {"images": []}
@@ -121,7 +151,27 @@ async def test_image_serves_local_file_or_signed_redirect(
 
 
 @pytest.mark.no_db_reset
-async def test_image_refuses_non_goes_and_unknown_ids(async_client, public_database):
+async def test_image_serves_the_ecmwf_map(
+    async_client, public_database, tmp_path, monkeypatch
+):
+    assert public_database is None
+    found = await async_client.get(
+        "/api/v1/wxwatch/public/latest?product=medium-wind-10m.png"
+    )
+    (tmp_path / "ec").mkdir()
+    (tmp_path / "ec/new.png").write_bytes(b"\x89PNG-map")
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", tmp_path)
+    image = await async_client.get(
+        f"/api/v1/wxwatch/public/images/{found.json()['images'][0]['id']}"
+    )
+    assert image.status_code == 200
+    assert image.content == b"\x89PNG-map"
+
+
+@pytest.mark.no_db_reset
+async def test_image_refuses_other_sources_and_unknown_ids(
+    async_client, public_database
+):
     assert public_database is None
     with_other = await async_client.get("/api/v1/wxwatch/public/images/4")
     assert with_other.status_code == 404

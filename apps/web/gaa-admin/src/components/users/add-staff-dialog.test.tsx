@@ -333,7 +333,7 @@ it("says in a toast who was not added when the dialog was closed before the answ
 });
 
 const NOT_KNOWN =
-  "It is not known whether this was saved: something went wrong. Check the list of staff before you try again.";
+  "It is not known whether this was saved: something went wrong. Check the person in Users before you try again.";
 
 it("says that the result is not known, and reads the lists again, when no answer came", async () => {
   const lists = vi.fn();

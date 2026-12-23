@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("not-found");
   }),
+  usePathname: () => null,
 }));
 afterEach(() => {
   cleanup();

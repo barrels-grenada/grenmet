@@ -50,8 +50,6 @@ RAIN_TRACE_CODE = "9999"
 MAX_RAIN_TENTHS = 9998
 # A cell such as 1e5000 is a number, but too long to handle or to print.
 CELL_NUMBER_LIMIT = 1_000_000
-SHOWN_CELL = 40
-FIRST_YEAR, LAST_YEAR = 1900, 2100
 RAIN_CHECK_MM = Decimal(
     300
 )  # a single day this wet is possible but worth a second look
@@ -118,7 +116,7 @@ def _issue(
 def read_daily(text: str) -> list[tuple[int, dict[str, str]]]:
     """Data rows as (file row number, cells by column name). Row 1 is the header."""
     try:
-        rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+        rows = list(csv.reader(io.StringIO(text.lstrip("﻿")), strict=True))
     except csv.Error as exc:
         raise DailyFormatError(f"Not a CSV file: {exc}.") from exc
     if not rows:
@@ -153,9 +151,7 @@ def _decimal(cell: str) -> Decimal | None:
     return value if near else None
 
 
-def _shown(cell: str) -> str:
-    """A cell for a message, cut short when it is far too long for one."""
-    return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
+_shown = cl1_import.shown
 
 
 def _tenths(value: Decimal) -> int | None:
@@ -173,7 +169,8 @@ def _local(cell: str) -> datetime | None:
             found = datetime.strptime(text, pattern)
         except ValueError:
             continue
-        return found if FIRST_YEAR <= found.year <= LAST_YEAR else None
+        known = cl1_import.FIRST_YEAR <= found.year <= cl1_import.LAST_YEAR
+        return found if known else None
     return None
 
 
@@ -495,6 +492,7 @@ class LiveRow:
     notes: str | None
     review_outcome: str | None
     body: Any  # as stored, so not always an object
+    supersedes_id: object | None = None  # set on a correction
 
 
 @dataclass
@@ -547,8 +545,11 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
     if row is None:
         plan.reason = "no hourly entry for that hour in the register"
         return plan
-    if not cl1_import.may_update(row.state, row.notes, row.review_outcome):
-        plan.reason = f"already there as {row.state} (not an unreviewed imported draft)"
+    if not cl1_import.may_update(
+        row.state, row.notes, row.review_outcome, supersedes_id=row.supersedes_id
+    ):
+        found = "a correction" if row.supersedes_id else row.state
+        plan.reason = f"already there as {found} (not an unreviewed imported draft)"
         return plan
     if not isinstance(row.body, Mapping):
         plan.reason = "its stored entry cannot be read"

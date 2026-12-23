@@ -34,7 +34,7 @@ export function WarningRibbon({ alerts }: { alerts: AlertsResult }) {
       )}
       href="/alerts"
     >
-      <span className="text-body leading-body mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:px-6 xl:px-8">
+      <span className="ui-column text-body leading-body flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
         <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
         <b className="font-bold">{alertsSummary(alerts)}</b>
         {/* Phones keep one line with "View alerts" beside the level (owner,

@@ -15,10 +15,11 @@ async def test_duplicate_preserves_stored_utc_times(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
 ) -> None:
+    payload = _alert_payload()
+    # Still to come: a time that has passed is not copied (test_cap_lineage.py).
+    payload["info"][0]["effective"] = payload["info"][0]["onset"]
     created = await async_client.post(
-        "/api/v1/cap/alerts",
-        headers=superuser_token_headers_async,
-        json=_alert_payload(),
+        "/api/v1/cap/alerts", headers=superuser_token_headers_async, json=payload
     )
     assert created.status_code == 201, created.text
     original = created.json()

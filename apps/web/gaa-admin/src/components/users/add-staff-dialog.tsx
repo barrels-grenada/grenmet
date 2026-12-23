@@ -75,6 +75,7 @@ export function AddStaffDialog() {
         {/* Not kept for the fade-out: a change that waits for its code ends at once. */}
         {open && organisationId && grades.data && (
           <AddStaffForm
+            checkIn="Users"
             grades={grades.data}
             key={organisationId}
             onDone={readAgain}

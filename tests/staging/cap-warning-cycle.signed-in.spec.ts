@@ -7,7 +7,6 @@ import {
   CANCEL_ALERT_BUTTON,
   CANCEL_REASON,
   CANCELLED_MESSAGE,
-  CHECKED_TICK,
   CONFIRM_CANCEL_BUTTON,
   CONFIRM_PUBLISH_BUTTON,
   DESK_ERROR,
@@ -338,8 +337,8 @@ test.describe("CAP desk, warning cycle", {
 });
 
 /**
- * Publish as the author does: the check runs by itself, then one button, one
- * tick and one button take the draft through review, approval and publishing.
+ * Publish as the author does: the check runs by itself, then two buttons take the
+ * draft through review, approval and publishing. Practice has no tick.
  * The button stays off until the check has passed. This journey and the desk
  * page it reads reach staging together, in one pull request: it does not know
  * the older page with its Validate button.
@@ -352,7 +351,6 @@ async function approveAndPublish(page: Page): Promise<void> {
   const dialog = page.getByRole("alertdialog");
   // Hard stop: the dialog itself must say this is a drill.
   await expect(dialog.getByText(PRACTICE_NOTICE)).toBeVisible();
-  await dialog.getByLabel(CHECKED_TICK).check();
   await dialog.getByRole("button", { name: CONFIRM_PUBLISH_BUTTON }).click();
   // One press makes a read and three calls, the last of which publishes.
   await expect(page.getByText(PUBLISHED_MESSAGE, { exact: true })).toBeVisible({

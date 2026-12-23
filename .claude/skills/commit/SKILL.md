@@ -66,9 +66,8 @@ Claude Code fills these in; in Codex, run the commands.
       finding. On a standard-risk PR the review also covers migration safety,
       money paths, authorisation, privacy and test gaps (`docs/agents/workflow.md`
       → Review layers). A `risk:high` PR also
-      needs a clean `security-reviewer` pass, named in the PR body; a
-      cross-family review is advisory and never gates the merge
-      (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
+      needs a clean `security-reviewer` pass, named in the PR body, and
+      the opposing review (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
       `pnpm agents:handoff` as a PR comment the same way.
    4. Enforcement files stop after CI and review: the hook refuses an agent
       merge of one outright. An agent-rules file merges once its security line

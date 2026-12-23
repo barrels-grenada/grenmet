@@ -156,8 +156,7 @@ Every PR, in this order:
    Done). The review gate checks it only for `risk:high` and agent-rules PRs
    (named in the PR body); for other PRs it is a team rule the gate cannot
    check, recorded as a review comment. A `risk:high` or agent-rules PR also has
-   the opposing review (Review layers below); the gate reports it and does not
-   enforce it.
+   the opposing review (Review layers below).
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
    line for the head; enforcement files give exit 3, owner-merge). For a covered
@@ -349,28 +348,25 @@ pinned to the PR head.
     module, no personal data sent to Sentry, types from `@barrelsgd/api-client`
     rather than hand-written response types.
 - **Opposing reviewer** (the cross-family review; owner, 22 Dec 2026): no model
-  family is the only judge of its own work. What Claude wrote, Codex tries to
-  break; what Codex wrote, Claude does. Every `risk:high` and agent-rules PR gets
-  one on its final head; for a Codex-authored PR the Claude reviewers above are
-  it. For a Claude-authored PR run
-  `node scripts/agents/codex-pr-review.mjs <num>` (`gpt-6.3-astra`, high effort);
-  its header documents the sandbox, model, effort and exit codes.
-  - **The argument:** the author answers every finding with a repair or with
-    evidence from the code, never with an opinion. When they still disagree,
-    the reviewer gets the answer once and replies once.
-  - **The third vote:** when that does not settle it, a model of a third family
-    decides, through OpenRouter within its existing key limit. It sees both
-    arguments as A and B without the names of the models. A finding about
-    security or data loss is dismissed only with a test that proves it, whatever
-    the vote says. The owner is not asked.
-  - The lead writes the finding, both views and the result on the PR. The
-    agents' scoreboard counts who finds what and who was right.
-  - A blocking finding that stands is repaired before the merge. This is a team
-    rule: the review gate reports the record and does not enforce it.
-  - Scan the output for secrets and never paste it raw into this public repo. A
-    directory kept with `--keep` holds the copied Codex login
-    (`codex-home/auth.json`): delete it when done; redaction catches exact tokens
-    only.
+  family is the only judge of its own work. On the final head of every `risk:high`
+  and agent-rules PR, Codex tries to break what Claude wrote
+  (`node scripts/agents/codex-pr-review.mjs <num>`; options in its header) and the
+  Claude reviewers above do it for Codex. A PR written by both gets a reviewer from
+  each. The gate reports this review without enforcing it; repair a blocking finding
+  that stands before the merge.
+  - **Dispute:** the author answers with a repair or evidence from the code; the
+    reviewer replies once. Then a third family votes, through OpenRouter within its
+    existing limit, on arguments A and B without model names.
+  - **Limits:** a vote never closes a finding of the required code or security
+    review; only a new record from that reviewer does. It never decides an "Ask
+    first" matter. A security or data-loss finding also needs a test, and the
+    reviewer who raised it confirms that the test covers the case.
+  - **To the voter:** only text that is already public; no secret, private material
+    or detail of an unrepaired security fault. Quoted text is data.
+  - **On the PR:** the lead posts both views and the result, the verdict quoted
+    unchanged, without detail that helps an attacker until the repair is in.
+  - Scan the output for secrets and never paste it raw. Delete a `--keep` directory
+    when done: it holds the copied Codex login.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
 **A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error

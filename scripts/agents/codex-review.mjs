@@ -250,7 +250,7 @@ export function reviewConfig({
   }
   const roots = [...new Set([workspaceRoot, pinnedRoot])];
   return [
-    'model = "gpt-6-luna"',
+    'model = "gpt-6.3-astra"',
     `default_permissions = ${tomlString(REVIEW_PERMISSION_PROFILE)}`,
     "",
     `[permissions.${REVIEW_PERMISSION_PROFILE}]`,

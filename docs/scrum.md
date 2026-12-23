@@ -79,7 +79,7 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 | --- | --- | --- | --- |
 | Product Owner (Ch 9) | The owner | Vision, backlog order, approves the sprint goal, accepts stories at review, approves production | Assign tasks to agents mid-sprint |
 | ScrumMaster (Ch 10) | The lead agent session | Runs the events, loads each sprint, guards the goal, removes impediments, keeps the backlog clean (duplicates, done issues, labels, horizons), reports. Automates everything up to staging. | Decide priorities |
-| Development team (Ch 11) | Builder agents, a fresh-context `code-reviewer` and `security-reviewer`; Codex is advisory only | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
+| Development team (Ch 11) | Builder agents (Claude and Codex), a fresh-context `code-reviewer` and `security-reviewer` | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
 | Stakeholders | Clients of the live apps | Their needs reach the backlog through the Product Owner | — |
 
 There are no managers (Ch 13): the owner's management role is the portfolio

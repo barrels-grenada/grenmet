@@ -10,8 +10,7 @@ timer (the review worker and the audit worker); they never build or merge, and
 not set up, and the Codex GitHub review is not connected to this repository
 (#1991); both are open follow-ups in [factory.md](factory.md). Everything below
 describes the plan: when connected, routines would run as Claude cloud
-scheduled tasks and Codex would add an advisory review of their PRs (it builds
-only when the owner assigns it a task). Versioned prompts for the planned
+scheduled tasks, with Codex as the opposing reviewer. Versioned prompts for the planned
 unattended runs follow. Only **one** runner
 per routine may be active at a time, so two runs never pick the same issue.
 Edit the prompt here first, then update the live routine to match.
@@ -91,8 +90,8 @@ Owner decisions, 21 Nov 2026:
   the review gate, the pinned merge, the phone alert
   and the `not merged` alert (a cloud sandbox uses the REST forms in
   [tool-usage.md](tool-usage.md)). Never push `dev`, `staging` or `main`, push
-  tags or delete or force-push anything. A routine without the `codex` CLI merges
-  a `risk:high` PR on the same terms (plus the opposing review, which the gate does not enforce).
+  tags or delete or force-push anything. A routine without the `codex` CLI leaves
+  a PR that needs the opposing review for the lead.
   Routines do not edit enforcement files; agent-rules PRs follow the same page.
   Send the phone alert after every merge, and for every PR you could not merge,
   set the run outcome to `blocked` or `manual` (#1990).
@@ -103,7 +102,7 @@ Owner decisions, 21 Nov 2026:
   `risk:high` on every PR push from `scripts/guardrails/risk-tier.mjs`; do not
   label by hand (run it with `--base origin/dev` to preview). A **high** PR (auth, permissions,
   migrations, CI/CD, infrastructure, containers, dependencies, toolchain, agent
-  hooks) also needs a `security-reviewer` pass (plus the opposing review, which the gate does not enforce); say
+  hooks) also needs a `security-reviewer` pass and the opposing review; say
   so in the PR body. Every tier
   needs independent code review and every check green before you merge. Use the
   subscription-backed worker in [roles.md](roles.md) for `factory-review` PRs.
@@ -147,7 +146,7 @@ without one, and never takes a human-only area.
 | Label | Work | Runner | Notes |
 | --- | --- | --- | --- |
 | `area:web` | JavaScript/TypeScript in `apps/web` and `packages/*` | Claude Haiku (cheap tier) | Owner preference. Run `pnpm e2e` for gms or gaa-admin changes |
-| `area:api` | Python in `apps/api/fastapi` | Claude Sonnet | Owner decision, 9 Dec 2026: Claude builds, Codex only reviews |
+| `area:api` | Python in `apps/api/fastapi` | Claude Sonnet | Claude by default (owner, 9 Dec 2026) |
 | `area:docs` | Docs, journal, tests only | either, cheapest first | Lowest risk |
 | `area:ci` | `.github/workflows`, release and verification scripts | Claude via existing subscription (owner preference, unmeasured) | Independent code and security review required |
 | `area:infra` | Dockerfiles, compose, deploy and host config | **human only** | Touches staging and production |

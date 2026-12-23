@@ -63,8 +63,13 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 from 1900 through the current year in Grenada. Missing or invalid values default
 to the current year. The picker lists every year from the current year back to
 the earliest year returned, including years without readings. An earlier direct
-link stays selected. If the yearly series is empty or unavailable, the picker
-still offers the selected and current years.
+link stays selected and shows no data without reading that year; to find the
+start of the record the page reads the current year first. While the yearly
+series is unavailable or empty, the picker goes back to 2015 and keeps any
+earlier selection. Answers with the series are shared by all visitors for 15
+minutes; an answer without it, or a failed read, is not kept. The read does not
+forward the visitor's address (that would split the shared cache by visitor), so
+all visitors share one API limit.
 
 `components/pages/climate-indices.tsx` groups TXx, TNn, Rx1day, R10mm, CDD, CWD,
 R20mm, PRCPTOT, SDII, Rx5day, TXge30, TXge35 and TMm under Rain and Temperature

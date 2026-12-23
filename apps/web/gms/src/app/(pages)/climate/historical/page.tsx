@@ -25,7 +25,7 @@ export default async function HistoricalPage({
 }) {
   const currentYear = Number(grenadaDate().slice(0, 4));
   const year = parseYear((await searchParams).year, currentYear);
-  const result = await fetchClimateIndices(year);
+  const result = await fetchClimateIndices(year, currentYear);
   return (
     <>
       <PageHeader

@@ -233,12 +233,22 @@ describe("year picker", () => {
     );
   });
 
-  it("keeps the selected and current years when yearly values are unavailable", () => {
+  it("offers every year back to 2015 and keeps an older link while the series is missing", () => {
     ui({ status: "no-data", years: null }, parseYear("1900", 2026));
     const picker = screen.getByRole("combobox", { name: "Year" });
     expect(picker).toHaveValue("1900");
-    expect(within(picker).getByRole("option", { name: "2026" })).toBeEnabled();
+    const options = within(picker).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      ...Array.from({ length: 12 }, (_, index) => String(2026 - index)),
+      "1900",
+    ]);
     expect(screen.getByText(YEARS_DOWN)).toBeVisible();
+  });
+
+  it("offers every year back to 2015 while the record is empty", () => {
+    ui({ status: "no-data", years: [] });
+    const picker = screen.getByRole("combobox", { name: "Year" });
+    expect(within(picker).getAllByRole("option")).toHaveLength(12);
   });
 
   it("rejects invalid and future years", () => {

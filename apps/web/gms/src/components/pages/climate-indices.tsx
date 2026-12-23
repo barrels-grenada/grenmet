@@ -20,6 +20,7 @@ import {
 const MONTH_PERIOD = /^\d{4}-(\d{2})$/u;
 const FOUR_DIGITS = /^\d{4}$/u;
 const MIN_QUERY_YEAR = 1900;
+const FALLBACK_FIRST_YEAR = 2015;
 const MAX_MISSING_YEAR = 15;
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-GB", {
   month: "long",
@@ -130,7 +131,8 @@ function yearOptions(
   selectedYear: number,
   years: readonly ClimateIndicesRecordYear[] | null
 ): number[] {
-  let first = currentYear;
+  // No series, or an empty one: offer at least what the picker always had.
+  let first = years?.length ? currentYear : FALLBACK_FIRST_YEAR;
   for (const { year } of years ?? []) {
     if (year >= MIN_QUERY_YEAR && year < first) first = year;
   }

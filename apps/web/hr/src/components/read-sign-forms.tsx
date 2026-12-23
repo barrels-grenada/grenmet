@@ -9,7 +9,11 @@ import {
   remindReadSignAction,
   withdrawReadSignAction,
 } from "@/app/[orgSlug]/read-and-sign/actions";
-import { CheckboxField, SetupMessage } from "@/components/setup-field";
+import {
+  CheckboxField,
+  HiddenFields,
+  SetupMessage,
+} from "@/components/setup-field";
 import type { PublishState } from "@/lib/read-sign-state";
 import { PUBLISH_IDLE } from "@/lib/read-sign-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -39,10 +43,7 @@ export function PublishReadSign({
     ...PUBLISH_IDLE,
     values: { ...PUBLISH_IDLE.values, ...audience },
   };
-  const [state, action, pending] = useActionState(
-    publishReadSignAction.bind(null, orgSlug, documentId),
-    start
-  );
+  const [state, action, pending] = useActionState(publishReadSignAction, start);
   const { values } = state;
   const isNew = documentId === null;
   return (
@@ -51,10 +52,14 @@ export function PublishReadSign({
       aria-label={isNew ? "Put out a document" : "Put out a new version"}
       className="grid max-w-md gap-5 text-sm"
     >
+      <HiddenFields
+        values={{ document_id: documentId ?? "", org_slug: orgSlug }}
+      />
       {isNew ? (
         <label className="space-y-1" htmlFor={`${id}-title`}>
           <span>Title</span>
           <Input
+            className="min-h-11"
             defaultValue={values.title}
             id={`${id}-title`}
             maxLength={255}
@@ -67,6 +72,7 @@ export function PublishReadSign({
         <span>File (PDF or picture, up to 8 MB)</span>
         <Input
           accept="application/pdf,image/*"
+          className="min-h-11"
           id={`${id}-file`}
           name="file"
           required
@@ -76,6 +82,7 @@ export function PublishReadSign({
       <label className="space-y-1" htmlFor={`${id}-due`}>
         <span>Confirm by</span>
         <Input
+          className="min-h-11"
           defaultValue={values.dueOn}
           id={`${id}-due`}
           min={today}
@@ -123,6 +130,7 @@ export function PublishReadSign({
             : "What changed (optional)"}
         </span>
         <Input
+          className="min-h-11"
           defaultValue={values.note}
           id={`${id}-note`}
           maxLength={1000}
@@ -152,11 +160,12 @@ export function RemindReadSign({
   orgSlug: string;
 }) {
   const [state, action, pending] = useActionState(
-    remindReadSignAction.bind(null, orgSlug, documentId),
+    remindReadSignAction,
     SETUP_FORM_IDLE
   );
   return (
     <form action={action} className="space-y-2 text-sm">
+      <HiddenFields values={{ document_id: documentId, org_slug: orgSlug }} />
       <Button className="min-h-11" disabled={pending} type="submit">
         {pending ? "Sending…" : "Remind who has not confirmed"}
       </Button>
@@ -174,11 +183,12 @@ export function WithdrawReadSign({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState(
-    withdrawReadSignAction.bind(null, orgSlug, documentId),
+    withdrawReadSignAction,
     SETUP_FORM_IDLE
   );
   return (
     <form action={action} className="space-y-2 pt-3 text-sm">
+      <HiddenFields values={{ document_id: documentId, org_slug: orgSlug }} />
       <p>
         Nobody is asked to read it any more. The confirmations you have stay.
         You cannot undo this.

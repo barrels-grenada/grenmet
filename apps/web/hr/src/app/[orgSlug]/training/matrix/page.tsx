@@ -145,6 +145,7 @@ function Filters({
       <label className="space-y-1 text-sm" htmlFor="matrix-search">
         <span>Employee</span>
         <Input
+          className="min-h-11"
           defaultValue={filters.search}
           id="matrix-search"
           maxLength={100}
@@ -171,7 +172,9 @@ function Filters({
         </label>
       ) : null}
       <NeedsAction checked={filters.needsAction} />
-      <Button type="submit">Show</Button>
+      <Button className="min-h-11" type="submit">
+        Show
+      </Button>
     </form>
   );
 }
@@ -202,7 +205,10 @@ function Result({
         {filtered ? (
           <>
             Nobody matches this filter.{" "}
-            <Link className="underline underline-offset-4" href={path as Route}>
+            <Link
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+              href={path as Route}
+            >
               Show everybody
             </Link>
           </>

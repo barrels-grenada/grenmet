@@ -63,6 +63,39 @@ function form(
   return data;
 }
 
+const sendPublishReadSign = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof publishReadSignAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("document_id", id ?? "");
+  return publishReadSignAction(previous, data);
+};
+
+const sendRemindReadSign = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof remindReadSignAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("document_id", id ?? "");
+  return remindReadSignAction(previous, data);
+};
+
+const sendWithdrawReadSign = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof withdrawReadSignAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("document_id", id ?? "");
+  return withdrawReadSignAction(previous, data);
+};
+
 beforeEach(() => {
   redirect.mockClear();
   vi.mocked(resolveOrganisationAccess)
@@ -85,7 +118,7 @@ beforeEach(() => {
 describe("publishReadSignAction", () => {
   it("sends the file with the checked organisation and opens the document", async () => {
     await expect(
-      publishReadSignAction("gaa", null, PUBLISH_IDLE, form())
+      sendPublishReadSign("gaa", null, PUBLISH_IDLE, form())
     ).rejects.toThrow(`redirect /gaa/read-and-sign/${ID}`);
     const [token, body, documentId] =
       vi.mocked(publishReadSign).mock.calls[0] ?? [];
@@ -98,7 +131,7 @@ describe("publishReadSignAction", () => {
 
   it("asks everybody without naming departments", async () => {
     await expect(
-      publishReadSignAction(
+      sendPublishReadSign(
         "gaa",
         ID,
         PUBLISH_IDLE,
@@ -125,12 +158,7 @@ describe("publishReadSignAction", () => {
       form({ everyone: "on" }),
     ];
     for (const data of refused) {
-      const state = await publishReadSignAction(
-        "gaa",
-        null,
-        PUBLISH_IDLE,
-        data
-      );
+      const state = await sendPublishReadSign("gaa", null, PUBLISH_IDLE, data);
       expect(state.status).toBe("error");
       expect(state.values.title).toBe(data.get("title"));
     }
@@ -143,12 +171,7 @@ describe("publishReadSignAction", () => {
       reason: "refused",
       message: "You cannot ask this department",
     });
-    const state = await publishReadSignAction(
-      "gaa",
-      null,
-      PUBLISH_IDLE,
-      form()
-    );
+    const state = await sendPublishReadSign("gaa", null, PUBLISH_IDLE, form());
     expect(state.message).toBe("You cannot ask this department");
     expect(redirect).not.toHaveBeenCalled();
   });
@@ -165,19 +188,14 @@ describe("reminders and withdrawal", () => {
     [{ reminded: 0, waiting: 0 }, "Everybody has confirmed it."],
   ])("says what %o means", async (value, message) => {
     vi.mocked(remindReadSign).mockResolvedValue({ ok: true, value });
-    expect(await remindReadSignAction("gaa", ID, IDLE)).toEqual({
+    expect(await sendRemindReadSign("gaa", ID, IDLE)).toEqual({
       status: "done",
       message,
     });
   });
 
   it("withdraws only after the box is ticked", async () => {
-    const without = await withdrawReadSignAction(
-      "gaa",
-      ID,
-      IDLE,
-      new FormData()
-    );
+    const without = await sendWithdrawReadSign("gaa", ID, IDLE, new FormData());
     expect(without.status).toBe("error");
     expect(withdrawReadSign).not.toHaveBeenCalled();
     vi.mocked(withdrawReadSign).mockResolvedValue({
@@ -186,7 +204,7 @@ describe("reminders and withdrawal", () => {
     });
     const data = new FormData();
     data.set("sure", "on");
-    expect((await withdrawReadSignAction("gaa", ID, IDLE, data)).status).toBe(
+    expect((await sendWithdrawReadSign("gaa", ID, IDLE, data)).status).toBe(
       "done"
     );
   });

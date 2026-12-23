@@ -31,11 +31,22 @@ function ticked() {
   return data;
 }
 
+const sendConfirmReadSign = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof confirmReadSignAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("version_id", id ?? "");
+  return confirmReadSignAction(previous, data);
+};
+
 beforeEach(() => vi.mocked(confirmReadSign).mockReset());
 
 describe("confirmReadSignAction", () => {
   it("needs the box ticked", async () => {
-    const state = await confirmReadSignAction("gaa", ID, IDLE, new FormData());
+    const state = await sendConfirmReadSign("gaa", ID, IDLE, new FormData());
     expect(state.status).toBe("error");
     expect(confirmReadSign).not.toHaveBeenCalled();
   });
@@ -45,15 +56,15 @@ describe("confirmReadSignAction", () => {
       ok: true,
       value: {} as never,
     });
-    expect(
-      (await confirmReadSignAction("gaa", ID, IDLE, ticked())).status
-    ).toBe("done");
+    expect((await sendConfirmReadSign("gaa", ID, IDLE, ticked())).status).toBe(
+      "done"
+    );
     vi.mocked(confirmReadSign).mockResolvedValueOnce({
       ok: false,
       reason: "refused",
       message: "Open the document before you confirm it",
     });
-    expect(await confirmReadSignAction("gaa", ID, IDLE, ticked())).toEqual({
+    expect(await sendConfirmReadSign("gaa", ID, IDLE, ticked())).toEqual({
       status: "error",
       message: "Open the document before you confirm it",
     });

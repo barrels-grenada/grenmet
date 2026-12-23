@@ -36,6 +36,28 @@ function form(values: Record<string, string>) {
   return data;
 }
 
+const sendSaveRequirement = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof saveRequirementAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("department_id", id ?? "");
+  return saveRequirementAction(previous, data);
+};
+
+const sendRemoveRequirement = (
+  org: string,
+  id: string | null,
+  previous: Parameters<typeof removeRequirementAction>[0],
+  data = new FormData()
+) => {
+  data.set("org_slug", org);
+  data.set("requirement_id", id ?? "");
+  return removeRequirementAction(previous, data);
+};
+
 beforeEach(() => {
   vi.mocked(resolveOrganisationAccess)
     .mockReset()
@@ -54,7 +76,7 @@ beforeEach(() => {
 
 describe("required training actions", () => {
   it("sends the checked organisation and leaves empty fields out", async () => {
-    const state = await saveRequirementAction("gaa", "ops", IDLE, form({}));
+    const state = await sendSaveRequirement("gaa", "ops", IDLE, form({}));
     expect(state.status).toBe("done");
     expect(saveTrainingRequirement).toHaveBeenCalledWith("tok-1", {
       course_name: "Fire safety",
@@ -71,7 +93,7 @@ describe("required training actions", () => {
     { valid_months: "1.5" },
     { valid_months: "121" },
   ])("refuses %o before the API is asked", async (values) => {
-    const state = await saveRequirementAction("gaa", "ops", IDLE, form(values));
+    const state = await sendSaveRequirement("gaa", "ops", IDLE, form(values));
     expect(state.status).toBe("error");
     expect(saveTrainingRequirement).not.toHaveBeenCalled();
   });
@@ -82,7 +104,7 @@ describe("required training actions", () => {
       reason: "refused",
       message: "Training requirement not found",
     });
-    expect(await removeRequirementAction("gaa", ID, IDLE)).toEqual({
+    expect(await sendRemoveRequirement("gaa", ID, IDLE)).toEqual({
       status: "error",
       message: "Training requirement not found",
     });
@@ -93,8 +115,8 @@ describe("required training actions", () => {
       state: "not-granted",
       organisations: [ORG],
     });
-    const saved = await saveRequirementAction("other", "ops", IDLE, form({}));
-    const removed = await removeRequirementAction("other", ID, IDLE);
+    const saved = await sendSaveRequirement("other", "ops", IDLE, form({}));
+    const removed = await sendRemoveRequirement("other", ID, IDLE);
     expect([saved.status, removed.status]).toEqual(["error", "error"]);
     expect(saveTrainingRequirement).not.toHaveBeenCalled();
     expect(removeTrainingRequirement).not.toHaveBeenCalled();

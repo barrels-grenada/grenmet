@@ -8,7 +8,11 @@ import {
   removeRequirementAction,
   saveRequirementAction,
 } from "@/app/[orgSlug]/training/requirements/actions";
-import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
+import {
+  HiddenFields,
+  SELECT_CLASS,
+  SetupMessage,
+} from "@/components/setup-field";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /** Require a course in one department. A plain form, so it works with scripts off. */
@@ -23,7 +27,7 @@ export function AddRequirement({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState(
-    saveRequirementAction.bind(null, orgSlug, department.id),
+    saveRequirementAction,
     SETUP_FORM_IDLE
   );
   return (
@@ -32,9 +36,13 @@ export function AddRequirement({
       aria-label={`Require training in ${department.name}`}
       className="grid max-w-md gap-4 pt-3 text-sm"
     >
+      <HiddenFields
+        values={{ department_id: department.id, org_slug: orgSlug }}
+      />
       <label className="space-y-1" htmlFor={`${id}-course`}>
         <span>Training</span>
         <Input
+          className="min-h-11"
           id={`${id}-course`}
           list={`${id}-courses`}
           maxLength={200}
@@ -70,6 +78,7 @@ export function AddRequirement({
       <label className="space-y-1" htmlFor={`${id}-months`}>
         <span>Months it counts (optional)</span>
         <Input
+          className="min-h-11"
           id={`${id}-months`}
           inputMode="numeric"
           max={120}
@@ -83,7 +92,7 @@ export function AddRequirement({
         </span>
       </label>
       <div>
-        <Button disabled={pending} type="submit">
+        <Button className="min-h-11" disabled={pending} type="submit">
           {pending ? "Saving…" : "Require this training"}
         </Button>
       </div>
@@ -102,11 +111,14 @@ export function RemoveRequirement({
   requirementId: string;
 }) {
   const [state, action, pending] = useActionState(
-    removeRequirementAction.bind(null, orgSlug, requirementId),
+    removeRequirementAction,
     SETUP_FORM_IDLE
   );
   return (
     <form action={action}>
+      <HiddenFields
+        values={{ org_slug: orgSlug, requirement_id: requirementId }}
+      />
       <Button
         aria-label={`Stop requiring ${courseName}`}
         className="min-h-11"

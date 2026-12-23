@@ -3,7 +3,11 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useId } from "react";
 import { confirmReadSignAction } from "@/app/[orgSlug]/me/read-and-sign/actions";
-import { CheckboxField, SetupMessage } from "@/components/setup-field";
+import {
+  CheckboxField,
+  HiddenFields,
+  SetupMessage,
+} from "@/components/setup-field";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
 /** The confirmation of one document. A plain form, so it works with scripts off. */
@@ -18,7 +22,7 @@ export function ConfirmReadSign({
 }) {
   const id = useId();
   const [state, action, pending] = useActionState(
-    confirmReadSignAction.bind(null, orgSlug, versionId),
+    confirmReadSignAction,
     SETUP_FORM_IDLE
   );
   return (
@@ -27,6 +31,7 @@ export function ConfirmReadSign({
       aria-label={`Confirm ${title}`}
       className="space-y-2 text-sm"
     >
+      <HiddenFields values={{ org_slug: orgSlug, version_id: versionId }} />
       <CheckboxField id={`${id}-understood`} name="understood">
         I have read and understood it
       </CheckboxField>

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { formText } from "@/lib/form-text";
 import { confirmReadSign } from "@/lib/hr-read-sign";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -13,11 +14,11 @@ import type { SetupFormState } from "@/lib/setup-form-state";
  * refuses when the document was not opened or has a newer version.
  */
 export async function confirmReadSignAction(
-  orgSlug: string,
-  versionId: string,
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
+  const orgSlug = formText(data, "org_slug");
+  const versionId = formText(data, "version_id");
   const session = await requireSession(`/${orgSlug}/me/read-and-sign`);
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted" || !isUuid(versionId)) {

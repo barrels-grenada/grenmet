@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { formText } from "@/lib/form-text";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import {
   removeTrainingRequirement,
@@ -13,11 +14,6 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot set training in this organisation.";
 const MAX_MONTHS = 120;
-
-function text(data: FormData, key: string): string {
-  const raw = data.get(key);
-  return typeof raw === "string" ? raw.trim() : "";
-}
 
 async function openOrganisation(orgSlug: string) {
   const session = await requireSession(`/${orgSlug}/training/requirements`);
@@ -37,17 +33,16 @@ function refresh(orgSlug: string) {
  * that the department is within the caller's scope.
  */
 export async function saveRequirementAction(
-  orgSlug: string,
-  departmentId: string,
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
+  const orgSlug = formText(data, "org_slug");
   const open = await openOrganisation(orgSlug);
   if (!open) {
     return { status: "error", message: NO_ACCESS };
   }
-  const course = text(data, "course_name");
-  const months = text(data, "valid_months");
+  const course = formText(data, "course_name");
+  const months = formText(data, "valid_months");
   const count = months ? Number(months) : null;
   if (
     !course ||
@@ -61,8 +56,8 @@ export async function saveRequirementAction(
   }
   const outcome = await saveTrainingRequirement(open.accessToken, {
     organisation_id: open.organisation.id,
-    department_id: departmentId,
-    position: text(data, "position") || null,
+    department_id: formText(data, "department_id"),
+    position: formText(data, "position") || null,
     course_name: course,
     valid_months: count,
   });
@@ -78,10 +73,11 @@ export async function saveRequirementAction(
 
 /** Stop requiring a course. Training records are not touched. */
 export async function removeRequirementAction(
-  orgSlug: string,
-  requirementId: string,
-  _previous: SetupFormState
+  _previous: SetupFormState,
+  data: FormData
 ): Promise<SetupFormState> {
+  const orgSlug = formText(data, "org_slug");
+  const requirementId = formText(data, "requirement_id");
   const open = await openOrganisation(orgSlug);
   if (!(open && isUuid(requirementId))) {
     return { status: "error", message: NO_ACCESS };

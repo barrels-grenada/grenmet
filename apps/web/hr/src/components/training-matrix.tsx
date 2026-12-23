@@ -72,7 +72,7 @@ export function TrainingMatrix({ matrix }: { matrix: TrainingMatrixPublic }) {
         {matrix.data.map((person) => (
           <li className="space-y-3 px-4 py-4" key={person.user_id}>
             <div>
-              <h3 className="font-medium break-words">{person.name}</h3>
+              <h2 className="font-medium break-words">{person.name}</h2>
               <p className="text-muted-foreground text-sm">{role(person)}</p>
             </div>
             <PersonTraining cells={person.cells} courses={matrix.courses} />
@@ -89,7 +89,7 @@ export function TrainingMatrix({ matrix }: { matrix: TrainingMatrixPublic }) {
             <thead className="bg-muted">
               <tr>
                 <th
-                  className="bg-muted sticky left-0 px-4 py-3 font-medium"
+                  className="bg-muted sticky left-0 min-w-56 px-4 py-3 align-bottom font-medium"
                   scope="col"
                 >
                   Employee

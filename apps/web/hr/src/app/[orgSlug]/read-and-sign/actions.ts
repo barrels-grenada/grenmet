@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
+import { formText } from "@/lib/form-text";
 import {
   publishReadSign,
   remindReadSign,
@@ -17,11 +18,6 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot do this in this organisation.";
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
-
-function text(data: FormData, key: string): string {
-  const raw = data.get(key);
-  return typeof raw === "string" ? raw.trim() : "";
-}
 
 async function openOrganisation(orgSlug: string) {
   const session = await requireSession(`/${orgSlug}/read-and-sign`);
@@ -58,23 +54,23 @@ function problemWith(
 }
 
 /**
- * Put out a document, or a new version when `documentId` is set. On success
+ * Put out a document, or a new version when `document_id` is set. On success
  * the page of the document opens, so a refresh cannot send it twice.
  */
 export async function publishReadSignAction(
-  orgSlug: string,
-  documentId: string | null,
   _previous: PublishState,
   data: FormData
 ): Promise<PublishState> {
+  const orgSlug = formText(data, "org_slug");
+  const documentId = formText(data, "document_id") || null;
   const values: PublishState["values"] = {
     departments: data
       .getAll("department_ids")
       .filter((id): id is string => typeof id === "string"),
-    dueOn: text(data, "due_on"),
+    dueOn: formText(data, "due_on"),
     everyone: data.get("everyone") === "on",
-    note: text(data, "change_note"),
-    title: text(data, "title"),
+    note: formText(data, "change_note"),
+    title: formText(data, "title"),
   };
   const refuse = (message: string): PublishState => ({
     message,
@@ -119,10 +115,11 @@ export async function publishReadSignAction(
 }
 
 export async function remindReadSignAction(
-  orgSlug: string,
-  documentId: string,
-  _previous: SetupFormState
+  _previous: SetupFormState,
+  data: FormData
 ): Promise<SetupFormState> {
+  const orgSlug = formText(data, "org_slug");
+  const documentId = formText(data, "document_id");
   const open = await openOrganisation(orgSlug);
   if (!(open && isUuid(documentId))) {
     return { status: "error", message: NO_ACCESS };
@@ -151,11 +148,11 @@ export async function remindReadSignAction(
 }
 
 export async function withdrawReadSignAction(
-  orgSlug: string,
-  documentId: string,
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
+  const orgSlug = formText(data, "org_slug");
+  const documentId = formText(data, "document_id");
   const open = await openOrganisation(orgSlug);
   if (!(open && isUuid(documentId))) {
     return { status: "error", message: NO_ACCESS };

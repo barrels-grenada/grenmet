@@ -38,6 +38,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldMinus, UserRoundCog, X } from "lucide-react";
+import type { Dispatch, SetStateAction } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
@@ -178,10 +179,12 @@ function heldRoleIdsOf(assignments: Assignments): ReadonlySet<string> {
 function forgetHeldTicks(
   ticked: string[],
   held: ReadonlySet<string>,
-  setTicked: (next: string[]) => void
+  setTicked: Dispatch<SetStateAction<string[]>>
 ) {
-  const left = ticked.filter((id) => !held.has(id));
-  if (left.length < ticked.length) setTicked(left);
+  if (!ticked.some((id) => held.has(id))) return;
+  // From the newest ticks, not from these: when the dialog changes to somebody else,
+  // they are emptied in the same pass.
+  setTicked((current) => current.filter((id) => !held.has(id)));
 }
 
 /** Why a role that the list calls inactive is not among the roles to add. */
@@ -419,15 +422,16 @@ function ManageUser({
   const heldRoleIds = heldRoleIdsOf(assignments);
   forgetHeldTicks(selectedRoleIds, heldRoleIds, setSelectedRoleIds);
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
-  // Read right before sending: a role can leave the list while a code is asked for.
-  const offeredIds = useRef<readonly string[]>([]);
-  useLayoutEffect(() => {
-    offeredIds.current = roles.map((r) => r.id);
-  });
   // Only roles the admin can still see and tick are ever sent.
   const selectedRoles = assignableRoles.filter((r) =>
     selectedRoleIds.includes(r.id)
   );
+  // Read right before sending: a role can lose its tick, or its place in the list, while
+  // a code is asked for.
+  const tickedIds = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    tickedIds.current = selectedRoles.map((r) => r.id);
+  });
 
   const expiryIsDate = isEmptyOrDate(roleExpiry, expiryField.unfinished);
   const assignHint = assignHintFor({
@@ -489,37 +493,40 @@ function ManageUser({
   }
 
   /**
-   * Why a role must not go out now, or null. The API takes a second assignment of the
-   * same role, and revoking one of the two would leave the access in place. Somebody else
-   * can have given it since the list was drawn, while a code was asked for, or while the
-   * role before it was sent.
+   * Why a role must not go out now, or null. What goes out is what is ticked in the open
+   * dialog, up to the last moment. And the API takes a second assignment of the same
+   * role, where revoking one of the two would leave the access in place: somebody else can
+   * have given it since the list was drawn, while a code was asked for, or while the role
+   * before it was sent.
    */
   async function whyNot(
-    role: RolePublic
+    role: RolePublic,
+    session: typeof sessionRef.current
   ): Promise<{ done: boolean; why: string } | null> {
     const now = await readAssignments();
+    if (session !== sessionRef.current) {
+      return { done: true, why: "Manage was closed before it was sent." };
+    }
     if (!now) {
       return {
         done: false,
         why: "the roles this person has could not be checked. Try again.",
       };
     }
-    // Nobody can tick a role that the list shows as had. When it is there now, that is
-    // newer than this look: Manage was opened again while the answer was on its way.
-    const list = queryClient.getQueryData<UserRoleAssignmentsPublic>(
-      authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } })
-    );
-    if (heldRoleIdsOf([...now, ...(list?.data ?? [])]).has(role.id)) {
+    if (heldRoleIdsOf(now).has(role.id)) {
       return { done: true, why: "this person has it already." };
     }
-    return offeredIds.current.includes(role.id)
+    return tickedIds.current.includes(role.id)
       ? null
-      : { done: true, why: "it is no longer on the list of roles." };
+      : { done: true, why: "it is not ticked any more." };
   }
 
   /** Looks again, sends one role and returns its outcome. */
-  async function assignOne({ body, role }: RoleRequest): Promise<RoleOutcome> {
-    const stop = await whyNot(role);
+  async function assignOne(
+    { body, role }: RoleRequest,
+    session: typeof sessionRef.current
+  ): Promise<RoleOutcome> {
+    const stop = await whyNot(role, session);
     if (stop) {
       return {
         roleId: role.id,
@@ -547,11 +554,14 @@ function ManageUser({
   }
 
   /** One call per role; stops at the first step-up refusal, which hits them all. */
-  async function assignBatch(requests: RoleRequest[]) {
+  async function assignBatch(
+    requests: RoleRequest[],
+    session: typeof sessionRef.current
+  ) {
     const outcomes: RoleOutcome[] = [];
     for (const [index, request] of requests.entries()) {
       try {
-        outcomes.push(await assignOne(request));
+        outcomes.push(await assignOne(request, session));
       } catch (error) {
         if (!isStepUpRequired(error)) throw error;
         return { outcomes, waiting: requests.slice(index) };
@@ -561,8 +571,8 @@ function ManageUser({
   }
 
   /**
-   * Shows what happened to a batch. The requests are already sent: when the dialog was
-   * closed meanwhile, a toast says what was not assigned. `settled` leaves the selection.
+   * Shows what happened to a batch, or says it in toasts when the dialog was closed
+   * meanwhile. `settled` leaves the selection.
    */
   function showOutcomes(
     session: typeof sessionRef.current,
@@ -570,8 +580,11 @@ function ManageUser({
     settled: RoleOutcome[],
     waiting: boolean
   ) {
+    const given = all.filter((o) => o.assigned).map((o) => o.roleName);
+    const praise = `Assigned ${given.join(", ")} to ${user.username}`;
     if (session !== sessionRef.current) {
       const problems = all.flatMap((o) => (o.assigned ? [] : [o.message]));
+      if (given.length > 0) toast.success(praise);
       if (problems.length > 0) {
         toast.error(`${user.username}: ${problems.join(" ")}`);
       }
@@ -582,9 +595,7 @@ function ManageUser({
     if (!waiting && all.every((outcome) => outcome.assigned)) {
       // Full success: one toast, no inline copy.
       setRoleResults(null);
-      toast.success(
-        `Assigned ${all.map((outcome) => outcome.roleName).join(", ")} to ${user.username}`
-      );
+      toast.success(praise);
     } else if (all.length > 0) {
       // Partial failure: the successes stay visible beside the refusals.
       setRoleResults(all);
@@ -604,7 +615,7 @@ function ManageUser({
   ): Promise<void> {
     const session = sessionRef.current;
     setRoleResults(earlier.length > 0 ? earlier : null);
-    const { outcomes, waiting } = await assignBatch(requests);
+    const { outcomes, waiting } = await assignBatch(requests, session);
     const all = [...earlier, ...outcomes];
     const settled = outcomes.filter((o) => o.assigned || o.done);
     showOutcomes(session, all, settled, waiting.length > 0);

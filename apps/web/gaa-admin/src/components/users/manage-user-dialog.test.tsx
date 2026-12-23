@@ -1,5 +1,8 @@
 import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
-import { configureApiClient } from "@barrelsgd/api-client";
+import {
+  authGetRoleAssignmentsQueryKey,
+  configureApiClient,
+} from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -1971,7 +1974,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(posts).toEqual([expect.objectContaining({ role_id: "r-staff" })]);
   });
 
-  it("believes the newer list when an older look at the roles is answered late", async () => {
+  it("sends no role when Manage was closed during the look, also when it is open again", async () => {
     const said = vi.spyOn(toast, "error");
     said.mockClear();
     const posts = vi.fn();
@@ -2003,10 +2006,104 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     answer();
     await waitFor(() =>
       expect(said).toHaveBeenCalledExactlyOnceWith(
-        "jcharles: staff was not assigned: this person has it already."
+        "jcharles: staff was not assigned: Manage was closed before it was sent."
       )
     );
     expect(posts).not.toHaveBeenCalled();
+  });
+
+  it("stops a batch when Manage is closed, and says what was given and what not", async () => {
+    const given = vi.spyOn(toast, "success");
+    const not = vi.spyOn(toast, "error");
+    given.mockClear();
+    not.mockClear();
+    const { held, answer } = holdResponse();
+    const posts = vi.fn();
+    server.use(
+      recordWith({}),
+      http.post(ASSIGN_URL, async () => {
+        posts();
+        await held;
+        return HttpResponse.json({ id: "a-2" }, { status: 201 });
+      })
+    );
+    const { show } = renderManage();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    fireEvent.click(await readyAssign());
+    await waitFor(() => expect(posts).toHaveBeenCalledOnce());
+    show(false);
+    answer();
+    await waitFor(() =>
+      expect(not).toHaveBeenCalledExactlyOnceWith(
+        "jcharles: guide was not assigned: Manage was closed before it was sent."
+      )
+    );
+    expect(given).toHaveBeenCalledExactlyOnceWith("Assigned staff to jcharles");
+    await settle();
+    expect(posts).toHaveBeenCalledOnce();
+  });
+
+  it("does not send a role after the code that lost its tick meanwhile", async () => {
+    const posts = vi.fn();
+    let given: unknown[] = [];
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, () =>
+        HttpResponse.json({ data: given, count: given.length })
+      ),
+      http.post(ASSIGN_URL, () => {
+        posts();
+        return needsCode();
+      }),
+      codeAccepted()
+    );
+    const { queryClient } = renderDialog(MANY_ROLES);
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(await readyAssign());
+    await screen.findByLabelText("Authenticator code");
+    // Somebody else gives the role, and takes it away again.
+    given = [GIVEN];
+    await act(() => queryClient.invalidateQueries());
+    await screen.findByRole("button", { name: "Revoke staff" });
+    given = [];
+    await act(() => queryClient.invalidateQueries());
+    expect(
+      await screen.findByRole("checkbox", { name: "staff" })
+    ).not.toBeChecked();
+    verifyCode();
+    expect(
+      await screen.findByText(
+        "staff was not assigned: it is not ticked any more."
+      )
+    ).toBeVisible();
+    expect(posts).toHaveBeenCalledOnce();
+  });
+
+  it("carries no tick over to the next person, whose roles are known already", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/hr/employment/:userId`, () =>
+        HttpResponse.json(RECORD)
+      ),
+      http.get(ASSIGN_URL, ({ request }) => {
+        const next = new URL(request.url).searchParams.get("user_id") === "u-2";
+        const data = next ? [GIVEN] : [];
+        return HttpResponse.json({ data, count: data.length });
+      })
+    );
+    const { queryClient, showUser } = renderDialog(MANY_ROLES);
+    queryClient.setQueryData(
+      authGetRoleAssignmentsQueryKey({ query: { user_id: "u-2" } }),
+      { data: [GIVEN], count: 1 }
+    );
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    showUser({ ...USER, id: "u-2" });
+    await screen.findByRole("button", { name: "Revoke staff" });
+    expect(screen.getByRole("checkbox", { name: "guide" })).not.toBeChecked();
   });
 
   it("gives a role in one press when one look fails and the next one works", async () => {

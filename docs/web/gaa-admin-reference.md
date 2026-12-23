@@ -70,9 +70,10 @@ again after a code, the person's roles are read once more and a role they have b
 now is left out: the API takes a second assignment of the same role. An assignment
 counts as had until its own end has passed, also while it is suspended (a
 deactivated account, an ended employment).
-Otherwise a request that was refused for a code is sent again unchanged. Closing
-Manage or switching people cancels the waiting change; a refusal that arrives after
-that is told in a toast (`useStepUpRetry().isGone`).
+Otherwise a request that was refused for a code is sent again unchanged, as long as
+its role is still ticked. Closing Manage or switching people cancels the waiting
+change and what has not been sent yet; what was not made, and a refusal that arrives
+after that, is told in a toast (`useStepUpRetry().isGone`).
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.

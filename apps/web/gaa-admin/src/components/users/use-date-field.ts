@@ -5,8 +5,8 @@ import { useCallback, useRef, useState } from "react";
 /**
  * A date that is typed only in part reads as an empty value, and empty means "no end"
  * in these forms. The field itself knows better (`validity.badInput`). Look at it when
- * it changes, when it is left and right before sending: a date that was never whole
- * changes no value, so no change event comes.
+ * it changes, at each key, when it is left and right before sending: a date that was
+ * never whole changes no value, so no change event comes.
  */
 export function useDateField() {
   const ref = useRef<HTMLInputElement>(null);

@@ -157,19 +157,41 @@ type Assignments = UserRoleAssignmentsPublic["data"];
  * The roles that a person has, or gets back by themselves. A deactivated account or an
  * ended employment only suspends an assignment: a second one would stand beside it
  * later. A role can be given again when its own end has passed, or when the one that is
- * suspended belongs to another employer.
+ * suspended belongs to another employer: with a deactivated account nobody can tell
+ * whether it is suspended for that reason.
  */
 function heldRoleIdsOf(
   assignments: Assignments,
-  employerId: string | null | undefined
+  employerId: string | null | undefined,
+  accountIsActive: boolean
 ): ReadonlySet<string> {
   const now = Date.now();
   const held = assignments.filter((a) => {
     if (a.is_effective !== false) return true;
     if (a.effective_to && Date.parse(a.effective_to) <= now) return false;
-    return !employerId || (a.organisation_id ?? employerId) === employerId;
+    if (!(accountIsActive && employerId)) return true;
+    return (a.organisation_id ?? employerId) === employerId;
   });
   return new Set(held.map((a) => a.role_id));
+}
+
+/** Why a role that the list calls inactive is not among the roles to add. */
+function InactiveRoleNote({
+  assignments,
+  held,
+}: {
+  assignments: Assignments;
+  held: ReadonlySet<string>;
+}) {
+  const waits = assignments.some(
+    (a) => a.is_effective === false && held.has(a.role_id)
+  );
+  return waits ? (
+    <p className="text-muted-foreground text-sm">
+      An inactive role can come back by itself, so it is not offered again. To
+      give it anew, revoke it first.
+    </p>
+  ) : null;
 }
 
 /** An older list is still shown while it is read again: that counts as not known yet. */
@@ -382,8 +404,9 @@ function ManageUser({
   // treated as a missing record, so a network blip does not block assigning.
   const hasNoEmployment = isMissingEmployment(employmentQuery);
   const employerId = employmentQuery.data?.organisation_id;
+  const isActive = user.is_active !== false;
 
-  const heldRoleIds = heldRoleIdsOf(assignments, employerId);
+  const heldRoleIds = heldRoleIdsOf(assignments, employerId, isActive);
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
   // Read right before sending: a role can leave the list while a code is asked for.
   const offeredIds = useRef<readonly string[]>([]);
@@ -498,9 +521,8 @@ function ManageUser({
       if (!now) {
         return "the roles this person has could not be checked. Try again.";
       }
-      if (heldRoleIdsOf(now, body.organisation_id).has(role.id)) {
-        return "this person has it already.";
-      }
+      const had = heldRoleIdsOf(now, body.organisation_id, isActive);
+      if (had.has(role.id)) return "this person has it already.";
       return offeredIds.current.includes(role.id)
         ? null
         : "it is no longer on the list of roles.";
@@ -750,6 +772,7 @@ function ManageUser({
                 );
               })}
             </div>
+            <InactiveRoleNote assignments={assignments} held={heldRoleIds} />
             {isSuperuser && (
               <label className="space-y-1 text-sm" htmlFor="assignment-scope">
                 Assignment scope
@@ -808,6 +831,7 @@ function ManageUser({
                   setRoleExpiry(event.target.value);
                   expiryField.check();
                 }}
+                onKeyUp={expiryField.check}
                 ref={expiryField.ref}
                 type="datetime-local"
                 value={roleExpiry}

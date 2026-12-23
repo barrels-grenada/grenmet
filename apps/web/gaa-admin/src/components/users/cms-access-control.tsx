@@ -67,75 +67,73 @@ export function CmsAccessControl({
     setCmsAccess(stored);
     setCmsError(stepUp.waiting ? CHANGED_ELSEWHERE_MESSAGE : null);
   }, [open, stored, stepUp.cancel, stepUp.waiting, user.username]);
-  // Closing the dialog can take this section away while its request is on the way.
-  useLayoutEffect(
-    () => () => {
-      session.current = { open: false, stored: null };
-    },
-    []
-  );
-
   // Locked while it saves or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
 
+  // Closing the dialog takes this section away, also while a request is on its way.
+  const isClosed = () => stepUp.isGone() || !session.current.open;
+
   /** The change cannot go on: its value, its person or its screen is not the same. */
   function sayEnded() {
-    const now = session.current;
-    if (now.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
-    else if (now.open) toast.info(cmsNotChangedMessage(user.username));
-    else toast.info(notMadeMessage(user.username));
+    if (isClosed()) toast.info(notMadeMessage(user.username));
+    else if (session.current.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+    else toast.info(cmsNotChangedMessage(user.username));
   }
 
-  /** The access as it is stored now, or null when it cannot be read. */
-  async function readStored(): Promise<CmsAccess | null> {
+  /** Nothing was sent. Said at the field, or in a toast when that is closed. */
+  function sayNotSent(atTheField: string, why: string) {
+    if (isClosed()) toast.info(cmsNotChangedMessage(user.username, why));
+    else setCmsError(atTheField);
+  }
+
+  /** The person as stored now, or null when that cannot be read. */
+  async function readPerson(): Promise<UserPublic | null> {
     try {
-      const now = await authGetUserById({
+      return await authGetUserById({
         path: { user_id: user.id },
         throwOnError: true,
       }).unwrap();
-      return now.cms_access ?? "none";
     } catch (error) {
       reportError(error, "cms-access-check");
       return null;
     }
   }
 
-  /** Nothing was sent: somebody else changed the access, or it cannot be read. */
-  function sayStored(now: CmsAccess | null) {
-    if (!session.current.open) {
-      const why = now
-        ? "somebody else changed it meanwhile"
-        : "what is stored could not be checked";
-      toast.info(cmsNotChangedMessage(user.username, why));
-    } else if (now) {
-      session.current = { open, stored: now };
-      setCmsAccess(now);
-      setCmsError(CHANGED_ELSEWHERE_MESSAGE);
-    } else {
-      setCmsError(NOT_CHECKED_MESSAGE);
-    }
-  }
-
   /**
-   * Somebody else can have taken the access away since the list was drawn, or while a
-   * code was asked for. This change must not give it back.
+   * Whether what is stored is still what this change was made on. Somebody else can have
+   * taken the access away since the list was drawn, while a code was asked for, or during
+   * this look, when the list brings it first. The change must not give it back.
    */
-  async function isStillStored(known: CmsAccess | null): Promise<boolean> {
-    const now = await readStored();
-    if (now === known) return true;
-    sayStored(now);
-    if (now) {
-      await queryClient.invalidateQueries({
-        queryKey: authGetUsersQueryKey({}),
-      });
+  async function isStillStored(started: typeof session.current) {
+    const person = await readPerson();
+    if (!person) {
+      sayNotSent(NOT_CHECKED_MESSAGE, "what is stored could not be checked");
+      return false;
     }
+    const now = person.cms_access ?? "none";
+    const listIsNewer = session.current !== started && !isClosed();
+    if (listIsNewer) sayEnded();
+    else if (person.is_superuser) {
+      toast.info(cmsNotChangedMessage(user.username));
+    } else if (now === started.stored) return true;
+    else {
+      session.current = { ...session.current, stored: now };
+      setCmsAccess(now);
+      sayNotSent(
+        CHANGED_ELSEWHERE_MESSAGE,
+        "somebody else changed it meanwhile"
+      );
+    }
+    await queryClient.invalidateQueries({
+      queryKey: authGetUsersQueryKey({}),
+    });
     return false;
   }
 
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
     setCmsError(null);
-    if (!(await isStillStored(started.stored))) return;
+    if (!(await isStillStored(started))) return;
     try {
       await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -155,7 +153,7 @@ export function CmsAccessControl({
       toast.success("CMS access updated. The user must sign in to CMS again.");
     } catch (error) {
       if (isStepUpRequired(error)) {
-        if (session.current !== started) sayEnded();
+        if (isClosed() || session.current !== started) sayEnded();
         else if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => saveCmsAccess(true));
         return;

@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { StrictMode } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -436,8 +437,17 @@ describe("ManageUserDialog — department & employment", () => {
     // Nothing on screen changes until the admin asks.
     expect(screen.getByLabelText("Position")).toHaveValue("Observer");
     expect(screen.getByLabelText("Employee #")).toHaveValue("MET-2");
+    // A last day that is typed only in part goes with the other edits.
+    const lastDay = screen.getByLabelText("Last day of employment");
+    Object.defineProperty(lastDay, "validity", {
+      configurable: true,
+      value: { badInput: true },
+    });
+    fireEvent.blur(lastDay);
+    expect(lastDay).toHaveAttribute("aria-invalid", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Load latest values" }));
+    expect(lastDay).not.toHaveAttribute("aria-invalid", "true");
     await waitFor(() =>
       expect(screen.getByLabelText("Position")).toHaveValue("Senior Observer")
     );
@@ -1885,26 +1895,36 @@ describe("ManageUserDialog — changes waiting for a code", () => {
   });
 
   it.each([
-    ["is suspended with the account", { is_effective: false }, false],
+    ["is suspended with the account", { is_effective: false }, false, false],
     [
       "has not ended yet",
       { effective_to: "2099-01-01T00:00:00Z", is_effective: false },
+      true,
       false,
     ],
     [
       "has ended",
       { effective_to: "2020-01-01T00:00:00Z", is_effective: false },
       true,
+      true,
     ],
     [
       "belongs to another employer",
       { is_effective: false, organisation_id: "other" },
       true,
+      true,
     ],
-    ["counts, at another employer", { organisation_id: "other" }, false],
+    [
+      "belongs to another employer and may be suspended with the account",
+      { is_effective: false, organisation_id: "other" },
+      false,
+      false,
+    ],
+    ["counts, at another employer", { organisation_id: "other" }, true, false],
   ])(
     "offers a role again or not when the one the person has %s",
-    async (_, had, offered) => {
+    async (...args) => {
+      const [, had, active, offered] = args;
       server.use(
         recordWith({}),
         http.get(ASSIGN_URL, () =>
@@ -1914,13 +1934,18 @@ describe("ManageUserDialog — changes waiting for a code", () => {
           })
         )
       );
-      renderDialog(MANY_ROLES, { ...USER, is_active: false });
+      renderDialog(MANY_ROLES, { ...USER, is_active: active });
       await screen.findByRole("button", { name: "Revoke staff" });
       await screen.findByRole("button", { name: "Save employment" });
       expect(screen.queryAllByRole("checkbox", { name: "staff" })).toHaveLength(
         offered ? 1 : 0
       );
       expect(screen.getByRole("checkbox", { name: "guide" })).toBeVisible();
+      const note = screen.queryByText(
+        "An inactive role can come back by itself",
+        { exact: false }
+      );
+      expect(note !== null).toBe(!offered && "is_effective" in had);
     }
   );
 
@@ -1991,14 +2016,52 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       expect(assign).toHaveAccessibleDescription(UNFINISHED_EXPIRY);
       await settle();
       expect(posts).toHaveLength(0);
-      // Emptied again: no value changed, so only leaving the field tells.
+      // Emptied again: no value changed, so the last key tells it.
       typed.takenAway();
-      fireEvent.blur(expiry);
+      fireEvent.keyUp(expiry, { key: "Delete" });
+      expect(expiry).toHaveAttribute("aria-invalid", "false");
       fireEvent.click(assign);
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({ effective_to: null });
     }
   );
+
+  it("does not carry a half-typed expiry over to the next person", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/hr/employment/:userId`, () =>
+        HttpResponse.json(RECORD)
+      )
+    );
+    const { showUser } = renderDialog();
+    await screen.findByRole("button", { name: "Save employment" });
+    const expiry = screen.getByLabelText("Access expiry");
+    typedInPart(expiry);
+    fireEvent.blur(expiry);
+    expect(expiry).toHaveAttribute("aria-invalid", "true");
+    showUser({ ...USER, id: "u-2" });
+    const next = screen.getByLabelText("Access expiry");
+    expect(next).not.toBe(expiry);
+    expect(next).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("sends no employment when the last day is typed in part and Save is pressed at once", async () => {
+    const bodies: unknown[] = [];
+    server.use(recordWith({}), patchRecord(bodies));
+    renderDialog();
+    const lastDay = await screen.findByLabelText("Last day of employment");
+    fireEvent.change(screen.getByLabelText("Position"), {
+      target: { value: "Forecaster" },
+    });
+    typedInPart(lastDay);
+    fireEvent.click(screen.getByRole("button", { name: "Save employment" }));
+    expect(
+      screen.getByText(
+        "The last day is not complete. Finish it, or press Clear last day."
+      )
+    ).toBeVisible();
+    await settle();
+    expect(bodies).toHaveLength(0);
+  });
 
   it("does not save an employment without a last day while one is typed only in part", async () => {
     const bodies: unknown[] = [];
@@ -2373,6 +2436,126 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       expect(saves).toHaveBeenCalledTimes(sent + 1);
     }
   );
+
+  it("believes the list when that is newer than its own look at the CMS access", async () => {
+    const writer = { ...USER, cms_access: "writer" as const };
+    const { held, answer } = holdResponse();
+    const looks = vi.fn();
+    const saves = vi.fn();
+    server.use(
+      noRecord(),
+      http.get(`${BASE}/api/v1/auth/users/u-1`, async () => {
+        looks();
+        await held;
+        return HttpResponse.json(writer);
+      }),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        saves();
+        return HttpResponse.json(USER);
+      })
+    );
+    const { showUser } = renderDialog(ROLES, writer);
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "publisher" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await waitFor(() => expect(looks).toHaveBeenCalledOnce());
+    showUser({ ...USER, cms_access: "none" });
+    answer();
+    expect(
+      await screen.findByText(
+        "CMS access changed elsewhere. Your change was cancelled."
+      )
+    ).toHaveAttribute("role", "alert");
+    expect(access).toHaveValue("none");
+    expect(saves).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["was changed by somebody else", 200, "somebody else changed it meanwhile"],
+    ["cannot be read", 503, "what is stored could not be checked"],
+  ])(
+    "says in a toast that no CMS access was changed when what is stored %s and Manage was closed",
+    async (_, status, why) => {
+      const said = vi.spyOn(toast, "info");
+      said.mockClear();
+      const { held, answer } = holdResponse();
+      const looks = vi.fn();
+      server.use(
+        noRecord(),
+        http.get(`${BASE}/api/v1/auth/users/u-1`, async () => {
+          looks();
+          await held;
+          return HttpResponse.json(
+            { ...USER, cms_access: "publisher" },
+            { status }
+          );
+        })
+      );
+      const { show } = renderManage();
+      const access = await screen.findByRole("combobox", {
+        name: "CMS access",
+      });
+      fireEvent.change(access, { target: { value: "writer" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+      await waitFor(() => expect(looks).toHaveBeenCalledOnce());
+      show(false);
+      answer();
+      await waitFor(() =>
+        expect(said).toHaveBeenCalledExactlyOnceWith(
+          `The CMS access of jcharles was not changed: ${why}.`
+        )
+      );
+    }
+  );
+
+  it("changes no CMS access when the person has become an administrator meanwhile", async () => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    const saves = vi.fn();
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+        saves();
+        return needsCode();
+      }),
+      codeAccepted()
+    );
+    renderDialog();
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await screen.findByLabelText("Authenticator code");
+    storedUser = { ...USER, is_superuser: true };
+    verifyCode();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "The CMS access of jcharles was not changed: it can no longer be changed here."
+      )
+    );
+    expect(saves).toHaveBeenCalledOnce();
+  });
+
+  it("saves CMS access in React's strict mode, where a screen is mounted twice", async () => {
+    const saves: unknown[] = [];
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        saves.push(await request.json());
+        return HttpResponse.json(USER);
+      })
+    );
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <ManageUserDialog open roles={ROLES} user={USER} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    await waitFor(() => expect(saves).toEqual([{ cms_access: "writer" }]));
+  });
 
   it("changes no CMS access when what is stored cannot be read", async () => {
     const saves = vi.fn();

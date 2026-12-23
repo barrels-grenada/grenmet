@@ -540,6 +540,7 @@ export function EmploymentSection({
                 editEmployment({ end_date: e.target.value });
                 lastDay.check();
               }}
+              onKeyUp={lastDay.check}
               ref={lastDay.ref}
               type="date"
               value={emp.end_date}

@@ -324,6 +324,7 @@ _PARSER_TRICKS = [
     "https://fcm.googleapis.com\x00.evil.com/x",
     "https://fcm.googleapis.com./x",
     "https://a.fcm.googleapis.com./x",
+    "https://fcm.googleapis.com:/x",
     "https://fcm.googleapis.com:8443/x",
     "https://fcm.googleapis.com:80/x",
     "https://fcm.googleapis.com:99999/x",

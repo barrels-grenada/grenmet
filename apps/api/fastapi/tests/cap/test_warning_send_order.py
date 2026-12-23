@@ -817,3 +817,36 @@ async def test_a_browser_that_left_does_not_send_a_run_back_to_the_front(
 
     # The one not tried yet comes first, then those that failed.
     assert asked[2:] == [d, a]
+
+
+@pytest.mark.parametrize("msg_type", [CapMessageType.ALERT, CapMessageType.CANCEL])
+@pytest.mark.usefixtures("push_on")
+async def test_an_unexpected_error_at_one_browser_does_not_hold_up_the_others(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    msg_type: CapMessageType,
+) -> None:
+    first, second, third = sorted(await _browsers(db_async, "one", "two", "three"))
+    asked: list[str] = []
+
+    async def send(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        asked.append(str(subscription.id))
+        if str(subscription.id) == first:
+            raise RuntimeError("broken")  # Every time, not once.
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    message = await _message(db_async)
+    if msg_type == CapMessageType.CANCEL:
+        message = await _message(db_async, message, msg_type=msg_type)
+    job = await _work(db_async, await _queue(db_async, message, "publish.push"))
+
+    assert asked == [first, second, third]
+    assert job.status == CapJobStatus.FAILED
+    await _work(db_async, job)
+    # The retry tries that one again, and nobody else twice.
+    assert asked[3:] == [first]
+    assert job.status == CapJobStatus.FAILED
+    assert await _failure_counts(db_async) == {first: 0, second: 0, third: 0}

@@ -91,4 +91,5 @@ async function load() {
   renderAlerts(alertList, alertStatus, parseAlerts(alertsBody));
 }
 
-load();
+// getJson never rejects, and the static card already names the official source.
+void load();

@@ -80,7 +80,8 @@ it("is over before the answer that comes while the page goes", async () => {
   function Page() {
     const readFirst = useReadBeforeSending();
     useEffect(() => {
-      readFirst(() => held.promise).then(press);
+      // readFirst never rejects: every end is a value.
+      void readFirst(() => held.promise).then(press);
     }, [readFirst]);
     // Runs as the page goes, before the clean-up of any useEffect.
     useLayoutEffect(() => () => held.resolve("read"), []);

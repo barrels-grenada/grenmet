@@ -160,6 +160,7 @@ function StaffEditor({
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
+            waits={outOfDate ? APPROVAL_WAITS : undefined}
           />
         </div>
       )}
@@ -663,6 +664,8 @@ interface Setup {
 
 const SETUP_KEY = ["hr-staff-setup"] as const;
 const LIST_HINT = "Show accounts awaiting employer assignment";
+const APPROVAL_WAITS =
+  "Approval waits until the page was read again, so that nobody is moved back. Select Try again above.";
 const SAVE_WAITS =
   "Saving waits until the page was read again, so that nothing older is stored. Select Try again above; what you typed stays.";
 
@@ -678,14 +681,23 @@ async function readSetup(
     readPolicies(organisationId),
     unassigned && organisationId ? readStaff(organisationId) : people,
   ] as const;
-  // A refusal of any of them ends the screen, also when another one failed before it.
-  const failures = (await Promise.allSettled(reads)).flatMap(
-    (result): unknown[] => (result.status === "rejected" ? [result.reason] : [])
-  );
-  if (failures.length > 0) {
-    return Promise.reject(failures.find(refusalOf) ?? failures[0]);
-  }
-  const [staff, grades, policies, colleagues] = await Promise.all(reads);
+  // A refusal ends the screen at once, also when another read never answers. Any other
+  // failure waits for the rest, so that it does not hide a refusal behind it.
+  const orRefusal = <T,>(read: Promise<T>): Promise<T> =>
+    read.catch(async (reason: unknown) => {
+      if (refusalOf(reason)) return Promise.reject(reason);
+      const failures = (await Promise.allSettled(reads)).flatMap(
+        (result): unknown[] =>
+          result.status === "rejected" ? [result.reason] : []
+      );
+      return Promise.reject(failures.find(refusalOf) ?? reason);
+    });
+  const [staff, grades, policies, colleagues] = await Promise.all([
+    orRefusal(reads[0]),
+    orRefusal(reads[1]),
+    orRefusal(reads[2]),
+    orRefusal(reads[3]),
+  ]);
   return { colleagues, grades, policies, staff };
 }
 
@@ -708,8 +720,8 @@ function isScreenQuery(queryKey: readonly unknown[]): boolean {
  * The page is read again in the background after each change. A field of a person starts
  * anew when its stored value has changed, a grade or a policy when anything of it has; what
  * is typed elsewhere stays. A change can end after the other list was chosen: then that one
- * is read. After a failed read the details of a person can be typed but not saved until a
- * read succeeds. One refusal (401 or 403) of any read of the screen removes what it kept, the
+ * is read. After a failed read the details of a person can be typed but not saved, and nobody
+ * can be approved, until a read succeeds. One refusal (401 or 403) of any read of the screen removes what it kept, the
  * dialog of a new account too, and says that access has ended; it shows again only after a
  * read succeeds.
  */
@@ -803,7 +815,7 @@ export function StaffSetupManager({
           message={
             setup.data
               ? "The staff could not be read again, so this page may be out of date."
-              : hrApiErrorMessage(setup.error)
+              : hrApiErrorMessage(setup.error, { reading: true })
           }
           onRetry={() => setup.refetch()}
         />

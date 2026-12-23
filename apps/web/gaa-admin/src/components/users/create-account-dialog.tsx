@@ -60,9 +60,10 @@ function CreateAccount({
           username: String(form.get("username") ?? "").trim(),
         },
       });
-      await queries.invalidateQueries({ queryKey: authGetUsersQueryKey({}) });
-      onCreated?.();
+      // Before the list is read again: until then the form could be sent a second time.
       if (mine === opening.current) setUser(created);
+      onCreated?.();
+      await queries.invalidateQueries({ queryKey: authGetUsersQueryKey({}) });
     } catch (caught) {
       reportError(caught, "account-create");
       if (mine === opening.current)

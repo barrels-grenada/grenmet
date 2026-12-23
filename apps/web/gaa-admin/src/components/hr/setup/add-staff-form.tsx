@@ -44,6 +44,8 @@ interface AddStaffFormProps {
   onNotKnown?: (text: string) => void;
   organisationId?: string;
   submitLabel?: string;
+  /** Why nothing can be sent for now. What was chosen stays. */
+  waits?: string;
 }
 
 /** Why nothing was saved, or null when nobody knows whether it was. */
@@ -74,6 +76,7 @@ export function AddStaffForm({
   onNotKnown,
   organisationId,
   submitLabel = "Add staff",
+  waits,
 }: AddStaffFormProps) {
   const fieldId = useId();
   const rolesQuery = useAllRoles();
@@ -243,8 +246,13 @@ export function AddStaffForm({
               }}
             />
           )}
+          {waits && (
+            <p className="text-sm" role="note">
+              {waits}
+            </p>
+          )}
           <div>
-            <Button disabled={busy || !grade} type="submit">
+            <Button disabled={busy || !grade || Boolean(waits)} type="submit">
               {busy ? "Saving…" : submitLabel}
             </Button>
           </div>

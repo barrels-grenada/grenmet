@@ -449,7 +449,7 @@ describe("AttendanceTimesheet", () => {
         ).not.toBeInTheDocument()
       );
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The server did not answer. Try again in a minute."
+        "The server did not answer. Check whether it was saved before you try again."
       );
 
       await userEvent.click(

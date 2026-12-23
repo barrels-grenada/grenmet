@@ -773,6 +773,9 @@ it("closes the code prompt when a later policy save goes through without it", as
 
 const LIST_HINT = "Show accounts awaiting employer assignment";
 const READ_REFUSED = "Your account cannot see the staff list any more.";
+const APPROVAL_WAITS =
+  "Approval waits until the page was read again, so that nobody is moved back. Select Try again above.";
+const IDENTITY = /verified this person's identity/u;
 const SAVE_WAITS =
   "Saving waits until the page was read again, so that nothing older is stored. Select Try again above; what you typed stays.";
 const OTHER_DEPARTMENT_GRADE = {
@@ -974,6 +977,27 @@ it("a late answer for a closed account dialog does not replace the form of the n
     screen.getByRole("heading", { name: "Create a work account" })
   ).toBeInTheDocument();
   expect(screen.getByLabelText("First name")).toHaveValue("Second");
+});
+
+it("asks for the identity check again when a refresh brings another address", async () => {
+  let email = user.email;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([{ ...user, email }])
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.click(await screen.findByRole("checkbox", { name: IDENTITY }));
+  expect(screen.getByRole("checkbox", { name: IDENTITY })).toBeChecked();
+  email = "another@example.com";
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh onboarding status" })
+  );
+  await screen.findByText("another@example.com", { selector: "span" });
+  expect(
+    await screen.findByRole("checkbox", { name: IDENTITY })
+  ).not.toBeChecked();
 });
 
 it("keeps what is typed when a refresh changes another field of the same person", async () => {
@@ -1183,6 +1207,25 @@ it("does not undo an approval in another department when the page cannot be read
   await saveNow();
 });
 
+it("a refusal counts at once, also when another read of the page never answers", async () => {
+  renderSetup();
+  await screen.findByText("Test Staff · draft");
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/grades`, async () => {
+      await delay("infinite");
+      return HttpResponse.json([]);
+    }),
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json({ detail: "Forbidden" }, { status: 403 })
+    )
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh onboarding status" })
+  );
+  expect(await screen.findByText(READ_REFUSED)).toBeInTheDocument();
+  expect(screen.queryByText("Test Staff · draft")).toBeNull();
+});
+
 it("a refusal counts also when another read of the page fails before it", async () => {
   renderSetup();
   await screen.findByText("Test Staff · draft");
@@ -1263,14 +1306,22 @@ it.each([
       : null;
     saveSetup();
     await waitFor(() => expect(saved).toHaveLength(1));
+    const approval = () =>
+      screen.getByRole("button", { name: "Approve staff access" });
+    if (!readable) {
+      await screen.findByText(OUT_OF_DATE);
+      expect(approval()).toBeDisabled();
+      expect(screen.getByText(APPROVAL_WAITS)).toBeInTheDocument();
+      stored = { ...before, ...MOVED };
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    }
     await waitFor(() =>
       expect(screen.getByLabelText("Department and grade")).toHaveValue(
         "GMS_OTHER_TECH"
       )
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve staff access" })
-    );
+    await waitFor(() => expect(approval()).toBeEnabled());
+    fireEvent.click(approval());
     await waitFor(() => expect(approvals).toHaveLength(1));
     expect(approvals[0]).toMatchObject({
       department_id: "other_department",

@@ -51538,6 +51538,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52178,6 +52188,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52260,6 +52280,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52356,6 +52386,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52390,7 +52430,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -52479,7 +52519,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -124357,10 +124397,24 @@
               }
             ],
             "title": "Note"
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
-        "title": "CapAlertAction"
+        "title": "CapAlertAction",
+        "description": "Submit or approve."
       },
       "CapAlertCreate": {
         "properties": {
@@ -124801,6 +124855,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "content_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Version",
+            "description": "Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists."
           },
           "references": {
             "items": {
@@ -126141,6 +126207,19 @@
             "type": "boolean",
             "title": "Confirm Imported",
             "default": false
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
@@ -127938,6 +128017,19 @@
             ],
             "title": "Note"
           },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
+          },
           "confirm_imported": {
             "type": "boolean",
             "title": "Confirm Imported",
@@ -128894,6 +128986,25 @@
         "type": "object",
         "title": "CapWebhookUpdate",
         "description": "Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."
+      },
+      "CapWithdrawAction": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "CapWithdrawAction",
+        "description": "Cancel or expire. A published text cannot be edited, so no version is compared."
       },
       "Captions": {
         "properties": {
@@ -161674,6 +161785,92 @@
         ],
         "title": "PublicWarningGroup"
       },
+      "PublicWarningLater": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapStatus"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapProfileDraftRequestPropertiesLevelEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWarningPropertiesColourAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "Name of its hazard group"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "event",
+          "headline",
+          "areas",
+          "expires",
+          "severity",
+          "status",
+          "group",
+          "starts"
+        ],
+        "title": "PublicWarningLater"
+      },
       "PublicWarnings": {
         "properties": {
           "as_of": {
@@ -161692,6 +161889,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Activecount"
+          },
+          "later": {
+            "items": {
+              "$ref": "#/components/schemas/PublicWarningLater"
+            },
+            "type": "array",
+            "title": "Later",
+            "description": "Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.",
+            "default": []
           }
         },
         "type": "object",

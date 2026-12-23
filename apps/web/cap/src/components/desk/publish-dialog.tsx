@@ -316,12 +316,13 @@ export function StepDialog({
   );
 }
 
-/** A tick is for the version it was given for: a newer one on the page clears it. */
+/** A tick is for the text it was given for: another text on the page clears it. */
 function useTick(alert: CapAlertPublic) {
   const [tickedFor, setTickedFor] = useState<string | null>(null);
+  const version = alert.content_version ?? alert.updated_at;
   return [
-    tickedFor === alert.updated_at,
-    (checked: boolean) => setTickedFor(checked ? alert.updated_at : null),
+    tickedFor === version,
+    (checked: boolean) => setTickedFor(checked ? version : null),
   ] as const;
 }
 
@@ -381,6 +382,7 @@ function tickFirst(both: boolean): string {
 export function EmergencyDialog({
   alert,
   finalFocus,
+  notice,
   onClose,
   onConfirm,
   onReason,
@@ -390,6 +392,8 @@ export function EmergencyDialog({
 }: {
   readonly alert: CapAlertPublic;
   readonly finalFocus: FinalFocus;
+  /** What the public loses until the start of this Update; it blocks nothing. */
+  readonly notice: string | null;
   readonly onClose: () => void;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
@@ -414,6 +418,7 @@ export function EmergencyDialog({
         {open ? (
           <EmergencyForm
             alert={alert}
+            notice={notice}
             onConfirm={onConfirm}
             onReason={onReason}
             problems={problems}
@@ -428,6 +433,7 @@ export function EmergencyDialog({
 
 function EmergencyForm({
   alert,
+  notice,
   onConfirm,
   onReason,
   problems,
@@ -435,6 +441,7 @@ function EmergencyForm({
   reasonRef,
 }: {
   readonly alert: CapAlertPublic;
+  readonly notice: string | null;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
   readonly problems: readonly string[];
@@ -451,6 +458,11 @@ function EmergencyForm({
     <>
       <ReachBanner alert={alert} emergency goesOut />
       <Summary alert={alert} emergency goesOut />
+      {notice ? (
+        <p className="border-warning bg-warning-soft text-warning-soft-foreground text-body-sm rounded-lg border p-3 font-medium">
+          {notice}
+        </p>
+      ) : null}
       <CheckNotes
         notes={problems}
         title="The check found problems, so this may be refused:"
@@ -468,9 +480,12 @@ function EmergencyForm({
         />
       </div>
       <p className="text-body-sm">
-        The desk first checks whether someone changed this warning. If it cannot
-        read the saved warning within 3 seconds, it publishes without that
-        check.
+        If someone changed this warning after you opened it, it does not go out
+        and you can read the new text. If the desk cannot read the saved warning
+        within 3 seconds, or cannot compare it,{" "}
+        {alert.content_version
+          ? "only the warning service checks this."
+          : "nobody checks this: read the warning once more before you confirm."}
       </p>
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />

@@ -19,7 +19,7 @@ export function WarningsPanel({
   if (warnings.length === 0) {
     return (
       <p className="text-muted-foreground text-sm" role="status">
-        No GMS warnings are in effect.
+        No public GMS warnings are in effect.
       </p>
     );
   }

@@ -14,7 +14,7 @@ vi.mock("@/lib/event-icons", () => ({
 }));
 
 const NOTHING = /There are no weather alerts in effect/u;
-const NOT_YET = /^No alert is in effect yet/u;
+const WHERE = "Read below where and when it starts.";
 const STARTS = /· starts Sun 18 Oct, 14:00$/u;
 const ACTIVE = /· 1 active$/u;
 
@@ -83,7 +83,7 @@ describe("the start page and the text list", () => {
     list(later);
     render(await HomePage());
     expect(screen.getByText("1 alert starts later")).toBeVisible();
-    expect(screen.getByText(NOT_YET)).toBeVisible();
+    expect(screen.getByText(WHERE)).toBeVisible();
     expect(screen.queryByText("No active alerts")).toBeNull();
     expect(screen.queryByText(NOTHING)).toBeNull();
     const section = screen.getByRole("region", {
@@ -100,7 +100,7 @@ describe("the start page and the text list", () => {
     list(later, active);
     render(await HomePage());
     expect(screen.getByText(ACTIVE)).toBeVisible();
-    expect(screen.queryByText(NOT_YET)).toBeNull();
+    expect(screen.queryByText(WHERE)).toBeNull();
     const section = screen.getByRole("region", {
       name: "Alerts that start later",
     });

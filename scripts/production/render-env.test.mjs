@@ -657,6 +657,8 @@ test("notification recipient policy rejects malformed domains without echoing th
   }
 });
 
+const NO_TEST_RECIPIENTS =
+  /^::warning title=No test recipients::NON_PRODUCTION_RECIPIENTS is not set/gmu;
 const STAGING_SECRET_LINE =
   /^\s+NON_PRODUCTION_RECIPIENTS: \$\{\{ inputs\.environment == 'staging' && secrets\.NON_PRODUCTION_RECIPIENTS \|\| '' \}\}$/u;
 
@@ -705,13 +707,33 @@ test("a list of test recipients that is wrong or open to the public stops the de
   }
 });
 
-test("the deploy passes the test recipients as a secret, and to staging only", () => {
-  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
-  const lines = workflow
-    .split("\n")
-    .filter((line) => line.trim().startsWith("NON_PRODUCTION_RECIPIENTS:"));
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], STAGING_SECRET_LINE);
+test("a deploy of staging without test recipients goes on and says so once", () => {
+  for (const [environment, configured, times] of [
+    ["staging", undefined, 1],
+    ["staging", " , ", 1],
+    ["staging", "tester@example.test", 0],
+    ["production", undefined, 0],
+  ]) {
+    const { result } = renderFor(environment, {
+      NON_PRODUCTION_RECIPIENTS: configured,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.stdout.match(NO_TEST_RECIPIENTS)?.length ?? 0,
+      times,
+      `${environment}, ${configured}`
+    );
+  }
+});
+
+test("the workflows pass the test recipients as a secret, and to staging only", () => {
+  for (const name of ["deploy", "postgres-major-upgrade"]) {
+    const lines = readFileSync(`.github/workflows/${name}.yml`, "utf8")
+      .split("\n")
+      .filter((line) => line.trim().startsWith("NON_PRODUCTION_RECIPIENTS:"));
+    assert.equal(lines.length, 1, name);
+    assert.match(lines[0], STAGING_SECRET_LINE);
+  }
 });
 
 test("app single sign-on secrets must differ per app and are never echoed", () => {
@@ -2453,6 +2475,8 @@ function renderStorage(environment, change) {
     const { result, output } = renderFor(environment, {
       ...UNSET_STORAGE,
       GITHUB_STEP_SUMMARY: summary,
+      // Set, so that the summary has nothing else to say.
+      NON_PRODUCTION_RECIPIENTS: "tester@example.test",
       ...change,
     });
     const storage = Object.fromEntries(

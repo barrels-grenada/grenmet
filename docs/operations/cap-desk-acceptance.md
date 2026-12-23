@@ -44,7 +44,7 @@ Check the expected reach of an `Actual`, `Public` test alert.
 | Webhooks and browser or app push | Expect “Held: test environment”. |
 | Newsletter | Only listed, confirmed and unsuppressed subscribers if the digest includes the warning. |
 | Duty staff and the author | A notification within an hour of the warning's expiry, if it is still published (`src/cap/gms_sweeps.py`). |
-| GMS staff | Check that only listed staff receive the warning in the bell or by email. |
+| GMS staff | The bell in the portal rings for all GMS staff except the person who published. Check that the email reaches listed staff only. **Request review** also notifies approvers. |
 | Anyone with the address | `api.staging.barrels.gd` is open without the Cloudflare Access sign-in (`docs/deployment.md`), so the public CAP endpoints under `/api/cap/` can be read by anyone. |
 
 Check the same limits for cancellations and updates.

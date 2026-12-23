@@ -391,8 +391,11 @@ see "Deploy and GitHub settings" below.
 Use `NON_PRODUCTION_RECIPIENTS` for warning and newsletter subscribers, other
 product lists, staff mail and event reminders. A domain authorizes every mailbox
 on that domain. Prefer individual addresses. Keep the list out of source control.
-On staging the same list limits in-app staff notices and warning announcements.
-Local developers can preview those notices in the bell.
+The bell in the portal is not limited: it reaches nobody outside, and staff who
+rehearse on staging need it.
+
+Set the list before the first deploy that reads it. Without a list the deploy goes
+on and says so in one line, and staging holds everything that nobody asked for.
 
 Sign-in, confirmation, password, email change and two-step messages requested
 by the recipient bypass this list, as do invitations and order and booking

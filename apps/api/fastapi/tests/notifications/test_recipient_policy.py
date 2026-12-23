@@ -174,7 +174,6 @@ def test_production_ignores_the_list(
     for channel in ("push", "webhook", "social"):
         assert not recipients.held(channel)
     assert not recipients.uses_test_list()
-    assert not recipients.restrict_staff_inbox()
 
 
 @pytest.mark.parametrize("environment", ["local", "staging", "production"])

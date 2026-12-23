@@ -1,5 +1,6 @@
 """Notifications: workflow events, preferences, settings, email outbox, sweeps."""
 
+import uuid
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from decimal import Decimal
@@ -47,6 +48,7 @@ from src.notifications.schemas import (
     NotificationSettingUpdate,
 )
 from src.organisations.models import OrganisationKind, PlatformOrganisation
+from src.push import service as push_service
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -527,32 +529,42 @@ async def _queued(db: AsyncSession, user: User) -> NotificationDelivery:
 
 @pytest.mark.usefixtures("email_on")
 @pytest.mark.parametrize("event_key", ["notifications.notice", "gms.warning_changed"])
-async def test_staff_broadcast_restricts_the_bell_and_email_together(
+async def test_the_bell_rings_while_the_email_and_the_browser_alert_are_held(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, event_key: str
 ) -> None:
-    listed = await make_user(db_async)
-    other = await make_user(db_async)
+    """Somebody who is not on the list sees a notice in the portal, and nowhere else."""
+    person = await make_user(db_async)
     monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
-    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", listed.email)
+    monkeypatch.setattr(
+        email_settings, "NON_PRODUCTION_RECIPIENTS", "somebody.else@example.test"
+    )
     count = await notification_service.notify(
         db_async,
         event_key=event_key,
         organisation_id="gaa",
-        recipients=(listed.id, other.id),
+        recipients=(person.id,),
         context={"title": "Notice", "headline": "Warning"},
     )
     await db_async.commit()
     assert count == 1
-    inbox = notification_service.list_inbox
-    assert (await inbox(session=db_async, user=listed)).count == 1
-    assert (await inbox(session=db_async, user=other)).count == 0
-    [hidden] = await _inbox(db_async, other)
-    assert hidden.title == "Held: test environment"
-    assert hidden.body == ""
-    [delivery] = await _deliveries(db_async, hidden)
-    assert delivery.status == DeliveryStatus.SKIPPED.value
-    assert delivery.last_error == "Held: test environment"
-    assert delivery.next_retry_at is None
+    inbox = await notification_service.list_inbox(session=db_async, user=person)
+    assert inbox.count == 1
+    [notice] = await _inbox(db_async, person)
+    assert notice.in_bell
+    assert recipients.HELD not in notice.title
+
+    await dispatch.process_due_deliveries(session=db_async)
+    [delivery] = await _deliveries(db_async, notice)
+    await db_async.refresh(delivery)
+    assert (delivery.status, delivery.last_error) == (
+        DeliveryStatus.SKIPPED.value,
+        recipients.HELD,
+    )
+    browser = push_service.PushTarget(
+        id=uuid.uuid4(), endpoint="https://push.example.test/1", p256dh="", auth=""
+    )
+    outcome = await push_service.send(browser, {"title": notice.title})
+    assert outcome.held
 
 
 @pytest.mark.usefixtures("email_on")

@@ -330,11 +330,12 @@ def app_storage(environment, deployment_environment):
     return values, used
 
 
-def allowed_test_recipients(environment, deployment_environment):
+def allowed_test_recipients(environment, deployment_environment, notices):
     """The people whom staging may write to unasked (docs/env.md, "Test recipients").
 
     Production writes to everybody and never gets the list. An error names no entry: the
-    log of a deploy is public. Without a list staging writes to nobody unasked."""
+    log of a deploy is public. Without a list the deploy goes on and says so: staging then
+    writes to nobody unasked."""
     if deployment_environment != "staging":
         return ""
     entries = [entry.strip() for entry in environment.get("NON_PRODUCTION_RECIPIENTS", "").split(",")]
@@ -343,6 +344,12 @@ def allowed_test_recipients(environment, deployment_environment):
         raise ValueError("NON_PRODUCTION_RECIPIENTS must be comma-separated email addresses or domain names")
     if any(entry.lower() in PUBLIC_MAIL for entry in entries):
         raise ValueError("NON_PRODUCTION_RECIPIENTS names a public mail provider as a domain: list the addresses instead")
+    if not entries and notices is not None:
+        notices.append((
+            "No test recipients",
+            "NON_PRODUCTION_RECIPIENTS is not set: staging sends the mail that people ask for and holds all the"
+            " rest (docs/env.md, Test recipients).",
+        ))
     return ",".join(entries)
 
 
@@ -651,7 +658,7 @@ def render(config, environment, notices=None):
     storage, legacy_used = app_storage(environment, deployment_environment)
     values.update(storage)
     if legacy_used and notices is not None:
-        notices.append(storage_notice(legacy_used))
+        notices.append(("Deprecated deploy setting", storage_notice(legacy_used)))
     for key in STAGING_ONLY_SECRETS:
         users = environment.get(key, "") if deployment_environment == "staging" else ""
         if deployment_environment == "staging" and not users:
@@ -669,7 +676,7 @@ def render(config, environment, notices=None):
     ):
         raise ValueError("NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS must contain comma-separated domain names")
     values["NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS"] = ",".join(domains)
-    values["NON_PRODUCTION_RECIPIENTS"] = allowed_test_recipients(environment, deployment_environment)
+    values["NON_PRODUCTION_RECIPIENTS"] = allowed_test_recipients(environment, deployment_environment, notices)
     # Cloudflare's published Turnstile test keys (1x/2x/3x, zeros, two capital
     # letters) pass or fail every token; staging runs on them, production never (#2635).
     # TURNSTILE_EMERGENCY_OFF does not waive this: a test key is always refused.
@@ -760,8 +767,8 @@ if __name__ == "__main__":
         with os.fdopen(fd, "w") as output:
             output.write(content)
         # Names only, never values: a log annotation and a line in the deploy summary.
-        for notice in notices:
-            print(f"::warning title=Deprecated deploy setting::{notice}")
+        for title, notice in notices:
+            print(f"::warning title={title}::{notice}")
             summary = os.environ.get("GITHUB_STEP_SUMMARY")
             if summary:
                 with open(summary, "a") as handle:

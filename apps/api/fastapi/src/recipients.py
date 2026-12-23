@@ -26,11 +26,6 @@ def uses_test_list() -> bool:
     return settings.ENVIRONMENT != "production" and not capture
 
 
-def restrict_staff_inbox() -> bool:
-    """Local inboxes are previews. Staging staff notices follow the email list."""
-    return settings.ENVIRONMENT not in {"production", "local"}
-
-
 def held(
     kind: EmailKind | Literal["push", "webhook", "social"] | None = None,
     *,
@@ -39,7 +34,8 @@ def held(
     """Only explicit self-service mail bypasses the list outside production.
 
     A push endpoint, webhook or public audience has no recipient mailbox.
-    A provider's domain cannot identify the people behind it.
+    A provider's domain cannot identify the people behind it. The bell in the portal
+    is not asked about: it reaches nobody outside.
     """
     if settings.ENVIRONMENT == "production" or kind == "requested":
         return False

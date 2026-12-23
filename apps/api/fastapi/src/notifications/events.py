@@ -70,7 +70,6 @@ class EventDef:
     default_bell: bool = True
     default_email: bool = True
     email_kind: recipients.EmailKind = "broadcast"
-    staff_broadcast: bool = False
 
 
 Sweep = Callable[[AsyncSession], Awaitable[int]]

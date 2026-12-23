@@ -227,21 +227,6 @@ async def _active_targets(
     )
 
 
-async def _held_notices(
-    session: AsyncSession, event: events.EventDef, active: set[uuid.UUID]
-) -> set[uuid.UUID]:
-    if not event.staff_broadcast or not recipient_policy.restrict_staff_inbox():
-        return set()
-    addresses = await session.execute(
-        select(User.id, User.email).where(User.id.in_(active))
-    )
-    return {
-        user_id
-        for user_id, email in addresses
-        if recipient_policy.held("broadcast", email=email)
-    }
-
-
 async def _choices(
     session: AsyncSession, user_ids: Collection[uuid.UUID], event_key: str
 ) -> dict[uuid.UUID, NotificationPreference]:
@@ -298,7 +283,6 @@ async def count_reachable(
         department_id=None,
         exclude=exclude,
     )
-    active -= await _held_notices(session, event, active)
     if not active:
         return 0
     choices = await _choices(session, active, event_key)
@@ -392,7 +376,6 @@ async def notify(
     if not active:
         return 0
     choices = await _choices(session, active, event_key)
-    held = await _held_notices(session, event, active)
     title = events.render(setting.title, context)[:200]
     body = events.render(setting.body, context)[:1000]
     folded: dict[uuid.UUID, Notification] = {}
@@ -428,9 +411,7 @@ async def notify(
             if event.grouped and keys.get(user_id):
                 occurrences.append((keys[user_id], None))
             continue
-        hold = user_id in held
-        if not hold:
-            queued += 1
+        queued += 1
         existing = folded.get(user_id)
         if existing is not None:
             # SQL expression: concurrent folds each add one instead of
@@ -450,29 +431,23 @@ async def notify(
             recipient_user_id=user_id,
             event_key=event_key,
             organisation_id=organisation_id,
-            title=recipient_policy.HELD if hold else title,
-            body="" if hold else body,
-            link_path=None if hold else link_path,
+            title=title,
+            body=body,
+            link_path=link_path,
             entity_type=entity_type,
             entity_id=entity_id,
             dedupe_key=None if event.grouped else keys.get(user_id),
-            in_bell=in_bell and not hold,
+            in_bell=in_bell,
             group_key=group_key if event.grouped else None,
         )
         session.add(notification)
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
-        if email or hold:
+        if email:
             deliveries.append(
                 NotificationDelivery(
                     notification_id=notification.id,
-                    channel="email" if email else "bell",
-                    status=(
-                        DeliveryStatus.SKIPPED.value
-                        if hold
-                        else DeliveryStatus.PENDING.value
-                    ),
-                    last_error=recipient_policy.HELD if hold else None,
+                    status=DeliveryStatus.PENDING.value,
                 )
             )
     # No ORM relationship orders the inserts, so land parents before the outbox.

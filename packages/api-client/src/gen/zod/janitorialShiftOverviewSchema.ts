@@ -36,6 +36,10 @@ export const janitorialShiftOverviewSchema = z.object({
    */
   endsAt: z.iso.datetime(),
   /**
+   * Cleanersrostered
+   */
+  cleanersRostered: z.int(),
+  /**
    * JanitorialOverviewCounts
    */
   counts: janitorialOverviewCountsSchema,

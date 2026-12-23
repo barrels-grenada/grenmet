@@ -9,4 +9,6 @@ export type JanitorialOverviewPerson = {
    */
   staffId: string;
   name: string | null;
+  lastScanArea: string | null;
+  lastScanAt: string | null;
 };

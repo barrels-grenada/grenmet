@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
-from src.janitorial import access, history
+from src.janitorial import access, history, rhythm
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Area,
@@ -141,7 +141,7 @@ async def my_shifts(
             .order_by(ShiftAssignment.work_date, ShiftPattern.starts_at)
         )
     ).all()
-    areas: dict[int, list[schemas.CleanerArea]] = {}
+    areas: dict[int, list[Area]] = {}
     zone_ids = {zone.id for _, _, zone in rows}
     if zone_ids:
         for zone_id, area in await session.execute(
@@ -150,14 +150,31 @@ async def my_shifts(
             .where(ZoneArea.zone_id.in_(zone_ids), Area.active.is_(True))
             .order_by(Area.sort_order, Area.id)
         ):
-            areas.setdefault(zone_id, []).append(
-                schemas.CleanerArea(
-                    id=area.id,
-                    code=area.code,
-                    name=area.name,
-                    buildingId=area.building_id,
-                )
-            )
+            areas.setdefault(zone_id, []).append(area)
+    area_ids = {area.id for listed in areas.values() for area in listed}
+    every = await rhythm.rhythms(session, list(area_ids))
+    rounds = await rhythm.last_rounds(
+        session,
+        {(a.work_date, pattern.id) for a, pattern, _ in rows},
+        set(every),
+    )
+
+    def shown(
+        assignment: ShiftAssignment, pattern: ShiftPattern, area: Area
+    ) -> schemas.CleanerArea:
+        minutes = every.get(area.id)
+        begins, ends = shift_times(assignment.work_date, pattern)
+        last = rounds.get((assignment.work_date, pattern.id, area.id))
+        return schemas.CleanerArea(
+            id=area.id,
+            code=area.code,
+            name=area.name,
+            buildingId=area.building_id,
+            dueAt=None
+            if minutes is None
+            else rhythm.due_at(last, minutes, begins, ends),
+        )
+
     return [
         schemas.CleanerShift(
             id=assignment.id,
@@ -168,7 +185,7 @@ async def my_shifts(
             zoneId=zone.id,
             zoneName=zone.name,
             note=assignment.note,
-            areas=areas.get(zone.id, []),
+            areas=[shown(assignment, pattern, area) for area in areas.get(zone.id, [])],
         )
         for assignment, pattern, zone in rows
     ]

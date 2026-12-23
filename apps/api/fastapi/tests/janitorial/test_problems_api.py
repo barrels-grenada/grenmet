@@ -156,7 +156,7 @@ async def test_an_unknown_area_answers_like_one_off_the_shift(
 
 
 @pytest.mark.parametrize("blank", ["   ", "\n\t ", "\u00a0 ", "a\x00b"])
-async def test_a_blank_or_nul_text_is_a_422_on_every_route(
+async def test_blank_text_is_no_text_for_a_cleaner_and_a_422_in_public(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
     fresh_weather_engine: Engine,
@@ -172,11 +172,13 @@ async def test_a_blank_or_nul_text_is_a_422_on_every_route(
             f"{BASE}/problems/{uuid4()}/resolve", json={"note": blank}
         )
     public = await _public({**_public_body(), "description": blank})
-    assert mine.status_code == 422
     assert public.status_code == 422
     if "\x00" in blank:
-        assert sup.status_code == 422
-    assert _rows(fresh_weather_engine, "SELECT 1 FROM problems") == []
+        assert mine.status_code == sup.status_code == 422
+        assert _rows(fresh_weather_engine, "SELECT 1 FROM problems") == []
+    else:
+        assert mine.status_code == 201, mine.text
+        assert mine.json()["description"] == ""
 
 
 async def test_the_text_is_stored_stripped(
@@ -195,7 +197,7 @@ async def test_the_text_is_stored_stripped(
     "bad",
     [
         {"category": "weather"},
-        {"description": ""},
+        {"description": "wet\x00"},
         {"description": "x" * 1001},
         {"areaId": "ten"},
     ],
@@ -343,6 +345,71 @@ async def test_resolving_is_scoped_and_happens_once(
     assert done.json()["resolutionNote"] == "Mopped"
     assert again.status_code == 409
     assert by_cleaner.status_code == 403
+
+
+async def test_the_text_may_be_left_out_and_a_retry_still_matches(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    bare = {"areaId": 10, "category": "spill", "idempotencyKey": "outbox-key-0002"}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(f"{BASE}/me/problems", json=bare)
+        again = await client.post(
+            f"{BASE}/me/problems", json={**bare, "description": "  "}
+        )
+        other = await client.post(
+            f"{BASE}/me/problems", json={**bare, "description": "Now with text"}
+        )
+        no_kind = await client.post(f"{BASE}/me/problems", json={"areaId": 10})
+        mine = (await client.get(f"{BASE}/me/problems")).json()
+    assert made.status_code == 201, made.text
+    assert made.json()["description"] == ""
+    assert again.json()["id"] == made.json()["id"]
+    assert other.status_code == 409
+    assert no_kind.status_code == 422
+    assert [row["description"] for row in mine] == [""]
+
+
+async def test_a_report_says_who_has_it_since_when_and_how_it_ended(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(problems, "auth_service", accounts)
+    ids = await _roster(api, accounts)
+    terminal, tower = await _two_reports(api, ids)
+    sup = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [2]}
+        )
+    async with api(*SUPERVISOR, user_id=sup.id) as client:
+        outside = await client.post(f"{BASE}/problems/{terminal}/acknowledge")
+        missing = await client.post(f"{BASE}/problems/{uuid4()}/acknowledge")
+        taken = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+        repeated = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+        listed = (await client.get(f"{BASE}/problems")).json()
+    async with api(*WORK, user_id=ids["sam"]) as client:
+        by_cleaner = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+        waiting = (await client.get(f"{BASE}/me/problems")).json()[0]
+    async with api(*SUPERVISOR, user_id=sup.id) as client:
+        done = await client.post(f"{BASE}/problems/{tower}/resolve", json={})
+        late = await client.post(f"{BASE}/problems/{tower}/acknowledge")
+    async with api(*WORK, user_id=ids["sam"]) as client:
+        sorted_ = (await client.get(f"{BASE}/me/problems")).json()[0]
+    assert outside.status_code == missing.status_code == 404
+    assert by_cleaner.status_code == 403
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["handledBy"] == "Sam Supervisor"
+    assert repeated.json()["handledSince"] == taken.json()["handledSince"]
+    assert listed[0]["handledBy"] == "Sam Supervisor"
+    assert waiting["status"] == "open"
+    assert waiting["handledBy"] == "Sam Supervisor"
+    assert waiting["handledSince"] == taken.json()["handledSince"]
+    assert done.status_code == 200, done.text
+    assert late.status_code == 409
+    assert sorted_["resolvedAt"] is not None
+    assert sorted_["handledBy"] == "Sam Supervisor"
 
 
 # --- public report through the QR label ----------------------------------------

@@ -783,6 +783,7 @@ export { incidentsUpdateCheck } from "./clients/incidentsUpdateCheck.js";
 export { incidentsUpdateChecklistItem } from "./clients/incidentsUpdateChecklistItem.js";
 export { incidentsUpdateIncident } from "./clients/incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./clients/incidentsUpdateParty.js";
+export { janitorialAcknowledgeProblem } from "./clients/janitorialAcknowledgeProblem.js";
 export { janitorialAttachProblemPhoto } from "./clients/janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./clients/janitorialAttachVisitPhoto.js";
 export { janitorialClockIn } from "./clients/janitorialClockIn.js";
@@ -5318,6 +5319,11 @@ export {
   incidentsUpdatePartyMutationOptions,
   useIncidentsUpdateParty,
 } from "./hooks/useIncidentsUpdateParty.js";
+export {
+  janitorialAcknowledgeProblemMutationKey,
+  janitorialAcknowledgeProblemMutationOptions,
+  useJanitorialAcknowledgeProblem,
+} from "./hooks/useJanitorialAcknowledgeProblem.js";
 export {
   janitorialAttachProblemPhotoMutationKey,
   janitorialAttachProblemPhotoMutationOptions,
@@ -19710,6 +19716,19 @@ export { itemListPublicSchema } from "./zod/itemListPublicSchema.js";
 export { itemPublicSchema } from "./zod/itemPublicSchema.js";
 export { itemUpdateSchema } from "./zod/itemUpdateSchema.js";
 export { janitorialAccessSchema } from "./zod/janitorialAccessSchema.js";
+export {
+  janitorialAcknowledgeProblemErrorSchema,
+  janitorialAcknowledgeProblemPathProblemIdSchema,
+  janitorialAcknowledgeProblemPathSchema,
+  janitorialAcknowledgeProblemResponseSchema,
+  janitorialAcknowledgeProblemStatus200Schema,
+  janitorialAcknowledgeProblemStatus401Schema,
+  janitorialAcknowledgeProblemStatus403Schema,
+  janitorialAcknowledgeProblemStatus404Schema,
+  janitorialAcknowledgeProblemStatus409Schema,
+  janitorialAcknowledgeProblemStatus422Schema,
+  janitorialAcknowledgeProblemStatus503Schema,
+} from "./zod/janitorialAcknowledgeProblemSchema.js";
 export { janitorialAreaSchema } from "./zod/janitorialAreaSchema.js";
 export {
   janitorialAttachProblemPhotoBodySchema,

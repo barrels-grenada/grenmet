@@ -98,7 +98,14 @@ class JanitorialShiftBoard(BaseModel):
 
 
 AreaStatus = Literal[
-    "done", "under_way", "unfinished", "due", "late", "missed", "not_planned"
+    "done",
+    "under_way",
+    "unfinished",
+    "due",
+    "late",
+    "missed",
+    "not_planned",
+    "unknown",
 ]
 
 
@@ -106,6 +113,9 @@ class JanitorialOverviewPerson(BaseModel):
     staffId: UUID
     # From Barrels Login; null if the account no longer exists.
     name: str | None
+    # The latest scan on this shift, in the buildings the caller may see.
+    lastScanArea: str | None
+    lastScanAt: UtcDateTime | None
 
 
 class JanitorialOverviewArea(BaseModel):
@@ -113,6 +123,12 @@ class JanitorialOverviewArea(BaseModel):
     areaCode: str
     areaName: str
     status: AreaStatus
+    # The most frequent task of the area's plan; null when it has none.
+    rhythmMinutes: int | None
+    # When the area is next due on this shift; null once nothing more is due.
+    dueAt: UtcDateTime | None
+    # Only when status is late.
+    minutesLate: int | None
     assigned: list[JanitorialOverviewPerson]
     visitedBy: list[JanitorialOverviewPerson]
     # Server times of the latest visit of this shift.
@@ -132,6 +148,7 @@ class JanitorialOverviewCounts(BaseModel):
     late: int
     missed: int
     notPlanned: int
+    unknown: int
     openProblems: int
 
 
@@ -142,5 +159,7 @@ class JanitorialShiftOverview(BaseModel):
     shiftName: str
     startsAt: UtcDateTime
     endsAt: UtcDateTime
+    # 0 means nobody is on this shift in this building.
+    cleanersRostered: int
     counts: JanitorialOverviewCounts
     areas: list[JanitorialOverviewArea]

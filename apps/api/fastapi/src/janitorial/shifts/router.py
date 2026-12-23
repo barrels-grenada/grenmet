@@ -37,7 +37,7 @@ async def get_shift_board(
     "/buildings/{building_id}/shift-overview",
     response_model=schemas.JanitorialShiftOverview,
     summary="Get how one building's areas stand on one shift",
-    description="For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (from half way through the shift), missed (no visit 30 minutes after the end) or not_planned (nobody rostered), with who was rostered, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+    description="For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (past dueAt, from the area's rhythm), missed (no visit 30 minutes after the end), not_planned (nobody rostered) or unknown (it would be late or missed, but nothing has been heard from the rostered cleaners), with who was rostered and where each last scanned, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
     responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
 )
 async def get_shift_overview(

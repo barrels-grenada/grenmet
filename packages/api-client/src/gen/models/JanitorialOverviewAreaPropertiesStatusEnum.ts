@@ -11,6 +11,7 @@ export const janitorialOverviewAreaPropertiesStatusEnum = {
   late: "late",
   missed: "missed",
   not_planned: "not_planned",
+  unknown: "unknown",
 } as const;
 
 export type JanitorialOverviewAreaPropertiesStatusEnum =

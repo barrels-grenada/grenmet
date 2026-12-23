@@ -26,7 +26,7 @@ current in the PR that changes the behaviour.
 - **Clock-in (#2892):** `POST /janitorial/me/shift-assignments/{id}/clock-in` for contractor cleaners, who have no HR employment (so `/hr/attendance/clock` refuses them). Acts only on the caller's own scheduled assignment (another's or unknown is a 404), inside the visit window (15 min before start to 30 after end, Grenada time; else 403), time is the database clock (`shift_clock_ins`, `janitorial_0006`; unique per assignment, so a retry returns the same record with `duplicate=true`/200; optional `idempotencyKey` per cleaner, reused for another shift is 409; phone `deviceTime` is evidence only and must be within a day of server time, else 422). The window check uses the application clock; only the stored time is the database clock (as for visits). Clock-in has no presence proof (no location or QR), so it is a claim, not evidence for pay. A deactivated zone refuses a new clock-in (403, as visits do; an earlier record still returns on retry). Clock-in rows have no purge yet: provisional retention in `docs/security.md`. Clock-in only, no clock-out yet. Tests: `test_cleaner_api.py`.
 
 - **Late scans (#2893):** `POST /me/visits` takes an optional `scannedAt` (offset required) for a scan that waited for signal. More than 5 minutes behind the server, it chooses the shift instead of the server's clock; more than 12 hours is 422; ahead of the server it is ignored. The visit's times stay the server's and `scannedAt` is kept in the visit's `started` change event. It is the phone's claim. Problem reports have no such field yet. Tests: `test_shift_overview.py`.
-- **Shift overview (#2893, `shifts/overview.py`):** `GET /janitorial/buildings/{id}/shift-overview?date=&shiftPatternId=` needs `janitorial.view` and the building in scope (else 404). The roster is the plan: an area with nobody scheduled on a zone holding it is `not_planned`, never `missed`. `late` starts half way through the shift (engineering default until GAA gives a rule); `missed` and `unfinished` start when the 30-minute grace ends. Zones are read as they are now, so editing a zone changes past days.
+- **Shift overview (#2893, `shifts/overview.py`):** `GET /janitorial/buildings/{id}/shift-overview?date=&shiftPatternId=` needs `janitorial.view` and the building in scope (else 404). The roster is the plan: an area with nobody scheduled on a zone holding it is `not_planned`, never `missed`. Rhythm is the area's most frequent active task (bundles are not read); `dueAt` is the last finished round (the phone's scan time for a late send), else the shift start, plus the rhythm, and the shift end when the rhythm does not fit or there is none. `late` is past `dueAt`; `missed` and `unfinished` start when the 30-minute grace ends. **Never a false miss:** where no rostered cleaner has clocked in, scanned or reported on the shift, `late` and `missed` read `unknown`. A later arrival corrects the answer (nothing is stored). `lastScanArea` covers only buildings in the caller's scope. The resolve note is shown to the cleaner who reported (`resolutionNote`). Zones are read as they are now, so editing a zone changes past days.
 
 ## Problems, photos and events
 
@@ -45,3 +45,13 @@ current in the PR that changes the behaviour.
 - **Direction:** decisions and the merged work model are in `docs/products/janitorial-and-transport-data-model.md` → Janitorial decisions. Next (each needs approval): visits, assignments, issues, supplies (P3); inspections, SLA (P4); passenger feedback, flight schedule (P5).
 - Related: ADR-0003.
 - **v2 model:** `docs/products/janitorial-and-transport-data-model.md` (janitorial reference, people and shifts shipped in `janitorial_0002`; later phases still proposals). Read it and the Clean conventions in `docs/products/gaa-clean-quality-cms-proposals.md` before extending this schema.
+
+## What a cleaner reads back
+
+- A report's text is optional; the category is not. An empty text is returned as `""`.
+- `POST /janitorial/problems/{id}/acknowledge` records who is handling an open report
+  (history only, no status of its own): `handledBy` and `handledSince` on both the
+  cleaner's and the supervisor's view.
+- `dueAt` on each area of `GET /janitorial/me/shift-assignments` is the next round
+  of that shift from the area's most frequent task; null without a task, or when no
+  further round falls inside the shift.

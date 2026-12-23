@@ -25,6 +25,18 @@ export const janitorialOverviewAreaSchema = z.object({
   areaName: z.string(),
   status: janitorialOverviewAreaPropertiesStatusEnumSchema,
   /**
+   * Rhythmminutes
+   */
+  rhythmMinutes: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Dueat
+   */
+  dueAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Minuteslate
+   */
+  minutesLate: z.union([z.int(), z.null().nullable()]),
+  /**
    * Assigned
    */
   assigned: z.array(janitorialOverviewPersonSchema),

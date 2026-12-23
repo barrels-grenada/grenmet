@@ -68757,7 +68757,7 @@
           "janitorial"
         ],
         "summary": "Get how one building's areas stand on one shift",
-        "description": "For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (from half way through the shift), missed (no visit 30 minutes after the end) or not_planned (nobody rostered), with who was rostered, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+        "description": "For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (past dueAt, from the area's rhythm), missed (no visit 30 minutes after the end), not_planned (nobody rostered) or unknown (it would be late or missed, but nothing has been heard from the rostered cleaners), with who was rostered and where each last scanned, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
         "operationId": "janitorialGetShiftOverview",
         "security": [
           {
@@ -69923,7 +69923,7 @@
           "janitorial"
         ],
         "summary": "Report a problem at an area",
-        "description": "Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
+        "description": "Reports a problem as the signed-in cleaner; the text may be left out. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
         "operationId": "janitorialReportProblem",
         "requestBody": {
           "content": {
@@ -70484,6 +70484,110 @@
           },
           "403": {
             "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/problems/{problem_id}/acknowledge": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Take on a problem report",
+        "description": "Records that the caller is handling an open problem, so its reporter and other supervisors see who has it and since when. Repeating it changes nothing; another supervisor may take it over. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A resolved problem is a 409.",
+        "operationId": "janitorialAcknowledgeProblem",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "problem_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Problem Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupervisorProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
             "content": {
               "application/json": {
                 "schema": {
@@ -130129,6 +130233,18 @@
           "buildingId": {
             "type": "integer",
             "title": "Buildingid"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
           }
         },
         "type": "object",
@@ -130217,6 +130333,40 @@
             ],
             "title": "Resolvedat"
           },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
+          "handledBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledby"
+          },
+          "handledSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledsince"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/ProofPhoto"
@@ -130236,6 +130386,7 @@
           "status",
           "reportedAt",
           "resolvedAt",
+          "resolutionNote",
           "photos"
         ],
         "title": "CleanerProblem"
@@ -143113,6 +143264,40 @@
           "status": {
             "$ref": "#/components/schemas/JanitorialOverviewAreaPropertiesStatusEnum"
           },
+          "rhythmMinutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhythmminutes"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
+          },
+          "minutesLate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minuteslate"
+          },
           "assigned": {
             "items": {
               "$ref": "#/components/schemas/JanitorialOverviewPerson"
@@ -143166,6 +143351,9 @@
           "areaCode",
           "areaName",
           "status",
+          "rhythmMinutes",
+          "dueAt",
+          "minutesLate",
           "assigned",
           "visitedBy",
           "lastStartedAt",
@@ -143205,6 +143393,10 @@
             "type": "integer",
             "title": "Notplanned"
           },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          },
           "openProblems": {
             "type": "integer",
             "title": "Openproblems"
@@ -143219,6 +143411,7 @@
           "late",
           "missed",
           "notPlanned",
+          "unknown",
           "openProblems"
         ],
         "title": "JanitorialOverviewCounts"
@@ -143240,12 +143433,37 @@
               }
             ],
             "title": "Name"
+          },
+          "lastScanArea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanarea"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
           }
         },
         "type": "object",
         "required": [
           "staffId",
-          "name"
+          "name",
+          "lastScanArea",
+          "lastScanAt"
         ],
         "title": "JanitorialOverviewPerson"
       },
@@ -143407,6 +143625,10 @@
             "format": "date-time",
             "title": "Endsat"
           },
+          "cleanersRostered": {
+            "type": "integer",
+            "title": "Cleanersrostered"
+          },
           "counts": {
             "$ref": "#/components/schemas/JanitorialOverviewCounts"
           },
@@ -143426,6 +143648,7 @@
           "shiftName",
           "startsAt",
           "endsAt",
+          "cleanersRostered",
           "counts",
           "areas"
         ],
@@ -158478,8 +158701,8 @@
           "description": {
             "type": "string",
             "maxLength": 1000,
-            "minLength": 1,
-            "title": "Description"
+            "title": "Description",
+            "default": ""
           },
           "idempotencyKey": {
             "anyOf": [
@@ -158499,8 +158722,7 @@
         "type": "object",
         "required": [
           "areaId",
-          "category",
-          "description"
+          "category"
         ],
         "title": "ProblemCreate"
       },
@@ -175523,6 +175745,40 @@
             ],
             "title": "Resolvedat"
           },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
+          "handledBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledby"
+          },
+          "handledSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledsince"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/ProofPhoto"
@@ -175548,17 +175804,6 @@
               }
             ],
             "title": "Reporterstaffid"
-          },
-          "resolutionNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolutionnote"
           }
         },
         "type": "object",
@@ -175572,11 +175817,11 @@
           "status",
           "reportedAt",
           "resolvedAt",
+          "resolutionNote",
           "photos",
           "buildingId",
           "source",
-          "reporterStaffId",
-          "resolutionNote"
+          "reporterStaffId"
         ],
         "title": "SupervisorProblem"
       },
@@ -190068,7 +190313,8 @@
           "due",
           "late",
           "missed",
-          "not_planned"
+          "not_planned",
+          "unknown"
         ]
       },
       "JanitorialShiftAssignmentPropertiesStatusEnum": {

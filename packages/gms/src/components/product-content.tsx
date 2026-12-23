@@ -51,7 +51,14 @@ function rowsOf(fields: ProductField[], values: Record<string, string>) {
   }
   return rows;
 }
-export function ProductContentView({ content }: { content: ProductContent }) {
+export function ProductContentView({
+  content,
+  showTitle = true,
+}: {
+  content: ProductContent;
+  showTitle?: boolean;
+}) {
+  const SectionHeading = showTitle ? "h3" : "h2";
   const fields = presentationFields(content.kind);
   const sections = [...new Set(fields.map((f) => f.section))];
   const earlier =
@@ -60,7 +67,9 @@ export function ProductContentView({ content }: { content: ProductContent }) {
       : [];
   return (
     <article className="space-y-6">
-      <h2 className="text-xl font-semibold">{productTitle(content.kind)}</h2>
+      {showTitle && (
+        <h2 className="text-xl font-semibold">{productTitle(content.kind)}</h2>
+      )}
       {sections.map((section) => {
         const populated = rowsOf(
           fields.filter((f) => f.section === section),
@@ -69,7 +78,9 @@ export function ProductContentView({ content }: { content: ProductContent }) {
         if (!populated.length) return null;
         return (
           <section className="space-y-3" key={section}>
-            <h3 className="border-b pb-2 font-semibold">{section}</h3>
+            <SectionHeading className="border-b pb-2 font-semibold">
+              {section}
+            </SectionHeading>
             <dl className="grid gap-4 sm:grid-cols-2">
               {populated.map((row) => (
                 <div
@@ -90,7 +101,9 @@ export function ProductContentView({ content }: { content: ProductContent }) {
       })}
       {earlier.length ? (
         <section className="space-y-3">
-          <h3 className="border-b pb-2 font-semibold">Earlier format</h3>
+          <SectionHeading className="border-b pb-2 font-semibold">
+            Earlier format
+          </SectionHeading>
           <dl className="grid gap-4">
             {earlier.map((f) => (
               <div key={f.key}>

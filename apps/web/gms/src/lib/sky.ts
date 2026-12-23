@@ -23,7 +23,8 @@ export function sunTimes(
   { latitude, longitude }: { latitude: number; longitude: number } = GRENADA
 ): { sunrise: Date; sunset: Date } {
   const noon = new Date(`${isoDate}T12:00:00Z`);
-  const n = Math.ceil(toJulian(noon) - J2000 + 0.0008);
+  // UTC noon already falls on a whole Julian day. Rounding up shifts it to tomorrow.
+  const n = toJulian(noon) - J2000;
   const meanNoon = n - longitude / 360;
   const anomaly = (357.5291 + 0.985_600_28 * meanNoon) % 360;
   const m = anomaly * RAD;

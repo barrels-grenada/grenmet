@@ -16,7 +16,7 @@ export default function AlmanacPage() {
         description="Sunrise, sunset, twilight and moon phase for the tri-island state."
         title="Sun and moon"
       />
-      <PlaceholderNotice product="The astronomical times on this page" />
+      <PlaceholderNotice product="The astronomical times" />
       <PageSection heading="Why these times barely move here">
         <Prose
           paragraphs={[

@@ -21,7 +21,7 @@ def identifier(kind: str, key: str) -> UUID:
 
 def product_identity(row: dict[str, Any]) -> tuple[str, str, str | None]:
     source, name = row.get("spider_name") or "unknown", row.get("name") or ""
-    if source == "goes19" and re.match(r"^\d+_.+", name):
+    if source in {"goes19", "ecmwf_charts"} and re.match(r"^\d+_.+", name):
         return source + ":" + re.sub(r"^\d+_", "", name), "goes_filename", None
     if source == "uwyo":
         station = re.fullmatch(r"\d{12}_skewt_(\d{5})\.png", name)

@@ -15,7 +15,7 @@ The NHC feed lives in `src/nhc/` (#2997); its tables stay in this archive databa
 - `GET /api/v1/wxwatch/ready` is anonymous and returns only 204/503.
 - Image bytes are served through authenticated storage routes, never public bucket URLs.
 - `assets.find` does all the database work of a delivery and `assets.deliver` takes no session, so the route releases its connections between the two (#2599); `public_router.image` releases after its lookup.
-- The only anonymous imagery is `public_router.py` (`GET /wxwatch/public/latest`, `/wxwatch/public/images/{id}`): GOES (`goes19`, NOAA/NESDIS public domain) rows only, by id, with CDN cache headers; bytes come from the local archive or a 60 s signed redirect. Never add another source there without an owner decision.
+- The only anonymous imagery is `public_router.py` (`GET /wxwatch/public/latest`, `/wxwatch/public/images/{id}`): rows of the sources in `SOURCES` only, by id, with CDN cache headers: GOES (`goes19`, NOAA/NESDIS public domain) and ECMWF open charts (`ecmwf_charts`, CC BY 4.0, owner decision 23 Dec 2026), each with its credit; a model map always says it is not an official GMS forecast; bytes come from the local archive or a 60 s signed redirect. Never add another source there without an owner decision.
 
 - NHC reads, requests, import and the NHC worker moved to `src/nhc/` (see its `AGENTS.md`). Here, `gms_sweeps.py` and `alerts.py` only read its tables.
 

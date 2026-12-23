@@ -18,7 +18,7 @@ Images default to `data/images`. JSON feeds are disabled by default; enable them
 uv run --frozen --package wxwatch python run_crawlers.py goes19 --feed-dir data/feeds
 ```
 
-Run one source with `uv run --frozen --package wxwatch python run_crawlers.py <spider_name>`, or use `./run_spider.sh <spider_name>`. Available spiders are `goes19`, `sfcana`, `cimss`, `trackthetropics`, and `uwyo`. A source is required; pass `all` explicitly only for a manual run of every source.
+Run one source with `uv run --frozen --package wxwatch python run_crawlers.py <spider_name>`, or use `./run_spider.sh <spider_name>`. Available spiders are `ecmwf_charts`, `goes19`, `sfcana`, `cimss`, `trackthetropics`, and `uwyo`. A source is required; pass `all` explicitly only for a manual run of every source.
 
 ## Required archive API configuration
 
@@ -60,7 +60,8 @@ Create a separate scheduler entry for each spider so each source can have its ow
 
 | Source | Successful output | Freshness | Timeout |
 | --- | --- | --- | --- |
-| `goes19` | 8 products | 3 hours | 15 minutes |
+| `ecmwf_charts` | 2 maps | 9 hours | 5 minutes |
+| `goes19` | 12 pictures | 3 hours | 15 minutes |
 | `sfcana` | 1 product | 18 hours | 10 minutes |
 | `cimss` | 22 products | 24 hours | 20 minutes |
 | `trackthetropics` | Every eligible image on the live page | Fetched during the current run | 30 minutes |

@@ -32,6 +32,8 @@ class ActiveWarning:
     expires: datetime | None
     #: CAP ``parameter`` values by name; the first of a repeated name wins.
     parameters: dict[str, str] = field(default_factory=dict)
+    #: ``areaDesc`` of every area of that info block.
+    areas: tuple[str, ...] = ()
 
 
 ActiveWarningSource = Callable[

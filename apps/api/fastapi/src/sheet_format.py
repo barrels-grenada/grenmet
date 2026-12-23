@@ -1,5 +1,9 @@
-"""Date text shared by the weather sheets (#3001): local time, no zone maths."""
+"""Date text shared by the weather sheets (#3001): local time, no zone maths.
 
+Sheets print the 12-hour clock ("6:00 p.m., Wed 23 Dec").
+"""
+
+import re
 from datetime import datetime
 
 
@@ -10,15 +14,38 @@ def local(value: str) -> datetime | None:
         return None
 
 
+def _twelve_hour(hour: int, minute: int) -> str:
+    if minute == 0 and hour in (0, 12):
+        return "12:00 noon" if hour else "12:00 midnight"
+    half = "p.m." if hour >= 12 else "a.m."
+    return f"{hour % 12 or 12}:{minute:02d} {half}"
+
+
+def time_of_day(value: datetime) -> str:
+    return _twelve_hour(value.hour, value.minute)
+
+
+def clock(value: str) -> str:
+    """A stored "HH:MM" on the 12-hour clock; other typed text as it is."""
+    match = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", value.strip())
+    if not match:
+        return value
+    return _twelve_hour(int(match[1]), int(match[2]))
+
+
+def moment(value: datetime) -> str:
+    return f"{time_of_day(value)}, {value:%a %-d %b}"
+
+
 def when(value: str, *, with_date: bool = True) -> str:
     parsed = local(value)
     if parsed is None:
         return value or "—"
-    return parsed.strftime("%H:%M, %a %-d %b %Y" if with_date else "%H:%M")
+    return f"{moment(parsed)} {parsed.year}" if with_date else time_of_day(parsed)
 
 
 def span_text(start: str, end: str) -> str:
     a, b = local(start), local(end)
     if not (a and b):
         return "—"
-    return f"{a:%H:%M %a %-d %b} to {b:%H:%M %a %-d %b}"
+    return f"{moment(a)} to {moment(b)}"

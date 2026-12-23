@@ -36,6 +36,7 @@ def _info(
         effective=None,
         expires=expires,
         response_types=list(response_types),
+        areas=[SimpleNamespace(area_desc="St. George")],
         parameters=[
             SimpleNamespace(value_name=name, value=value) for name, value in parameters
         ],
@@ -60,6 +61,7 @@ async def test_prefers_the_english_info_and_keeps_the_first_parameter(monkeypatc
     assert warning.event == "Heavy rain"
     assert warning.identifier == "gms-1"
     assert warning.parameters == {"a": "1", "b": "3"}
+    assert warning.areas == ("St. George",)
 
 
 async def test_gives_the_most_severe_block_of_a_warning(monkeypatch):

@@ -101,7 +101,7 @@ def test_each_new_kind_renders_a_pdf(kind):
 def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     values = validation.normalize(
         "marine-forecast",
-        complete("marine-forecast") | MARINE,
+        complete("marine-forecast") | MARINE | {"issuedAt": "2026-09-25T05:00"},
         forecaster="Signed In",
         advisories=SNAPSHOT,
     )
@@ -110,7 +110,7 @@ def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     )
     assert context["title"] == "Marine Forecast"
     assert context["product_code"] == "GMS-MWF-MARINE"
-    assert context["next_update"] == "05:00 AST"
+    assert context["next_update"] == "5:00 a.m. tomorrow"
     assert context["synopsis"] == MARINE["synopsis"]
     assert context["outlook"] == MARINE["outlook"]
     winds = {tile["label"]: tile["value"] for tile in context["wind_tiles"]}
@@ -130,7 +130,7 @@ def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     for text in (
         MARINE["synopsis"],
         MARINE["outlook"],
-        "Alerts and advisories in force",
+        "Impact-based forecast for the sea",
         "Waters of Grenada, Carriacou and Petite Martinique",
     ):
         assert text in html
@@ -145,7 +145,7 @@ def test_marine_sheet_says_when_no_advisories_were_in_force():
     )
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
     html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
+    assert "No warning in force" in html
 
 
 def test_older_marine_revision_with_small_craft_fields_still_renders():
@@ -293,19 +293,19 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
     # Revision saved before alerts were captured.
     html = _marine_html(base | {"advisories": ""})
     assert "Alerts were not captured for this revision." in html
-    assert "were in force at issue" not in html
+    assert "No warning in force" not in html
     # Snapshot taken, nothing in force.
     html = _marine_html(
         base | {"advisories": json.dumps({"complete": True, "items": []})}
     )
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
+    assert "No warning in force" in html
     assert "not captured" not in html
     # Snapshot taken but a source was unreadable: no "none in force" claim.
     html = _marine_html(
         base | {"advisories": json.dumps({"complete": False, "items": []})}
     )
-    assert "were in force at issue" not in html
-    assert "Some warning sources were unavailable at issue" in html
+    assert "No warning in force" not in html
+    assert "Some warnings could not be read at issue" in html
     # Normal snapshot with an item.
     html = _marine_html(base | {"advisories": SNAPSHOT})
     assert ITEM["title"] in html
@@ -335,7 +335,7 @@ def test_land_sheet_without_a_snapshot_is_not_a_false_negative():
 
     assert "Alerts were not captured for this revision." in html({})
     captured = html({"advisories": json.dumps({"complete": True, "items": []})})
-    assert "No CAP alerts or GMS bulletins were in force at issue." in captured
+    assert "No warning in force" in captured
 
 
 def test_a_cap_text_containing_example_does_not_block_publishing():

@@ -93,6 +93,8 @@ async def _cap_items(
                 "validTo": _iso(alert.expires),
                 "reference": f"CAP {alert.identifier}",
                 "identifier": alert.identifier,
+                "areas": ", ".join(alert.areas),
+                "issuedAt": _iso(alert.sent),
                 "sectors": ",".join(
                     parse_sectors(alert.parameters.get(SECTORS_PARAMETER))
                 ),
@@ -122,6 +124,8 @@ async def _bulletin_items(session: AsyncSession) -> list[dict[str, str]]:
                 "validTo": values.get("validTo", ""),
                 "reference": f"GMS {title} bulletin r{product.revision}",
                 "productId": str(product.id),
+                "areas": values.get("area", "").strip(),
+                "issuedAt": values.get("issuedAt", ""),
                 "sectors": ",".join(parse_sectors(values.get("sectors"))),
                 "noticeType": values.get("notice", "").strip(),
             }

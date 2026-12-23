@@ -93,15 +93,13 @@ def test_matrix_matches_standard_ibf_layout():
 
 
 def test_advisory_validity_is_shown_in_grenada_time():
-    item = ITEM | {
-        "validFrom": "2026-09-24T12:00:00+00:00",
-        "validTo": "2026-09-25T00:00:00+00:00",
-    }
-    assert forecast_pdf._advisory_valid(item) == "08:00 Thu 24 Sep to 20:00 Thu 24 Sep"
-    assert forecast_pdf._advisory_valid({}) == "Until further notice"
+    assert forecast_pdf.warning_period(
+        "2026-09-24T12:00:00+00:00", "2026-09-25T00:00:00+00:00"
+    ) == ("From 8:00 a.m., Thu 24 Sep until 8:00 p.m., Thu 24 Sep")
+    assert forecast_pdf.warning_period("", "") == "Until further notice"
 
 
-@pytest.mark.parametrize(("kind", "pages"), [("morning", 1), ("evening", 2)])
+@pytest.mark.parametrize(("kind", "pages"), [("morning", 1), ("evening", 1)])
 def test_renders_forecast_sheet(kind, pages):
     values = validation.normalize(
         kind,
@@ -193,8 +191,10 @@ def test_all_clear_is_an_information_line_not_an_advisory():
     html = (
         forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
     )
-    assert html.count('<article class="alert">') == 1
-    assert "All clear (information): Marine bulletin, 07:00 Thu 24 Sep" in html
+    assert html.count('<article class="hazard-item">') == 1
+    assert (
+        "All clear (information): Marine bulletin, From 7:00 a.m., Thu 24 Sep" in html
+    )
 
 
 def test_all_clear_without_validity_reads_until_further_notice():
@@ -205,7 +205,7 @@ def test_all_clear_without_validity_reads_until_further_notice():
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
     )
-    assert [entry["valid"] for entry in context["all_clear"]] == [
+    assert [entry["period"] for entry in context["all_clear"]] == [
         "Until further notice"
     ]
     html = (
@@ -225,8 +225,8 @@ def test_only_all_clear_reads_as_nothing_in_force():
     html = (
         forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
     )
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
-    assert "Alerts and advisories in force" not in html
+    assert html.count("No warning in force") == 3
+    assert "hazard-item" not in html
     assert "All clear (information): Marine bulletin" in html
 
 

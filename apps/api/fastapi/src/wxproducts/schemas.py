@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from src import advisory_snapshot
 from src.models import BaseModel, UtcDateTime
 from src.models import ProductFeedError as ProductFeedError
 from src.nhc.schemas import ProductGuidance
@@ -259,6 +260,13 @@ class PublicPublishedProduct(BaseModel):
     publishedAt: Annotated[UtcDateTime, AwareDatetime()]
     kind: ProductKind
     values: dict[str, str]
+
+    @field_validator("values")
+    @classmethod
+    def without_sheet_keys(cls, values: dict[str, str]) -> dict[str, str]:
+        if "advisories" not in values:
+            return values
+        return values | {"advisories": advisory_snapshot.public(values["advisories"])}
 
 
 class PublishedProducts(BaseModel):

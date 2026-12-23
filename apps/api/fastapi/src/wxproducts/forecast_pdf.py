@@ -9,7 +9,7 @@ WeasyPrint; this module prepares the data and the design tokens.
 import logging
 import re
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -23,6 +23,8 @@ from src.nhc.schemas import ProductGuidance
 from src.product_presentation import conditions as _conditions
 from src.product_presentation import weather_text
 from src.product_values import optional_number, period_values
+from src.sectors import SECTORS, parse_sectors
+from src.sheet_format import clock, moment
 from src.sheet_format import local as _local
 from src.sheet_format import span_text as _span_text
 from src.sheet_format import when as _when
@@ -100,7 +102,11 @@ PRODUCT_CODES = {
     "evening": "GMS-PWF-EVENING",
 }
 
-NEXT_ISSUE = {"morning": "12:00", "midday": "18:00", "evening": "07:00"}
+NEXT_ISSUE = {
+    "morning": "12:00 noon today",
+    "midday": "6:00 p.m. today",
+    "evening": "7:00 a.m. tomorrow",
+}
 
 CONDITION_ICONS = {
     # Sky cover terms (owner, 23 October 2026).
@@ -128,19 +134,23 @@ def _icon_svg(name: str) -> str:
     return (ASSETS / "icons" / f"{name}.svg").read_text()
 
 
-def _advisory_valid(item: dict[str, str]) -> str:
-    def fmt(value: str) -> str:
-        parsed = _local(value.replace("Z", "+00:00")) if value else None
-        if parsed is None:
-            return ""
-        if parsed.tzinfo is not None:
-            parsed = parsed.astimezone(GRENADA)
-        return f"{parsed:%H:%M %a %-d %b}"
+def _grenada(value: str) -> datetime | None:
+    """A stored time as Grenada time; bulletin times are already local."""
+    parsed = _local(value.replace("Z", "+00:00"))
+    if parsed is None:
+        return None
+    return (
+        parsed.astimezone(GRENADA) if parsed.tzinfo else parsed.replace(tzinfo=GRENADA)
+    )
 
-    start, end = fmt(item.get("validFrom", "")), fmt(item.get("validTo", ""))
-    if start and end:
-        return f"{start} to {end}"
-    return start or end or "Until further notice"
+
+def warning_period(start: str, end: str) -> str:
+    """ "From ... until ..." in the words every sheet uses for a warning's period."""
+    begins, ends = _grenada(start), _grenada(end)
+    until = moment(ends) if ends else "further notice"
+    if begins:
+        return f"From {moment(begins)} until {until}"
+    return f"Until {until}"
 
 
 def _day_label(value: str) -> str:
@@ -148,6 +158,12 @@ def _day_label(value: str) -> str:
         return f"{date.fromisoformat(value):%a %-d %b}"
     except ValueError:
         return value or "—"
+
+
+# Type sizes a sheet steps through (`sheet.css`), and the length of stored values
+# from which the roomy step is not tried.
+DENSITIES: tuple[str, ...] = ("roomy", "normal", "compact")
+DENSE_AT = 6000
 
 
 def token_css() -> str:
@@ -220,7 +236,7 @@ def _stylesheet() -> CSS:
     )
 
 
-def _matrix(items: list[dict[str, str]]) -> list[list[dict[str, Any]]]:
+def _matrix(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     rows = []
     for likelihood_index in reversed(range(4)):
         row = []
@@ -249,6 +265,7 @@ DAY_CARD_ICONS = {
     "thermometer-snowflake",
     "wind",
     "compass",
+    "umbrella",
     "waves",
     "sunrise",
     "sunset",
@@ -291,50 +308,255 @@ def _outlook(values: dict[str, str]) -> list[dict[str, Any]]:
     return days
 
 
-def _advisory_context(values: dict[str, str]) -> dict[str, Any]:
+LEVELS = {
+    "green": "Green",
+    "yellow": "Yellow: be aware",
+    "orange": "Amber: be prepared",
+    "red": "Red: take action",
+}
+# The land and sea rows of the impact-based forecast, matched on the hazard title.
+# Anything else in force gets a row of its own. Sea is read first: a coastal
+# flood belongs to the sea.
+HAZARD_WORDS = {
+    "sea": r"marine|small craft|swells?|surf|coastal|seas?|waves?|storm surge|rip current",
+    "weather": r"rain|rainfall|floods?|flooding|thunder\w*|showers?|lightning",
+    "wind": r"winds?|gales?",
+}
+HAZARD_ROWS = {"weather": "Rain and weather", "wind": "Wind", "sea": "Sea"}
+
+
+def _hazard_row(title: str) -> str:
+    text = title.lower()
+    for row, words in HAZARD_WORDS.items():
+        if re.search(rf"\b({words})\b", text):
+            return row
+    return ""
+
+
+def _sheet_item(item: dict[str, str], issued: datetime | None) -> dict[str, Any]:
+    begins = _grenada(item.get("validFrom", ""))
+    sent = _grenada(item.get("issuedAt", ""))
+    title, product = str(item.get("title", "")), str(item.get("product", ""))
+    if product.lower() not in title.lower():
+        title = f"{title} {product.lower()}"
+    return item | {
+        "heading": title,
+        "level": LEVELS.get(item.get("colour", ""), "Level not given"),
+        "period": warning_period(item.get("validFrom", ""), item.get("validTo", "")),
+        "starts_later": bool(issued and begins and begins > issued),
+        "sent": moment(sent) if sent else "",
+        "clipped": any(
+            str(item.get(key, "")).endswith("…") for key in ("impacts", "response")
+        ),
+    }
+
+
+def _ended(item: dict[str, str], issued: datetime | None) -> bool:
+    ends = _grenada(item.get("validTo", ""))
+    return bool(issued and ends and ends <= issued)
+
+
+def _advisory_context(
+    values: dict[str, str], *, order: tuple[str, ...] = ("weather", "wind", "sea")
+) -> dict[str, Any]:
     """The imported alerts and warnings in force, as the sheets print them."""
     snapshot = advisory_snapshot.parse(values.get("advisories", ""))
+    issued = _grenada(values.get("issuedAt", ""))
     items = [
-        item | {"valid": _advisory_valid(item)}
+        _sheet_item(item, issued)
         for item in snapshot.get("items", [])
-        if isinstance(item, dict)
+        # One that was over when the sheet was issued is not in force.
+        if isinstance(item, dict) and not _ended(item, issued)
     ]
     # An All clear is information: a short line, not plotted or carded, and
     # never counted toward the advisory limit (older snapshots may hold one).
     in_force = [item for item in items if not advisory_snapshot.is_all_clear(item)]
+    in_force = in_force[: advisory_snapshot.ITEM_LIMIT]
     all_clear = [item for item in items if advisory_snapshot.is_all_clear(item)]
+    captured, complete = bool(snapshot), bool(snapshot.get("complete", True))
+
+    found: dict[str, list[dict[str, Any]]] = {}
+    for item in in_force:
+        title = str(item.get("title", ""))
+        found.setdefault(_hazard_row(title) or title, []).append(item)
+    rows: list[dict[str, Any]] = [
+        {"name": HAZARD_ROWS[row], "items": found.pop(row, [])} for row in order
+    ] + [{"name": name, "items": group} for name, group in found.items()]
+    # "No warning" is only ever said when every source was read at issue.
+    rows = [row for row in rows if row["items"] or (captured and complete)]
+    numbered = [item for row in rows for item in row["items"]]
+    for number, item in enumerate(numbered, start=1):
+        item["number"] = number
     return {
         # False for a revision saved before alerts were captured (or one whose
         # snapshot cannot be read): the sheet must not say "none in force".
-        "captured": bool(snapshot),
-        "advisories": in_force[: advisory_snapshot.ITEM_LIMIT],
+        "captured": captured,
+        "complete": complete,
+        "advisories": numbered,
         "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
-        "complete": bool(snapshot.get("complete", True)),
-        "colour_names": COLOUR_NAMES,
+        "hazards": rows,
+        "matrix": _matrix(numbered),
     }
+
+
+def _labelled(tiles: list[dict[str, str]]) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for tile in tiles:
+        values.setdefault(tile["label"].split(" (")[0].split(" · ")[0], tile["value"])
+    return values
+
+
+def _figures(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The large figures of a land forecast: temperatures, rain and wind."""
+    by = _labelled(tiles)
+    wind = by.get("Wind speed") or by.get("Wind", "")
+    detail = [by.get("Wind direction", "")]
+    if gusts := by.get("Gusts"):
+        detail.append(f"gusts {gusts}")
+    figures = [
+        (
+            "At MBIA at midday",
+            by.get("Midday temperature at MBIA", "") if kind == "midday" else "",
+            "",
+        ),
+        ("Highest", by.get("Max temp", ""), ""),
+        ("Lowest", by.get("Min temp", ""), ""),
+        ("Chance of rain", by.get("Chance of rain", ""), ""),
+        ("Wind", wind, " · ".join(d for d in detail if d)),
+    ]
+    return [
+        {"label": label, "value": value, "detail": extra}
+        for label, value, extra in figures
+        if value
+    ]
+
+
+def _sea_list(tiles: list[dict[str, str]]) -> list[tuple[str, str]]:
+    by = _labelled(tiles)
+    swell = next((t for t in tiles if t["icon"] == "ship"), None)
+    rows = [("State", by.get("Sea state", "")), ("Waves", by.get("Wave height", ""))]
+    if swell:
+        direction = swell["label"].partition(" · ")[2]
+        if swell["label"] == "Swell" and not any(c.isdigit() for c in swell["value"]):
+            rows.append(("Swell from", swell["value"]))
+        else:
+            rows.append(
+                ("Swell", " · ".join(filter(None, (swell["value"], direction))))
+            )
+    return [(label, value) for label, value in rows if value]
+
+
+def _tide_list(tiles: list[dict[str, str]]) -> list[tuple[str, str]]:
+    return [
+        (tile["label"], clock(tile["value"]))
+        for tile in tiles
+        if tile["icon"].startswith("arrow")
+    ]
+
+
+def _sun_list(values: dict[str, str]) -> list[tuple[str, str]]:
+    """Each sun event once: the morning gives sunset today and sunrise tomorrow."""
+    rows = []
+    sunrise, later = values.get("sunrise", ""), values.get("sunriseTomorrow", "")
+    if sunrise and not later:
+        rows.append(("Sunrise", clock(sunrise)))
+    if sunset := values.get("sunsetToday") or values.get("sunset", ""):
+        rows.append(("Sunset", clock(sunset)))
+    if later:
+        rows.append(("Sunrise tomorrow", clock(later)))
+    return rows
+
+
+def _day_table(days: list[dict[str, Any]]) -> dict[str, Any]:
+    """The next four days as columns, a row for each thing any day gives."""
+    columns = []
+    for day in days:
+        by = _labelled(day["tiles"])
+        weather = [day["weather"], by.get("Weather type", "")]
+        high, low = by.get("Max temp", ""), by.get("Min temp", "")
+        wind = [
+            by.get("Wind direction", ""),
+            by.get("Wind speed") or by.get("Wind", ""),
+        ]
+        if gusts := by.get("Gusts"):
+            wind.append(f"gusts {gusts}")
+        columns.append(
+            {
+                "label": day["label"],
+                "icon": next(
+                    (t["icon"] for t in day["tiles"] if t["label"] == "Weather type"),
+                    "",
+                ),
+                "cells": {
+                    "Weather": " ".join(
+                        dict.fromkeys(w for w in weather if w and w != "—")
+                    ),
+                    "High / low": " / ".join(
+                        t.replace("°C", "°") for t in (high, low) if t
+                    ),
+                    "Rain": f"{by['Chance of rain']} chance"
+                    if "Chance of rain" in by
+                    else "",
+                    "Wind": " ".join(w for w in wind if w),
+                    "Sea": ", ".join(
+                        filter(None, (by.get("Sea state"), by.get("Wave height")))
+                    ),
+                    "Sun": ", ".join(
+                        f"{name.lower()} {clock(by[name])}"
+                        for name in ("Sunrise", "Sunset")
+                        if name in by
+                    ),
+                },
+            }
+        )
+    rows = [
+        name
+        for name in ("Weather", "High / low", "Rain", "Wind", "Sea", "Sun")
+        if any(column["cells"][name] for column in columns)
+    ]
+    return {"columns": columns if rows else [], "rows": rows}
+
+
+def _valid_line(values: dict[str, str]) -> str:
+    """ "until ..." for a sheet that starts when it is issued, else the whole span."""
+    start, end = values.get("validFrom", ""), values.get("validTo", "")
+    ends = _local(end)
+    if ends and start == values.get("issuedAt"):
+        return f"until {moment(ends)}"
+    return _span_text(start, end)
 
 
 def forecast_context(
     kind: str, values: dict[str, str], *, status: str, revision: str
 ) -> dict[str, Any]:
-    imported = _advisory_context(values)
-    return imported | {
+    tiles = _headline_tiles(kind, values)
+    outlook = _outlook(values) if kind == "evening" else []
+    summary = values.get("summary", "").strip()
+    weather = weather_text(values).strip()
+    return _advisory_context(values) | {
         "title": TITLES[kind],
+        "subtitle": values.get("area", ""),
         "issued": _when(values.get("issuedAt", "")),
-        "valid": _span_text(values.get("validFrom", ""), values.get("validTo", "")),
+        "valid": _valid_line(values),
         "status": "" if status == "PUBLISHED ISSUE" else status,
         "revision": revision,
         "period": PERIODS[kind],
-        "summary": values.get("summary", ""),
+        "summary": summary or weather,
+        # The weather wording, only when it says something the summary does not.
+        "weather_note": weather if summary and weather != summary else "",
         "condition_icon": CONDITION_ICONS.get(values.get("condition", ""), "cloud-sun"),
-        "tiles": _headline_tiles(kind, values),
-        "matrix": _matrix(imported["advisories"]),
-        "outlook": _outlook(values) if kind == "evening" else [],
+        "tiles": tiles,
+        "figures": _figures(kind, tiles),
+        "outlook": outlook,
+        "days": _day_table(outlook),
+        "sea_list": _sea_list(tiles),
+        "tide_list": _tide_list(tiles),
+        "sun_list": _sun_list(values),
         "word": values.get("word", "") if values.get("definition") else "",
         "definition": values.get("definition", ""),
         "forecaster": values.get("forecaster", ""),
         "product_code": PRODUCT_CODES[kind],
-        "next_update": f"{NEXT_ISSUE[kind]} AST",
+        "next_update": NEXT_ISSUE[kind],
         "contact": CONTACT,
     }
 
@@ -363,10 +585,11 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
             word in str(item.get("title", "")).lower() for word in SMALL_CRAFT_TITLES
         )
     ]
+    if in_force and all(item["starts_later"] for item in in_force):
+        return "Small craft: a marine alert has been issued and starts later."
     if in_force:
         return (
-            "Small craft operators should exercise caution: a marine alert is in "
-            "force (see alerts and advisories above)."
+            "Small craft operators should exercise caution: a marine alert is in force."
         )
     if not imported["complete"]:
         return "Small craft: some warning sources were unavailable; check weather.gd."
@@ -374,7 +597,7 @@ def small_craft_statement(imported: dict[str, Any]) -> str:
 
 
 def _astronomy(values: dict[str, str]) -> list[tuple[str, str]]:
-    rows = [(label, values[key]) for key, label in ASTRONOMY if values.get(key)]
+    rows = [(label, clock(values[key])) for key, label in ASTRONOMY if values.get(key)]
     phase = values.get("moonPhase", "").strip()
     if phase:
         # The date is the next principal phase, not the phase of this day.
@@ -400,11 +623,40 @@ def marine_forecast_context(
         {"icon": i, "value": v, "label": label}
         for i, v, label in _conditions(values, marine=True)
     ]
-    imported = _advisory_context(values)
+    imported = _advisory_context(values, order=("sea", "wind", "weather"))
+    by = _labelled(tiles)
+    height, _, feet = by.get("Wave height", "").partition(" (")
+    visibility, _, term = values.get("visibility", "").partition(" (")
+    winds = [by.get("Wind direction", "")]
+    if gusts := by.get("Gusts"):
+        winds.append(f"gusts {gusts}")
+    figures = [
+        ("Sea", by.get("Sea state", ""), ""),
+        ("Waves", height, feet.rstrip(")")),
+        (
+            "Wind",
+            by.get("Wind speed") or by.get("Wind", ""),
+            " · ".join(filter(None, winds)),
+        ),
+        ("Visibility", visibility, f"({term}" if term else ""),
+    ]
     return imported | {
         "title": "Marine Forecast",
+        "sheet_class": "marine",
+        "subtitle": values.get("area") or MARINE_FORECAST_AREA,
         "issued": _when(values.get("issuedAt", "")),
-        "valid": _span_text(values.get("validFrom", ""), values.get("validTo", "")),
+        "valid": _valid_line(values),
+        "figures": [
+            {"label": label, "value": value, "detail": detail}
+            for label, value, detail in figures
+            if value
+        ],
+        "swell_list": [
+            (label.removeprefix("Swell ").capitalize(), value)
+            for label, value in _sea_list(tiles)
+            if label.startswith("Swell")
+        ],
+        "tide_list": _tide_list(tiles),
         "status": "" if status == "PUBLISHED ISSUE" else status,
         "revision": revision,
         "area": values.get("area") or MARINE_FORECAST_AREA,
@@ -427,7 +679,7 @@ def marine_forecast_context(
         ],
         "forecaster": values.get("forecaster", ""),
         "product_code": "GMS-MWF-MARINE",
-        "next_update": "05:00 AST",
+        "next_update": "5:00 a.m. tomorrow",
         "contact": CONTACT,
     }
 
@@ -529,9 +781,18 @@ def bulletin_context(
         )
     items = [{"likelihood": values.get("likelihood"), "impact": values.get("impact")}]
     number = values.get("bulletinNumber", "")
+    tone_level = LEVEL_COLOURS.get(level, "")
     return {
         "title": f"{name} Bulletin",
         "subtitle": f"Bulletin No. {number}" if number else "",
+        "valid_short": _valid_line(values),
+        "period_line": (
+            f"{warning_period(values.get('validFrom', ''), values.get('validTo', ''))}"
+            f", or until {SUPERSEDED}"
+        ),
+        "sectors": ", ".join(
+            dict(SECTORS)[key] for key in parse_sectors(values.get("sectors"))
+        ),
         "issued": _when(values.get("issuedAt", "")),
         # Machine fields only, plus the fixed rule (owner decision 4, #1197).
         "valid": f"{_span_text(values.get('validFrom', ''), values.get('validTo', ''))}"
@@ -539,7 +800,8 @@ def bulletin_context(
         "status": "" if status == "PUBLISHED ISSUE" else status,
         "revision": revision,
         "level_colour": LEVEL_COLOURS.get(level, ""),
-        "level_title": f"{level} level" if level else "Level not set",
+        "level_title": LEVELS.get(tone_level, "Level not set"),
+        "kind_word": "alert" if level in ("", "Green") else "bulletin",
         "notice": values.get("notice", ""),
         "area": values.get("area", ""),
         "hazard_name": name,
@@ -656,22 +918,26 @@ def render_document(
     context["graphic_images"] = graphic_images or {}
     if guidance and guidance.systems:
         context["chances"] = []
-    html = _environment().get_template(template).render(**context)
+    page = _environment().get_template(template)
     from weasyprint import HTML
 
-    return HTML(string=html, base_url=str(BASE) + "/").render(
-        stylesheets=[_stylesheet()], font_config=_fonts()
-    )
+    # The largest type that keeps the sheet on one page. The last step is kept
+    # when none does: text is never cut or hidden, it runs on.
+    steps = DENSITIES[-1:] if kind == "climate-bulletin" else DENSITIES
+    if len(str(values)) > DENSE_AT:
+        steps = steps[-2:]
+    for density in steps:
+        document = HTML(
+            string=page.render(**context, density=density), base_url=str(BASE) + "/"
+        ).render(stylesheets=[_stylesheet()], font_config=_fonts())
+        if len(document.pages) == 1:
+            break
+    return document
 
 
 class RenderedSheet(NamedTuple):
     content: bytes
     pages: int
-
-
-# Sheets designed to fit a fixed number of pages. A longer one still renders,
-# but the author is told (preview header) and the render is logged.
-EXPECTED_PAGES = {"climate-bulletin": 2}
 
 
 def sheet_warning(kind: str, pages: int) -> str:
@@ -741,3 +1007,7 @@ SHEET_KINDS = (
     | frozenset(BULLETIN_NAMES)
     | {"outlook", "marine-forecast", "climate-bulletin"}
 )
+
+# Sheets designed to fit a fixed number of pages. A longer one still renders,
+# but the author is told (preview header) and the render is logged.
+EXPECTED_PAGES = dict.fromkeys(SHEET_KINDS, 1) | {"climate-bulletin": 2}

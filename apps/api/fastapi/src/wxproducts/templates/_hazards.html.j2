@@ -1,0 +1,48 @@
+{# The impact-based forecast: only the captured snapshot of what was in force. #}
+{% from "_macros.html.j2" import matrix_grid %}
+{% set authoritative = "Summary only. CAP alerts and GMS hazard bulletins are the authoritative warnings; see weather.gd for current details." %}
+    <section class="impacts{% if stacked %} stacked{% elif advisories | length > 2 %} many{% endif %}">
+      <h2>{{ impact_heading }}</h2>
+      {% if not captured %}
+      <p class="unread">Alerts were not captured for this revision. The warnings could not be read at issue; check weather.gd.</p>
+      {% else %}
+      <div class="ibf">
+        {% if not stacked %}{{ matrix_grid(matrix) }}{% endif %}
+        <div class="hazards">
+          {% for row in hazards %}
+            {% for item in row["items"] %}
+          <article class="hazard-item">
+            <span class="mark">{{ item.number }}</span>
+            <div class="hz-name">
+              <h3>{{ row.name }}</h3>
+              <span class="chip risk-{{ item.colour or 'grey' }}">{{ item.level }}</span>
+              {% if item.starts_later %}<span class="later">Starts later</span>{% endif %}
+              <p class="hz-title">{{ item.heading }}</p>
+            </div>
+            <div class="hz-body">
+              <p class="period"><b>Warning period</b> {{ item.period }}</p>
+              {% if item.areas %}<p class="areas"><b>Areas</b> {{ item.areas }}</p>{% endif %}
+              <p class="ratings">How likely: {{ (item.likelihood or "not assessed") | lower }}. How strong the impact: {{ (item.impact or "not assessed") | lower }}.</p>
+              {% set reference %}{% if item.sent %}Issued {{ item.sent }} · {% endif %}{{ item.reference }}{% if item.clipped %} · Full text at weather.gd{% endif %}{% endset %}
+              {% if item.impacts or item.response %}
+              <dl class="advice">
+                {% if item.impacts %}<div><dt>What to expect</dt><dd>{{ item.impacts }}</dd></div>{% endif %}
+                {% if item.response %}<div><dt>What to do</dt><dd>{{ item.response }}{% if stacked %} <span class="ref">{{ reference }}</span>{% endif %}</dd></div>{% endif %}
+              </dl>
+              {% endif %}
+              {% if not (stacked and item.response) %}<p class="ref">{{ reference }}</p>{% endif %}
+            </div>
+          </article>
+            {% else %}
+          <div class="hazard-none"><h3>{{ row.name }}</h3><p>No warning in force</p></div>
+            {% endfor %}
+          {% endfor %}
+          {% for item in all_clear %}
+          <p class="info">All clear (information): {{ item.title }} bulletin, {{ item.period }}</p>
+          {% endfor %}
+          {% if not complete %}<p class="unread">Some warnings could not be read at issue; check weather.gd.</p>{% endif %}
+        </div>
+      </div>
+      {% if not stacked %}<p class="note">{{ authoritative }}</p>{% endif %}
+      {% endif %}
+    </section>

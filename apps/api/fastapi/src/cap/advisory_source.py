@@ -59,6 +59,7 @@ async def active_warnings(
                 effective=info.effective,
                 expires=info.expires,
                 parameters=parameters,
+                areas=tuple(area.area_desc for area in info.areas),
             )
         )
     return warnings

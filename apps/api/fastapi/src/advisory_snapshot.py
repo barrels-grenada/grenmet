@@ -19,6 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 #: Newest items kept per list (in force, and "All clear" information).
 ITEM_LIMIT = 8
 
+#: Item keys the sheets print that public product responses do not carry.
+SHEET_ONLY_KEYS = ("areas", "issuedAt")
+
 #: ``(CAP session, weather session)`` to the JSON summary.
 CaptureSource = Callable[[AsyncSession | None, AsyncSession | None], Awaitable[str]]
 
@@ -60,3 +63,15 @@ def parse(value: str) -> dict[str, Any]:
     except ValueError:
         return {"complete": False, "items": []}
     return data if isinstance(data, dict) else {"complete": False, "items": []}
+
+
+def public(value: str) -> str:
+    """The stored snapshot as public responses give it: without the sheet keys."""
+    data = parse(value)
+    items = [item for item in data.get("items", []) if isinstance(item, dict)]
+    if not any(key in item for item in items for key in SHEET_ONLY_KEYS):
+        return value
+    data["items"] = [
+        {k: v for k, v in item.items() if k not in SHEET_ONLY_KEYS} for item in items
+    ]
+    return json.dumps(data, ensure_ascii=False)

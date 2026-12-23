@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -13,7 +14,8 @@ from src.forecasts import advisories
 async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
     warning = ActiveWarning(
         identifier="gms-1",
-        sent=None,
+        sent=datetime(2026, 9, 24, 9, tzinfo=UTC),
+        areas=("St. George", "Carriacou"),
         event="Heavy rain",
         certainty="Likely",
         severity="Moderate",
@@ -36,6 +38,8 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
                 revision=2,
                 values={
                     "level": "Yellow",
+                    "area": "Grenada",
+                    "issuedAt": "2026-09-24T05:00",
                     "likelihood": "Medium",
                     "impact": "Minor",
                     "impacts": "Choppy seas.",
@@ -58,8 +62,14 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
         "likelihood": "Medium",
         "impact": "Significant",
         "reference": "CAP gms-1",
+        "validFrom": "",
     }
     assert bulletin["reference"] == "GMS Marine bulletin r2"
+    assert (cap["areas"], cap["issuedAt"]) == (
+        "St. George, Carriacou",
+        "2026-09-24T09:00:00+00:00",
+    )
+    assert (bulletin["areas"], bulletin["issuedAt"]) == ("Grenada", "2026-09-24T05:00")
 
 
 async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):

@@ -1,81 +1,40 @@
 {% extends "base.html.j2" %}
-{% block content %}
-    <section class="level-banner risk-{{ level_colour or 'grey' }}">
-      {{ icon("triangle-alert", "banner-icon", tone_for(level_colour)) }}
-      <div>
-        <strong>{{ level_title | upper }}</strong>
-        <span>{{ notice or "—" }}</span>
-      </div>
-      {% if area %}<span class="banner-area">{{ area }}</span>{% endif %}
-    </section>
-
-    <section class="card headline">
-      {{ icon(hazard_icon, "headline-icon", "sky-ink") }}
-      <div>
-        <p class="eyebrow sky">Synopsis</p>
-        <p class="summary">{{ synopsis or "—" }}</p>
-      </div>
-    </section>
-
-    <div class="row">
-      <section class="card conditions">
-        <h2 class="eyebrow">{{ "Weather" if tiles else "Details" }}</h2>
-        {% if tiles %}
-        <ul class="tiles">
-          {% for tile in tiles %}
-          <li>
-            {{ icon(tile.icon, "tile-icon") }}
-            <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-          </li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if details %}
-        <dl class="details{% if tiles %} after-tiles{% endif %}">
-          {% for label, value in details %}
-          <dt>{{ label }}</dt><dd>{{ value }}</dd>
-          {% endfor %}
-        </dl>
-        {% endif %}
-        {% if not tiles and not details %}<p class="muted">No further details supplied.</p>{% endif %}
-      </section>
-
-      <section class="card ibf">
-        <h2 class="eyebrow">Impact-based assessment</h2>
-        <div class="matrix-wrap">
-          <span class="axis-y">Likelihood</span>
-          <div class="matrix">
-            {% for row in matrix %}{% for cell in row %}
-            <div class="cell risk-{{ cell.colour }}">
-              {% for mark in cell.marks %}<span class="mark">✓</span>{% endfor %}
-            </div>
-            {% endfor %}{% endfor %}
-          </div>
-          <span class="axis-x">Impact</span>
-        </div>
-        <p class="caption">
-          {% if likelihood and impact %}{{ likelihood }} likelihood of {{ impact | lower }} impacts.{% else %}Likelihood and impact not assessed.{% endif %}
-        </p>
-      </section>
+{% from "_macros.html.j2" import matrix_grid, kv %}
+{% block banner %}
+  <div class="warn risk-{{ level_colour or 'grey' }}">
+    {{ icon(hazard_icon, "warn-icon", tone_for(level_colour)) }}
+    <div>
+      <p class="warn-title">{% if level_colour %}{{ level_title }} · {% else %}{{ level_title }} · {% endif %}{{ hazard_name }} {{ kind_word }}</p>
+      <p class="period"><b>Alert period</b> {{ period_line }}</p>
+      {% if area %}<p><b>Areas</b> {{ area }}</p>{% endif %}
+      {% if sectors %}<p><b>Sectors</b> {{ sectors }}</p>{% endif %}
+      {% if notice %}<p><b>Notice</b> {{ notice }}</p>{% endif %}
     </div>
+  </div>
+{% endblock %}
+{% block content %}
+<div class="typed">
+    {% if synopsis %}<p class="big">{{ synopsis }}</p>{% endif %}
 
-    <section class="advisories">
-      <article class="alert">
-        <div class="alert-head risk-{{ level_colour or 'grey' }}">
-          {{ icon("triangle-alert", "alert-icon", tone_for(level_colour)) }}
-          <div>
-            <strong>{{ level_title | upper }}</strong>
-            <span>{{ hazard_name }}</span>
+    <section class="impacts">
+      <div class="ibf">
+        {{ matrix_grid(matrix) }}
+        <div>
+          <p class="ratings">{% if likelihood and impact %}How likely: {{ likelihood | lower }}. How strong the impact: {{ impact | lower }}.{% else %}Likelihood and impact not assessed.{% endif %}</p>
+          <div class="advice">
+            {% if impacts %}<div><h2>What to expect</h2><p>{{ impacts }}</p></div>{% endif %}
+            {% if response %}<div><h2>What to do</h2><p>{{ response }}</p></div>{% endif %}
           </div>
         </div>
-        <div class="alert-body">
-          <h3>Expected impacts</h3>
-          <p>{{ impacts or "—" }}</p>
-          <h3>Recommended response</h3>
-          <p>{{ response or "—" }}</p>
-        </div>
-        <div class="alert-foot"><b>Valid</b> {{ valid }}</div>
-      </article>
+      </div>
+    </section>
+
+    {% set conditions = [] %}
+    {% for tile in tiles %}{% set _ = conditions.append((tile.label, tile.value)) %}{% endfor %}
+    <section class="cols two">
+      {{ kv("Weather", conditions) }}
+      {{ kv("Details", details) }}
     </section>
 {% include "guidance.html.j2" %}
+</div>
 {% endblock %}

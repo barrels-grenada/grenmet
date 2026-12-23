@@ -2,6 +2,7 @@
 import type { UserPublic } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
+  authGetUserById,
   authGetUsersQueryKey,
   useAuthUpdateUser,
 } from "@barrelsgd/api-client";
@@ -22,8 +23,12 @@ import {
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
+type CmsAccess = NonNullable<UserPublic["cms_access"]>;
+
 const CHANGED_ELSEWHERE_MESSAGE =
   "CMS access changed elsewhere. Your change was cancelled.";
+const NOT_CHECKED_MESSAGE =
+  "The stored CMS access could not be checked, so nothing was changed. Try again.";
 
 export function CmsAccessControl({
   user,
@@ -40,12 +45,16 @@ export function CmsAccessControl({
   // Null while there is nothing to edit here. A change that waits then ends.
   const editable = open && actor?.is_superuser && !user.is_superuser;
   const stored = editable ? (user.cms_access ?? "none") : null;
+  // What the screen knows as stored: from the list, from a save, or read before one.
   const session = useRef({ open, stored });
-  const [cmsAccess, setCmsAccess] = useState<
-    NonNullable<UserPublic["cms_access"]>
-  >(user.cms_access ?? "none");
+  const listed = useRef(stored);
+  const [cmsAccess, setCmsAccess] = useState<CmsAccess>(
+    user.cms_access ?? "none"
+  );
   const [cmsError, setCmsError] = useState<string | null>(null);
   useLayoutEffect(() => {
+    if (listed.current === stored) return;
+    listed.current = stored;
     if (session.current.stored === stored) return;
     session.current = { open, stored };
     stepUp.cancel();
@@ -77,14 +86,64 @@ export function CmsAccessControl({
     else toast.info(notMadeMessage(user.username));
   }
 
+  /** The access as it is stored now, or null when it cannot be read. */
+  async function readStored(): Promise<CmsAccess | null> {
+    try {
+      const now = await authGetUserById({
+        path: { user_id: user.id },
+        throwOnError: true,
+      }).unwrap();
+      return now.cms_access ?? "none";
+    } catch (error) {
+      reportError(error, "cms-access-check");
+      return null;
+    }
+  }
+
+  /** Nothing was sent: somebody else changed the access, or it cannot be read. */
+  function sayStored(now: CmsAccess | null) {
+    if (!session.current.open) {
+      const why = now
+        ? "somebody else changed it meanwhile"
+        : "what is stored could not be checked";
+      toast.info(cmsNotChangedMessage(user.username, why));
+    } else if (now) {
+      session.current = { open, stored: now };
+      setCmsAccess(now);
+      setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+    } else {
+      setCmsError(NOT_CHECKED_MESSAGE);
+    }
+  }
+
+  /**
+   * Somebody else can have taken the access away since the list was drawn, or while a
+   * code was asked for. This change must not give it back.
+   */
+  async function isStillStored(known: CmsAccess | null): Promise<boolean> {
+    const now = await readStored();
+    if (now === known) return true;
+    sayStored(now);
+    if (now) {
+      await queryClient.invalidateQueries({
+        queryKey: authGetUsersQueryKey({}),
+      });
+    }
+    return false;
+  }
+
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
     setCmsError(null);
+    if (!(await isStillStored(started.stored))) return;
     try {
       await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
         body: { cms_access: cmsAccess },
       });
+      if (session.current === started) {
+        session.current = { open, stored: cmsAccess };
+      }
       await queryClient.invalidateQueries({
         queryKey: authGetUsersQueryKey({}),
       });

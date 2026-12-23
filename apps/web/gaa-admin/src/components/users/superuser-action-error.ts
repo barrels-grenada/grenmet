@@ -47,9 +47,12 @@ export function notMadeMessage(username: string): string {
   return `A change for ${username} was not made: it needs a fresh two-step check. Open the person again to make it.`;
 }
 
-/** Said when a waiting CMS change ends because it cannot be made here any more. */
-export function cmsNotChangedMessage(username: string): string {
-  return `The CMS access of ${username} was not changed: it can no longer be changed here.`;
+/** Said when a CMS change ends and its field is not there to say it. */
+export function cmsNotChangedMessage(
+  username: string,
+  why = "it can no longer be changed here"
+): string {
+  return `The CMS access of ${username} was not changed: ${why}.`;
 }
 
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */

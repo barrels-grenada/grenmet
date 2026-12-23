@@ -41,6 +41,7 @@ import {
 import { invalidateAfterEmploymentChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
+import { useDateField } from "./use-date-field";
 
 interface EmploymentSectionProps {
   currentEmployment: EmploymentRecordPublic | undefined;
@@ -196,6 +197,17 @@ function ChangedElsewhereNotice({
   );
 }
 
+/** Why the last day cannot be saved. A date typed in part would read as "no last day". */
+function lastDayProblem(
+  unfinished: boolean,
+  lastDay: string,
+  firstDay: string | null | undefined
+): string | null {
+  return unfinished
+    ? "The last day is not complete. Finish it, or press Clear last day."
+    : lastDayError(lastDay, firstDay);
+}
+
 /**
  * Department and employment record for one person, as HR administrators edit it
  * in the user dialog. Owns the draft form, the confirmation step before a change
@@ -244,8 +256,13 @@ export function EmploymentSection({
 
   const today = grenadaToday();
   const draftEndDate = emp.end_date || null;
+  const lastDay = useDateField();
   const endDateProblem = saved
-    ? lastDayError(emp.end_date, currentEmployment?.start_date)
+    ? lastDayProblem(
+        lastDay.unfinished,
+        emp.end_date,
+        currentEmployment?.start_date
+      )
     : null;
   const liveReview =
     saved === null
@@ -432,6 +449,7 @@ export function EmploymentSection({
     setPendingReview(null);
     setSaveError(null);
     setNotice(null);
+    lastDay.clear();
     setEmpSeeded(false);
     // The select stays mounted while the form reseeds (no fetch runs).
     departmentRef.current?.focus();
@@ -439,7 +457,7 @@ export function EmploymentSection({
 
   /** Save button: asks for confirmation first when the change ends roles. */
   function requestSave() {
-    if (endDateProblem) return;
+    if (endDateProblem || !lastDay.check()) return;
     if (saved && liveReview?.requiresConfirmation) {
       setPendingReview(liveReview);
       return;
@@ -517,13 +535,21 @@ export function EmploymentSection({
               aria-invalid={endDateProblem ? true : undefined}
               className="w-auto"
               id="mu-end"
-              onChange={(e) => editEmployment({ end_date: e.target.value })}
+              onBlur={lastDay.check}
+              onChange={(e) => {
+                editEmployment({ end_date: e.target.value });
+                lastDay.check();
+              }}
+              ref={lastDay.ref}
               type="date"
               value={emp.end_date}
             />
-            {emp.end_date ? (
+            {emp.end_date || lastDay.unfinished ? (
               <Button
-                onClick={() => editEmployment({ end_date: "" })}
+                onClick={() => {
+                  lastDay.clear();
+                  editEmployment({ end_date: "" });
+                }}
                 size="sm"
                 type="button"
                 variant="outline"

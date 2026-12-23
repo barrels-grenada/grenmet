@@ -1,7 +1,8 @@
 # Requests API reference
 
-**Status:** Active reference
-**Owner:** Barrels Grenada engineering
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-23
 
 Public request forms and the staff inbox behind them (#1892). Domain rules:
 `apps/api/fastapi/src/requests/AGENTS.md`. Every route starts with `/api/v1/requests`.

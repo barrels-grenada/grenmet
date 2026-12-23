@@ -25239,7 +25239,7 @@
           "hr-rosters"
         ],
         "summary": "List shift catalog",
-        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage) to include deactivated shift types for management screens.",
+        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage or roster.shift_types.manage) to include deactivated shift types for management screens.",
         "operationId": "hrListShiftCatalog",
         "security": [
           {
@@ -25306,7 +25306,7 @@
           "hr-rosters"
         ],
         "summary": "Create shift type",
-        "description": "Create a shift catalog entry. Requires roster.manage permission.",
+        "description": "Create a shift catalog entry shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrCreateShift",
         "security": [
           {
@@ -25383,7 +25383,7 @@
           "hr-rosters"
         ],
         "summary": "Update or deactivate shift type",
-        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.",
+        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrUpdateShift",
         "security": [
           {
@@ -26548,7 +26548,7 @@
           "hr-rosters"
         ],
         "summary": "Create public holiday",
-        "description": "Add a public holiday. Requires roster.manage permission.",
+        "description": "Add a public holiday shared by every organisation. Requires roster.holidays.manage without a scope.",
         "operationId": "hrCreateHoliday",
         "security": [
           {
@@ -26703,7 +26703,7 @@
           "hr-rosters"
         ],
         "summary": "Update public holiday",
-        "description": "Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.",
+        "description": "Edit a public holiday's name, date, source or verification flag. Requires roster.holidays.manage without a scope.",
         "operationId": "hrUpdateHoliday",
         "security": [
           {
@@ -26800,7 +26800,7 @@
           "hr-rosters"
         ],
         "summary": "Delete public holiday",
-        "description": "Remove a public holiday. Requires roster.manage permission.",
+        "description": "Remove a public holiday shared by every organisation. Requires roster.holidays.remove without a scope.",
         "operationId": "hrRemoveHoliday",
         "security": [
           {
@@ -26872,7 +26872,7 @@
           "hr-rosters"
         ],
         "summary": "Load provisional public holidays",
-        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.",
+        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires roster.holidays.manage without a scope.",
         "operationId": "hrLoadProvisionalHolidays",
         "requestBody": {
           "content": {

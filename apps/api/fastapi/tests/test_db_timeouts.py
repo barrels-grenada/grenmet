@@ -7,18 +7,33 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from pydantic import ValidationError
 from sqlalchemy import Column, Integer, MetaData, Table, func, select, text
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from alembic import command
 from src import database, db_timeouts
 from src.config import Settings, settings
+from src.eregister.config import eregister_settings
+from src.janitorial.config import janitorial_settings
+from src.transport.config import transport_settings
+from src.wxproducts.config import wxproducts_settings
+from src.wxwatch.config import wxwatch_settings
 
-ALEMBIC_ENV = Path(__file__).resolve().parents[1] / "alembic" / "env.py"
+API_ROOT = Path(__file__).resolve().parents[1]
+ALEMBIC_ENV = API_ROOT / "alembic" / "env.py"
+OTHER_HISTORIES = {
+    "eregister": eregister_settings,
+    "janitorial": janitorial_settings,
+    "transport": transport_settings,
+    "wxproducts": wxproducts_settings,
+    "wxwatch": wxwatch_settings,
+}
 
 
 def test_lock_timeout_default_is_ten_seconds() -> None:
@@ -199,6 +214,36 @@ def test_alembic_env_sets_lock_timeout_before_the_migration_lock() -> None:
     ]
     assert advisory, "the advisory migration lock is still taken"
     assert timeout[0].lineno < advisory[0].lineno
+
+
+@pytest.mark.parametrize("domain", sorted(OTHER_HISTORIES))
+def test_the_other_histories_fail_fast_behind_a_held_lock(
+    domain: str, fresh_weather_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The domain's own env.py, as prestart runs it, behind a session that holds a lock."""
+    url = fresh_weather_engine.url
+    monkeypatch.setattr(
+        OTHER_HISTORIES[domain], "DATABASE_URL", url.render_as_string(False)
+    )
+    config = Config(str(API_ROOT / "src" / domain / "alembic.ini"))
+    config.attributes["expected_database"] = url.database
+    command.upgrade(config, "head")
+
+    monkeypatch.setattr(settings, "MIGRATION_LOCK_TIMEOUT", "200ms")
+    with fresh_weather_engine.connect() as leaked:
+        # Backstop: without the lock limit the upgrade hits this instead of hanging.
+        leaked.exec_driver_sql(
+            f"ALTER DATABASE \"{url.database}\" SET statement_timeout = '5s'"
+        )
+        leaked.commit()
+        leaked.exec_driver_sql(
+            f"LOCK TABLE {domain}_alembic_version IN ACCESS EXCLUSIVE MODE"
+        )
+        with pytest.raises(DBAPIError, match="lock timeout"):
+            command.upgrade(config, "head")
+        leaked.rollback()
+    # The held lock gone, the same run passes: the deploy's retry relies on that.
+    command.upgrade(config, "head")
 
 
 # --- statement_timeout and application_name (#2595) ---

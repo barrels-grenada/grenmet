@@ -25,7 +25,7 @@ type HrUpdateShiftResponses = {
 
 /**
  * `PATCH /api/v1/hr/rosters/shifts/{code}`
- * @description Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.
+ * @description Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Shared by every organisation. Requires roster.shift_types.manage without a scope.
  * @summary Update or deactivate shift type
  */
 export function hrUpdateShift<ThrowOnError extends boolean = true>(

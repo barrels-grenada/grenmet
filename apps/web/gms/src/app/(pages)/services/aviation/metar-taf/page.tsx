@@ -23,10 +23,10 @@ export default async function MetarTafPage() {
         title="METAR and TAF"
       />
       {status === "unavailable" && (
-        <UnavailableNotice product="The bulletins on this page" />
+        <UnavailableNotice product="The bulletins" />
       )}
       {status === "ok" && !hasReport && (
-        <PlaceholderNotice product="The bulletins on this page" />
+        <PlaceholderNotice product="The bulletins" />
       )}
       {weather && hasReport && (
         <PageSection heading="Maurice Bishop International now">

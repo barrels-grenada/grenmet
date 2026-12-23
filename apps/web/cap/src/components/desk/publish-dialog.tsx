@@ -82,7 +82,8 @@ function ReachBanner({
   );
 }
 
-function Fact({
+/** One line of a summary. Line breaks of a typed text stay. */
+export function Fact({
   children,
   term,
 }: {
@@ -92,7 +93,7 @@ function Fact({
   return (
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
       <dt className="text-muted-foreground font-medium">{term}</dt>
-      <dd className="break-words">{children}</dd>
+      <dd className="break-words whitespace-pre-line">{children}</dd>
     </div>
   );
 }
@@ -148,6 +149,7 @@ function Summary({
       {(alert.info ?? []).map((info) => (
         <InfoFacts info={info} key={info.id} />
       ))}
+      {alert.note ? <Fact term="Public note">{alert.note}</Fact> : null}
       {goesOut ? (
         <Fact term="Who will get it">{audience(alert, emergency)}</Fact>
       ) : null}
@@ -245,7 +247,7 @@ function Actions({
 }
 
 /** Wide enough for the summary, and it scrolls on a small phone. */
-const CONTENT =
+export const CONTENT =
   "max-h-[calc(100dvh-2rem)] overflow-y-auto data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-lg";
 
 const WORDS: Record<string, { action: string; title: string }> = {

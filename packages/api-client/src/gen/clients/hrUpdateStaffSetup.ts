@@ -27,7 +27,7 @@ type HrUpdateStaffSetupResponses = {
 
 /**
  * `PUT /api/v1/hr/setup/staff/{user_id}`
- * @description Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's roles in the organisation except the staff role; nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
+ * @description Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's roles in the organisation except their own staff access and the member account; nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Complete or update staff onboarding
  */
 export function hrUpdateStaffSetup<ThrowOnError extends boolean = true>(

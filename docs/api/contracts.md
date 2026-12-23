@@ -2598,8 +2598,9 @@ preserves legacy unsigned API submissions; gaa-admin requires a signature for it
 Sign & submit action. Proxy submitters sign as themselves, never as the employee.
 
 `GET /api/v1/hr/signed-documents/me` lists the caller's signed/subject records.
-`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the signer,
-subject, or an HR document reader scoped over the subject and organisation.
+`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the subject,
+the signer (of a copy about somebody else only while they work for that organisation,
+as in the list), or an HR document reader scoped over the subject and organisation.
 Authorized HR form responses include `signed_document_id` when a signed copy exists.
 PDF download names are human and dated in Grenada time, never UUIDs (headers only;
 routes are unchanged), e.g. `GMS Morning Forecast 2026-10-23 0700 (rev 3).pdf` or

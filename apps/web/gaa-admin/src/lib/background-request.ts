@@ -5,7 +5,11 @@
  * because the server then leaves the idle clock where it was.
  */
 const TRAILING_SLASH = /\/$/u;
-const BACKGROUND_PATHS = ["/api/v1/notifications/unread-count"];
+const BACKGROUND_PATHS = [
+  "/api/v1/notifications/unread-count",
+  // The bus board refreshes itself every 30 seconds (#2894).
+  "/api/v1/transport/admin/runs",
+];
 
 export function isBackgroundRequest(request: {
   headers: Headers;

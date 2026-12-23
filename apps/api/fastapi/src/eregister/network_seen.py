@@ -10,8 +10,8 @@ newest version of every hour of the observer is expected on the network ``GRACE`
 the latest of the hour, its last save and its approval. An approved version that is not
 there is told as not seen; a version that still waits for approval is told as that. An
 hour from before the last switch-on is not looked at: whoever turns the switch is there
-and looks. The send log only words the message, and keeps a second one away when
-``gms_sweeps.send_failed`` told about that send.
+and looks. The send log only words the message; ``gms_sweeps.send_failed`` may tell about
+the same failed send.
 
 One message names every hour that a run finds, each version once, and one names the hours
 that arrived since. A failed look is tried once more. Each kind of failure is reported
@@ -38,14 +38,13 @@ from uuid import UUID
 
 import httpx
 from redis.exceptions import RedisError
-from sqlalchemy import exists, func, or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from src.db_io import end_transaction
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
-from src.notifications.models import Notification, NotificationOccurrence
+from src.notifications.models import Notification
 from src.utils.retry_state import is_exhausted
 from src.utils.timezones import GRENADA
 
@@ -59,13 +58,7 @@ from . import (
 )
 from .config import wis2box_settings
 from .encoders import bufr, encode
-from .models import (
-    STATUS_FAILED,
-    STATUS_QUEUED,
-    STATUS_SENT,
-    TARGET_WIS2,
-    ERegisterSend,
-)
+from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 
 logger = logging.getLogger(__name__)
 
@@ -343,58 +336,17 @@ async def _due(
                 .order_by(ERegisterSend.created_at)
             )
         }
-        # Folding replaces entity_id. Each occurrence keeps the original key
-        # gms.send_failed:eregister_send:<send id>:<recipient id>. One that was folded
-        # into an unread message sent no email, so it counts once that message is read.
-        failed = [str(s.id) for s in sends.values() if s.status == STATUS_FAILED]
-        failed_told: set[str] = set()
-        if failed:
-            key = NotificationOccurrence.dedupe_key
-            earlier = aliased(NotificationOccurrence)
-            send_id = func.split_part(key, ":", 3)
-            failed_told.update(
-                await session.scalars(
-                    select(send_id)
-                    .join(
-                        Notification,
-                        Notification.id == NotificationOccurrence.notification_id,
-                    )
-                    .where(
-                        or_(
-                            Notification.read_at >= NotificationOccurrence.created_at,
-                            ~exists().where(
-                                earlier.notification_id == Notification.id,
-                                earlier.created_at < NotificationOccurrence.created_at,
-                            ),
-                        ),
-                        key.startswith(
-                            f"{gms.SEND_FAILED}:eregister_send:", autoescape=True
-                        ),
-                        send_id.in_(failed),
-                    )
-                )
-            )
-        for row in rows:
-            hour = await _hour(register, station, row, sends.get(row.id), failed_told)
-            if hour is not None:
-                hours.append(hour)
+        hours = [await _hour(register, station, row, sends.get(row.id)) for row in rows]
     await end_transaction(session)
     await end_transaction(register)
     return hours
 
 
 async def _hour(
-    register: AsyncSession,
-    station: str,
-    row: Any,
-    send: ERegisterSend | None,
-    failed_told: set[str],
-) -> Hour | None:
-    """The version of ``row``; None when ``send_failed`` told about its failed send.
-
-    ``send`` is its newest send. One that ended before the approval says nothing about
-    what was approved.
-    """
+    register: AsyncSession, station: str, row: Any, send: ERegisterSend | None
+) -> Hour:
+    """The version of ``row``. ``send`` is its newest send: one that ended before the
+    approval says nothing about what was approved."""
     handover: Handover = "none"
     if send is not None and send.status == STATUS_QUEUED:
         handover = "queued"
@@ -403,12 +355,7 @@ async def _hour(
         and row.approved
         and send.updated_at.replace(tzinfo=UTC) >= row.decided_at
     ):
-        if send.status == STATUS_SENT:
-            handover = "done"
-        elif str(send.id) in failed_told:
-            return None
-        else:
-            handover = "failed"
+        handover = "done" if send.status == STATUS_SENT else "failed"
     # The number that ``sends.queue_wis2`` put into the file: a correction of a version
     # that never went out is a first report.
     numbered = row.supersedes_id is not None and (
@@ -693,7 +640,7 @@ async def run(
         # changed or sent meanwhile, and nothing at all once sending is off.
         moment = gms_sweeps.utc_moment(now)
         due = await _due(session, register, station, moment)
-        if not due:
+        if not due or not await flag_service.is_enabled(session, FLAG):
             return Look()
         missing = [item for item in missing if item[0] in due]
         seen = [hour for hour in seen if hour in due]

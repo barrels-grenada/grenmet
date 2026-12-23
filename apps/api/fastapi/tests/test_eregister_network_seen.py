@@ -40,7 +40,6 @@ from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
 from src.notifications.models import Notification, NotificationSetting
-from src.utils.datetime import utc_now
 from tests import test_eregister_send as send_tests
 from tests import test_eregister_superseded_send as superseded
 from tests.factories import (
@@ -723,53 +722,29 @@ async def test_an_approved_hour_that_was_never_handed_over_is_told(
     assert "then tell your GMS lead" in told.body
 
 
-async def _send_failed(
-    db_async: AsyncSession, observation: str, user: User, *, told: bool
-) -> None:
-    """The send failed at ``SENT``, and the other alert did or did not say so."""
-    await _set_send(
-        db_async,
-        observation,
-        status=STATUS_FAILED,
-        updated_at=SENT.replace(tzinfo=None),
-    )
-    if told:
-        role, _ = await make_role_with_permission(db_async, "eregister.send")
-        await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
-        assert await gms_sweeps.send_failed(db_async, SENT) >= 1
-        await db_async.commit()
+async def _send_failed(db_async: AsyncSession, *observations: str) -> None:
+    for observation in observations:
+        await _set_send(
+            db_async,
+            observation,
+            status=STATUS_FAILED,
+            updated_at=SENT.replace(tzinfo=None),
+        )
 
 
-@pytest.mark.parametrize("told", [True, False])
-async def test_a_failed_send_is_left_out_only_when_it_was_really_told(
+async def test_two_failed_sends_of_one_sweep_are_both_told_here_once(
     send_client: Client,
     db_async: AsyncSession,
     observer: User,
     network: Network,
     redis: Redis,
-    told: bool,
 ) -> None:
-    observation, _ = await _sent(send_client[0], db_async)
-    await _send_failed(db_async, observation, observer, told=told)
-
-    assert (await _look(db_async, network, redis) == 0) is told
-    here = await _told(db_async, observer)
-    assert len(here) == int(not told)
-    assert all("The send failed: 12 (08:00)." in row.body for row in here)
-
-
-@pytest.mark.parametrize("read", [False, True])
-async def test_a_failed_send_folded_into_an_unread_message_is_told_here(
-    send_client: Client,
-    db_async: AsyncSession,
-    observer: User,
-    network: Network,
-    redis: Redis,
-    read: bool,
-) -> None:
-    first, second = await _two_hours(send_client[0], db_async)
-    await _send_failed(db_async, first, observer, told=True)
-    await _send_failed(db_async, second, observer, told=True)
+    await _send_failed(db_async, *await _two_hours(send_client[0], db_async))
+    role, _ = await make_role_with_permission(db_async, "eregister.send")
+    await assign_role(db_async, user=observer, role=role, scope=RoleAssignmentScope.ALL)
+    assert await gms_sweeps.send_failed(db_async, SENT) >= 1
+    await db_async.commit()
+    # The other alert folded them: the text of the first is gone.
     (folded,) = await db_async.scalars(
         select(Notification).where(
             Notification.recipient_user_id == observer.id,
@@ -777,17 +752,13 @@ async def test_a_failed_send_folded_into_an_unread_message_is_told_here(
         )
     )
     assert folded.repeat_count == 2
-    if read:
-        folded.read_at = utc_now()
-        await db_async.commit()
 
-    # The first failure sent an email. The second only raised the count of that message.
-    await _look(db_async, network, redis, LATER + timedelta(hours=1))
-    here = await _told(db_async, observer)
-    assert len(here) == int(not read)
-    for row in here:
-        assert row.title == "Not seen on WMO's network: 13 UTC"
-        assert "The send failed: 13 (09:00)." in row.body
+    now = LATER + timedelta(hours=1)
+    assert await _look(db_async, network, redis, now) >= 1
+    assert await _look(db_async, network, redis, now + timedelta(minutes=10)) == 0
+    (told,) = await _told(db_async, observer)
+    assert told.title == "Not seen on WMO's network: 12 and 13 UTC"
+    assert "The send failed: 12 (08:00) and 13 (09:00)." in told.body
 
 
 async def test_an_hour_approved_again_after_a_failed_send_is_told(
@@ -798,7 +769,7 @@ async def test_an_hour_approved_again_after_a_failed_send_is_told(
     redis: Redis,
 ) -> None:
     observation, _ = await _sent(send_client[0], db_async)
-    await _send_failed(db_async, observation, observer, told=True)
+    await _send_failed(db_async, observation)
     again = SENT + timedelta(hours=1)
     await _set_times(observation, updated_at=again, qc_at=again)
 
@@ -826,7 +797,9 @@ async def test_an_approved_hour_without_a_decision_time_counts_from_its_save(
     assert "Sent, but not seen" in told.body
 
 
-@pytest.mark.parametrize("change", ["corrected", "reopened", "switched-off"])
+@pytest.mark.parametrize(
+    "change", ["corrected", "reopened", "sending-off", "check-off"]
+)
 async def test_a_version_that_changes_during_the_look_is_not_told(
     send_client: Client,
     db_async: AsyncSession,
@@ -843,6 +816,14 @@ async def test_a_version_that_changes_during_the_look_is_not_told(
             await send_tests._correction_of(client, observation)
         elif change == "reopened":
             await send_tests.set_state(observation, "qc_pending")
+        elif change == "check-off":
+            await db_async.execute(
+                update(FeatureFlag)
+                .where(FeatureFlag.key == network_seen.FLAG)
+                .values(enabled=False)
+            )
+            await db_async.commit()
+            flag_service.clear_cache()
         else:
             await send_tests.register_exec(
                 "UPDATE observations.stations SET sends_enabled = false"

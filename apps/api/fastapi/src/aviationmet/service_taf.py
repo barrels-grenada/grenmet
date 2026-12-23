@@ -333,19 +333,23 @@ async def amend_taf(
     taf_id: str,
     actor: User,
     reason: str,
+    amends_cancelled: bool = False,
 ) -> Taf:
     """Draft an AMD of an issued TAF: a copy, for the hours that are left, that
     supersedes it once issued. The copy goes through the check and issue like any draft
     (two-person rule).
 
     A cancelled TAF too, or its aerodrome would have none until the next routine one:
-    the copy then supersedes the cancellation."""
+    the copy then supersedes the cancellation. Only when the caller knows of it
+    (``amends_cancelled``): a colleague may have cancelled the TAF a moment ago."""
     await _one_at_a_time(session, organisation_id)
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
     forecast = old.forecast
     if old.status == TafStatus.CANCELLED.value:
+        if not amends_cancelled:
+            raise WarningConflictError("This TAF was cancelled.")
         old = await _cancellation_of(session, old)
     elif old.message_type == TafMessageType.CANCELLATION.value:
         raise WarningConflictError("Amend the TAF that was cancelled")

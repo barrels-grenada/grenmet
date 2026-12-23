@@ -87,8 +87,8 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
-  and archives the CNL row. A cancelled TAF that has not ended can be amended: the AMD supersedes
-  the CNL and has no `delta`. No expiry job, no integration events.
+  and archives the CNL row. A cancelled TAF that has not ended can be amended, only with
+  `amends_cancelled`: the AMD supersedes the CNL and has no `delta`. No expiry job, no integration events.
 - **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left, or
   everything as typed when a change has no safe place or groups are out of order around a begun FM.
 - **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409

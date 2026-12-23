@@ -339,13 +339,11 @@ function AmendControls({
   taf: TafPublic;
 }) {
   const amend = useAviationmetAmendTaf();
+  // The API refuses it without this word, so one cancelled meanwhile stays cancelled.
+  const cancelled = taf.status === "cancelled";
   return (
     <ReasonForm
-      action={
-        taf.status === "cancelled"
-          ? "Amend the cancelled TAF"
-          : "Amend this TAF"
-      }
+      action={cancelled ? "Amend the cancelled TAF" : "Amend this TAF"}
       blocked={blocked}
       busy={busy || amend.isPending}
       id="amend-reason"
@@ -353,7 +351,11 @@ function AmendControls({
       onSubmit={(reason) =>
         send(() =>
           amend.mutate(
-            { body: { reason }, headers, path: { taf_id: taf.id } },
+            {
+              body: cancelled ? { amends_cancelled: true, reason } : { reason },
+              headers,
+              path: { taf_id: taf.id },
+            },
             {
               onError: options.onError,
               onSuccess: (draft) => onAmended(draft.id),

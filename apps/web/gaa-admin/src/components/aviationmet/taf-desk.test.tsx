@@ -584,6 +584,11 @@ describe("TafDesk in force", () => {
     );
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.url).toContain("/tafs/gone/amend");
+    // Without it the API refuses: the TAF may be cancelled while this page is open.
+    expect(posts[0]?.body).toEqual({
+      amends_cancelled: true,
+      reason: "Runway open",
+    });
   });
 
   it("sends nothing for a TAF that someone else replaced meanwhile", async () => {

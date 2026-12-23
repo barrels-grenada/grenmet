@@ -146,7 +146,10 @@ async def told(db: AsyncSession, user: User, event: str) -> int:
         await db.scalar(
             select(func.count())
             .select_from(Notification)
-            .where(Notification.user_id == user.id, Notification.event_key == event)
+            .where(
+                Notification.recipient_user_id == user.id,
+                Notification.event_key == event,
+            )
         )
         or 0
     )

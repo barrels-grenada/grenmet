@@ -415,7 +415,7 @@ async def reminders(db: AsyncSession, user: User) -> int:
             select(func.count())
             .select_from(Notification)
             .where(
-                Notification.user_id == user.id,
+                Notification.recipient_user_id == user.id,
                 Notification.event_key == "training.expiring",
             )
         )

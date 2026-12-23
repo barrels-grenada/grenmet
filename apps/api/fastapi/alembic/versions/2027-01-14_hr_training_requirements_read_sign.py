@@ -23,12 +23,6 @@ depends_on = None
 SCHEMA = "hr"
 
 
-def _user(column: str, table: str) -> sa.ForeignKeyConstraint:
-    return sa.ForeignKeyConstraint(
-        [column], ["user.id"], name=op.f(f"{table}_{column}_fkey")
-    )
-
-
 def upgrade() -> None:
     op.alter_column(
         "employee_document",
@@ -63,8 +57,14 @@ def upgrade() -> None:
             ["hr.department.id", "hr.department.organisation_id"],
             name="fk_training_requirement_department_org",
         ),
-        _user("created_by", "training_requirement"),
-        _user("ended_by", "training_requirement"),
+        sa.ForeignKeyConstraint(
+            ["created_by"],
+            ["user.id"],
+            name=op.f("training_requirement_created_by_fkey"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["ended_by"], ["user.id"], name=op.f("training_requirement_ended_by_fkey")
+        ),
         sa.CheckConstraint(
             "valid_months IS NULL OR valid_months BETWEEN 1 AND 120",
             name="ck_training_requirement_valid_months",
@@ -107,8 +107,14 @@ def upgrade() -> None:
             ["hr.organisation.id"],
             name=op.f("read_sign_document_organisation_id_fkey"),
         ),
-        _user("created_by", "read_sign_document"),
-        _user("withdrawn_by", "read_sign_document"),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["user.id"], name=op.f("read_sign_document_created_by_fkey")
+        ),
+        sa.ForeignKeyConstraint(
+            ["withdrawn_by"],
+            ["user.id"],
+            name=op.f("read_sign_document_withdrawn_by_fkey"),
+        ),
         schema=SCHEMA,
     )
     for column in ("organisation_id", "created_by", "withdrawn_by"):
@@ -140,7 +146,11 @@ def upgrade() -> None:
             ["hr.employee_document.id"],
             name=op.f("read_sign_version_file_id_fkey"),
         ),
-        _user("published_by", "read_sign_version"),
+        sa.ForeignKeyConstraint(
+            ["published_by"],
+            ["user.id"],
+            name=op.f("read_sign_version_published_by_fkey"),
+        ),
         sa.UniqueConstraint(
             "document_id", "number", name="uq_read_sign_version_document_number"
         ),
@@ -190,7 +200,9 @@ def upgrade() -> None:
             ["hr.read_sign_version.id"],
             name=op.f("read_sign_receipt_version_id_fkey"),
         ),
-        _user("user_id", "read_sign_receipt"),
+        sa.ForeignKeyConstraint(
+            ["user_id"], ["user.id"], name=op.f("read_sign_receipt_user_id_fkey")
+        ),
         sa.UniqueConstraint(
             "version_id", "user_id", name="uq_read_sign_receipt_version_user"
         ),

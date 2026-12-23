@@ -209,6 +209,7 @@ def test_a_temporary_group_earns_at_most_half_its_period() -> None:
     ("weather", "stated"),
     [
         ("VCSH", False),
+        ("VCTS", False),
         ("SQ", False),
         ("FC", False),
         ("SQ FC", False),

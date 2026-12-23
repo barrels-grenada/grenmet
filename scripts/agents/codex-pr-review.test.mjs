@@ -694,6 +694,16 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
 
   const call = reviewCall(calls);
   assert.equal(call.command, "bwrap");
+  const logins = calls.filter((c) => c.command === CODEX_BIN);
+  assert.equal(logins.length, 1);
+  assert.deepEqual(logins[0].args, ["login", "status"]);
+  const copiedHome = join(seen.outDir, "codex-home");
+  assert.equal(logins[0].options.env.CODEX_HOME, copiedHome);
+  assert.equal(call.options.env.CODEX_HOME, copiedHome);
+  assert.ok(
+    call.args.join(" ").includes(`--setenv CODEX_HOME ${copiedHome}`),
+    "the sandboxed review uses the login that was checked"
+  );
   const bwrapArgs = call.args.slice(0, call.args.indexOf("--") + 1);
   assert.ok(bwrapArgs.includes("--unshare-all"));
   assert.ok(

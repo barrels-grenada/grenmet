@@ -162,15 +162,13 @@ Every PR, in this order:
    line for the head; enforcement files give exit 3, owner-merge). For a covered
    web app the gate does not read the UI smoke comment: check it for that head
    (`land-flow.mjs` does) before merging. No prose overrides the
-   script (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
-   `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
-   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
+   script (#3269, #3282). Merge the reviewed head, alone in its command:
+   `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`
+   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full reviewed sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
-   Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`
-   (cloud: `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .head.sha`);
-   never retype, extend or infer one. Merge only the head the gate just passed:
-   if it differs, a push landed, so rerun steps 1 to 3 (`land.mjs --merge`
-   enforces this).
+   Take the sha from the review records, not from the PR; never retype, extend or
+   infer one. If the PR has another head, a push landed and the command refuses:
+   rerun steps 1 to 3.
 4. Send the owner a phone alert (PR number, title, link). Use the session's push
    tool (Claude Code: `PushNotification`); without one, comment the same text on
    the `factory-landed` issue (#2663) with

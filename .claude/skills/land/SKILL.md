@@ -39,7 +39,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. First look at Staging Smoke: once it has been red for more than two hours, only its fix, a repair of a red `dev` or a hotfix the owner has called may be queued (`docs/agents/workflow.md` → Merging into dev); the script does not check this. Each of the three still needs every review and check, and an agent never changes the smoke gate setting. Run exactly:
 
    ```bash
-   node scripts/agents/land.mjs <pr> --merge
+   node scripts/agents/land.mjs <pr> --merge --head <full reviewed sha>
    ```
 
    Done when the output ends with `MERGED <time>`. `QUEUED` (exit 4) means the queue still holds it: see the table. Any other last line (`REFUSED`, `MERGE FAILED`, `NOT MERGED`, `NOT CONFIRMED`) means the PR is not merged: report that line.

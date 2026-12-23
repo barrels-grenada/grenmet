@@ -89,15 +89,11 @@ Claude Code fills these in; in Codex, run the commands.
       (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
       each FAIL and run it again; a WAIT line means CI is still
       running, so wait, do not fix. Exit 3: owner-merge for an enforcement file, stop as
-      in step 4; for an agent-rules file only, the gate still exits 3 until it is
-      updated, so check every gate line yourself and merge only when all of them pass: CI green on
-      the head, the `Security review` line for this exact head, and each other line the gate prints
-      (the risk label, the review records, the commit
-      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments.
+      in step 4. Exit 2: bad arguments.
       The gate does not check the opposing review: check it by hand first
       (`docs/agents/workflow.md` → Review layers). Only on exit 0, merge it yourself,
       alone in its command:
-      `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
+      `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could
       not clear, a refused or failed merge command, a red check you cannot fix:

@@ -132,8 +132,8 @@ const USAGE = `usage: node scripts/agents/codex-pr-review.mjs <pr-number> [--mer
 
 Runs a read-only Codex review of a pull request in ${REPO} on a copy written
 from git objects (never a checkout), confined with bubblewrap, and prints the
-final message and the verdict. It never posts to GitHub, and its verdict is
-advisory, not a merge gate.
+final message and the verdict. It never posts to GitHub. The review
+gate does not check its verdict: the lead checks it by hand.
 
   --merged        review the merge commit against its first parent
   --model <name>  Codex model (default $CODEX_REVIEW_MODEL, else ${DEFAULT_MODEL});

@@ -7,8 +7,9 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
 import { clearQueuedWork, workSender, workStore } from "@/lib/work-queue";
@@ -22,13 +23,20 @@ import {
 
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
-  BarcodeCamera: (props: { onRead: (value: string) => void }) => (
-    <button
-      onClick={() => props.onRead("https://janitor.example.test/a/label-1")}
-      type="button"
-    >
-      Read the label
-    </button>
+  BarcodeCamera: (props: {
+    onRead: (value: string) => void;
+    screen?: { leading: ReactNode; title: ReactNode };
+  }) => (
+    <>
+      {props.screen?.leading}
+      {props.screen?.title}
+      <button
+        onClick={() => props.onRead("https://janitor.example.test/a/v1.x1.sig")}
+        type="button"
+      >
+        Read the label
+      </button>
+    </>
   ),
 }));
 
@@ -42,6 +50,7 @@ const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 const OWNER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 
+const RE_IN_AREA = /You are in Washroom 1/u;
 const RE_SAVED = /Saved on this phone/u;
 const RE_WAITING = /1 waiting to send/u;
 const RE_OPEN = /already had a visit open/u;
@@ -82,6 +91,7 @@ function problemBody() {
     status: "open",
     reportedAt: "2026-12-10T10:00:00Z",
     resolvedAt: null,
+    resolutionNote: null,
     photos: [],
   };
 }
@@ -90,7 +100,7 @@ function setOnline(value: boolean) {
   vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(value);
 }
 
-function setup() {
+function setup(tab: "today" | "reports" = "today") {
   const session = new JanitorSession({ origin: ORIGIN, storage: null });
   session.adopt(parseLogin(loginBody({})));
   const queue = createWorkOutbox<WorkPayload>({
@@ -98,7 +108,9 @@ function setup() {
     send: workSender(session),
     store: workStore(OWNER),
   });
-  const view = render(<TodayTab now={NOW} queue={queue} session={session} />);
+  const view = render(
+    <CleanerWork now={NOW} queue={queue} session={session} tab={tab} />
+  );
   return { queue, view };
 }
 
@@ -115,7 +127,7 @@ afterEach(() => {
 
 async function scan() {
   fireEvent.click(
-    await screen.findByRole("button", { name: "Scan an area label" })
+    await screen.findByRole("button", { name: "Scan the label" })
   );
   fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
 }
@@ -132,7 +144,7 @@ describe("Today with no signal", () => {
           idempotencyKey: string;
           qrToken: string;
         };
-        expect(body.qrToken).toBe("label-1");
+        expect(body.qrToken).toBe("v1.x1.sig");
         sentKeys.push(body.idempotencyKey);
         started = true;
         return json(201, visit(null));
@@ -147,7 +159,7 @@ describe("Today with no signal", () => {
     expect(countCalls(spy, START)).toBe(0);
     // The queue sits in localStorage under the person's id, so closing the app keeps it.
     expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toContain(
-      "label-1"
+      "v1.x1.sig"
     );
     expect(Object.keys(window.sessionStorage)).not.toContain(
       `janitor.work.${OWNER}`
@@ -160,7 +172,7 @@ describe("Today with no signal", () => {
     expect(countCalls(spy, START)).toBe(1);
     expect(sentKeys).toEqual([waitingKey]);
     expect(
-      await screen.findByRole("button", { name: "Mark Washroom 1 done" })
+      await screen.findByRole("button", { name: RE_IN_AREA })
     ).toBeInTheDocument();
     expect(screen.queryByText(RE_WAITING)).toBeNull();
   });
@@ -197,19 +209,19 @@ describe("Today with no signal", () => {
         return json(201, problemBody());
       },
     });
-    const { queue } = setup();
+    const { queue } = setup("reports");
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
     setOnline(false);
-    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "7" } });
-    fireEvent.change(screen.getByLabelText("What kind of problem"), {
-      target: { value: "spill" },
-    });
-    fireEvent.change(screen.getByLabelText("What is wrong"), {
-      target: { value: "Water" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Spill or mess" }));
+    fireEvent.change(
+      screen.getByLabelText("In your words (only if you want)"),
+      {
+        target: { value: "Water" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(RE_SAVED)).toBeInTheDocument();
     expect(countCalls(spy, PROBLEMS)).toBe(0);
     const waitingKey = queue.list()[0]?.key;
@@ -227,17 +239,13 @@ describe("Today with no signal", () => {
       [COMPLETE]: () => json(200, visit("2026-12-10T10:20:00Z")),
     });
     const { queue } = setup();
-    const done = await screen.findByRole("button", {
-      name: "Mark Washroom 1 done",
-    });
+    fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
     setOnline(false);
-    fireEvent.click(done);
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
     expect(
       await screen.findByText("Done, waiting to send")
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Mark Washroom 1 done" })
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: RE_IN_AREA })).toBeNull();
     expect(countCalls(spy, COMPLETE)).toBe(0);
     setOnline(true);
     await queue.flush();

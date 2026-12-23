@@ -31,7 +31,8 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
     afresh on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
-    come from the app (`text`), with neutral defaults.
+    come from the app (`text`), with neutral defaults. `screen` makes it fill
+    the screen, start by itself and put the light button on top (Janitor); keep `formats` one constant array.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
@@ -41,7 +42,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
-  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
+  step) and `retryAfterMs`; `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
   host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
   `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `lib/scan-engine.ts`, `scan-token.ts`, `scan-queue.ts`: the shared scan decision (ADR-0076 amendment 2, #4001). `createScanEngine` turns a camera read into a typed result (valid, already-seen, wrong-job, unknown, queue-full) using on-device HMAC token checks (`createTokenVerifier`, no network) and a per-job queue in web storage that survives reload. Results hold the ticket code and times only; never log them. The host supplies a per-job verification key, never the application secret. `apps/pwa/printix` has not moved onto it yet (live gate 26 Dec). On sign-out call `clear()` on every job queue the host made (one per job, not only the open one) so a shared phone keeps no one else's scans; the queue re-reads storage before each change so two tabs do not drop each other's scans, but that sync is best effort: a tab whose last write failed (`unsaved`) keeps its memory and can write it back over another tab's `clear()`. `tagBytes` must be 8 to 32 (matches the API); `createTokenVerifier` throws a `RangeError` at construction on a bad format, so build it where a throw is handled; `signScanToken` is async and rejects with the same error when called.
@@ -56,6 +57,9 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
+- `scripts/build-service-worker.mjs` (bin `pwa-kit-service-worker`, Janitor only,
+  #2584): writes `out/sw.js`, which keeps the listed public shell files only,
+  never API answers, sign-in returns or queued work. No app registers it yet.
 
 ## Install hint
 

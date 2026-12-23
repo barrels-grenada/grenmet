@@ -321,6 +321,38 @@ describe("work outbox: skip and clear", () => {
     expect(outbox.list()).toHaveLength(2);
   });
 
+  it("a retry that asks for a wait is tried again by itself, before the jobs behind it", async () => {
+    vi.useFakeTimers();
+    try {
+      let up = false;
+      const seen: number[] = [];
+      const send = vi.fn((job: WorkJob<Payload>) => {
+        if (!up) {
+          return Promise.resolve({
+            outcome: "retry",
+            retryAfterMs: 5000,
+          } as const);
+        }
+        seen.push(job.payload.step);
+        return Promise.resolve({ outcome: "sent" } as const);
+      });
+      const { outbox } = make(send);
+      const stop = outbox.start({
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      });
+      await outbox.enqueue("visit", { step: 0 });
+      await outbox.enqueue("visit", { step: 1 });
+      expect(outbox.list()).toHaveLength(2);
+      up = true;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(seen).toEqual([0, 1]);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("an enqueue after clear() writes nothing and is closed", async () => {
     const send = vi.fn(async () => ({ outcome: "sent" }) as const);
     const { outbox, store } = make(send);

@@ -14,15 +14,38 @@ import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
 import type { PhotoStore } from "@/lib/photo-store";
 import { indexedDbPhotos, purgeUnreferencedPhotos } from "@/lib/photo-store";
 import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
-import type { Problem } from "@/lib/problems";
+import type { Outcome, Problem } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 
+/**
+ * A label scanned without signal. `key` is its waiting job's key: starting the
+ * visit again with it always answers with the one visit, so later steps can
+ * find a visit whose id this phone never heard.
+ */
+export interface ScanRef {
+  readonly key: string;
+  readonly qrToken: string;
+  /** The phone's clock when the label was read, ISO 8601. */
+  readonly scannedAt: string;
+}
+
 export type WorkPayload =
-  | { readonly type: "scan"; readonly qrToken: string }
+  | {
+      readonly type: "scan";
+      readonly qrToken: string;
+      /** Missing on a job kept by an older version; `storedAt` stands in. */
+      readonly scannedAt?: string;
+    }
   | {
       readonly type: "complete";
       readonly visitId: string;
       readonly areaName: string;
+    }
+  | {
+      /** "Done" at an area whose scan had no signal, so its visit id is unknown. */
+      readonly type: "complete-scan";
+      readonly areaName: string;
+      readonly scan: ScanRef;
     }
   | {
       readonly type: "report";
@@ -30,6 +53,8 @@ export type WorkPayload =
       readonly areaName: string;
       readonly category: CleanerProblemPropertiesCategoryEnum;
       readonly description: string;
+      /** When "Send" was pressed. Missing on a job kept by an older version; `storedAt` stands in. */
+      readonly scannedAt?: string;
     }
   | {
       readonly type: "photo";
@@ -49,6 +74,7 @@ export type WorkPayload =
 /** What a waiting photo attaches to: a record the server knows, or a report still waiting. */
 export type PhotoTarget =
   | { readonly kind: "visit"; readonly id: string }
+  | { readonly kind: "visit-key"; readonly scan: ScanRef }
   | { readonly kind: "problem"; readonly id: string }
   | {
       readonly kind: "problem-key";
@@ -58,12 +84,25 @@ export type PhotoTarget =
         readonly areaId: number;
         readonly category: CleanerProblemPropertiesCategoryEnum;
         readonly description: string;
+        readonly scannedAt?: string;
       };
     };
 
 export type WorkJobOf = WorkJob<WorkPayload>;
 
 const STORAGE_PREFIX = "janitor.work.";
+
+function isScanRef(value: unknown): value is ScanRef {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.key === "string" &&
+    typeof v.qrToken === "string" &&
+    typeof v.scannedAt === "string"
+  );
+}
 
 export function isWorkPayload(value: unknown): value is WorkPayload {
   if (typeof value !== "object" || value === null || !("type" in value)) {
@@ -72,7 +111,12 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
   const v = value as Record<string, unknown>;
   switch (v.type) {
     case "scan":
-      return typeof v.qrToken === "string";
+      return (
+        typeof v.qrToken === "string" &&
+        (v.scannedAt === undefined || typeof v.scannedAt === "string")
+      );
+    case "complete-scan":
+      return typeof v.areaName === "string" && isScanRef(v.scan);
     case "complete":
       return typeof v.visitId === "string" && typeof v.areaName === "string";
     case "report":
@@ -80,7 +124,8 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
         typeof v.areaId === "number" &&
         typeof v.areaName === "string" &&
         typeof v.category === "string" &&
-        typeof v.description === "string"
+        typeof v.description === "string" &&
+        (v.scannedAt === undefined || typeof v.scannedAt === "string")
       );
     case "photo":
       return (
@@ -163,14 +208,55 @@ export function clearQueuedWork(
   }
 }
 
+/** A phone that says it is online but gets no answer tries again by itself. */
+const RETRY_AFTER_MS = 30_000;
+
 /** Whether a failed call may be tried again later, or is the server's final answer. */
 function decide(
   problem: Problem,
   refusals: readonly Problem["kind"][]
 ): WorkResult<WorkPayload> {
-  return refusals.includes(problem.kind)
-    ? { outcome: "rejected", code: problem.kind }
-    : { outcome: "retry" };
+  if (refusals.includes(problem.kind)) {
+    return { outcome: "rejected", code: problem.kind };
+  }
+  return {
+    outcome: "retry",
+    retryAfterMs:
+      problem.kind === "rate-limited"
+        ? problem.retryAfterSeconds * 1000
+        : RETRY_AFTER_MS,
+  };
+}
+
+/** What the server says for good about a label. */
+const SCAN_REFUSALS: readonly Problem["kind"][] = [
+  "label-unknown",
+  "scan-too-old",
+  "not-on-shift",
+  "visit-open",
+  "forbidden",
+];
+const DONE_REFUSALS: readonly Problem["kind"][] = ["forbidden", "visit-gone"];
+const REPORT_REFUSALS: readonly Problem["kind"][] = [
+  "not-on-shift",
+  "report-invalid",
+  "report-too-old",
+  "forbidden",
+];
+
+/** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
+async function finishScannedVisit(
+  session: JanitorSession,
+  scan: ScanRef
+): Promise<WorkResult<WorkPayload>> {
+  const visit = await startVisit(session, scan);
+  if (!visit.ok) {
+    return decide(visit.problem, SCAN_REFUSALS);
+  }
+  const outcome = await completeVisit(session, visit.value.id);
+  return outcome.ok
+    ? { outcome: "sent" }
+    : decide(outcome.problem, DONE_REFUSALS);
 }
 
 /**
@@ -188,22 +274,23 @@ export function workSender(
     const { payload } = job;
     if (payload.type === "scan") {
       // The job's key matches a start whose answer was lost, exactly.
-      const outcome = await startVisit(session, payload.qrToken, job.key);
-      if (outcome.ok) {
-        return { outcome: "sent" };
-      }
-      return decide(outcome.problem, [
-        "label-unknown",
-        "not-on-shift",
-        "visit-open",
-        "forbidden",
-      ]);
+      const outcome = await startVisit(session, {
+        key: job.key,
+        qrToken: payload.qrToken,
+        scannedAt: payload.scannedAt ?? job.storedAt,
+      });
+      return outcome.ok
+        ? { outcome: "sent" }
+        : decide(outcome.problem, SCAN_REFUSALS);
     }
     if (payload.type === "complete") {
       const outcome = await completeVisit(session, payload.visitId);
       return outcome.ok
         ? { outcome: "sent" }
-        : decide(outcome.problem, ["forbidden", "visit-gone"]);
+        : decide(outcome.problem, DONE_REFUSALS);
+    }
+    if (payload.type === "complete-scan") {
+      return await finishScannedVisit(session, payload.scan);
     }
     if (payload.type === "photo") {
       return await sendPhoto(session, photos, payload, new Date());
@@ -213,14 +300,11 @@ export function workSender(
       category: payload.category,
       description: payload.description,
       idempotencyKey: job.key,
+      scannedAt: payload.scannedAt ?? job.storedAt,
     });
     return outcome.ok
       ? { outcome: "sent" }
-      : decide(outcome.problem, [
-          "not-on-shift",
-          "report-invalid",
-          "forbidden",
-        ]);
+      : decide(outcome.problem, REPORT_REFUSALS);
   };
 }
 
@@ -233,6 +317,10 @@ const PHOTO_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
   "not-on-shift",
   "report-invalid",
+  "report-too-old",
+  "label-unknown",
+  "scan-too-old",
+  "visit-open",
 ];
 
 /** A photo is given up after this many failed tries (missing bucket CORS, a refused PUT, a busy store). */
@@ -272,6 +360,34 @@ async function photoLater(
   };
 }
 
+interface PhotoRecord {
+  readonly id: string;
+  readonly kind: "visit" | "problem";
+}
+
+/** The record a photo attaches to. One known only by its key is asked for again: same key, same record. */
+async function recordOf(
+  session: JanitorSession,
+  target: PhotoTarget
+): Promise<Outcome<PhotoRecord>> {
+  if (target.kind === "problem-key") {
+    const report = await reportProblem(session, {
+      ...target.report,
+      idempotencyKey: target.key,
+    });
+    return report.ok
+      ? { ok: true, value: { kind: "problem", id: report.value.id } }
+      : report;
+  }
+  if (target.kind === "visit-key") {
+    const visit = await startVisit(session, target.scan);
+    return visit.ok
+      ? { ok: true, value: { kind: "visit", id: visit.value.id } }
+      : visit;
+  }
+  return { ok: true, value: { kind: target.kind, id: target.id } };
+}
+
 /** Sends one photo: find the record, upload, attach, then forget the bytes. */
 async function sendPhoto(
   session: JanitorSession,
@@ -289,25 +405,17 @@ async function sendPhoto(
   if (!stored) {
     return { outcome: "rejected", code: "photo-refused" };
   }
-  let target: { kind: "visit" | "problem"; id: string };
-  if (payload.target.kind === "problem-key") {
-    const report = await reportProblem(session, {
-      ...payload.target.report,
-      idempotencyKey: payload.target.key,
-    });
-    if (!report.ok) {
-      return await photoLater(
-        photos,
-        payload,
-        payload.fileId,
-        report.problem,
-        now
-      );
-    }
-    target = { kind: "problem", id: report.value.id };
-  } else {
-    target = { kind: payload.target.kind, id: payload.target.id };
+  const record = await recordOf(session, payload.target);
+  if (!record.ok) {
+    return await photoLater(
+      photos,
+      payload,
+      payload.fileId,
+      record.problem,
+      now
+    );
   }
+  const target = record.value;
   let { fileId } = payload;
   if (fileId === undefined) {
     const uploaded = await uploadPhoto(
@@ -341,6 +449,7 @@ export function jobLabel(payload: WorkPayload): string {
     case "scan":
       return "Area visit";
     case "complete":
+    case "complete-scan":
       return `${payload.areaName} marked done`;
     case "report":
       return `Problem report, ${payload.areaName}`;
@@ -356,8 +465,12 @@ export function refusalMessage(code: string | undefined): string {
   switch (code) {
     case "label-unknown":
       return "The label was not recognised, so no visit was recorded.";
+    case "scan-too-old":
+      return "The scan was too old to send, so no visit was recorded. Tell your supervisor.";
+    case "report-too-old":
+      return "The report was too old to send. Tell your supervisor what you saw.";
     case "not-on-shift":
-      return "The area was not on your shift when this was sent.";
+      return "The area was not on your shift then, so this was not taken. Tell your supervisor.";
     case "photo-failed":
       return "The photo could not be sent after several tries. Take it again.";
     case "photo-refused":

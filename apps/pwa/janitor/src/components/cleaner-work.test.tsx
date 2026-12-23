@@ -6,8 +6,9 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import { reportError } from "@/lib/report-error";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import {
@@ -22,13 +23,20 @@ vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 // The camera needs a phone; the test stands in with a button that "reads" a label.
 vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
-  BarcodeCamera: (props: { onRead: (value: string) => void }) => (
-    <button
-      onClick={() => props.onRead("https://janitor.example.test/a/label-1")}
-      type="button"
-    >
-      Read the label
-    </button>
+  BarcodeCamera: (props: {
+    onRead: (value: string) => void;
+    screen?: { leading: ReactNode; title: ReactNode };
+  }) => (
+    <>
+      {props.screen?.leading}
+      {props.screen?.title}
+      <button
+        onClick={() => props.onRead("https://janitor.example.test/a/v1.x1.sig")}
+        type="button"
+      >
+        Read the label
+      </button>
+    </>
   ),
 }));
 
@@ -44,6 +52,9 @@ const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 // Noon in Grenada on the fixtures' work date, so the tests do not depend on the real date.
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 
+const RE_MORNING = /^Morning/u;
+const RE_IN_AREA = /You are in Washroom 1/u;
+const RE_EARLIER = /Still open from earlier/u;
 const RE_NO_SHIFT = /No shift today/u;
 const RE_NOT_ON_SHIFT = /not on your shift now/u;
 const RE_NOT_RECOGNISED = /label was not recognised/u;
@@ -107,7 +118,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, []),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
   });
 
@@ -116,12 +127,16 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, [visit("2026-12-10T10:20:00Z")]),
     });
-    render(<TodayTab now={NOW} session={session()} />);
-    expect(await screen.findByText("Morning")).toBeInTheDocument();
-    expect(screen.getByText("06:00 to 14:00 · Terminal")).toBeInTheDocument();
+    render(<CleanerWork now={NOW} session={session()} />);
+    expect(await screen.findByText(RE_MORNING)).toBeInTheDocument();
+    expect(
+      screen.getByText("Morning until 2:00 pm, Terminal")
+    ).toBeInTheDocument();
     expect(screen.getByText("Washroom 1")).toBeInTheDocument();
-    expect(screen.getByText("Done")).toBeInTheDocument();
-    expect(screen.getByText("Not visited yet")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Go here next").parentElement).toHaveTextContent(
+      "Lobby"
+    );
   });
 
   it("shows Try again when the list fails, and loads on retry", async () => {
@@ -130,7 +145,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => (fail ? json(500, { detail: "x" }) : json(200, [])),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     fireEvent.click(await screen.findByRole("button", { name: RE_TRY_AGAIN }));
     fail = false;
     expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
@@ -141,11 +156,11 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [{ id: "not-a-uuid" }]),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     expect(
       await screen.findByRole("button", { name: RE_TRY_AGAIN })
     ).toBeInTheDocument();
-    expect(screen.queryByText("Morning")).toBeNull();
+    expect(screen.queryByText(RE_MORNING)).toBeNull();
   });
 
   it("records a visit from a scanned label and marks it done once", async () => {
@@ -160,8 +175,9 @@ describe("Today tab", () => {
         ),
       [START]: async (request) => {
         expect(await request.json()).toEqual({
-          qrToken: "label-1",
+          qrToken: "v1.x1.sig",
           idempotencyKey: expect.any(String),
+          scannedAt: NOW().toISOString(),
         });
         started = true;
         return json(201, visit(null));
@@ -171,21 +187,23 @@ describe("Today tab", () => {
         return json(200, visit("2026-12-10T10:20:00Z"));
       },
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Scan an area label" })
+      await screen.findByRole("button", { name: "Scan the label" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
 
-    const done = await screen.findByRole("button", {
-      name: "Mark Washroom 1 done",
-    });
+    const done = await screen.findByRole("button", { name: "Done here" });
+    expect(
+      screen.getByRole("heading", { name: "You are in Washroom 1" })
+    ).toHaveFocus();
     expect(window.localStorage.getItem("pwa-kit.install.janitor")).toContain(
       "value"
     );
     fireEvent.click(done);
     fireEvent.click(done);
-    await waitFor(() => expect(screen.getByText("Done")).toBeInTheDocument());
+    expect(await screen.findByText("Washroom 1 is done.")).toBeInTheDocument();
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
     expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1);
   });
 
@@ -195,14 +213,15 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [START]: () => json(403, { detail: "no" }),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Scan an area label" })
+      await screen.findByRole("button", { name: "Scan the label" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
     expect(await screen.findByText(RE_NOT_ON_SHIFT)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
     expect(
-      screen.getByRole("button", { name: "Close the camera" })
+      screen.getByRole("button", { name: "Scan the label" })
     ).toBeEnabled();
   });
 
@@ -212,9 +231,9 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [START]: () => json(422, { detail: "bad" }),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Scan an area label" })
+      await screen.findByRole("button", { name: "Scan the label" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Read the label" }));
     expect(await screen.findByText(RE_NOT_RECOGNISED)).toBeInTheDocument();
@@ -230,6 +249,7 @@ describe("Today tab", () => {
           category: "spill",
           description: "Water on the floor",
           idempotencyKey: expect.any(String),
+          scannedAt: NOW().toISOString(),
         });
         return json(201, {
           id: VISIT_ID,
@@ -241,23 +261,24 @@ describe("Today tab", () => {
           status: "open",
           reportedAt: "2026-12-10T10:00:00Z",
           resolvedAt: null,
+          resolutionNote: null,
           photos: [],
         });
       },
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
-    const send = screen.getByRole("button", { name: "Send report" });
-    expect(send).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "8" } });
-    fireEvent.change(screen.getByLabelText("What kind of problem"), {
-      target: { value: "spill" },
-    });
-    fireEvent.change(screen.getByLabelText("What is wrong"), {
-      target: { value: "Water on the floor" },
-    });
+    fireEvent.click(await screen.findByRole("button", { name: "Lobby" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Spill or mess" }));
+    fireEvent.change(
+      screen.getByLabelText("In your words (only if you want)"),
+      {
+        target: { value: "Water on the floor" },
+      }
+    );
+    const send = screen.getByRole("button", { name: "Send" });
     fireEvent.click(send);
     fireEvent.click(send);
     expect(
@@ -272,20 +293,23 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [PROBLEMS]: () => json(403, { detail: "no" }),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
-    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "8" } });
-    fireEvent.change(screen.getByLabelText("What kind of problem"), {
-      target: { value: "odour" },
-    });
-    fireEvent.change(screen.getByLabelText("What is wrong"), {
-      target: { value: "Smell" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Lobby" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Bad smell" }));
+    fireEvent.change(
+      screen.getByLabelText("In your words (only if you want)"),
+      {
+        target: { value: "Smell" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText(RE_NOT_ON_SHIFT)).toBeInTheDocument();
-    expect(screen.getByLabelText("What is wrong")).toHaveValue("Smell");
+    expect(
+      screen.getByLabelText("In your words (only if you want)")
+    ).toHaveValue("Smell");
   });
 
   it("says to check the report, not the label, when a report is refused as invalid", async () => {
@@ -294,18 +318,19 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [PROBLEMS]: () => json(422, { detail: "bad" }),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
-    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "8" } });
-    fireEvent.change(screen.getByLabelText("What kind of problem"), {
-      target: { value: "odour" },
-    });
-    fireEvent.change(screen.getByLabelText("What is wrong"), {
-      target: { value: "Smell" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Lobby" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Bad smell" }));
+    fireEvent.change(
+      screen.getByLabelText("In your words (only if you want)"),
+      {
+        target: { value: "Smell" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(
       await screen.findByText(
         "The report could not be sent. Check it and try again."
@@ -325,11 +350,11 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, [older, visit(null)]),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     expect(
-      await screen.findByRole("button", { name: "Mark Washroom 1 done" })
+      await screen.findByRole("button", { name: RE_IN_AREA })
     ).toBeInTheDocument();
-    expect(screen.queryByText("Done")).toBeNull();
+    expect(screen.getByText("0 of 2")).toBeInTheDocument();
   });
 
   it("keeps yesterday's overnight shift after midnight and lets its open visit be marked done", async () => {
@@ -348,14 +373,13 @@ describe("Today tab", () => {
     });
     // 01:00 in Grenada on 10 December is 05:00 UTC.
     render(
-      <TodayTab
+      <CleanerWork
         now={() => new Date("2026-12-10T05:00:00Z")}
         session={session()}
       />
     );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Mark Washroom 1 done" })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
     await waitFor(() =>
       expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1)
     );
@@ -374,7 +398,7 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
     });
     render(
-      <TodayTab
+      <CleanerWork
         now={() => new Date("2026-12-10T05:00:00Z")}
         session={session()}
       />
@@ -390,14 +414,13 @@ describe("Today tab", () => {
       [`${COMPLETE}${VISIT_ID}/complete`]: () =>
         json(200, visit("2026-12-10T10:20:00Z")),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     expect(
       await screen.findByText("Still open from earlier")
     ).toBeInTheDocument();
     expect(screen.queryByText(RE_NO_SHIFT)).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark Washroom 1 done" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: RE_EARLIER }));
+    fireEvent.click(screen.getByRole("button", { name: "Done here" }));
     await waitFor(() =>
       expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1)
     );
@@ -409,16 +432,18 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, [removed]),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} />);
     expect(
       await screen.findByText("Still open from earlier")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Mark Old store room done" })
+      screen.getByRole("button", {
+        name: "Still open from earlier Old store room Since 6:00\u00a0am",
+      })
     ).toBeInTheDocument();
   });
 
-  it("opens My reports from Today and lists what was sent", async () => {
+  it("lists what was sent on the Reports tab", async () => {
     routeFetch({
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, []),
@@ -434,12 +459,12 @@ describe("Today tab", () => {
             status: "open",
             reportedAt: "2026-12-10T10:00:00Z",
             resolvedAt: null,
+            resolutionNote: null,
             photos: [],
           },
         ]),
     });
-    render(<TodayTab now={NOW} session={session()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "My reports" }));
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     expect(await screen.findByText("Water on the floor")).toBeInTheDocument();
   });
 
@@ -448,7 +473,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab now={NOW} session={session()} />);
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     expect(
       await screen.findByRole("button", { name: "Report a problem" })
     ).toBeInTheDocument();
@@ -460,15 +485,12 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, []),
       [VISITS]: () => json(200, [old]),
     });
-    render(<TodayTab now={NOW} session={session()} />);
-    expect(
-      await screen.findByText("Still open from earlier")
-    ).toBeInTheDocument();
+    render(<CleanerWork now={NOW} session={session()} tab="reports" />);
     expect(
       screen.queryByRole("button", { name: "Report a problem" })
     ).toBeNull();
     expect(
-      screen.getByText(
+      await screen.findByText(
         "You can report a problem when you have a shift with areas."
       )
     ).toBeInTheDocument();
@@ -500,7 +522,7 @@ describe("Today tab", () => {
           return json(201, clockIn(false));
         },
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       const button = await screen.findByRole("button", {
         name: "Clock in, Morning",
       });
@@ -523,7 +545,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(200, clockIn(true)),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -536,7 +558,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(409, { detail: "x" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -549,7 +571,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(403, { detail: "This shift is not on now" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -574,7 +596,7 @@ describe("Today tab", () => {
           return json(201, clockIn(false));
         },
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -599,7 +621,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(403, { detail: "Not a cleaner" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -615,7 +637,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(status, { detail: "x" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -635,7 +657,7 @@ describe("Today tab", () => {
         [VISITS]: () => json(200, []),
         [CLOCK_KEY]: () => json(500, { detail: "x" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -653,7 +675,7 @@ describe("Today tab", () => {
         [CLOCK_KEY]: () => json(401, { detail: "x" }),
         "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "x" }),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -673,9 +695,9 @@ describe("Today tab", () => {
           [VISITS]: () => json(200, []),
         });
         const view = render(
-          <TodayTab now={() => new Date(at)} session={session()} />
+          <CleanerWork now={() => new Date(at)} session={session()} />
         );
-        await screen.findByText("Morning");
+        await screen.findByText(RE_MORNING);
         expect(
           screen.queryByRole("button", { name: "Clock in, Morning" }) !== null
         ).toBe(shown);
@@ -700,7 +722,7 @@ describe("Today tab", () => {
         [CLOCK_KEY]: handler(SHIFT_ID),
         [`${CLOCK}${otherId}/clock-in`]: handler(otherId),
       });
-      render(<TodayTab now={NOW} session={session()} />);
+      render(<CleanerWork now={NOW} session={session()} />);
       fireEvent.click(
         await screen.findByRole("button", { name: "Clock in, Morning" })
       );
@@ -713,12 +735,12 @@ describe("Today tab", () => {
     it("offers no clock-in outside the shift window", async () => {
       open();
       render(
-        <TodayTab
+        <CleanerWork
           now={() => new Date("2026-12-10T23:00:00Z")}
           session={session()}
         />
       );
-      await screen.findByText("Morning");
+      await screen.findByText(RE_MORNING);
       expect(
         screen.queryByRole("button", { name: "Clock in, Morning" })
       ).toBeNull();

@@ -48,3 +48,14 @@ html,
 body {
   height: 100%;
 }
+
+:root {
+  /* The tab bar's height: a sticky foot stands on it (components/screen-parts.tsx). */
+  --tabs-height: calc(3.625rem + env(safe-area-inset-bottom));
+}
+
+/* One clear ring for a keyboard or a switch, on every control. */
+:focus-visible {
+  outline: 3px solid var(--color-pwa-accent);
+  outline-offset: 3px;
+}

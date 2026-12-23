@@ -5,10 +5,12 @@ import type {
   RolePublic,
   UserPublic,
   UserRoleAssignmentCreate,
+  UserRoleAssignmentsPublic,
 } from "@barrelsgd/api-client";
 import {
   authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
+  authGetRoleAssignmentsQueryOptions,
   authGetUsersQueryKey,
   useAuthCreateRoleAssignment,
   useAuthDeleteRoleAssignment,
@@ -76,12 +78,14 @@ function isMissingEmployment(query: {
 
 /** Why Assign is greyed out, or null when it is ready. */
 function assignHintFor({
+  expiryIsDate,
   hasNoEmployment,
   heldRoles,
   roleDepartment,
   roleScope,
   roleCount,
 }: {
+  expiryIsDate: boolean;
   hasNoEmployment: boolean;
   /** Whether it is known which roles the person has: until then a role could be given twice. */
   heldRoles: "error" | "pending" | "success";
@@ -98,6 +102,7 @@ function assignHintFor({
   if (heldRoles === "error") {
     return "The roles this person has could not be loaded. Close this and open it again.";
   }
+  if (!expiryIsDate) return "Choose a valid expiry date, or leave it empty.";
   if (roleCount === 0) return "Choose a role to enable Assign.";
   if (roleScope === "DEPARTMENT" && !roleDepartment) {
     return "Choose a department for the Department scope.";
@@ -142,6 +147,33 @@ function assignFailure(
     message: `${roleName} was not assigned. Something went wrong; try again shortly.`,
     unexpected: true,
   };
+}
+
+/** The roles that count: an assignment that has ended can be given again. */
+function heldRoleIdsOf(
+  assignments: UserRoleAssignmentsPublic["data"]
+): ReadonlySet<string> {
+  return new Set(
+    assignments.filter((a) => a.is_effective !== false).map((a) => a.role_id)
+  );
+}
+
+/** An older list is still shown while it is read again: that counts as not known yet. */
+function heldRolesState(query: {
+  isFetching: boolean;
+  status: "error" | "pending" | "success";
+}) {
+  return query.isFetching ? "pending" : query.status;
+}
+
+/** The expiry field is in UTC. Null when it holds no date, for example in the year 20270. */
+function expiryOf(value: string): string | null {
+  const time = Date.parse(`${value}Z`);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+function isEmptyOrDate(value: string): boolean {
+  return value === "" || expiryOf(value) !== null;
 }
 
 /** One role as it is sent. Fixed when Assign is pressed: a retry sends the same again. */
@@ -296,14 +328,12 @@ function ManageUser({
   );
   const assignments = assignmentsQuery.data?.data ?? [];
   const rolesById = new Map(roles.map((r) => [r.id, r]));
-  const heldRoleIds = new Set(
-    assignments.filter((a) => a.is_effective !== false).map((a) => a.role_id)
-  );
+  const heldRoleIds = heldRoleIdsOf(assignments);
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
-  // Read by a retry: the list can arrive, or change, while a code is asked for.
-  const assignableIds = useRef<readonly string[]>([]);
+  // Read right before sending: a role can leave the list while a code is asked for.
+  const offeredIds = useRef<readonly string[]>([]);
   useLayoutEffect(() => {
-    assignableIds.current = assignableRoles.map((r) => r.id);
+    offeredIds.current = roles.map((r) => r.id);
   });
   // Only roles the admin can still see and tick are ever sent.
   const selectedRoles = assignableRoles.filter((r) =>
@@ -335,9 +365,11 @@ function ManageUser({
   // treated as a missing record, so a network blip does not block assigning.
   const hasNoEmployment = isMissingEmployment(employmentQuery);
 
+  const expiryIsDate = isEmptyOrDate(roleExpiry);
   const assignHint = assignHintFor({
+    expiryIsDate,
     hasNoEmployment,
-    heldRoles: assignmentsQuery.status,
+    heldRoles: heldRolesState(assignmentsQuery),
     roleDepartment,
     roleScope,
     roleCount: selectedRoles.length,
@@ -370,9 +402,7 @@ function ManageUser({
         scope: isSuperuser ? roleScope : "SELF",
         department_id:
           isSuperuser && roleScope === "DEPARTMENT" ? roleDepartment : null,
-        effective_to: roleExpiry
-          ? new Date(`${roleExpiry}Z`).toISOString()
-          : null,
+        effective_to: expiryOf(roleExpiry),
       },
       role,
     };
@@ -411,11 +441,92 @@ function ManageUser({
     return { outcomes, refused: [] };
   }
 
+  /** The person's roles as they are now, or null when they cannot be read. */
+  async function readHeldRoleIds(): Promise<ReadonlySet<string> | null> {
+    const list = authGetRoleAssignmentsQueryOptions({
+      query: { user_id: user.id },
+    });
+    try {
+      // Not an answer that was on its way already: it can be older than the change of
+      // somebody else.
+      await queryClient.cancelQueries({ queryKey: list.queryKey });
+      const { data } = await queryClient.fetchQuery({ ...list, staleTime: 0 });
+      return heldRoleIdsOf(data);
+    } catch (error) {
+      reportError(error, "hr-role-assign-check");
+      return null;
+    }
+  }
+
+  /**
+   * Leaves out the roles that must not go out now. The API takes a second assignment of
+   * the same role, and revoking one of the two would leave the access in place. Somebody
+   * else can have given the role since the list was drawn, or while a code was asked for.
+   */
+  async function checkRequests(requests: RoleRequest[]) {
+    const held = await readHeldRoleIds();
+    function whyNot(roleId: string): string | null {
+      if (!held) return "the roles this person has could not be checked.";
+      if (held.has(roleId)) return "this person has it already.";
+      return offeredIds.current.includes(roleId)
+        ? null
+        : "it is no longer on the list of roles.";
+    }
+    const leftOut: RoleOutcome[] = [];
+    const wanted: RoleRequest[] = [];
+    for (const request of requests) {
+      const { id, name } = request.role;
+      const why = whyNot(id);
+      if (why === null) wanted.push(request);
+      else {
+        leftOut.push({
+          roleId: id,
+          roleName: name,
+          assigned: false,
+          message: `${name} was not assigned: ${why}`,
+        });
+      }
+    }
+    // With the list unread they stay ticked, for another try.
+    return { leftOut, unticked: held ? leftOut : [], wanted };
+  }
+
+  /**
+   * Shows what happened to a batch. The requests are already sent: when the dialog was
+   * closed meanwhile, a toast says what was not assigned. `settled` leaves the selection.
+   */
+  function showOutcomes(
+    session: typeof sessionRef.current,
+    all: RoleOutcome[],
+    settled: RoleOutcome[],
+    waiting: boolean
+  ) {
+    if (session !== sessionRef.current) {
+      const problems = all.flatMap((o) => (o.assigned ? [] : [o.message]));
+      if (problems.length > 0) {
+        toast.error(`${user.username}: ${problems.join(" ")}`);
+      }
+      return;
+    }
+    const gone = new Set(settled.map((outcome) => outcome.roleId));
+    setSelectedRoleIds((current) => current.filter((id) => !gone.has(id)));
+    if (!waiting && all.every((outcome) => outcome.assigned)) {
+      // Full success: one toast, no inline copy.
+      setRoleResults(null);
+      toast.success(
+        `Assigned ${all.map((outcome) => outcome.roleName).join(", ")} to ${user.username}`
+      );
+    } else if (all.length > 0) {
+      // Partial failure: the successes stay visible beside the refusals.
+      setRoleResults(all);
+    }
+  }
+
   /**
    * Sends each request, one call at a time. A refusal on one role does not stop the
    * others; every outcome is shown. Roles that were assigned leave the selection;
    * refused ones stay ticked so the admin can retry or untick them. When a fresh code
-   * is needed it asks once, and `retryRoles` sends what was refused.
+   * is needed it asks once, and then sends exactly the refused requests again.
    */
   async function sendRoles(
     requests: RoleRequest[],
@@ -424,27 +535,15 @@ function ManageUser({
   ): Promise<void> {
     const session = sessionRef.current;
     setRoleResults(earlier.length > 0 ? earlier : null);
-    const { outcomes, refused } = await assignBatch(requests);
-    const all = [...earlier, ...outcomes];
+    const { leftOut, unticked, wanted } = await checkRequests(requests);
+    const { outcomes, refused } = await assignBatch(wanted);
+    const all = [...earlier, ...leftOut, ...outcomes];
     const assigned = outcomes.filter((outcome) => outcome.assigned);
-    // The requests are already sent; a stale batch only skips the screen.
-    if (session === sessionRef.current) {
-      const gone = new Set(assigned.map((outcome) => outcome.roleId));
-      setSelectedRoleIds((current) => current.filter((id) => !gone.has(id)));
-      if (refused.length === 0 && all.every((outcome) => outcome.assigned)) {
-        // Full success: one toast, no inline copy.
-        setRoleResults(null);
-        toast.success(
-          `Assigned ${all.map((outcome) => outcome.roleName).join(", ")} to ${user.username}`
-        );
-      } else if (all.length > 0) {
-        // Partial failure: the successes stay visible beside the refusals.
-        setRoleResults(all);
-      }
-    }
+    const settled = [...assigned, ...unticked];
+    showOutcomes(session, all, settled, refused.length > 0);
     if (refused.length > 0) {
       if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
-      else askForSession(session, () => retryRoles(refused, all));
+      else askForSession(session, () => sendRoles(refused, all, true));
     }
     if (assigned.length > 0) {
       try {
@@ -453,25 +552,6 @@ function ManageUser({
         reportError(error, "hr-role-assign-refresh");
       }
     }
-  }
-
-  /**
-   * After the code: exactly the refused requests again, without a role that is no longer
-   * offered. The API takes a second assignment of the same role, and revoking one of the
-   * two would leave the access in place.
-   */
-  function retryRoles(refused: RoleRequest[], earlier: RoleOutcome[]) {
-    const offered = ({ role }: RoleRequest) =>
-      assignableIds.current.includes(role.id);
-    const dropped = refused
-      .filter((request) => !offered(request))
-      .map(({ role }) => ({
-        roleId: role.id,
-        roleName: role.name,
-        assigned: false as const,
-        message: `${role.name} was not sent again: it is no longer on the list of roles to add.`,
-      }));
-    return sendRoles(refused.filter(offered), [...earlier, ...dropped], true);
   }
 
   async function revoke(
@@ -676,6 +756,7 @@ function ManageUser({
             <label className="space-y-1 text-sm" htmlFor="assignment-expiry">
               Access expires at (UTC, optional)
               <Input
+                aria-invalid={!expiryIsDate}
                 aria-label="Access expiry"
                 disabled={locked}
                 id="assignment-expiry"

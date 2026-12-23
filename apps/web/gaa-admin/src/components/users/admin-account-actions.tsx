@@ -112,14 +112,16 @@ export function AdminAccountActions({
     } catch (error) {
       if (isStepUpRequired(error)) {
         // Vouching needs a fresh two-step check (superuser-only action).
-        if (afterStepUp) {
+        if (stepUp.isGone()) {
+          toast.info(notMadeMessage(user.email));
+        } else if (afterStepUp) {
           setFailure({
             message: STEP_UP_AGAIN_MESSAGE,
             mfaRequired: false,
             unexpected: false,
           });
-        } else if (!stepUp.ask(() => submitActivate(true))) {
-          toast.info(notMadeMessage(user.email));
+        } else {
+          stepUp.ask(() => submitActivate(true));
         }
         return;
       }

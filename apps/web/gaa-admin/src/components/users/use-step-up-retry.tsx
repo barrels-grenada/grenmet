@@ -6,7 +6,10 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayrollStepUpForm } from "../hr/payroll/payroll-step-up";
 import { runToTheEnd, useHoldOneChange } from "./one-change";
-import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
+import {
+  STEP_UP_CANCELLED_MESSAGE,
+  STEP_UP_NOT_MADE_MESSAGE,
+} from "./superuser-action-error";
 
 /** Sends the refused change again. Return its promise: the change ends with it. */
 type Retry = () => unknown;
@@ -28,13 +31,17 @@ interface CancelOptions {
  * The person can also cancel: `retry` never runs and the form keeps its values.
  * What is shown must be what is sent: lock the fields while `waiting`, or read them
  * when `retry` runs, and give the form a `key` for whom or where the change is.
+ * A refusal can arrive after the screen was closed, where nobody can answer: `ask` then
+ * only says that the change was not made. Look at `isGone()` first to say it for whom,
+ * and to say it for a second refusal too.
  */
 export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
-  /** False when this screen is gone: nobody can answer, so say that nothing was made. */
-  ask: (retry: Retry, options?: CancelOptions) => boolean;
+  ask: (retry: Retry, options?: CancelOptions) => void;
   cancel: () => void;
   /** What the Cancel button does, for a dialog that closes with the prompt open. */
   dismiss: () => void;
+  /** The screen was closed: what is written on it now, nobody reads. */
+  isGone: () => boolean;
   prompt: ReactNode;
   waiting: boolean;
 } {
@@ -49,12 +56,14 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   const gone = useRef(false);
   const ask = useCallback(
     (retry: Retry, options?: CancelOptions) => {
-      if (gone.current) return false;
+      if (gone.current) {
+        toast.info(STEP_UP_NOT_MADE_MESSAGE);
+        return;
+      }
       current.current += 1;
       release.current?.();
       release.current = hold?.();
       setPending({ ...options, id: current.current, retry });
-      return true;
     },
     [hold]
   );
@@ -77,6 +86,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
     },
     [focusAfter]
   );
+  const isGone = useCallback(() => gone.current, []);
   // The change ends with the screen that asked for it.
   useLayoutEffect(() => {
     gone.current = false;
@@ -124,5 +134,5 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
       </Button>
     </section>
   ) : null;
-  return { ask, cancel, dismiss, prompt, waiting: pending !== null };
+  return { ask, cancel, dismiss, isGone, prompt, waiting: pending !== null };
 }

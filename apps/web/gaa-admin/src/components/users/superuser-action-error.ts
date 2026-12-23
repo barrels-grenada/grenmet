@@ -38,9 +38,18 @@ export const STEP_UP_AGAIN_MESSAGE =
 /** Shown when the person closes the code prompt instead of giving a code. */
 export const STEP_UP_CANCELLED_MESSAGE = "Cancelled. This change was not made.";
 
-/** Said when the refusal arrives after the dialog was closed: nobody can give a code there. */
+/** Said when the refusal arrives after the screen was closed: nobody can give a code there. */
+export const STEP_UP_NOT_MADE_MESSAGE =
+  "The last change was not made: it needs a fresh two-step check. Start it again.";
+
+/** The same, where it is known for whom the change was. */
 export function notMadeMessage(username: string): string {
   return `A change for ${username} was not made: it needs a fresh two-step check. Open the person again to make it.`;
+}
+
+/** Said when a waiting CMS change ends because it cannot be made here any more. */
+export function cmsNotChangedMessage(username: string): string {
+  return `The CMS access of ${username} was not changed: it can no longer be changed here.`;
 }
 
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */

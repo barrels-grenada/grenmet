@@ -122,9 +122,9 @@ function SignInSetupDetails({
       resetIssue();
     } catch (caught) {
       if (isStepUpRequired(caught)) {
-        if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
-        else if (!stepUp.ask(() => create(true)))
-          toast.info(notMadeMessage(user.email));
+        if (stepUp.isGone()) toast.info(notMadeMessage(user.email));
+        else if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => create(true));
         return;
       }
       const refusal = describeRefusal(caught);

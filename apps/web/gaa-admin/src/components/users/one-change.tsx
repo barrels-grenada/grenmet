@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 
 interface OneChange {
@@ -22,12 +23,20 @@ interface OneChange {
 
 const OneChangeContext = createContext<OneChange | null>(null);
 
-/** Runs `change`, then `done`: also when it throws at once or is refused. */
+/**
+ * Runs `change`, then `done`: also when it throws at once or is refused. A section says
+ * itself what went wrong, so only a fault that it did not expect ends up here.
+ */
 export function runToTheEnd(change: () => unknown, done?: () => void) {
   new Promise((resolve) => {
     resolve(change());
   })
-    .catch((error: unknown) => reportError(error, "one-change"))
+    .catch((error: unknown) => {
+      reportError(error, "one-change");
+      toast.error(
+        "Something went wrong. Check whether this change was made before you try it again."
+      );
+    })
     .finally(done);
 }
 

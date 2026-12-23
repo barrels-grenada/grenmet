@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 const REASON_LABEL = /^Reason/u;
@@ -223,6 +224,72 @@ it("locks the activation panels while a code is asked for, and unlocks them on c
   );
   expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
 });
+
+it.each([
+  ["an activation link", "at once"],
+  ["an activation link", "after the code"],
+  ["an activation by hand", "at once"],
+  ["an activation by hand", "after the code"],
+])(
+  "says so when %s is refused %s, and the dialog was closed",
+  async (what, when) => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const asked = vi.fn();
+    const last = when === "at once" ? 1 : 2;
+    async function refuse() {
+      asked();
+      if (asked.mock.calls.length === last) await held;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    }
+    const base = "http://localhost/api/v1/auth";
+    server.use(
+      http.post(`${base}/onboarding/test-user/activation`, refuse),
+      http.post(`${base}/onboarding/test-user/admin-activate`, refuse),
+      http.post(`${base}/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" })
+      )
+    );
+    const { unmount } = mount();
+    if (what === "an activation link") {
+      fireEvent.click(await screen.findByRole("checkbox"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Create activation link" })
+      );
+    } else {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Activate account" })
+      );
+      fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+        target: { value: "Verified in person at the front desk" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Confirm activation" })
+      );
+    }
+    if (last === 2) {
+      fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    }
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(last));
+    unmount();
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledExactlyOnceWith(
+        "A change for staff@example.com was not made: it needs a fresh two-step check. Open the person again to make it."
+      )
+    );
+  }
+);
 
 it("hides identity approval from ordinary staff", () => {
   actor.is_superuser = false;

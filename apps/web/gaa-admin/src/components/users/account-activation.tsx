@@ -78,9 +78,9 @@ function ActivationDetails({
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
-        if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
-        else if (!stepUp.ask(() => generate(true)))
-          toast.info(notMadeMessage(user.email));
+        if (stepUp.isGone()) toast.info(notMadeMessage(user.email));
+        else if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => generate(true));
         return;
       }
       reportError(caught, "account-activation");

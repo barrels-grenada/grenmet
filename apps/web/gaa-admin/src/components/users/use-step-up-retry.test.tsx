@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { StrictMode } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -21,10 +22,13 @@ import {
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
 import { reportError } from "@/lib/report-error";
 import { OneChangeAtATime, useOneChange } from "./one-change";
-import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
+import {
+  STEP_UP_CANCELLED_MESSAGE,
+  STEP_UP_NOT_MADE_MESSAGE,
+} from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
-vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -165,6 +169,35 @@ describe("useStepUpRetry prompt", () => {
       expect(startPasskeyStepUpAction).toHaveBeenCalledWith("other_admin")
     );
     expect(startPasskeyStepUpAction).not.toHaveBeenCalledWith("view_pay");
+  });
+
+  it("asks in React's strict mode too, where a screen is mounted twice", () => {
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Authenticator code")).toBeVisible();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says that nothing was made when its screen was closed before the refusal", () => {
+    let late: ReturnType<typeof useStepUpRetry> | undefined;
+    const retry = vi.fn();
+    function Late() {
+      late = useStepUpRetry();
+      return late.prompt;
+    }
+    const { unmount } = render(<Late />);
+    expect(late?.isGone()).toBe(false);
+    unmount();
+    expect(late?.isGone()).toBe(true);
+    late?.ask(retry);
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      STEP_UP_NOT_MADE_MESSAGE
+    );
+    expect(retry).not.toHaveBeenCalled();
   });
 
   it("closes on cancel, says so, and never runs the change", () => {

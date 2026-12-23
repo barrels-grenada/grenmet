@@ -1555,7 +1555,8 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       recordWith({}),
       http.get(ASSIGN_URL, async () => {
         lists += 1;
-        if (lists > 1) await list.held;
+        // The third one is the refresh after the first batch: that batch ends late.
+        if (lists === 3) await list.held;
         return HttpResponse.json({ data: [], count: 0, page: 1, size: 100 });
       }),
       http.post(ASSIGN_URL, async () => {
@@ -1701,38 +1702,203 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(deactivate).toBeEnabled();
   });
 
-  it("does not send a role again that somebody else gave meanwhile", async () => {
-    const posts = vi.fn();
-    let held: unknown[] = [];
+  const GIVEN = { id: "a-1", role_id: "r-staff", scope: "SELF" };
+
+  it.each(["is not on the screen yet", "is on its way", "is on the screen"])(
+    "does not send a role again that somebody else gave meanwhile, when that %s",
+    async (seen) => {
+      const posts = vi.fn();
+      const { held, answer } = holdResponse();
+      let given: unknown[] = [];
+      let older = false;
+      server.use(
+        recordWith({}),
+        http.get(ASSIGN_URL, async () => {
+          const data = given;
+          if (older) {
+            older = false;
+            await held;
+            return HttpResponse.json({ data: [], count: 0 });
+          }
+          return HttpResponse.json({ data, count: data.length });
+        }),
+        http.post(ASSIGN_URL, () => {
+          posts();
+          return needsCode();
+        }),
+        codeAccepted()
+      );
+      const { queryClient } = renderDialog(MANY_ROLES);
+      await screen.findByRole("button", { name: "Save employment" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+      fireEvent.click(await readyAssign());
+      await screen.findByLabelText("Authenticator code");
+      if (seen === "is on its way") {
+        // Asked before the other administrator saved, answered after it.
+        older = true;
+        queryClient.invalidateQueries().catch(() => undefined);
+        await waitFor(() => expect(older).toBe(false));
+      }
+      given = [GIVEN];
+      if (seen === "is on the screen") {
+        await act(() => queryClient.invalidateQueries());
+        await screen.findByRole("button", { name: "Revoke staff" });
+      }
+      verifyCode();
+      expect(
+        await screen.findByText(
+          "staff was not assigned: this person has it already."
+        )
+      ).toBeVisible();
+      answer();
+      expect(
+        await screen.findByRole("button", { name: "Revoke staff" })
+      ).toBeVisible();
+      expect(posts).toHaveBeenCalledOnce();
+      expect(
+        screen.getByRole("button", { name: "Deactivate account" })
+      ).toBeEnabled();
+    }
+  );
+
+  it("does not send a role at the first press that somebody else gave since the list was drawn", async () => {
+    const posts: unknown[] = [];
+    let given: unknown[] = [];
     server.use(
       recordWith({}),
       http.get(ASSIGN_URL, () =>
-        HttpResponse.json({ data: held, count: held.length })
+        HttpResponse.json({ data: given, count: given.length })
       ),
-      http.post(ASSIGN_URL, () => {
-        posts();
-        return needsCode();
-      }),
-      codeAccepted()
+      http.post(ASSIGN_URL, async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json({ id: "a-2" }, { status: 201 });
+      })
     );
-    const { queryClient } = renderDialog(MANY_ROLES);
+    renderDialog(MANY_ROLES);
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    const assign = await readyAssign();
+    given = [GIVEN];
+    fireEvent.click(assign);
+    expect(
+      await screen.findByText(
+        "staff was not assigned: this person has it already."
+      )
+    ).toBeVisible();
+    expect(screen.getByText("Assigned: guide.")).toBeVisible();
+    expect(posts).toEqual([expect.objectContaining({ role_id: "r-guide" })]);
+  });
+
+  it.each(["at the press", "after the code"])(
+    "sends nothing when the roles of the person cannot be read %s",
+    async (when) => {
+      const posts = vi.fn();
+      let broken = false;
+      server.use(
+        recordWith({}),
+        http.get(ASSIGN_URL, () =>
+          broken
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ data: [], count: 0 })
+        ),
+        http.post(ASSIGN_URL, () => {
+          posts();
+          return needsCode();
+        }),
+        codeAccepted()
+      );
+      renderDialog();
+      await screen.findByRole("button", { name: "Save employment" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+      const assign = await readyAssign();
+      broken = when === "at the press";
+      fireEvent.click(assign);
+      if (!broken) {
+        await screen.findByLabelText("Authenticator code");
+        broken = true;
+        verifyCode();
+      }
+      expect(
+        await screen.findByText(
+          "staff was not assigned: the roles this person has could not be checked."
+        )
+      ).toBeVisible();
+      expect(posts).toHaveBeenCalledTimes(when === "at the press" ? 0 : 1);
+      expect(screen.getByRole("checkbox", { name: "staff" })).toBeChecked();
+      expect(assign).toBeDisabled();
+    }
+  );
+
+  it("waits for a new list when Manage is opened again", async () => {
+    const { held, answer } = holdResponse();
+    let lists = 0;
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        lists += 1;
+        if (lists > 1) await held;
+        const data = lists > 1 ? [GIVEN] : [];
+        return HttpResponse.json({ data, count: data.length });
+      })
+    );
+    const { show } = renderManage();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    await readyAssign();
+    show(false);
+    show(true);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
+    expect(screen.getByRole("button", { name: "Assign" })).toBeDisabled();
+    answer();
+    expect(
+      await screen.findByRole("button", { name: "Revoke staff" })
+    ).toBeVisible();
+    expect(screen.queryByRole("checkbox", { name: "staff" })).toBeNull();
+  });
+
+  it("takes no expiry that is not a date", async () => {
+    server.use(recordWith({}));
+    renderDialog();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    const assign = await readyAssign();
+    const expiry = screen.getByLabelText("Access expiry");
+    fireEvent.change(expiry, { target: { value: "20270-01-01T12:00" } });
+    expect(expiry).toBeInvalid();
+    expect(assign).toBeDisabled();
+    expect(assign).toHaveAccessibleDescription(
+      "Choose a valid expiry date, or leave it empty."
+    );
+    fireEvent.change(expiry, { target: { value: "2027-01-01T12:00" } });
+    expect(assign).toBeEnabled();
+  });
+
+  it("says in a toast what was refused after Manage was closed", async () => {
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
+    const { held, answer } = holdResponse();
+    const started = vi.fn();
+    server.use(
+      recordWith({}),
+      http.post(ASSIGN_URL, async () => {
+        started();
+        await held;
+        return HttpResponse.json({ detail: "Not here" }, { status: 400 });
+      })
+    );
+    const { show } = renderManage();
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
     fireEvent.click(await readyAssign());
-    await screen.findByLabelText("Authenticator code");
-    held = [{ id: "a-1", role_id: "r-staff", scope: "SELF" }];
-    await act(() => queryClient.invalidateQueries());
-    await screen.findByRole("button", { name: "Revoke staff" });
-    verifyCode();
-    expect(
-      await screen.findByText(
-        "staff was not sent again: it is no longer on the list of roles to add."
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    show(false);
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledWith(
+        "jcharles: staff was not assigned: Not here"
       )
-    ).toBeVisible();
-    expect(posts).toHaveBeenCalledOnce();
-    expect(
-      screen.getByRole("button", { name: "Deactivate account" })
-    ).toBeEnabled();
+    );
   });
 
   it.each([
@@ -1845,7 +2011,9 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     const said = vi.spyOn(toast, "info");
     said.mockClear();
     showUser({ ...USER, is_superuser: true });
-    expect(said).toHaveBeenCalledOnce();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "The CMS access of jcharles was not changed: it can no longer be changed here."
+    );
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Deactivate account" })

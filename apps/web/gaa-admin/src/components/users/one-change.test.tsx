@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { toast } from "sonner";
 import { expect, it, vi } from "vitest";
 import { reportError } from "@/lib/report-error";
 import { OneChangeAtATime, useOneChange } from "./one-change";
@@ -23,9 +24,11 @@ it.each([
   ],
   ["is refused", () => Promise.reject(new Error("offline"))],
 ])(
-  "gives the lock back when a change %s, and reports it",
+  "gives the lock back when a change %s, reports it and says so",
   async (_, change) => {
     vi.mocked(reportError).mockClear();
+    const said = vi.spyOn(toast, "error");
+    said.mockClear();
     render(
       <OneChangeAtATime>
         <Section change={change} />
@@ -36,6 +39,9 @@ it.each([
     await act(() => Promise.resolve());
     expect(button).toBeEnabled();
     expect(reportError).toHaveBeenCalledOnce();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "Something went wrong. Check whether this change was made before you try it again."
+    );
   }
 );
 

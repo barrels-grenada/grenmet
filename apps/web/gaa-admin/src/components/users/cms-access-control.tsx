@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
+  cmsNotChangedMessage,
   isStepUpRequired,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
@@ -39,17 +40,19 @@ export function CmsAccessControl({
   // Null while there is nothing to edit here. A change that waits then ends.
   const editable = open && actor?.is_superuser && !user.is_superuser;
   const stored = editable ? (user.cms_access ?? "none") : null;
-  const session = useRef({ stored });
+  const session = useRef({ open, stored });
   const [cmsAccess, setCmsAccess] = useState<
     NonNullable<UserPublic["cms_access"]>
   >(user.cms_access ?? "none");
   const [cmsError, setCmsError] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (session.current.stored === stored) return;
-    session.current = { stored };
+    session.current = { open, stored };
     stepUp.cancel();
     if (!stored) {
-      if (open && stepUp.waiting) toast.info(notMadeMessage(user.username));
+      if (open && stepUp.waiting) {
+        toast.info(cmsNotChangedMessage(user.username));
+      }
       return;
     }
     setCmsAccess(stored);
@@ -58,13 +61,21 @@ export function CmsAccessControl({
   // Closing the dialog can take this section away while its request is on the way.
   useLayoutEffect(
     () => () => {
-      session.current = { stored: null };
+      session.current = { open: false, stored: null };
     },
     []
   );
 
   // Locked while it saves or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
+
+  /** The change cannot go on: its value, its person or its screen is not the same. */
+  function sayEnded() {
+    const now = session.current;
+    if (now.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+    else if (now.open) toast.info(cmsNotChangedMessage(user.username));
+    else toast.info(notMadeMessage(user.username));
+  }
 
   async function saveCmsAccess(afterStepUp = false) {
     const started = session.current;
@@ -85,12 +96,8 @@ export function CmsAccessControl({
       toast.success("CMS access updated. The user must sign in to CMS again.");
     } catch (error) {
       if (isStepUpRequired(error)) {
-        if (session.current !== started) {
-          if (session.current.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
-          else toast.info(notMadeMessage(user.username));
-          return;
-        }
-        if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
+        if (session.current !== started) sayEnded();
+        else if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
         else stepUp.ask(() => saveCmsAccess(true));
         return;
       }

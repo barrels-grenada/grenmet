@@ -1441,6 +1441,11 @@ export function ProductDesk({
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
+  // Looked at when an answer arrives, which can be long after it was asked for.
+  const unsaved = useRef(false);
+  useEffect(() => {
+    unsaved.current = dirty;
+  }, [dirty]);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1460,10 +1465,15 @@ export function ProductDesk({
           setProducts(result.products);
           if (archivePage === 0) setNewest(result.products);
         } else if (result.refused) {
-          // Access has ended: nothing that was read stays on the screen.
+          // Access has ended: nothing that was read stays on the screen. Only what
+          // somebody typed and did not save does, so that no forecast is lost when
+          // a sign-in ends; the API refuses to save it until they may again.
           setProducts([]);
           setNewest(null);
-          setSelected(null);
+          if (!unsaved.current) {
+            setSelected(null);
+            setEditorKey((key) => key + 1);
+          }
           setLoadError(result.error);
         } else {
           // Any other failure keeps what was read, with the warning.

@@ -45,7 +45,8 @@ function CreateAccount({
   const [error, setError] = useState<string | null>(null);
   const create = useAuthCreateOnboardingAccount();
   const queries = useQueryClient();
-  // Each opening is its own: an answer that comes after it was closed only refreshes the list.
+  // Each opening is its own and ends when the dialog closes: an answer that comes
+  // after that only refreshes the list, whether the dialog is open again or not.
   const opening = useRef(0);
   async function submit(form: FormData) {
     setError(null);
@@ -73,7 +74,7 @@ function CreateAccount({
   return (
     <Dialog
       onOpenChange={(value) => {
-        if (value) opening.current += 1;
+        opening.current += 1;
         setOpen(value);
         if (!value) {
           setUser(null);

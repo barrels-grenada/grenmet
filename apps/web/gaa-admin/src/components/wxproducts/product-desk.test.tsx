@@ -542,6 +542,46 @@ it("says why the products cannot be seen after a refusal, and shows none", async
   expect(await screen.findByText(NO_PRODUCTS)).toBeInTheDocument();
 });
 
+it.each([
+  ["an unchanged product leaves the editor", null, ""],
+  ["what was typed and not saved stays", "Typed today", "Typed today"],
+])("after a refusal %s", async (_rule, typed, left) => {
+  const saved = "Showers over the northern parishes.";
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: { ...emptyProduct("morning", "2026-01-01"), summary: saved },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(saved);
+  if (typed)
+    fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+      target: { value: typed },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(left);
+});
+
 it("opens older products across kinds from the shared archive and starts new forecasts today", async () => {
   const archived: StoredProduct = {
     id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi.routing import APIRoute
 from limits.storage import MemoryStorage, memory
 from limits.strategies import MovingWindowRateLimiter
 from sqlalchemy import select, update
@@ -190,6 +191,109 @@ def test_an_address_is_as_long_as_it_is_without_extra_hyphens(
         email=f"{start}@example.test",
     )
     assert (member.handle, member.name) == (shown or handle, "Asha")
+
+
+# What an email address starts with, the handles that say it, and handles that do not.
+# A new way to write an address belongs here, not in a test of its own.
+LONG = "asha.example.of.the.long.road.to.gouyave"
+AWKWARD: list[tuple[str, list[str], list[str]]] = [
+    # Nothing but signs says nothing.
+    ("---", [], ["member", "x-member"]),
+    ("...", [], ["member"]),
+    ("_+_", [], ["member"]),
+    # One letter or digit, which a made address fills up.
+    ("x", ["x-", "x---", "x-member", "x-3f9a", "x-member-3f9a"], ["xy", "x-ray"]),
+    ("x--", ["x-", "x--", "x-member", "x---3f9a"], ["xx", "member"]),
+    (".x.", ["x-", "x-member"], ["x-o"]),
+    ("7", ["7-", "7-member"], ["77"]),
+    ("X+events", ["x-", "x-member", "x-events", "xevents"], ["events"]),
+    # Two letters, and hyphens or dots between, before or after them.
+    ("al", ["al", "al-", "a-l", "al-3f9a"], ["ali", "la"]),
+    ("a.l", ["al", "a-l", "a--l", "a-l-"], ["ali"]),
+    ("-a..l-", ["al", "a-l"], ["a-li"]),
+    ("josé", ["jose", "jos", "jose-3f9a"], ["joseph"]),
+    # Capitals, digits and signs.
+    ("ASHA.E", ["asha-e", "ashae", "asha--e-", "asha-e-3f9a"], ["asha"]),
+    ("1987", ["1987", "19-87", "1987-", "1987-3f9a"], ["198", "19870"]),
+    ("asha.1987", ["asha-1987", "asha1987"], ["asha", "asha-1988"]),
+    ("asha_o'neil", ["asha-o-neil", "ashaoneil", "asha-oneil"], ["asha-o"]),
+    # A tag: the part before the plus sign is an address too.
+    ("asha+", ["asha", "asha-", "asha-3f9a"], ["ash"]),
+    ("asha+events", ["asha", "a-sha", "asha-events", "ashaevents"], ["events"]),
+    ("asha.e+a+b", ["asha-e", "ashae", "asha-e-a-b"], ["asha", "a-b"]),
+    ("asha.1987+events", ["asha-1987", "asha-1987-events"], ["asha"]),
+    ("+events", ["events", "events-3f9a"], ["event"]),
+    # Longer than an address made here, and than one a member can type.
+    (
+        LONG,
+        [
+            "asha-example-of-the",
+            "asha-example-of-the-",
+            "asha-example-of-the-3f9a",
+            "ashaexampleofthe",
+            "ashaexampleofthelongroadtogouy",
+            "asha-example-of-the-long-road",
+        ],
+        ["asha", "asha-example", "asha-example-of-th", "long-road"],
+    ),
+    (f"{LONG}+events", ["asha-example-of-the", "ashaexampleofthelong"], ["asha"]),
+    ("a.b.c.d.e.f.g.h.i.j.k.l", ["abcdefghij", "a-b-c-d-e-f-g-h-i-j-k"], ["abc"]),
+    ("a" * 64, ["a" * 20, "a" * 30, "a-" * 5 + "a" * 15], ["a" * 19]),
+]
+
+
+@pytest.mark.parametrize(("start", "said", "not_said"), AWKWARD)
+def test_an_awkward_address_is_never_said_by_a_handle(
+    start: str, said: list[str], not_said: list[str]
+):
+    for saved in ("Spice Runner", "Member", start):
+        shown = {
+            handle: member_names.shown_member(
+                ID,
+                handle,
+                saved,
+                first="Spice",
+                last="Runner",
+                email=f"{start}@example.test",
+            ).handle
+            for handle in (*said, *not_said)
+        }
+        assert shown == {
+            **dict.fromkeys(said, NEUTRAL),
+            **{handle: handle for handle in not_said},
+        }
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "start", "handle"),
+    [
+        ("Asha", "Example", "asha+events", "asha"),
+        ("Asha", "Example", "asha.example+events", "asha-example"),
+        ("Asha", "Example", "asha.example", "ashaexample"),
+        ("X", "Example", "x", "x-member"),
+        ("X", "Example", "x+events", "x-"),
+    ],
+)
+def test_an_own_name_stays_readable_beside_an_awkward_address(
+    first: str, last: str, start: str, handle: str
+):
+    member = member_names.shown_member(
+        ID, handle, first, first=first, last=last, email=f"{start}@example.test"
+    )
+    assert (member.handle, member.name) == (handle, first)
+
+
+@pytest.mark.parametrize("name", ["Asha.E", "Asha.E+Events"])
+def test_a_name_that_starts_an_address_with_a_tag_is_left_out(name: str):
+    member = member_names.shown_member(
+        ID,
+        "runner",
+        name,
+        first="Spice",
+        last="Runner",
+        email="asha.e+events@example.test",
+    )
+    assert (member.handle, member.name) == ("runner", None)
 
 
 def test_long_names_are_compared_as_they_were_shortened():
@@ -400,6 +504,34 @@ async def test_group_members_are_ordered_by_the_name_shown(events_db):
 
 
 # --- Editing -------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("start", "said", "not_said"), AWKWARD)
+async def test_an_awkward_address_is_not_shown_and_cannot_be_chosen(
+    events_db, start: str, said: list[str], not_said: list[str]
+):
+    member = _person("Spice", "Runner", f"{start}@example.test")
+    await _older_member(events_db, member, handle="runner", display_name="Spice")
+    neutral = member_names.neutral_handle(member.id)
+    async with client_as(member) as client:
+        for handle, answer in (
+            *((h, 422) for h in said),
+            *((h, 200) for h in not_said),
+        ):
+            changed = await client.patch(f"{BASE}/me/profile", json={"handle": handle})
+            assert changed.status_code == answer, (handle, changed.text)
+            # Saved before the rule: the page still opens, under the neutral address.
+            async with events_db() as db:
+                await db.execute(
+                    update(MemberProfile)
+                    .where(MemberProfile.user_id == member.id)
+                    .values(handle=handle)
+                )
+                await db.commit()
+            page = await client.get(f"{BASE}/people/{handle}")
+            assert page.status_code == 200, (handle, page.text)
+            assert page.json()["handle"] == (neutral if answer == 422 else handle)
 
 
 @pytest.mark.asyncio
@@ -654,6 +786,18 @@ async def test_changing_a_profile_has_a_limit_for_each_member(events_db):
     async with client_as(DANA) as client:
         taken = await client.patch(f"{BASE}/me/profile", json={"handle": "alex"})
         assert taken.status_code == 409
+
+
+def test_the_contract_names_the_limit_of_every_limited_route():
+    limited = [
+        route
+        for route in router.router.routes
+        if isinstance(route, APIRoute)
+        and f"{route.endpoint.__module__}.{route.endpoint.__name__}"
+        in limiter._route_limits
+    ]
+    assert router.get_person in [route.endpoint for route in limited]
+    assert [route.name for route in limited if 429 not in route.responses] == []
 
 
 @pytest.mark.parametrize(

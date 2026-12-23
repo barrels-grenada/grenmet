@@ -15849,6 +15849,7 @@ export {
   eventsGetPersonStatus401Schema,
   eventsGetPersonStatus404Schema,
   eventsGetPersonStatus422Schema,
+  eventsGetPersonStatus429Schema,
 } from "./zod/eventsGetPersonSchema.js";
 export {
   eventsGetSettlementCsvErrorSchema,

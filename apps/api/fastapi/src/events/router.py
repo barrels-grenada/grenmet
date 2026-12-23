@@ -55,6 +55,7 @@ _MEMBER: dict[int | str, dict[str, Any]] = {
     404: {"model": ApiError, "description": "Not found"},
     429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
 }
+_MEMBER_PAGE: dict[int | str, dict[str, Any]] = {**_NOT_FOUND, 429: _MEMBER[429]}
 _ORGANISER: dict[int | str, dict[str, Any]] = {
     **_MEMBER,
     403: {"model": ApiError, "description": "Organiser access required"},
@@ -202,7 +203,7 @@ async def get_group(
     status_code=status.HTTP_200_OK,
     summary="Get a member profile",
     description="Respects profile visibility and blocks; restricted profiles show only name and headline.",
-    responses=_NOT_FOUND,
+    responses=_MEMBER_PAGE,
 )
 @limiter.limit(MEMBER_PAGE_LIMIT, key_func=account_address, scope="events-member-page")
 async def get_person(

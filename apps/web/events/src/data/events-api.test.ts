@@ -6,9 +6,28 @@ const getManaged = vi.fn();
 const getPerson = vi.fn();
 const chosen = vi.fn();
 
+// React keeps an answer for one page view, and only on the server. This does the same
+// for the tests: without ``cache`` around a read, each call asks again.
+const pageView = vi.hoisted(() => {
+  const kept: Map<string, unknown>[] = [];
+  return {
+    kept,
+    next() {
+      for (const answers of kept) answers.clear();
+    },
+  };
+});
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
-  cache: <T>(fn: T) => fn,
+  cache: (read: (...args: unknown[]) => unknown) => {
+    const answers = new Map<string, unknown>();
+    pageView.kept.push(answers);
+    return (...args: unknown[]) => {
+      const asked = JSON.stringify(args);
+      if (!answers.has(asked)) answers.set(asked, read(...args));
+      return answers.get(asked);
+    };
+  },
 }));
 vi.mock("@/lib/session", () => ({ getSession: async () => null }));
 vi.mock("@/lib/api", () => ({ apiOptions: () => ({}) }));
@@ -46,7 +65,21 @@ const reject = (error: unknown) => ({
   unwrap: async () => Promise.reject(error),
 });
 
+beforeEach(() => pageView.next());
+
 describe("getPersonByHandle", () => {
+  it("asks once for a page and its title, and again for the next page view", async () => {
+    getPerson.mockReset();
+    getPerson.mockReturnValue(reject(refused(404)));
+    await Promise.all([getPersonByHandle("dana"), getPersonByHandle("dana")]);
+    expect(getPerson).toHaveBeenCalledTimes(1);
+    await getPersonByHandle("alex");
+    expect(getPerson).toHaveBeenCalledTimes(2);
+    pageView.next();
+    await getPersonByHandle("dana");
+    expect(getPerson).toHaveBeenCalledTimes(3);
+  });
+
   it.each([
     [404, null],
     [429, "busy"],
@@ -82,6 +115,7 @@ describe("getManagedAccess", () => {
     expect(await getManagedAccess()).toEqual({ kind: "events-disabled" });
     expect(await getManagedOrganiser()).toBeNull();
 
+    pageView.next();
     getManaged.mockReturnValue(
       reject(forbidden("You're not a member of an organiser yet"))
     );

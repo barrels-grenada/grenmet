@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { profilePublicSchema } from "./profilePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -38,12 +39,21 @@ export const eventsGetPersonStatus404Schema = apiErrorSchema;
  */
 export const eventsGetPersonStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetperson
+ */
+export const eventsGetPersonStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const eventsGetPersonResponseSchema = eventsGetPersonStatus200Schema;
 
 export const eventsGetPersonErrorSchema = z.union([
   eventsGetPersonStatus401Schema,
   eventsGetPersonStatus404Schema,
   eventsGetPersonStatus422Schema,
+  eventsGetPersonStatus429Schema,
 ]);
 
 export const eventsGetPersonPathSchema = z.object({

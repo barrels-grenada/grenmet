@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetPerson } from "../clients/eventsGetPerson.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ProfilePublic } from "../models/ProfilePublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -25,6 +26,8 @@ type EventsGetPersonOptions = {
   query?: never;
   headers?: never;
 };
+
+type EventsGetPersonStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetPersonQueryKey = ({
   path,
@@ -47,7 +50,9 @@ export function eventsGetPersonQueryOptions(
   const queryKey = eventsGetPersonQueryKey({ path });
   return queryOptions<
     ProfilePublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | EventsGetPersonStatus429
+    >,
     ProfilePublic,
     typeof queryKey
   >({
@@ -84,7 +89,12 @@ export function useEventsGetPerson<
     query?: Partial<
       QueryObserverOptions<
         ProfilePublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | EventsGetPersonStatus429
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -119,7 +129,9 @@ export function useEventsGetPerson<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ApiError | ValidationErrorResponse | EventsGetPersonStatus429
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

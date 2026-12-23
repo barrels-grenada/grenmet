@@ -16,7 +16,11 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent
-from src.cap.publish.content import AlertContent, load_content
+from src.cap.publish.content import (
+    AlertContent,
+    load_content,
+    nothing_to_tell,
+)
 from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.publishers import (
     PublishError,
@@ -40,10 +44,16 @@ _BODY_LIMIT = 140
 def build_payload(content: AlertContent) -> dict[str, str]:
     if content.msg_type == "Cancel":
         detail = f"Cancelled. {content.areas}".strip()
-    elif content.areas:
-        detail = f"{content.severity}: {content.areas}"
     else:
         detail = content.severity
+        if content.starts_later:
+            detail += f" from {content.starts_later}"
+        if content.areas:
+            detail += f": {content.areas}"
+    if content.other_parts:
+        # The list of areas is cut, never the sentence that says there is more.
+        room = _BODY_LIMIT - len(content.other_parts) - 2
+        detail = f"{detail[:room].rstrip(' .;,')}. {content.other_parts}"
     return {
         "title": content.headline[:120],
         "body": detail[:_BODY_LIMIT],
@@ -65,6 +75,8 @@ async def publish_push(
     alert = await _resolve_alert(session=session, job=job)
     content = await load_content(session=session, alert=alert)
     if content is None:
+        if nothing_to_tell(alert):
+            return {"skipped": True, "reason": "no text for people", "kind": job.kind}
         raise PublishError({"error": "alert has no info block to push"})
     payload = build_payload(content)
     if deadline is None:

@@ -3,12 +3,15 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import email as email_module
+from src import outbox
 from src.cap.models import (
     CapAlert,
     CapInfo,
@@ -18,8 +21,10 @@ from src.cap.models import (
     CapMessageType,
     CapReference,
 )
-from src.cap.publish import publishers
+from src.cap.publish import content, publishers
 from src.cap.publish.dispatch import process_due_jobs
+from src.email_config import email_settings
+from src.notifications import service as notification_service
 from src.push import service as push_service
 from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
@@ -255,7 +260,7 @@ async def test_mail_waiting_in_the_queue_follows_the_same_rule(
 
     async def withdrawn(alert: CapAlert) -> str | None:
         return await list_hooks.mail_withdrawn(
-            db_async, f"cap-alert:{alert.identifier}:{reader}"
+            db_async, f"cap-mail:{alert.id}:{reader}"
         )
 
     first = await _message(db_async)
@@ -266,6 +271,130 @@ async def test_mail_waiting_in_the_queue_follows_the_same_rule(
     cancel = await _message(db_async, third, msg_type=CapMessageType.CANCEL)
     assert await withdrawn(third) == "alert is cancelled"
     assert await withdrawn(cancel) is None
+
+
+@pytest.fixture
+def outgoing(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Every email handed to the provider."""
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    mails: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        email_module, "send_email", lambda **mail: mails.append(dict(mail))
+    )
+    return mails
+
+
+async def _send_mail(db: AsyncSession) -> None:
+    await outbox.drain(
+        db,
+        now=utc_now() + timedelta(seconds=1),
+        only_topics=[notification_service.EMAIL_DELIVER],
+    )
+
+
+@pytest.mark.parametrize("ended", ["by its time", "by the desk"])
+async def test_a_cancellation_that_ended_while_its_mail_waited_tells_past_advice(
+    db_async: AsyncSession, outgoing: list[dict[str, Any]], ended: str
+) -> None:
+    await channels._subscriber(db_async)
+    warning = await _message(db_async)
+    cancel = await _message(db_async, warning, msg_type=CapMessageType.CANCEL)
+    own_text = update(CapInfo).where(CapInfo.alert_id == cancel.id)
+    await db_async.execute(own_text.values(instruction="Stay off the bridge."))
+    await db_async.commit()
+    job = await _work(db_async, await _queue(db_async, cancel, "publish.email"))
+    assert job.status == CapJobStatus.SUCCEEDED
+
+    if ended == "by the desk":
+        cancel.lifecycle_state = CapLifecycleState.EXPIRED
+    else:
+        await db_async.execute(own_text.values(expires=utc_now() - HOUR))
+    await db_async.commit()
+    await _send_mail(db_async)
+
+    [mail] = outgoing
+    html = mail["html_content"]
+    assert "What the message said to do:</strong> Stay off the bridge." in html
+    assert "What to do" not in html
+
+
+async def test_a_mail_that_cannot_be_written_again_goes_out_as_queued(
+    db_async: AsyncSession,
+    outgoing: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await channels._subscriber(db_async)
+    await _work(
+        db_async, await _queue(db_async, await _message(db_async), "publish.email")
+    )
+
+    async def broken(**kwargs: Any) -> None:
+        await kwargs["session"].execute(text("select 1/0"))
+
+    monkeypatch.setattr(content, "load_content", broken)
+    await _send_mail(db_async)
+    assert [mail["subject"] for mail in outgoing] == [
+        "Weather alert: Yellow heavy rain warning"
+    ]
+
+
+@pytest.mark.parametrize("status", ["QUEUED", "RUNNING", "FAILED"])
+async def test_a_replaced_warning_is_mailed_while_its_update_is_not(
+    db_async: AsyncSession, outgoing: list[dict[str, Any]], status: str
+) -> None:
+    """The email job of the Update has not queued its messages, here also for good."""
+    await channels._subscriber(db_async)
+    warning = await _message(db_async)
+    instruction = update(CapInfo).where(CapInfo.alert_id == warning.id)
+    await db_async.execute(instruction.values(instruction="Stay off the bridge."))
+    await _work(db_async, await _queue(db_async, warning, "publish.email"))
+    newer = await _message(db_async, warning, msg_type=CapMessageType.UPDATE)
+    job = await _queue(db_async, newer, "publish.email")
+    job.status, job.attempts = CapJobStatus(status), 5
+    await db_async.commit()
+
+    await _send_mail(db_async)
+
+    [mail] = outgoing
+    assert "What to do:</strong> Stay off the bridge." in mail["html_content"]
+
+
+@pytest.mark.parametrize(
+    "case", ["queued", "no job", "skipped", "over", "all clear", "cancelled", "ended"]
+)
+async def test_a_replaced_warning_is_not_mailed_for_any_other_reason(
+    db_async: AsyncSession, outgoing: list[dict[str, Any]], case: str
+) -> None:
+    await channels._subscriber(db_async)
+    warning = await _message(db_async)
+    await _work(db_async, await _queue(db_async, warning, "publish.email"))
+    newer = await _message(db_async, warning, msg_type=CapMessageType.UPDATE)
+    if case != "no job":
+        job = await _queue(db_async, newer, "publish.email")
+        job.status = {
+            "queued": CapJobStatus.SUCCEEDED,
+            "skipped": CapJobStatus.SKIPPED,
+        }.get(case, CapJobStatus.FAILED)
+        job.attempts = 5
+    parts = update(CapInfo).where(CapInfo.alert_id == newer.id)
+    past = utc_now() - HOUR
+    if case == "over":
+        await db_async.execute(
+            update(CapInfo).where(CapInfo.alert_id == warning.id).values(expires=past)
+        )
+    elif case == "ended":
+        await db_async.execute(parts.values(expires=past))
+    elif case == "all clear":
+        await db_async.execute(parts.values(response_types=["AllClear"]))
+    elif case == "cancelled":
+        await _message(db_async, newer, msg_type=CapMessageType.CANCEL)
+    await db_async.commit()
+
+    await _send_mail(db_async)
+
+    assert outgoing == []
 
 
 async def _browsers(db: AsyncSession, *names: str) -> list[str]:

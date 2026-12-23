@@ -440,6 +440,37 @@ async def test_register_needs_a_register_permission(
         assert (await client.get(sends_url)).status_code == 200, key
 
 
+async def test_the_advice_follows_the_station_the_hour_is_saved_for(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """The workbook may name another station; the saved hour decides."""
+    client, _ = send_client
+    code = "missing_pressure_change_24h"
+    for minute, (station, typed, asked) in enumerate(
+        (("78958", "78959", True), ("78959", "78958", False))
+    ):
+        body = {**FULL_ROW, "station_id": typed, "s3_baro_change_24h": ""}
+        entry = {
+            "station_id": station,
+            "kind": "SYNOP",
+            "observed_at": (OBSERVED + timedelta(minutes=minute)).isoformat(),
+            "body": body,
+        }
+        saved = await client.post(OBS_URL, json=entry)
+        assert saved.status_code == 201, saved.text
+        listed = await client.get(OBS_URL, params={"station_id": station})
+        [shown] = listed.json()["observations"]
+        assert (code in {i["code"] for i in shown["issues"]}) is asked
+        # A correction that is refused shows its notes too.
+        refused = await client.post(
+            qc_url(saved.json()["id"], "correct"),
+            json={"body": {**body, "wind_dir": "99x"}, "reason": "typo"},
+        )
+        assert refused.status_code == 422, refused.text
+        codes = {i["code"] for i in refused.json()["detail"]["issues"]}
+        assert (code in codes) is asked
+
+
 def test_observer_role_carries_the_observe_permission() -> None:
     from src.auth.permissions import DEFAULT_ROLES
 

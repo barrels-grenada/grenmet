@@ -299,6 +299,27 @@ it("shows a figure not reported yet as words only, without a dash", async () => 
   expect(screen.getByText("Strongest gust")).toBeInTheDocument();
 });
 
+it("explains why one rain report cannot establish a dry spell", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchMonthSummary).mockResolvedValue({
+    ...SUMMARY,
+    days_elapsed: 22,
+    rain_report_days: 1,
+    rain_days: 0,
+    rainfall_mm: 0,
+    longest_dry_spell_days: 1,
+    current_dry_spell_days: 1,
+  });
+  render(await GrenadaInData());
+  expect(screen.queryByText("Longest dry spell")).toBeNull();
+  expect(
+    screen.getByText(
+      "Too few rain reports to show spells. 1 of 22 days reported."
+    )
+  ).toBeVisible();
+  expect(screen.getByText("32.6")).toBeVisible();
+});
+
 it("never calls a month summary an old reading", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchMonthSummary).mockResolvedValue({ ...SUMMARY });

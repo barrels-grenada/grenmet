@@ -4,6 +4,7 @@ import smtplib
 import threading
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
@@ -751,6 +752,10 @@ def _slots() -> anyio.CapacityLimiter:
         return limiter
 
 
+# Sends the provider accepted in this process; the outbox drain reads it.
+send_counts: Counter[str] = Counter()
+
+
 async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
     """Run the blocking ``send`` (normally :func:`send_email`) on a worker thread.
 
@@ -769,6 +774,7 @@ async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
         raise EmailBusyError("Every email send slot is busy") from exc
     try:
         await anyio.to_thread.run_sync(partial(send, **kwargs))
+        send_counts["accepted"] += 1
     finally:
         slots.release_on_behalf_of(borrower)
 

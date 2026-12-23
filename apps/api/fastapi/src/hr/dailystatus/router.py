@@ -31,7 +31,7 @@ router = APIRouter(prefix="/hr", tags=["hr-dailystatus"])
     status_code=status.HTTP_200_OK,
     operation_id="hrGetStatusStaffing",
     summary="Get planned shift staffing",
-    description="Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.",
+    description="Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission. Recorded arrival, departure and review status (null otherwise) are returned to holders of timesheet.read.department over the department, and to each person for their own shift.",
     responses={
         400: {"model": ApiError, "description": "Invalid reporting shift"},
         403: {"model": ApiError, "description": "Department access denied"},

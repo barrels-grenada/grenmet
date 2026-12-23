@@ -12,13 +12,17 @@ from src.auth.models import User
 from src.baseline.models import ApprovalPolicy
 from src.cap import events as cap_events
 from src.cap import service as cap_service
+from src.cap.mapping import _to_public
+from src.cap.models import CapMessageType
 from src.cap.schemas import CapAlertAction, CapAlertCreate, CapPublishAction
+from src.hazard_library.cap_codes import CapSeverity
 from src.integration_events import IntegrationEvent
 from src.opslog import outbox_handlers, warning_handlers
 from src.opslog.messages import ENTRY_POST_TOPIC
 from src.opslog.models import OpsLogEntry
 from src.opslog.register import DOMAIN
 from src.utils.datetime import utc_now
+from tests.cap.parts import add_part, message, now_and_later, refer
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import make_user
 from tests.opslog.test_opslog_outbox import _add_log, _org
@@ -188,6 +192,84 @@ async def test_publishing_and_cancelling_an_actual_alert_publishes_cap_events(
     data = cancelled[0].payload["data"]
     assert data["headline"] == "Heavy rain warning"
     assert data["note"] == "Issued in error"
+
+
+async def test_a_cap_event_tells_the_most_severe_block(db_async: AsyncSession) -> None:
+    user = await make_user(db_async, superuser=True)
+    weaker = {**_VALID_PAYLOAD_DICT["info"][0], "severity": "Moderate"}
+    stronger = {
+        **_VALID_PAYLOAD_DICT["info"][0],
+        "severity": "Extreme",
+        "headline": "Red heavy rain warning",
+    }
+    alert_id = await _publish(db_async, user, info=[weaker, stronger])
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert_id,
+        payload=CapAlertAction(note="Issued in error"),
+    )
+    for name in ("cap.alert_issued", "cap.alert_cancelled"):
+        (row,) = await _event_rows(db_async, name)
+        data = row.payload["data"]
+        assert (data["severity"], data["headline"]) == (
+            "Extreme",
+            "Red heavy rain warning",
+        )
+
+
+async def test_a_cap_event_tells_a_stronger_part_before_its_start(
+    db_async: AsyncSession,
+) -> None:
+    warning, start = await now_and_later(db_async)
+
+    await cap_events.publish_alert_step(
+        db_async, await _to_public(session=db_async, alert=warning)
+    )
+
+    (row,) = await _event_rows(db_async, "cap.alert_issued")
+    data = row.payload["data"]
+    assert (data["severity"], data["area_desc"]) == ("Extreme", "South")
+    assert data["effective"].startswith(start.isoformat())
+    assert data["has_other_parts"] is True
+
+
+async def test_a_cancel_event_tells_what_was_in_effect_at_the_cancel(
+    db_async: AsyncSession,
+) -> None:
+    warning = await message(db_async)
+    await add_part(db_async, warning, "North", CapSeverity.SEVERE, -4, -1)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, -1, 6)
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    await refer(db_async, cancel, warning, hours_ago=2)
+
+    await cap_events.publish_alert_step(
+        db_async,
+        await _to_public(session=db_async, alert=cancel),
+        about=await _to_public(session=db_async, alert=warning),
+    )
+
+    (row,) = await _event_rows(db_async, "cap.alert_cancelled")
+    assert row.payload["data"]["area_desc"] == "North"
+    assert row.payload["data"]["has_other_parts"] is True
+
+
+async def test_the_log_says_when_a_warning_starts_and_that_it_has_more_parts(
+    db_async: AsyncSession, gaa: str
+) -> None:
+    start = utc_now() + timedelta(hours=3)
+    more = {"effective": start, "has_other_parts": True}
+    await _handle(db_async, _event("cap.alert_issued", str(uuid.uuid4()), **more))
+    await _handle(db_async, _event("cap.alert_cancelled", str(uuid.uuid4()), **more))
+    begun = {"effective": utc_now() - timedelta(hours=3)}
+    await _handle(db_async, _event("cap.alert_updated", str(uuid.uuid4()), **begun))
+
+    issued, cancelled, updated = [e.text for e in await _entries(db_async, gaa)]
+    assert f", from {start:%d %b %H:%MZ}, until " in issued
+    assert issued.endswith(" (other areas have their own level)")
+    assert cancelled.endswith("Grenada, and for its other areas")
+    assert ", from " not in updated
+    assert "other areas" not in updated
 
 
 async def test_a_test_alert_publishes_no_cap_event(db_async: AsyncSession) -> None:

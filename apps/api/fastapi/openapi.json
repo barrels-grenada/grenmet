@@ -51538,6 +51538,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52178,6 +52188,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52260,6 +52280,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52356,6 +52386,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The step is not possible in the warning's present state, or the saved warning no longer has the `expected_content_version` that was sent (code `CAP_ALERT_CHANGED`). Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -52390,7 +52430,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -52479,7 +52519,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CapAlertAction"
+                "$ref": "#/components/schemas/CapWithdrawAction"
               }
             }
           }
@@ -107445,7 +107485,7 @@
           "aviationmet"
         ],
         "summary": "List TAFs",
-        "description": "Newest first, every message (TAF, AMD, CNL) of the archive.",
+        "description": "Newest first, every message (TAF, AMD, CNL) of the archive, each with its `place` among the TAFs of its aerodrome.",
         "operationId": "aviationmetListTafs",
         "security": [
           {
@@ -107502,6 +107542,18 @@
               ],
               "title": "Aerodrome"
             }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted.",
+              "default": false,
+              "title": "Current"
+            },
+            "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted."
           },
           {
             "name": "page",
@@ -107864,7 +107916,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TafPublic"
+                  "$ref": "#/components/schemas/TafDetail"
                 }
               }
             }
@@ -108294,7 +108346,7 @@
           "aviationmet"
         ],
         "summary": "Issue a checked TAF",
-        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period, or the next TAF has begun.",
         "operationId": "aviationmetIssueTaf",
         "security": [
           {
@@ -108410,7 +108462,7 @@
           "aviationmet"
         ],
         "summary": "Amend an issued TAF (AMD)",
-        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.",
+        "description": "Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period or begun next TAF has replaced. The amendment of a cancelled TAF replaces the cancellation, and needs `amends_cancelled` (409 without it).",
         "operationId": "aviationmetAmendTaf",
         "security": [
           {
@@ -108536,7 +108588,7 @@
           "aviationmet"
         ],
         "summary": "Cancel an issued TAF (CNL)",
-        "description": "Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
+        "description": "Withdraws an issued TAF that has not ended and that no newer TAF for the same period or begun next TAF has replaced (409). Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
         "operationId": "aviationmetCancelTaf",
         "security": [
           {
@@ -108777,8 +108829,8 @@
         "tags": [
           "aviationmet"
         ],
-        "summary": "Latest issued TAF per aerodrome (GMS Pro)",
-        "description": "The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "summary": "TAF in force per aerodrome (GMS Pro)",
+        "description": "The TAF or AMD in force at each aerodrome. One that was issued ahead appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "aviationmetGmsProLatestTafs",
         "security": [
           {
@@ -109228,7 +109280,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count. A period with more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422).",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count, whichever filter is used. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {
@@ -109263,10 +109315,10 @@
                   "type": "null"
                 }
               ],
-              "description": "First day; 29 days before the last if left out",
+              "description": "First day of the month; may be left out",
               "title": "Start"
             },
-            "description": "First day; 29 days before the last if left out"
+            "description": "First day of the month; may be left out"
           },
           {
             "name": "end",
@@ -109282,10 +109334,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Last day; yesterday if left out",
+              "description": "Last day of the month; may be left out",
               "title": "End"
             },
-            "description": "Last day; yesterday if left out"
+            "description": "Last day of the month; may be left out"
           },
           {
             "name": "start_hour",
@@ -109378,7 +109430,7 @@
             }
           },
           "429": {
-            "description": "Too many requests; try again later",
+            "description": "Too many requests, or the last score this account asked for is still being worked out; try again later",
             "content": {
               "application/json": {
                 "schema": {
@@ -111494,6 +111546,18 @@
           "session_token"
         ],
         "title": "AccountSessionRequest"
+      },
+      "AccuracyElement": {
+        "type": "string",
+        "enum": [
+          "wind_direction",
+          "wind_speed",
+          "visibility",
+          "precipitation",
+          "cloud_amount",
+          "cloud_height"
+        ],
+        "title": "AccuracyElement"
       },
       "AchievementRule": {
         "type": "string",
@@ -124114,10 +124178,24 @@
               }
             ],
             "title": "Note"
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
-        "title": "CapAlertAction"
+        "title": "CapAlertAction",
+        "description": "Submit or approve."
       },
       "CapAlertCreate": {
         "properties": {
@@ -124558,6 +124636,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "content_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Version",
+            "description": "Which text this is: it changes when the warning is edited, not when it is submitted, approved or reviewed. Send it back as `expected_content_version`. Null in lists."
           },
           "references": {
             "items": {
@@ -125898,6 +125988,19 @@
             "type": "boolean",
             "title": "Confirm Imported",
             "default": false
+          },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
           }
         },
         "type": "object",
@@ -127695,6 +127798,19 @@
             ],
             "title": "Note"
           },
+          "expected_content_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Content Version",
+            "description": "The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared."
+          },
           "confirm_imported": {
             "type": "boolean",
             "title": "Confirm Imported",
@@ -128651,6 +128767,25 @@
         "type": "object",
         "title": "CapWebhookUpdate",
         "description": "Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."
+      },
+      "CapWithdrawAction": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "CapWithdrawAction",
+        "description": "Cancel or expire. A published text cannot be edited, so no version is compared."
       },
       "Captions": {
         "properties": {
@@ -161034,6 +161169,92 @@
         ],
         "title": "PublicWarningGroup"
       },
+      "PublicWarningLater": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/CapSeverity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapStatus"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapProfileDraftRequestPropertiesLevelEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWarningPropertiesColourAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "Name of its hazard group"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "event",
+          "headline",
+          "areas",
+          "expires",
+          "severity",
+          "status",
+          "group",
+          "starts"
+        ],
+        "title": "PublicWarningLater"
+      },
       "PublicWarnings": {
         "properties": {
           "as_of": {
@@ -161052,6 +161273,15 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Activecount"
+          },
+          "later": {
+            "items": {
+              "$ref": "#/components/schemas/PublicWarningLater"
+            },
+            "type": "array",
+            "title": "Later",
+            "description": "Warnings with a part that starts later, the next one to start first; that of a warning in effect too. They are not in `activeCount`: show them only with their start.",
+            "default": []
           }
         },
         "type": "object",
@@ -176666,6 +176896,41 @@
         ],
         "title": "TableStateUpdate"
       },
+      "TafAccuracy": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/AccuracyElement"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "within_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Rate"
+          },
+          "minimum_rate": {
+            "type": "number",
+            "title": "Minimum Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "within_rate",
+          "minimum_rate"
+        ],
+        "title": "TafAccuracy",
+        "description": "One element against ICAO's operationally desirable accuracy."
+      },
       "TafAmend": {
         "properties": {
           "reason": {
@@ -176673,6 +176938,12 @@
             "maxLength": 300,
             "minLength": 1,
             "title": "Reason"
+          },
+          "amends_cancelled": {
+            "type": "boolean",
+            "title": "Amends Cancelled",
+            "description": "True to amend a TAF that was cancelled: the amendment then takes the place of the cancellation. Without it that is refused (409), because the TAF may have been cancelled after it was read.",
+            "default": false
           }
         },
         "type": "object",
@@ -177000,6 +177271,225 @@
           "forecast"
         ],
         "title": "TafCreate"
+      },
+      "TafDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "supersedes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
+          },
+          "drafted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drafted By"
+          },
+          "checked_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "lead_time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "changes_taken_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Taken In At",
+            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_type",
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast",
+          "status",
+          "supersedes_id",
+          "reason",
+          "delta",
+          "revision",
+          "text",
+          "findings",
+          "place",
+          "drafted_by",
+          "checked_by",
+          "checked_at",
+          "issued_by",
+          "issued_at",
+          "lead_time_minutes",
+          "created_at",
+          "changes_taken_in_at"
+        ],
+        "title": "TafDetail"
       },
       "TafEventScore": {
         "properties": {
@@ -177421,6 +177911,17 @@
         ],
         "title": "TafPhenomenon"
       },
+      "TafPlace": {
+        "type": "string",
+        "enum": [
+          "in_force",
+          "next",
+          "replaced",
+          "cancelled"
+        ],
+        "title": "TafPlace",
+        "description": "Where a TAF stands among the others of its aerodrome."
+      },
       "TafProbScore": {
         "properties": {
           "element": {
@@ -177634,7 +178135,19 @@
                 "type": "null"
               }
             ],
-            "title": "Findings"
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
           },
           "drafted_by": {
             "type": "string",
@@ -177721,6 +178234,7 @@
           "revision",
           "text",
           "findings",
+          "place",
           "drafted_by",
           "checked_by",
           "checked_at",
@@ -177763,6 +178277,9 @@
             },
             "type": "array",
             "title": "Weather"
+          },
+          "moderate_rain": {
+            "$ref": "#/components/schemas/TafEventScore"
           }
         },
         "type": "object",
@@ -177775,9 +178292,64 @@
           "wind",
           "light_wind",
           "gusts",
-          "weather"
+          "weather",
+          "moderate_rain"
         ],
         "title": "TafScore"
+      },
+      "TafSkill": {
+        "properties": {
+          "element": {
+            "$ref": "#/components/schemas/TafSkillPropertiesElementEnum"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "taf_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taf Rate"
+          },
+          "persistence_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistence Rate"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "hours",
+          "taf_rate",
+          "persistence_rate",
+          "skill"
+        ],
+        "title": "TafSkill",
+        "description": "Hours in the right category, against keeping the last report as the forecast."
       },
       "TafStartHour": {
         "type": "integer",
@@ -177973,6 +178545,20 @@
             "type": "array",
             "title": "Projections"
           },
+          "icao_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TafAccuracy"
+            },
+            "type": "array",
+            "title": "Icao Accuracy"
+          },
+          "skill": {
+            "items": {
+              "$ref": "#/components/schemas/TafSkill"
+            },
+            "type": "array",
+            "title": "Skill"
+          },
           "tempo": {
             "items": {
               "$ref": "#/components/schemas/TafTempoScore"
@@ -178006,6 +178592,8 @@
           "coverage",
           "overall",
           "projections",
+          "icao_accuracy",
+          "skill",
           "tempo",
           "prob",
           "prob_weather"
@@ -190368,6 +190956,15 @@
         "enum": [
           "cleaner",
           "public"
+        ]
+      },
+      "TafSkillPropertiesElementEnum": {
+        "type": "string",
+        "enum": [
+          "ceiling",
+          "visibility",
+          "flight_category",
+          "wind"
         ]
       },
       "ThreadDetailPropertiesKindEnum": {

@@ -121,8 +121,16 @@ describe("alerts for a place", () => {
     ).toBe(true);
     expect(alertCoversLocation(["Grenada"], CARRIACOU)).toBe(false);
 
-    const result = alertsForLocation(alerts, CARRIACOU);
+    const later = ["Grenada", "Carriacou"].map((area) => ({
+      ...alert([area], area),
+      group: "Flood",
+      starts: "2026-10-18T22:00:00Z",
+    }));
+    const result = alertsForLocation({ ...alerts, later }, CARRIACOU);
     expect(result.status === "ok" && result.activeCount).toBe(2);
+    expect(
+      result.status === "ok" && result.later?.map((item) => item.identifier)
+    ).toEqual(["Carriacou"]);
   });
 
   it("leaves the default place and outages unchanged", () => {

@@ -205,6 +205,30 @@ describe("a warning that starts later", () => {
     expect(bannerLevel(split)).toBe("be-aware");
   });
 
+  it("is told by its first part to start, by the most severe only between equal starts", () => {
+    const part = (hour: number, severity: string, extra = {}) =>
+      alert("a", {
+        effective: `2026-10-18T${hour}:00:00Z`,
+        expires: "2026-10-19T04:00:00Z",
+        severity,
+        ...extra,
+      }).info ?? [];
+    const clear = part(15, "Extreme", { response_types: ["AllClear"] });
+    const soon = part(16, "Moderate");
+    const [red, mild] = [part(22, "Extreme"), part(22, "Moderate")];
+    for (const [info, level, hour] of [
+      [[...soon, ...red], "be-aware", 16],
+      [[...red, ...soon], "be-aware", 16],
+      [[...clear, ...red, ...soon], "be-aware", 16],
+      [[...mild, ...red], "take-action", 22],
+    ] as const) {
+      const { later } = splitActive([{ ...tonight, info: [...info] }], NOW);
+      expect(later.map((view) => [view.level, view.effective])).toEqual([
+        [level, `2026-10-18T${hour}:00:00Z`],
+      ]);
+    }
+  });
+
   it("is never hidden by an All Clear that is in effect", () => {
     const clear = { response_types: ["AllClear"], severity: "Extreme" };
     for (const alerts of [

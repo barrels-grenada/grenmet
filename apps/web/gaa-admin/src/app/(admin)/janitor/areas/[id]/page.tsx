@@ -106,6 +106,17 @@ export default async function JanitorAreaPage({
         {location}
       </JanitorHeader>
 
+      {/* The supervisor opens the page for this card. */}
+      {today ? (
+        <AreaToday
+          area={today.area}
+          buildingId={building.id}
+          canSeeProblems={access.canManageShifts}
+          now={now}
+          run={today.run}
+        />
+      ) : null}
+
       <section aria-label="Area figures" className="grid gap-3 sm:grid-cols-3">
         <Kpi
           hint={`${area.quantity > 1 ? `${area.quantity} units · ` : ""}code ${area.code}`}
@@ -232,15 +243,6 @@ export default async function JanitorAreaPage({
         </div>
 
         <div className="space-y-4">
-          {today ? (
-            <AreaToday
-              area={today.area}
-              buildingId={building.id}
-              canSeeProblems={access.canManageShifts}
-              now={now}
-              run={today.run}
-            />
-          ) : null}
           <Panel title="Service level">
             <dl className="space-y-2 text-sm">
               <div className="flex items-center justify-between gap-2">

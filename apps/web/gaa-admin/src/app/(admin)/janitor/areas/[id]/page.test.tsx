@@ -115,6 +115,20 @@ describe("JanitorAreaPage", () => {
     ).toHaveAttribute("href", "/janitor/problems");
   });
 
+  it("puts the shift card before the figures and the specification", async () => {
+    await renderPage("10", managerAccess);
+
+    const shift = screen.getByRole("heading", { name: "On this shift" });
+    for (const later of [
+      screen.getByRole("region", { name: "Area figures" }),
+      screen.getByRole("heading", { name: "Cleaning tasks" }),
+    ]) {
+      expect(shift.compareDocumentPosition(later)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    }
+  });
+
   it("puts a visit that was sent late where it happened", async () => {
     const [visit] = overviewArea.visits;
     if (!visit) throw new Error("the area needs a visit");

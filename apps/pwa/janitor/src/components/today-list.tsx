@@ -14,11 +14,11 @@ import {
 import { PhotoPicker } from "@/components/photo-picker";
 import { Foot, ScreenTitle } from "@/components/screen-parts";
 import { WaitingWork } from "@/components/waiting-work";
-import type { Day, DoneArea, ShiftDay, Stay } from "@/lib/day";
+import type { Day, DoneArea, NextArea, ShiftDay, Stay } from "@/lib/day";
 import { nextArea } from "@/lib/day";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
-import { clockText, sinceText, timeText } from "@/lib/times";
+import { byText, clockText, sinceText, timeText } from "@/lib/times";
 import type { WorkPayload } from "@/lib/work-queue";
 
 type AddPhoto = (done: DoneArea, file: File) => Promise<string | null>;
@@ -105,6 +105,7 @@ function StayCard(props: {
 
 function DoneRow(props: {
   readonly done: DoneArea;
+  readonly now: Date;
   readonly onPhoto?: AddPhoto;
 }) {
   const { done, onPhoto } = props;
@@ -120,6 +121,9 @@ function DoneRow(props: {
             ? `Done ${timeText(done.completedAt)}`
             : "Done, waiting to send"}
         </p>
+        {done.completedAt && done.area.dueAt ? (
+          <p>Next round: {byText(done.area.dueAt, props.now)}</p>
+        ) : null}
       </div>
       {onPhoto ? (
         <PhotoPicker
@@ -135,6 +139,7 @@ function DoneRow(props: {
 /** Finished areas, folded away behind their number. */
 function DoneAreas(props: {
   readonly item: ShiftDay;
+  readonly now: Date;
   readonly onPhoto?: AddPhoto;
 }) {
   const [open, setOpen] = useState(false);
@@ -157,7 +162,12 @@ function DoneAreas(props: {
       </button>
       <ul hidden={!open} id={id}>
         {done.map((item) => (
-          <DoneRow done={item} key={item.area.id} onPhoto={props.onPhoto} />
+          <DoneRow
+            done={item}
+            key={item.area.id}
+            now={props.now}
+            onPhoto={props.onPhoto}
+          />
         ))}
       </ul>
     </div>
@@ -175,13 +185,13 @@ function ShiftSection(props: {
   readonly clock: ClockInState;
   readonly item: ShiftDay;
   /** The one area to go to now, when it is on this shift and nobody is in an area. */
-  readonly nextId: number | null;
+  readonly next: NextArea | null;
+  readonly now: Date;
   readonly onDonePhoto?: AddPhoto;
 }) {
-  const { item, nextId } = props;
+  const { item, next, now } = props;
   const { shift } = item;
-  const next = item.todo.find((area) => area.id === nextId);
-  const rest = item.todo.filter((area) => area.id !== nextId);
+  const rest = item.todo.filter((area) => area.id !== next?.area.id);
   return (
     <section
       aria-label={`${shift.shiftName}, ${shift.zoneName}`}
@@ -196,10 +206,17 @@ function ShiftSection(props: {
       <ClockInRow clock={props.clock} item={item} />
       {next ? (
         <div className="border-pwa-accent rounded-2xl border-3 p-4">
-          <p className="text-base">Go here next</p>
-          <p className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">
-            {next.name}
+          <p className="text-base">
+            {next.again ? "Go here again" : "Go here next"}
           </p>
+          <p className="text-[1.75rem] leading-tight font-bold tracking-tight break-words">
+            {next.area.name}
+          </p>
+          {next.area.dueAt ? (
+            <p className="mt-1 text-base font-semibold">
+              {byText(next.area.dueAt, now)}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {shift.areas.length === 0 ? (
@@ -211,15 +228,20 @@ function ShiftSection(props: {
         <ul aria-label="Not scanned yet">
           {rest.map((area) => (
             <li
-              className="border-pwa-rule flex min-h-14 items-center border-t py-3 text-lg leading-snug font-bold last:border-b"
+              className="border-pwa-rule flex min-h-14 items-center justify-between gap-3 border-t py-3 text-lg leading-snug font-bold last:border-b"
               key={area.id}
             >
-              <span className="min-w-0 break-words">{area.name}</span>
+              <span className="min-w-0 break-words">{area.name}</span>{" "}
+              {area.dueAt ? (
+                <span className="shrink-0 text-base font-normal">
+                  {byText(area.dueAt, now)}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
       ) : null}
-      <DoneAreas item={item} onPhoto={props.onDonePhoto} />
+      <DoneAreas item={item} now={now} onPhoto={props.onDonePhoto} />
     </section>
   );
 }
@@ -250,10 +272,7 @@ export function TodayList(props: {
   const total = shifts.reduce((sum, item) => sum + item.shift.areas.length, 0);
   const done = shifts.reduce((sum, item) => sum + item.done.length, 0);
   const inArea = stays.some((stay) => stay.onShift);
-  const next = day && !inArea ? nextArea(day) : null;
-  const nextShift = next
-    ? shifts.find((item) => item.on && item.todo.includes(next))?.shift.id
-    : undefined;
+  const next = day && !inArea ? nextArea(day, now) : null;
   return (
     <section
       aria-labelledby="today-title"
@@ -345,7 +364,8 @@ export function TodayList(props: {
           clock={props.clock}
           item={item}
           key={item.shift.id}
-          nextId={item.shift.id === nextShift ? (next?.id ?? null) : null}
+          next={next?.shiftId === item.shift.id ? next : null}
+          now={now}
           onDonePhoto={props.onDonePhoto}
         />
       ))}

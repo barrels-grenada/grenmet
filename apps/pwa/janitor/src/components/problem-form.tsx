@@ -12,7 +12,7 @@ import { BackButton, Foot, ScreenTitle } from "@/components/screen-parts";
 import { MAX_PHOTOS_PER_RECORD } from "@/lib/photo-store";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
-import { CATEGORIES, wordsOf } from "@/lib/reports";
+import { CATEGORIES } from "@/lib/reports";
 
 const MAX_DESCRIPTION = 1000;
 
@@ -96,7 +96,7 @@ export function ProblemForm(props: {
       {
         areaId: props.area.id,
         category,
-        description: wordsOf(category, description),
+        description: description.trim(),
       },
       photos,
       key.current

@@ -46,6 +46,12 @@ export function dayTimeText(iso: string, now: Date): string {
   return `${day} ${MONTHS[month - 1]} ${timeText(iso)}`;
 }
 
+/** "By 11:00 am": when the area's next round should be done. Never says late. */
+export function byText(iso: string, now: Date): string {
+  const text = dayTimeText(iso, now);
+  return `By ${text.startsWith("today ") ? timeText(iso) : text}`;
+}
+
 /** "Since 9:46 am", with the day when it was not today. */
 export function sinceText(iso: string, now: Date): string {
   const text = dayTimeText(iso, now);

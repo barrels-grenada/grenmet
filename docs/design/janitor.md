@@ -47,16 +47,17 @@ washrooms with poor signal. So:
    (15 minutes before the start to 30 after the end), "Go here next" with one area (or
    the area the cleaner is in), the other areas, and the finished ones folded behind
    their number. "Scan the label" is always in reach. No shift says "No shift today";
-   it never shows sample shifts. Late, due and missed are never shown without a due
-   time from the server.
+   it never shows sample shifts. The area that is due first comes first, with "By
+   11:00 am"; a finished area comes back as "Go here again" when its next round is
+   due. Late and missed are never shown, and no time without the server's.
 3. **Scan:** the camera as big as the screen, the light button on top, the next area
    named under it. A refused camera gives the reason, a retry and the way by hand (the
-   phone's own camera opens the label's link).
+   phone's own camera opens the label's link). An old label says so.
 4. **Area:** one screen after a scan: since when, take a photo, something is wrong
    here, and "Done here" as wide as the phone.
 5. **Report a problem:** the area is known from the scan (from Reports it is asked
    first). Seven big tiles, a photo, words only if wanted. A report is kept on the
-   phone when it cannot be sent now.
+   phone when it cannot be sent now; one that is too late to send says so and stays.
 6. **Reports:** not sorted first, with those still waiting to send, then sorted ones
    with their time.
 7. **Me:** name, email, the shared Me tab (`packages/pwa-kit`, #2890) and Sign out.

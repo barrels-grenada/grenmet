@@ -21,6 +21,7 @@ const RE_TRY = /Try again/u;
 const RE_OFFLINE = /No connection/u;
 const RE_WRONG = /Something went wrong/u;
 const RE_WITH = /^With /u;
+const RE_LATE = /Only on this phone.*Tell your supervisor/u;
 
 const report = {
   id: "11111111-2222-4333-8444-555555555555",
@@ -32,6 +33,7 @@ const report = {
   status: "open",
   reportedAt: "2026-12-10T10:00:00Z",
   resolvedAt: null,
+  resolutionNote: null,
   photos: [],
 };
 
@@ -40,11 +42,12 @@ const sorted = {
   id: "21111111-2222-4333-8444-555555555555",
   areaName: "Washroom 1",
   category: "broken_fixture",
-  // Sent without words, so it holds the kind's own words.
-  description: "Something broken",
+  // Sent without words.
+  description: "",
   status: "resolved",
   reportedAt: "2026-12-09T13:12:00Z",
   resolvedAt: "2026-12-10T12:00:00Z",
+  resolutionNote: "New washer fitted.",
   photos: [
     {
       id: "31111111-2222-4333-8444-555555555555",
@@ -58,6 +61,7 @@ const sorted = {
 const view: ReportView = {
   answer: null,
   areaName: "Lobby",
+  handledSince: null,
   handler: null,
   id: "one",
   kind: "Spill or mess",
@@ -104,24 +108,37 @@ describe("My reports", () => {
     ).toBeInTheDocument();
     expect(done).toHaveTextContent("Reported yesterday 9:12 am, 1 photo");
     expect(done).toHaveTextContent("Sorted today 8:00 am");
-    // The kind is not said twice.
-    expect(within(done).queryByText("Something broken")).toBeNull();
+    expect(done).toHaveTextContent("Your supervisor's answer");
+    expect(within(done).getByText("New washer fitted.")).toBeInTheDocument();
     // Nobody is named until the server says who has it.
     expect(screen.queryByText(RE_WITH)).toBeNull();
   });
 
-  it("shows who has it and the supervisor's answer once the server gives them", () => {
+  it("says who has it and since when, also when the server gives no name", async () => {
+    const taken = { ...report, handledSince: "2026-12-10T13:46:00Z" };
+    routeFetch({
+      [LIST]: () =>
+        json(200, [
+          { ...taken, handledBy: "Example Supervisor" },
+          { ...taken, id: sorted.id, handledBy: null },
+        ]),
+    });
+    render(<MyReports now={NOW} session={session()} />);
+    expect(
+      await screen.findByText("With Example Supervisor, since today 9:46 am")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("With your supervisor, since today 9:46 am")
+    ).toBeInTheDocument();
+  });
+
+  it("says plainly that a late report is only on this phone", () => {
     render(
       <ul>
-        <ReportRow now={NOW()} report={{ ...view, handler: "maintenance" }} />
-        <ReportRow
-          now={NOW()}
-          report={{ ...view, answer: "New washer fitted.", state: "sorted" }}
-        />
+        <ReportRow now={NOW()} report={{ ...view, state: "late" }} />
       </ul>
     );
-    expect(screen.getByText("With maintenance")).toBeInTheDocument();
-    expect(screen.getByText("New washer fitted.")).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent(RE_LATE);
   });
 
   it("says plainly when there are none", async () => {

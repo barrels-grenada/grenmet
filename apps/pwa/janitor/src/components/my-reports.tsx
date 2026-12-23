@@ -34,10 +34,26 @@ function statusLine(report: ReportView, now: Date) {
       </>
     );
   }
+  if (report.state === "late") {
+    return (
+      <>
+        <WaitingIcon />
+        Only on this phone. Your shift was over before it could send. Tell your
+        supervisor.
+      </>
+    );
+  }
+  const since = report.handledSince
+    ? `, since ${dayTimeText(report.handledSince, now)}`
+    : "";
   return (
     <>
       <WaitingIcon />
-      {report.handler ? `With ${report.handler}` : "Sent to your supervisor"}
+      <span className="min-w-0 break-words">
+        {report.handler
+          ? `With ${report.handler}${since}`
+          : "Sent to your supervisor"}
+      </span>
     </>
   );
 }

@@ -129,7 +129,7 @@ function knownDay(load: Load, jobs: readonly WorkJobOf[], now: Date) {
   }
   const { data } = load;
   const day = dayOf(data, jobs, now);
-  return { areas: reportableAreas(data), data, day, next: nextArea(day) };
+  return { areas: reportableAreas(data), data, day, next: nextArea(day, now) };
 }
 
 /** What the area screen shows, from the day as it is known now and the waiting work. */
@@ -451,6 +451,11 @@ export function CleanerWork(props: {
     setNotice(null);
     setScanProblem(null);
     setActionProblem(null);
+    // Only a signed label opens an area. An old one says so, also without signal.
+    if (labelAreaCode(token) === null) {
+      setScanProblem({ kind: "label-old" });
+      return;
+    }
     // Scanning the door again on the way back in opens the same visit.
     const already = openVisitAt(token, data);
     if (already) {
@@ -464,7 +469,7 @@ export function CleanerWork(props: {
     const scannedAt = (clock ? clock() : new Date()).toISOString();
     const outcome = isOffline()
       ? NO_SIGNAL
-      : await startVisit(session, token, key);
+      : await startVisit(session, { key, qrToken: token, scannedAt });
     const kept = await keep(
       outcome.ok ? null : outcome.problem,
       { type: "scan", qrToken: token, scannedAt },
@@ -662,7 +667,7 @@ export function CleanerWork(props: {
     return (
       <ScanScreen
         busy={scanning}
-        next={next?.name ?? null}
+        next={next?.area.name ?? null}
         onBack={() => {
           setScanProblem(null);
           show(NO_PANEL);

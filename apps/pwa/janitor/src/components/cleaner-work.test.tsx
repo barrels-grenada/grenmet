@@ -31,7 +31,7 @@ vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
       {props.screen?.leading}
       {props.screen?.title}
       <button
-        onClick={() => props.onRead("https://janitor.example.test/a/label-1")}
+        onClick={() => props.onRead("https://janitor.example.test/a/v1.x1.sig")}
         type="button"
       >
         Read the label
@@ -175,8 +175,9 @@ describe("Today tab", () => {
         ),
       [START]: async (request) => {
         expect(await request.json()).toEqual({
-          qrToken: "label-1",
+          qrToken: "v1.x1.sig",
           idempotencyKey: expect.any(String),
+          scannedAt: NOW().toISOString(),
         });
         started = true;
         return json(201, visit(null));
@@ -259,6 +260,7 @@ describe("Today tab", () => {
           status: "open",
           reportedAt: "2026-12-10T10:00:00Z",
           resolvedAt: null,
+          resolutionNote: null,
           photos: [],
         });
       },
@@ -456,6 +458,7 @@ describe("Today tab", () => {
             status: "open",
             reportedAt: "2026-12-10T10:00:00Z",
             resolvedAt: null,
+            resolutionNote: null,
             photos: [],
           },
         ]),

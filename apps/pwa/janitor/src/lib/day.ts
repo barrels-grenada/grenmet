@@ -1,6 +1,7 @@
 // The cleaner's day, worked out from what the server listed and what still waits
 // on this phone: the areas being cleaned now, those to do, and those done. Pure.
-// Nothing here says "missed" or "late": the cleaner's API gives no due time.
+// A due time (`dueAt`) is the server's or is not shown. Nothing here says
+// "missed" or "late": this phone cannot know that.
 
 import type {
   CleanerArea,
@@ -38,7 +39,7 @@ export interface ShiftDay {
   readonly done: readonly DoneArea[];
   readonly on: boolean;
   readonly shift: CleanerShift;
-  /** Not scanned on this shift, in the order the server lists them. */
+  /** Not scanned on this shift: by due time, then in the order the server lists them. */
   readonly todo: readonly CleanerArea[];
 }
 
@@ -192,6 +193,17 @@ function areaState(
     : { name: "todo" };
 }
 
+/** The time an area's next round is due; an area without one comes last. */
+function dueTime(area: CleanerArea): number {
+  return area.dueAt ? Date.parse(area.dueAt) : Number.POSITIVE_INFINITY;
+}
+
+function byDueTime(a: CleanerArea, b: CleanerArea): number {
+  const [first, second] = [dueTime(a), dueTime(b)];
+  // Two areas without a time keep their order (infinity less infinity is no number).
+  return first === second ? 0 : first - second;
+}
+
 export function dayOf(
   data: TodayData,
   jobs: readonly WorkJobOf[],
@@ -220,7 +232,12 @@ export function dayOf(
         todo.push(area);
       }
     }
-    return { done, on: shiftIsOn(shift, now), shift, todo };
+    return {
+      done,
+      on: shiftIsOn(shift, now),
+      shift,
+      todo: todo.sort(byDueTime),
+    };
   });
   // Open visits whose shift or area is not on screen (left open days ago, or an
   // area taken off the zone) name their own area, so they can still be finished.
@@ -232,11 +249,32 @@ export function dayOf(
   return { shifts, stays: [...stays, ...earlier.map((v) => stayOf(v, false))] };
 }
 
-/** Where to go now: the first area not yet scanned on a shift that is on. */
-export function nextArea(day: Day): CleanerArea | null {
-  return (
-    day.shifts.find((item) => item.on && item.todo.length > 0)?.todo[0] ?? null
+export interface NextArea {
+  /** It was done on this shift and its next round is coming. */
+  readonly again: boolean;
+  readonly area: CleanerArea;
+  readonly shiftId: string;
+}
+
+/**
+ * Where to go now, on a shift that is on: a done area whose next round is due
+ * already, or the first one not scanned yet, whichever is due first. With every
+ * area scanned, the next round to come. "Done" that still waits to send is not
+ * judged: the server has not worked out its next round.
+ */
+export function nextArea(day: Day, now: Date): NextArea | null {
+  const on = day.shifts.filter((item) => item.on);
+  const todo = on.flatMap(({ shift, todo: areas }) =>
+    areas.map((area) => ({ again: false, area, shiftId: shift.id }))
   );
+  const rounds = on.flatMap(({ done, shift }) =>
+    done
+      .filter((item) => item.completedAt && item.area.dueAt)
+      .map(({ area }) => ({ again: true, area, shiftId: shift.id }))
+  );
+  const dueNow = rounds.filter(({ area }) => dueTime(area) <= now.getTime());
+  const choice = todo.length > 0 ? [...dueNow, ...todo] : rounds;
+  return choice.sort((a, b) => byDueTime(a.area, b.area))[0] ?? null;
 }
 
 /** Areas a problem can be reported against: those on today's shifts, each once. */

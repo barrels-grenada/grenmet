@@ -44,19 +44,19 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - **Work** (`cleaner-work.tsx`: state and calls for Today and Reports; stays mounted on every
   tab so a loaded day is still there without signal; `src/lib/cleaner-api.ts`, `src/lib/day.ts`).
   - **Today** (`today-list.tsx`): "Go here next", the rest, finished areas folded; "Scan the label" stays above
-    the tabs. A failed load says so with "Try again"; a failed refresh keeps the list. No due time exists for
-    cleaners: never show late, due or missed.
-  - **Scan** (`scan-screen.tsx`): whole screen, starts by itself. A label (`/a/<token>` or bare) starts a visit;
+    the tabs. A failed load says so with "Try again"; a failed refresh keeps the list. "By 11:00 am"
+    is the server's `dueAt`; without one show no time. Never say late or missed.
+  - **Scan** (`scan-screen.tsx`): whole screen, starts by itself. Only a signed label (`v1.<code>.<signature>`) starts a visit;
     422, 403 and 409 have their own words; an area already open opens its screen. Camera refused: the phone's own camera
     opens `/a/<token>` (404 page), kept in sessionStorage (`janitor.label`, `pending-label.ts`, read once).
   - **Area** (`area-screen.tsx`): since when, photo, "Something is wrong here", "Done here".
-  - **Report** (`problem-form.tsx`): 7 kinds, photo, words if wanted. The API still demands `description`:
-    without words the kind's own words go (`wordsOf`, `src/lib/reports.ts`). A 5xx, 429 or lost signal keeps the report.
-  - **Reports** (`my-reports.tsx`): open first, then sorted. Who has it and the answer wait for the API (`reportView`).
+  - **Report** (`problem-form.tsx`): 7 kinds, photo, words if wanted. A 5xx, 429 or lost
+    signal keeps the report. A late one (403 from the queue: the API has no time field for it yet) stays, says so and is retried.
+  - **Reports** (`my-reports.tsx`): open first (who has it), then sorted (the answer).
   - **No signal** (ADR-0079): scans, "done", photos and reports wait in the pwa-kit work outbox (`work-queue.ts`,
     `use-work-queue.ts`), in order, each under the key of its first try. A signed label names its area
     offline; steps after a waiting scan (`complete-scan`, photo `visit-key`) start the visit again with the
-    scan's key to learn its id. A late scan sends `scannedAt`. A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
+    scan's key to learn its id. Every scan sends `scannedAt`. A refusal stays until "Dismiss". Expiry 12 h pending, 24 h
     refused, purged at app start; Me warns before sign-out deletes waiting work. **Coupling (#3590):** the API sweeps
     unattached photos older than 24 h; never raise the 12 h without the sweep age. One tab per person.
   - **Clock in:** per shift, online only, from 15 minutes before the start to 30 after the end; the key stays in memory

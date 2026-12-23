@@ -65,6 +65,10 @@ const RE_SAVED_SCAN = /Your scan is saved on this phone/u;
 const RE_SAVED = /Saved on this phone/u;
 const RE_UNKNOWN = /label was not recognised/u;
 const RE_JUDGED = /late|missed|due/iu;
+const RE_OLD_LABEL = /old label/u;
+const RE_CLOCK = /date and time/u;
+const RE_LATE = /Only on this phone.*Tell your supervisor/u;
+const RE_WAITING = /waiting to send/u;
 const RE_ALL_DONE = /Every area on your list is done/u;
 
 const shift = {
@@ -105,6 +109,7 @@ function problem(body: Record<string, unknown>) {
     status: "open",
     reportedAt: "2026-12-10T10:00:00Z",
     resolvedAt: null,
+    resolutionNote: null,
     photos: [],
   };
 }
@@ -218,7 +223,72 @@ describe("Today", () => {
   });
 });
 
+describe("due times", () => {
+  const [washroom, lobby] = shift.areas;
+  const list = (first: string | null, second: string | null) => () =>
+    json(200, [
+      {
+        ...shift,
+        areas: [
+          { ...washroom, dueAt: first },
+          { ...lobby, dueAt: second },
+        ],
+      },
+    ]);
+
+  it("sends the cleaner to the area that is due first, and says by when", async () => {
+    server({ [SHIFTS]: list(null, "2026-12-10T17:00:00Z") });
+    setup();
+    const card = (await screen.findByText("Go here next")).parentElement;
+    expect(card).toHaveTextContent("Lobby");
+    expect(card).toHaveTextContent("By 1:00 pm");
+    expect(document.body.textContent).not.toMatch(RE_JUDGED);
+  });
+
+  it("asks for another round when one is due before the areas not seen yet", async () => {
+    server({
+      [SHIFTS]: list("2026-12-10T15:30:00Z", "2026-12-10T17:00:00Z"),
+      [VISITS]: () => json(200, [visit("2026-12-10T10:20:00Z")]),
+    });
+    setup();
+    const card = (await screen.findByText("Go here again")).parentElement;
+    expect(card).toHaveTextContent("Washroom 1");
+    expect(card).toHaveTextContent("By 11:30 am");
+    // Past its time, and still nobody is told off: only the server can know.
+    expect(document.body.textContent).not.toMatch(RE_JUDGED);
+  });
+
+  it("leaves a later round alone while an area has not been seen", async () => {
+    server({
+      [SHIFTS]: list("2026-12-10T16:30:00Z", null),
+      [VISITS]: () => json(200, [visit("2026-12-10T10:20:00Z")]),
+    });
+    setup();
+    expect(
+      (await screen.findByText("Go here next")).parentElement
+    ).toHaveTextContent("Lobby");
+  });
+});
+
 describe("one area, with signal", () => {
+  it("says so for an old label and asks the server nothing", async () => {
+    label.token = "GND-A0010";
+    const { spy } = server();
+    setup();
+    await scan();
+    expect(await screen.findByRole("alert")).toHaveTextContent(RE_OLD_LABEL);
+    expect(countCalls(spy, START)).toBe(0);
+  });
+
+  it("points at the phone's clock when the server finds the scan too old", async () => {
+    server({
+      [START]: () => json(422, { detail: "This scan is too old to send" }),
+    });
+    setup();
+    await scan();
+    expect(await screen.findByRole("alert")).toHaveTextContent(RE_CLOCK);
+  });
+
   it("scan, area screen on the whole phone, done, and on to the next area", async () => {
     const { spy } = server();
     const { onWholeScreen } = setup();
@@ -356,7 +426,7 @@ describe("a problem in the area", () => {
     );
   }
 
-  it("needs only a kind: the area is known and the API's text is filled in", async () => {
+  it("needs only a kind: the area is known and no words are made up", async () => {
     const bodies: Record<string, unknown>[] = [];
     server({
       [PROBLEMS]: async (request) => {
@@ -380,7 +450,7 @@ describe("a problem in the area", () => {
       {
         areaId: 7,
         category: "broken_fixture",
-        description: "Something broken",
+        description: "",
         idempotencyKey: expect.any(String),
       },
     ]);
@@ -417,6 +487,74 @@ describe("a problem in the area", () => {
     await queue.flush();
     expect(queue.list()).toEqual([]);
     expect(new Set(keys).size).toBe(1);
+  });
+
+  it("keeps a report that was too late to send, says so, and files it when it can", async () => {
+    let taken = false;
+    const keys: unknown[] = [];
+    server({
+      [PROBLEMS]: async (request) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        keys.push(body.idempotencyKey);
+        return taken
+          ? json(201, problem(body))
+          : json(403, { detail: "This area is not on one of your shifts" });
+      },
+    });
+    const { queue, switchTo } = setup();
+    await screen.findByText("Go here next");
+    setOnline(false);
+    await openForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Pests" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(RE_SAVED);
+    fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
+    setOnline(true);
+    await queue.flush();
+    const words = await screen.findByText(RE_LATE);
+    expect(words).toHaveTextContent("Problem report, Washroom 1");
+    // The scan before it went out, and nothing claims to send by itself.
+    expect(screen.queryByText(RE_WAITING)).toBeNull();
+    switchTo("reports");
+    expect(
+      await screen.findByRole("heading", { name: "Pests, Washroom 1" })
+    ).toBeInTheDocument();
+    taken = true;
+    await queue.flush();
+    expect(queue.list()).toEqual([]);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("turns a late report into a refusal to read before the phone would drop it", async () => {
+    server({
+      [PROBLEMS]: () => json(403, { detail: "x" }),
+    });
+    const session = new JanitorSession({ origin: ORIGIN, storage: null });
+    session.adopt(parseLogin(loginBody({})));
+    const hoursAgo = (hours: number) =>
+      new Date(Date.now() - hours * 3_600_000).toISOString();
+    const send = workSender(session, memoryPhotos());
+    const job = {
+      key: "report-key-1",
+      kind: "report",
+      ownerId: OWNER,
+      payload: {
+        type: "report",
+        areaId: 7,
+        areaName: "Washroom 1",
+        category: "pests",
+        description: "",
+      },
+      status: "pending",
+    } as const;
+    expect(await send({ ...job, storedAt: hoursAgo(2) })).toMatchObject({
+      outcome: "skip",
+      payload: { late: true },
+    });
+    expect(await send({ ...job, storedAt: hoursAgo(11.5) })).toEqual({
+      outcome: "rejected",
+      code: "report-late",
+    });
   });
 
   it("shows a waiting report on the Reports tab", async () => {

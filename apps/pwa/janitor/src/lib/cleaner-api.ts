@@ -145,11 +145,16 @@ export async function loadToday(
   }
 }
 
-/** What a refused scan or report means for a cleaner, by the server's status. */
+/** The server's wording for a scan more than 12 hours old (`SCAN_TOO_OLD`). */
+const TOO_OLD = "too old";
+
+/** What a refused scan means for a cleaner, by the server's status. */
 function scanProblem(error: unknown, area: string) {
   if (isHttpError(error)) {
     if (error.status === 422) {
-      return { kind: "label-unknown" } as const;
+      return detailOf(error.data).includes(TOO_OLD)
+        ? ({ kind: "scan-too-old" } as const)
+        : ({ kind: "label-unknown" } as const);
     }
     if (error.status === 403) {
       return { kind: "not-on-shift" } as const;
@@ -174,21 +179,26 @@ function reportFailure(error: unknown) {
   return problemOf(error, "janitor-problem");
 }
 
-/** Records a visit from a scanned label's token. */
+/**
+ * Records a visit from a scanned label. The phone's time of the scan always goes
+ * along: one that waited for signal counts for the shift it was made on.
+ */
 export async function startVisit(
   session: JanitorSession,
-  qrToken: string,
-  idempotencyKey?: string,
-  /** Only for a scan that waited for signal: it is judged by the shift it was made on. */
-  late?: { readonly scannedAt: string }
+  scan: {
+    /** The same key always answers with the same visit. */
+    readonly key: string;
+    readonly qrToken: string;
+    readonly scannedAt: string;
+  }
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
         body: {
-          qrToken,
-          idempotencyKey,
-          ...(late ? { scannedAt: late.scannedAt } : {}),
+          qrToken: scan.qrToken,
+          idempotencyKey: scan.key,
+          scannedAt: scan.scannedAt,
         },
         signal: signal(),
       });
@@ -237,6 +247,7 @@ export async function reportProblem(
   report: {
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
+    /** The cleaner's own words; empty when the kind says enough. */
     readonly description: string;
     /** The outbox job's key: a retry of the same report returns the first one. */
     readonly idempotencyKey?: string;

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
 import { WaitingIcon } from "@/components/icons";
 import type { WorkJobOf, WorkPayload } from "@/lib/work-queue";
-import { jobLabel, refusalMessage } from "@/lib/work-queue";
+import { heldJobs, jobLabel, refusalMessage } from "@/lib/work-queue";
 
 const NO_JOBS: readonly WorkJobOf[] = [];
 const noSubscribe = () => () => undefined;
@@ -32,7 +32,9 @@ export function WaitingWork(props: {
 }) {
   const { queue } = props;
   const jobs = useJobs(queue);
-  const waiting = jobs.filter((job) => job.status === "pending").length;
+  const held = heldJobs(jobs);
+  const waiting =
+    jobs.filter((job) => job.status === "pending").length - held.length;
   const refused = jobs.filter((job) => job.status === "rejected");
   if (jobs.length === 0) {
     return null;
@@ -60,6 +62,19 @@ export function WaitingWork(props: {
             </li>
           ))}
         </ul>
+      ) : null}
+      {held.length > 0 ? (
+        <p
+          className="bg-pwa-surface rounded-xl p-4 text-lg break-words"
+          role="status"
+        >
+          {held
+            .filter((job) => job.payload.type === "report")
+            .map((job) => jobLabel(job.payload))
+            .join(". ")}
+          . Only on this phone: your shift was over before it could send. Tell
+          your supervisor.
+        </p>
       ) : null}
       {waiting > 0 ? (
         <p

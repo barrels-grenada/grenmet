@@ -31,7 +31,7 @@ vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
       {props.screen?.leading}
       {props.screen?.title}
       <button
-        onClick={() => props.onRead("https://janitor.example.test/a/label-1")}
+        onClick={() => props.onRead("https://janitor.example.test/a/v1.x1.sig")}
         type="button"
       >
         Read the label
@@ -91,6 +91,7 @@ function problemBody() {
     status: "open",
     reportedAt: "2026-12-10T10:00:00Z",
     resolvedAt: null,
+    resolutionNote: null,
     photos: [],
   };
 }
@@ -143,7 +144,7 @@ describe("Today with no signal", () => {
           idempotencyKey: string;
           qrToken: string;
         };
-        expect(body.qrToken).toBe("label-1");
+        expect(body.qrToken).toBe("v1.x1.sig");
         sentKeys.push(body.idempotencyKey);
         started = true;
         return json(201, visit(null));
@@ -158,7 +159,7 @@ describe("Today with no signal", () => {
     expect(countCalls(spy, START)).toBe(0);
     // The queue sits in localStorage under the person's id, so closing the app keeps it.
     expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toContain(
-      "label-1"
+      "v1.x1.sig"
     );
     expect(Object.keys(window.sessionStorage)).not.toContain(
       `janitor.work.${OWNER}`

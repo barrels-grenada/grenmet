@@ -280,11 +280,15 @@ type _Candidate = tuple[uuid.UUID, str]
 
 
 def is_stale(cutoff: datetime) -> sa.ColumnElement[bool]:
-    """A pending row is overdue: due before ``cutoff``, or failing since before it
-    (put off again and again, such a row is never long past due)."""
+    """A pending row is overdue: due before ``cutoff``, or refused free of charge
+    since before it (put off again and again, such a row is never long past due)."""
     return sa.or_(
         Outbox.next_attempt_at <= cutoff,
-        sa.and_(Outbox.last_error.is_not(None), Outbox.created_at <= cutoff),
+        sa.and_(
+            Outbox.last_error.is_not(None),
+            Outbox.attempts == 0,
+            Outbox.created_at <= cutoff,
+        ),
     )
 
 
@@ -390,6 +394,7 @@ async def drain(
                 dedupe_key=row.dedupe_key,
                 attempts=row.attempts,
             )
+            accepted = email_module.send_counts["accepted"]
             try:
                 await _HANDLERS[row.topic](session, message)
             except Exception as exc:
@@ -417,7 +422,7 @@ async def drain(
                 row.updated_at = now or utc_now()
                 finished += 1
                 await session.commit()
-                if topic.startswith("email."):
+                if email_module.send_counts["accepted"] > accepted:
                     rate_limited = 0
     finally:
         _long_runs.discard(run)
@@ -456,7 +461,7 @@ async def _record_failure(
     error: Exception,
     moment: datetime,
     *,
-    warning: bool,
+    warning: bool = False,
 ) -> None:
     row = await session.scalar(
         select(Outbox)

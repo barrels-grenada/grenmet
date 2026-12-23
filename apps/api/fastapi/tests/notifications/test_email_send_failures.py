@@ -455,6 +455,33 @@ async def test_repeated_rate_limits_stop_mail_but_not_other_work(
 
 
 @pytest.mark.usefixtures("configured")
+async def test_a_skipped_mail_does_not_reset_the_refusals_in_a_row(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fail_sends(monkeypatch, _rate_limit)
+    _queue_warnings(db_async, 2)
+    notification_service.enqueue_email(
+        session=db_async,
+        to_email=_address(),
+        subject="Withdrawn",
+        template="cap-alert",
+        html="<p>Warning</p>",
+        transactional=False,
+    )
+
+    async def withdrawn(_session: AsyncSession, row: OutboundEmail) -> str | None:
+        return "withdrawn" if row.subject == "Withdrawn" else None
+
+    monkeypatch.setattr(dispatch, "_withdrawn_reason", withdrawn)
+    _queue_warnings(db_async, 3)
+    await db_async.commit()
+
+    topic = notification_service.EMAIL_DELIVER
+    assert await outbox.drain(db_async, only_topics=[topic]) == 1
+    assert len(calls) == 3
+
+
+@pytest.mark.usefixtures("configured")
 async def test_rate_limits_leave_a_warning_all_its_attempts(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -514,7 +541,9 @@ async def test_a_used_up_quota_spends_attempts(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _fail_sends(monkeypatch, _quota)
-    _email_id, topic = await _queued_deliver(db_async, monkeypatch, _address())
+    _queue_warnings(db_async, 1)
+    await db_async.commit()
+    topic = notification_service.EMAIL_DELIVER
     moment = utc_now() + timedelta(seconds=1)
 
     await outbox.drain(db_async, now=moment, only_topics=[topic])

@@ -149,7 +149,12 @@ async def test_a_mail_put_off_again_and_again_counts_as_overdue(
 ) -> None:
     topic = _topic()
     now = utc_now()
-    for key, error in [("throttled", "RateLimitError"), ("waiting", None)]:
+    # "failed-once" was queued long before the time it was planned for.
+    for key, error, attempts in [
+        ("throttled", "RateLimitError", 0),
+        ("waiting", None, 0),
+        ("failed-once", "ResendError", 1),
+    ]:
         db_async.add(
             Outbox(
                 topic=topic,
@@ -160,6 +165,7 @@ async def test_a_mail_put_off_again_and_again_counts_as_overdue(
                 created_at=now - timedelta(days=1),
                 updated_at=now,
                 last_error=error,
+                attempts=attempts,
             )
         )
     await db_async.commit()

@@ -339,7 +339,8 @@ docker exec <api container> python -m src.operations.database_report
 It only reads, takes a few seconds, and prints names, counts and sizes: no row, no
 stored value and no address. `--json` is for a program, `--min-rows` says from which
 size a table counts (1,000 rows): on a small one a missing or idle index makes no
-difference. The exit code is 1 when a database could not be read. The addresses come from
+difference. The output describes a running database: keep it out of public issues and pull
+requests. The exit code is 1 when a database could not be read. The addresses come from
 the environment, as for the migrations at the start; a database without one is named at
 the end, and one where our migrations never ran is not looked at. (On a development machine that keeps them in `.env.local`, export them first.)
 

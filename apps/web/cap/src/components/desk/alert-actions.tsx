@@ -36,13 +36,12 @@ import {
   StepDialog,
 } from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
-import { checkWords } from "@/lib/desk/check-words";
+import { checkWords, gapNotice } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
-import { describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 import type { StepChoice, StepFailure } from "@/lib/desk/publish-steps";
 import {
-  CHANGED,
   compareForEmergency,
   isAuthorOf,
   needsColleague,
@@ -99,16 +98,21 @@ async function emergencyPublish({
   importConfirmed,
   reason,
 }: ActionContext): Promise<ActionResult> {
-  const compared = await compareForEmergency(alert);
+  const { compared, version } = await compareForEmergency(alert);
   if (compared === "changed") throw new WarningChangedError();
   const published = await capEmergencyPublishAlert({
     path: { alert_id: alert.id },
-    body: { confirm_imported: importConfirmed, reason },
+    body: {
+      confirm_imported: importConfirmed,
+      expected_content_version: version,
+      reason,
+    },
   }).unwrap();
   return {
     formatProblem: published.snapshot.schema_mismatch ?? null,
+    // With a version the API has compared, also when the desk could not.
     message:
-      compared === "same"
+      compared === "same" || version
         ? EMERGENCY_DONE
         : `${EMERGENCY_DONE} The desk could not check whether the warning was changed after you opened it: read what went out.`,
   };
@@ -686,13 +690,13 @@ export function AlertActions({
       setEmergencyReason("");
     } catch (caught) {
       setMessage("");
-      if (caught instanceof WarningChangedError) {
-        setError(CHANGED);
-        // The reason was written for the older text.
-        setEmergencyReason("");
-      } else {
-        setError(describeDeskError(caught));
-      }
+      const problem =
+        caught instanceof WarningChangedError
+          ? CHANGED
+          : describeDeskError(caught);
+      setError(problem);
+      // The reason was written for the older text.
+      if (problem.kind === "changed") setEmergencyReason("");
       check.again();
     } finally {
       setBusy(false);
@@ -802,6 +806,7 @@ export function AlertActions({
       <EmergencyDialog
         alert={alert}
         finalFocus={finalFocus}
+        notice={gapNotice(check.result?.warnings ?? [])}
         onClose={() => {
           setDialog(null);
           setEmergencyReason("");

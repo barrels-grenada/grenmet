@@ -12,7 +12,12 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { StaffEdit } from "@/components/staff-edit";
-import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
+import {
+  HrDetailsFact,
+  StaffAccessFact,
+  StaffFact,
+  StaffStatusBadge,
+} from "@/components/staff-status";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import type { StaffRecordLoad } from "@/lib/hr-staff";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
@@ -173,7 +178,7 @@ function StaffRecordState({
         <h2 className="text-lg font-semibold" id="access-heading">
           Account and access
         </h2>
-        <StaffStatusBadge status={member.status} />
+        <StaffStatusBadge member={member} />
         <p className="text-muted-foreground text-sm break-all">
           {member.email}
         </p>
@@ -186,14 +191,8 @@ function StaffRecordState({
             label="Email"
             value={member.email_verified ? "verified" : "verification pending"}
           />
-          <StaffFact
-            label="Staff access"
-            value={member.registration_pending ? "approval needed" : "approved"}
-          />
-          <StaffFact
-            label="HR details"
-            value={member.employment_ready ? "ready" : "incomplete"}
-          />
+          <StaffAccessFact member={member} />
+          <HrDetailsFact member={member} />
         </dl>
       </section>
       <section aria-labelledby="employment-heading" className="space-y-3">

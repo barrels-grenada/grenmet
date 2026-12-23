@@ -152,7 +152,7 @@ export function CmsAccessControl({
       if (session.current === started) {
         session.current = { open, stored: cmsAccess };
       }
-      remember(changed);
+      remember(changed, "cms_access");
       await invalidateKeys(queryClient, [
         authGetUsersQueryKey({}),
         authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),

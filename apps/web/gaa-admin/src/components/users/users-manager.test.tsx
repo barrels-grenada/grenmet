@@ -1070,7 +1070,7 @@ it.each([
     expect(screen.queryByText("Grove Example07")).toBeNull();
     await waitFor(() => expect(kept()).toEqual([]));
     // A change that ends only now does not bring them back either.
-    act(() => remember(USERS.data[0] as unknown as UserPublic));
+    act(() => remember(USERS.data[0] as unknown as UserPublic, "is_active"));
     expect(kept()).toEqual([]);
   }
 );
@@ -1112,6 +1112,25 @@ it("reads the lists anew on every visit, whatever was refused in between", async
     expect(screen.queryByRole("alert")).toHaveTextContent(
       "Unable to load user management."
     )
+  );
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+});
+
+it("reads the lists anew also when the page comes back in the same moment", async () => {
+  let refused = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json(USERS, { status: refused ? 403 : 200 })
+    )
+  );
+  const { visit } = portal();
+  const first = visit(<UsersManager />);
+  await screen.findByRole("table");
+  refused = true;
+  first.unmount();
+  visit(<UsersManager />);
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).toHaveTextContent(NO_RIGHT)
   );
   expect(screen.queryByText("Grove Example07")).toBeNull();
 });

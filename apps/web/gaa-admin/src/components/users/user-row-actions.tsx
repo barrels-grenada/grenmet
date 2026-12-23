@@ -56,7 +56,7 @@ export function UserRowActions({
         path: { user_id: user.id },
         body: { is_active: !user.is_active },
       });
-      remember(changed);
+      remember(changed, "is_active");
     } catch (error) {
       if (isStepUpRequired(error)) {
         // First refusal: ask for the code here and retry once. A second refusal

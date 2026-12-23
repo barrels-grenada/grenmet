@@ -39,7 +39,7 @@ describe("onceMoreUnlessRefused", () => {
 describe("rememberUser", () => {
   it("changes a person in their place", () => {
     const client = listOf(person("u-1"), person("u-2"), person("u-3"));
-    rememberUser(client)(person("u-2", false));
+    rememberUser(client)(person("u-2", false), "is_active");
     expect(client.getQueryData(KEY)).toEqual({
       gap: null,
       items: [person("u-1"), person("u-2", false), person("u-3")],
@@ -49,7 +49,7 @@ describe("rememberUser", () => {
 
   it("adds a person whom the last reading did not bring, and counts them", () => {
     const client = listOf(person("u-1"));
-    rememberUser(client)(person("u-2"));
+    rememberUser(client)(person("u-2"), "is_active");
     expect(client.getQueryData(KEY)).toEqual({
       gap: null,
       items: [person("u-1"), person("u-2")],
@@ -59,7 +59,7 @@ describe("rememberUser", () => {
 
   it("makes no list of one person when none was read", () => {
     const client = new QueryClient();
-    rememberUser(client)(person("u-1"));
+    rememberUser(client)(person("u-1"), "is_active");
     expect(client.getQueryData(KEY)).toBeUndefined();
   });
 
@@ -70,7 +70,20 @@ describe("rememberUser", () => {
     client.removeQueries({ queryKey: KEY });
     const next = { gap: null, items: [person("u-1")], total: 1 };
     client.setQueryData<Pages<UserPublic>>(KEY, next);
-    remember(person("u-1", false));
+    remember(person("u-1", false), "is_active");
     expect(client.getQueryData(KEY)).toEqual(next);
+  });
+
+  it("writes only what the change was about, when its answer comes late", () => {
+    const before = { ...person("u-1"), cms_access: "none" } as UserPublic;
+    const client = listOf(before);
+    const cms = rememberUser(client);
+    const account = rememberUser(client);
+    // The account is deactivated after the CMS change, and answered before it.
+    account({ ...before, cms_access: "writer", is_active: false }, "is_active");
+    cms({ ...before, cms_access: "writer" }, "cms_access");
+    expect(client.getQueryData<Pages<UserPublic>>(KEY)?.items).toEqual([
+      { ...before, cms_access: "writer", is_active: false },
+    ]);
   });
 });

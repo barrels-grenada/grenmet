@@ -339,7 +339,8 @@ async def test_other_organisations_superusers_and_entitlement(
 ) -> None:
     a = await _world(db_async)
     b = await _world(db_async)
-    incident = await _report(async_client, a, a.responder)
+    category_id = await _category(async_client, a, required=False)
+    incident = await _report(async_client, a, a.responder, category_id=category_id)
     path = f"{API}/incidents/{incident['id']}"
     for method, suffix, body in (
         ("GET", "", None),
@@ -352,6 +353,25 @@ async def test_other_organisations_superusers_and_entitlement(
             method, f"{path}{suffix}", headers=b.h(b.owner), json=body
         )
         assert response.status_code == 404, (method, suffix)
+
+    # Use a real check and an incident in the right state for each change.
+    opened = await async_client.post(f"{path}/open", headers=a.h(a.responder))
+    assert opened.status_code == 200, opened.text
+    check_id = opened.json()["checks"][0]["id"]
+    tick = await async_client.patch(
+        f"{path}/checks/{check_id}", headers=b.h(b.owner), json={"done": True}
+    )
+    assert tick.status_code == 404
+    assert (
+        await async_client.post(f"{path}/close", headers=b.h(b.owner))
+    ).status_code == 404
+    closed = await async_client.post(f"{path}/close", headers=a.h(a.manager))
+    assert closed.status_code == 200, closed.text
+    reopen = await async_client.post(
+        f"{path}/reopen", headers=b.h(b.owner), json={"reason": "Recheck"}
+    )
+    assert reopen.status_code == 404
+
     listing = await async_client.get(f"{API}/incidents", headers=b.h(b.owner))
     assert listing.json()["data"] == []
     assert (

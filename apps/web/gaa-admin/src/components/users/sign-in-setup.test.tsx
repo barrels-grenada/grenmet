@@ -300,7 +300,7 @@ it("says so, and stops, when the link is refused again after the code", async ()
 
 it("locks the panel while its code is asked for, and unlocks it on cancel", async () => {
   const calls = serveLinkNeedingCode(1);
-  await createLink();
+  expect(await createLink()).toHaveFocus();
   const create = screen.getByRole("button", { name: "Create setup link" });
   expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
   expect(screen.getByRole("checkbox")).toBeDisabled();
@@ -309,6 +309,7 @@ it("locks the panel while its code is asked for, and unlocks it on cancel", asyn
   expect(screen.getByLabelText(REASON_LABEL)).toBeEnabled();
   expect(screen.getByRole("checkbox")).toBeEnabled();
   expect(create).toBeEnabled();
+  expect(screen.getByRole("region", { name: "Sign-in setup" })).toHaveFocus();
   expect(calls.count).toBe(1);
 });
 

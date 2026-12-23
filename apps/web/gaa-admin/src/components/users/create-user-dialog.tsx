@@ -224,7 +224,8 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     createdUserId: string | null,
     afterStepUp = false
   ) {
-    if (createdUserId && isStepUpRequired(error) && afterStepUp) {
+    const noCodeToAsk = afterStepUp || stepUp.isGone();
+    if (createdUserId && isStepUpRequired(error) && noCodeToAsk) {
       toast.error(ROLES_NOT_GIVEN_MESSAGE);
       await closeUnfinished();
       return;

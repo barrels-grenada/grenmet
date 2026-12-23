@@ -20,6 +20,7 @@ import {
   expiryState,
   grenadaToday,
 } from "@/components/hr/expiry";
+import { Pager } from "@/components/hr/pager";
 
 export function EmployeeDocuments({
   userId,
@@ -271,26 +272,12 @@ export function EmployeeDocuments({
         </fieldset>
       )}
       {query.isSuccess && (
-        <div className="flex items-center gap-3">
-          <Button
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            variant="outline"
-          >
-            Previous
-          </Button>
-          <p className="text-sm">
-            Page {page} of {Math.max(1, Math.ceil(query.data.count / 20))} ·{" "}
-            {query.data.count} documents
-          </p>
-          <Button
-            disabled={page * 20 >= query.data.count}
-            onClick={() => setPage(page + 1)}
-            variant="outline"
-          >
-            Next
-          </Button>
-        </div>
+        <Pager
+          count={query.data.count}
+          onPage={setPage}
+          page={page}
+          what="document"
+        />
       )}
     </section>
   );

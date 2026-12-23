@@ -646,3 +646,27 @@ it("ignores a late answer for the month reviewed before", async () => {
   await answer("2026-12", 999);
   expect(figure("Rainfall")).toBe("12 mm");
 });
+
+it("lists each problem of a refused climate draft against its own field", async () => {
+  // FastAPI joins every problem of one refusal into `detail`, one per line.
+  save = refuse(
+    422,
+    "Potential evapotranspiration (mm/day): enter a value from 0 to 20\nNormal maximum temperature (°C), from: enter a value from 10 to 45"
+  );
+  await open("climate-bulletin");
+  type("Potential evapotranspiration (mm/day) *", "46");
+  type("Normal maximum temperature (°C), from *", "3");
+  await saveDraft();
+  await problem();
+  expect(button("2 problems")).toBeInTheDocument();
+  expect(
+    field("Potential evapotranspiration (mm/day) *")
+  ).toHaveAccessibleDescription(
+    "Potential evapotranspiration (mm/day): enter a value from 0 to 20"
+  );
+  expect(
+    field("Normal maximum temperature (°C), from *")
+  ).toHaveAccessibleDescription(
+    "Normal maximum temperature (°C), from: enter a value from 10 to 45"
+  );
+});

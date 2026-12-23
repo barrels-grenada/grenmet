@@ -487,7 +487,8 @@ function ProductEditor({
       reviewed,
     });
     if (!result.ok) {
-      failWithMessages([result.error]);
+      // FastAPI joins every problem of one refusal into a line each.
+      failWithMessages(result.error.split("\n"));
       return null;
     }
     setProblems([]);

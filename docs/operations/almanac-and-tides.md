@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23
 
 Domain notes: `apps/api/fastapi/src/almanac/AGENTS.md`.
 Public routes: `docs/api/contracts.md` (almanac section).
@@ -13,9 +13,10 @@ Public routes: `docs/api/contracts.md` (almanac section).
 | --- | --- | --- |
 | Sun, civil twilight, moonrise and moonset, moon phase name, per day and location (`mbia`, `lauriston`) | `almanac.astro_day` | `scripts/build_almanac_year.py` |
 | Principal phases (new, first quarter, full, last quarter) | `almanac.moon_phase_event` | `scripts/build_almanac_year.py` |
-| Predicted high and low tides, station `pric` (Prickly Bay): v1.4 (Oct to Dec 2026) and v1.5 (2027, loaded in production on 1 Dec 2026, #1200; not loaded on staging) | `almanac.tide_prediction` | `scripts/import_tide_table.py` |
+| Predicted high and low tides, station `pric` (Prickly Bay): v1.4 (Oct to Dec 2026) and v1.5 (2027, loaded in production on 1 Dec 2026, #1200, and on staging on 23 Dec 2026) | `almanac.tide_prediction` | `scripts/import_tide_table.py` |
 
-Astronomy is computed locally by Astral. Nothing is fetched from the network.
+Astral computes rise, set and twilight locally. The almanac computes principal
+moon phases from *Astronomical Algorithms*, chapter 49, also offline.
 Tides come only from the owner's table. Neither the CSV nor its values go into git.
 
 ## Import next year's tide table (before 1 December)
@@ -56,6 +57,11 @@ for the next period and exports a CSV in the same columns as the current file.
 
 ## Build a new year of sun and moon data (before 1 January)
 
+**After the moon phase correction, rebuild every stored year**, including 2026
+and 2027 where present. Run the command once per year without `--location` so
+both locations receive the corrected daily names. The script replaces that
+year's phase events, including any dates that moved. No migration is needed.
+
 ```bash
 cd apps/api/fastapi
 uv run --frozen --package fast-back python -m scripts.build_almanac_year --year 2027
@@ -71,7 +77,11 @@ shows as empty `days`, not as wrong data.
 
 - Predictions are provisional and not for navigation. Keep that wording on every
   surface that shows tides.
-- Principal phase dates are accurate to plus or minus one day.
+- A principal phase belongs to the Grenada date of its estimated UTC instant
+  (accurate to a few minutes). For example, the full moon at 01:28 UTC on
+  24 December 2026 falls at 21:28 on 23 December in Grenada. Check that the
+  astronomy response gives 23 December for `full`, with `Full Moon` on the 23rd
+  and `Waning Gibbous` on the 24th. Cached responses can last a day.
 - The Lauriston coordinate is an airfield reference from the guidance code, not a
   surveyed position. Confirm it before publishing Carriacou times as official.
 - The sun and moon accuracy test compares against
@@ -79,6 +89,6 @@ shows as empty `days`, not as wrong data.
   with Skyfield and JPL DE421 (independent of Astral) because the USNO API is
   unreachable from our hosts. Regenerate with
   `uv run --with skyfield==1.55 --no-project python scripts/almanac/make_reference_fixture.py`
-  from `apps/api/fastapi` (Skyfield is not a project dependency). Tolerance 120 s;
-  the largest difference seen is about 14 s.
+  from `apps/api/fastapi` (Skyfield is not a project dependency). Sun times
+  allow 120 seconds of error. Principal phase dates must match exactly.
 - The CSV is the owner's data. Keep it outside the repository.

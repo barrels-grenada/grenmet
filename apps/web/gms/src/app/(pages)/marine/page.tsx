@@ -33,6 +33,7 @@ export default async function MarinePage() {
       <SeaToday
         now={now}
         products={forecast.products}
+        status={forecast.status}
         tides={tides.status === "ok" ? tides.tides.events : []}
       />
       {waves && (

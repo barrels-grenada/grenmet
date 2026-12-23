@@ -158,6 +158,28 @@ describe("Marine Forecast as a report", () => {
     expect(screen.getAllByText(values.wind)).toHaveLength(1);
   });
 
+  it("says when it starts, and that it has not started yet", async () => {
+    await show({
+      ...evening,
+      current: false,
+      kind: "marine-forecast",
+      values: {
+        ...values,
+        validFrom: "2099-12-24T06:00",
+        validTo: "2099-12-25T06:00",
+      },
+    });
+    expect(
+      screen.getAllByText("Not yet in force", { exact: false }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByText("No longer in force", { exact: false })
+    ).toBeNull();
+    expect(
+      screen.getAllByText("24 December", { exact: false }).length
+    ).toBeGreaterThan(0);
+  });
+
   it("keeps an unusual sea text whole", async () => {
     const seaState = "Slight, rough near the reefs";
     await show({

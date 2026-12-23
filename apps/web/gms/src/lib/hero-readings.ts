@@ -203,6 +203,16 @@ export function rainChance(day: ForecastDayData): string | null {
   return share === null ? value : `${share}%`;
 }
 
+/** Whether a tide on this day comes from the tide table, not from the forecaster. */
+export function showsTableTides(day: ForecastDayData): boolean {
+  if ((day.tides ?? []).length === 0) return false;
+  const issued = (pattern: RegExp) =>
+    day.conditions.some(
+      (item) => pattern.test(item.label) && item.value.trim()
+    );
+  return !(issued(HIGH_TIDE) && issued(LOW_TIDE));
+}
+
 /** Times of one kind of tide: as issued, else from the tide table of that day. */
 function tideTimes(
   day: ForecastDayData,

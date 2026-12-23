@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { fetchPublishedProducts } from "@/lib/products";
 import MarinePage from "./page";
 
 vi.mock("@/lib/satellite", async (importOriginal) => ({
@@ -32,4 +33,18 @@ it("opens with the sea today, then only pages that have content", async () => {
     "/marine/tides",
     "/marine/safety",
   ]);
+});
+
+it("does not say there is no forecast when it could not be read", async () => {
+  vi.mocked(fetchPublishedProducts).mockResolvedValue({
+    products: [],
+    status: "unavailable",
+  });
+  render(await MarinePage());
+  expect(
+    screen.getByText("cannot be retrieved right now", { exact: false })
+  ).toBeVisible();
+  expect(
+    screen.queryByText("No Marine Forecast is in force", { exact: false })
+  ).toBeNull();
 });

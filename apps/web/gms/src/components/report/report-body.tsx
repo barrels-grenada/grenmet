@@ -15,11 +15,24 @@ import { clock12, wallClockLabel, wallDateLabel } from "@/lib/clock";
 import type { ReportTide } from "@/lib/report-summary";
 import { reportTides } from "@/lib/report-summary";
 
-/** Said in the masthead or in the lines at the foot of the report. */
 const ISSUE_SECTION = "Issue details";
+/** Of those details, what the masthead or the foot of the report says already. */
+const SAID_ELSEWHERE = new Set([
+  "area",
+  "forecaster",
+  "issuedAt",
+  "validFrom",
+  "validTo",
+]);
 /** Words for the desk, not the reader: "Systems — name, position, movement". */
 const DESK_HINT = / — .*$|\s*\(Grenada\)$|(?<=phase) date$/u;
 const NOT_IN_ID = /[^a-z0-9]+/gu;
+
+/** Section names of the form, in the reader's words. */
+const PART_NAMES: Record<string, string> = {
+  Astronomy: "Sun and moon",
+  [ISSUE_SECTION]: "About this issue",
+};
 
 const SKY_ICONS: Record<string, LucideIcon> = {
   moonPhase: MoonIcon,
@@ -137,14 +150,22 @@ export function reportParts(
   content: ProductContent,
   shown: ReadonlySet<string>
 ): ReportBodyPart[] {
+  // Imported warnings are a data list the page draws itself ("What to watch");
+  // words the forecaster typed are shown here.
+  const watched = content.values.advisories?.trim().startsWith("{") ?? false;
+  const isLeft = (section: string, { key }: ProductRow) =>
+    !shown.has(key) &&
+    (section !== ISSUE_SECTION ||
+      !(SAID_ELSEWHERE.has(key) || (watched && key === "advisories")));
   const parts = productSections(content)
-    .filter((section) => section.heading !== ISSUE_SECTION)
-    .map((section) => ({
-      heading:
-        section.heading === "Astronomy" ? "Sun and moon" : section.heading,
-      node: <Rows rows={section.rows.filter((row) => !shown.has(row.key))} />,
-      rows: section.rows.filter((row) => !shown.has(row.key)).length,
-    }))
+    .map((section) => {
+      const rows = section.rows.filter((row) => isLeft(section.heading, row));
+      return {
+        heading: PART_NAMES[section.heading] ?? section.heading,
+        node: <Rows rows={rows} />,
+        rows: rows.length,
+      };
+    })
     .filter((part) => part.rows > 0);
   const tides =
     content.kind === "marine-forecast" ? reportTides(content.values) : [];

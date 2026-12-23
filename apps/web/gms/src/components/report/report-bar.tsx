@@ -1,5 +1,7 @@
 import type { ReportPart } from "@/components/report/report-contents";
 import { ReportContents } from "@/components/report/report-contents";
+import type { ReportState } from "@/lib/report-state";
+import { REPORT_STATE_WORDS } from "@/lib/report-state";
 
 /**
  * The bar that stays while a report is read: its name, then its parts. The name
@@ -8,12 +10,12 @@ import { ReportContents } from "@/components/report/report-contents";
  * negative margin is the height of that row plus the space between blocks.
  */
 export function ReportBar({
-  isCurrent,
   parts,
+  state,
   title,
 }: {
-  isCurrent: boolean;
   parts: readonly ReportPart[];
+  state: ReportState;
   title: string;
 }) {
   return (
@@ -27,7 +29,7 @@ export function ReportBar({
           {title}
         </span>
         <span className="text-body-sm leading-body-sm shrink-0 font-semibold">
-          {isCurrent ? "In force" : "No longer in force"}
+          {REPORT_STATE_WORDS[state]}
         </span>
       </p>
       {parts.length > 2 && <ReportContents parts={parts} />}

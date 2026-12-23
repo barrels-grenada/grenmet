@@ -10,6 +10,7 @@ import { ReportBody, reportParts } from "@/components/report/report-body";
 import { ReportMasthead } from "@/components/report/report-masthead";
 import { stampLabel, wallDateLabel } from "@/lib/clock";
 import { fetchPublishedProduct } from "@/lib/products";
+import { reportState } from "@/lib/report-state";
 import { reportSummary } from "@/lib/report-summary";
 
 export const dynamic = "force-dynamic";
@@ -46,24 +47,25 @@ export default async function IssuedProductPage({ params }: Props) {
   const { kind, values } = product;
   const land = kind === "morning" || kind === "midday" || kind === "evening";
   const now = new Date();
+  const state = reportState(product.current, values, now);
   const summary = reportSummary(kind, values);
   const parts = land ? [] : reportParts(product, summary.shown);
   return (
     <article className="space-y-5 sm:space-y-6">
       <ReportMasthead
-        isCurrent={product.current}
         kind={kind}
         now={now}
         pdfHref={`/weather/issued/${product.id}/pdf`}
+        state={state}
         summary={summary}
         values={values}
       />
       <ReportBar
-        isCurrent={product.current}
         parts={parts.map(({ heading, id: part }) => ({ heading, id: part }))}
+        state={state}
         title={productTitle(kind)}
       />
-      {!product.current && (
+      {state === "over" && (
         <p
           className="ui-note text-body text-gm-heading leading-body p-3 font-semibold"
           role="note"

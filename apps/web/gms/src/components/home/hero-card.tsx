@@ -486,7 +486,7 @@ export function DayCard({
         line={
           day.source === UNAVAILABLE_SOURCE
             ? undefined
-            : "It comes with the evening forecast"
+            : "It comes with the next forecast"
         }
         sky={<span className="text-gm-text-inverse/70">No forecast yet</span>}
         temperature="—"

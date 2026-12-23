@@ -14,6 +14,8 @@ import {
   WindIcon,
 } from "lucide-react";
 import { wallClockLabel } from "@/lib/clock";
+import type { ReportState } from "@/lib/report-state";
+import { REPORT_STATE_WORDS } from "@/lib/report-state";
 import type { ReportIcon, ReportSummary } from "@/lib/report-summary";
 import { swellArrow } from "@/lib/swell-arrow";
 
@@ -38,10 +40,12 @@ export function validityShare(values: ProductValues, now: Date): number | null {
 }
 
 function Validity({ now, values }: { now: Date; values: ProductValues }) {
-  const { issuedAt, validTo } = values;
+  const { issuedAt, validFrom, validTo } = values;
+  // Said only when it is not simply the time of issue.
+  const startsLater = validFrom?.trim() && validFrom !== issuedAt;
   const sameYear = issuedAt?.slice(0, 4) === validTo?.slice(0, 4);
   const share = validityShare(values, now);
-  if (!(issuedAt?.trim() || validTo?.trim())) return null;
+  if (!(issuedAt?.trim() || validFrom?.trim() || validTo?.trim())) return null;
   return (
     <div className="flex flex-col gap-2">
       {share !== null && (
@@ -63,6 +67,13 @@ function Validity({ now, values }: { now: Date; values: ProductValues }) {
         {issuedAt?.trim() && (
           <p>Issued {wallClockLabel(issuedAt, "full")} AST</p>
         )}
+        {startsLater && (
+          <p>
+            Valid from{" "}
+            {wallClockLabel(validFrom ?? "", sameYear ? "withinYear" : "full")}{" "}
+            AST
+          </p>
+        )}
         {validTo?.trim() && (
           <p>
             Valid until{" "}
@@ -79,17 +90,17 @@ function Validity({ now, values }: { now: Date; values: ProductValues }) {
  * what it says at a glance. The same block for every kind of product.
  */
 export function ReportMasthead({
-  isCurrent,
   kind,
   now,
   pdfHref,
+  state,
   summary,
   values,
 }: {
-  isCurrent: boolean;
   kind: ProductKind;
   now: Date;
   pdfHref: string;
+  state: ReportState;
   summary: ReportSummary;
   values: ProductValues;
 }) {
@@ -112,7 +123,7 @@ export function ReportMasthead({
           </p>
         </div>
         <p className="border-gm-text-inverse/50 text-body-sm leading-body-sm shrink-0 rounded-full border px-3 py-1 font-semibold">
-          {isCurrent ? "In force" : "No longer in force"}
+          {REPORT_STATE_WORDS[state]}
         </p>
       </div>
       <Validity now={now} values={values} />

@@ -239,7 +239,9 @@ export function buildDeskFeed({
       (product) =>
         !REGULAR_KINDS.includes(product.kind) && isInForce(product, now)
     )
-    .sort((a, b) => issuedTime(b) - issuedTime(a));
+    .sort((a, b) => issuedTime(b) - issuedTime(a))
+    // The forecasts of the day keep a place, however many bulletins there are.
+    .slice(0, MAX_OFFICIAL - 2);
   const official = [
     ...bulletins.map((product) => officialCard(product, "bulletin", now)),
     briefing && officialCard(briefing, "briefing", now),

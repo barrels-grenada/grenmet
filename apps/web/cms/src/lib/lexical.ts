@@ -11,7 +11,7 @@ interface LexicalNode {
 
 const HEADING_TAG = /^h[1-6]$/u;
 /** Characters Markdown reads as markup anywhere in a line. */
-const MARKUP = /[\\`*_[\]<>]/gu;
+const MARKUP = /[\\`*_[\]<>!]/gu;
 /** Marks that only mean something where a line starts: headings and lists. */
 const LINE_START = /^(\s*)(#{1,6}(?=\s)|[-+](?=\s))/u;
 const NUMBERED_START = /^(\s*\d+)([.)])(?=\s)/u;
@@ -57,7 +57,8 @@ function inline(node: LexicalNode): string {
   }
   if (node.type === "linebreak") return "  \n";
   const content = nodesOf(node).map(inline).join("");
-  const url = node.fields?.url;
+  // A bracket would end the link early, so it travels in its coded form.
+  const url = node.fields?.url?.replaceAll("(", "%28").replaceAll(")", "%29");
   return (node.type === "link" || node.type === "autolink") &&
     url &&
     SAFE_URL.test(url)

@@ -248,9 +248,12 @@ export function NavDrawer({
     const stop = new AbortController();
     fetch("/api/menu-now", { signal: stop.signal })
       .then(async (response) => {
-        if (response.ok) setNow((await response.json()) as MenuNow);
+        // A failed answer clears the line: an old reading is not "now".
+        setNow(response.ok ? ((await response.json()) as MenuNow) : null);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!stop.signal.aborted) setNow(null);
+      });
     return () => stop.abort();
   }, [open]);
 

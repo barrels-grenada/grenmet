@@ -20,6 +20,7 @@ import { clock12, relativeDay } from "@/lib/clock";
 import { localTime } from "@/lib/current-conditions";
 import { swellArrow } from "@/lib/swell-arrow";
 import { tidesAhead } from "@/lib/tide-curve";
+import { TIDE_NOTE } from "@/lib/tide-note";
 import type { Quantity } from "@/lib/units";
 
 /** A range the forecaster entered as two numbers; null when either is missing. */
@@ -79,10 +80,12 @@ function Fact({
 export function SeaToday({
   now,
   products,
+  status,
   tides,
 }: {
   now: Date;
   products: readonly PublicPublishedProduct[];
+  status: "ok" | "unavailable";
   tides: readonly TideEvent[];
 }) {
   const product = products.find(
@@ -91,6 +94,16 @@ export function SeaToday({
       isCurrentProduct({ ...item, kind: item.kind }, now.getTime())
   );
   const [tide] = tidesAhead(tides, now);
+  if (status === "unavailable")
+    return (
+      <p
+        className="text-gm-text-secondary text-body leading-body pt-4"
+        role="status"
+      >
+        The Marine Forecast cannot be retrieved right now. It may still be in
+        force: check with the forecast office before you go to sea.
+      </p>
+    );
   if (!(product && isProductKind(product.kind)))
     return (
       <p className="text-gm-text-secondary text-body leading-body pt-4">
@@ -160,6 +173,7 @@ export function SeaToday({
           </Fact>
         )}
       </dl>
+      {tide && <p className="text-body-sm leading-body-sm">{TIDE_NOTE}</p>}
       {v.outlook && (
         <p className="text-body leading-body max-w-prose">{v.outlook}</p>
       )}

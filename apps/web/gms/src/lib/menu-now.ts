@@ -32,7 +32,7 @@ export async function readMenuNow(now: Date): Promise<MenuNow> {
   const parts = [
     product?.values.seaStateFrom ?? product?.values.seaState,
     tide &&
-      `${tide.event_type === "HIGH" ? "High" : "Low"} tide ${clock12(localTime(tide.time_local))}`,
+      `${tide.event_type === "HIGH" ? "High" : "Low"} tide ${clock12(localTime(tide.time_local))} (predicted)`,
   ].filter(Boolean);
   return {
     sea: parts.length > 0 ? parts.join(" · ") : null,

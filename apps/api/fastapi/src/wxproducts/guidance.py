@@ -5,8 +5,8 @@ import base64
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+from src.guidance_schemas import ProductGuidance
 from src.nhc import service as nhc_service
-from src.nhc.schemas import ProductGuidance
 from src.wxwatch import database
 from src.wxwatch.assets import snapshot
 from src.wxwatch.config import wxwatch_settings

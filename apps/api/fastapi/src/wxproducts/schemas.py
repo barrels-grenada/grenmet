@@ -14,9 +14,9 @@ from pydantic import (
     model_validator,
 )
 
+from src.guidance_schemas import ProductGuidance
 from src.models import BaseModel, UtcDateTime
 from src.models import ProductFeedError as ProductFeedError
-from src.nhc.schemas import ProductGuidance
 from src.product_values import ProductKind as ProductKind
 
 from .models import AuthoredProduct

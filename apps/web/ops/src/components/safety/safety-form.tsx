@@ -1,0 +1,204 @@
+"use client";
+
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import type { FormEvent, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+
+type State =
+  | { kind: "busy" }
+  | { kind: "idle" }
+  | { kind: "kept"; next?: "look" | "sign-in"; text: string }
+  | { kind: "saved" };
+
+const FormState = createContext<State["kind"]>("idle");
+
+/** Forms on this page with text that is not saved yet. */
+const unsaved = new Set<HTMLFormElement>();
+
+const UNSURE =
+  "We could not confirm whether this was saved. Your text is still here. Open the issue in a new tab and check before you send it again.";
+
+/**
+ * A real HTML form: with scripts off it posts to its route, which answers by
+ * itself. With scripts it posts in place, so a refusal shows here and every
+ * word stays in its field.
+ */
+export function SafetyForm({
+  action,
+  children,
+  className = "space-y-4",
+  label,
+  seen,
+}: {
+  action: string;
+  children: ReactNode;
+  className?: string;
+  label?: string;
+  /** The print of what this person saw (`seenPrint`). */
+  seen?: string;
+}) {
+  const form = useRef<HTMLFormElement>(null);
+  const problem = useRef<HTMLDivElement>(null);
+  const problemId = useId();
+  const [state, setState] = useState<State>({ kind: "idle" });
+
+  useEffect(() => {
+    const own = form.current;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (own && unsaved.has(own)) event.preventDefault();
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) setState({ kind: "idle" });
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pageshow", restored);
+      if (own) unsaved.delete(own);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (state.kind === "kept") problem.current?.focus();
+  }, [state]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (state.kind === "busy" || state.kind === "saved") return;
+    const own = event.currentTarget;
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    const body = Object.fromEntries(new FormData(own, submitter));
+    setState({ kind: "busy" });
+    const keep = (text: string, next?: "look" | "sign-in") =>
+      setState({ kind: "kept", next, text });
+    try {
+      const response = await fetch(action, {
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      });
+      if (response.status === 401) {
+        keep(
+          "Your session ended, so this was not saved. Your text is still here.",
+          "sign-in"
+        );
+        return;
+      }
+      const answer = (await response.json()) as {
+        message?: string;
+        to?: string;
+      };
+      if (!(response.status === 201 && answer.to)) {
+        keep(
+          answer.message ?? UNSURE,
+          seen && response.status === 409 ? "look" : undefined
+        );
+        return;
+      }
+      unsaved.delete(own);
+      if (unsaved.size > 0) setState({ kind: "saved" });
+      else window.location.assign(answer.to);
+    } catch {
+      keep(UNSURE);
+    }
+  }
+
+  return (
+    <form
+      action={action}
+      aria-busy={state.kind === "busy"}
+      aria-describedby={state.kind === "kept" ? problemId : undefined}
+      aria-label={label}
+      autoComplete="off"
+      method="post"
+      onInput={() => {
+        if (form.current) unsaved.add(form.current);
+      }}
+      onSubmit={submit}
+      ref={form}
+    >
+      {seen ? <input name="seen" type="hidden" value={seen} /> : null}
+      <div className={className}>
+        <FormState value={state.kind}>{children}</FormState>
+      </div>
+      {state.kind === "kept" ? (
+        <div
+          className="border-destructive bg-destructive/10 mt-4 rounded-md border px-4 py-3 text-sm outline-none"
+          id={problemId}
+          ref={problem}
+          role="alert"
+          tabIndex={-1}
+        >
+          <p>{state.text}</p>
+          {state.next === "sign-in" ? (
+            <p className="mt-1">
+              <a
+                className="font-medium underline underline-offset-4"
+                href="/signin"
+                rel="noopener"
+                target="_blank"
+              >
+                Sign in in a new tab
+              </a>
+              , then send this again.
+            </p>
+          ) : null}
+          {state.next === "look" ? (
+            <p className="mt-1">
+              <a
+                className="font-medium underline underline-offset-4"
+                href={window.location.pathname}
+                rel="noopener"
+                target="_blank"
+              >
+                See the issue as it is now, in a new tab
+              </a>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div role="status">
+        {state.kind === "saved" ? (
+          <p className="border-primary mt-4 rounded-md border px-4 py-3 text-sm">
+            Saved. Another form on this page has text that is not saved yet, so
+            the page was not refreshed. Save that text too.
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+export function SafetySubmit({
+  children,
+  name,
+  outline,
+  value,
+}: {
+  children: ReactNode;
+  name?: string;
+  outline?: boolean;
+  value?: string;
+}) {
+  const state = useContext(FormState);
+  return (
+    <Button
+      className="h-auto min-h-11 whitespace-normal"
+      disabled={state === "busy" || state === "saved"}
+      name={name}
+      type="submit"
+      value={value}
+      variant={outline ? "outline" : "default"}
+    >
+      {children}
+    </Button>
+  );
+}

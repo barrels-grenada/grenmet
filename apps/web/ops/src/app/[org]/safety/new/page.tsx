@@ -1,0 +1,156 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
+import {
+  DateField,
+  QUIET_LINK,
+  RefusedNotice,
+  SelectField,
+  TextField,
+} from "@/components/safety/parts";
+import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
+import { Shell } from "@/components/shell";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { loadNewIssue } from "@/lib/safety/load";
+import { localInput } from "@/lib/safety/words";
+import { requireSession } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Report a safety issue" };
+
+export default async function NewSafetyIssuePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ org: string }>;
+  searchParams: Promise<{ incident?: string | string[] }>;
+}) {
+  const { org } = await params;
+  const { incident } = await searchParams;
+  const incidentId = typeof incident === "string" ? incident : undefined;
+  const page = `/${org}/safety/new`;
+  const here = incidentId
+    ? `${page}?incident=${encodeURIComponent(incidentId)}`
+    : page;
+  const notice = noticeFromFlash(flashOn(await cookies(), page));
+  const session = await requireSession(here);
+  const result = await loadNewIssue(session.accessToken, org, incidentId);
+  if (result.kind === "signed-out")
+    redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
+  if (result.kind === "not-found") notFound();
+  const base = `/${encodeURIComponent(org)}`;
+  const ok = result.kind === "ok" ? result : null;
+  const source = ok?.source?.kind === "ok" ? ok.source.incident : null;
+
+  return (
+    <Shell
+      email={session.email}
+      name={session.name}
+      org={org}
+      safety={ok !== null || result.kind === "unavailable"}
+      title={
+        ok
+          ? `${ok.organisationName}, report a safety issue`
+          : "Report a safety issue"
+      }
+    >
+      <a
+        className={QUIET_LINK}
+        href={
+          source
+            ? `${base}/incidents/${encodeURIComponent(source.id)}`
+            : `${base}/safety`
+        }
+      >
+        {source ? "Back to the incident" : "All safety issues"}
+      </a>
+      <FlashNotice notice={notice} />
+      {result.kind === "ok" ? (
+        <div className="max-w-2xl space-y-6">
+          <h1 className="text-2xl font-semibold">Report a safety issue</h1>
+          <p className="border-border border-l-4 pl-3 text-sm">
+            Everybody with access to safety issues in this organisation can read
+            it, and sees that you reported it. Private reports are not possible
+            here yet.
+          </p>
+          {source ? (
+            <p className="text-sm wrap-anywhere">
+              This issue will be linked to the incident{" "}
+              <strong>
+                {source.reference} {source.title}
+              </strong>
+              . Its title, place and time are filled in; change what is
+              different.
+            </p>
+          ) : null}
+          {ok?.source?.kind === "unreadable" ? (
+            <p className="text-sm" role="alert">
+              The incident could not be opened, so this issue will not be linked
+              to it. Name the incident in the description.
+            </p>
+          ) : null}
+          <SafetyForm action={`/api/org/${encodeURIComponent(org)}/safety/new`}>
+            {source ? (
+              <input name="incident" type="hidden" value={source.id} />
+            ) : null}
+            {result.programmes.length > 1 ? (
+              <SelectField
+                id="new-programme"
+                label="Programme"
+                name="programme"
+                options={result.programmes.map((p) => ({
+                  id: p.path,
+                  name: p.name,
+                }))}
+                required
+                value={result.programmes[0]?.path}
+              />
+            ) : (
+              <input
+                name="programme"
+                type="hidden"
+                value={result.programmes[0]?.path}
+              />
+            )}
+            <TextField
+              hint="A few words, such as: fuel spill at stand 2."
+              id="new-title"
+              label="Short title"
+              max={200}
+              name="title"
+              required
+              value={source?.title}
+            />
+            <TextField
+              hint="What you saw, who or what was in danger, and what was done already."
+              id="new-description"
+              label="What happened, or what could happen"
+              max={20_000}
+              name="description"
+              rows={6}
+            />
+            <TextField
+              id="new-location"
+              label="Place"
+              max={200}
+              name="location"
+              value={source?.location}
+            />
+            <DateField
+              id="new-occurred"
+              label="Date and time (Grenada)"
+              name="occurred"
+              type="datetime-local"
+              value={localInput(source?.occurred_at ?? null)}
+            />
+            <SafetySubmit>Report the issue</SafetySubmit>
+          </SafetyForm>
+        </div>
+      ) : (
+        <RefusedNotice kind={result.kind} />
+      )}
+    </Shell>
+  );
+}

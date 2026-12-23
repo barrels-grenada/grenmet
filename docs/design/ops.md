@@ -33,7 +33,7 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
 
 Every screen except the wall screen sits in the shared admin shell
 (`@barrelsgd/admin-kit`, ADR-0068; `docs/web/admin-kit.md`): sidebar with Now,
-Incidents and Ops log (the organisation list at `/`), top bar with the page
+Incidents, Ops log and, for people who may read it, Safety (the organisation list at `/`), top bar with the page
 title, search, theme and layout controls, and the signed-in person with sign-out
 at the foot of the sidebar. Colours stay the GMS palette.
 
@@ -76,6 +76,30 @@ at the foot of the sidebar. Colours stay the GMS palette.
    log. A form (shift start and end, note) and past handovers; one handover shows
    open items, items closed in the shift, an acknowledge button for someone else
    and a PDF download. Used on phones too: one column, 44 px controls.
+
+7. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
+   `cases` module, for safety staff on a laptop and for reporters and action
+   owners on a phone. In the menu, on Now and on an incident only for a person
+   who may read safety issues.
+   - *List:* "Needs you first" (investigations sent back, my actions, decisions
+     waiting for me), then the open issues with late actions on top and the
+     highest risk after them. Filters: step and risk now.
+   - *Issue:* six steps, one box "What to do now", then report, risk,
+     investigation, corrective actions and closing on one page.
+   - *Risk grid:* a real table with one radio button per square. One Tab stop;
+     the arrows move the way they point. Each square is named in full
+     (likelihood, severity, level). The meaning of each level is ours only for the
+     example grid; an organisation's own grid shows its own names alone.
+   - *Two people:* each form carries a print of what the person saw. If that
+     part changed, nothing is saved, the text stays, and a link shows the issue
+     as it is now. A small gap between check and write is left until FastAPI
+     takes the version itself.
+   - *Rights:* own work is never offered for one's own approval. Where FastAPI
+     cannot say which right the person holds, the action is shown with a line
+     saying who may do it.
+   - Browser titles, addresses and logs carry no title, text or name of an issue.
+   - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
+     The Now card streams, and its waiting state is a working link.
 
 ## States
 

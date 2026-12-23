@@ -28,6 +28,7 @@ import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
 import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
 import { POST as reopen } from "@/app/api/org/[org]/incidents/[id]/reopen/route";
 import { signInAfterPost } from "@/lib/request-guards";
+import { aGrid } from "@/test/safety-fixtures";
 import IncidentPage from "./page";
 
 const at = "2026-12-22T12:00:00Z";
@@ -64,13 +65,19 @@ const incident: IncidentDetail = {
 const params = Promise.resolve({ org: "gaa", id: incident.id });
 const write = vi.fn<(request: Request) => Promise<Response>>();
 const read = vi.fn<() => Response>();
+/** What the safety module answers; without the right by default. */
+const safety = vi.fn<(url: string) => Response>();
 
 beforeEach(() => {
   vi.resetAllMocks();
   read.mockImplementation(() => Response.json(incident));
+  safety.mockImplementation(() =>
+    Response.json({ detail: "No right" }, { status: 403 })
+  );
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     if (request.method !== "GET") return write(request);
+    if (request.url.includes("/cases/org/")) return safety(request.url);
     if (!request.url.endsWith("/organisations/mine")) return read();
     return Response.json([
       {
@@ -128,6 +135,24 @@ async function post(name: string, route: typeof check, code: string) {
 }
 
 describe("the incident page", () => {
+  it("offers a safety issue only to a person with the right", async () => {
+    const name = "Raise a safety issue from this incident";
+    await show();
+    expect(screen.queryByRole("link", { name })).toBeNull();
+    safety.mockImplementation((url) =>
+      Response.json(
+        url.endsWith("/risk-grid")
+          ? aGrid()
+          : { count: 0, data: [], page: 1, size: 100, total_pages: 1 }
+      )
+    );
+    await show();
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      "/gaa/safety/new?incident=inc_1"
+    );
+  });
+
   it.each([
     { name: "Mark done Inspect apron", field: "check_id", value: item.id },
     { name: "Add note", field: "text", value: "Apron clear" },

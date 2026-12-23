@@ -208,6 +208,19 @@ describe("the incident notice", () => {
   });
 });
 
+describe("the safety notice", () => {
+  it.each(["/gaa/safety", "/gaa/safety/new", "/gaa/safety/safety/cas_1"])(
+    "is spent on %s as the page is served",
+    (path) => {
+      const cookies = "ops_session=abc; ops_flash=ok.issue-new";
+      const response = proxy(request(path, cookies));
+      expect(response.headers.get("set-cookie")).toContain(
+        `ops_flash=; Path=${path}; Max-Age=0`
+      );
+    }
+  );
+});
+
 describe("the handover notice", () => {
   const cookies = "ops_session=abc; ops_flash=conflict.entry";
 

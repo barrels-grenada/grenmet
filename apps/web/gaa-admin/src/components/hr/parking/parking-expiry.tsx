@@ -22,8 +22,9 @@ export function ParkingExpiry() {
         query: { page, size: 20 },
       }).unwrap(),
   });
-  // Without an application the list above says so, and there is no date to show.
-  if (query.data?.count === 0) return null;
+  // Without an application the list above says so, and there is no date to show. Only a
+  // read that went well and was empty hides it: a failed read keeps the last answer.
+  if (query.isSuccess && query.data.count === 0) return null;
   const today = grenadaToday();
   const rows =
     query.data?.data.filter(

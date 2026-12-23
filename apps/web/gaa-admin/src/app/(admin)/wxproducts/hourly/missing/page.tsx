@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { MissingHoursDay } from "@/components/missing-hours/missing-hours-day";
-import { cleanDay, loadMissingHours } from "@/lib/missing-hours/missing-hours";
+import {
+  cleanDay,
+  FIRST_DAY,
+  loadMissingHours,
+} from "@/lib/missing-hours/missing-hours";
 
 export const metadata: Metadata = {
   title: "Missing hours",
@@ -35,6 +39,7 @@ export default async function MissingHoursPage({ searchParams }: Props) {
           <input
             className="rounded-md border px-2 py-1"
             defaultValue={day}
+            min={FIRST_DAY}
             name="day"
             type="date"
           />

@@ -5,6 +5,9 @@ import { readRegister } from "@/lib/register-read";
 
 export const STATION_ID = "78958";
 
+/** The first day the register keeps hours for; the date field starts there too. */
+export const FIRST_DAY = "2000-01-01";
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** The chosen UTC day when it is a real calendar date, else today (UTC). */
@@ -12,7 +15,7 @@ export function cleanDay(
   input: string | string[] | undefined,
   now: Date = new Date()
 ): string {
-  if (typeof input === "string" && DAY.test(input)) {
+  if (typeof input === "string" && DAY.test(input) && input >= FIRST_DAY) {
     const parsed = new Date(`${input}T00:00:00Z`);
     if (
       !Number.isNaN(parsed.getTime()) &&

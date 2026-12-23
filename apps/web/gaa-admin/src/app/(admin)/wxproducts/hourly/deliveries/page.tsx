@@ -32,7 +32,15 @@ export default async function WmoDeliveriesPage() {
       {read.ok ? (
         <WmoDeliveriesPanel deliveries={read.data} />
       ) : (
-        <p role="alert">{read.message}</p>
+        <div className="space-y-2 text-sm" role="alert">
+          <p>{read.message}</p>
+          <Link
+            className="text-info underline underline-offset-4"
+            href="/wxproducts/hourly/deliveries"
+          >
+            Try again
+          </Link>
+        </div>
       )}
     </div>
   );

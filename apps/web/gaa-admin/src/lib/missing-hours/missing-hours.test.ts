@@ -78,4 +78,6 @@ it("keeps only a real calendar day, else today", () => {
   expect(cleanDay("nope", now)).toBe("2026-12-17");
   expect(cleanDay(["2026-12-10"], now)).toBe("2026-12-17");
   expect(cleanDay(undefined, now)).toBe("2026-12-17");
+  expect(cleanDay("1999-12-31", now)).toBe("2026-12-17");
+  expect(cleanDay("2000-01-01", now)).toBe("2000-01-01");
 });

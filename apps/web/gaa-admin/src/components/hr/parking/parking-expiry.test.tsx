@@ -90,3 +90,30 @@ it("shows read failures with an access error", async () => {
     "Unable to load parking permits."
   );
 });
+
+it("keeps the error and its retry when a later read fails after an empty list", async () => {
+  let fail = false;
+  server.use(
+    http.get("http://localhost/api/v1/hr/parking-permits", () =>
+      fail
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json({ count: 0, data: [] })
+    )
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <ParkingExpiry />
+    </QueryClientProvider>
+  );
+  await waitFor(() =>
+    expect(client.getQueryState(["parking-expiry", 1])?.status).toBe("success")
+  );
+  fail = true;
+  await client.invalidateQueries({ queryKey: ["parking-expiry"] });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Unable to load parking permits."
+  );
+});

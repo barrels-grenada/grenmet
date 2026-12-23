@@ -44,3 +44,15 @@ it("says why there is nothing to see", async () => {
     screen.getByRole("link", { name: "Back to the register" })
   ).toBeInTheDocument();
 });
+
+it("offers to try again when the figures could not be read", async () => {
+  mocks.load.mockResolvedValue({
+    message: "These figures are unavailable right now. Try again later.",
+    ok: false,
+  });
+  render(await WmoDeliveriesPage());
+  expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
+    "href",
+    "/wxproducts/hourly/deliveries"
+  );
+});

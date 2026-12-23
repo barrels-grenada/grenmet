@@ -765,7 +765,7 @@ async def update_password(
             )
     elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
-    await breached_passwords.refuse_if_breached(new_password)
+    await breached_passwords.refuse_if_breached(new_password, session=session)
     await set_password(
         session=session,
         user=user,

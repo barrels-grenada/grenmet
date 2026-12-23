@@ -71,7 +71,8 @@ async def _login_session(session: AsyncSession, token: str) -> LoginSession | No
     session_id = session_id_from_token(token)
     if session_id is None:
         return None
-    return await session.get(LoginSession, session_id)
+    # Read again, not from the identity map: the row may have changed since it was loaded.
+    return await session.get(LoginSession, session_id, populate_existing=True)
 
 
 def _is_fresh(login_session: LoginSession | None, user: User) -> bool:
@@ -111,18 +112,14 @@ async def start_code(*, session: AsyncSession, user: User) -> None:
     )
 
 
-async def add_password(
-    *,
-    session: AsyncSession,
-    user: User,
-    token: str,
-    new_password: str,
-    email_code: str | None,
-) -> None:
-    """Set the first password. Raises 400 when one exists, 403 when proof is missing."""
-    if await sign_in_locked(user.email, SIGNED_IN):
-        raise AccountLockedError()
-    # Lock the account row: two requests cannot both add the first password.
+async def _locked_checks(
+    session: AsyncSession, *, user: User, token: str, email_code: str | None
+) -> tuple[LoginSession, bool]:
+    """Lock the account row and refuse unless a first password may be added now.
+
+    Two requests cannot both add the first password: the row lock makes the second wait
+    and then see the password. Returns the caller's sign-in session and whether its
+    proof of the mailbox is fresh."""
     await session.refresh(user, with_for_update=True)
     if has_usable_password(user):
         raise AppException(HAS_PASSWORD_MESSAGE, 400)
@@ -134,7 +131,28 @@ async def add_password(
     fresh = _is_fresh(login_session, user)
     if not fresh and not email_code:
         raise PasswordProofRequiredError()
-    await breached_passwords.refuse_if_breached(new_password)
+    return login_session, fresh
+
+
+async def add_password(
+    *,
+    session: AsyncSession,
+    user: User,
+    token: str,
+    new_password: str,
+    email_code: str | None,
+) -> None:
+    """Set the first password. Raises 400 when one exists, 403 when proof is missing."""
+    if await sign_in_locked(user.email, SIGNED_IN):
+        raise AccountLockedError()
+    await _locked_checks(session, user=user, token=token, email_code=email_code)
+    # The lock is only a lock so far: nothing is written. The breach check ends the
+    # transaction before it asks the outside service (#2842), so the account is locked
+    # and read again afterwards; the same refusals come out in the same order.
+    await breached_passwords.refuse_if_breached(new_password, session=session)
+    login_session, fresh = await _locked_checks(
+        session, user=user, token=token, email_code=email_code
+    )
     if not fresh and email_code:
         try:
             await app_service._verify_code(

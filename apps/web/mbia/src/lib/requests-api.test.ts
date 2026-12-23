@@ -1,0 +1,100 @@
+import { ResponseError } from "@barrelsgd/api-client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const client = vi.hoisted(() => ({
+  requestsLookUpRequestStatus: vi.fn(),
+  requestsGetRequestForms: vi.fn(),
+  requestsSendRequest: vi.fn(),
+}));
+const reportError = vi.hoisted(() => vi.fn());
+
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  ...client,
+}));
+vi.mock("@/lib/report-error", () => ({ reportError }));
+
+import { loadRequestForms, lookUpRequest, sendRequest } from "./requests-api";
+
+const API = "https://api.example.test";
+const LOOKUP = {
+  reference: "REQ-2222-2222-2222",
+  email: "jane@example.test",
+};
+const BODY = {
+  name: "Jane Reader",
+  email: "jane@example.test",
+  details: {
+    kind: "feedback" as const,
+    type: "feedback" as const,
+    message: "A long enough message.",
+  },
+};
+
+function failing(status: number) {
+  const error = new ResponseError({
+    data: {},
+    status,
+    statusText: "",
+    contentType: undefined,
+    request: new Request(API),
+    response: new Response(null, { status }),
+  });
+  return { unwrap: () => Promise.reject(error) };
+}
+
+function answering(data: unknown) {
+  return { unwrap: () => Promise.resolve(data) };
+}
+
+beforeEach(() => {
+  for (const mock of [...Object.values(client), reportError]) {
+    mock.mockReset();
+  }
+});
+
+describe("requests API", () => {
+  it("sends to the airport's site at the build-time origin", async () => {
+    const received = { reference: LOOKUP.reference };
+    client.requestsSendRequest.mockReturnValue(answering(received));
+    expect(await sendRequest(API, BODY)).toEqual({ ok: true, data: received });
+    expect(client.requestsSendRequest).toHaveBeenCalledWith({
+      baseURL: API,
+      path: { site_key: "mbia" },
+      body: BODY,
+    });
+  });
+
+  it("reads a site without requests as no forms, and lets a fault through", async () => {
+    client.requestsGetRequestForms.mockReturnValue(failing(404));
+    expect(await loadRequestForms(API)).toBeNull();
+    client.requestsGetRequestForms.mockReturnValue(failing(500));
+    await expect(loadRequestForms(API)).rejects.toThrow();
+  });
+
+  it.each([400, 404, 422, 429])(
+    "explains a %i without reporting it",
+    async (status) => {
+      client.requestsSendRequest.mockReturnValue(failing(status));
+      expect(await sendRequest(API, BODY)).toMatchObject({ ok: false });
+      expect(reportError).not.toHaveBeenCalled();
+    }
+  );
+
+  it("reports a fault and says so", async () => {
+    client.requestsSendRequest.mockReturnValue(failing(503));
+    expect(await sendRequest(API, BODY)).toEqual({
+      ok: false,
+      message: "Something went wrong on our side. Please try again later.",
+    });
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("does not say which half of a lookup was wrong", async () => {
+    client.requestsLookUpRequestStatus.mockReturnValue(failing(404));
+    expect(await lookUpRequest(API, LOOKUP)).toEqual({
+      ok: false,
+      message: "No request matches this reference and email.",
+    });
+  });
+});

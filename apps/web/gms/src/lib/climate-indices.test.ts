@@ -46,48 +46,48 @@ function api(...answers: (object | number)[]): string[] {
   return asked;
 }
 
+let clock = Date.parse("2026-12-22T12:00:00Z");
+
 beforeEach(() => {
   kept.clear();
+  // An hour later each time, so no short-lived answer of another test is left.
+  clock += 3_600_000;
+  vi.useFakeTimers({ now: clock, toFake: ["Date"] });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("fetchClimateIndices", () => {
-  it("keeps a complete answer, and no answer without the series", async () => {
+  it("keeps a complete answer, and one without the series for 15 seconds", async () => {
     const asked = api(
       { climate: null, years: null },
       { climate: null, years },
       { climate: null, years: null }
     );
-    expect(await read(2026, 2026)).toEqual({ status: "no-data", years: null });
-    expect(await read(2026, 2026)).toEqual({ status: "no-data", years });
-    expect(await read(2026, 2026)).toEqual({ status: "no-data", years });
+    expect(await read(2026)).toEqual({ status: "no-data", years: null });
+    vi.setSystemTime(clock + 14_999);
+    expect(await read(2026)).toEqual({ status: "no-data", years: null });
+    expect(asked).toEqual(["2026"]);
+    vi.setSystemTime(clock + 15_000);
+    expect(await read(2026)).toEqual({ status: "no-data", years });
+    expect(await read(2026)).toEqual({ status: "no-data", years });
     expect(asked).toEqual(["2026", "2026"]);
   });
 
   it("does not keep a failed read", async () => {
     api(503, { climate: null, years });
-    expect(await read(2026, 2026)).toEqual({ status: "unavailable" });
-    expect(await read(2026, 2026)).toEqual({ status: "no-data", years });
+    expect(await read(2026)).toEqual({ status: "unavailable" });
+    expect(await read(2026)).toEqual({ status: "no-data", years });
   });
 
-  it("does not read a year before the record, and reads the first year", async () => {
+  it("asks once for a year before the known series, and for no other year", async () => {
     const asked = api({ climate: null, years });
-    expect(await read(1900, 2026)).toEqual({ status: "no-data", years });
-    expect(await read(2009, 2026)).toEqual({ status: "no-data", years });
-    await read(2010, 2026);
-    expect(asked).toEqual(["2026", "2010"]);
-  });
-
-  it.each([
-    ["without the series", { climate: null, years: null }],
-    ["with an empty series", { climate: null, years: [] }],
-    ["unavailable", 503],
-  ])("reads an older link when the current year is %s", async (_, latest) => {
-    const asked = api(latest, { climate: null, years });
-    expect(await read(2009, 2026)).toEqual({ status: "no-data", years });
+    await read(2026);
+    expect(await read(2009)).toEqual({ status: "no-data", years });
+    await read(2009);
     expect(asked).toEqual(["2026", "2009"]);
   });
 });

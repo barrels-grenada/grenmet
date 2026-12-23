@@ -81,15 +81,13 @@ it("is a blog column: no issued weather data when there is no note", async () =>
   ).not.toBeInTheDocument();
 });
 
-it("links the Weather now heading to the satellite page", async () => {
+it("does not link to the interactive map, which is only planned", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home());
   render(await WeatherNow());
-  expect(
-    screen.getByRole("link", { name: "Open the satellite page" })
-  ).toHaveAttribute("href", "/weather/satellite");
-  expect(
-    screen.queryByRole("link", { name: "Open interactive map" })
-  ).toBeNull();
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).not.toContain(
+    "/weather/map"
+  );
 });
 
 it("switches the panel between tabs, each linking to its full page", async () => {

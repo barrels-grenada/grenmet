@@ -49,7 +49,7 @@ describe("monthStats", () => {
       [
         "Dry spells",
         ["9", "12 September to 20 September; 28 of 30 days reported"],
-        ["0", "It rained on the latest day"],
+        ["0", "It rained on the latest day; 28 of 30 days reported"],
       ],
     ]);
   });
@@ -75,8 +75,8 @@ describe("monthStats", () => {
       if (shown) {
         expect(group?.stats.map((stat) => stat.value)).toEqual(["9", "0"]);
         expect(group?.notice).toBeUndefined();
-        expect(group?.stats[0]?.detail.includes(words)).toBe(
-          reported < elapsed
+        expect(group?.stats.map((stat) => stat.detail.includes(words))).toEqual(
+          [reported < elapsed, reported < elapsed]
         );
       } else {
         expect(group?.stats).toEqual([]);

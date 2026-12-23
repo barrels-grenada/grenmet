@@ -10,6 +10,7 @@ import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";
 
 const REVALIDATE_SECONDS = 900;
+const BRIEF_MS = 15_000;
 
 export type ClimateIndicesResult =
   | {
@@ -63,9 +64,10 @@ async function askClimateIndices(year: number): Promise<ClimateIndicesResult> {
 }
 
 /**
- * Shared by all visitors for 15 minutes. The API marks an answer without the
- * yearly series as short-lived (it is still being calculated), so such an
- * answer is not kept, and a kept complete one is not replaced by it.
+ * Shared by all visitors. After 15 minutes the next view still gets the kept
+ * answer and starts a new read for the views after it. An answer without the
+ * yearly series (it is still being calculated) is not kept here, and never
+ * replaces a complete one.
  */
 const keptAnswer = unstable_cache(
   async (year: number) => {
@@ -79,33 +81,41 @@ const keptAnswer = unstable_cache(
   { revalidate: REVALIDATE_SECONDS }
 );
 
-async function readYear(year: number): Promise<ClimateIndicesResult> {
-  try {
-    return await keptAnswer(year);
-  } catch (error) {
-    if (error instanceof NotKept) return error.result;
-    reportError(error, "gms-climate-indices");
-    return { status: "unavailable" };
-  }
-}
+/**
+ * Answers without the series, for as long as the API marks them as good, so a
+ * busy page does not use up the shared request limit. Per server process; the
+ * page asks for years from 1900 only, so it stays small.
+ */
+const briefAnswers = new Map<
+  number,
+  { result: ClimateIndicesResult; until: number }
+>();
 
 /**
  * Grenada climate indices for a year (FastAPI `eregister/public/climate-indices`,
  * #992). A year with no register data is "no-data"; any failure or a response
  * that breaks the contract is "unavailable". Never returns sample figures.
- * A year before the first recorded one is "no-data" without being read, so old
- * links do not use up the API's shared request limit.
+ * Every answer carries the yearly series, so the asked year is the only read. A
+ * year before the known series is asked for too: an import may have added it.
  */
 export const fetchClimateIndices = cache(async function fetchClimateIndices(
-  year: number,
-  currentYear: number
+  year: number
 ): Promise<ClimateIndicesResult> {
-  if (year === currentYear) return readYear(year);
-
-  // The current year's answer carries the series, which starts the record.
-  const latest = await readYear(currentYear);
-  const years = latest.status === "unavailable" ? null : latest.years;
-  const first = years?.[0];
-  if (first && year < first.year) return { status: "no-data", years };
-  return readYear(year);
+  const brief = briefAnswers.get(year);
+  if (brief && Date.now() < brief.until) return brief.result;
+  try {
+    return await keptAnswer(year);
+  } catch (error) {
+    if (error instanceof NotKept) {
+      if (error.result.status !== "unavailable") {
+        briefAnswers.set(year, {
+          result: error.result,
+          until: Date.now() + BRIEF_MS,
+        });
+      }
+      return error.result;
+    }
+    reportError(error, "gms-climate-indices");
+    return { status: "unavailable" };
+  }
 });

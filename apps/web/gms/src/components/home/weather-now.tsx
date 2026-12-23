@@ -98,11 +98,7 @@ export async function WeatherNow() {
   });
 
   return (
-    <HomeSection
-      tone="surface"
-      {...words}
-      link={{ href: "/weather/satellite", label: "Open the satellite page" }}
-    >
+    <HomeSection tone="surface" {...words}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <WeatherNowPanel
           audio={mediaItems(livePosts.posts, "audio")}

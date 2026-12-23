@@ -19,8 +19,9 @@ export default function ExercisePage() {
       <PageSection heading="How to tell a practice message">
         <Prose
           paragraphs={[
-            "A practice message has the status Exercise or Test. The alerts page labels it “Exercise: not a live warning” or “Test: not a live warning”.",
-            "The headline and the text of a practice message can read like those of a real warning, so look for the label. If in doubt, treat it as real.",
+            "A practice message has the status Exercise or Test. While only practice messages are running, the alerts page shows the banner “Exercise — this is a drill”.",
+            "When a real warning is in effect too, the practice message is listed with the label “Exercise: not a live warning” or “Test: not a live warning”.",
+            "The headline and the text of a practice message can read like those of a real warning, so look for the banner or the label. If in doubt, treat it as real.",
             "Our RSS and GeoJSON feeds carry real warnings only. Practice messages are left out of them.",
           ]}
         />

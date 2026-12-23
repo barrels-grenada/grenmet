@@ -1,47 +1,85 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import { AlertGroups } from "@/components/pages/alert-groups";
+import { cleanup, render } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { ExerciseBanner } from "@/components/pages/exercise-banner";
+import { AlertLists } from "@/components/pages/warnings-status";
 import type { AlertsResult, CapStatus } from "@/lib/cap-alerts";
+import type { GreenAlerts } from "@/lib/green-alerts";
 import ExercisePage from "./page";
 
-const HEADLINE = "Strong wind expected";
-const NOT_LIVE = /not a live warning/u;
+vi.mock("@/lib/event-icons", () => ({ fetchEventIcons: async () => null }));
 
-function drill(status: CapStatus): AlertsResult {
+const HEADLINE = "Strong wind expected";
+
+/** The API's answer: `activeCount` counts real warnings only. */
+function answer(...statuses: CapStatus[]): AlertsResult {
   return {
     status: "ok",
-    activeCount: 1,
+    activeCount: statuses.filter((status) => status === "Actual").length,
     groups: [
       {
         name: "Wind",
-        alerts: [
-          {
-            areas: [],
-            event: "Strong Wind",
-            expires: null,
-            headline: HEADLINE,
-            identifier: "GD-9",
-            severity: "Moderate",
-            status,
-          },
-        ],
+        alerts: statuses.map((status) => ({
+          areas: [],
+          event: "Strong Wind",
+          expires: null,
+          headline: HEADLINE,
+          identifier: `GD-${status}`,
+          severity: "Moderate",
+          status,
+        })),
       },
     ],
   };
 }
 
-it.each<CapStatus>(["Exercise", "Test"])(
-  "quotes the label that the alerts page puts on a message with status %s",
-  (status) => {
-    render(<AlertGroups result={drill(status)} />);
-    const label = screen.getByText(NOT_LIVE).textContent;
-    // Nothing marks the headline itself, so the page must not promise that.
-    expect(screen.getByText(HEADLINE)).toBeVisible();
-    cleanup();
+/** What the alerts page shows for an answer, with nothing in the outlook. */
+async function alertsPage(alerts: AlertsResult): Promise<string> {
+  const green = Promise.resolve<GreenAlerts>({
+    complete: true,
+    information: [],
+    items: [],
+    other: 0,
+    status: "ok",
+  });
+  const lists = await AlertLists({ alerts, green });
+  const { container } = render(
+    <>
+      <ExerciseBanner result={alerts} />
+      {lists}
+    </>
+  );
+  const text = container.textContent ?? "";
+  cleanup();
+  return text;
+}
 
-    const { container } = render(<ExercisePage />);
-    expect(container).toHaveTextContent(`“${label}”`);
-    expect(container).not.toHaveTextContent("EXERCISE");
-    expect(container).toHaveTextContent("If in doubt, treat it as real.");
+function exercisePage(): string {
+  const { container } = render(<ExercisePage />);
+  return container.textContent ?? "";
+}
+
+it.each<CapStatus>(["Exercise", "Test"])(
+  "quotes the banner a visitor sees while only a message with status %s runs",
+  async (status) => {
+    const banner = "Exercise — this is a drill";
+    expect(await alertsPage(answer(status))).toContain(banner);
+    expect(exercisePage()).toContain(
+      `While only practice messages are running, the alerts page shows the banner “${banner}”.`
+    );
   }
 );
+
+it.each<CapStatus>(["Exercise", "Test"])(
+  "quotes the label of a message with status %s beside a real warning",
+  async (status) => {
+    const label = `${status}: not a live warning`;
+    expect(await alertsPage(answer("Actual", status))).toContain(label);
+    expect(exercisePage()).toContain(`“${label}”`);
+  }
+);
+
+it("promises no mark in the headline, and keeps the safe advice", () => {
+  const text = exercisePage();
+  expect(text).not.toContain("EXERCISE");
+  expect(text).toContain("If in doubt, treat it as real.");
+});

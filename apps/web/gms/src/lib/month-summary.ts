@@ -128,10 +128,9 @@ function drySpells(
   }
   const longest = summary.longest_dry_spell_days ?? null;
   const current = summary.current_dry_spell_days ?? null;
-  const range = spellRange(
-    summary.longest_dry_spell_start,
-    summary.longest_dry_spell_end
-  );
+  // A day without a report ends a spell, so the real one may be longer.
+  const rests = (detail: string) =>
+    missing > 0 ? `${detail}; ${reported}` : detail;
   return {
     ...group,
     stats: [
@@ -139,14 +138,20 @@ function drySpells(
         label: "Longest dry spell",
         value: count(longest),
         unit: days(longest),
-        // A day without a report ends a spell, so the real one may be longer.
-        detail: missing > 0 ? `${range}; ${reported}` : range,
+        detail: rests(
+          spellRange(
+            summary.longest_dry_spell_start,
+            summary.longest_dry_spell_end
+          )
+        ),
       },
       {
         label: final ? "Dry spell at month end" : "Current dry spell",
         value: count(current),
         unit: days(current),
-        detail: currentSpellDetail(current, summary.dry_day_threshold_mm),
+        detail: rests(
+          currentSpellDetail(current, summary.dry_day_threshold_mm)
+        ),
       },
     ],
   };

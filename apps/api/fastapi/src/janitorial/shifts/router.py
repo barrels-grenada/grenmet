@@ -5,11 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
 from src.janitorial.dependencies import JanitorialSession
 from src.janitorial.ids import RowId
 from src.janitorial.responses import FORBIDDEN, INVALID, NOT_FOUND, UNAVAILABLE, WRITE
 
-from . import schemas, service
+from . import overview, schemas, service
 
 router = APIRouter(tags=["janitorial"])
 
@@ -30,6 +31,29 @@ async def get_shift_board(
     end: Annotated[date, Query(alias="to")],
 ) -> Any:
     return await service.board(session, user, site, start, end)
+
+
+@router.get(
+    "/buildings/{building_id}/shift-overview",
+    response_model=schemas.JanitorialShiftOverview,
+    summary="Get how one building's areas stand on one shift",
+    description="For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (from half way through the shift), missed (no visit 30 minutes after the end) or not_planned (nobody rostered), with who was rostered, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+    responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
+)
+async def get_shift_overview(
+    *,
+    user: BrowserUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    building_id: RowId,
+    work_date: Annotated[
+        date, Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 1, 1))
+    ],
+    shift_pattern_id: Annotated[RowId, Query(alias="shiftPatternId")],
+) -> Any:
+    return await overview.shift_overview(
+        session, main, user, building_id, work_date, shift_pattern_id
+    )
 
 
 @router.post(

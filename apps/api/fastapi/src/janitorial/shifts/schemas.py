@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from src.janitorial.ids import INT_MAX, RowId
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -95,3 +95,52 @@ class JanitorialShiftBoard(BaseModel):
     patterns: list[JanitorialShiftPattern]
     zones: list[JanitorialZone]
     assignments: list[JanitorialShiftAssignment]
+
+
+AreaStatus = Literal[
+    "done", "under_way", "unfinished", "due", "late", "missed", "not_planned"
+]
+
+
+class JanitorialOverviewPerson(BaseModel):
+    staffId: UUID
+    # From Barrels Login; null if the account no longer exists.
+    name: str | None
+
+
+class JanitorialOverviewArea(BaseModel):
+    areaId: int
+    areaCode: str
+    areaName: str
+    status: AreaStatus
+    assigned: list[JanitorialOverviewPerson]
+    visitedBy: list[JanitorialOverviewPerson]
+    # Server times of the latest visit of this shift.
+    lastStartedAt: UtcDateTime | None
+    lastCompletedAt: UtcDateTime | None
+    # A scan reached the server after it was made (no signal); claimed by the phone.
+    sentLater: bool
+    # Open reports at the area, from any shift.
+    openProblems: int
+
+
+class JanitorialOverviewCounts(BaseModel):
+    done: int
+    underWay: int
+    unfinished: int
+    due: int
+    late: int
+    missed: int
+    notPlanned: int
+    openProblems: int
+
+
+class JanitorialShiftOverview(BaseModel):
+    buildingId: int
+    workDate: date
+    shiftPatternId: int
+    shiftName: str
+    startsAt: UtcDateTime
+    endsAt: UtcDateTime
+    counts: JanitorialOverviewCounts
+    areas: list[JanitorialOverviewArea]

@@ -40,6 +40,16 @@ class VisitStart(BaseModel):
             default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
         ),
     ]
+    # Send only for a scan that waited for signal: when the label was read. It
+    # chooses the shift; the visit's times are still the server's.
+    scannedAt: UtcDateTime | None = None
+
+    @field_validator("scannedAt")
+    @classmethod
+    def _scanned_at_has_zone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("scannedAt needs a time zone offset")
+        return value
 
 
 class ProofPhoto(BaseModel):

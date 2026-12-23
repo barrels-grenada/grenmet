@@ -788,6 +788,7 @@ export { janitorialGetAccess } from "./janitorialGetAccess.js";
 export { janitorialGetAreaQr } from "./janitorialGetAreaQr.js";
 export { janitorialGetCatalogue } from "./janitorialGetCatalogue.js";
 export { janitorialGetShiftBoard } from "./janitorialGetShiftBoard.js";
+export { janitorialGetShiftOverview } from "./janitorialGetShiftOverview.js";
 export { janitorialGetSiteLinks } from "./janitorialGetSiteLinks.js";
 export { janitorialListGrants } from "./janitorialListGrants.js";
 export { janitorialListMyProblems } from "./janitorialListMyProblems.js";

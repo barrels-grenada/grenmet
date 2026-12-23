@@ -236,6 +236,51 @@ it("replaces all the tides of a period when one was corrected and the date chang
   expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
 });
 
+/** A marine form of 9 Nov whose first tide was corrected; every date has its own time. */
+async function openWithACorrectedTide() {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  fireEvent.change(time, { target: { value: "06:30" } });
+  return {
+    time,
+    move: async (day: string) => {
+      fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+        target: { value: `2026-11-${day}T05:00` },
+      });
+      await waitFor(() => expect(time).toHaveValue(`04:${day}`));
+    },
+  };
+}
+
+it("carries the line to every following date until a tide is edited", async () => {
+  const { move, time } = await openWithACorrectedTide();
+  await move("10");
+  expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+  await move("11");
+  expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+  fireEvent.change(time, { target: { value: "06:45" } });
+  await move("12");
+  expect(screen.queryByText(YOUR_CHANGE)).toBeNull();
+  expect(
+    screen.getByText("Your change to the tides was for 11 Nov 2026.")
+  ).toBeVisible();
+});
+
+it("says that the table replaced a correction when its own date comes back", async () => {
+  const { move } = await openWithACorrectedTide();
+  await move("10");
+  await move("09");
+  expect(
+    screen.getByText(
+      "Your change to the tides for 9 Nov 2026 was replaced by the table."
+    )
+  ).toBeVisible();
+});
+
 it("still says so when React runs the read twice, as it does in development", async () => {
   actions.tides.mockImplementation(async (date: string) =>
     tideTable(date, `04:${date.slice(-2)}`)
@@ -435,6 +480,29 @@ it("replaces all saved tides on Fill again and names a corrected one", async () 
   );
   expect(screen.getByLabelText("Tide 2 time")).toHaveValue("");
   expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+});
+
+it("keeps saved tides when one was typed for the new date", async () => {
+  const move = await savedAndMoved((date) =>
+    date === "2026-11-09" ? twoTides(date) : tideTable(date, "05:30")
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 2 time")).toHaveValue("10:00")
+  );
+  await move();
+  fireEvent.change(screen.getByLabelText("Tide 1 time"), {
+    target: { value: "05:10" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Fill again: tides" }));
+  expect(
+    await screen.findByText(
+      "A tide was typed for this date, so these tides stay. Clear them to fill."
+    )
+  ).toBeVisible();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("05:10");
+  expect(screen.getByLabelText("Tide 2 time")).toHaveValue("10:00");
+  expect(screen.queryByText(ANY_CHANGE_LINE)).toBeNull();
+  expect(screen.getByText("These times are for 9 Nov 2026.")).toBeVisible();
 });
 
 it("keeps saved tides that do not come from the table", async () => {

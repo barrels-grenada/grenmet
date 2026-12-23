@@ -16,6 +16,8 @@ export type OlderDates = Record<string, string>;
 
 export const TYPED_TIDES =
   "These tides do not come from the table, so they stay. Clear them to fill.";
+export const TIDE_OF_THIS_DATE =
+  "A tide was typed for this date, so these tides stay. Clear them to fill.";
 
 export function oldestDate(older: OlderDates): string | null {
   return Object.values(older).sort()[0] ?? null;
@@ -107,6 +109,16 @@ export function tideReplace({
   /** The tide table read for each older date. */
   readings: Partial<Record<string, TidesResponse>>;
 }): TideFill & Replacing {
+  const kept = (note: string) => ({
+    notes: [note],
+    patch: {},
+    replace: [],
+    rows: 0,
+    summary: [],
+  });
+  // The tides go together, so one that was typed for the new date keeps them all.
+  if (fields.some(({ key }) => (values[key] ?? "").trim() && !older[key]))
+    return kept(TIDE_OF_THIS_DATE);
   const oldDates = distinctDates(older);
   const before = oldDates.flatMap((was) => {
     const reading = readings[was];
@@ -122,14 +134,7 @@ export function tideReplace({
     return rowsOf(prefix, (key) => patch[key]);
   });
   const now = rowsOf(prefix, (key) => values[key]);
-  if (!now.some((row) => before.includes(row)))
-    return {
-      notes: [TYPED_TIDES],
-      patch: {},
-      replace: [],
-      rows: 0,
-      summary: [],
-    };
+  if (!now.some((row) => before.includes(row))) return kept(TYPED_TIDES);
   // One unit: a single row of the old table is enough to replace them all.
   const next = tideFill({ date, fields, prefix, tides, marine, values: {} });
   const patch: ProductValues = {

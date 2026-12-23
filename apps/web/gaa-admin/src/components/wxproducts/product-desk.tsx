@@ -410,9 +410,10 @@ function ProductEditor({
   const tideSource = useRef(
     new Map<string, { corrected: boolean; date: string }>()
   );
-  // What was said about a corrected tide, with the date it was said for: one change
-  // of date can be read more than once.
-  const tideNotes = useRef(new Map<string, { date: string; text: string }>());
+  // The date of a corrected tide that a change of date replaced. The form says so for
+  // every following date, until a tide is edited: the date field can pass through
+  // other dates while somebody types.
+  const lostTides = useRef(new Map<string, string>());
   // The date each dated value belongs to: the one it was filled for, or the one
   // in force when it was typed ("" when there was none). A key without an entry
   // belongs to the date the product had when it was opened.
@@ -544,7 +545,7 @@ function ProductEditor({
     );
     const period = tidePeriod(key);
     const source = period === null ? undefined : tideSource.current.get(period);
-    if (period !== null) tideNotes.current.delete(period);
+    if (period !== null) lostTides.current.delete(period);
     if (period !== null && source)
       tideSource.current.set(period, { ...source, corrected: true });
   }
@@ -598,14 +599,15 @@ function ProductEditor({
         const filled = group.some(({ key }) => form.getFieldValue(key));
         writeFill(Object.fromEntries(group.map(({ key }) => [key, ""])), date);
         if (filled && source.corrected)
-          tideNotes.current.set(prefix, {
-            date,
-            text: `Your change to the tides was for ${readableDate(source.date)}.`,
-          });
-        else tideNotes.current.delete(prefix);
+          lostTides.current.set(prefix, source.date);
       }
-      const note = tideNotes.current.get(prefix);
-      if (note && note.date === date) notes.push(note.text);
+      const lost = lostTides.current.get(prefix);
+      if (date && lost)
+        notes.push(
+          lost === date
+            ? `Your change to the tides for ${readableDate(lost)} was replaced by the table.`
+            : `Your change to the tides was for ${readableDate(lost)}.`
+        );
     } else if (automatic) {
       // A missing or failed read must never leave yesterday's predictions.
       const stale: ProductValues = {};
@@ -682,7 +684,7 @@ function ProductEditor({
     // The copy starts with its dated fields empty; they are filled again.
     suggested.current.clear();
     tideSource.current.clear();
-    tideNotes.current.clear();
+    lostTides.current.clear();
     valueDates.current.clear();
     // A fill cited values that the copy has just replaced.
     setGuidance(null);

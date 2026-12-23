@@ -11,6 +11,7 @@ import pytest
 
 from src.forecast_verification import taf_service
 from src.forecast_verification.schemas_taf import TafSkill, TafVerification
+from src.forecast_verification.taf import score
 from src.forecast_verification.taf.accuracy import AccuracyElement, visibility_range
 from src.forecast_verification.taf.conditions import Exact, read_report
 from src.verification_sources import IssuedTaf, ReportText
@@ -19,6 +20,7 @@ pytestmark = pytest.mark.no_db_reset
 
 START = datetime(2026, 6, 18, tzinfo=UTC)
 FAIR = "09010KT 9999 FEW018"
+SMOG = "09010KT 2000 HZ FEW018"
 
 
 def _verify(
@@ -41,7 +43,11 @@ def _verify(
         body = next(text for since, text in reversed(steps) if since <= at)
         moment = START + timedelta(hours=at)
         reports.append(
-            ReportText(moment, f"METAR TGPY {moment:%d%H%M}Z {body} 28/24 Q1013")
+            ReportText(
+                moment,
+                f"METAR TGPY {moment:%d%H%M}Z {body} 28/24 Q1013",
+                issued_at=moment,
+            )
         )
     result = taf_service.score_texts(
         [issued], reports, until=end, use_groups=use_groups
@@ -199,12 +205,56 @@ def test_a_temporary_group_earns_at_most_half_its_period() -> None:
     assert _within(_verify(taf), AccuracyElement.WIND_SPEED) == (24, 1)
 
 
+def test_the_limits_of_a_group_come_from_its_period_not_from_the_hours_verified() -> (
+    None
+):
+    """A cloud height is verified only under a ceiling, here for part of the TEMPO."""
+    low = "09010KT 9999 BKN010"
+    # The ceiling came for two of the six hours, as a TEMPO should: all of it is right.
+    came = _verify(f"{FAIR} TEMPO 1806/1812 BKN010", [(6, low), (8, FAIR)])
+    assert _within(came, AccuracyElement.CLOUD_HEIGHT) == (2, 1)
+    # For five hours it was no longer temporary: half of the six is the most it earns.
+    stayed = _verify(f"{FAIR} TEMPO 1806/1812 BKN010", [(6, low), (11, FAIR)])
+    assert _within(stayed, AccuracyElement.CLOUD_HEIGHT) == (5, 0.6)
+    # It never came: a third of the six hours, out of the three that can be verified.
+    high = "09010KT 9999 BKN030"
+    never = _verify(f"{high} TEMPO 1806/1812 BKN010", [(6, high), (9, FAIR)])
+    assert _within(never, AccuracyElement.CLOUD_HEIGHT) == (3, 0.333)
+
+
+def test_hours_without_a_report_are_no_part_of_a_groups_period() -> None:
+    wet, silent = "09010KT 4000 SHRA FEW018", "/////KT //// // //////"
+    found = _verify(
+        f"{FAIR} TEMPO 1806/1812 4000 SHRA", [(6, wet), (8, silent), (12, FAIR)]
+    )
+    # Two of the six hours were seen, and it rained in both: half of the two counts.
+    assert _within(found, AccuracyElement.PRECIPITATION) == (20, 0.95)
+
+
 def test_two_groups_at_once_never_count_an_hour_twice() -> None:
     found = _verify(
         f"{FAIR} TEMPO 1806/1812 4000 SHRA PROB30 1808/1810 3000 +TSRA",
         [(8, "09010KT 4000 SHRA FEW018"), (9, FAIR)],
     )
     assert _within(found, AccuracyElement.PRECIPITATION) == (24, 1)
+
+
+@pytest.mark.parametrize(
+    ("groups", "missed"),
+    [
+        ("TEMPO 1806/1808 4000 HZ BECMG 1806/1808 2000 HZ", 1),
+        ("BECMG 1806/1808 2000 HZ TEMPO 1806/1808 4000 HZ", 2),
+    ],
+)
+def test_of_two_groups_that_begin_together_the_one_written_first_counts(
+    groups: str, missed: int
+) -> None:
+    """4000 m for the two hours, as the TEMPO said, and 2000 m after them. A TEMPO
+    that is right earns half of its period; the BECMG was right in neither hour, and
+    costs both of them because the forecast before it was wrong as well."""
+    found = _verify(f"{FAIR} {groups}", [(6, "09010KT 4000 HZ FEW018"), (8, SMOG)])
+    hours, rate = _within(found, AccuracyElement.VISIBILITY)
+    assert (hours, rate) == (24, round((24 - missed) / 24, 3))
 
 
 def test_the_exact_values_of_a_report() -> None:
@@ -277,14 +327,233 @@ def test_a_report_at_or_after_the_issue_is_not_known_yet() -> None:
     assert (row.taf_rate, row.persistence_rate) == (0, 0)
 
 
+def _against_reports(
+    issued_at: datetime,
+    reports: Iterable[tuple[datetime, str]],
+    corrected: tuple[datetime, str, datetime | None] | None = None,
+) -> dict[str, TafSkill]:
+    """The comparison for one TAF over ``START``'s day and the reports given, each
+    sent at its own time. ``corrected`` is one more: its time, its text and when it
+    was sent."""
+    sent = [(at, body, at) for at, body in reports]
+    given = sorted([*sent, *([corrected] if corrected else [])], key=lambda r: r[0])
+    result = taf_service.score_texts(
+        [IssuedTaf(issued_at, f"TAF TGPY {issued_at:%d%H%M}Z 1800/1824 {FAIR}")],
+        [
+            ReportText(at, f"METAR TGPY {at:%d%H%M}Z {body}", issued_at=since)
+            for at, body, since in given
+        ],
+        until=START + timedelta(hours=24),
+    )
+    return {row.element: row for row in taf_service._skill(result.skill)}
+
+
+def test_across_a_gap_a_later_report_is_never_the_last_one() -> None:
+    """21Z fair, 22Z missing, 23Z low cloud. At 2230Z only the first was known."""
+    low = "09010KT 9999 BKN008"
+    found = _against_reports(
+        START - timedelta(hours=1, minutes=30),
+        [
+            (START - timedelta(hours=3), FAIR),
+            *((START + timedelta(hours=h), low) for h in range(-1, 24)),
+        ],
+    )
+    row = found["ceiling"]
+    assert (row.hours, row.taf_rate, row.persistence_rate) == (24, 0, 0)
+
+
+@pytest.mark.parametrize(("minutes", "hours"), [(180, 24), (181, 0)])
+def test_the_last_report_is_at_most_three_hours_old(minutes: int, hours: int) -> None:
+    issued_at = START - timedelta(hours=1)
+    found = _against_reports(
+        issued_at,
+        [
+            (issued_at - timedelta(minutes=minutes), FAIR),
+            *((START + timedelta(hours=h), FAIR) for h in range(24)),
+        ],
+    )
+    assert found["ceiling"].hours == hours
+
+
+@pytest.mark.parametrize(
+    ("minutes", "rate"),
+    [(10, 1), (60, 0), (75, 0), (None, 0)],
+    ids=["before", "at the issue", "after", "not known when"],
+)
+def test_a_correction_counts_only_once_it_was_sent(
+    minutes: int | None, rate: int
+) -> None:
+    """Low cloud at 21Z, corrected to fair; the TAF is issued at 22Z."""
+    at = START - timedelta(hours=3)
+    sent = None if minutes is None else at + timedelta(minutes=minutes)
+    found = _against_reports(
+        START - timedelta(hours=2),
+        [
+            (at, "09010KT 9999 BKN008"),
+            *((START + timedelta(hours=h), FAIR) for h in range(24)),
+        ],
+        corrected=(at, FAIR, sent),
+    )
+    row = found["ceiling"]
+    assert (row.hours, row.taf_rate, row.persistence_rate) == (24, 1, rate)
+
+
+def test_a_known_correction_that_says_less_does_not_bring_the_old_one_back() -> None:
+    at = START - timedelta(hours=3)
+    found = _against_reports(
+        START - timedelta(hours=2),
+        [
+            (at, "09010KT 9999 BKN008"),
+            *((START + timedelta(hours=h), FAIR) for h in range(24)),
+        ],
+        corrected=(at, "09010KT 9999 //////", at + timedelta(minutes=5)),
+    )
+    assert found["ceiling"].hours == 0
+
+
+def test_both_are_counted_over_the_hours_the_taf_can_be_verified() -> None:
+    """An FM group that gives no visibility is accepted, with a note from the coding
+    rules. From then on neither the TAF nor the last report counts for it."""
+    found = _verify("09010KT 4000 HZ FEW018 FM180600 09012KT FEW018")
+    for element in ("visibility", "flight_category"):
+        row = _skill(found, element)
+        assert (row.hours, row.taf_rate, row.persistence_rate) == (6, 0, 1)
+        assert row.skill is None
+    assert _skill(found, "ceiling").hours == 24
+    assert _skill(found, "wind").hours == 24
+
+
 def test_without_a_report_before_the_issue_there_is_no_comparison() -> None:
     issued = IssuedTaf(START - timedelta(hours=2), f"TAF TGPY 172200Z 1800/1824 {FAIR}")
     reports = [
-        ReportText(START + timedelta(hours=h), f"METAR TGPY 18{h:02d}00Z {FAIR}")
+        ReportText(
+            at := START + timedelta(hours=h),
+            f"METAR TGPY 18{h:02d}00Z {FAIR}",
+            issued_at=at,
+        )
         for h in range(24)
     ]
     result = taf_service.score_texts(
         [issued], reports, until=START + timedelta(hours=24)
     )
-    assert result.persistence.ceiling.total() == 0
+    assert result.skill["ceiling"].slots == 0
     assert result.overall().ceiling.total() == 24 * 12
+
+
+# --- measures of too few TAFs -------------------------------------------------------
+
+
+def _month(
+    tafs: Iterable[str],
+    reports: dict[int, str] | None = None,
+    *,
+    hours: dict[tuple[int, int], str] | None = None,
+) -> score.Result:
+    """TAFs of one day each (``{day}`` in the text), from ``START`` on, against hourly
+    reports: fair, or the text ``reports`` gives for a day or ``hours`` for an hour."""
+    issued, sent = [], []
+    for day, body in enumerate(tafs):
+        begin = START + timedelta(days=day)
+        end = begin + timedelta(days=1)
+        issued.append(
+            IssuedTaf(
+                begin - timedelta(hours=2),
+                f"TAF TGPY {begin - timedelta(hours=2):%d%H%M}Z "
+                f"{begin:%d%H}/{end:%d%H} {body.format(day=f'{begin:%d}')}",
+            )
+        )
+        for hour in range(24):
+            at = begin + timedelta(hours=hour)
+            seen = (hours or {}).get((day, hour)) or (reports or {}).get(day, FAIR)
+            sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
+    return taf_service.score_texts(issued, sent, until=START + timedelta(days=30))
+
+
+def test_a_measure_of_too_few_tafs_is_withheld() -> None:
+    """Ten TAFs, but the visibility was observed for one of them only, and one of them
+    has a TEMPO group: neither may be shown."""
+    found = _month(
+        [f"{FAIR} TEMPO 1806/1808 4000 SHRA", *[FAIR] * 9],
+        dict.fromkeys(range(1, 10), "09010KT //// FEW018"),
+    )
+    assert found.tafs_scored == 10
+    assert found.overall().visibility.total() == 24 * 12
+    found.withhold(10)
+    overall = found.overall()
+    assert (overall.visibility.total(), overall.flight.total()) == (0, 0)
+    assert overall.ceiling.total() == overall.wind.total == 10 * 24 * 12
+    assert found.accuracy.elements[AccuracyElement.VISIBILITY].slots == 0
+    assert found.accuracy.elements[AccuracyElement.WIND_SPEED].slots == 10 * 24 * 12
+    # The last report of the day before has no visibility: nine have no comparison.
+    assert all(both.slots == 0 for both in found.skill.values())
+    assert all(tally.slots == 0 for tally in found.groups.tempo.values())
+
+
+@pytest.mark.parametrize("least", [10, 1])
+def test_a_rate_over_part_of_the_hours_needs_enough_tafs_for_that_part(
+    least: int,
+) -> None:
+    """Ten TAFs with a TEMPO and a PROB group. On the first day alone a gust was
+    forecast and observed, the TEMPO was justified and the PROB came with its rain."""
+    groups = "TEMPO {day}06/{day}08 BKN008 PROB30 {day}12/{day}14 4000 SHRA"
+    gust = FAIR.replace("KT", "G25KT")
+    found = _month(
+        [f"{gust} {groups}", *[f"{FAIR} {groups}"] * 9],
+        {0: gust},
+        hours={
+            (0, 6): gust.replace("FEW018", "BKN008"),
+            (0, 12): gust.replace("9999", "4000 SHRA"),
+        },
+    )
+    found.withhold(least)
+    shown = taf_service.summarise(
+        found,
+        aerodrome="TGPY",
+        start=START.date(),
+        end=START.date() + timedelta(days=9),
+        start_hour=None,
+        use_groups=True,
+    )
+    tempo = next(t for t in shown.tempo if t.element.value == "ceiling")
+    prob = next(p for p in shown.prob if p.element.value == "visibility")
+    # Ten TAFs stand behind these, whatever is asked.
+    assert (tempo.hours, prob.hours) == (20, 20)
+    assert tempo.justified_rate
+    assert shown.overall.gusts.hours_hit
+    narrow = [
+        shown.overall.gusts.speed_right_rate,
+        tempo.hit_rate,
+        tempo.improved_rate,
+        prob.verified_with_weather_rate,
+    ]
+    assert [rate is None for rate in narrow] == [least == 10] * 4
+
+
+def test_enough_tafs_are_shown_as_they_are() -> None:
+    found, same = (_month([FAIR] * 11) for _ in range(2))
+    found.withhold(10)
+    assert found == same
+    # All but the first have a report before their issue.
+    assert found.skill["visibility"].slots == 10 * 24 * 12
+
+
+def test_the_tafs_of_every_start_hour_are_counted() -> None:
+    issued = [
+        IssuedTaf(START - timedelta(hours=2), f"TAF TGPY 172200Z 1800/1824 {FAIR}"),
+        IssuedTaf(START + timedelta(hours=5), f"TAF TGPY 180500Z 1806/1906 {FAIR}"),
+        # Nothing was observed for this one.
+        IssuedTaf(START + timedelta(days=5), f"TAF TGPY 230000Z 2306/2406 {FAIR}"),
+    ]
+    reports = [
+        ReportText(
+            at := START + timedelta(hours=h),
+            f"METAR TGPY {at:%d%H%M}Z {FAIR}",
+            issued_at=at,
+        )
+        for h in range(30)
+    ]
+    found = taf_service.score_texts(
+        issued, reports, until=START + timedelta(days=9), start_hour=0
+    )
+    assert found.tafs_scored == 1
+    assert dict(found.tafs_by_start) == {0: 1, 6: 1}

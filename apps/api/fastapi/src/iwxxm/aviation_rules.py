@@ -56,6 +56,14 @@ WEATHER = re.compile(
     rf"^(?P<int>[-+]|VC)?(?P<desc>MI|BC|PR|DR|BL|SH|TS|FZ)?"
     rf"(?P<ph>(?:{PRECIP})+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?$"
 )
+
+
+def is_weather(token: str) -> bool:
+    """A present weather group. ``VC`` alone is a prefix that says nothing."""
+    match = WEATHER.match(token)
+    return match is not None and bool(match["desc"] or match["ph"])
+
+
 RECENT = re.compile(
     r"^RE(?:FZ(?:DZ|RA)|SH(?:RA|SN|GR|GS|PL|SG)|TS(?:RA|SN|GR|GS|PL|SG)?|"
     r"DZ|RA|SN|SG|PL|GR|GS|UP|BLSN|BLDU|BLSA|SS|DS|FC|VA)$"

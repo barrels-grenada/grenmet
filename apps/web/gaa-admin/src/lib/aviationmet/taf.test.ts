@@ -192,6 +192,25 @@ describe("validateTafForm", () => {
     expect(r.errors.base?.weather).toBeTruthy();
   });
 
+  it("accepts and refuses the weather groups the API does", () => {
+    const weatherError = (weather: string) =>
+      validateTafForm(
+        { ...GOOD, base: { ...GOOD.base, weather } },
+        { kind: "new" },
+        NOW
+      ).errors.base?.weather;
+    // The same lists as in the API's tests/aviationmet/test_taf.py.
+    const good =
+      "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC";
+    for (const code of good.split(" ")) {
+      expect(weatherError(code), code).toBeUndefined();
+    }
+    const bad = "CNL NIL RAIN TEMPO VC -NSW - TSRAGRSNGS";
+    for (const code of bad.split(" ")) {
+      expect(weatherError(code), code).toBeTruthy();
+    }
+  });
+
   it("checks change groups lie inside the validity", () => {
     const r = validateTafForm(
       {
@@ -238,6 +257,8 @@ describe("validateTafForm", () => {
     );
     expect(at("TEMPO", "2026-12-17T15:00", "2026-12-17T16:00")).toBeUndefined();
     expect(at("FM", "2026-12-17T15:10", "")).toBeUndefined();
+    // At the end of the TAF it would change nothing.
+    expect(at("FM", GOOD.validTo, "")).toMatch(RE_INSIDE);
   });
 
   it("lets a group begin in the hour an amendment begins", () => {

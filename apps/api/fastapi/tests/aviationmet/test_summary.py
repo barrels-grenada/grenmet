@@ -192,6 +192,34 @@ async def test_the_same_report_in_other_spacing_is_the_same_cache_entry(
 
 
 @pytest.mark.usefixtures("flag_on")
+async def test_a_taf_that_ends_at_midnight_may_name_the_next_day(
+    db_async: AsyncSession, model: FakeModel
+) -> None:
+    """The end of the TAF as stored reaches the check through the queue."""
+    midnight = (utc_now() + timedelta(days=1, hours=3)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    day = midnight - timedelta(days=1)
+    taf, metar = reports(
+        taf=f"TAF TGPY {day:%d}0000Z {day:%d}00/{day:%d}24 07010KT 9999="
+    )
+    taf = taf.model_copy(update={"valid_until": midnight})
+    model.result = summary_client.Generation(
+        good_text().model_copy(
+            update={
+                "next_hours": [
+                    f"Wind of 10 knots until 00:00 UTC on day {midnight.day}."
+                ]
+            }
+        ),
+        "ok",
+    )
+    await _ask(db_async, taf, metar)
+    await _work(db_async)
+    assert (await _ask(db_async, taf, metar))[0] == SummaryStatus.READY
+
+
+@pytest.mark.usefixtures("flag_on")
 async def test_a_new_report_is_summarised_again(
     db_async: AsyncSession, model: FakeModel
 ) -> None:
@@ -212,7 +240,12 @@ async def test_concurrent_workers_for_one_report_make_one_call(
     workers = [
         asyncio.create_task(
             summary._generate(
-                digest, api_key="sk-test", taf=taf.text, metar=metar.text, ttl=600
+                digest,
+                api_key="sk-test",
+                taf=taf.text,
+                metar=metar.text,
+                taf_ends=taf.valid_until,
+                ttl=600,
             )
         )
         for _ in range(8)

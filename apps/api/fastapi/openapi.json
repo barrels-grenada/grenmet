@@ -109166,7 +109166,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. Days are UTC days on which validity began, by default the last 30 that are over, at most 92. Amendments are not scored. A rate is null when there was nothing to count. A period with more than 1000 TAFs, or with 20,000 METARs or 20,000 SPECIs, is refused (422).",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {
@@ -109201,10 +109201,10 @@
                   "type": "null"
                 }
               ],
-              "description": "First day; 29 days before the last if left out",
+              "description": "First day of the month; may be left out",
               "title": "Start"
             },
-            "description": "First day; 29 days before the last if left out"
+            "description": "First day of the month; may be left out"
           },
           {
             "name": "end",
@@ -109220,10 +109220,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Last day; yesterday if left out",
+              "description": "Last day of the month; may be left out",
               "title": "End"
             },
-            "description": "Last day; yesterday if left out"
+            "description": "Last day of the month; may be left out"
           },
           {
             "name": "start_hour",
@@ -109316,7 +109316,7 @@
             }
           },
           "429": {
-            "description": "Too many requests; try again later",
+            "description": "Too many requests, or the last score this account asked for is still being worked out; try again later",
             "content": {
               "application/json": {
                 "schema": {

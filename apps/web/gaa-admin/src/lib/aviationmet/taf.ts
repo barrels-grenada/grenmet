@@ -131,7 +131,9 @@ export type TafMode = { kind: "new" } | { kind: "amend"; original: TafPublic };
 
 const ICAO = /^[A-Z]{4}$/u;
 const DIGITS = /^\d+$/u;
-const WEATHER = /^[-+]?[A-Z]{2,8}$/u;
+/** The weather groups the API accepts (`_is_weather` in aviationmet's schemas_taf.py). */
+const WEATHER =
+  /^(?=[-+]?[A-Z]{2,8}$)(?:NSW|(?:[-+]|VC)?(?=[A-Z])(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)?)$/u;
 const SPLIT = /[\s,]+/u;
 const CLOUD = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/u;
 
@@ -368,7 +370,7 @@ function fromTimeError(times: ChangeTimes): string | null {
   // A group may begin in the hour the TAF begins: an amendment begins now, not on
   // the hour.
   const earliest = hoursOnly ? hourOf(from) : from;
-  if (start < earliest || (end ?? start) > to) {
+  if (start < earliest || start >= to || (end ?? start) > to) {
     return "A change group must lie inside the TAF's validity";
   }
   return null;

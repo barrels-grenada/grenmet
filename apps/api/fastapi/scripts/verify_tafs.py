@@ -30,16 +30,23 @@ from src.forecast_verification.schemas_taf import TafCategoryScores, TafVerifica
 from src.forecast_verification.taf import score as taf_score
 from src.iwxxm import taf as taf_reader
 from src.iwxxm.aviation_rules import validate_aviation
-from src.verification_sources import IssuedTaf, ReportText
+from src.verification_sources import IssuedTaf, ReportText, correction_number
 
 _START = re.compile(r"(?=\b(?:TAF|METAR|SPECI)\b)")
 #: ``TAF AMD TGPY 051600Z``: the kind, the aerodrome, and day, hour and minute.
 _HEAD = re.compile(
-    r"^(TAF|METAR|SPECI)\s+(?:(?:AMD|COR|CNL)\s+)?([A-Z]{4})\s+"
-    r"(?:(?:AMD|COR)\s+)?(\d{2})(\d{2})(\d{2})Z?\b"
+    r"^(TAF|METAR|SPECI)\s+(?:(?:AMD|COR|CNL|CC[A-Z])\s+){0,2}([A-Z]{4})\s+"
+    r"(?:(?:AMD|COR|CC[A-Z])\s+)?(\d{2})(\d{2})(\d{2})Z?\b"
 )
 #: The day of the month falling by more than this means a new month began.
 _NEW_MONTH_DROP = 15
+
+
+def _tell(problem: str) -> None:
+    """Print to stderr. Part of it comes from a file, which could hold characters that
+    steer a terminal."""
+    shown = "".join(c if c.isprintable() else "?" for c in problem)
+    print(shown, file=sys.stderr)
 
 
 def messages(
@@ -53,7 +60,7 @@ def messages(
         if head is None:
             # A damaged header would otherwise vanish without a word.
             if message.split(" ")[0] in kinds and aerodrome in message.split()[:4]:
-                print(f"Skipped, header not readable: {message[:60]}", file=sys.stderr)
+                _tell(f"Skipped, header not readable: {message[:60]}")
             continue
         if head.group(1) not in kinds or head.group(2) != aerodrome:
             continue
@@ -63,7 +70,7 @@ def messages(
         try:
             moment = datetime(year, number, day, hour, minute, tzinfo=UTC)
         except ValueError:
-            print(f"Skipped, not a time in the month: {message[:60]}", file=sys.stderr)
+            _tell(f"Skipped, not a time in the month: {message[:60]}")
             continue
         last_day = day
         yield moment, message
@@ -73,7 +80,7 @@ def unreadable(issued: list[IssuedTaf]) -> Iterator[str]:
     """Each TAF the reader refuses, with what is wrong with it."""
     for item in issued:
         try:
-            taf_reader.parse(item.text, item.issued_at)
+            taf_reader.parse(item.text, item.issued_at, any_weather=True)
         except taf_reader.TafParseError as exc:
             yield f"Not scored, {exc}: {item.text[:60]}"
 
@@ -109,20 +116,24 @@ def verify(
 ) -> TafVerification | None:
     """The scores of TAFs against a text of reports; ``None`` without a TAF."""
     reports = [
-        ReportText(at, text)
+        # A file does not say when a correction was sent; a first report is sent at
+        # its own time.
+        ReportText(at, text, None if correction_number(text) else at)
         for at, text in messages(
             metars, kinds=("METAR", "SPECI"), aerodrome=aerodrome, month=month
         )
     ]
+    # Whatever the order of the file: a correction counts after what it corrects.
+    reports.sort(key=lambda r: (r.observed_at, correction_number(r.text)))
     if not issued:
         return None
     for problem in unreadable(issued):
-        print(problem, file=sys.stderr)
+        _tell(problem)
     result = taf_service.score_texts(
         issued,
         reports,
-        until=max((r.observed_at for r in reports), default=issued[0].issued_at)
-        + timedelta(hours=1),
+        # Not the last report: hours of a TAF after it are hours without a report.
+        until=datetime.now(UTC),
         start_hour=start_hour,
         use_groups=use_groups,
     )

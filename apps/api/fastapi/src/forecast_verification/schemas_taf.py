@@ -6,13 +6,13 @@ and is null when there was nothing to count.
 """
 
 from datetime import date
-from typing import Literal
 
 from src.models import BaseModel
 
 from .taf.accuracy import AccuracyElement
 from .taf.conditions import TafPhenomenon
 from .taf.groups import TafGroupElement
+from .taf.score import SkillElement
 
 
 class TafCategoryScore(BaseModel):
@@ -144,13 +144,11 @@ class TafAccuracy(BaseModel):
     minimum_rate: float
 
 
-SkillElement = Literal["ceiling", "visibility", "flight_category", "wind"]
-
-
 class TafSkill(BaseModel):
     """Hours in the right category, against keeping the last report as the forecast."""
 
     element: SkillElement
+    #: Hours in which both the TAF and the last report can be verified.
     hours: float
     taf_rate: float | None
     persistence_rate: float | None

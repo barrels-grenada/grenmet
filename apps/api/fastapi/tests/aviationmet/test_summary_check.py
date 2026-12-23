@@ -1,6 +1,7 @@
 """The light checks between the model's words and the public (no I/O)."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -65,29 +66,44 @@ def test_an_invented_value_or_advice_is_rejected(
 
 
 @pytest.mark.parametrize(
-    ("period", "day", "reason"),
+    ("period", "ends", "until", "right"),
     [
-        ("1900/1924", 20, None),
-        ("1900/1924", 21, "number not in report"),
-        # The report does not name the month, so both days after the 30th may be right.
-        ("3000/3024", 31, None),
-        ("3000/3024", 1, None),
-        ("3100/3124", 1, None),
-        ("3100/3124", 32, "number not in report"),
+        ("1900/1924", "2026-12-20", "00:00 UTC on day 20", True),
+        ("1900/1924", "2026-12-20", "00:00 UTC on Day 20", True),
+        ("1900/1924", "2026-12-20", "00:00 UTC on day 21", False),
+        # The 20 is a day and nothing else.
+        ("1900/1924", "2026-12-20", "20:00 UTC", False),
+        ("1900/1924", "2026-12-20", "20 UTC on day 19", False),
+        ("1900/1924", "2026-12-20", "Friday 20", False),
+        # The end as stored names the month, which the text does not.
+        ("3000/3024", "2026-12-31", "00:00 UTC on day 31", True),
+        ("3000/3024", "2026-12-31", "00:00 UTC on day 1", False),
+        ("3000/3024", "2026-12-01", "00:00 UTC on day 1", True),
+        ("3000/3024", "2026-12-01", "00:00 UTC on day 31", False),
+        ("2800/2824", "2027-03-01", "00:00 UTC on day 1", True),
+        ("2800/2824", "2028-02-29", "00:00 UTC on day 29", True),
+        # Without the stored end the day is not known.
+        ("1900/1924", None, "00:00 UTC on day 20", False),
     ],
 )
 def test_a_period_that_ends_at_midnight_may_name_the_next_day(
-    period: str, day: int, reason: str | None
+    period: str, ends: str | None, until: str, right: bool
 ) -> None:
     taf = f"TAF TGPY 191100Z {period} 07010KT 9999 FEW020="
     # model_construct: the limits of SummaryText are not what is under test here.
     summary = SummaryText.model_construct(
         headline="Fine",
         now="Fine",
-        next_hours=[f"Wind of 10 knots until 00:00 UTC on day {day}."],
+        next_hours=[f"Wind of 10 knots until {until}."],
         hazards=[],
     )
-    assert summary_check.rejection_reason(summary, taf=taf, metar=METAR) == reason
+    taf_ends = (
+        None if ends is None else datetime.fromisoformat(ends).replace(tzinfo=UTC)
+    )
+    reason = summary_check.rejection_reason(
+        summary, taf=taf, metar=METAR, taf_ends=taf_ends
+    )
+    assert reason == (None if right else "number not in report")
 
 
 def test_a_converted_unit_is_not_a_number_of_the_report() -> None:

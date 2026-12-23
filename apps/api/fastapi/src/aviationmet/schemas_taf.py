@@ -6,12 +6,12 @@ validated, so the text form is written from data and never typed free hand.
 
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from pydantic import Field, field_validator, model_validator
 
-from src.iwxxm.aviation_rules import WEATHER, AviationIssue
+from src.iwxxm.aviation_rules import AviationIssue, is_weather
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
@@ -26,7 +26,16 @@ MAX_CHANGE_GROUPS = 12
 _WEATHER = re.compile(r"^[-+]?[A-Z]{2,8}$")
 
 
+def _is_weather(code: str) -> bool:
+    """A weather group of the coding rules, or ``NSW``. The page has the same rule
+    (``WEATHER`` in gaa-admin's ``lib/aviationmet/taf.ts``)."""
+    return code == "NSW" or is_weather(code)
+
+
 def _hour(moment: datetime) -> datetime:
+    """The hour a time lies in, UTC: a zone can be half an hour out."""
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC)
     return moment.replace(minute=0, second=0, microsecond=0)
 
 
@@ -155,11 +164,11 @@ class TafFields(BaseModel):
                 begins = _hour(begins)
                 if (_hour(change.from_time), _hour(ends)) != (change.from_time, ends):
                     raise ValueError("TEMPO, BECMG and PROB times are whole hours")
-            if change.from_time < begins or ends > self.valid_to:
+            if not begins <= change.from_time < self.valid_to or ends > self.valid_to:
                 raise ValueError("A change group must lie inside the TAF's validity")
         # Here and not on the group: a stored TAF must stay readable.
         for group in (self.forecast.base, *self.forecast.changes):
-            if not all(code == "NSW" or WEATHER.match(code) for code in group.weather):
+            if not all(_is_weather(code) for code in group.weather):
                 raise ValueError("Present weather is a coded group such as -TSRA or BR")
         return self
 

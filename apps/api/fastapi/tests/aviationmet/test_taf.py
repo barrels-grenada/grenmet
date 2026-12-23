@@ -1,6 +1,6 @@
 """TAF lifecycle: draft, check, issue, AMD, CNL, two-person rule, archive (#4101)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -441,7 +441,8 @@ async def test_validation_refuses_bad_forecasts(
         response = await async_client.post(TAFS, headers=h, json=_body(**changes))
         assert response.status_code == 422, (changes, response.text)
 
-    for code in ("CNL", "NIL", "RAIN", "TEMPO"):
+    # The page refuses the same ones (taf.test.ts in gaa-admin).
+    for code in ("CNL", "NIL", "RAIN", "TEMPO", "VC", "-NSW", "-", "TSRAGRSNGS"):
         odd = _body()
         odd["forecast"]["base"]["weather"] = [code]
         refused = await async_client.post(TAFS, headers=h, json=odd)
@@ -459,6 +460,23 @@ async def test_validation_refuses_bad_forecasts(
     )
     ended["forecast"]["changes"] = []
     assert (await async_client.post(TAFS, headers=h, json=ended)).status_code == 422
+
+
+async def test_the_weather_groups_a_forecaster_writes_are_accepted() -> None:
+    """The page accepts the same ones (taf.test.ts in gaa-admin)."""
+    codes = "-RA SHRA +TSRA -TSRAGR TS VCSH VCTS BR HZ FG BCFG MIFG DZ RADZ NSW SQ FC"
+    begins = datetime(2026, 12, 18, 12, tzinfo=UTC)
+    for code in codes.split():
+        base = {"wind_speed_kt": 10, "visibility_m": 4000, "weather": [code]}
+        taf = TafUpdate.model_validate(
+            {
+                "aerodrome": "TGPY",
+                "valid_from": begins,
+                "valid_to": begins + timedelta(hours=24),
+                "forecast": {"base": base, "changes": []},
+            }
+        )
+        assert taf.forecast.base.weather == [code]
 
 
 async def test_another_organisation_cannot_see_a_taf(
@@ -771,9 +789,40 @@ async def test_a_group_may_begin_in_the_hour_an_amendment_begins() -> None:
         ("TEMPO", begins.replace(hour=13, minute=0), "inside the TAF's validity"),
         ("TEMPO", begins, "whole hours"),
         ("FM", begins.replace(minute=0), "inside the TAF's validity"),
+        # It would change nothing, and no reader accepts it.
+        ("FM", datetime(2026, 12, 19, 6, tzinfo=UTC), "inside the TAF's validity"),
     ):
         with pytest.raises(ValidationError, match=reason):
             amended(indicator, start)
+
+
+async def test_whole_hours_are_whole_hours_utc() -> None:
+    """The text gives UTC hours: a zone half an hour out would move the group."""
+
+    def tempo(offset: timedelta) -> TafUpdate:
+        zone = timezone(offset)
+        return TafUpdate.model_validate(
+            {
+                "aerodrome": "TGPY",
+                "valid_from": datetime(2026, 12, 18, 6, tzinfo=UTC),
+                "valid_to": datetime(2026, 12, 19, 6, tzinfo=UTC),
+                "forecast": {
+                    "base": {"wind_speed_kt": 10, "visibility_m": 9999},
+                    "changes": [
+                        {
+                            "indicator": "TEMPO",
+                            "from_time": datetime(2026, 12, 18, 15, tzinfo=zone),
+                            "to_time": datetime(2026, 12, 18, 17, tzinfo=zone),
+                            "weather": ["NSW"],
+                        }
+                    ],
+                },
+            }
+        )
+
+    assert tempo(timedelta(hours=-4)).forecast.changes
+    with pytest.raises(ValidationError, match="whole hours"):
+        tempo(timedelta(hours=5, minutes=30))
 
 
 async def test_a_fault_in_the_rules_is_a_finding_not_a_failed_request(

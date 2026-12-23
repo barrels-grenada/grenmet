@@ -186,6 +186,10 @@ _CHECKS: dict[AccuracyElement, Callable[[_Stated, _Stated], bool | None]] = {
 class _GroupTime:
     """The slots of one temporary group for one element."""
 
+    #: The group's period, as far as reports cover it.
+    period: int = 0
+    #: Those of them in which the element can be verified: of a cloud height, only
+    #: while there is a ceiling.
     slots: int = 0
     main_right: int = 0
     group_judged: int = 0
@@ -194,10 +198,10 @@ class _GroupTime:
 
     def credit(self) -> float:
         """Slots in range. A temporary change fills less than half of its period, so
-        the group earns no more than that; one that never came costs a third."""
+        the group earns no more than that; one that never came costs a third of it."""
         if self.group_judged and not self.group_right:
-            return max(0.0, self.main_right - self.slots / 3)
-        return self.main_right + min(self.slots / 2, self.only_group_right)
+            return max(0.0, self.main_right - self.period / 3)
+        return self.main_right + min(self.period / 2, self.only_group_right)
 
 
 def measure(
@@ -209,8 +213,9 @@ def measure(
     first: int,
     last: int,
 ) -> None:
-    """Add one TAF. ``temporary`` holds its TEMPO and PROB groups and, while the change
-    is under way, its BECMG groups. ``first`` to ``last`` (exclusive) are its slots."""
+    """Add one TAF. ``temporary`` holds, in the order written, its TEMPO and PROB groups
+    and, while the change is under way, its BECMG groups. ``first`` to ``last``
+    (exclusive) are its slots."""
     changes = sorted(temporary, key=lambda group: group.start)
     for element, check in _CHECKS.items():
         total = into.elements[element]
@@ -223,7 +228,8 @@ def measure(
             if slot < first or seen is None:
                 continue
             main = check(seen, prevailing[step][1])
-            # Of two groups that state the element at once, the first counts.
+            # Of two groups that state the element at once, the one that began first
+            # counts, and of one start the one written first.
             index = next(
                 (
                     i
@@ -237,10 +243,11 @@ def measure(
                     total.slots += 1
                     total.right += main
                 continue
+            time = times.setdefault(index, _GroupTime())
+            time.period += 1
             called = check(seen, changes[index].group)
             if main is None and called is None:
                 continue
-            time = times.setdefault(index, _GroupTime())
             time.slots += 1
             time.main_right += bool(main)
             time.group_judged += called is not None

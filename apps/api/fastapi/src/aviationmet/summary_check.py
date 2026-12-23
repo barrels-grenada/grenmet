@@ -21,6 +21,7 @@ the instructions require digits. A wrong rejection costs only the summary.
 
 import hashlib
 import re
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from . import summary_phenomena
@@ -113,8 +114,26 @@ def _structured(token: str, kinds: Kinds) -> bool:
 
 #: A validity or change period that ends at midnight (1800/1824), and its last day.
 _ENDS_AT_24 = re.compile(r"^\d{4}/(\d{2})24$")
-MAX_DAY = 31
-MIN_LAST_DAY = 28
+#: The end of a text up to a number that is named as a day: "until 00:00 UTC on day ".
+_DAY_BEFORE = re.compile(r"\bday ?$", re.IGNORECASE)
+#: A TAF covers at most 30 hours, so any of its periods ends within this many days.
+_DAYS_COVERED = 3
+
+
+def days_after_midnight(taf: str, ends: datetime | None) -> set[Decimal]:
+    """The day numbers a summary may give for an hour 24 in the TAF: hour 24 of the 18th
+    is hour 00 of the 19th. ``ends`` is the end of the TAF, which names the month; without
+    it there are none."""
+    days: set[Decimal] = set()
+    if ends is None:
+        return days
+    for token in normalise(taf).split():
+        if match := _ENDS_AT_24.match(token):
+            for back in range(_DAYS_COVERED):
+                day = ends - timedelta(days=back)
+                if day.day == int(match.group(1)):
+                    days.add(_num((day + timedelta(days=1)).day))
+    return days
 
 
 def allowed_by_kind(*reports: str) -> Kinds:
@@ -124,13 +143,6 @@ def allowed_by_kind(*reports: str) -> Kinds:
         for token in normalise(report).split():
             if _structured(token, kinds):
                 continue
-            if match := _ENDS_AT_24.match(token):
-                # Hour 24 is hour 00 of the next day, the 1st after a month's last.
-                day = int(match.group(1))
-                if day < MAX_DAY:
-                    _add(kinds, "time", day + 1)
-                if day >= MIN_LAST_DAY:
-                    _add(kinds, "time", 1)
             # Time and validity groups (191600Z, 1912/2012, FM201800, PROB30):
             # the whole run, and the day, hour and minute pairs inside it.
             for run in re.findall(r"\d+", token):
@@ -171,15 +183,17 @@ def _unit_kind(match: re.Match[str]) -> str | None:
     return None
 
 
-def _invented(text: str, kinds: Kinds) -> bool:
-    """Whether the text holds a number its reports do not allow, for the unit it names."""
+def _invented(text: str, kinds: Kinds, days: set[Decimal]) -> bool:
+    """Whether the text holds a number its reports do not allow, for the unit it names.
+    ``days`` are allowed after the word "day" only: as an hour they would be wrong."""
     cleaned = re.sub(r"\bminus\s+(?=\d)", "-", _THOUSANDS.sub("", text))
     everything = allowed_numbers_from(kinds)
     for match in _QUANTITY.finditer(cleaned):
         value = _num(match.group("n"))
         kind = _unit_kind(match)
         if kind is None:
-            if value not in everything:
+            named = value in days and _DAY_BEFORE.search(cleaned[: match.start()])
+            if value not in everything and not named:
                 return True
         elif kind == "temp":
             signed = -value if match.group("sign") else value
@@ -198,17 +212,21 @@ def _fields(summary: SummaryText) -> list[str]:
     return [summary.headline, summary.now, *summary.next_hours, *summary.hazards]
 
 
-def rejection_reason(summary: SummaryText, *, taf: str, metar: str) -> str | None:
-    """Why this summary must not be shown, or ``None`` when it passes."""
+def rejection_reason(
+    summary: SummaryText, *, taf: str, metar: str, taf_ends: datetime | None = None
+) -> str | None:
+    """Why this summary must not be shown, or ``None`` when it passes. ``taf_ends`` is the
+    end of the TAF as stored: its text does not name the month."""
     if len(summary.headline) > HEADLINE_MAX:
         return "headline too long"
     kinds = allowed_by_kind(taf, metar)
+    days = days_after_midnight(taf, taf_ends)
     for text in _fields(summary):
         if not text.strip():
             return "empty field"
         if _ADVICE.search(text):
             return "advice"
-        if _invented(text, kinds):
+        if _invented(text, kinds, days):
             return "number not in report"
     texts = _fields(summary)
     present, required = summary_phenomena.stated(taf, metar)

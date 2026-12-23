@@ -216,7 +216,8 @@ def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
     in which nothing could be read.
 
     Weather stands before the cloud in a report, so its absence means fair weather
-    only when the report goes on to the cloud. A text cut short says nothing.
+    only when the report goes on to the cloud. A text cut short says nothing, and nor
+    does a station that measured neither the visibility nor the cloud.
     ``light_rain`` off reads light rain as no rain."""
     tokens = [t for t in re.split(r"[\s=]+", text.strip().upper()) if t]
     end = next((i for i, t in enumerate(tokens) if t in _TREND), len(tokens))
@@ -264,7 +265,8 @@ def read_report(text: str, *, light_rain: bool = True) -> Conditions | None:
         and not (past_weather or weather_stated or weather_unknown)
     ):
         return None
-    if not (weather_stated or past_weather):
+    looked = sky_stated or (ceiling_unknown and metres is not None)
+    if not (weather_stated or looked):
         weather_unknown = True
     ceiling = (
         None

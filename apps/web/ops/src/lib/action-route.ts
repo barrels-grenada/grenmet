@@ -11,15 +11,11 @@ import {
   draftCookies,
   SIGNED_OUT_REASON,
 } from "@/lib/draft";
+import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody } from "@/lib/inputs";
 import type { FormKind } from "@/lib/notice";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
-import {
-  isSameOrigin,
-  isSecure,
-  signInAfterPost,
-  wantsJson,
-} from "@/lib/request-guards";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
 const AFTER_PATH = /[?#]/u;
@@ -186,6 +182,13 @@ function tooLarge(
     form,
     "too-large",
     back ?? `/${encodeURIComponent(org)}`
+  );
+}
+
+/** Secure in production and on any https request; only plain-http local development gets a non-Secure cookie. The visitor-sent X-Forwarded-Proto is never consulted. */
+function isSecure(request: Request): boolean {
+  return (
+    env.NODE_ENV === "production" || new URL(request.url).protocol === "https:"
   );
 }
 

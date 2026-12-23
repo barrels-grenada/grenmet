@@ -122,6 +122,16 @@ describe("posts without a session cookie", () => {
     });
   });
 
+  it("marks the lost post cookie Secure in production", () => {
+    mode.nodeEnv = "production";
+    try {
+      const response = post("gaa/incident");
+      expect(response.cookies.get("ops_lost.gaa")?.secure).toBe(true);
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  });
+
   it.each(["%2Fother/incidents/inc_1/note", "gaa/incidents/%2Fother/note"])(
     "falls back to home for an invalid path %s",
     (path) => {

@@ -88,7 +88,6 @@ describe.each([
       path: "/gaa/incidents/inc_1",
       maxAge: 600,
       httpOnly: true,
-      secure: true,
     });
   });
 });

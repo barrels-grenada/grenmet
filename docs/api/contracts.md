@@ -3333,7 +3333,10 @@ optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
 warning `long_past` on `day`, except for a correction: the form takes the month from its
 clock, so a mistyped day can land a month back. It is never refused, because missed hours
-are keyed late from paper. `.../publish` (WIS2) answers
+are keyed late from paper. The list gives the same warning for an entry that waits for
+approval and was entered 20 hours or more after its hour (not for a correction or an
+imported sheet). A correction that leaves out `station_name` or `aerodrome_icao` keeps the
+value of the entry it replaces; `null` clears it. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review

@@ -56,22 +56,42 @@ def long_past(observed_at: datetime, *, now: datetime) -> list[SynopValidationIs
     """
     if observed_at.tzinfo is None:
         observed_at = observed_at.replace(tzinfo=UTC)
-    ago = now - observed_at
-    if ago < LONG_AGO:
+    if (days := _days_late(observed_at, now)) is None:
         return []
-    days = round(ago / timedelta(days=1))
     return [
-        SynopValidationIssue(
-            field="day",
-            code=LONG_PAST,
-            message=(
-                f"This hour is {days} day{'' if days == 1 else 's'} ago: "
-                f"{_utc_text(observed_at)}. If you are not entering a missed hour, "
-                "check the day and the hour."
-            ),
-            severity="warning",
+        _late(
+            f"This hour is {days} ago: {_utc_text(observed_at)}. If you are not entering "
+            "a missed hour, check the day and the hour."
         )
     ]
+
+
+def entered_late(
+    observed_at: datetime, entered: datetime
+) -> list[SynopValidationIssue]:
+    """The same note for the reviewer of a saved entry, by the time it was entered."""
+    if (days := _days_late(observed_at, entered)) is None:
+        return []
+    return [
+        _late(
+            f"Entered {days} after its hour, {_utc_text(observed_at)}. If it is not a "
+            "missed hour, the day or the hour can be wrong."
+        )
+    ]
+
+
+def _days_late(observed_at: datetime, entered: datetime) -> str | None:
+    late = entered - observed_at
+    if late < LONG_AGO:
+        return None
+    days = round(late / timedelta(days=1))
+    return f"{days} day{'' if days == 1 else 's'}"
+
+
+def _late(message: str) -> SynopValidationIssue:
+    return SynopValidationIssue(
+        field="day", code=LONG_PAST, message=message, severity="warning"
+    )
 
 
 def check(

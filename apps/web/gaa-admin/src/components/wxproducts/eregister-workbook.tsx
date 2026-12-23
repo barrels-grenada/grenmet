@@ -741,7 +741,7 @@ export function ERegisterWorkbook({
           )}
           {/* A check that was only asked for; an approval says it in its own words. */}
           {validationStatus === "error" &&
-            saveStatus === "idle" &&
+            saveStatus !== "unchecked" &&
             approval?.status !== "error" && (
               <p className="text-destructive text-xs" role="alert">
                 The checks could not run. Try again.

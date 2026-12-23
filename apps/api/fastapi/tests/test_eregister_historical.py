@@ -315,6 +315,10 @@ async def test_review_day_skips_records_changed_since_the_reviewer_loaded_them(
         cl1_tests.cells(c2=1, c3=10),
     )
     await as_staff(db_async, "eregister.days.review")
+    await register_exec(
+        "UPDATE register_observations SET updated_at ="
+        " date_trunc('second', updated_at) + interval '100 milliseconds'"
+    )
     loaded = await register_rows(
         "SELECT id, updated_at FROM register_observations ORDER BY observed_at"
     )
@@ -323,10 +327,11 @@ async def test_review_day_skips_records_changed_since_the_reviewer_loaded_them(
     ]
     # A page opened before the update sends whole seconds.
     seen[1]["updated_at"] = loaded[1]["updated_at"].replace(microsecond=0).isoformat()
-    # One record is saved after the day was loaded; the reviewer never saw its new version.
+    # One record is saved after the day was loaded, within the same second; the reviewer
+    # never saw its new version.
     await register_exec(
-        "UPDATE register_observations SET updated_at = updated_at + interval '5 minutes'"
-        " WHERE id = :id",
+        "UPDATE register_observations SET updated_at ="
+        " updated_at + interval '800 milliseconds' WHERE id = :id",
         id=str(loaded[0]["id"]),
     )
     response = await client.post(

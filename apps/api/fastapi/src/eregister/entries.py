@@ -466,13 +466,17 @@ async def correct(
             history,
             station_id=old["station_id"],
         )
+    sent = data.model_fields_set
     values: dict[str, Any] = {
         **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
         "id": str(uuid4()),
         "station_id": old["station_id"],
-        "station_name": data.station_name or old["station_name"],
-        "aerodrome_icao": data.aerodrome_icao or old["aerodrome_icao"],
+        # Left out keeps the value of the replaced entry; an empty one clears it.
+        **{
+            name: (getattr(data, name) or None) if name in sent else old[name]
+            for name in ("station_name", "aerodrome_icao")
+        },
         "kind": old["kind"],
         "observed_at": old["observed_at"],
         "actor_id": str(user.id),
@@ -536,6 +540,16 @@ def listing_row(
             and row["supersedes_id"] is None
         ):
             item.issues = cl1_import.merge_sheet_gaps(item.issues)
+        # For the reviewer, as the observer saw it. The hours of a sheet are all past.
+        if (
+            row["state"] in transitions.PENDING_STATES
+            and row["supersedes_id"] is None
+            and not cl1_import.is_imported(body.get("notes"))
+        ):
+            item.issues = [
+                *item.issues,
+                *observation_date.entered_late(row["observed_at"], row["created_at"]),
+            ]
         try:
             item.coded = encode.synop_tac(encode.workbook_from_body(body))
         except ValueError, TypeError:

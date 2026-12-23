@@ -227,7 +227,7 @@ const allSidebarItems: AdminNavGroup[] = [
         title: "Janitor",
         icon: <SprayCan />,
         subItems: [
-          { id: "janitor-overview", title: "Overview", url: "/janitor" },
+          { id: "janitor-overview", title: "Today", url: "/janitor" },
           {
             id: "janitor-problems",
             title: "Problems",
@@ -288,7 +288,8 @@ const allSidebarItems: AdminNavGroup[] = [
 /**
  * Items hidden from the sidebar (and the search dialog, which reads it) while
  * the owner's focus is GMS-only (15 Dec 2026). The entries above stay as they
- * are; delete an id from this list to bring its item back.
+ * are; delete an id from this list to bring its item back for everybody.
+ * `sidebarFor` brings Janitor back for the people who work with it (#2893).
  */
 export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
   "calendar",
@@ -310,6 +311,26 @@ export function visibleSidebarGroups(
 }
 
 export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
+
+/** Hidden modules that the signed-in person has rights in. */
+export interface MenuRights {
+  readonly janitor: boolean;
+  readonly janitorProblems: boolean;
+}
+
+export const NO_MENU_RIGHTS: MenuRights = {
+  janitor: false,
+  janitorProblems: false,
+};
+
+/** One person's sidebar: Janitor comes back for who has the janitor rights. */
+export function sidebarFor(rights: MenuRights): NavGroup[] {
+  if (!rights.janitor) return sidebarItems;
+  const hidden = new Set(HIDDEN_SIDEBAR_ITEM_IDS);
+  hidden.delete("janitor");
+  if (!rights.janitorProblems) hidden.add("janitor-problems");
+  return visibleSidebarGroups(allSidebarItems, hidden);
+}
 
 export { allSidebarItems };
 

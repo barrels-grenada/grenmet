@@ -8,15 +8,7 @@ import {
   BreadcrumbSeparator,
 } from "@barrelsgd/ui/components/ui/breadcrumb";
 import { Card } from "@barrelsgd/ui/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@barrelsgd/ui/components/ui/empty";
 import type { LucideIcon } from "lucide-react";
-import { RadioTower } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -158,25 +150,4 @@ export function AppaBadge({ level }: { level: number | null }) {
 
 export function InactiveBadge({ active }: { active: boolean }) {
   return active ? null : <Badge variant="light-light">Inactive</Badge>;
-}
-
-/** Placeholder for monitoring data that arrives once the janitor app is live. */
-export function AwaitingFieldData({
-  description,
-  title,
-}: {
-  description: string;
-  title: string;
-}) {
-  return (
-    <Empty className="border border-dashed py-8">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <RadioTower />
-        </EmptyMedia>
-        <EmptyTitle className="text-sm">{title}</EmptyTitle>
-        <EmptyDescription className="text-xs">{description}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
 }

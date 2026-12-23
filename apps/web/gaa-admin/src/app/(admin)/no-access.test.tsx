@@ -30,9 +30,11 @@ import JanitorLabelsPage from "./janitor/areas/labels/page";
 import JanitorAreasPage from "./janitor/areas/page";
 import JanitorPage from "./janitor/page";
 import JanitorProblemsPage from "./janitor/problems/page";
+import JanitorProgrammePage from "./janitor/programme/page";
 import JanitorSetupPage from "./janitor/setup/page";
 import JanitorShiftsPage from "./janitor/shifts/page";
 import JanitorStaffPage from "./janitor/staff/page";
+import JanitorBuildingTodayPage from "./janitor/today/[building]/page";
 
 const NO_JANITOR_ACCESS = { canView: false, canManageCatalogue: false };
 const VIEWER_NO_CATALOGUE = { canView: true, canManageCatalogue: false };
@@ -46,7 +48,16 @@ beforeEach(() => {
 
 describe("janitor pages without janitorial access", () => {
   it.each([
-    ["the overview", () => JanitorPage(noSearch())],
+    ["today", () => JanitorPage(noSearch())],
+    [
+      "one building today",
+      () =>
+        JanitorBuildingTodayPage({
+          params: Promise.resolve({ building: "1" }),
+          ...noSearch(),
+        }),
+    ],
+    ["the programme", () => JanitorProgrammePage(noSearch())],
     ["problems", () => JanitorProblemsPage(noSearch())],
     ["areas", () => JanitorAreasPage(noSearch())],
     ["labels", () => JanitorLabelsPage(noSearch())],

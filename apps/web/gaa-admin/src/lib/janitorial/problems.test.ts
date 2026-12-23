@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  handledFor,
+  newProblems,
   pageParam,
   photoCount,
   problemCount,
@@ -9,7 +11,12 @@ import {
   reporterName,
   toProblemViews,
 } from "./problems";
-import { openProblem, staffList, terminal } from "./test-fixtures";
+import {
+  handledProblem,
+  openProblem,
+  staffList,
+  terminal,
+} from "./test-fixtures";
 
 const NBSP = "\u00A0";
 const NOW = "2027-01-12T13:48:00Z"; // Tuesday 9:48 am in Grenada
@@ -105,6 +112,28 @@ describe("problemCount", () => {
   it("claims no exact number for a full list", () => {
     expect(problemCount(199)).toBe("199");
     expect(problemCount(200)).toBe("200 or more");
+  });
+
+  it("claims none for a part of a full list either", () => {
+    expect(problemCount(12, 200)).toBe("12 or more");
+    expect(problemCount(12, 14)).toBe("12");
+  });
+});
+
+describe("newProblems", () => {
+  it("leaves out what somebody has in hand", () => {
+    expect(newProblems([openProblem, handledProblem])).toEqual([openProblem]);
+  });
+});
+
+describe("handledFor", () => {
+  it.each([
+    ["2027-01-12T13:30:00Z", "18 min"],
+    ["2027-01-12T12:19:00Z", "1 h 29 min"],
+    ["2027-01-09T13:00:00Z", "3 days"],
+    ["2027-01-12T13:49:00Z", "0 min"],
+  ])("says how long since %s", (since, words) => {
+    expect(handledFor(since, NOW)).toBe(words);
   });
 });
 

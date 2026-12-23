@@ -14,9 +14,9 @@ import { notFound } from "next/navigation";
 import { Panel } from "@/app/(admin)/_components/panel";
 import { NeedsAccess } from "@/components/access/needs-access";
 import { AreaEditButton, TaskButton } from "@/components/janitorial/area-forms";
+import { AreaToday } from "@/components/janitorial/area-today";
 import {
   AppaBadge,
-  AwaitingFieldData,
   CadenceBadge,
   InactiveBadge,
   JanitorHeader,
@@ -26,8 +26,11 @@ import {
 import { QrSymbol } from "@/components/janitorial/qr-labels";
 import {
   getJanitorialAccess,
+  getJanitorialAreaQr,
   getJanitorialCatalogue,
+  getJanitorialShiftOverview,
 } from "@/db/janitorial/queries";
+import { getShiftPatterns } from "@/db/janitorial/today";
 import { env } from "@/env";
 import {
   APPA_LEVEL_LABELS,
@@ -35,7 +38,8 @@ import {
   occurrencesPerDay,
 } from "@/lib/janitorial/catalogue";
 import { formatFrequency, formatPerDay } from "@/lib/janitorial/format";
-import { qrMatrix, qrPayload } from "@/lib/janitorial/qr";
+import { labelLink, qrMatrix } from "@/lib/janitorial/qr";
+import { chosenRun, shiftsAround } from "@/lib/janitorial/today";
 
 export const metadata: Metadata = {
   title: "Janitorial area",
@@ -62,7 +66,7 @@ export default async function JanitorAreaPage({
       />
     );
   }
-  const { buildings } = await getJanitorialCatalogue();
+  const { buildings, sites } = await getJanitorialCatalogue();
   const found = findArea(buildings, areaId);
   if (!found) notFound();
   const { area, building, row, section } = found;
@@ -70,6 +74,17 @@ export default async function JanitorAreaPage({
   const site = area.code.slice(0, 3);
   const canEdit = access.canManageCatalogue;
   const location = [building.name, section?.name].filter(Boolean).join(" · ");
+  const now = new Date().toISOString();
+  const [today, label] = await Promise.all([
+    readToday(
+      building.id,
+      area.id,
+      sites.find((value) => value.id === building.siteId)?.code,
+      now
+    ),
+    // The API gives the signed label only to who manages shifts here.
+    access.canManageShifts ? getJanitorialAreaQr(area.id) : null,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -109,7 +124,7 @@ export default async function JanitorAreaPage({
         />
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Panel
             description="What the specification requires in this area."
@@ -214,6 +229,15 @@ export default async function JanitorAreaPage({
         </div>
 
         <div className="space-y-4">
+          {today ? (
+            <AreaToday
+              area={today.area}
+              buildingId={building.id}
+              canSeeProblems={access.canManageShifts}
+              now={now}
+              run={today.run}
+            />
+          ) : null}
           <Panel title="Service level">
             <dl className="space-y-2 text-sm">
               <div className="flex items-center justify-between gap-2">
@@ -258,37 +282,47 @@ export default async function JanitorAreaPage({
               </div>
             </dl>
           </Panel>
-          <Panel
-            action={{
-              href: `/janitor/areas/labels?site=${site}&building=${building.id}`,
-              label: "Print labels",
-            }}
-            description="Cleaners scan this to check in."
-            title="QR label"
-          >
-            <div className="flex items-center gap-4">
-              <QrSymbol
-                className="size-28 shrink-0 rounded-sm"
-                qr={qrMatrix(qrPayload(area.code, env.JANITOR_APP_URL))}
-                title={`QR code for ${area.code}`}
-              />
-              <p className="font-mono text-sm">{area.code}</p>
-            </div>
-          </Panel>
-          <Panel title="Recent visits">
-            <AwaitingFieldData
-              description="Check-ins and completed tasks for this area will be listed here."
-              title="No visits yet"
-            />
-          </Panel>
-          <Panel title="Issues & inspections">
-            <AwaitingFieldData
-              description="Reported problems and supervisor scores for this area will appear here."
-              title="Nothing recorded yet"
-            />
-          </Panel>
+          {label ? (
+            <Panel
+              action={{
+                href: `/janitor/areas/labels?site=${site}&building=${building.id}`,
+                label: "Print labels",
+              }}
+              description="Cleaners scan this to check in."
+              title="QR label"
+            >
+              <div className="flex items-center gap-4">
+                <QrSymbol
+                  className="size-28 shrink-0 rounded-sm"
+                  qr={qrMatrix(labelLink(label.path, env.JANITOR_APP_URL))}
+                  title={`QR code for ${area.code}`}
+                />
+                <p className="font-mono text-sm">{area.code}</p>
+              </div>
+            </Panel>
+          ) : null}
         </div>
       </div>
     </div>
   );
+}
+
+/** How the area stands on the shift that runs now, or null without a shift. */
+async function readToday(
+  buildingId: number,
+  areaId: number,
+  site: string | undefined,
+  now: string
+) {
+  if (!site) return null;
+  const patterns = await getShiftPatterns(site, now);
+  const run = chosenRun(patterns, shiftsAround(patterns, now), {}, now);
+  if (!run) return null;
+  const { areas } = await getJanitorialShiftOverview({
+    buildingId,
+    date: run.workDate,
+    shiftPatternId: run.patternId,
+  });
+  const area = areas.find((value) => value.areaId === areaId);
+  return area ? { area, run } : null;
 }

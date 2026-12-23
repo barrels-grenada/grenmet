@@ -1,4 +1,5 @@
 import {
+  janitorialAcknowledgeProblem,
   janitorialCreateArea,
   janitorialCreateAreaBodySchema,
   janitorialCreateBuilding,
@@ -156,6 +157,9 @@ export const grantBuildings = (body: unknown) =>
 
 export const revokeGrant = (grantId: string) =>
   janitorialRevokeGrant({ path: { grant_id: grantId } }).unwrap();
+
+export const takeProblem = (problemId: string) =>
+  janitorialAcknowledgeProblem({ path: { problem_id: problemId } }).unwrap();
 
 export const resolveProblem = (problemId: string, body: unknown) =>
   janitorialResolveProblem({

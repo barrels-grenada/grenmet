@@ -5,6 +5,7 @@ import type {
 import Link from "next/link";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import {
+  newProblems,
   PROBLEM_LABELS,
   problemCount,
   problemsHref,
@@ -13,7 +14,7 @@ import {
 
 const SHOWN = 3;
 
-/** The newest unsorted reports in these buildings, each one tap from its detail. */
+/** The newest reports nobody has taken on in these buildings, each one tap away. */
 export function NewProblems({
   buildings,
   now,
@@ -21,18 +22,20 @@ export function NewProblems({
 }: {
   buildings: Pick<JanitorialBuilding, "id" | "name">[];
   now: string;
-  /** New reports of every building in scope, newest first. */
+  /** Open reports of every building in scope, newest first. */
   problems: SupervisorProblem[];
 }) {
   const names = new Map(buildings.map(({ id, name }) => [id, name]));
-  const here = problems.filter((problem) => names.has(problem.buildingId));
+  const here = newProblems(problems).filter((problem) =>
+    names.has(problem.buildingId)
+  );
   return (
     <Panel
       action={{ href: problemsHref({ status: "open" }), label: "All problems" }}
       description="Reported by cleaners and visitors at this airport."
       title={
         here.length > 0
-          ? `New problems, ${problemCount(here.length)}`
+          ? `New problems, ${problemCount(here.length, problems.length)}`
           : "New problems"
       }
     >

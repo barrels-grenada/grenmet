@@ -60,9 +60,34 @@ export function problemsHref({
 /** The most reports the API returns in one list. */
 export const OPEN_PROBLEMS_LIMIT = 200;
 
-/** A full list may go on, so it never claims an exact number. */
-export function problemCount(shown: number): string {
-  return shown >= OPEN_PROBLEMS_LIMIT ? `${shown} or more` : String(shown);
+/** A full list may go on, so a part of it never claims an exact number. */
+export function problemCount(count: number, listed = count): string {
+  return listed >= OPEN_PROBLEMS_LIMIT ? `${count} or more` : String(count);
+}
+
+/** Open reports nobody has taken on yet. */
+export function newProblems<T extends SupervisorProblem>(problems: T[]): T[] {
+  return problems.filter((problem) => !isHandled(problem));
+}
+
+export function isHandled(
+  problem: Pick<SupervisorProblem, "handledSince" | "status">
+): boolean {
+  return problem.status === "open" && Boolean(problem.handledSince);
+}
+
+const HOUR_MINUTES = 60;
+
+/** How long somebody has had it, e.g. "1 h 29 min"; the time shows what got stuck. */
+export function handledFor(since: string, now: string): string {
+  const minutes = Math.max(
+    0,
+    Math.floor((new Date(now).getTime() - new Date(since).getTime()) / 60_000)
+  );
+  if (minutes < HOUR_MINUTES) return `${minutes} min`;
+  const hours = Math.floor(minutes / HOUR_MINUTES);
+  if (hours >= 48) return `${Math.floor(hours / 24)} days`;
+  return `${hours} h ${minutes % HOUR_MINUTES} min`;
 }
 
 /** A report with the names a supervisor knows it by. */

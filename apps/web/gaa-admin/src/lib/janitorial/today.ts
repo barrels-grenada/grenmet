@@ -1,0 +1,312 @@
+// Pure views over the shift overview (`/api/v1/janitorial/buildings/{id}/shift-overview`)
+// for the supervisor's Today pages. The API decides how an area stands; nothing
+// here works out late or missed. Kept React-free so it is unit-testable.
+
+import type {
+  JanitorialOverviewArea,
+  JanitorialOverviewPerson,
+  JanitorialShiftOverview,
+  JanitorialShiftPattern,
+} from "@barrelsgd/api-client";
+import type { Route } from "next";
+import { clockTime } from "./problems";
+import { addDays, dayLabel, grenadaToday } from "./week";
+
+export type AreaStatus = JanitorialOverviewArea["status"];
+
+/** The word beside each sign; the same facts are never told by colour alone. */
+export const STATUS_LABELS: Record<AreaStatus, string> = {
+  done: "Done",
+  due: "Not yet",
+  late: "Late",
+  missed: "Missed",
+  not_planned: "No cleaner set",
+  under_way: "Under way",
+  unfinished: "Not finished",
+  unknown: "Not known",
+};
+
+export type ShiftPhase = "ended" | "next" | "now";
+
+/** One shift on one date, with its times in the airports' zone. */
+export interface ShiftRun {
+  endsAt: string;
+  name: string;
+  patternId: number;
+  phase: ShiftPhase;
+  startsAt: string;
+  /** The date the shift begins on; a night shift keeps it past midnight. */
+  workDate: string;
+}
+
+// Grenada is four hours behind UTC all year.
+const OFFSET = "-04:00";
+
+export function shiftRun(
+  pattern: Pick<JanitorialShiftPattern, "endsAt" | "id" | "name" | "startsAt">,
+  workDate: string,
+  now: string
+): ShiftRun {
+  const lastDay =
+    pattern.endsAt <= pattern.startsAt ? addDays(workDate, 1) : workDate;
+  const startsAt = new Date(`${workDate}T${pattern.startsAt}:00${OFFSET}`);
+  const endsAt = new Date(`${lastDay}T${pattern.endsAt}:00${OFFSET}`);
+  const time = new Date(now).getTime();
+  let phase: ShiftPhase = "now";
+  if (endsAt.getTime() <= time) phase = "ended";
+  else if (startsAt.getTime() > time) phase = "next";
+  return {
+    endsAt: endsAt.toISOString(),
+    name: pattern.name,
+    patternId: pattern.id,
+    phase,
+    startsAt: startsAt.toISOString(),
+    workDate,
+  };
+}
+
+/**
+ * The shifts a supervisor asks about: the one that ended last, those that run
+ * now and the one that starts next, in order of time.
+ */
+export function shiftsAround(
+  patterns: JanitorialShiftPattern[],
+  now: string
+): ShiftRun[] {
+  const today = grenadaToday(new Date(now));
+  const runs = patterns
+    .filter((pattern) => pattern.active)
+    .flatMap((pattern) =>
+      [-1, 0, 1].map((days) => shiftRun(pattern, addDays(today, days), now))
+    )
+    .sort(
+      (a, b) =>
+        a.startsAt.localeCompare(b.startsAt) ||
+        a.endsAt.localeCompare(b.endsAt) ||
+        a.patternId - b.patternId
+    );
+  const lastEnd = runs
+    .filter((run) => run.phase === "ended")
+    .map((run) => run.endsAt)
+    .sort()
+    .at(-1);
+  const nextStart = runs.find((run) => run.phase === "next")?.startsAt;
+  return runs.filter(
+    (run) =>
+      run.phase === "now" ||
+      (run.phase === "ended" && run.endsAt === lastEnd) ||
+      (run.phase === "next" && run.startsAt === nextStart)
+  );
+}
+
+/** "9:12 am" today, "yesterday 9:12 am", "tomorrow 6:00 am", else with the day. */
+export function when(iso: string, now: string): string {
+  const day = grenadaToday(new Date(iso));
+  const today = grenadaToday(new Date(now));
+  if (day === today) return clockTime(iso);
+  if (day === addDays(today, -1)) return `yesterday ${clockTime(iso)}`;
+  if (day === addDays(today, 1)) return `tomorrow ${clockTime(iso)}`;
+  return `${dayLabel(day)}, ${clockTime(iso)}`;
+}
+
+/** e.g. "ended 6:00 am", "now until 2:00 pm", "from 2:00 pm". */
+export function shiftTiming(run: ShiftRun, now: string): string {
+  if (run.phase === "ended") return `ended ${when(run.endsAt, now)}`;
+  if (run.phase === "now") return `now until ${when(run.endsAt, now)}`;
+  return `from ${when(run.startsAt, now)}`;
+}
+
+export function buildingHref(
+  buildingId: number,
+  run?: Pick<ShiftRun, "patternId" | "workDate">
+): Route {
+  const query = run
+    ? `?${new URLSearchParams({ date: run.workDate, shift: String(run.patternId) })}`
+    : "";
+  return `/janitor/today/${buildingId}${query}` as Route;
+}
+
+const HOUR = 60;
+const DAY = 24 * HOUR;
+
+/** e.g. "every 30 minutes", "every hour", "once a day"; null without a plan. */
+export function rhythmText(minutes: number | null): string | null {
+  if (minutes === null) return null;
+  if (minutes === DAY) return "once a day";
+  if (minutes % DAY === 0) return `every ${minutes / DAY} days`;
+  if (minutes === HOUR) return "every hour";
+  if (minutes % HOUR === 0) return `every ${minutes / HOUR} hours`;
+  return `every ${minutes} minutes`;
+}
+
+export function lateBy(minutes: number): string {
+  if (minutes < HOUR) return `${minutes} min`;
+  const rest = minutes % HOUR;
+  const hours = `${Math.floor(minutes / HOUR)} h`;
+  return rest === 0 ? hours : `${hours} ${rest} min`;
+}
+
+/** What is known about the area on this shift, in one line. */
+export function areaFacts(area: JanitorialOverviewArea, now: string): string {
+  const facts: (string | null)[] = [];
+  const cleaned = area.lastCompletedAt
+    ? `last done ${when(area.lastCompletedAt, now)}`
+    : null;
+  const started = area.lastStartedAt
+    ? when(area.lastStartedAt, now)
+    : "this shift";
+  switch (area.status) {
+    case "done":
+      facts.push(
+        area.lastCompletedAt ? when(area.lastCompletedAt, now) : null,
+        area.dueAt ? `next due ${when(area.dueAt, now)}` : null
+      );
+      break;
+    case "due":
+      facts.push(
+        area.dueAt ? `due ${when(area.dueAt, now)}` : null,
+        rhythmText(area.rhythmMinutes),
+        cleaned
+      );
+      break;
+    case "late":
+    case "unknown":
+      facts.push(
+        rhythmText(area.rhythmMinutes),
+        cleaned ?? "not done on this shift yet"
+      );
+      break;
+    case "missed":
+      facts.push("no visit on this shift");
+      break;
+    case "not_planned":
+      facts.push("nobody is set for this area on this shift");
+      break;
+    case "under_way":
+      facts.push(`since ${started}`, cleaned);
+      break;
+    case "unfinished":
+      facts.push(`started ${started}, not marked as done`);
+      break;
+    default:
+      area.status satisfies never;
+  }
+  if (area.sentLater) facts.push("sent later by the phone");
+  const text = facts.filter((fact) => fact !== null).join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Areas somebody is set for; the others have no plan to measure against. */
+export function plannedAreas(overview: JanitorialShiftOverview): number {
+  return overview.areas.length - overview.counts.notPlanned;
+}
+
+/** Nobody is set for any area of the building, and nobody came either. */
+export function hasNoCleaner(overview: JanitorialShiftOverview): boolean {
+  return (
+    overview.areas.length > 0 &&
+    overview.cleanersRostered === 0 &&
+    plannedAreas(overview) === 0
+  );
+}
+
+const ORDER: AreaStatus[] = [
+  "late",
+  "missed",
+  "unfinished",
+  "unknown",
+  "under_way",
+  "due",
+  "done",
+  "not_planned",
+];
+
+/** What needs a walk first: the longest late, then missed, then the rest. */
+export function byUrgency(
+  a: JanitorialOverviewArea,
+  b: JanitorialOverviewArea
+): number {
+  return (
+    ORDER.indexOf(a.status) - ORDER.indexOf(b.status) ||
+    (b.minutesLate ?? 0) - (a.minutesLate ?? 0)
+  );
+}
+
+/** Everybody set for the shift in this building, once each. */
+export function cleanersOf(
+  overview: Pick<JanitorialShiftOverview, "areas">
+): JanitorialOverviewPerson[] {
+  const people = new Map<string, JanitorialOverviewPerson>();
+  for (const area of overview.areas) {
+    for (const person of area.assigned) people.set(person.staffId, person);
+  }
+  // Without an account there is no name; those come last.
+  return [...people.values()].sort(
+    (a, b) =>
+      Number(!a.name) - Number(!b.name) ||
+      personName(a).localeCompare(personName(b))
+  );
+}
+
+export function personName(
+  person: Pick<JanitorialOverviewPerson, "name">
+): string {
+  return person.name?.trim() || "a cleaner without an account";
+}
+
+/** "Washroom 2, Gate lounge and 3 more". */
+export function shortList(names: string[], shown = 3): string {
+  if (names.length <= shown) return names.join(", ");
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}
+
+export function countOf(count: number, one: string, more: string): string {
+  return `${count} ${count === 1 ? one : more}`;
+}
+
+/** e.g. "Tuesday 12 January, 9:48 am". */
+export function dateLine(now: string): string {
+  const day = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Grenada",
+    weekday: "long",
+  })
+    .format(new Date(now))
+    .replace(",", "");
+  return `${day}, ${clockTime(now)}`;
+}
+
+const ISO_DATE = /^20\d{2}-\d{2}-\d{2}$/u;
+
+/** 31 February has the right form and is no day. */
+function isDay(date: string): boolean {
+  return !Number.isNaN(Date.parse(date)) && addDays(date, 0) === date;
+}
+
+/**
+ * The shift the URL names, or else the one that runs now, the next, or the last.
+ * A link from an earlier day keeps showing that day.
+ */
+export function chosenRun(
+  patterns: JanitorialShiftPattern[],
+  runs: ShiftRun[],
+  params: Record<string, string | string[] | undefined>,
+  now: string
+): ShiftRun | undefined {
+  const { date, shift } = params;
+  const pattern = patterns.find((value) => String(value.id) === shift);
+  if (
+    pattern &&
+    typeof date === "string" &&
+    ISO_DATE.test(date) &&
+    isDay(date)
+  ) {
+    return shiftRun(pattern, date, now);
+  }
+  return (
+    runs.find((run) => run.phase === "now") ??
+    runs.find((run) => run.phase === "next") ??
+    runs.at(-1)
+  );
+}

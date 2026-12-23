@@ -29,7 +29,8 @@ export function clearSessionCookieOnResponse(response: NextResponse): void {
   _clearSessionCookieOnResponse(getAuthConfig(), response);
 }
 
-async function isBackgroundRender(): Promise<boolean> {
+/** Whether the page renders itself again on a timer (`LiveRefresh`). */
+export async function isBackgroundRender(): Promise<boolean> {
   try {
     return (await cookies()).get(BACKGROUND_REFRESH_COOKIE)?.value === "1";
   } catch {

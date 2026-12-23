@@ -90,7 +90,7 @@ export default async function JanitorProblemsPage({
         items={[
           {
             href: problemsHref({ status: "open" }),
-            label: "New",
+            label: "Open",
             value: "open",
           },
           {

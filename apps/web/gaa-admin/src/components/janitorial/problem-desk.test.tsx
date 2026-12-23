@@ -1,4 +1,5 @@
 import { configureApiClient } from "@barrelsgd/api-client";
+import { SessionUserProvider } from "@barrelsgd/auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
@@ -27,6 +28,7 @@ vi.mock("sonner", () => ({ toast }));
 import type { ProblemStatus } from "@/lib/janitorial/problems";
 import { toProblemViews } from "@/lib/janitorial/problems";
 import {
+  handledProblem,
   openProblem,
   sortedProblem,
   staffList,
@@ -39,12 +41,18 @@ import { ProblemDesk } from "./problem-desk";
 const BASE = "http://localhost";
 const NOW = "2027-01-12T13:48:00Z";
 const SORT = `${BASE}/api/v1/janitorial/problems/:id/resolve`;
+const TAKE = `${BASE}/api/v1/janitorial/problems/:id/acknowledge`;
 const PHOTO = `${BASE}/api/v1/janitorial/problems/:id/photos/:photo/link`;
 
 const BROKEN = "Something broken, Restrooms";
 const EMPTY_SOAP = "Supplies empty, Whole building";
 const NOTE = "Note (optional)";
 const MARK = "Mark as sorted";
+const HANDLE = "I am handling this";
+const TAKE_OVER = "Take it over";
+const ANN_HAS_IT = /^Ann Charles is handling this since 9:30\sam$/u;
+const HALF_PAST_NINE = /^9:30\sam:/u;
+const ANN_TOOK_IT = /Ann Charles took it on/u;
 const FIRST_PHOTO = /^Photo 1 of 2, /u;
 const SECOND_PHOTO = /^Photo 2 of 2, /u;
 const SORTED_AT = /^Sorted 11:42\sam$/u;
@@ -57,6 +65,7 @@ const MARIA_REPORTED = /Maria Joseph reported it/u;
 
 let sent: unknown;
 let links = 0;
+let taken: string[] = [];
 const server = setupServer(
   http.get(PHOTO, ({ params }) => {
     links += 1;
@@ -68,6 +77,10 @@ const server = setupServer(
   http.post(SORT, async ({ request }) => {
     sent = await request.json();
     return HttpResponse.json(sortedProblem);
+  }),
+  http.post(TAKE, ({ params }) => {
+    taken.push(String(params.id));
+    return HttpResponse.json(handledProblem);
   })
 );
 
@@ -81,6 +94,7 @@ afterEach(() => {
   vi.clearAllMocks();
   sent = undefined;
   links = 0;
+  taken = [];
 });
 
 const reports = [openProblem, visitorProblem];
@@ -107,12 +121,25 @@ function desk({
   );
 }
 
-function renderDesk(props: Parameters<typeof desk>[0] = {}) {
+function renderDesk(
+  props: Parameters<typeof desk>[0] = {},
+  signedIn = "Ann Charles"
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrap = (next: Parameters<typeof desk>[0]) => (
-    <QueryClientProvider client={client}>{desk(next)}</QueryClientProvider>
+    <SessionUserProvider
+      user={{
+        email: "ann@example.com",
+        is_active: true,
+        is_superuser: false,
+        full_name: signedIn,
+        id: "9c1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+      }}
+    >
+      <QueryClientProvider client={client}>{desk(next)}</QueryClientProvider>
+    </SessionUserProvider>
   );
   const view = render(wrap(props));
   return {
@@ -230,6 +257,85 @@ describe("one report", () => {
     expect(
       screen.getByRole("link", { name: "Look in Sorted" })
     ).toHaveAttribute("href", "/janitor/problems?status=resolved&problem=gone");
+  });
+});
+
+describe("taking a report on", () => {
+  it("saves who has it, and moves it to the reports in hand", async () => {
+    const { show } = renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: HANDLE }));
+
+    expect(await screen.findByText(ANN_HAS_IT)).toBeInTheDocument();
+    expect(taken).toEqual([openProblem.id]);
+    expect(screen.getByRole("region", { name: "New, 1" })).toBeInTheDocument();
+    const inHand = screen.getByRole("region", { name: "Being handled, 1" });
+    expect(within(inHand).getByRole("link")).toHaveTextContent(
+      "With Ann Charles for 18 min"
+    );
+    // It can still be sorted, and is not offered to the same person again.
+    expect(screen.getByRole("button", { name: MARK })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: HANDLE })).toBeNull();
+    expect(screen.queryByRole("button", { name: TAKE_OVER })).toBeNull();
+    expect(router.refresh).toHaveBeenCalledOnce();
+
+    // Once the list is read again, the list is right, not the saved answer.
+    show({ problems: [openProblem], selectedId: openProblem.id });
+    expect(screen.getByRole("button", { name: HANDLE })).toBeInTheDocument();
+  });
+
+  it("lets another supervisor take it over", async () => {
+    renderDesk(
+      { problems: [handledProblem], selectedId: handledProblem.id },
+      "Lyn Peters"
+    );
+    expect(screen.getByText(ANN_HAS_IT)).toBeInTheDocument();
+    expect(
+      screen.getByText("No new problems.", { exact: false })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: TAKE_OVER }));
+    await waitFor(() => expect(taken).toEqual([handledProblem.id]));
+  });
+
+  it("says when it was not saved, and leaves the report new", async () => {
+    server.use(http.post(TAKE, () => HttpResponse.error()));
+    renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: HANDLE }));
+
+    expect(
+      await screen.findByText(
+        "It was not saved that you are handling this. Try again."
+      )
+    ).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("region", { name: "New, 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: HANDLE })).toBeEnabled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("keeps who had it in the history once it is sorted", () => {
+    const { resolutionNote, resolvedAt, status } = sortedProblem;
+    const sortedAnswer = { resolutionNote, resolvedAt, status };
+    renderDesk({
+      problems: [{ ...handledProblem, ...sortedAnswer }],
+      selectedId: handledProblem.id,
+      status: "resolved",
+    });
+    expect(screen.getByText(ANN_TOOK_IT)).toHaveTextContent(HALF_PAST_NINE);
+  });
+
+  it("says so when a report has no text", () => {
+    renderDesk({
+      problems: [{ ...openProblem, description: "" }],
+      selectedId: openProblem.id,
+    });
+    expect(screen.getByText("Reported without a text.")).toBeInTheDocument();
+  });
+
+  it("tells who reads the note only where somebody does", () => {
+    const { show } = renderDesk({ selectedId: openProblem.id });
+    const reads = "The cleaner reads this note in the Janitor app.";
+    expect(screen.getByText(reads, { exact: false })).toBeInTheDocument();
+    show({ selectedId: visitorProblem.id });
+    expect(screen.queryByText(reads, { exact: false })).toBeNull();
   });
 });
 

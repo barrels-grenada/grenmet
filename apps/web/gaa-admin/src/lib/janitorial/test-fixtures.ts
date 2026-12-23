@@ -4,7 +4,9 @@ import type {
   JanitorialBuilding,
   JanitorialCatalogue,
   JanitorialGrant,
+  JanitorialOverviewArea,
   JanitorialShiftBoard,
+  JanitorialShiftOverview,
   JanitorialStaffList,
   SupervisorProblem,
 } from "@barrelsgd/api-client";
@@ -310,9 +312,73 @@ export const visitorProblem: SupervisorProblem = {
   source: "public",
 };
 
+/** Ann has had the left tap in hand since 9:30 am. */
+export const handledProblem: SupervisorProblem = {
+  ...openProblem,
+  handledBy: "Ann Charles",
+  handledSince: "2027-01-12T13:30:00Z",
+};
+
 export const sortedProblem: SupervisorProblem = {
   ...openProblem,
   resolutionNote: "New washer fitted.",
   resolvedAt: "2027-01-12T15:42:00Z",
   status: "resolved",
 };
+
+/** Maria's restrooms: every 30 minutes, last done at 9:00 am, 18 minutes late. */
+export const overviewArea: JanitorialOverviewArea = {
+  areaCode: "GND-A0010",
+  areaId: 10,
+  areaName: "Restrooms",
+  assigned: [
+    {
+      lastScanArea: "Reception Area",
+      lastScanAt: "2027-01-12T13:38:00Z",
+      name: "Maria Joseph",
+      staffId: "5f2b8e0a-7c1d-4e3f-8a9b-0c1d2e3f4a5b",
+    },
+  ],
+  dueAt: "2027-01-12T13:30:00Z",
+  lastCompletedAt: "2027-01-12T13:00:00Z",
+  lastStartedAt: "2027-01-12T12:50:00Z",
+  minutesLate: 18,
+  openProblems: 0,
+  rhythmMinutes: 30,
+  sentLater: false,
+  status: "late",
+  visitedBy: [],
+};
+
+/** A morning shift at the terminal with these areas, counted as the API does. */
+export function overview(
+  areas: JanitorialOverviewArea[],
+  change: Partial<JanitorialShiftOverview> = {}
+): JanitorialShiftOverview {
+  const count = (status: JanitorialOverviewArea["status"]) =>
+    areas.filter((value) => value.status === status).length;
+  return {
+    areas,
+    buildingId: 1,
+    cleanersRostered: new Set(
+      areas.flatMap((value) => value.assigned.map((person) => person.staffId))
+    ).size,
+    counts: {
+      done: count("done"),
+      due: count("due"),
+      late: count("late"),
+      missed: count("missed"),
+      notPlanned: count("not_planned"),
+      openProblems: areas.reduce((sum, value) => sum + value.openProblems, 0),
+      underWay: count("under_way"),
+      unfinished: count("unfinished"),
+      unknown: count("unknown"),
+    },
+    endsAt: "2027-01-12T18:00:00Z",
+    shiftName: "Morning",
+    shiftPatternId: 1,
+    startsAt: "2027-01-12T10:00:00Z",
+    workDate: "2027-01-12",
+    ...change,
+  };
+}

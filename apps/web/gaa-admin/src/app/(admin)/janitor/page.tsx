@@ -1,55 +1,62 @@
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@barrelsgd/ui/components/ui/table";
-import { Building2, ListChecks, MapPin, Timer } from "lucide-react";
-import type { Metadata } from "next";
+  AlertTriangle,
+  CircleAlert,
+  CircleX,
+  MessageSquareWarning,
+} from "lucide-react";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/app/(admin)/_components/live-refresh";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import { NeedsAccess } from "@/components/access/needs-access";
+import { AreaLegend } from "@/components/janitorial/area-mark";
+import { AreaRow } from "@/components/janitorial/area-row";
 import { NewProblems } from "@/components/janitorial/new-problems";
 import {
-  AwaitingFieldData,
   JanitorHeader,
   Kpi,
   SiteSwitcher,
 } from "@/components/janitorial/portal";
+import { ShiftCell } from "@/components/janitorial/shift-cell";
 import {
   getJanitorialAccess,
   getJanitorialCatalogue,
   getJanitorialProblems,
 } from "@/db/janitorial/queries";
+import { getBuildingShifts, getShiftPatterns } from "@/db/janitorial/today";
+import { siteParam } from "@/lib/janitorial/catalogue";
 import {
-  flattenAreas,
-  highFrequencyAreas,
-  siteParam,
-  summarise,
-  workloadByBuilding,
-} from "@/lib/janitorial/catalogue";
-import { formatFrequency, formatPerDay } from "@/lib/janitorial/format";
-import { OPEN_PROBLEMS_LIMIT } from "@/lib/janitorial/problems";
+  newProblems,
+  OPEN_PROBLEMS_LIMIT,
+  problemCount,
+} from "@/lib/janitorial/problems";
+import {
+  buildingHref,
+  byUrgency,
+  countOf,
+  dateLine,
+  hasNoCleaner,
+  shiftsAround,
+} from "@/lib/janitorial/today";
+import { grenadaToday, weekStart } from "@/lib/janitorial/week";
 
 export const metadata: Metadata = {
-  title: "Janitorial",
-  description:
-    "Monitor GAA airport cleaning — workload, high-frequency areas, and contractor service.",
+  title: "Cleaning today",
+  description: "What is late, missed or done today, by building and shift.",
 };
 
 export const dynamic = "force-dynamic";
 
-const HIGH_FREQUENCY_LIMIT = 8;
+const FIRST_SHOWN = 5;
 
-export default async function JanitorPage({
+export default async function JanitorTodayPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const site = siteParam((await searchParams).site);
-  // Failures propagate to (admin)/error.tsx, which reports them and offers retry.
+  // Failures propagate to (admin)/error.tsx: no area is shown as done or missed
+  // until everything is known.
   const access = await getJanitorialAccess();
   if (!access.canView) {
     return (
@@ -59,193 +66,250 @@ export default async function JanitorPage({
       />
     );
   }
-  const [catalogue, problems] = await Promise.all([
+  const now = new Date().toISOString();
+  const [catalogue, patterns, problems] = await Promise.all([
     getJanitorialCatalogue(site),
+    getShiftPatterns(site, now),
     // Only supervisors may read reports; the others get no panel.
     access.canManageShifts
       ? getJanitorialProblems({ limit: OPEN_PROBLEMS_LIMIT, status: "open" })
       : null,
   ]);
-  const { buildings } = catalogue;
-  const rows = flattenAreas(buildings);
-  const summary = summarise(buildings, rows);
-  const workload = workloadByBuilding(buildings, rows);
-  const watchList = highFrequencyAreas(rows, HIGH_FREQUENCY_LIMIT);
   const siteName =
     catalogue.sites.find((value) => value.code === site)?.name ?? site;
+  const buildings = catalogue.buildings.filter(
+    (building) => building.active && building.areas.some((area) => area.active)
+  );
+  const runs = shiftsAround(patterns, now);
+  const byBuilding = await getBuildingShifts(
+    buildings.map((building) => building.id),
+    runs
+  );
+  const all = byBuilding.flatMap(({ shifts }) => shifts);
+  const late = byBuilding
+    .flatMap(({ buildingId, shifts }) =>
+      shifts.flatMap(({ overview, run }) =>
+        overview.areas
+          .filter((area) => area.status === "late")
+          .map((area) => ({
+            area,
+            key: `${run.patternId}-${area.areaId}`,
+            place: buildings.find((value) => value.id === buildingId)?.name,
+          }))
+      )
+    )
+    .sort((a, b) => byUrgency(a.area, b.area))
+    // Around a change of shift both may name the same area; the longest counts.
+    .filter(
+      ({ area }, index, sorted) =>
+        sorted.findIndex((value) => value.area.areaId === area.areaId) === index
+    );
+  const count = (key: "missed" | "unknown") =>
+    all.reduce((sum, { overview }) => sum + overview.counts[key], 0);
+  const gaps = all.filter(
+    ({ overview, run }) => run.phase !== "ended" && hasNoCleaner(overview)
+  ).length;
+  const unknown = count("unknown");
+  const reports = problems
+    ? newProblems(problems).filter((problem) =>
+        catalogue.buildings.some(({ id }) => id === problem.buildingId)
+      )
+    : null;
+  const shiftsHref =
+    `/janitor/shifts?${new URLSearchParams({ site, week: weekStart(undefined, grenadaToday(new Date(now))) })}` as Route;
 
   return (
     <div className="space-y-6">
       <JanitorHeader
         actions={
-          <SiteSwitcher
-            current={site}
-            href={(code) => `/janitor?site=${code}`}
-          />
+          <>
+            <LiveRefresh />
+            <SiteSwitcher
+              current={site}
+              href={(code) => `/janitor?site=${code}`}
+            />
+          </>
         }
-        title="Janitorial overview"
+        title="Cleaning today"
       >
-        {siteName} — cleaning programme from the published specification.
+        {dateLine(now)}. {siteName}.
       </JanitorHeader>
 
-      <section
-        aria-label="Programme figures"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <Kpi
-          icon={Building2}
-          label="Buildings"
-          value={String(summary.buildings)}
+      {all.length === 0 ? (
+        <NothingToShow
+          canManageCatalogue={access.canManageCatalogue}
+          canManageShifts={access.canManageShifts}
+          hasBuildings={buildings.length > 0}
+          shiftsHref={shiftsHref}
+          site={site}
         />
-        <Kpi
-          hint={`${summary.tasks} scheduled tasks`}
-          icon={MapPin}
-          label="Areas"
-          value={String(summary.areas)}
-        />
-        <Kpi
-          hint="Scheduled task occurrences"
-          icon={ListChecks}
-          label="Tasks per day"
-          value={formatPerDay(summary.perDay)}
-        />
-        <Kpi
-          hint="Serviced hourly or more"
-          icon={Timer}
-          label="High-frequency areas"
-          value={String(summary.highFrequencyAreas)}
-        />
-      </section>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel
-          action={{ href: `/janitor/areas?site=${site}`, label: "All areas" }}
-          className="xl:col-span-2"
-          description="Scheduled cleaning load per building."
-          title="Workload by building"
+      ) : (
+        <section
+          aria-label="Counts"
+          className="grid grid-cols-2 gap-3 xl:grid-cols-4"
         >
-          {workload.length === 0 ? (
-            <PanelEmpty>
-              No buildings here yet
-              {access.canManageCatalogue ? (
-                <>
-                  {" — "}
-                  <Link
-                    className="text-primary hover:underline"
-                    href={`/janitor/setup?site=${site}`}
-                  >
-                    add them in Setup
-                  </Link>
-                </>
-              ) : null}
-              .
-            </PanelEmpty>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Building</TableHead>
-                  <TableHead className="text-right">Areas</TableHead>
-                  <TableHead className="text-right">High-frequency</TableHead>
-                  <TableHead className="text-right">Tasks/day</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {workload.map((building) => (
-                  <TableRow key={building.id}>
-                    <TableCell>
-                      <Link
-                        className="font-medium hover:underline"
-                        href={`/janitor/areas?site=${site}&building=${building.id}`}
-                      >
-                        {building.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {building.areas}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {building.highFrequencyAreas}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatPerDay(building.perDay)}
-                    </TableCell>
-                  </TableRow>
+          <Kpi
+            hint={
+              unknown > 0
+                ? `${unknown} not known: nothing heard from the cleaner`
+                : undefined
+            }
+            icon={CircleAlert}
+            label="Areas late"
+            value={String(late.length)}
+          />
+          <Kpi
+            hint="On the shift that ended last"
+            icon={CircleX}
+            label="Areas missed"
+            value={String(count("missed"))}
+          />
+          <Kpi
+            hint="Now and next, each building counted"
+            icon={AlertTriangle}
+            label="Shifts without a cleaner"
+            value={String(gaps)}
+          />
+          {reports ? (
+            <Kpi
+              icon={MessageSquareWarning}
+              label="New problems"
+              value={problemCount(reports.length, problems?.length)}
+            />
+          ) : null}
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-4 xl:col-start-2">
+          {late.length > 0 ? (
+            <Panel
+              description="Late areas, the longest first."
+              title="Go here first"
+            >
+              <ul className="divide-border divide-y">
+                {late.slice(0, FIRST_SHOWN).map(({ area, key, place }) => (
+                  <li key={key}>
+                    <AreaRow area={area} now={now} place={place} />
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </Panel>
+              </ul>
+              {late.length > FIRST_SHOWN ? (
+                <p className="pt-2 text-sm">
+                  {countOf(
+                    late.length - FIRST_SHOWN,
+                    "more area",
+                    "more areas"
+                  )}{" "}
+                  late. Open a building to see all of them.
+                </p>
+              ) : null}
+            </Panel>
+          ) : null}
+          {problems ? (
+            <NewProblems
+              buildings={catalogue.buildings}
+              now={now}
+              problems={problems}
+            />
+          ) : null}
+        </div>
 
-        <Panel
-          action={{
-            href: `/janitor/areas?site=${site}&cadence=high`,
-            label: "View all",
-          }}
-          description="Areas the live board will watch most closely."
-          title="High-frequency areas"
-        >
-          {watchList.length === 0 ? (
-            <p className="text-muted-foreground text-xs">
-              No areas are serviced hourly or more.
-            </p>
-          ) : (
+        {all.length > 0 ? (
+          <Panel
+            className="xl:col-start-1 xl:row-start-1"
+            description="One square is one area. Open a building to see its areas by name."
+            title="Buildings by shift"
+          >
+            <AreaLegend
+              statuses={all
+                .filter(({ run }) => run.phase === "now")
+                .flatMap(({ overview }) =>
+                  overview.areas.map((area) => area.status)
+                )}
+            />
             <ul className="divide-border divide-y">
-              {watchList.map((row) => (
-                <li
-                  className="flex items-center justify-between gap-3 py-2 text-sm"
-                  key={row.id}
-                >
-                  <Link
-                    className="min-w-0 hover:underline"
-                    href={`/janitor/areas/${row.id}`}
-                  >
-                    <span className="block truncate font-medium">
-                      {row.name}
-                    </span>
-                    <span className="text-muted-foreground block truncate text-xs">
-                      {row.buildingName}
-                    </span>
-                  </Link>
-                  {row.fastest ? (
-                    <span className="text-muted-foreground shrink-0 font-mono text-xs">
-                      {formatFrequency(row.fastest)}
-                    </span>
-                  ) : null}
+              {buildings.map((building) => (
+                <li className="space-y-3 py-4 last:pb-0" key={building.id}>
+                  <h3 className="text-base font-semibold break-words">
+                    <Link
+                      className="focus-visible:ring-ring rounded-sm outline-none hover:underline focus-visible:ring-2"
+                      href={buildingHref(building.id)}
+                    >
+                      {building.name}
+                    </Link>
+                  </h3>
+                  <div className="flex flex-col gap-4 lg:flex-row">
+                    {byBuilding
+                      .find(({ buildingId }) => buildingId === building.id)
+                      ?.shifts.map(({ overview, run }) => (
+                        <div
+                          className={
+                            run.phase === "now"
+                              ? "min-w-0 lg:flex-[2]"
+                              : "min-w-0 lg:flex-1"
+                          }
+                          key={`${run.patternId}-${run.workDate}`}
+                        >
+                          <ShiftCell
+                            buildingName={building.name}
+                            now={now}
+                            overview={overview}
+                            run={run}
+                            shiftsHref={
+                              access.canManageShifts ? shiftsHref : null
+                            }
+                          />
+                        </div>
+                      ))}
+                  </div>
                 </li>
               ))}
             </ul>
-          )}
-        </Panel>
-      </div>
-
-      <section
-        aria-label="Field monitoring"
-        className="grid gap-4 md:grid-cols-3"
-      >
-        <Panel description="Clean, due and overdue areas." title="Live status">
-          <AwaitingFieldData
-            description="Starts when cleaners check in to areas from the janitor app."
-            title="No check-ins yet"
-          />
-        </Panel>
-        {problems ? (
-          <NewProblems
-            buildings={buildings}
-            now={new Date().toISOString()}
-            problems={problems}
-          />
+          </Panel>
         ) : null}
-        <Panel
-          description="Supervisor scores against the cleaning standard."
-          title="Inspections"
-        >
-          <AwaitingFieldData
-            description="Inspection scores and service levels will appear here."
-            title="No inspections yet"
-          />
-        </Panel>
-      </section>
+      </div>
     </div>
+  );
+}
+
+/** Says which of the two things is missing before a day can be shown. */
+function NothingToShow({
+  canManageCatalogue,
+  canManageShifts,
+  hasBuildings,
+  shiftsHref,
+  site,
+}: {
+  canManageCatalogue: boolean;
+  canManageShifts: boolean;
+  hasBuildings: boolean;
+  shiftsHref: Route;
+  site: string;
+}) {
+  if (hasBuildings) {
+    return (
+      <PanelEmpty>
+        No shifts are set up at this airport yet.{" "}
+        {canManageShifts ? (
+          <Link className="text-primary underline" href={shiftsHref}>
+            Add the first shift
+          </Link>
+        ) : null}
+      </PanelEmpty>
+    );
+  }
+  return (
+    <PanelEmpty>
+      No buildings with areas for you at this airport yet.{" "}
+      {canManageCatalogue ? (
+        <Link
+          className="text-primary underline"
+          href={`/janitor/setup?site=${site}`}
+        >
+          Add them in Setup
+        </Link>
+      ) : null}
+    </PanelEmpty>
   );
 }

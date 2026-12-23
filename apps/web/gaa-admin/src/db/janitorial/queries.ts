@@ -2,8 +2,10 @@ import "server-only";
 
 import {
   janitorialGetAccessResponseSchema,
+  janitorialGetAreaQrResponseSchema,
   janitorialGetCatalogueResponseSchema,
   janitorialGetShiftBoardResponseSchema,
+  janitorialGetShiftOverviewResponseSchema,
   janitorialListGrantsResponseSchema,
   janitorialListProblemsResponseSchema,
   janitorialListStaffResponseSchema,
@@ -14,7 +16,7 @@ import {
   getAuthApiPrefix,
   getSessionCookieName,
 } from "@/lib/auth-config";
-import { readSessionCookie } from "@/lib/server-session";
+import { isBackgroundRender, readSessionCookie } from "@/lib/server-session";
 
 export type {
   JanitorialAccess,
@@ -37,6 +39,11 @@ async function janitorialGet<T extends z.ZodType>(
     {
       headers: {
         Cookie: `${getSessionCookieName()}=${encodeURIComponent(secret)}`,
+        // A timer's refresh is nobody at work: it must not keep the session
+        // open (#2915).
+        ...((await isBackgroundRender())
+          ? { "x-background-request": "1" }
+          : {}),
       },
       cache: "no-store",
       redirect: "error",
@@ -56,6 +63,33 @@ export function getJanitorialCatalogue(site?: string) {
   return janitorialGet(
     site ? `/catalogue?${new URLSearchParams({ site })}` : "/catalogue",
     janitorialGetCatalogueResponseSchema
+  );
+}
+
+/** The signed path an area's label carries; only for who manages shifts there. */
+export function getJanitorialAreaQr(areaId: number) {
+  return janitorialGet(
+    `/areas/${areaId}/qr`,
+    janitorialGetAreaQrResponseSchema
+  );
+}
+
+/** How the areas of one building stand on the shift that begins on `date`. */
+export function getJanitorialShiftOverview({
+  buildingId,
+  date,
+  shiftPatternId,
+}: {
+  buildingId: number;
+  date: string;
+  shiftPatternId: number;
+}) {
+  return janitorialGet(
+    `/buildings/${buildingId}/shift-overview?${new URLSearchParams({
+      date,
+      shiftPatternId: String(shiftPatternId),
+    })}`,
+    janitorialGetShiftOverviewResponseSchema
   );
 }
 

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { GmsAdminShell } from "@/components/layout/gms-admin-shell";
 import { getAuthConfig } from "@/lib/auth-config";
+import { ownMenuRights } from "@/lib/own-menu-rights";
 import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
 import type { SessionUserPublic } from "@/lib/server-session";
@@ -14,6 +15,7 @@ import {
   readSessionCookie,
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
+import { NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 
 /** Protects admin routes even when proxy does not run in development. */
 export default async function AdminLayout({
@@ -30,12 +32,13 @@ export default async function AdminLayout({
 
   let user: SessionUserPublic | undefined;
   let avatar: string | undefined;
+  let menuRights = NO_MENU_RIGHTS;
   let mfaDetail: string | undefined;
   try {
     const response = await exchangeSessionForAccessToken(sessionToken);
-    // The photo lookup never rejects, so it runs beside the staff check
-    // without adding a round trip or changing how auth failures are handled.
-    const [, photo] = await Promise.all([
+    // The photo and the menu rights never reject, so they run beside the staff
+    // check without adding a round trip or changing how auth failures are handled.
+    const [, photo, rights] = await Promise.all([
       authApiFetch("/auth/staff/me", userPublicSchema, {
         method: "GET",
         accessToken: response.access_token,
@@ -44,9 +47,14 @@ export default async function AdminLayout({
         fetchMyPhoto: authApiFetch,
         report: reportError,
       }),
+      ownMenuRights(response.access_token, {
+        fetchMyAccess: authApiFetch,
+        report: reportError,
+      }),
     ]);
     user = response.user;
     avatar = photo;
+    menuRights = rights;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.
     if (
@@ -88,6 +96,7 @@ export default async function AdminLayout({
   return (
     <SessionUserProvider user={user}>
       <GmsAdminShell
+        menuRights={menuRights}
         user={{
           avatar,
           email: user.email,

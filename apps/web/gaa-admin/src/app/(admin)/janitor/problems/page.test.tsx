@@ -1,3 +1,4 @@
+import { SessionUserProvider } from "@barrelsgd/auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -38,9 +39,19 @@ async function renderPage(
     searchParams: Promise.resolve(params),
   });
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      {page as ReactNode}
-    </QueryClientProvider>
+    <SessionUserProvider
+      user={{
+        email: "ann@example.com",
+        is_active: true,
+        is_superuser: false,
+        full_name: "Ann Charles",
+        id: "9c1e0d9c-8b7a-4f6e-9d5c-4b3a2f1e0d9c",
+      }}
+    >
+      <QueryClientProvider client={new QueryClient()}>
+        {page as ReactNode}
+      </QueryClientProvider>
+    </SessionUserProvider>
   );
 }
 
@@ -57,7 +68,7 @@ describe("JanitorProblemsPage", () => {
       status: "open",
     });
     expect(queries.getJanitorialCatalogue).toHaveBeenCalledWith();
-    expect(screen.getByRole("tab", { name: "New" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Open" })).toHaveAttribute(
       "aria-current",
       "page"
     );

@@ -1,5 +1,7 @@
 "use client";
 
+import type { SupervisorProblem } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -21,16 +23,38 @@ import { toast } from "sonner";
 import { PanelEmpty } from "@/app/(admin)/_components/panel";
 import type { ProblemStatus, ProblemView } from "@/lib/janitorial/problems";
 import {
+  handledFor,
+  isHandled,
+  newProblems,
   PROBLEM_LABELS,
   photoCount,
   problemCount,
   problemsHref,
   problemTime,
 } from "@/lib/janitorial/problems";
-import { errorMessage, resolveProblem } from "./api";
+import { errorMessage, resolveProblem, takeProblem } from "./api";
 import { ProblemPhoto } from "./problem-photo";
 
 const NOTE_LIMIT = 500;
+
+type Step = "handled" | "new" | "sorted";
+
+function stepOf(problem: ProblemView): Step {
+  if (problem.status === "resolved") return "sorted";
+  return isHandled(problem) ? "handled" : "new";
+}
+
+const STEP_LABELS: Record<Step, string> = {
+  handled: "Being handled",
+  new: "New",
+  sorted: "Sorted",
+};
+
+const STEP_VARIANTS = {
+  handled: "light-info",
+  new: "light-warning",
+  sorted: "light-success",
+} as const satisfies Record<Step, string>;
 
 function emptyText(status: ProblemStatus, page: number): string {
   if (status === "open") {
@@ -60,20 +84,42 @@ export function ProblemDesk({
   const router = useRouter();
   // Kept per report, so looking at another one does not lose what was typed.
   const [notes, setNotes] = useState<Record<string, string>>({});
-  // The report just sorted: it leaves the "New" list, its answer stays open.
-  const [sorted, setSorted] = useState<ProblemView | null>(null);
+  // The API's latest answer. A sorted report leaves the list and its answer stays
+  // open; one just taken on counts until the list is read again.
+  const [saved, setSaved] = useState<{
+    list: ProblemView[];
+    problem: ProblemView;
+  } | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const opened = useRef(selectedId);
 
+  const sorted = saved?.problem.status === "resolved" ? saved.problem : null;
+  const taken =
+    saved?.problem.status === "open" && saved.list === problems
+      ? saved.problem
+      : null;
   const listed =
     status === "open"
-      ? problems.filter((problem) => problem.id !== sorted?.id)
+      ? problems
+          .filter((problem) => problem.id !== sorted?.id)
+          .map((problem) => (problem.id === taken?.id ? taken : problem))
       : problems;
   const selected =
     sorted?.id === selectedId
       ? sorted
-      : (problems.find((problem) => problem.id === selectedId) ?? null);
+      : (listed.find((problem) => problem.id === selectedId) ?? null);
+  const groups =
+    status === "open"
+      ? [
+          { id: "new", problems: newProblems(listed), title: "New" },
+          {
+            id: "handled",
+            problems: listed.filter(isHandled),
+            title: "Being handled",
+          },
+        ]
+      : [{ id: "sorted", problems: listed, title: "Sorted" }];
 
   useEffect(() => {
     if (opened.current === selectedId) return;
@@ -81,47 +127,62 @@ export function ProblemDesk({
     (detailHeading.current ?? listHeading.current)?.focus();
   }, [selectedId]);
 
-  function onSorted(problem: ProblemView) {
-    setSorted(problem);
+  function onSaved(problem: ProblemView) {
+    setSaved({ list: problems, problem });
     detailHeading.current?.focus();
-    toast.success("Problem sorted");
+    toast.success(
+      problem.status === "resolved"
+        ? "Problem sorted"
+        : "You are handling this problem"
+    );
     router.refresh();
   }
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <section
-        aria-labelledby="problem-list"
-        className={cn("space-y-3", selectedId && "hidden lg:block")}
-      >
-        <h2
-          className="text-lg font-semibold outline-none"
-          id="problem-list"
-          ref={listHeading}
-          tabIndex={-1}
-        >
-          {status === "open" ? "New" : "Sorted"}
-          {status === "open" && listed.length > 0
-            ? `, ${problemCount(listed.length)}`
-            : ""}
-        </h2>
-        {listed.length === 0 ? (
-          <PanelEmpty>{emptyText(status, page)}</PanelEmpty>
-        ) : (
-          <ul className="divide-border divide-y border-y">
-            {listed.map((problem) => (
-              <li key={problem.id}>
-                <ProblemRow
-                  current={problem.id === selectedId}
-                  href={problemsHref({ page, problem: problem.id, status })}
-                  now={now}
-                  problem={problem}
-                />
-              </li>
-            ))}
-          </ul>
+      <div className={cn("space-y-6", selectedId && "hidden lg:block")}>
+        {groups.map((group, index) =>
+          index > 0 && group.problems.length === 0 ? null : (
+            <section
+              aria-labelledby={`problems-${group.id}`}
+              className="space-y-3"
+              key={group.id}
+            >
+              <h2
+                className="text-lg font-semibold outline-none"
+                id={`problems-${group.id}`}
+                ref={index === 0 ? listHeading : undefined}
+                tabIndex={-1}
+              >
+                {group.title}
+                {status === "open" && group.problems.length > 0
+                  ? `, ${problemCount(group.problems.length, problems.length)}`
+                  : ""}
+              </h2>
+              {group.problems.length === 0 ? (
+                <PanelEmpty>{emptyText(status, page)}</PanelEmpty>
+              ) : (
+                <ul className="divide-border divide-y border-y">
+                  {group.problems.map((problem) => (
+                    <li key={problem.id}>
+                      <ProblemRow
+                        current={problem.id === selectedId}
+                        href={problemsHref({
+                          page,
+                          problem: problem.id,
+                          status,
+                        })}
+                        now={now}
+                        problem={problem}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )
         )}
-      </section>
+      </div>
 
       {selectedId ? (
         <section
@@ -146,7 +207,7 @@ export function ProblemDesk({
               note={notes[selected.id] ?? ""}
               now={now}
               onNote={(note) => setNotes({ ...notes, [selected.id]: note })}
-              onSorted={onSorted}
+              onSaved={onSaved}
               problem={selected}
             />
           ) : (
@@ -203,6 +264,12 @@ function ProblemRow({
           </>
         ) : null}
       </span>
+      {isHandled(problem) && problem.handledSince ? (
+        <span className="text-sm break-words tabular-nums">
+          With {problem.handledBy ?? "somebody"} for{" "}
+          {handledFor(problem.handledSince, now)}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -212,26 +279,22 @@ function ProblemDetail({
   note,
   now,
   onNote,
-  onSorted,
+  onSaved,
   problem,
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   note: string;
   now: string;
   onNote: (note: string) => void;
-  onSorted: (problem: ProblemView) => void;
+  onSaved: (problem: ProblemView) => void;
   problem: ProblemView;
 }) {
   const { photos } = problem;
   return (
     <>
       <header className="space-y-1">
-        <Badge
-          variant={
-            problem.status === "open" ? "light-warning" : "light-success"
-          }
-        >
-          {problem.status === "open" ? "New" : "Sorted"}
+        <Badge variant={STEP_VARIANTS[stepOf(problem)]}>
+          {STEP_LABELS[stepOf(problem)]}
         </Badge>
         <h2
           className="text-lg font-semibold break-words outline-none"
@@ -262,14 +325,15 @@ function ProblemDetail({
       ) : null}
 
       <p className="max-w-prose text-base break-words whitespace-pre-line md:text-sm">
-        {problem.description}
+        {problem.description.trim() || "Reported without a text."}
       </p>
 
       {problem.status === "open" ? (
-        <SortForm
+        <OpenActions
           note={note}
+          now={now}
           onNote={onNote}
-          onSorted={onSorted}
+          onSaved={onSaved}
           problem={problem}
         />
       ) : (
@@ -279,38 +343,55 @@ function ProblemDetail({
   );
 }
 
-function SortForm({
+/** Take it on, or mark it as sorted; both stay possible until it is sorted. */
+function OpenActions({
   note,
+  now,
   onNote,
-  onSorted,
+  onSaved,
   problem,
 }: {
   note: string;
+  now: string;
   onNote: (note: string) => void;
-  onSorted: (problem: ProblemView) => void;
+  onSaved: (problem: ProblemView) => void;
   problem: ProblemView;
 }) {
   const id = useId();
+  const me = useSessionUser().full_name;
   const [error, setError] = useState("");
-  const save = useMutation({
+  const sort = useMutation({
     mutationFn: () => resolveProblem(problem.id, { note: note.trim() || null }),
   });
+  const take = useMutation({ mutationFn: () => takeProblem(problem.id) });
+  const saving = sort.isPending || take.isPending;
+  const handled = isHandled(problem);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function save(work: () => Promise<SupervisorProblem>, failed: string) {
     setError("");
     try {
-      const saved = await save.mutateAsync();
-      onSorted({ ...problem, ...saved });
+      onSaved({ ...problem, ...(await work()) });
     } catch (caught) {
-      setError(
-        errorMessage(caught, "The problem was not marked as sorted. Try again.")
-      );
+      setError(errorMessage(caught, failed));
     }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    return save(
+      sort.mutateAsync,
+      "The problem was not marked as sorted. Try again."
+    );
   }
 
   return (
     <form className="max-w-prose space-y-4" onSubmit={submit}>
+      {handled && problem.handledSince ? (
+        <p className="text-base font-medium break-words md:text-sm">
+          {problem.handledBy ?? "Somebody"} is handling this since{" "}
+          {problemTime(problem.handledSince, now)}
+        </p>
+      ) : null}
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
         <Textarea
@@ -322,18 +403,39 @@ function SortForm({
           value={note}
         />
         <FieldDescription id={`${id}-help`}>
+          {problem.source === "cleaner"
+            ? "The cleaner reads this note in the Janitor app. "
+            : ""}
           A sorted problem cannot be opened again.
         </FieldDescription>
       </Field>
       <FieldError>{error}</FieldError>
-      <Button
-        className="w-full sm:w-auto"
-        disabled={save.isPending}
-        size="touch"
-        type="submit"
-      >
-        {save.isPending ? "Saving" : "Mark as sorted"}
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {handled && problem.handledBy === me ? null : (
+          <Button
+            disabled={saving}
+            onClick={() =>
+              save(
+                take.mutateAsync,
+                "It was not saved that you are handling this. Try again."
+              )
+            }
+            size="touch"
+            type="button"
+            variant={handled ? "outline" : "default"}
+          >
+            {handled ? "Take it over" : "I am handling this"}
+          </Button>
+        )}
+        <Button
+          disabled={saving}
+          size="touch"
+          type="submit"
+          variant={handled ? "default" : "outline"}
+        >
+          Mark as sorted
+        </Button>
+      </div>
     </form>
   );
 }
@@ -365,6 +467,14 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
             </span>
             : {reporter} reported it
           </li>
+          {problem.handledSince ? (
+            <li>
+              <span className="tabular-nums">
+                {problemTime(problem.handledSince, now)}
+              </span>
+              : {problem.handledBy ?? "Somebody"} took it on
+            </li>
+          ) : null}
           {problem.resolvedAt ? (
             <li>
               <span className="tabular-nums">
@@ -410,7 +520,7 @@ function NotListed({
         render={<Link href={problemsHref({ problem: id, status: other })} />}
         variant="outline"
       >
-        {status === "open" ? "Look in Sorted" : "Look in New"}
+        {status === "open" ? "Look in Sorted" : "Look in Open"}
       </Button>
     </div>
   );

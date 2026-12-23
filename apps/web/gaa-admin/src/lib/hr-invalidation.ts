@@ -1,4 +1,5 @@
 import {
+  authGetOnboardingStatusQueryKey,
   authGetRoleAssignmentsQueryKey,
   authGetUsersQueryKey,
   hrGetHrEmploymentQueryKey,
@@ -18,13 +19,35 @@ import type { QueryClient } from "@tanstack/react-query";
  * refreshes every consumer of that data at once.
  */
 
-function invalidateKeys(
+/**
+ * Reads these again after a change. A first reading that is still under way is started
+ * anew: the library would keep it, and its answer can be from before the change.
+ */
+export function invalidateKeys(
   queryClient: QueryClient,
   keys: readonly (readonly unknown[])[]
 ): Promise<void> {
   return Promise.all(
-    keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+    keys.map(async (queryKey) => {
+      await queryClient.cancelQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+    })
   ).then(() => undefined);
+}
+
+/**
+ * After an account was deactivated or reactivated, or when that is not known: the table,
+ * what the person can sign in to, and the roles, because the account decides which count.
+ */
+export function invalidateAfterAccountChange(
+  queryClient: QueryClient,
+  userId: string
+): Promise<void> {
+  return invalidateKeys(queryClient, [
+    authGetUsersQueryKey({}),
+    authGetOnboardingStatusQueryKey({ path: { user_id: userId } }),
+    authGetRoleAssignmentsQueryKey({}),
+  ]);
 }
 
 /** After a staff member's employment record (department/status/…) changes. */

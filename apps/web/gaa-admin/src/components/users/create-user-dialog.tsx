@@ -34,12 +34,16 @@ import { rolesToAssign, suggestedRoleForPosition } from "./position-roles";
 import { isStepUpRequired } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
-/** The account step went through and the role step did not. */
-const ROLES_NOT_GIVEN_MESSAGE =
-  "Account created, but its roles were not given. Open the existing account in Staff to finish; do not create it again.";
+/** The account step went through and the role step did not, or only in part. */
+function rolesNotGivenMessage(given: ReadonlySet<string>): string {
+  const what = given.size > 0 ? "not all of its roles" : "its roles";
+  const were = given.size > 0 ? "were given" : "were not given";
+  return `Account created, but ${what} ${were}. Open the existing account in Staff to finish; do not create it again.`;
+}
 
 interface CreateUserDialogProps {
   roles: RolePublic[];
+  rolesIncomplete: boolean;
 }
 
 const INITIAL_FORM = {
@@ -63,16 +67,22 @@ function hasAllRoles(roleChoice: string, roles: RolePublic[]) {
   );
 }
 
-/** Gives the new user their baseline and chosen roles, one request each. */
+/**
+ * Gives the new user their baseline and chosen roles, one request each. Only some roles
+ * need a code, so it can stop after the first. `given` holds what went through: a second
+ * run leaves that out, because the API takes a second assignment of the same role.
+ */
 async function assignOnboardingRoles({
   assign,
   departmentId,
+  given,
   roleChoice,
   roles,
   userId,
 }: {
   assign: AssignRole;
   departmentId: string;
+  given: Set<string>;
   roleChoice: string;
   roles: RolePublic[];
   userId: string;
@@ -80,7 +90,7 @@ async function assignOnboardingRoles({
   const roleIdsByName = new Map(roles.map((r) => [r.name, r.id]));
   for (const roleName of rolesToAssign(roleChoice)) {
     const roleId = roleIdsByName.get(roleName);
-    if (roleId) {
+    if (roleId && !given.has(roleId)) {
       await assign({
         body: {
           user_id: userId,
@@ -89,11 +99,15 @@ async function assignOnboardingRoles({
           department_id: roleName === "staff" ? null : departmentId,
         },
       });
+      given.add(roleId);
     }
   }
 }
 
-export function CreateUserDialog({ roles }: CreateUserDialogProps) {
+export function CreateUserDialog({
+  roles,
+  rolesIncomplete,
+}: CreateUserDialogProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -152,11 +166,14 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
     if (!canSubmit) return;
     if (!hasAllRoles(form.role, roles)) {
       toast.error(
-        "Required roles are missing. Initialise the role catalogue before onboarding."
+        rolesIncomplete
+          ? "Required roles could not be loaded. Refresh the role list before onboarding."
+          : "Required roles are missing. Initialise the role catalogue before onboarding."
       );
       return;
     }
     let createdUserId: string | null = null;
+    const given = new Set<string>();
     try {
       const user = await createUserMutation.mutateAsync({
         body: {
@@ -177,17 +194,18 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
           position: form.position,
         },
       });
-      await finishOnboarding(user.id);
+      await finishOnboarding(user.id, given);
     } catch (error) {
-      await onboardingFailed(error, createdUserId);
+      await onboardingFailed(error, createdUserId, given);
     }
   }
 
   /** The role step and the close of a successful onboarding. */
-  async function finishOnboarding(userId: string) {
+  async function finishOnboarding(userId: string, given: Set<string>) {
     await assignOnboardingRoles({
       assign: assignRoleMutation.mutateAsync,
       departmentId,
+      given,
       roleChoice: form.role,
       roles,
       userId,
@@ -222,11 +240,12 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
   async function onboardingFailed(
     error: unknown,
     createdUserId: string | null,
+    given: Set<string>,
     afterStepUp = false
   ) {
     const noCodeToAsk = afterStepUp || stepUp.isGone();
     if (createdUserId && isStepUpRequired(error) && noCodeToAsk) {
-      toast.error(ROLES_NOT_GIVEN_MESSAGE);
+      toast.error(rolesNotGivenMessage(given));
       await closeUnfinished();
       return;
     }
@@ -235,12 +254,12 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
       // run that step again, never the account creation.
       stepUp.ask(
         () => {
-          finishOnboarding(createdUserId).catch((retryError) =>
-            onboardingFailed(retryError, createdUserId, true)
+          finishOnboarding(createdUserId, given).catch((retryError) =>
+            onboardingFailed(retryError, createdUserId, given, true)
           );
         },
         {
-          cancelled: ROLES_NOT_GIVEN_MESSAGE,
+          cancelled: rolesNotGivenMessage(given),
           onCancel: () => void closeUnfinished(),
         }
       );
@@ -342,6 +361,11 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="cu-role">System role</FieldLabel>
+                {rolesIncomplete && (
+                  <p className="text-sm" role="alert">
+                    Some roles may be missing.
+                  </p>
+                )}
                 <NativeSelect
                   id="cu-role"
                   onChange={(e) => set("role", e.target.value)}

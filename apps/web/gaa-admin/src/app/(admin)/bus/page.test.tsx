@@ -1,82 +1,106 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const queries = vi.hoisted(() => ({
-  getCurrentTimetable: vi.fn(),
-  getTimetableVersions: vi.fn(),
+  getRunBoard: vi.fn(),
   getTransportAccess: vi.fn(),
-  getTransportCatalogue: vi.fn(),
 }));
+const shown = vi.hoisted(() => vi.fn());
 vi.mock("@/db/transport/queries", () => queries);
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+// The board has its own tests; here only what the page asks for counts.
+vi.mock("@/components/bus/run-board", () => ({
+  BusRunBoard: (props: unknown) => {
+    shown(props);
+    return <p>The board</p>;
+  },
+}));
 
-import {
-  catalogue,
-  detail,
-  fullAccess,
-  staffAccess,
-  summary,
-} from "@/components/bus/test-fixtures";
+import { at, board, DAY } from "@/components/bus/run-fixtures";
+import { staffAccess, viewerAccess } from "@/components/bus/test-fixtures";
 import BusPage from "./page";
+import BusRunPage from "./runs/[day]/[tripId]/page";
 
-const NEXT_CHANGE = /from 20 Dec 2026/u;
+const first = { board: board([]), checkedAt: 1 };
 
-describe("BusPage (overview)", () => {
-  beforeEach(() => {
-    queries.getTransportAccess.mockResolvedValue(fullAccess);
-    queries.getCurrentTimetable.mockResolvedValue(detail());
-    queries.getTransportCatalogue.mockResolvedValue(catalogue);
-    queries.getTimetableVersions.mockResolvedValue([
-      summary({ id: 3, label: "November changes", state: "draft" }),
-      summary({
-        id: 2,
-        label: "Christmas timetable",
-        state: "scheduled",
-        effectiveDate: "2026-12-20",
-      }),
-      summary(),
-    ]);
+async function failure(load: () => Promise<unknown>): Promise<string> {
+  try {
+    await load();
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return "";
+}
+
+const open = (day?: string) =>
+  BusPage({ searchParams: Promise.resolve({ day }) });
+const openRun = (day: string, tripId: string) =>
+  BusRunPage({ params: Promise.resolve({ day, tripId }) });
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse(at("23:59")), toFake: ["Date"] });
+  shown.mockClear();
+  queries.getRunBoard.mockClear();
+  queries.getTransportAccess.mockResolvedValue(viewerAccess);
+  queries.getRunBoard.mockResolvedValue(first);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("BusPage", () => {
+  it.each([
+    ["no day", undefined],
+    ["today in Grenada, already tomorrow in UTC", DAY],
+    ["a day that does not exist", "2027-02-30"],
+  ])("shows today for %s", async (_name, day) => {
+    render((await open(day)) as ReactElement);
+    expect(queries.getRunBoard).toHaveBeenCalledWith(null);
+    expect(shown).toHaveBeenCalledWith(
+      expect.objectContaining({ day: null, first })
+    );
   });
 
-  it("summarises the service and the timetable lifecycle", async () => {
-    render(await BusPage());
-
-    expect(screen.getByRole("heading", { name: "Staff bus" })).toBeVisible();
-    // 1 of 2 active stops has a map location; Route 6 awaits confirmation.
-    expect(screen.getByText("1/2")).toBeInTheDocument();
-    expect(
-      screen.getByText("Trips with unconfirmed times")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "GAA staff transport memo" })
-    ).toHaveAttribute("href", "/bus/timetable/1");
-    expect(
-      screen.getByRole("link", { name: "Christmas timetable" })
-    ).toHaveAttribute("href", "/bus/timetable/2");
-    expect(screen.getByText(NEXT_CHANGE)).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "November changes" })
-    ).toBeVisible();
+  it("shows another day from the address", async () => {
+    render((await open("2027-01-13")) as ReactElement);
+    expect(queries.getRunBoard).toHaveBeenCalledWith("2027-01-13");
   });
 
   it("tells staff without a transport role where the timetable is", async () => {
     queries.getTransportAccess.mockResolvedValue(staffAccess);
-    render(await BusPage());
-
+    render((await open()) as ReactElement);
     expect(screen.getByText("Bus portal access needed")).toBeInTheDocument();
-    expect(queries.getTimetableVersions).not.toHaveBeenCalled();
     expect(
       screen.getByRole("link", { name: "View the timetable" })
     ).toHaveAttribute("href", "/bus/timetable");
+    expect(queries.getRunBoard).not.toHaveBeenCalled();
   });
 
-  it("lets API failures reach the admin error boundary", async () => {
-    queries.getTransportAccess.mockRejectedValue(new Error("unavailable"));
-    let thrown: unknown;
-    try {
-      await BusPage();
-    } catch (error) {
-      thrown = error;
-    }
-    expect((thrown as Error).message).toBe("unavailable");
+  it("lets a failed first load reach the admin error page", async () => {
+    queries.getRunBoard.mockRejectedValue(new Error("unavailable"));
+    expect(await failure(() => open())).toBe("unavailable");
+  });
+});
+
+describe("BusRunPage", () => {
+  it.each([
+    ["yesterday", "1"],
+    [DAY, "0"],
+    [DAY, "first"],
+  ])("refuses the address %s, %s", async (day, tripId) => {
+    expect(await failure(() => openRun(day, tripId))).toBe("NEXT_NOT_FOUND");
+    expect(queries.getRunBoard).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing for staff without a transport role", async () => {
+    queries.getTransportAccess.mockResolvedValue(staffAccess);
+    render((await openRun(DAY, "1")) as ReactElement);
+    expect(screen.getByText("Bus portal access needed")).toBeInTheDocument();
+    expect(queries.getRunBoard).not.toHaveBeenCalled();
   });
 });

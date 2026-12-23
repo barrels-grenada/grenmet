@@ -216,7 +216,7 @@ const allSidebarItems: AdminNavGroup[] = [
         title: "Bus",
         icon: <Bus />,
         subItems: [
-          { id: "bus-overview", title: "Overview", url: "/bus" },
+          { id: "bus-overview", title: "Today", url: "/bus" },
           { id: "bus-timetable", title: "Timetable", url: "/bus/timetable" },
           { id: "bus-stops", title: "Stops", url: "/bus/stops" },
         ],

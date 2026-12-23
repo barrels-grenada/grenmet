@@ -1,8 +1,10 @@
 import {
+  runDriverInputSchema,
   timetablePublishSchema,
   timetableTripInputSchema,
   timetableVersionCreateSchema,
   transportAddTimetableTrip,
+  transportAssignRunDriver,
   transportCreateRouteEntry,
   transportCreateStop,
   transportCreateTimetableDraft,
@@ -78,6 +80,11 @@ export const saveRoute = (routeId: number | null, body: unknown) => {
         body: parsed,
       }).unwrap();
 };
+
+export const setRunDriver = (body: unknown) =>
+  transportAssignRunDriver({
+    body: runDriverInputSchema.parse(body),
+  }).unwrap();
 
 /** The API's `detail` message when there is one; otherwise a generic fallback. */
 export function errorMessage(error: unknown, fallback: string): string {

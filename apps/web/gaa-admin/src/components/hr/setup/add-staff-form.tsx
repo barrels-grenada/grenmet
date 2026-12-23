@@ -210,7 +210,8 @@ export function AddStaffForm({
             <fieldset className="grid gap-1">
               <legend className="text-sm font-medium">
                 Roles (the staff role is included; other roles apply in the
-                chosen department only)
+                chosen department, or across the organisation where a department
+                cannot limit them)
               </legend>
               {roles.map((role) => (
                 <label

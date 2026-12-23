@@ -44,7 +44,7 @@ export function PlaceholderNotice({
   if (compact) {
     return (
       <p
-        className="border-gm-risk-yellow bg-gm-surface text-body-sm text-gm-text-secondary leading-body-sm mb-4 rounded border-l-4 px-3 py-2"
+        className="border-gm-sky bg-gm-surface text-body-sm text-gm-text-secondary leading-body-sm mb-4 rounded border-l-4 px-3 py-2"
         role="note"
       >
         <b className="text-gm-heading">{NOT_YET_AVAILABLE}.</b> {line}
@@ -53,7 +53,7 @@ export function PlaceholderNotice({
   }
   return (
     <div
-      className="rounded-gm-card border-gm-risk-yellow bg-gm-surface mb-6 border p-4 lg:p-5"
+      className="rounded-gm-card border-gm-sky bg-gm-surface mb-6 border p-4 lg:p-5"
       role="note"
     >
       <p className="text-body-base text-gm-heading leading-body-base font-bold">

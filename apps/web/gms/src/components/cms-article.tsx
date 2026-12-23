@@ -1,20 +1,21 @@
 import { Logo } from "@barrelsgd/gms/components/logo";
 import { ArrowRightIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { FeaturedLink } from "@/components/featured-link";
 import { RelatedLinkAnchor } from "@/components/related-link-anchor";
 import type { PublishedContent } from "@/lib/cms";
-import { fetchContentBySlug } from "@/lib/cms";
+import { fetchContentBySlug, isOptimizableImage } from "@/lib/cms";
 import { contentToArticle } from "@/lib/editorial";
 import { SITE_DESCRIPTION, SITE_LOCALE } from "@/lib/site-metadata";
 import { SITE_NAME } from "@/lib/site-name";
 
 const SECTIONS = {
   "desk-updates": { title: "From the Desk", href: "/explore/updates" },
-  stories: { title: "Stories", href: "/explore/news" },
+  stories: { title: "Latest news", href: "/explore/news" },
   "report-notes": { title: "Latest reports", href: "/explore/reports" },
 } as const;
 
@@ -59,9 +60,9 @@ export async function cmsArticleMetadata(slug: string): Promise<Metadata> {
 }
 
 /**
- * An editorial article (Bold sky explainer layout). The lime band marks it as
- * editorial; the aside always points to the official forecast, so a story is
- * never mistaken for a product.
+ * An editorial article: its headline on the navy page top, its picture, then the
+ * text. The aside always points to the official forecast, so a story is never
+ * mistaken for a product.
  */
 export async function CmsArticle({ slug }: { slug: string }) {
   const result = await fetchContentBySlug(slug);
@@ -95,51 +96,48 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
 
   return (
     <>
-      <p className="border-gm-border text-body-sm text-gm-text-secondary leading-body-sm mt-3 flex flex-wrap items-center gap-2 border-b pb-3">
-        <span className="bg-gm-accent text-gm-navy text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase">
-          Earth &amp; Weather
-        </span>
-        Editorial content. For official forecasts and warnings, see{" "}
-        <Link className="text-gm-blue-ink underline" href="/weather">
-          Weather
-        </Link>
-        .
-      </p>
+      <header className="gm-band-end text-gm-text-inverse relative mb-5 pt-1 pb-5 sm:mb-8 sm:pb-7 lg:pb-9">
+        {content.category && (
+          <p className="text-gm-accent text-body-sm leading-body-sm mb-1 font-semibold">
+            {content.category}
+          </p>
+        )}
+        <h1 className="font-gm-heading text-heading-lg leading-heading-lg sm:text-gm-display max-w-[28ch] font-bold text-balance">
+          {article.title}
+        </h1>
+        <p className="text-body-base leading-body-base mt-2 max-w-prose text-pretty">
+          {article.summary}
+        </p>
+        <p className="text-body-sm leading-body-sm mt-3 flex items-center gap-2">
+          <Logo className="size-6" variant="icon" />
+          {content.authorRole ?? "Grenada Meteorological Service"} ·{" "}
+          {article.published}
+        </p>
+      </header>
 
-      <div className="grid gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
         <article className="min-w-0">
-          <header className="flex flex-col gap-3">
-            <p className="text-gm-sky-ink text-label leading-label font-bold tracking-widest uppercase">
-              {section.title}
-            </p>
-            <h1 className="font-gm-heading text-gm-display text-gm-heading max-w-[24ch] font-bold tracking-wide text-balance uppercase">
-              {article.title}
-            </h1>
-            {content.category && (
-              <p className="text-body text-gm-text-secondary leading-body font-semibold">
-                {content.category}
-              </p>
-            )}
-            <p className="text-body-base text-gm-text-secondary leading-body-base max-w-prose">
-              {article.summary}
-            </p>
-            <div className="border-gm-border text-body-sm leading-body-sm flex items-center gap-3 border-y py-3">
-              <span className="dark bg-gm-navy flex size-10 items-center justify-center rounded-full">
-                <Logo className="size-6" variant="icon" />
-              </span>
-              <span>
-                <b className="text-gm-heading">
-                  Grenada Meteorological Service
-                </b>
-                <br />
-                <span className="text-gm-text-secondary">
-                  Updated {article.published}
-                </span>
-              </span>
-            </div>
-          </header>
-
-          <div className="mt-6">
+          {content.imageUrl && (
+            <figure className="mb-5 max-w-3xl sm:mb-7">
+              <div className="rounded-gm-card bg-gm-surface-panel relative aspect-video overflow-clip">
+                <Image
+                  alt={content.imageAlt ?? ""}
+                  className="object-cover"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 48rem, 100vw"
+                  src={content.imageUrl}
+                  unoptimized={!isOptimizableImage(content.imageUrl)}
+                />
+              </div>
+              <figcaption className="text-caption text-gm-text-secondary leading-caption mt-1.5">
+                {[content.imageCaption, article.imageCredit]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </figcaption>
+            </figure>
+          )}
+          <div>
             {article.body ? (
               <div className={PROSE}>
                 <ReactMarkdown>{article.body}</ReactMarkdown>
@@ -201,7 +199,7 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
                 className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase"
                 id="related-links"
               >
-                Related products and reading
+                Sources and related
               </h2>
               <ul className="flex flex-col gap-1.5">
                 {others.map((link) => (

@@ -1,13 +1,16 @@
 import { ProductContentView } from "@barrelsgd/gms/components/product-content";
 import { productTitle } from "@barrelsgd/gms/products";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@/components/page-header";
 import { ClimateFigures } from "@/components/pages/climate-figures";
 import { ForecastReading } from "@/components/pages/forecast-reading";
 import { ImportedWatch } from "@/components/pages/imported-watch";
 import { Provenance } from "@/components/pages/provenance";
-import { stampLabel, wallClockLabel, wallDateLabel } from "@/lib/clock";
+import { ReportBar } from "@/components/report/report-bar";
+import { ReportBody, reportParts } from "@/components/report/report-body";
+import { ReportMasthead } from "@/components/report/report-masthead";
+import { stampLabel, wallDateLabel } from "@/lib/clock";
 import { fetchPublishedProduct } from "@/lib/products";
+import { reportSummary } from "@/lib/report-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -21,18 +24,11 @@ export async function generateMetadata({ params }: Props) {
   if (result?.status !== "ok") return { title: "Issued product" };
   const { kind, values } = result.product;
   const date = wallDateLabel(values.issuedAt ?? "", "title");
-  return { title: [productTitle(kind), date].filter(Boolean).join(", ") };
-}
-
-function issueDescription(issuedAt?: string, validTo?: string) {
-  const sameYear = issuedAt?.slice(0, 4) === validTo?.slice(0, 4);
-  return [
-    issuedAt?.trim() && `Issued ${wallClockLabel(issuedAt, "full")} AST`,
-    validTo?.trim() &&
-      `Valid until ${wallClockLabel(validTo, sameYear ? "withinYear" : "full")} AST`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const title = [productTitle(kind), date].filter(Boolean).join(", ");
+  return {
+    title,
+    description: `${title}. Issued by the Grenada Meteorological Service: read it online or download the PDF.`,
+  };
 }
 
 export default async function IssuedProductPage({ params }: Props) {
@@ -49,16 +45,22 @@ export default async function IssuedProductPage({ params }: Props) {
   const { product } = result;
   const { kind, values } = product;
   const land = kind === "morning" || kind === "midday" || kind === "evening";
-  // A printable paper: stays light in dark mode (gm-paper).
-  const paper = (
-    <div className="gm-paper rounded-gm-card">
-      <ProductContentView content={product} showTitle={false} />
-    </div>
-  );
+  const now = new Date();
+  const summary = reportSummary(kind, values);
+  const parts = land ? [] : reportParts(product, summary.shown);
   return (
-    <div className="space-y-6">
-      <PageHeader
-        description={issueDescription(values.issuedAt, values.validTo)}
+    <article className="space-y-5 sm:space-y-6">
+      <ReportMasthead
+        isCurrent={product.current}
+        kind={kind}
+        now={now}
+        pdfHref={`/weather/issued/${product.id}/pdf`}
+        summary={summary}
+        values={values}
+      />
+      <ReportBar
+        isCurrent={product.current}
+        parts={parts.map(({ heading, id: part }) => ({ heading, id: part }))}
         title={productTitle(kind)}
       />
       {!product.current && (
@@ -70,25 +72,9 @@ export default async function IssuedProductPage({ params }: Props) {
           latest issued products for current information.
         </p>
       )}
-      <p className="text-body-sm text-gm-text-secondary leading-body-sm">
-        Grenada Meteorological Service · Published{" "}
-        {stampLabel(product.publishedAt)} · Revision {product.revision}
-      </p>
-      <p className="text-body-sm leading-body-sm flex flex-wrap gap-x-4 gap-y-1">
-        {/* Plain anchors: route handlers, not pages (typed routes). */}
-        <a
-          className="text-gm-blue-ink font-semibold underline"
-          href={`/weather/issued/${product.id}/pdf`}
-        >
-          Download PDF
-        </a>
-        <a
-          className="text-gm-blue-ink underline"
-          href="/weather/issued/feed.xml"
-        >
-          RSS feed of issued products
-        </a>
-      </p>
+      {kind === "marine-forecast" ? (
+        <ImportedWatch advisories={values.advisories} />
+      ) : null}
       {product.current && land && (
         <Provenance
           kind="forecast"
@@ -106,18 +92,32 @@ export default async function IssuedProductPage({ params }: Props) {
             <summary className="text-body-base text-gm-heading leading-body-base focus-visible:shadow-gm-focus cursor-pointer py-3 font-semibold">
               Full forecast paper
             </summary>
-            {paper}
+            {/* A printable paper: stays light in dark mode (gm-paper). */}
+            <div className="gm-paper rounded-gm-card">
+              <ProductContentView content={product} showTitle={false} />
+            </div>
           </details>
         </>
       ) : (
-        paper
+        <ReportBody parts={parts} />
       )}
-      {kind === "marine-forecast" ? (
-        <ImportedWatch advisories={values.advisories} />
-      ) : null}
       {kind === "climate-bulletin" ? (
         <ClimateFigures month={values.month ?? ""} />
       ) : null}
-    </div>
+      <footer className="text-body-sm text-gm-text-secondary leading-body-sm border-gm-border space-y-1 border-t pt-4">
+        {values.area?.trim() && <p>Area: {values.area}</p>}
+        {values.forecaster?.trim() && <p>Forecaster: {values.forecaster}</p>}
+        <p>
+          Grenada Meteorological Service · Published{" "}
+          {stampLabel(product.publishedAt)} · Revision {product.revision}
+        </p>
+        <a
+          className="text-gm-blue-ink flex min-h-11 w-fit items-center underline"
+          href="/weather/issued/feed.xml"
+        >
+          RSS feed of issued products
+        </a>
+      </footer>
+    </article>
   );
 }

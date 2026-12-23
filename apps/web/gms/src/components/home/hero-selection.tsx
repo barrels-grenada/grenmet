@@ -118,19 +118,12 @@ export function TabLink({
  * panel is visible: the others keep their space with `visibility: hidden`,
  * which also takes them out of the tab order and the accessibility tree
  * (`aria-hidden` says so for assistive tech that reads the DOM directly).
- * The selected panel falls back to Now. With `fit`, wider screens show only
- * the selected panel, so the area is as short as its content (owner, 29 Oct
- * 2026: phones stay steady, tablets and desktops stay short).
+ * The selected panel falls back to the first one.
  */
-export function ByTab({
-  fit = false,
-  panels,
-}: {
-  fit?: boolean;
-  panels: Record<string, ReactNode>;
-}) {
+export function ByTab({ panels }: { panels: Record<string, ReactNode> }) {
   const { selected } = useHeroSelection();
-  const shown = panels[selected] === undefined ? "now" : selected;
+  const shown =
+    panels[selected] === undefined ? Object.keys(panels)[0] : selected;
   return (
     <div className="grid min-w-0">
       {Object.entries(panels).map(([slug, panel]) => {
@@ -139,8 +132,10 @@ export function ByTab({
           <div
             aria-hidden={current ? undefined : true}
             className={cn(
-              "col-start-1 row-start-1 min-w-0",
-              current ? "visible" : cn("invisible", fit && "sm:hidden")
+              "col-start-1 row-start-1 min-w-0 *:h-full",
+              current
+                ? "motion-safe:animate-in motion-safe:fade-in-0 visible motion-safe:duration-200"
+                : "invisible"
             )}
             key={slug}
           >

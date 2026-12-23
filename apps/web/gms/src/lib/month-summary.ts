@@ -6,6 +6,8 @@ export interface MonthStat {
   label: string;
   /** The number behind `value` (WMO unit), so the card follows the unit switch. */
   measure?: { quantity: Quantity; value: number | null };
+  /** Days are missing behind the figure; its detail must stay in view. */
+  partial?: boolean;
   unit: string;
   /** null when the register has not reported it; shown as "Not reported yet", never 0. */
   value: string | null;
@@ -144,6 +146,7 @@ function drySpells(
             summary.longest_dry_spell_end
           )
         ),
+        partial: missing > 0,
       },
       {
         label: final ? "Dry spell at month end" : "Current dry spell",
@@ -152,6 +155,7 @@ function drySpells(
         detail: rests(
           currentSpellDetail(current, summary.dry_day_threshold_mm)
         ),
+        partial: missing > 0,
       },
     ],
   };
@@ -186,6 +190,7 @@ export function monthStats(
               summary.rainfall_mm == null ? null : String(summary.rainfall_mm),
             unit: "mm",
             detail: reported,
+            partial: summary.rain_report_days < daysElapsed(summary),
           },
           {
             label: "Heavy rain days",

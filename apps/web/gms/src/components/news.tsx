@@ -1,17 +1,27 @@
 import Image from "next/image";
-import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import type { ContentCollection } from "@/lib/cms";
 import { fetchPublishedContent, isOptimizableImage } from "@/lib/cms";
 import type { WeatherArticle } from "@/lib/editorial";
 import { contentToArticle } from "@/lib/editorial";
+import { cn } from "@/lib/utils";
 
-function NewsCard({ post }: { post: WeatherArticle }) {
+/** Phones: the first story large, the rest as rows with a small picture. Tablets: cards, two across. */
+function NewsCard({ lead, post }: { lead: boolean; post: WeatherArticle }) {
   return (
     <a
-      className="border-gm-border bg-background shadow-card flex flex-col overflow-clip rounded border p-px"
+      className={cn(
+        "border-gm-border bg-background rounded-gm-card flex overflow-clip border md:flex-col",
+        lead && "flex-col"
+      )}
       href={post.href}
     >
-      <div className="bg-gm-surface relative h-[254px] w-full shrink-0 overflow-clip">
+      <div
+        className={cn(
+          "bg-gm-surface relative shrink-0 overflow-clip md:aspect-video md:w-full",
+          lead ? "aspect-video w-full" : "w-28"
+        )}
+      >
         <Image
           alt=""
           className="object-cover"
@@ -21,11 +31,16 @@ function NewsCard({ post }: { post: WeatherArticle }) {
           unoptimized={!isOptimizableImage(post.imageUrl)}
         />
       </div>
-      <div className="flex flex-col gap-2 p-4">
+      <div className="flex min-w-0 flex-col gap-1 p-3 md:gap-2 md:p-4">
         <p className="text-body-base text-gm-heading leading-body-base font-bold">
           {post.title}
         </p>
-        <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+        <p
+          className={cn(
+            "text-body-sm text-gm-text-secondary leading-body-sm",
+            !lead && "max-md:line-clamp-2"
+          )}
+        >
           {post.summary}
         </p>
         <p className="text-gm-blue-ink text-label leading-label">
@@ -64,46 +79,13 @@ function DesktopNewsCard({ post }: { post: WeatherArticle }) {
   );
 }
 
-/** An editorial index: Stories by default, or report write-ups. */
-export async function News({
-  collection = "stories",
-  title = "Stories from our atmosphere and ocean",
-  noun = "stories",
-}: {
-  collection?: ContentCollection;
-  noun?: string;
-  title?: string;
-} = {}) {
-  const result = await fetchPublishedContent(collection);
-  const posts = result.articles.map(contentToArticle);
-
+function NewsCards({ posts }: { posts: readonly WeatherArticle[] }) {
   return (
-    <section className="lg:bg-gm-surface mb-4 flex flex-col gap-4 pt-3 lg:-mx-6 lg:mb-8 lg:gap-7 lg:px-6 lg:py-12 xl:-mx-8 xl:px-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase">
-          {title}
-        </h1>
-        <Link
-          className="text-gm-blue-ink underline"
-          href="/climate/publications"
-        >
-          Reports and publications
-        </Link>
-      </div>
-
-      {result.status === "unavailable" && (
-        <p role="status">
-          {noun.charAt(0).toUpperCase() + noun.slice(1)} cannot be retrieved
-          right now.
-        </p>
-      )}
-      {result.status === "ok" && posts.length === 0 && (
-        <p>No {noun} are published yet.</p>
-      )}
+    <>
       {/* Mobile: stacked equal cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:hidden [&>*:first-child]:md:col-span-2">
-        {posts.map((post) => (
-          <NewsCard key={post.id} post={post} />
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-4 lg:hidden [&>*:first-child]:md:col-span-2">
+        {posts.map((post, index) => (
+          <NewsCard key={post.id} lead={index === 0} post={post} />
         ))}
       </div>
 
@@ -113,6 +95,45 @@ export async function News({
           <DesktopNewsCard key={post.id} post={post} />
         ))}
       </div>
+    </>
+  );
+}
+
+/** The newest stories, for a page that is not the news list; nothing when there are none. */
+export async function LatestStories({ count = 3 }: { count?: number }) {
+  const { articles } = await fetchPublishedContent("stories");
+  const posts = articles.slice(0, count).map(contentToArticle);
+  return posts.length > 0 ? <NewsCards posts={posts} /> : null;
+}
+
+/** An editorial index: Stories by default, or report write-ups. */
+export async function News({
+  collection = "stories",
+  description = "Stories from our atmosphere and ocean.",
+  title = "Latest news",
+  noun = "stories",
+}: {
+  collection?: ContentCollection;
+  description?: string;
+  noun?: string;
+  title?: string;
+} = {}) {
+  const result = await fetchPublishedContent(collection);
+  const posts = result.articles.map(contentToArticle);
+
+  return (
+    <section>
+      <PageHeader description={description} title={title} />
+      {result.status === "unavailable" && (
+        <p role="status">
+          {noun.charAt(0).toUpperCase() + noun.slice(1)} cannot be retrieved
+          right now.
+        </p>
+      )}
+      {result.status === "ok" && posts.length === 0 && (
+        <p>No {noun} are published yet.</p>
+      )}
+      <NewsCards posts={posts} />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { UmbrellaIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { FreshnessNotice } from "@/components/freshness-notice";
 import { TabLink } from "@/components/home/hero-selection";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/current-conditions";
 import { feelsLike } from "@/lib/feels-like";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
+import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
 import { ageMs, isStale, staleAgeWords, validityNote } from "@/lib/freshness";
 import { isIssued, rainChance } from "@/lib/hero-readings";
 import type { Measure as MeasureValue } from "@/lib/units";
@@ -94,25 +96,30 @@ function HeroCard({
   return (
     <section
       aria-label="Weather summary"
-      className="flex h-full flex-col items-center justify-center gap-0.5 text-center"
+      className="flex h-full flex-col items-center gap-0.5 text-center"
     >
       <p className="text-body-sm text-gm-text-inverse/80 leading-body-sm font-bold">
         {label}
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 lg:gap-x-5">
-        <span className="text-body-lg leading-body-lg min-w-12 text-right font-bold tabular-nums">
+      {/* Equal sides keep the big number in the middle on every tab. */}
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2.5 lg:gap-x-4">
+        <span className="text-body-base leading-body-base text-right font-bold tabular-nums">
           {left}
         </span>
         <p className="font-gm-display text-gm-numeral-hero font-semibold tabular-nums">
           {temperature}
         </p>
-        <span className="text-body-lg leading-body-lg min-w-12 text-left font-bold tabular-nums">
+        <span className="text-body-base leading-body-base text-left font-bold tabular-nums">
           {right}
         </span>
       </div>
-      {sky && <p className="text-body-lg leading-body-lg">{sky}</p>}
+      {sky && (
+        <p className="text-body-base leading-body-base text-balance">{sky}</p>
+      )}
+      {/* At the foot of the card on phones, so a short forecast leaves no hole
+          under it while every tab keeps one height. */}
       {line && (
-        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm">
+        <p className="text-body-sm text-gm-text-inverse/90 leading-body-sm max-sm:mt-auto">
           {line}
         </p>
       )}
@@ -156,7 +163,8 @@ export interface TodayLink {
 }
 
 /**
- * The link under the Now card: "Today's forecast: …, high …", or after the
+ * The link under the Now card (not on phones, where the strip right below says
+ * the same): "Today: …, high …", or after the
  * evening forecast "Tonight: …, low …" (owner, 10 Nov 2026). A first day that is
  * no longer today is named by its date.
  */
@@ -164,12 +172,10 @@ function ForecastLink({ today }: { today: TodayLink }) {
   const figure = today.tonight
     ? { word: "low", value: today.low }
     : { word: "high", value: today.high };
-  const name = today.tonight
-    ? "Tonight"
-    : (today.dayName ?? "Today's forecast");
+  const name = today.tonight ? "Tonight" : (today.dayName ?? "Today");
   return (
     <TabLink
-      className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent mt-2 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2"
+      className="bg-gm-text-inverse/12 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent mt-1.5 rounded-full px-3.5 py-2 font-bold outline-none focus-visible:ring-2 max-sm:hidden sm:mt-2"
       currentClassName=""
       data-analytics-day="today"
       data-analytics-event="forecast_tab_selected"
@@ -224,7 +230,7 @@ function nowLabel(
  */
 function OutOfDateBadge({ age }: { age: string | null }) {
   return (
-    <span className="bg-gm-scrim text-gm-text-inverse text-caption leading-caption ms-2 inline-block rounded-full px-2 py-0.5 font-bold whitespace-nowrap">
+    <span className="bg-gm-scrim text-gm-text-inverse text-caption leading-caption inline-block rounded-full px-2 font-bold whitespace-nowrap">
       Out of date{age ? ` · ${age} old` : ""}
     </span>
   );
@@ -277,7 +283,9 @@ export function NowCard({
       label={
         outOfDate ? (
           <>
-            {label}
+            {/* One line, so an old reading never moves the number; the strip
+                below shows its time. */}
+            <span className="sr-only">{label}</span>
             <OutOfDateBadge age={age} />
           </>
         ) : (
@@ -348,14 +356,28 @@ function IssueLine({ issuedAt, now }: { issuedAt: string | null; now: Date }) {
   }
   return (
     <time
-      className={isOtherGrenadaDay(issuedAt, now) ? mark : "block"}
+      className={isOtherGrenadaDay(issuedAt, now) ? mark : undefined}
       dateTime={issuedAt}
     >
-      Issued {localWeekday(issuedAt)} {localDay(issuedAt)},{" "}
-      {clock12(localTime(issuedAt))} AST
+      {isOtherGrenadaDay(issuedAt, now) ? (
+        <>
+          Issued {localWeekday(issuedAt)} {localDay(issuedAt)},{" "}
+        </>
+      ) : (
+        " · Issued "
+      )}
+      {clock12(localTime(issuedAt))}
     </time>
   );
 }
+
+const END_MARK = /[.\s]+$/u;
+const plain = (words: string | null | undefined) =>
+  (words ?? "").trim().replace(END_MARK, "").toLowerCase();
+const sameWords = (
+  a: string | null | undefined,
+  b: string | null | undefined
+) => plain(a) !== "" && plain(a) === plain(b);
 
 /**
  * A forecast day: the date, on today the time of issue, the low, the high and
@@ -385,6 +407,11 @@ export function DayCard({
     return (
       <HeroCard
         label={label}
+        line={
+          day.source === UNAVAILABLE_SOURCE
+            ? undefined
+            : "It comes with the evening forecast"
+        }
         sky={<span className="text-gm-text-inverse/70">No forecast yet</span>}
         temperature="—"
       />
@@ -393,14 +420,19 @@ export function DayCard({
   const c = day.conditions;
   const direction = byLabel(c, WIND_DIRECTION)?.value;
   const rain = rainChance(day);
+  const sky =
+    byLabel(c, WEATHER_TYPE)?.value ??
+    (condition && WEATHER_CONDITION_LABEL[condition]);
+  // A forecast often gives the same words as weather type and as summary: once.
+  const summary = sameWords(day.summary, sky) ? null : day.summary;
   const expiry = validityNote(day.validTo, now, { forecast: true });
   return (
     <HeroCard
       footer={
         <>
-          {day.summary && (
+          {summary && (
             <p className="text-body-base leading-body-base mt-1.5 max-w-sm font-bold text-balance">
-              {day.summary}
+              {summary}
             </p>
           )}
           {expiry && <FreshnessNotice message={expiry} tone="sky" />}
@@ -419,7 +451,7 @@ export function DayCard({
         day.low !== null && (
           <>
             <span aria-hidden="true">▼ </span>
-            <Temperature showUnit value={day.low} />
+            <Temperature value={day.low} />
             <span className="sr-only"> lowest</span>
           </>
         )
@@ -431,11 +463,19 @@ export function DayCard({
           wind={byLabel(c, WIND_SPEED)}
         />
       }
-      right={rain && <>Rain: {rain}</>}
-      sky={
-        byLabel(c, WEATHER_TYPE)?.value ??
-        (condition && WEATHER_CONDITION_LABEL[condition])
+      right={
+        rain && (
+          <span className="inline-flex items-center gap-1">
+            <UmbrellaIcon
+              aria-hidden="true"
+              className="text-gm-sky size-4.5 shrink-0"
+            />
+            <span className="sr-only">Chance of rain: </span>
+            {rain}
+          </span>
+        )
       }
+      sky={sky}
       temperature={
         tonight ? (
           <>

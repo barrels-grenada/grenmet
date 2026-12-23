@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SectionMark } from "@/components/section-mark";
 
 interface PageHeaderProps {
   description?: string;
@@ -8,29 +9,24 @@ interface PageHeaderProps {
 }
 
 /**
- * Page title block. It sits under the breadcrumb trail (pages layout), so its
- * top padding is small. Deliberately carries no container of its own — it sits
- * inside the route group's container so the title's left edge lines up with
- * the content beneath it at every breakpoint.
+ * The top of a page: a large title on the navy band that starts with the trail
+ * above it (pages layout). It carries no container of its own: the band reaches
+ * the window's edges from inside the route group's container, so the title's
+ * left edge lines up with the content beneath it at every breakpoint.
  */
 export function PageHeader({ title, description, icon }: PageHeaderProps) {
   return (
-    <div className="mb-6 pt-3 lg:pt-4">
-      <h1
-        className={
-          icon
-            ? "font-gm-heading text-gm-display text-gm-heading flex items-center gap-3 font-bold tracking-wide text-balance uppercase"
-            : "font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
-        }
-      >
+    <header className="gm-band-end text-gm-text-inverse relative mb-5 pt-1 pb-5 sm:mb-8 sm:pb-7 lg:pb-9">
+      <SectionMark />
+      <h1 className="font-gm-heading text-heading-lg leading-heading-lg sm:text-gm-display relative flex items-center gap-3 pr-14 font-bold tracking-wide text-balance uppercase sm:pr-24">
         {icon}
         {title}
       </h1>
       {description && (
-        <p className="text-body-base text-gm-text-secondary leading-body-base mt-2 max-w-prose text-pretty">
+        <p className="text-body-base leading-body-base relative mt-1.5 max-w-prose pr-14 text-pretty sm:mt-2 sm:pr-24">
           {description}
         </p>
       )}
-    </div>
+    </header>
   );
 }

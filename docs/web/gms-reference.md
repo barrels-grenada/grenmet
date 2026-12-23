@@ -165,8 +165,13 @@ src/app/
   `nav-sections.test.ts` fails if a built link has no route or a planned link is
   shadowed by one. Build the page, then drop `planned`.
   A built page whose product is not issued yet (its page says "Not yet available
-  from GMS") is marked `coming()` instead: it keeps its real route and shows a
-  "Coming" label in the menu, drawer, sitemap and section index (`isComing`).
+  from GMS") is marked `coming()` instead: it keeps its real route (`isComing`).
+  The helper name (`link`, `coming`, `planned`) is the only record of a page's
+  status, so a finished page moves by changing it to `link`. An unfinished page
+  is left out of the menu, the drawer, the section index pages and the footer
+  (`isUnfinishedPath`) and out of the HTML sitemap; no page announces it (owner,
+  23 Dec 2026). Its sentence (the fourth argument; no dates) says for the team
+  what it will hold. Site search and its address keep working.
   Moved or retired addresses go into `ROUTE_MOVES` (for example the product
   archive moves to `/weather/archive`, disaster management, construction, education
   and media move to `/about/…`, and `/alerts/marine`, `/alerts/advisories`,
@@ -242,7 +247,9 @@ src/app/
   moon card, live posts, desk cards and the seven-day table on
   `/weather/sun-and-sky` use a.m./p.m. (`lib/clock.ts`). Day tabs keep the
   24-hour clock. Times use the body font. No UV, air quality or warnings here.
-  The table and the homepage use `sunTimes` for Point Salines. The table starts
+  The table and the homepage use `sunTimes` for Point Salines. The separate
+  `moonPhase` helper in `lib/sky.ts` follows the almanac's Grenada phase dates
+  and uses the marine form's names. The table starts
   on today's Grenada date at request time. The almanac API exists (`/api/v1/almanac/public/astronomy`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other hero tabs
   (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.

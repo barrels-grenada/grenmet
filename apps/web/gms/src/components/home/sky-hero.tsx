@@ -124,7 +124,10 @@ export function SkyHero({
   );
   const wanted = selected === "today" ? days[0]?.slug : selected;
   const index = days.findIndex((day) => day.slug === wanted);
-  const tab = days[index]?.slug ?? "now";
+  // A place without a station has nothing measured now: no Now tab, and today's
+  // forecast is what its page opens on.
+  const hasNow = location.station !== null;
+  const tab = days[index]?.slug ?? (hasNow ? "now" : days[0]?.slug) ?? "now";
   const station = location.station?.replace(STATION_CODE, "$1") ?? null;
   const nowHref = locationHref(location, "/");
   const current = weather.current;
@@ -132,8 +135,10 @@ export function SkyHero({
   const status = todayStatusLine(weather);
 
   // Every tab's content is rendered up front so switching tabs needs no server trip.
-  const cards: Record<string, React.ReactNode> = {
-    now: (
+  const cards: Record<string, React.ReactNode> = {};
+  const panels: Record<string, React.ReactNode> = {};
+  if (hasNow) {
+    cards.now = (
       <NowCard
         current={current}
         fallbackTemperature={weather.observation?.temperature ?? null}
@@ -141,11 +146,9 @@ export function SkyHero({
         station={station}
         today={todayLink(today, Boolean(weather.days[0]), now)}
       />
-    ),
-  };
-  const panels: Record<string, React.ReactNode> = {
-    now: <NowPanel weather={weather} />,
-  };
+    );
+    panels.now = <NowPanel weather={weather} />;
+  }
   days.forEach((day, dayIndex) => {
     const issued = weather.days[dayIndex];
     if (!issued) return;
@@ -172,14 +175,14 @@ export function SkyHero({
         aria-labelledby="sky-hero-title"
         className="bg-gm-gradient-sky text-gm-text-inverse"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-2 px-4 pt-2 pb-4 sm:px-6 lg:gap-2.5 lg:pt-3 lg:pb-6 xl:px-8">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-2 px-4 pt-1 pb-2 sm:px-6 sm:pt-2 sm:pb-4 lg:gap-2.5 lg:pt-3 lg:pb-6 xl:px-8">
           {/* The place is shown in the card; the heading is for screen readers. */}
           <h1 className="sr-only" id="sky-hero-title">
             {station
               ? `${location.name} weather, ${station}`
               : `${location.name} weather`}
           </h1>
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 sm:gap-y-1">
             {/* Brand line: large bold type, readable on the gradient. */}
             <p className="font-gm-heading text-heading-md leading-heading-md font-bold tracking-wide uppercase">
               Your spice weather
@@ -188,30 +191,36 @@ export function SkyHero({
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-2.5">
-            <div className="rounded-gm-card bg-gm-scrim px-4 py-3">
+            <div className="rounded-gm-card bg-gm-scrim relative px-4 py-2.5 sm:py-3">
               {/* Units switch sits in the card's top corner on every tab: it
-                  is the card header's control, not part of the day's words. */}
-              <div className="-mt-2 -mr-2 flex justify-end">
+                  is the card header's control, not part of the day's words. On
+                  phones it lies over the corner, so it takes no row. */}
+              <div className="absolute top-0.5 right-1 sm:static sm:-mt-2 sm:-mr-2 sm:flex sm:justify-end">
                 <UnitsToggle />
               </div>
-              <ByTab fit panels={cards} />
+              <ByTab panels={cards} />
             </div>
             <div className="grid min-w-0 content-start gap-2 lg:gap-2.5">
               <SkyDayStrip
                 days={days}
-                now={{
-                  href: nowHref,
-                  sky: skyFromWords(
-                    current?.weather ??
-                      current?.extra.find((t) => t.label === "Cloud")?.value ??
-                      null
-                  ),
-                  temperature:
-                    current?.temperature ??
-                    weather.observation?.temperature ??
-                    null,
-                  ...stripTime(current?.observedAt ?? null, now),
-                }}
+                now={
+                  hasNow
+                    ? {
+                        href: nowHref,
+                        sky: skyFromWords(
+                          current?.weather ??
+                            current?.extra.find((t) => t.label === "Cloud")
+                              ?.value ??
+                            null
+                        ),
+                        temperature:
+                          current?.temperature ??
+                          weather.observation?.temperature ??
+                          null,
+                        ...stripTime(current?.observedAt ?? null, now),
+                      }
+                    : null
+                }
               />
               {status && (
                 <p
@@ -221,7 +230,7 @@ export function SkyHero({
                   {status}
                 </p>
               )}
-              <ByTab fit panels={panels} />
+              <ByTab panels={panels} />
             </div>
           </div>
 

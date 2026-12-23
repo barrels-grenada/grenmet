@@ -38,9 +38,33 @@ export function SkyGlyph({
       {sky === "cloudy" && (
         <path d={CLOUD} fill="currentColor" transform="translate(0 -1)" />
       )}
-      {sky === "showers" && (
+      {sky === "thunderstorms" && (
         <>
           <path d={CLOUD} fill="currentColor" transform="translate(0 -4)" />
+          <path
+            d="M12.8 14.5l-3 4h3.4l-2 4"
+            fill="none"
+            stroke="var(--gm-icon-sun)"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+          />
+        </>
+      )}
+      {(sky === "showers" || sky === "passing-showers") && (
+        <>
+          {sky === "passing-showers" && (
+            <circle cx="16.5" cy="6" fill="var(--gm-icon-sun)" r="4.2" />
+          )}
+          <path
+            d={CLOUD}
+            fill="currentColor"
+            transform={
+              sky === "showers"
+                ? "translate(0 -4)"
+                : "translate(-.8 -1) scale(.86)"
+            }
+          />
           <path
             d="M8 17.5l-1 2.6M12 17.5l-1 2.6M16 17.5l-1 2.6"
             fill="none"

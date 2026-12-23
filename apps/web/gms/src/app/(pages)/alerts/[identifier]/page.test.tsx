@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect:${to}`);
   },
+  usePathname: () => "/alerts/one",
 }));
 
 const ORANGE_ACTIVE = /Orange · Be prepared/u;

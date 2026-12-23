@@ -54,21 +54,21 @@ const TABS: [TabDef, ...TabDef[]] = [
     label: "Satellite",
     Icon: SatelliteDishIcon,
     href: "/weather/satellite",
-    pending: "Satellite imagery will appear here once its feed is connected.",
+    pending: "Satellite imagery is not available right now.",
   },
   {
     key: "wind",
     label: "Wind",
     Icon: WindIcon,
-    href: "/weather/conditions",
-    pending: "Wind across Grenada will appear here once its feed is connected.",
+    href: "/weather/satellite#wind",
+    pending: "Wind across Grenada is not available right now.",
   },
   {
     key: "seas",
     label: "Seas",
     Icon: WavesIcon,
     href: "/marine/sea-conditions",
-    pending: "Sea conditions will appear here once their feed is connected.",
+    pending: "Sea conditions are not available right now.",
   },
   {
     key: "audio",
@@ -90,15 +90,22 @@ const TABS: [TabDef, ...TabDef[]] = [
 export function WeatherNowPanel({
   audio,
   notes = {},
+  stages = {},
   video,
 }: {
   audio: MediaItem[];
   notes?: TabNotes;
+  /** What each data tab shows, drawn on the server; a tab without one says so. */
+  stages?: Partial<Record<"satellite" | "seas" | "wind", React.ReactNode>>;
   video: MediaItem[];
 }) {
   // Open on the first tab that has something to show (owner, 13 Nov 2026):
-  // the imagery tabs wait for their feeds, so audio or video leads when posted.
+  // the live data leads, then audio or video when posted.
   const [tab, setTab] = useState<TabKey>(() => {
+    const live = (["satellite", "wind", "seas"] as const).find(
+      (key) => stages[key]
+    );
+    if (live) return live;
     if (audio.length > 0) return "audio";
     if (video.length > 0) return "video";
     return "satellite";
@@ -113,6 +120,7 @@ export function WeatherNowPanel({
   const active = TABS.find((item) => item.key === tab) ?? TABS[0];
   const items = { audio, video }[tab as "audio" | "video"] ?? [];
   const current = items.find((item) => item.id === selected) ?? items[0];
+  const stage = stages[active.key as keyof typeof stages];
   const note = (NOTE_KINDS as readonly string[]).includes(tab)
     ? notes[tab as (typeof NOTE_KINDS)[number]]
     : undefined;
@@ -157,7 +165,8 @@ export function WeatherNowPanel({
         id={`${baseId}-panel`}
         role="tabpanel"
       >
-        {active.pending && <p className={EMPTY_NOTICE}>{active.pending}</p>}
+        {stage ??
+          (active.pending && <p className={EMPTY_NOTICE}>{active.pending}</p>)}
 
         {!(active.pending || current) && (
           <p className={EMPTY_NOTICE}>

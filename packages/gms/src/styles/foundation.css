@@ -182,6 +182,27 @@
     --gm-warning-grey-fg: #111827;
   }
 
+  /* The navy band at the top of a page. It reaches both edges of the window from
+     inside the page's container: a border image paints outside its box and never
+     makes the page wider, so no sideways scroll. Paper gets no band. */
+  .gm-band {
+    border-image:
+      linear-gradient(var(--gm-navy), var(--gm-navy)) fill 0 / 0 / 0 100vw;
+  }
+
+  .gm-band-end {
+    border-image:
+      linear-gradient(var(--gm-navy), var(--gm-navy-panel)) fill 0 / 0 / 0 100vw;
+  }
+
+  @media print {
+    .gm-band,
+    .gm-band-end {
+      color: var(--gm-heading);
+      border-image: none;
+    }
+  }
+
   /* Printable "papers" stay light in dark mode (repo rule): the light values
      again, scoped to the paper. */
   .gm-site.dark .gm-paper {
@@ -293,7 +314,11 @@
   --color-gm-heading: var(--gm-heading);
 }
 
-/* The sky gradient as a utility: `bg-gm-sky` is already the flat kit hue. */
+/* The sky gradient as a utility: `bg-gm-sky` is already the flat kit hue. The top
+   starts in the masthead's navy across the full width and melts into the sky, so
+   no edge shows under the menu bar (owner, 23 Dec 2026). */
 @utility bg-gm-gradient-sky {
-  background-image: var(--gm-gradient-sky);
+  background-image:
+    linear-gradient(to bottom, var(--gm-sky-deep), transparent 9rem),
+    var(--gm-gradient-sky);
 }

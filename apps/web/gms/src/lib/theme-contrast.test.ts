@@ -17,6 +17,9 @@ const css = readFileSync(
 
 type Tokens = Record<string, string>;
 
+const REFERENCE = /^var\(--gm-([a-z-]+)\)$/u;
+const PLAIN_COLOUR = /^#[0-9a-f]{6}$/u;
+
 function block(selector: string): Tokens {
   const start = css.indexOf(`\n  ${selector} {`);
   const body = css.slice(start, css.indexOf("\n  }", start));
@@ -41,11 +44,11 @@ type Rgb = readonly number[];
 
 function colour(tokens: Tokens, name: string): Rgb {
   const value = tokens[name] ?? "";
-  const reference = value.match(/^var\(--gm-([a-z-]+)\)$/u)?.[1];
+  const reference = value.match(REFERENCE)?.[1];
   if (reference) {
     return colour(tokens, reference);
   }
-  if (!/^#[0-9a-f]{6}$/u.test(value)) {
+  if (!PLAIN_COLOUR.test(value)) {
     throw new Error(`--gm-${name} is not a plain colour: ${value}`);
   }
   return [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16));
@@ -129,9 +132,9 @@ describe.each(Object.keys(THEMES))("GMS %s theme contrast", (theme) => {
     const mixed = under.map(
       (channel, at) => (scrim[at] ?? 0) * alpha + channel * (1 - alpha)
     );
-    expect(
-      ratio(colour(tokens, "text-inverse"), mixed)
-    ).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(colour(tokens, "text-inverse"), mixed)).toBeGreaterThanOrEqual(
+      4.5
+    );
   });
 
   it("leaves the official warning colours alone", () => {

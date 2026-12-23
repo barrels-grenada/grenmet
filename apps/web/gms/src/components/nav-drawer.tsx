@@ -3,25 +3,34 @@
 import { Accordion } from "@base-ui/react/accordion";
 import {
   AnchorIcon,
+  ArrowRightIcon,
+  BellIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
+  InfoIcon,
+  PhoneIcon,
   PlaneIcon,
-  RadarIcon,
+  SatelliteIcon,
   TornadoIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Temperature } from "@/components/measure";
+import { sectionIcon } from "@/components/section-icon";
+import { BrandIcon, SOCIAL } from "@/components/social-links";
 import type { AlertsSource, GreenSource } from "@/components/with-alerts";
 import { CHECKING_ALERTS, WithStatus } from "@/components/with-alerts";
 import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
-import { isComing, PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
-import { cn } from "@/lib/utils";
+import type { MenuNow } from "@/lib/menu-now";
+import type { NavSection } from "@/lib/nav-sections";
+import { PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const QUICK_LINKS = [
-  { href: "/weather/radar", label: "Radar", Icon: RadarIcon },
+  { href: "/weather/satellite", label: "Satellite", Icon: SatelliteIcon },
   { href: "/weather/tropics", label: "Tropics", Icon: TornadoIcon },
-  { href: "/services/aviation", label: "For pilots", Icon: PlaneIcon },
-  { href: "/marine/forecast", label: "For mariners", Icon: AnchorIcon },
+  { href: "/services/aviation", label: "Pilots", Icon: PlaneIcon },
+  { href: "/marine/forecast", label: "Mariners", Icon: AnchorIcon },
 ] as const;
 
 /**
@@ -52,22 +61,160 @@ interface NavDrawerProps {
   top?: number;
 }
 
-function AlertsTag({
-  children,
-  className,
+/** The place of a row in the order the menu comes in. */
+const rowStyle = (row: number) => ({ "--row": row }) as CSSProperties;
+
+/** What is happening now in a section, or null for what is inside it. */
+function liveLine(href: string, now: MenuNow | null): ReactNode {
+  if (href === "/weather" && now?.weather)
+    return (
+      <>
+        <Temperature showUnit value={now.weather.temperature} /> now
+        {now.weather.sky && ` · ${now.weather.sky}`}
+      </>
+    );
+  if (href === "/marine" && now?.sea) return now.sea;
+  return null;
+}
+
+function AlertsLine({
+  alerts,
+  green,
 }: {
-  children: React.ReactNode;
-  className: string;
+  alerts: AlertsSource;
+  green: GreenSource;
 }) {
+  const tag = "text-caption leading-caption rounded-md px-1.5 py-0.5 font-bold";
   return (
-    <span
-      className={cn(
-        "text-caption leading-caption truncate rounded-md px-2 py-0.5 font-bold",
-        className
-      )}
+    <WithStatus
+      alerts={alerts}
+      fallback={
+        <span className={`${tag} bg-gm-surface-panel text-gm-heading`}>
+          {CHECKING_ALERTS}
+        </span>
+      }
+      green={green}
     >
-      {children}
-    </span>
+      {(result, outlook) => (
+        <span
+          className={`${tag} ${WARNING_LEVEL_SURFACE[alertsDisplayLevel(result, outlook)]}`}
+        >
+          {alertsSummary(result, outlook)}
+        </span>
+      )}
+    </WithStatus>
+  );
+}
+
+/** One section: what it is, what is happening in it now, and its pages inside. */
+function SectionRow({
+  alerts,
+  current,
+  green,
+  now,
+  onClose,
+  row,
+  section,
+}: {
+  alerts?: AlertsSource;
+  /** The visitor is in this section. */
+  current: boolean;
+  green?: GreenSource;
+  now: MenuNow | null;
+  onClose: () => void;
+  row: number;
+  section: NavSection;
+}) {
+  const id = useId();
+  const Icon = sectionIcon(section.href) ?? InfoIcon;
+  const isAlerts = section.href === "/alerts" && alerts && green;
+  return (
+    <Accordion.Item
+      className="gm-menu-row border-gm-border border-b max-sm:last:border-b-0"
+      style={rowStyle(row)}
+      value={section.label}
+    >
+      <Accordion.Header className="flex">
+        <Accordion.Trigger
+          // The status of alerts is part of the name; other lines only add to it.
+          aria-describedby={isAlerts ? undefined : `${id}-line`}
+          aria-labelledby={isAlerts ? `${id}-name ${id}-line` : `${id}-name`}
+          className="group focus-visible:ring-gm-blue-ink flex min-h-[clamp(4rem,calc((100dvh-17rem)/7),6rem)] w-full items-center gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-2 sm:min-h-16"
+        >
+          <span
+            className={`flex size-10 shrink-0 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 group-active:scale-95 motion-reduce:transition-none ${
+              current
+                ? "bg-gm-navy text-gm-accent"
+                : "bg-gm-surface-panel text-gm-blue-ink group-data-panel-open:bg-gm-navy group-data-panel-open:text-gm-accent"
+            }`}
+          >
+            <Icon aria-hidden="true" className="gm-menu-icon size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col items-start">
+            <span
+              className="font-gm-heading text-gm-heading text-nav leading-nav font-bold"
+              id={`${id}-name`}
+            >
+              {section.label}
+            </span>
+            <span
+              className={`text-body-sm leading-body-sm text-gm-text-secondary max-w-full font-sans font-normal ${isAlerts ? "pb-0.5" : "truncate"}`}
+              id={`${id}-line`}
+            >
+              {isAlerts ? (
+                <AlertsLine alerts={alerts} green={green} />
+              ) : (
+                (liveLine(section.href, now) ?? section.brief)
+              )}
+            </span>
+          </span>
+          {/* Base UI marks the open state with data-panel-open. */}
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="text-gm-text-secondary size-5 shrink-0 transition-transform duration-150 group-data-panel-open:rotate-180 motion-reduce:transition-none"
+          />
+        </Accordion.Trigger>
+      </Accordion.Header>
+      <Accordion.Panel
+        className="overflow-hidden transition-[height] duration-150 ease-out motion-reduce:transition-none"
+        style={{ height: "var(--accordion-panel-height, 0)" }}
+      >
+        <div className="flex flex-col gap-3 pt-0.5 pb-4">
+          <a
+            className="text-body leading-body text-gm-blue-ink flex min-h-11 w-fit items-center gap-1.5 font-bold hover:underline"
+            href={section.href}
+            onClick={onClose}
+          >
+            All {section.label.toLowerCase()}
+            <ArrowRightIcon aria-hidden="true" className="size-4" />
+          </a>
+          {section.groups.map((group, index) => (
+            <div
+              className="gm-menu-group"
+              key={group.heading}
+              style={rowStyle(index)}
+            >
+              <p className="text-body-sm leading-body-sm text-gm-text-secondary pb-1.5 font-semibold">
+                {group.heading}
+              </p>
+              <ul className="grid grid-cols-2 gap-1.5">
+                {group.links.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      className="bg-gm-surface-panel text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex h-full min-h-11 items-center rounded-lg px-3 py-1.5 font-semibold outline-none hover:underline focus-visible:ring-2"
+                      href={link.href}
+                      onClick={onClose}
+                    >
+                      {link.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Accordion.Panel>
+    </Accordion.Item>
   );
 }
 
@@ -90,7 +237,22 @@ export function NavDrawer({
     setLeaving(!open && fadesOut());
   }
 
+  const pathname = usePathname() ?? "";
   const sheetRef = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState<MenuNow | null>(null);
+
+  // The live lines are read when the menu opens, so no page waits for them.
+  // Without an answer each section keeps its plain line.
+  useEffect(() => {
+    if (!open) return;
+    const stop = new AbortController();
+    fetch("/api/menu-now", { signal: stop.signal })
+      .then(async (response) => {
+        if (response.ok) setNow((await response.json()) as MenuNow);
+      })
+      .catch(() => undefined);
+    return () => stop.abort();
+  }, [open]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -125,7 +287,7 @@ export function NavDrawer({
   return (
     <div
       aria-label="Site menu"
-      className="gm-menu-sheet bg-background fixed inset-x-0 bottom-0 z-30 flex flex-col"
+      className="gm-menu-sheet bg-background text-gm-text-primary fixed inset-x-0 bottom-0 z-30 flex flex-col"
       data-resumed={resumed ? "" : undefined}
       data-state={open ? "open" : "closed"}
       id="site-menu"
@@ -133,137 +295,82 @@ export function NavDrawer({
       role="dialog"
       style={{ top }}
     >
-      <div className="flex h-full flex-col">
-        {/* Brand accent line under the navy header */}
-        <div className="flex h-1 w-full shrink-0">
-          <div className="bg-gm-blue h-full flex-[55]" />
-          <div className="bg-gm-sky h-full flex-[25]" />
-          <div className="bg-gm-accent h-full flex-[20]" />
-        </div>
+      {/* Where most visitors go: one tap, no section to open. */}
+      <div className="from-gm-navy to-gm-navy-panel text-gm-text-inverse grid shrink-0 grid-cols-4 gap-2 bg-linear-to-b px-4 py-3 sm:px-6">
+        {QUICK_LINKS.map(({ href, label, Icon }, row) => (
+          <a
+            className="gm-menu-row bg-gm-text-inverse/10 active:bg-gm-text-inverse/25 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center font-semibold outline-none focus-visible:ring-2"
+            href={href}
+            key={href}
+            onClick={onClose}
+            style={rowStyle(row / 2)}
+          >
+            <Icon aria-hidden="true" className="text-gm-accent size-5" />
+            {label}
+          </a>
+        ))}
+      </div>
 
-        <div className="border-gm-border grid shrink-0 grid-cols-4 gap-1 border-b px-2 py-2">
-          {QUICK_LINKS.map(({ href, label, Icon }) => (
+      <nav
+        aria-label="Site sections"
+        className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6"
+      >
+        <Accordion.Root className="sm:grid sm:grid-cols-2 sm:items-start sm:gap-x-8">
+          {PUBLIC_NAV_SECTIONS.map((section, row) => (
+            <SectionRow
+              alerts={alerts}
+              current={
+                pathname === section.href ||
+                pathname.startsWith(`${section.href}/`)
+              }
+              green={green}
+              key={section.label}
+              now={now}
+              onClose={onClose}
+              row={row}
+              section={section}
+            />
+          ))}
+        </Accordion.Root>
+      </nav>
+
+      {/* One block under the list: where else to find us, then the two actions. */}
+      <div className="border-gm-border bg-gm-surface flex shrink-0 flex-col gap-2 border-t px-4 py-2.5 sm:px-6">
+        <div className="flex items-center gap-2">
+          <p className="text-body leading-body text-gm-heading mr-auto font-semibold">
+            Follow us
+          </p>
+          {SOCIAL.map(({ href, icon, label }) => (
             <a
-              className="text-caption text-gm-heading leading-caption hover:bg-gm-surface flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-center font-semibold"
+              aria-label={`GMS on ${label}`}
+              className="bg-background border-gm-border text-gm-blue-ink hover:bg-gm-navy hover:text-gm-accent focus-visible:ring-gm-blue-ink flex size-11 items-center justify-center rounded-full border transition-[background-color,color,scale] duration-150 outline-none focus-visible:ring-2 active:scale-95 motion-reduce:transition-none"
               href={href}
-              key={href}
-              onClick={onClose}
+              key={label}
+              rel="noopener noreferrer"
+              target="_blank"
             >
-              <Icon aria-hidden="true" className="text-gm-sky-ink size-5" />
-              {label}
+              <BrandIcon path={icon} />
             </a>
           ))}
         </div>
-
-        {/* Nav body */}
-        <nav aria-label="Site sections" className="flex-1 overflow-y-auto pb-9">
-          <Accordion.Root>
-            {PUBLIC_NAV_SECTIONS.map((section, i) => (
-              <div key={section.label}>
-                <Accordion.Item value={section.label}>
-                  <Accordion.Header className="flex">
-                    <Accordion.Trigger
-                      className={cn(
-                        "group h-header flex w-full items-center justify-between pr-5 pl-6",
-                        i > 0 && "border-gm-border border-t"
-                      )}
-                    >
-                      {/* Base UI's Accordion.Trigger marks the open state
-                          with data-panel-open, not data-open. */}
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className="text-gm-text-primary text-heading-md leading-heading-md group-data-panel-open:text-gm-heading font-normal group-data-panel-open:font-semibold">
-                          {section.label}
-                        </span>
-                        {/* The live warning status rides on the Alerts
-                            section instead of a row of its own. */}
-                        {section.href === "/alerts" && alerts && green && (
-                          <WithStatus
-                            alerts={alerts}
-                            fallback={
-                              <AlertsTag className="bg-gm-surface-muted text-gm-text-secondary">
-                                {CHECKING_ALERTS}
-                              </AlertsTag>
-                            }
-                            green={green}
-                          >
-                            {(result, outlook) => (
-                              <AlertsTag
-                                className={
-                                  WARNING_LEVEL_SURFACE[
-                                    alertsDisplayLevel(result, outlook)
-                                  ]
-                                }
-                              >
-                                {alertsSummary(result, outlook)}
-                              </AlertsTag>
-                            )}
-                          </WithStatus>
-                        )}
-                      </span>
-                      <div className="flex size-11 items-center justify-center">
-                        <ChevronDownIcon className="text-gm-text-muted group-data-panel-open:text-gm-heading size-6 transition-transform duration-150 group-data-panel-open:rotate-180 motion-reduce:transition-none" />
-                      </div>
-                    </Accordion.Trigger>
-                  </Accordion.Header>
-                  {
-                    <Accordion.Panel
-                      className="overflow-hidden transition-[height] duration-150 ease-out motion-reduce:transition-none"
-                      style={
-                        {
-                          height: "var(--accordion-panel-height, 0)",
-                        } as React.CSSProperties
-                      }
-                    >
-                      {/* Phones get short lists: group headings for
-                          context (two "Heat" links mean different things),
-                          but no descriptions; the desktop mega menu keeps
-                          those. */}
-                      <a
-                        className="text-body-base text-gm-blue-ink leading-body-base flex min-h-11 items-center gap-1 px-6 font-semibold"
-                        href={section.href}
-                        onClick={onClose}
-                      >
-                        All {section.label.toLowerCase()}
-                        <ChevronRightIcon
-                          aria-hidden="true"
-                          className="size-4"
-                        />
-                      </a>
-                      {section.groups.map((group) => (
-                        <div className="pb-1" key={group.heading}>
-                          <p className="text-caption text-gm-text-muted leading-caption px-6 pt-3 pb-1 font-semibold tracking-wider uppercase">
-                            {group.heading}
-                          </p>
-                          <ul>
-                            {group.links.map((link) => (
-                              <li key={link.href}>
-                                <a
-                                  className="text-body-base text-gm-text-primary leading-body-base hover:bg-gm-surface flex min-h-11 items-center py-2 pr-5 pl-10"
-                                  href={link.href}
-                                  onClick={onClose}
-                                >
-                                  {link.name}
-                                  {isComing(link) ? (
-                                    <span className="text-gm-text-muted text-label leading-label ml-2 font-bold tracking-wider uppercase">
-                                      <span aria-hidden="true">Coming</span>
-                                      <span className="sr-only">
-                                        , coming soon
-                                      </span>
-                                    </span>
-                                  ) : null}
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </Accordion.Panel>
-                  }
-                </Accordion.Item>
-              </div>
-            ))}
-          </Accordion.Root>
-        </nav>
+        <div className="grid grid-cols-2 gap-2">
+          <a
+            className="bg-gm-navy text-gm-text-inverse text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full font-bold outline-none focus-visible:ring-2"
+            href="/alerts/get-alerts"
+            onClick={onClose}
+          >
+            <BellIcon aria-hidden="true" className="size-4" />
+            Get alerts
+          </a>
+          <a
+            className="border-gm-border bg-background text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full border font-bold outline-none hover:underline focus-visible:ring-2"
+            href="/about/contact"
+            onClick={onClose}
+          >
+            <PhoneIcon aria-hidden="true" className="size-4" />
+            Contact us
+          </a>
+        </div>
       </div>
     </div>
   );

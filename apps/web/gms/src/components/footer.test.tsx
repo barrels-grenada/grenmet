@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Footer } from "@/components/footer";
+import { isUnfinishedPath } from "@/lib/nav-sections";
 
 const PATH_START = /^M/u;
 const EMAIL_OR_BROWSER = /email or browser notifications/u;
@@ -76,7 +77,7 @@ describe("Footer", () => {
     }
     // Every social button is the same round size, so they sit in one row.
     for (const link of within(list).getAllByRole("link")) {
-      expect(link).toHaveClass("size-11", "rounded-full");
+      expect(link).toHaveClass("size-11", "rounded-lg");
     }
     const facebook = within(list).getByRole("link", {
       name: "GMS on Facebook",
@@ -91,6 +92,19 @@ describe("Footer", () => {
     // centred max-w-6xl box.
     const rows = [...container.querySelectorAll("footer .mx-auto.max-w-6xl")];
     expect(rows).toHaveLength(3);
+  });
+
+  it("links to no unfinished page", () => {
+    render(<Footer />);
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "");
+    expect(hrefs.filter(isUnfinishedPath)).toEqual([]);
+    expect(hrefs).toContain("/weather/satellite");
+    expect(screen.getByRole("link", { name: "Climate data" })).toHaveAttribute(
+      "href",
+      "/climate/historical"
+    );
   });
 
   it("keeps the four link columns and the legal row", () => {

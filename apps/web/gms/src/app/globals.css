@@ -416,29 +416,104 @@ html[data-units="imperial"] [data-units-only="metric"] {
 }
 
 /*
- * The phone menu (components/nav-drawer.tsx) fades in and out in 0.15 s.
+ * The phone menu (components/nav-drawer.tsx) comes down from under the bar
+ * like a drawer (0.28 s) and goes back up (0.2 s).
  * Only when the visitor has not asked for reduced motion: otherwise it
- * appears and goes at once, and the component does not wait for a fade.
+ * appears and goes at once, and the component does not wait.
  */
 @keyframes gm-menu-in {
   from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes gm-menu-row {
+  from {
     opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes gm-menu-icon {
+  40% {
+    transform: translateY(-3px) scale(1.08);
   }
 }
 
 @keyframes gm-menu-out {
+  from {
+    transform: none;
+  }
   to {
-    opacity: 0;
+    transform: translateY(-100%);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Not when reopened during its fade-out: that would flash. */
   .gm-menu-sheet[data-state="open"]:not([data-resumed]) {
-    animation: gm-menu-in 150ms ease-out;
+    animation: gm-menu-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Its rows follow, one just after the other. */
+  .gm-menu-sheet[data-state="open"]:not([data-resumed]) .gm-menu-row {
+    animation: gm-menu-row 340ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(80ms + var(--row, 0) * 35ms);
+  }
+
+  /* A section that opens brings its links in, and its symbol lifts once. */
+  .gm-menu-group {
+    animation: gm-menu-row 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(var(--row, 0) * 35ms);
+  }
+
+  [data-panel-open] .gm-menu-icon {
+    animation: gm-menu-icon 420ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   .gm-menu-sheet[data-state="closed"] {
-    animation: gm-menu-out 150ms ease-out forwards;
+    animation: gm-menu-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+}
+
+/*
+ * A row of cards that swipes sideways (From the Desk): each card grows to full
+ * size as it comes in and eases back as it leaves, tied to the finger, not to a
+ * clock. Browsers without scroll-driven animation show the plain row.
+ */
+@keyframes gm-swipe-card {
+  entry 0% {
+    opacity: 0.75;
+    transform: scale(0.94);
+    transform-origin: left center;
+  }
+  entry 100% {
+    opacity: 1;
+    transform: none;
+    transform-origin: left center;
+  }
+  exit 0% {
+    opacity: 1;
+    transform: none;
+    transform-origin: right center;
+  }
+  exit 100% {
+    opacity: 0.75;
+    transform: scale(0.94);
+    transform-origin: right center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @media (width < 64rem) {
+      .gm-swipe > li {
+        animation: gm-swipe-card linear both;
+        animation-timeline: view(inline);
+      }
+    }
   }
 }

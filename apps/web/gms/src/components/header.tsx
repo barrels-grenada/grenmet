@@ -62,7 +62,8 @@ export function Header({ alerts, green }: HeaderProps) {
         {(result) => <WarningRibbon alerts={result} />}
       </WithAlerts>
       <header
-        className="bg-gm-navy text-gm-text-inverse sticky top-0 z-40"
+        // One quiet line, so the bar and the sky below read as two things.
+        className="bg-gm-navy text-gm-text-inverse border-gm-text-inverse/25 sticky top-0 z-40 border-b"
         ref={headerRef}
       >
         <div className="border-gm-text-inverse/15 hidden border-b lg:block">
@@ -102,18 +103,34 @@ export function Header({ alerts, green }: HeaderProps) {
           </div>
         </div>
 
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 xl:px-8">
-          {/* The `dark` scope picks the white GMS logo on navy. */}
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6 xl:px-8">
+          {/* The full logo at every width: the mark alone is not known well
+              enough yet to stand for the service (owner, 23 Dec 2026). While
+              the menu is open below 1024px, the name makes way for the word
+              "Menu", so the bar itself says where you are. The `dark` scope
+              picks the white lettering on navy. */}
           <Link
             aria-label="Grenada Meteorological Service — home"
-            className="dark shrink-0"
+            className="dark relative shrink-0"
             href="/"
           >
-            <span className="md:hidden">
-              <Logo className="size-9" variant="icon" />
-            </span>
-            <span className="hidden md:block">
-              <Logo className="h-8 w-auto" />
+            <Logo
+              className={cn(
+                "h-7 w-auto transition-[clip-path] duration-200 ease-out motion-reduce:transition-none min-[390px]:h-9 lg:h-8",
+                navOpen
+                  ? "[clip-path:inset(0_76%_0_0)] lg:[clip-path:none]"
+                  : "[clip-path:inset(0)]"
+              )}
+              priority
+            />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "font-gm-heading text-heading-sm leading-heading-sm absolute top-1/2 left-[30%] -translate-y-1/2 font-bold transition duration-200 ease-out motion-reduce:transition-none lg:hidden",
+                navOpen ? "opacity-100" : "-translate-x-3 opacity-0"
+              )}
+            >
+              Menu
             </span>
           </Link>
 

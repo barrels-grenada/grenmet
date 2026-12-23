@@ -27,20 +27,19 @@ export function HomeSection({
     <section
       aria-label={title}
       className={cn(
-        "py-8 lg:py-12",
+        "py-4 md:py-6 lg:py-12",
         tone === "surface" ? "bg-gm-surface" : "bg-background"
       )}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 xl:px-8">
-        <div className="mb-5">
-          <p className="text-gm-sky-ink text-label leading-label mb-1 font-bold tracking-widest uppercase">
+        <div className="mb-3 sm:mb-5">
+          <p className="text-gm-sky-ink text-label leading-label font-bold tracking-widest uppercase sm:mb-1">
             {kicker}
           </p>
-          {/* The onward link sits on the title's line, even on phones. */}
-          {/* Phones stack the link under the heading so the heading gets the full
-              width ("Questions about the weather" took three lines beside it). */}
-          <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
-            <h2 className="font-gm-heading text-gm-display text-gm-heading min-w-0 font-bold tracking-wide text-balance uppercase">
+          {/* The onward link sits on the title's line; beside a long title on a
+              phone it moves under it, so the title keeps the full width. */}
+          <div className="flex flex-wrap items-end justify-between gap-x-3 sm:flex-nowrap">
+            <h2 className="font-gm-heading max-sm:text-heading-base max-sm:leading-heading-base sm:text-gm-display text-gm-heading min-w-0 font-bold tracking-wide text-balance uppercase">
               {title}
             </h2>
             {link && (
@@ -67,8 +66,8 @@ export function HomeSection({
 
 /** The rounded, bordered card every home section is built from. */
 export const HOME_CARD =
-  "rounded-gm-card border border-gm-border bg-background p-4 lg:p-5";
+  "rounded-gm-card border border-gm-border bg-background p-3.5 sm:p-4 lg:p-5";
 
-/** One card in the From the Desk row: most of a phone screen, a fixed width on small tablets, one grid column from md up. */
+/** One card in the From the Desk row: most of a phone screen, a fixed width on tablets (two and a glimpse of the third), one grid column on desktops. */
 export const DESK_CARD_ITEM =
-  "relative w-[85%] shrink-0 snap-start sm:w-[22rem] md:w-auto md:min-w-0";
+  "relative w-[85%] shrink-0 snap-start sm:w-[22rem] lg:w-auto lg:min-w-0";

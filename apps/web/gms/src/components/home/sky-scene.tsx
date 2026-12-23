@@ -82,7 +82,7 @@ export function SkyScene({
       {sky === "sunny" && <Sun big />}
       {sky === "partly-cloudy" && <Sun big={false} />}
       {sky !== "sunny" && <Cloud />}
-      {sky === "showers" && <Rain />}
+      {(sky === "showers" || sky === "thunderstorms") && <Rain />}
     </svg>
   );
 }

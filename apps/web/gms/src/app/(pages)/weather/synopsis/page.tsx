@@ -3,9 +3,15 @@ import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { Provenance } from "@/components/pages/provenance";
+import { SatelliteFigure } from "@/components/pages/satellite-images";
 import { UnavailableNotice } from "@/components/pages/unavailable-notice";
 import { wallClockLabel } from "@/lib/clock";
 import { fetchPublishedProducts } from "@/lib/products";
+import {
+  fetchSatelliteLatest,
+  isWebSize,
+  satelliteViews,
+} from "@/lib/satellite";
 import { latestSynopsis } from "@/lib/weather-pages";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +22,11 @@ export const metadata = {
 };
 
 export default async function SynopsisPage() {
-  const result = await fetchPublishedProducts();
+  const [result, { images }] = await Promise.all([
+    fetchPublishedProducts(),
+    fetchSatelliteLatest(),
+  ]);
+  const sky = satelliteViews(images).find(isWebSize);
   const synopsis =
     result.status === "ok" ? latestSynopsis(result.products) : null;
   return (
@@ -64,6 +74,14 @@ export default async function SynopsisPage() {
             </PageSection>
           )}
         </>
+      )}
+      {sky && (
+        <PageSection heading="The sky it describes">
+          <SatelliteFigure image={sky} />
+          <p className="text-body-sm text-gm-text-secondary leading-body-sm mt-2">
+            {sky.attribution}
+          </p>
+        </PageSection>
       )}
     </>
   );

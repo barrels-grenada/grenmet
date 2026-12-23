@@ -81,6 +81,14 @@ const WATCH_ON_YOUTUBE = /^Watch on YouTube/u;
 const ISSUED_UNAVAILABLE = /Issued forecasts cannot be retrieved right now/u;
 const NO_FORECAST = /No public forecast is in effect right now/u;
 const BASED_ON = /^Based on/u;
+const MORE_PRODUCTS = /More forecasts and bulletins/u;
+const QUIET_WEEK = {
+  as_of: "2026-10-28T15:00:00Z",
+  complete: true,
+  items: [],
+  window_end: "2026-11-04T04:00:00Z",
+  window_start: "2026-10-28T04:00:00Z",
+};
 
 it("labels a post Today, Yesterday or by date, in Grenada time", () => {
   const post = "2026-10-28T02:00:00Z"; // 27 Oct, 22:00 in Grenada
@@ -254,33 +262,13 @@ const MIDDAY = {
   values: { issuedAt: "2026-11-01T12:00", summary: "Hazy, a few showers." },
 };
 
-it("pins the latest issued forecast first, as an official card", async () => {
-  vi.mocked(fetchHomeContent).mockResolvedValue({
-    ...hidden([]),
-    deskUpdates: { status: "ok", articles: [post({})] },
-  });
-  vi.mocked(fetchPublishedProducts).mockResolvedValue({
-    status: "ok",
-    products: [MIDDAY],
-  });
-  render(await ForecastDesk());
-  const cards = screen.getAllByRole("listitem");
-  expect(cards[0]).toHaveTextContent("Official briefing");
-  expect(cards[0]).toHaveTextContent("Hazy, a few showers.");
-  expect(
-    screen.getByRole("link", { name: "Read the Midday Forecast" })
-  ).toHaveAttribute("href", `/weather/issued/${PRODUCT_ID}`);
-});
-
-it("shows a placeholder briefing when no public forecast is in effect", async () => {
+it("says so when no public forecast is in effect", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(hidden([]));
   render(await ForecastDesk());
-  const [first] = screen.getAllByRole("listitem");
-  expect(first).toHaveTextContent(NO_FORECAST);
-  expect(first).toHaveTextContent("Official briefing");
+  expect(screen.getByText(NO_FORECAST)).toBeInTheDocument();
 });
 
-it("puts the sector card in the row, after the official cards and before the posts", async () => {
+it("opens the row with the sector card unless the week is known to be quiet", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue({
     ...hidden([]),
     deskUpdates: { status: "ok", articles: [post({})] },
@@ -289,13 +277,18 @@ it("puts the sector card in the row, after the official cards and before the pos
     status: "ok",
     products: [MIDDAY],
   });
+  const { unmount } = render(await ForecastDesk());
+  const row = () =>
+    screen
+      .getAllByRole("listitem")
+      .filter((card) => card.classList.contains("snap-start"));
+  expect(row()[0]).toHaveTextContent("Plan your week");
+  expect(row()[1]).toHaveTextContent("Why the morning forecast changed");
+  unmount();
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(QUIET_WEEK);
   render(await ForecastDesk());
-  const cards = screen
-    .getAllByRole("listitem")
-    .filter((card) => card.classList.contains("snap-start"));
-  expect(cards[0]).toHaveTextContent("Official briefing");
-  expect(cards[1]).toHaveTextContent("Plan your week");
-  expect(cards[2]).toHaveTextContent("Why the morning forecast changed");
+  expect(row()[0]).toHaveTextContent("Why the morning forecast changed");
+  expect(row()[1]).toHaveTextContent("No alerts or warnings this week");
 });
 
 it("still shows the week's sector card when nothing else is published", async () => {
@@ -594,35 +587,7 @@ it("keeps a pinned desk post right after the official cards", async () => {
   );
 });
 
-it("puts the picture of the pinned desk post based on a product on its official card", async () => {
-  vi.mocked(fetchHomeContent).mockResolvedValue({
-    ...hidden([]),
-    deskUpdates: {
-      status: "ok",
-      articles: [
-        post({
-          pinned: true,
-          basedOn: { productId: PRODUCT_ID, title: "Midday Forecast" },
-          imageUrl: "https://cms.example/media/rain-map.png",
-          imageAlt: "Rain map for the afternoon",
-          imageCredit: "Photo: Kendra Mitchell",
-        }),
-      ],
-    },
-  });
-  vi.mocked(fetchPublishedProducts).mockResolvedValue({
-    status: "ok",
-    products: [MIDDAY],
-  });
-  render(await ForecastDesk());
-  // The official card and the pinned desk post in the row both show it.
-  expect(screen.getAllByAltText("Rain map for the afternoon")).toHaveLength(2);
-  expect(screen.getAllByText("Photo: Kendra Mitchell")).toHaveLength(2);
-  // No card is left without a picture (standard photos, owner, 10 Nov 2026).
-  expect(screen.queryByText("No picture yet")).toBeNull();
-});
-
-it("shows standard photos on an official card and the sector card when no desk post is based on them", async () => {
+it("keeps the issued products out of the blog row and links to all of them", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue({
     ...hidden([]),
     deskUpdates: { status: "ok", articles: [post({})] },
@@ -632,26 +597,20 @@ it("shows standard photos on an official card and the sector card when no desk p
     products: [MIDDAY],
   });
   render(await ForecastDesk());
-  // Each keeps its picture area, filled with its card type's standard photo.
-  expect(screen.queryByText("No picture yet")).toBeNull();
-  expect(screen.getByAltText(STOCK_PICTURES.briefing.alt)).toBeInTheDocument();
-  expect(screen.getByAltText(STOCK_PICTURES.week.alt)).toBeInTheDocument();
-});
-
-it("gives official cards the same light border as desk posts; the label marks them", async () => {
-  vi.mocked(fetchHomeContent).mockResolvedValue({
-    ...hidden([]),
-    deskUpdates: { status: "ok", articles: [post({})] },
-  });
-  vi.mocked(fetchPublishedProducts).mockResolvedValue({
-    status: "ok",
-    products: [MIDDAY],
-  });
-  render(await ForecastDesk());
-  for (const card of screen.getAllByRole("article")) {
-    expect(card.className).not.toContain("border-gm-navy");
-  }
-  expect(screen.getByText("Official briefing")).toBeInTheDocument();
+  expect(
+    screen.getByRole("list", { name: "Latest from the forecast desk" })
+  ).not.toHaveTextContent("Midday Forecast");
+  const shelf = screen.getByRole("list", { name: "Official products" });
+  expect(shelf).toHaveTextContent("Midday Forecast");
+  // Fewer than four: the free place leads to the rest.
+  expect(screen.getByRole("link", { name: MORE_PRODUCTS })).toHaveAttribute(
+    "href",
+    "/weather/issued"
+  );
+  expect(screen.getByRole("link", { name: "All products" })).toHaveAttribute(
+    "href",
+    "/weather/issued"
+  );
 });
 
 it("credits every desk post picture, defaulting to Photo: GMS", async () => {
@@ -736,40 +695,13 @@ it("credits every story picture, and says Unsplash for the stock fallback", asyn
   expect(thumbCredit).toHaveAttribute("title", "Photo: GMS");
 });
 
-it("hides only desk posts that have no place left in the row", () => {
-  // Two pinned cards (forecast, warnings): posts 1 and 2 fill four places on
-  // laptops; portrait tablets have two places, both taken by the pinned cards.
-  expect(deskPostVisibility(0, 2)).toBe("md:max-lg:hidden");
-  expect(deskPostVisibility(1, 2)).toBe("md:max-lg:hidden");
-  expect(deskPostVisibility(2, 2)).toBe("md:hidden");
+it("hides only desk posts that have no place left in the desktop row", () => {
+  // Two pinned cards (forecast, warnings): posts 1 and 2 fill the four places on
+  // desktops; phones and tablets swipe through every card.
+  expect(deskPostVisibility(1, 2)).toBe("");
+  expect(deskPostVisibility(2, 2)).toBe("lg:hidden");
   // Pinned cards never hide: with five pinned, every post waits for "All desk posts".
-  expect(deskPostVisibility(0, 5)).toBe("md:hidden");
-  expect(deskPostVisibility(0, 0)).toBe("");
-  expect(deskPostVisibility(1, 0)).toBe("");
-  expect(deskPostVisibility(2, 0)).toBe("md:max-lg:hidden");
-  expect(deskPostVisibility(3, 0)).toBe("md:max-lg:hidden");
-  expect(deskPostVisibility(4, 0)).toBe("md:hidden");
-});
-
-it("shows the CMS card pictures where no desk post has its own", async () => {
-  const picture = (name: string) => ({
-    src: `http://localhost:3006/api/media/file/${name}.png`,
-    alt: `An invented ${name} picture`,
-    credit: `Photo: ${name}`,
-  });
-  vi.mocked(fetchHomeContent).mockResolvedValue({
-    ...hidden([]),
-    deskUpdates: { status: "ok", articles: [post({})] },
-    cardPictures: { briefing: picture("forecast"), week: picture("week") },
-  });
-  vi.mocked(fetchPublishedProducts).mockResolvedValue({
-    status: "ok",
-    products: [MIDDAY],
-  });
-  render(await ForecastDesk());
-  expect(
-    screen.getByAltText("An invented forecast picture")
-  ).toBeInTheDocument();
-  expect(screen.getByAltText("An invented week picture")).toBeInTheDocument();
-  expect(screen.queryByAltText(STOCK_PICTURES.briefing.alt)).toBeNull();
+  expect(deskPostVisibility(0, 5)).toBe("lg:hidden");
+  expect(deskPostVisibility(3, 0)).toBe("");
+  expect(deskPostVisibility(4, 0)).toBe("lg:hidden");
 });

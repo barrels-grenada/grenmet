@@ -3,6 +3,7 @@ import {
   FOOTER_GROUP,
   groupId,
   isComing,
+  isUnfinishedPath,
   NAV_SECTIONS,
   PUBLIC_NAV_SECTIONS,
   plannedPage,
@@ -14,6 +15,7 @@ import {
 
 const QUERY_HASH_OR_SPACE = /[?#\s]/u;
 const SECTION_PATH = /^\/[a-z0-9-]*$/u;
+const A_YEAR = /\b20\d\d\b/u;
 const allLinks = NAV_SECTIONS.flatMap(sectionLinks);
 
 describe("NAV_SECTIONS", () => {
@@ -132,6 +134,25 @@ describe("visibleNavSections", () => {
     for (const section of PUBLIC_NAV_SECTIONS) {
       expect(sectionLinks(section).some(isComing)).toBe(false);
     }
+  });
+});
+
+describe("unfinished pages", () => {
+  const unfinished = allLinks.filter(isComing);
+
+  it("gives every unfinished page a sentence with no date", () => {
+    for (const link of unfinished) {
+      expect(link.later?.trim(), link.href).toBeTruthy();
+      expect(link.later, link.href).not.toMatch(A_YEAR);
+    }
+  });
+
+  it("knows an unfinished address from a finished one", () => {
+    expect(isUnfinishedPath("/weather/radar")).toBe(true);
+    expect(isUnfinishedPath("/weather/satellite")).toBe(false);
+    expect(isUnfinishedPath("/services/aviation/metar-taf")).toBe(false);
+    expect(isUnfinishedPath("/climate/newsletter")).toBe(false);
+    expect(isUnfinishedPath("/no-such-page")).toBe(false);
   });
 });
 

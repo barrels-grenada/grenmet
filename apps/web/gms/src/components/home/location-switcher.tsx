@@ -36,6 +36,8 @@ export function LocationSwitcher({
                     : "border-gm-text-inverse/60 bg-gm-scrim"
                 )}
                 href={locationHref(place) as Route}
+                // The page below stays where it is, like changing a tab.
+                scroll={false}
               >
                 {active && (
                   <MapPinIcon aria-hidden="true" className="size-3.5" />

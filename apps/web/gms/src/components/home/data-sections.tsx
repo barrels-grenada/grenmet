@@ -95,6 +95,16 @@ async function loadWeek() {
   return { outlook, tiles };
 }
 
+/** True only when the whole week was read and no sector has a warning. */
+export async function isWeekQuiet(): Promise<boolean> {
+  const { outlook, tiles } = await loadWeek();
+  return (
+    tiles !== null &&
+    outlook?.complete !== false &&
+    tiles.every((tile) => !tile.peak)
+  );
+}
+
 type Week = Awaited<ReturnType<typeof loadWeek>>;
 
 /** The feed notices, said once for the whole week; never an invented all-clear. */
@@ -173,7 +183,7 @@ export async function SectorDeskCard({
       {/* The heading id is fixed: this card renders once per page. */}
       <article
         aria-labelledby="sector-card-title"
-        className={cn(HOME_CARD, "flex h-full flex-col gap-3")}
+        className={cn(HOME_CARD, "flex h-full flex-col gap-2 sm:gap-3")}
       >
         {header && (
           <header className="flex items-center gap-3">
@@ -203,7 +213,9 @@ export async function SectorDeskCard({
           </Link>
         </h3>
         {summary?.text && (
-          <p className="text-body-base leading-body-base">{summary.text}</p>
+          <p className="text-body-base leading-body-base max-sm:line-clamp-3">
+            {summary.text}
+          </p>
         )}
         <WeekNotices {...week} />
         {/* No product sits behind the week: the CMS picture, else a standard Grenada photo (owner, 10 Nov 2026). */}
@@ -447,85 +459,100 @@ const GROUP_ICONS: Record<MonthGroupKey, LucideIcon> = {
   dry: SunIcon,
 };
 
+/** The month's figures for a page of its own: a card per topic, or one line that says there are none. */
+export async function MonthFigures() {
+  const shown = dataMonth();
+  const summary = await fetchMonthSummary(shown.month);
+  const month = summary ? monthStats(summary, shown.previous) : null;
+  return month ? (
+    /* Phones: one short table, a line per topic, to read at a glance
+           (owner, 23 Dec 2026). Wider: a card per topic with the details. */
+    <ul className="max-sm:rounded-gm-card max-sm:border-gm-border max-sm:bg-background max-sm:divide-gm-border grid max-sm:divide-y max-sm:border sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+      {month.groups.map((group) => {
+        const Icon = GROUP_ICONS[group.key];
+        return (
+          <li
+            className={cn(
+              "sm:rounded-gm-card sm:border-gm-border sm:bg-background grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-3 py-2",
+              "sm:flex sm:flex-col sm:items-stretch sm:gap-3 sm:border sm:p-4 lg:p-5"
+            )}
+            key={group.key}
+          >
+            <h3 className="text-body text-gm-heading leading-body max-sm:text-body-sm flex items-center gap-2 font-bold">
+              <span
+                aria-hidden="true"
+                className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg"
+              >
+                <Icon className="size-4" />
+              </span>
+              {/* Phones: the icon and the units say it (owner, 23 Dec 2026). */}
+              <span className={group.notice ? undefined : "max-sm:sr-only"}>
+                {group.name}
+              </span>
+            </h3>
+            {group.notice ? (
+              <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+                {group.notice}
+              </p>
+            ) : (
+              <dl className="grid grid-cols-2 gap-x-2 sm:gap-3 lg:grid-cols-1">
+                {group.stats.map((stat) => (
+                  <div className="flex flex-col gap-0.5" key={stat.label}>
+                    <dt className="text-gm-text-secondary text-caption leading-caption sm:text-label sm:leading-label max-sm:order-1 sm:font-bold sm:tracking-wider sm:uppercase">
+                      {stat.label}
+                    </dt>
+                    {/* A figure not reported yet is words only, no dash
+                            (owner, 13 Nov 2026). */}
+                    {stat.value !== null && (
+                      <dd className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm sm:text-heading-md sm:leading-heading-md font-bold tabular-nums">
+                        <StatFigure stat={stat} />
+                      </dd>
+                    )}
+                    <dd
+                      // Phones keep the figure alone, but never hide that days are
+                      // missing behind it.
+                      className={`text-caption text-gm-text-secondary leading-caption lg:text-body-sm lg:leading-body-sm ${
+                        stat.value !== null && !stat.partial
+                          ? "max-sm:sr-only"
+                          : ""
+                      }`}
+                    >
+                      {stat.value === null ? "Not reported yet" : stat.detail}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p
+      className={cn(HOME_CARD, "text-body-sm text-gm-text-secondary p-4")}
+      role="status"
+    >
+      Figures for {shown.label.replace(" at MBIA", "")} are not available right
+      now.
+    </p>
+  );
+}
+
+/** The month so far on the home page. */
 export async function GrenadaInData() {
   if (await isSectionHidden("grenada-in-data")) return null;
-  const shown = dataMonth();
-  const [{ settings }, summary] = await Promise.all([
-    fetchHomeContent(),
-    fetchMonthSummary(shown.month),
-  ]);
+  const { settings } = await fetchHomeContent();
   const words = sectionWords(settings, "grenada-in-data", {
-    kicker: shown.label,
+    kicker: dataMonth().label,
     title: "Grenada in data",
   });
-  const month = summary ? monthStats(summary, shown.previous) : null;
   return (
     <HomeSection
       tone="surface"
       {...words}
       link={{ href: "/climate", label: "Climate" }}
     >
-      {month ? (
-        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          {month.groups.map((group) => {
-            const Icon = GROUP_ICONS[group.key];
-            return (
-              <li
-                className={cn(
-                  HOME_CARD,
-                  "flex flex-col gap-3 p-3 sm:p-4 lg:p-5"
-                )}
-                key={group.key}
-              >
-                <h3 className="text-body text-gm-heading leading-body flex items-center gap-2 font-bold">
-                  <span
-                    aria-hidden="true"
-                    className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg"
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  {group.name}
-                </h3>
-                {group.notice ? (
-                  <p className="text-body-sm text-gm-text-secondary leading-body-sm">
-                    {group.notice}
-                  </p>
-                ) : (
-                  <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                    {group.stats.map((stat) => (
-                      <div className="flex flex-col gap-0.5" key={stat.label}>
-                        <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
-                          {stat.label}
-                        </dt>
-                        {/* A figure not reported yet is words only, no dash
-                            (owner, 13 Nov 2026). */}
-                        {stat.value !== null && (
-                          <dd className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold tabular-nums">
-                            <StatFigure stat={stat} />
-                          </dd>
-                        )}
-                        <dd className="text-caption text-gm-text-secondary leading-caption lg:text-body-sm lg:leading-body-sm">
-                          {stat.value === null
-                            ? "Not reported yet"
-                            : stat.detail}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p
-          className={cn(HOME_CARD, "text-body-sm text-gm-text-secondary p-4")}
-          role="status"
-        >
-          Figures for {shown.label.replace(" at MBIA", "")} are not available
-          right now.
-        </p>
-      )}
+      <MonthFigures />
     </HomeSection>
   );
 }

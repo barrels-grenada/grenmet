@@ -69,22 +69,28 @@ export function InfoTable({
       )}
       <ul className="divide-gm-border divide-y sm:hidden">
         {rows.map((row, rowIndex) => (
-          <li className="px-4 py-3" key={keys[rowIndex]}>
-            <dl className="grid gap-2">
+          <li className="px-3 py-2" key={keys[rowIndex]}>
+            <dl className="grid gap-0.5">
               {row.map((cell, columnIndex) => (
                 <div
-                  className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3"
+                  className={cn(
+                    // The first cell names the row, so on a phone it is its title.
+                    columnIndex > 0 &&
+                      "grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] items-baseline gap-x-3"
+                  )}
                   key={columns[columnIndex]}
                 >
-                  <dt className="text-gm-heading text-label leading-label font-bold tracking-wider uppercase">
+                  <dt
+                    className={
+                      columnIndex === 0
+                        ? "sr-only"
+                        : "text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase"
+                    }
+                  >
                     {cellLabel(headers[columnIndex])}
                   </dt>
                   <dd
-                    className={cn(
-                      "text-body text-gm-text-secondary leading-body",
-                      monoColumns?.includes(columnIndex) &&
-                        "font-mono tabular-nums"
-                    )}
+                    className={`text-body leading-body ${columnIndex === 0 ? "text-gm-heading font-bold" : "text-gm-text-secondary"} ${monoColumns?.includes(columnIndex) ? "font-mono tabular-nums" : ""}`}
                   >
                     {cell}
                   </dd>

@@ -99,7 +99,7 @@ function OfficialReport({
 }) {
   return (
     <section className="mb-6">
-      <h3 className="text-gm-heading text-body-lg leading-body-lg mb-2 font-semibold">
+      <h3 className="text-gm-heading text-nav leading-nav mb-2 font-semibold">
         {heading}
       </h3>
       <pre className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm overflow-x-auto border p-3 font-mono whitespace-pre-wrap">

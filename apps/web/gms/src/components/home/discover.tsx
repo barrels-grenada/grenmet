@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BookOpenIcon,
   CloudRainIcon,
   LightbulbIcon,
   MoonIcon,
@@ -17,7 +18,9 @@ import {
   quizHref,
   sectionWords,
 } from "@/lib/cms";
+import { weatherWords } from "@/lib/glossary";
 import { sunTimes } from "@/lib/sky";
+import { cn } from "@/lib/utils";
 
 /** Shown in place of the moon phase until the almanac data exists (owner, 5 Nov 2026). */
 export const MOON_COMING_SOON = "Moon and tides coming soon";
@@ -49,11 +52,17 @@ const MONTHS = [
 ];
 
 interface Card {
+  /** The quiet last line: what a press opens. A fact names its source there instead. */
+  action?: string;
   detail: string;
   href: string | null;
   Icon: LucideIcon;
   key: string;
   kicker: string;
+  /** The card is pale, so its words are navy. */
+  light?: boolean;
+  /** A second short entry in the same card. */
+  more?: { detail: string; title: string };
   /** Where a fact comes from, shown once under the text (owner, 10 Nov 2026). */
   source?: string;
   title: string;
@@ -76,10 +85,33 @@ export function skyCard(now: Date, note: DiscoverContent["skyNote"]): Card {
       note?.note ??
       `Sunrise ${clock12(TIME.format(sunrise))} · sunset ${clock12(TIME.format(sunset))}`,
     href: "/weather/sun-and-sky",
+    action: "Sun and sky",
     Icon: MoonIcon,
-    tone: "bg-gm-navy text-gm-accent",
+    tone: "from-gm-navy to-gm-sky-mid text-gm-text-inverse",
   };
 }
+
+/**
+ * Two words from the site's own glossary, new ones each day. It fills the fourth
+ * place when the CMS has nothing for one of the cards: "On this day" has an
+ * entry only in the weeks round one (owner, 23 Dec 2026: two cards per row).
+ */
+export function wordCard(now: Date): Card {
+  const [first, second] = weatherWords(GRENADA_DAY.format(now));
+  return {
+    key: "word",
+    kicker: "Weather words",
+    title: first.term,
+    detail: first.meaning,
+    more: { title: second.term, detail: second.meaning },
+    href: "/explore/glossary",
+    action: "All weather words",
+    Icon: BookOpenIcon,
+    tone: "from-gm-sky-deep via-gm-sky-deep to-gm-sky-mid text-gm-text-inverse",
+  };
+}
+
+const CARDS = 4;
 
 function cmsCards(
   discover: DiscoverContent | null
@@ -97,8 +129,9 @@ function cmsCards(
           href: entry.story
             ? contentHref({ collection: "stories", slug: entry.story.slug })
             : "/explore/history/hurricanes",
+          action: entry.story ? "Read the story" : "Hurricane history",
           Icon: TornadoIcon,
-          tone: "bg-gm-sky-deep text-gm-text-inverse",
+          tone: "from-gm-sky-deep to-gm-sky-mid text-gm-text-inverse",
         }
       : null,
     quiz: quiz
@@ -106,10 +139,12 @@ function cmsCards(
           key: "quiz",
           kicker: "Weather quiz",
           title: quiz.title,
-          detail: `${quiz.questionCount} questions`,
+          detail: quiz.intro ?? `${quiz.questionCount} questions`,
+          action: `Start · ${quiz.questionCount} questions`,
           href: quizHref(quiz.slug),
           Icon: CloudRainIcon,
-          tone: "bg-gm-accent text-gm-navy",
+          light: true,
+          tone: "from-gm-cloud to-gm-sky text-gm-navy",
         }
       : null,
     fact: fact
@@ -121,42 +156,63 @@ function cmsCards(
           source: fact.source,
           href: fact.sourceUrl,
           Icon: LightbulbIcon,
-          tone: "bg-gm-sky-mid text-gm-text-inverse",
+          tone: "from-gm-sky-mid to-gm-sky-deep text-gm-text-inverse",
         }
       : null,
   };
 }
 
 const CARD =
-  "flex h-full w-full flex-col overflow-hidden rounded-gm-card border border-gm-border bg-background";
+  "relative isolate flex h-full w-full flex-col gap-1 overflow-hidden rounded-gm-card bg-linear-to-br p-3 md:p-4 motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.98]";
 
+const LINE = "border-t border-current/20 pt-2";
+
+/**
+ * Three voices on a changing sky: the label is a chip with the card's sign, the
+ * heading has its own colour, the text is plain. Thin lines part one entry from
+ * the next (owner, 23 Dec 2026: headings must not look like the text).
+ */
 function CardBody({ card }: { card: Card }) {
   const { Icon } = card;
+  const last = card.source ? `Source: ${card.source}` : card.action;
+  // Plain strings: `cn` would take the text sizes for colours and drop them.
+  const heading = `text-body-base leading-body-base font-bold text-balance ${card.light ? "text-gm-navy" : "text-gm-accent"}`;
   return (
     <>
+      <Icon
+        aria-hidden="true"
+        className="absolute -right-4 -bottom-4 -z-10 size-28 -rotate-6 opacity-15 md:size-36"
+        strokeWidth={1.25}
+      />
       <span
-        className={`flex aspect-16/7 items-center justify-center ${card.tone}`}
+        className={`${card.light ? "bg-gm-navy text-gm-text-inverse" : "bg-gm-text-inverse/15"} text-label leading-label mb-1 flex w-fit items-center gap-1.5 rounded-full px-2 py-1 font-bold tracking-wide uppercase`}
       >
-        <Icon aria-hidden="true" className="size-12" strokeWidth={1.4} />
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        {card.kicker}
       </span>
-      <span className="flex flex-1 flex-col gap-1 p-4">
-        <span className="text-gm-sky-ink text-label leading-label font-bold tracking-wider uppercase">
-          {card.kicker}
-        </span>
-        <span className="text-body-base text-gm-heading leading-body-base font-bold">
-          {card.title}
-        </span>
-        {/* Four lines at most, so the row's cards stay one size (owner, 10
-            Nov 2026); editors keep facts short, the field allows 200 characters. */}
-        <span className="text-body-sm text-gm-text-secondary leading-body-sm line-clamp-4">
-          {card.detail}
-        </span>
-        {card.source && (
-          <span className="text-caption text-gm-text-muted leading-caption mt-auto pt-1">
-            Source: {card.source}
+      <span className={heading}>{card.title}</span>
+      {/* Eight lines hold the 200 characters a fact can have. */}
+      <span className="text-body-sm leading-body-sm line-clamp-8">
+        {card.detail}
+      </span>
+      {card.more && (
+        <span className={cn(LINE, "mt-1.5 flex flex-col gap-1")}>
+          <span className={heading}>{card.more.title}</span>
+          <span className="text-body-sm leading-body-sm line-clamp-5">
+            {card.more.detail}
           </span>
-        )}
-      </span>
+        </span>
+      )}
+      {last && (
+        <span className="mt-auto pt-2">
+          <span
+            className={`${LINE} text-caption leading-caption block font-semibold`}
+          >
+            {last}
+            {!card.source && <span aria-hidden="true"> →</span>}
+          </span>
+        </span>
+      )}
     </>
   );
 }
@@ -165,21 +221,18 @@ function CardBody({ card }: { card: Card }) {
 function CardLink({ card }: { card: Card }) {
   if (!card.href)
     return (
-      <div className={CARD}>
+      <div className={cn(CARD, card.tone)}>
         <CardBody card={card} />
       </div>
     );
   if (card.href.startsWith("/"))
     return (
-      <Link
-        className={`${CARD} hover:border-gm-blue-ink`}
-        href={card.href as Route}
-      >
+      <Link className={cn(CARD, card.tone)} href={card.href as Route}>
         <CardBody card={card} />
       </Link>
     );
   return (
-    <a className={`${CARD} hover:border-gm-blue-ink`} href={card.href}>
+    <a className={cn(CARD, card.tone)} href={card.href}>
       <CardBody card={card} />
     </a>
   );
@@ -198,15 +251,18 @@ export async function Discover({ now = new Date() }: { now?: Date } = {}) {
       key === "sky" ? skyCard(now, discover?.skyNote ?? null) : fromCms[key]
     )
     .filter((card): card is Card => Boolean(card))
-    .slice(0, 4);
+    .slice(0, CARDS);
   if (cards.length === 0) return null;
+  // An odd number leaves a hole in the phone's two columns.
+  if (cards.length % 2 === 1) cards.push(wordCard(now));
   const words = sectionWords(settings, "discover", {
     kicker: "Fun, facts and history",
     title: "Discover",
   });
   return (
     <HomeSection tone="surface" {...words}>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Phones: two per row (owner, 23 Dec 2026). Wider: one row. */}
+      <ul className="grid grid-cols-2 gap-3 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:gap-3">
         {cards.map((card) => (
           <li className="flex" key={card.key}>
             <CardLink card={card} />

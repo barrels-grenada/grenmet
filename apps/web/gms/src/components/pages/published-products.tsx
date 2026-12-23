@@ -86,19 +86,19 @@ export async function PublishedProducts({
     .filter(({ issues }) => issues.length === 0)
     .map(({ kind }) => productTitle(kind));
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       {groups.map(({ kind, issues }) => {
         if (emptyHeading && issues.length === 0) return null;
         return (
-          <section className="space-y-3" key={kind}>
+          <section className="space-y-2 lg:space-y-3" key={kind}>
             <h2 className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold">
               {productTitle(kind)}
             </h2>
             {issues.length ? (
-              <ul className="space-y-3">
+              <ul className="space-y-2 lg:space-y-3">
                 {issues.map((product) => (
                   <li
-                    className="rounded-gm-card border-gm-border bg-background text-body leading-body flex flex-col gap-1 border p-4 lg:p-5"
+                    className="rounded-gm-card border-gm-border bg-background text-body leading-body flex flex-col gap-1 border p-3.5 lg:p-5"
                     key={product.id}
                   >
                     <Link

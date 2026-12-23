@@ -1,3 +1,4 @@
+import type { TideEvent } from "@/lib/almanac";
 import { clock12 } from "@/lib/clock";
 import type { CurrentConditions } from "@/lib/current-conditions";
 import { localTime } from "@/lib/current-conditions";
@@ -16,6 +17,7 @@ const CLOUD_BASE = /^cloud base/iu;
 const TIME_SEPARATOR = /,|;| and /u;
 const DIGITS = /\d+/u;
 const RAIN_CHANCE = /^(chance of rain|rain chance)/iu;
+const CLOCK_TIME = /^(\d{1,2})[:.](\d{2})\s*([ap])?/iu;
 const WAVE_HEIGHT = /^wave height/iu;
 const SEA_STATE = /^sea state/iu;
 const SWELL = /^swell/iu;
@@ -69,12 +71,6 @@ export interface Reading {
   label: string;
   /** The numbers behind `value` (WMO units), so the grid can follow the unit switch. */
   measures?: Measure[];
-  /**
-   * One line per item, for a reading that lists several (each tide): a time
-   * on top with its height underneath. When present the grid draws these
-   * instead of `value`.
-   */
-  rows?: { measure?: Measure; time: string }[];
   /** Neutral level word, e.g. "Good"; never a hazard colour. */
   tag?: string;
   /** Pressure tendency, drawn as an arrow beside the value. */
@@ -207,79 +203,106 @@ export function rainChance(day: ForecastDayData): string | null {
   return share === null ? value : `${share}%`;
 }
 
-/** Every tide of one kind, each its time (a.m./p.m.) with its height when issued. */
-function tides(conditions: Condition[], pattern: RegExp) {
-  const rows = conditions
+/** Times of one kind of tide: as issued, else from the tide table of that day. */
+function tideTimes(
+  day: ForecastDayData,
+  pattern: RegExp,
+  kind: TideEvent["event_type"]
+): string[] {
+  const issued = day.conditions
     .filter((item) => pattern.test(item.label))
-    .flatMap((item) =>
-      item.value
-        .split(TIME_SEPARATOR)
-        .map((time) => time.trim())
-        .filter(Boolean)
-        .map((time) => ({ measure: item.measure, time: clock12(time) }))
-    );
-  return rows.length > 0 ? rows : null;
+    .flatMap((item) => item.value.split(TIME_SEPARATOR))
+    .map((time) => time.trim())
+    .filter(Boolean);
+  const times =
+    issued.length > 0
+      ? issued
+      : (day.tides ?? [])
+          .filter((turn) => turn.event_type === kind)
+          .map((turn) => localTime(turn.time_local));
+  return times;
+}
+
+/** Minutes between a clock time and noon; a time that cannot be read comes last. */
+function fromNoon(time: string): number {
+  const match = CLOCK_TIME.exec(time);
+  if (!match) return Number.POSITIVE_INFINITY;
+  const isAfternoon = match[3]?.toLowerCase() === "p";
+  const hour = isAfternoon ? (Number(match[1]) % 12) + 12 : Number(match[1]);
+  return Math.abs(hour * 60 + Number(match[2]) - 720);
+}
+
+const waiting = (icon: ReadingIcon, label: string): Reading => ({
+  icon,
+  label,
+  unavailable: true,
+  value: NOT_AVAILABLE,
+});
+
+function tideReading(
+  day: ForecastDayData,
+  icon: "tide-high" | "tide-low"
+): Reading {
+  const isHigh = icon === "tide-high";
+  const label = isHigh ? "High tide" : "Low tide";
+  const times = tideTimes(
+    day,
+    isHigh ? HIGH_TIDE : LOW_TIDE,
+    isHigh ? "HIGH" : "LOW"
+  );
+  if (times.length === 0) return waiting(icon, label);
+  // One line per reading: of two tides, the one people are up for. The Tides
+  // page lists every tide of the week.
+  const byDay = times.toSorted((a, b) => fromNoon(a) - fromNoon(b))[0] ?? "";
+  return {
+    icon,
+    label: times.length > 1 ? `${label} by day` : label,
+    value: clock12(byDay),
+  };
 }
 
 /**
- * A forecast day's panel: the marine and sky details the card above does not
- * show (it carries the high and low, sky, chance of rain, wind and gusts). In
- * pairs for two columns, the always-present pair first so a missing item
- * never splits the others: sunrise and sunset, high and low tides, then seas
- * and swell. Sun times are computed from the date when not issued; anything else
- * missing is left out (owner, 29 Oct 2026). Times read a.m./p.m.
+ * A forecast day's panel: the same six readings in the same places on every
+ * day, so nothing moves when a visitor steps through the week (owner, 23 Dec
+ * 2026; until then a missing reading was left out). Sun times are computed and
+ * tides come from the tide table, so both are known for a day without a
+ * forecast; seas and swell wait for the forecaster and show a dash. The card
+ * above carries the high and low, sky, chance of rain, wind and gusts.
  */
 export function dayReadings(day: ForecastDayData): Reading[] {
-  if (!isIssued(day)) return [];
   const c = day.conditions;
   const sun = computedSun(day.date);
-  const rows: Reading[] = [];
   const sunrise = find(c, SUNRISE)?.value ?? sun?.sunrise;
   const sunset = find(c, SUNSET)?.value ?? sun?.sunset;
-  if (sunrise)
-    rows.push({ icon: "sunrise", label: "Sunrise", value: clock12(sunrise) });
-  if (sunset)
-    rows.push({
-      icon: "sunset",
-      label: "Sunset",
-      value: clock12(sunset, { afternoon: true }),
-    });
-  const high = tides(c, HIGH_TIDE);
-  const low = tides(c, LOW_TIDE);
-  if (high)
-    rows.push({
-      icon: "tide-high",
-      label: "High tides",
-      rows: high,
-      value: high.map((t) => t.time).join(" · "),
-    });
-  if (low)
-    rows.push({
-      icon: "tide-low",
-      label: "Low tides",
-      rows: low,
-      value: low.map((t) => t.time).join(" · "),
-    });
   const waves = find(c, WAVE_HEIGHT);
   const sea = find(c, SEA_STATE);
   const lead = waves ?? sea;
-  if (lead)
-    rows.push(
-      fromTile("seas", "Seas", lead, {
-        detail: waves && sea ? sea.value : undefined,
-      })
-    );
   // FastAPI: value "1.4 m", label "Swell · NE every 9 s"; or the text alone.
   const swell = find(c, SWELL);
-  if (swell)
-    rows.push(
-      fromTile("swell", "Swell", swell, {
-        detail: SWELL_DETAIL.test(swell.label)
-          ? swell.label.replace(SWELL_DETAIL, "")
-          : undefined,
-      })
-    );
-  return rows;
+  return [
+    sunrise
+      ? { icon: "sunrise", label: "Sunrise", value: clock12(sunrise) }
+      : waiting("sunrise", "Sunrise"),
+    sunset
+      ? {
+          icon: "sunset",
+          label: "Sunset",
+          value: clock12(sunset, { afternoon: true }),
+        }
+      : waiting("sunset", "Sunset"),
+    tideReading(day, "tide-high"),
+    tideReading(day, "tide-low"),
+    lead
+      ? fromTile("seas", waves && sea ? sea.value : "Seas", lead)
+      : waiting("seas", "Seas"),
+    swell
+      ? fromTile("swell", "Swell from", swell, {
+          detail: SWELL_DETAIL.test(swell.label)
+            ? swell.label.replace(SWELL_DETAIL, "")
+            : undefined,
+        })
+      : waiting("swell", "Swell from"),
+  ];
 }
 
 /** The sky picture for an observer's weather words, e.g. "Light shower". */

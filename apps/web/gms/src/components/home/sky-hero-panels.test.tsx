@@ -27,7 +27,7 @@ const CLOCK = /^\d{1,2}:\d{2} [ap]\.m\.$/u;
 // en-GB abbreviates September as "Sept" on current ICU; match either.
 const SAMPLE_REFERENCE = /hero-samples|SAMPLE_/u;
 const FEELS_LIKE = /^Feels like/u;
-const ISSUED_TUESDAY = /^Issued Tue 10 Nov, \d{1,2}:\d{2} p\.m\. AST$/u;
+const ISSUED_TUESDAY = /Issued (Tue 10 Nov, )?\d{1,2}:\d{2} p\.m\.$/u;
 const ISSUE_WORDS = /Issue/u;
 const OBSERVED_AT = "2026-09-29T17:00:00Z"; // 13:00 AST
 const reading: PublicObservation = {
@@ -113,7 +113,7 @@ const LAST_TAB = /Last reading/u;
 const UNITS_SWITCH = /^Units:/u;
 const LAST_OBSERVED_OTHER_DAY = /^Last observed 29 Sept?, 1:00 p\.m\. · MBIA$/u;
 const TUE_29_SEP = /Tue 29 Sept?/u;
-const TODAY_LINK = /^Today's forecast/u;
+const TODAY_LINK = /^Today: /u;
 const YESTERDAY_LINK = /^Tue,? 8 Sept?: /u;
 const TONIGHT_LINK = /^Tonight: /u;
 const terms = (region: HTMLElement) =>
@@ -333,7 +333,7 @@ describe("Day tabs", () => {
     const snapshot = await getWeatherSnapshot();
     render(<SkyHero now={now} selected="today" weather={snapshot} />);
     expect(
-      within(card()).getByText("Issued Mon 9 Nov, 9:30 p.m. AST")
+      within(card()).getByText("Issued Mon 9 Nov, 9:30 p.m.")
     ).toBeVisible();
     expect(within(card()).getByRole("status")).toHaveTextContent(
       "This forecast expired"
@@ -424,7 +424,7 @@ describe("Day tabs", () => {
     render(<SkyHero selected="today" weather={weather()} />);
     expect(tabs()[1]).toHaveAttribute("aria-current", "page");
     expect(within(card()).getByText("Midday words")).toBeInTheDocument();
-    expect(card()).toHaveTextContent("Rain: 20%");
+    expect(card()).toHaveTextContent("Chance of rain: 20%");
     expect(card()).toHaveTextContent("gusts");
   });
 
@@ -487,41 +487,58 @@ describe("Day panel", () => {
     expect(terms(panel())).toEqual([
       "Sunrise",
       "Sunset",
-      "High tides",
-      "Low tides",
-      "Seas",
-      "Swell",
+      "High tide by day",
+      "Low tide",
+      "Seas: Moderate",
+      "Swell from",
     ]);
   });
 
-  it("says details come later for a day with nothing issued", () => {
+  it("keeps the same six readings on a day with nothing issued", () => {
     render(<SkyHero selected="today" weather={unavailableWeather()} />);
-    expect(within(panel()).queryByRole("term")).not.toBeInTheDocument();
+    expect(terms(panel())).toEqual([
+      "Sunrise",
+      "Sunset",
+      "High tide",
+      "Low tide",
+      "Seas",
+      "Swell from",
+    ]);
     expect(within(card()).getByText("No forecast yet")).toBeInTheDocument();
   });
 });
 
 describe("hero readings", () => {
-  it("reads times as a.m./p.m. and lists every tide on its own", () => {
-    const rows = dayReadings(issued());
-    const byLabel = Object.fromEntries(rows.map((row) => [row.label, row]));
-    expect(byLabel.Sunrise?.value).toBe("5:58 a.m.");
-    expect(byLabel.Sunset?.value).toBe("6:02 p.m.");
-    expect(byLabel["High tides"]?.rows?.map((row) => row.time)).toEqual([
-      "4:12 a.m.",
-      "4:30 p.m.",
-    ]);
-    expect(byLabel["Low tides"]?.rows?.map((row) => row.time)).toEqual([
-      "10:20 a.m.",
-    ]);
-    expect(byLabel.Swell?.detail).toBe("NE every 9 s");
+  const byLabel = (day: ReturnType<typeof issued>) =>
+    Object.fromEntries(dayReadings(day).map((row) => [row.label, row]));
+
+  it("reads times as a.m./p.m. and gives the tide nearest midday of two", () => {
+    const rows = byLabel(issued());
+    expect(rows.Sunrise?.value).toBe("5:58 a.m.");
+    expect(rows.Sunset?.value).toBe("6:02 p.m.");
+    expect(rows["High tide by day"]?.value).toBe("4:30 p.m.");
+    expect(rows["Low tide"]?.value).toBe("10:20 a.m.");
+    expect(rows["Swell from"]?.detail).toBe("NE every 9 s");
   });
 
-  it("hides what a forecast does not issue and computes sun times", () => {
-    const day = issued({ conditions: [{ label: "Wind", value: "E 10 mph" }] });
-    const labels = dayReadings(day).map((row) => row.label);
-    expect(labels).toEqual(["Sunrise", "Sunset"]);
-    for (const row of dayReadings(day)) expect(row.value).toMatch(CLOCK);
+  it("fills sun and tides without the forecaster and marks the rest as waiting", () => {
+    const day = issued({
+      conditions: [{ label: "Wind", value: "E 10 mph" }],
+      tides: [
+        {
+          event_type: "HIGH",
+          height_m_mllw: 0.5,
+          time_local: "2026-09-08T14:05:00-04:00",
+          time_utc: "2026-09-08T18:05:00Z",
+          timing_quality: "predicted",
+        },
+      ],
+    });
+    const rows = byLabel(day);
+    expect(rows.Sunrise?.value).toMatch(CLOCK);
+    expect(rows["High tide"]?.value).toBe("2:05 p.m.");
+    for (const label of ["Low tide", "Seas", "Swell from"])
+      expect(rows[label]).toMatchObject({ unavailable: true });
   });
 
   it("shows a Low, Medium or High chance of rain as issued", () => {
@@ -539,7 +556,8 @@ describe("hero readings", () => {
     if (!outage) {
       throw new Error("expected an outage placeholder day");
     }
-    expect(dayReadings(outage)).toEqual([]);
+    const known = dayReadings(outage).filter((row) => !row.unavailable);
+    expect(known.map((row) => row.label)).toEqual(["Sunrise", "Sunset"]);
     expect(rainChance(outage)).toBeNull();
   });
 

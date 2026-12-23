@@ -3,7 +3,7 @@
 import {
   HouseIcon,
   MenuIcon,
-  RadarIcon,
+  SatelliteIcon,
   TriangleAlertIcon,
   WavesIcon,
 } from "lucide-react";
@@ -16,7 +16,7 @@ import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
 const TABS = [
   { href: "/", label: "Today", Icon: HouseIcon },
-  { href: "/weather/radar", label: "Radar", Icon: RadarIcon },
+  { href: "/weather/satellite", label: "Satellite", Icon: SatelliteIcon },
   { href: "/alerts", label: "Alerts", Icon: TriangleAlertIcon },
   { href: "/marine", label: "Marine", Icon: WavesIcon },
 ] as const;

@@ -1,7 +1,18 @@
 import { expect, it } from "vitest";
+import table from "../../../../../../packages/gms/src/awkward-moments.cases.json" with {
+  type: "json",
+};
 import { observationTime } from "./eregister-time";
 
 const now = new Date("2026-10-12T21:30:00Z");
+
+// The same table as apps/api/fastapi/tests/test_eregister_awkward_moments.py, so the
+// form and the register agree on what an hour typed at such a moment means.
+it.each(table.cases)("$name", ({ now: clock, day, hour, observedAt }) => {
+  expect(observationTime(day, hour, new Date(clock))).toEqual(
+    new Date(observedAt)
+  );
+});
 
 it("uses the keyed day and hour in the current UTC month", () => {
   expect(observationTime("10", "06", now).toISOString()).toBe(

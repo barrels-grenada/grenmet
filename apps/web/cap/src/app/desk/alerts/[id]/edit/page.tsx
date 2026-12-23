@@ -8,6 +8,7 @@ import { GmsCatalogueProvider } from "@/components/desk/gms-catalogue";
 import { isEditable } from "@/lib/desk/allowed-actions";
 import { getAlert, getCatalogs, getGmsCatalogue } from "@/lib/desk/api";
 import { requireDeskGate } from "@/lib/desk/gate";
+import { env } from "@/lib/env";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { reportError } from "@/lib/report-error";
 
@@ -69,6 +70,7 @@ export default async function EditDraftPage({
         catalogs={catalogs}
         eventTerms={eventTerms}
         mode="edit"
+        publicHost={new URL(env.GMS_SITE_URL).host}
       />
     </GmsCatalogueProvider>
   );

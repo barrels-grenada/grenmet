@@ -30,6 +30,10 @@ function retryHint(header: string | null) {
     ? Number(value)
     : Math.ceil((Date.parse(value) - Date.now()) / 1000);
   if (!Number.isSafeInteger(seconds) || seconds <= 0) return "Try again later.";
+  if (seconds >= 60) {
+    const minutes = Math.ceil(seconds / 60);
+    return `Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+  }
   return `Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
 }
 
@@ -57,7 +61,6 @@ export function noticeFailure(error: unknown, operation: "load" | "send") {
   }
   // A client error can carry the notice and bearer token.
   reportError(new Error(`Notice ${operation} failed`), "notifications");
-  return operation === "load"
-    ? "Could not load the list of recipients. Please try again."
-    : "Delivery could not be confirmed. Check with a recipient before sending again.";
+  // Without a definite refusal, the notice may already have been sent.
+  return null;
 }

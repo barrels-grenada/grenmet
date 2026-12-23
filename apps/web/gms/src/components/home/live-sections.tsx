@@ -251,7 +251,7 @@ function OfficialProductCard({ card }: { card: OfficialCard }) {
             </span>
           </span>
         </header>
-        <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:text-gm-navy w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
+        <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:bg-gm-surface-muted w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
           {card.kind === "briefing" ? "Official briefing" : "Official"}
         </span>
         <h3 className="text-gm-heading text-heading-sm leading-heading-sm font-bold text-balance">
@@ -426,7 +426,7 @@ export async function ForecastDesk() {
           {feed.missingBriefing && (
             <li className={DESK_CARD_ITEM}>
               <article className={cn(HOME_CARD, "flex h-full flex-col gap-3")}>
-                <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:text-gm-navy w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
+                <span className="bg-gm-navy text-gm-text-inverse text-label leading-label dark:bg-gm-surface-muted w-fit rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase">
                   Official briefing
                 </span>
                 <h3 className="text-gm-heading text-heading-sm leading-heading-sm font-bold">

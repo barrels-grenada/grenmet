@@ -7,13 +7,17 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { FormEvent } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   documentCategories,
   documentCategory,
   documentError,
 } from "@/components/hr/documents/document-fields";
-import { hrDocumentSizeProblem } from "@/lib/hr-document-limits";
+import {
+  HR_DOCUMENT_EXTENSIONS,
+  hrDocumentFileProblem,
+  MAX_HR_DOCUMENT_LABEL,
+} from "@/lib/hr-document-limits";
 
 export function DocumentEditor({
   userId,
@@ -31,7 +35,12 @@ export function DocumentEditor({
   const id = useId();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string } | null>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,13 +48,13 @@ export function DocumentEditor({
     const value = (name: string) => String(data.get(name) ?? "").trim();
     const title = value("title");
     if (!title) {
-      setError("Enter a document title.");
+      setError({ message: "Enter a document title." });
       return;
     }
     const issued = value("issued_date");
     const expiry = value("expiry_date");
     if (issued && expiry && expiry < issued) {
-      setError("Expiry must be on or after the issue date.");
+      setError({ message: "Expiry must be on or after the issue date." });
       return;
     }
     const metadata = {
@@ -57,7 +66,7 @@ export function DocumentEditor({
       reference_number: value("reference_number") || null,
     };
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       if (document) {
         await hrPatchDocument({
@@ -67,15 +76,17 @@ export function DocumentEditor({
       } else {
         const file = selectedFile;
         const category = documentCategory(value("category"));
-        const sizeProblem = hrDocumentSizeProblem(
-          file instanceof File ? file.size : 0
-        );
-        if (!(file instanceof File) || sizeProblem) {
-          setError(sizeProblem ?? "Choose a file to upload.");
+        if (!file) {
+          setError({ message: "Choose a file to upload." });
+          return;
+        }
+        const problem = hrDocumentFileProblem(file);
+        if (problem) {
+          setError({ message: problem });
           return;
         }
         if (!category) {
-          setError("Choose a document category.");
+          setError({ message: "Choose a document category." });
           return;
         }
         await hrUploadDocument({
@@ -90,7 +101,7 @@ export function DocumentEditor({
       }
       await onSaved();
     } catch (failure) {
-      setError(documentError(failure));
+      setError({ message: documentError(failure) });
     } finally {
       setBusy(false);
     }
@@ -136,7 +147,7 @@ export function DocumentEditor({
             <div className="space-y-2">
               <Label htmlFor={`${id}-file`}>File</Label>
               <Input
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff"
+                accept={HR_DOCUMENT_EXTENSIONS.join(",")}
                 aria-describedby={`${id}-file-help`}
                 id={`${id}-file`}
                 name="file"
@@ -150,8 +161,9 @@ export function DocumentEditor({
                 className="text-muted-foreground text-sm"
                 id={`${id}-file-help`}
               >
-                PDF or image (PNG, JPEG, WebP or TIFF), up to 25 MB. Save a Word
-                or Excel document as PDF first. Upload only personal records;
+                PDF or image (PNG, JPEG, WebP or TIFF), up to{" "}
+                {MAX_HR_DOCUMENT_LABEL}. Save a Word or Excel document as PDF
+                first. Save a phone photo as JPEG. Upload only personal records;
                 confidential case files are not supported here.
               </p>
             </div>
@@ -205,8 +217,13 @@ export function DocumentEditor({
           />
         </div>
         {error && (
-          <p className="text-destructive text-sm" role="alert">
-            {error}
+          <p
+            className="text-destructive text-sm"
+            ref={errorRef}
+            role="alert"
+            tabIndex={-1}
+          >
+            {error.message}
           </p>
         )}
         <div className="flex gap-2">

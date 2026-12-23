@@ -5,9 +5,8 @@ import {
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/layout/page-header";
 import { noticeClient, noticeFailure, SIGN_IN } from "./notice-api";
-import { NoticeForm } from "./notice-form";
+import { NoticeForm, NoticeHeader } from "./notice-form";
 
 export const metadata: Metadata = { title: "Send a notice" };
 
@@ -27,7 +26,11 @@ async function recipients(org?: string) {
     }).unwrap();
     return { organisation, targets: noticeTargetsPublicSchema.parse(targets) };
   } catch (error) {
-    return { error: noticeFailure(error, "load") };
+    return {
+      error:
+        noticeFailure(error, "load") ??
+        "Could not load the list of recipients. Please try again.",
+    };
   }
 }
 
@@ -40,15 +43,15 @@ export default async function SendNoticePage({
   const result = await recipients(org);
   return (
     <div className="max-w-3xl space-y-4">
-      <PageHeader
-        actions={
-          <Link className="text-info text-sm underline" href="/notifications">
-            Back to notifications
-          </Link>
-        }
-        description="You can send up to 10 notices an hour. Drafts are lost when you leave."
-        title="Send a notice"
-      />
+      {result.organisation ? (
+        <NoticeForm
+          key={result.organisation.id}
+          organisation={result.organisation}
+          targets={result.targets}
+        />
+      ) : (
+        <NoticeHeader />
+      )}
       {result.error ? (
         <div className="space-y-2 text-sm" role="alert">
           <p>{result.error}</p>
@@ -75,13 +78,6 @@ export default async function SendNoticePage({
             </Link>
           ))}
         </div>
-      ) : null}
-      {result.organisation ? (
-        <NoticeForm
-          key={result.organisation.id}
-          organisation={result.organisation}
-          targets={result.targets}
-        />
       ) : null}
     </div>
   );

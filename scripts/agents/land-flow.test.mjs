@@ -133,6 +133,13 @@ function fakeGh({
       return userFails
         ? { status: 1, stderr: "x", stdout: "" }
         : ok({ login: ME });
+    // land.mjs reads CODEOWNERS at the base branch's tip.
+    if (group === "api" && action === `repos/${REPO}/branches/dev`)
+      return ok({ commit: { sha: MERGE_SHA } });
+    if (group === "api" && action.includes("/contents/.github/CODEOWNERS?"))
+      return ok({
+        content: Buffer.from("/.github/ @team").toString("base64"),
+      });
     if (group === "api" && action.includes("/commits"))
       return ok([commits.map((sha) => ({ sha }))]);
     if (group === "run" && action === "view") return ok(LOG);

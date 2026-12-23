@@ -141,7 +141,7 @@ it("sends the alert id and keeps number warnings", async () => {
     kind: request.kind,
     values: request.values,
     errors: [],
-    warnings: ["This one should be number 5."],
+    warnings: ["Check the number of this one."],
     checked_at: "2026-11-09T16:00:00Z",
   };
   fetcher

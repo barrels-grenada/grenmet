@@ -3026,8 +3026,9 @@ superseded messages out of GMS's Ended list. No database migration.
 `expectedRevision`, and `changeSummary`. It uses the same browser session/CSRF
 and product-kind permissions as authoring. It returns normalized `values`,
 publication-readiness `errors`, and UTC `checked_at`, with `Cache-Control: no-store`.
-An optional `id` excludes the alert itself from the check against published alerts of the same kind.
-The `warnings` list is empty by default and flags unexpected or reused bulletin numbers without blocking publication.
+The `warnings` list is empty by default and never blocks publication.
+It advises when the bulletin number does not follow the last alert published of the same kind (for a tropical system: of the same system name) that is in force at the issue time.
+It says nothing after an All clear, when the last number is not a whole number from 1 to 999, or when the optional `id` names an alert that was published before.
 If the numbers cannot be compared, the answer is still 200 and `warnings` says so.
 Publishing does not repeat this check: two forecasters who preview at the same time both get no warning.
 It does not save, issue, reserve a revision, or grant publication approval.

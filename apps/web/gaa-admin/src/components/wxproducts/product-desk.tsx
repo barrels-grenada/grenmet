@@ -329,7 +329,6 @@ function ProductEditor({
   // issue time, or at the time the form opened (in Grenada) while that is empty.
   // One opened from the archive, or published, keeps the number it has.
   const issuedAt = useStore(form.store, (state) => state.values.issuedAt ?? "");
-  const validTo = useStore(form.store, (state) => state.values.validTo ?? "");
   const [openedAt] = useState(() =>
     new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 16)
   );
@@ -339,8 +338,7 @@ function ProductEditor({
           kind,
           Number.isFinite(localDateTime(issuedAt)) ? issuedAt : openedAt,
           issuedProducts,
-          id,
-          validTo
+          id
         )
       : "";
   const lastOffer = useRef({ number: "", issuedAt: "" });

@@ -1,209 +1,112 @@
-"""Compare a preview with the published alerts of the same kind.
+"""Compare the number of a new alert with the last one published.
 
-Advice only: nothing here may stop an alert. The desk offers its number by the same
-rule (``proposeBulletinNumber`` in ``packages/gms/src/products.ts``); both read
-``bulletin-number-cases.json``.
+Advice only: nothing here may stop an alert, and it speaks only when it is sure. The
+desk offers its number by a rule of its own (``proposeBulletinNumber`` in
+``packages/gms/src/products.ts``).
 """
 
 import logging
+import re
 from asyncio import timeout
-from collections.abc import Iterable, Mapping
-from datetime import datetime
-from typing import Any, NamedTuple
+from collections.abc import Mapping
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.product_values import local_time, number
+from src.product_values import local_time
 
 from .filenames import PRODUCT_TITLES
-from .models import AuthoredProduct
+from .models import AuthoredProduct, ProductRevision
 
 logger = logging.getLogger(__name__)
 
-LAST_ALERTS = 20
-ALL_CLEAR = "All clear"
 # The desk stops waiting for a preview after 15 seconds.
 CHECK_SECONDS = 5
 NOT_CHECKED = (
     "The number could not be checked. Compare it with the last alert yourself."
 )
+_COUNTED = re.compile(r"[1-9][0-9]{0,2}")
 
 
-class NumberCheck(NamedTuple):
-    expected: int
-    warnings: list[str]
-
-
-class Issue(NamedTuple):
-    at: datetime
-    # Two alerts of the same minute: the one saved last is the later one.
-    saved: Any
-    id: str
-    until: datetime
-    label: str
-    clear: bool
-    system: str
-
-    def named(self, title: str) -> str:
-        system = f" ({self.system})" if self.system else ""
-        return f"{title} bulletin {self.label}{system}"
-
-    @property
-    def issued(self) -> str:
-        return f"{self.at:%-d %b %Y %H:%M}"
-
-
-def _issues(others: Iterable[Mapping[str, Any]]) -> list[Issue]:
-    """The readable alerts, oldest first."""
-    found = []
-    for other in others:
-        try:
-            at = local_time(other.get("issuedAt") or "")
-            until = local_time(other.get("validTo") or "")
-        except ValueError:
-            continue
-        found.append(
-            Issue(
-                at,
-                other.get("updatedAt") or "",
-                str(other.get("id") or ""),
-                until,
-                (other.get("bulletinNumber") or "").strip(),
-                (other.get("notice") or "").strip() == ALL_CLEAR,
-                (other.get("systemName") or "").strip(),
-            )
-        )
-    return sorted(found, key=lambda issue: issue[:3])
-
-
-def _same_event(
-    issues: list[Issue], issued: datetime, end: datetime
-) -> tuple[Issue | None, list[Issue]]:
-    """The alert before this one, and every alert whose number is in use beside it."""
-    earlier: list[Issue] = []
-    for issue in issues:
-        if issue.at <= issued:
-            # The count starts again after an All clear.
-            earlier = [] if issue.clear else [*earlier, issue]
-    used = [issue for issue in earlier if issue.until >= issued]
-    for issue in issues:
-        if issue.at <= issued:
-            continue
-        if issue.at > end:
-            break
-        used.append(issue)
-        if issue.clear:
-            break
-        end = max(end, issue.until)
-    return (earlier[-1] if earlier else None), used
-
-
-def check_numbers(
-    kind: str,
-    values: dict[str, str],
-    others: Iterable[Mapping[str, Any]],
-) -> NumberCheck:
-    """The next free number of the event, and what is odd about the entered one."""
+def number_advice(
+    kind: str, values: Mapping[str, str], last: Mapping[str, Any]
+) -> list[str]:
+    """What to say about the number, given the values of the last published alert."""
     try:
-        issued = local_time(values["issuedAt"])
-        end = local_time(values["validTo"])
-    except KeyError, ValueError:
-        return NumberCheck(1, [])
-
-    previous, used = _same_event(_issues(others), issued, end)
-    last = number(previous.label) if previous and previous.until >= issued else 0
-    counting = last.is_integer() and last > 0
-    expected = int(last) + 1 if counting else 1
-    taken = {number(issue.label) for issue in used if issue.label}
-    while expected in taken:
-        expected += 1
-
-    entered = values.get("bulletinNumber", "").strip()
-    entered_number = number(entered) if entered else None
-    title = PRODUCT_TITLES[kind].removesuffix(" Bulletin")
-    advice = f"This one should be number {expected}."
-    for issue in reversed(used):
-        if issue.label and (
-            issue.label == entered or number(issue.label) == entered_number
-        ):
-            return NumberCheck(
-                expected,
-                [
-                    f"Number {entered} is already used: "
-                    f"{issue.named(title)} was issued {issue.issued}. {advice}"
-                ],
-            )
-    if counting and previous and entered_number != expected:
-        return NumberCheck(
-            expected,
-            [
-                f"The last one, {previous.named(title)}, was issued "
-                f"{previous.issued}. {advice}"
-            ],
+        issued = local_time(values.get("issuedAt") or "")
+        in_force = (
+            local_time(last.get("issuedAt") or "")
+            <= issued
+            <= local_time(last.get("validTo") or "")
         )
-    return NumberCheck(expected, [])
+    except ValueError:
+        return []
+    label = (last.get("bulletinNumber") or "").strip()
+    if (
+        not in_force
+        or (last.get("notice") or "").strip() == "All clear"
+        or not _COUNTED.fullmatch(label)
+        or (values.get("bulletinNumber") or "").strip() == str(int(label) + 1)
+    ):
+        return []
+    return [
+        f"The last {PRODUCT_TITLES[kind]} was number {label}. "
+        "Check the number of this one."
+    ]
 
 
-async def _published(
-    session: AsyncSession, kind: str, issued: str, exclude_id: UUID | None
-) -> list[Mapping[str, Any]]:
+async def _last_published(
+    session: AsyncSession, kind: str, values: Mapping[str, str], own_id: UUID | None
+) -> Mapping[str, Any] | None:
+    """The values of the alert to compare with, or None when there is none."""
     published = AuthoredProduct.published["values"]
-    at = published["issuedAt"].astext
-    until = published["validTo"].astext
-    notice = published["notice"].astext
-    others = [AuthoredProduct.kind == kind, AuthoredProduct.published.is_not(None)]
-    if exclude_id is not None:
-        others.append(AuthoredProduct.id != exclude_id)
-    # The count needs the last alert and the last All clear; the others stand in for
-    # unreadable ones. Local times sort as text, so a bad date cannot fail a cast.
-    last = (
-        select(AuthoredProduct.id)
-        .where(*others, at <= issued)
-        .order_by(
-            at.desc(), AuthoredProduct.updated_at.desc(), AuthoredProduct.id.desc()
-        )
-        .limit(LAST_ALERTS)
-    )
-    clears = last.where(func.btrim(notice) == ALL_CLEAR)
-    rows = await session.execute(
+    same = [AuthoredProduct.kind == kind, published["issuedAt"].astext.is_not(None)]
+    if kind == "cyclone":
+        system = (values.get("systemName") or "").strip().lower()
+        if not system:
+            return None
+        same.append(func.lower(func.btrim(published["systemName"].astext)) == system)
+    # A correction publishes an alert again: its place is that of the first time.
+    first = (
         select(
-            AuthoredProduct.id.label("id"),
-            AuthoredProduct.updated_at.label("updatedAt"),
-            at.label("issuedAt"),
-            until.label("validTo"),
-            notice.label("notice"),
-            published["bulletinNumber"].astext.label("bulletinNumber"),
-            published["systemName"].astext.label("systemName"),
-        ).where(
-            *others,
-            # An alert still running counts whenever it was issued, and none is cut.
-            or_(
-                AuthoredProduct.id.in_(last),
-                AuthoredProduct.id.in_(clears),
-                until >= issued,
-            ),
+            ProductRevision.product_id,
+            func.min(ProductRevision.created_at).label("at"),
+            func.min(ProductRevision.id).label("id"),
         )
+        .where(ProductRevision.action == "publish")
+        .group_by(ProductRevision.product_id)
+        .subquery()
     )
-    return [row._asdict() for row in rows]
+    if own_id is not None and await session.scalar(
+        select(first.c.id).where(first.c.product_id == own_id)
+    ):
+        # Published before, so this is an edit or a correction, not the next alert.
+        return None
+    last: Mapping[str, Any] | None = await session.scalar(
+        select(published)
+        .join(first, first.c.product_id == AuthoredProduct.id)
+        .where(*same)
+        .order_by(first.c.at.desc(), first.c.id.desc())
+        .limit(1)
+    )
+    return last
 
 
 async def preview_warnings(
     session: AsyncSession | None,
     kind: str,
     values: dict[str, str],
-    exclude_id: UUID | None,
+    own_id: UUID | None,
 ) -> list[str]:
     """What the forecaster should know about the number. Never raises: it is advice."""
     if session is None:
         return [NOT_CHECKED]
     try:
         async with timeout(CHECK_SECONDS):
-            others = await _published(
-                session, kind, values.get("issuedAt", ""), exclude_id
-            )
-        return check_numbers(kind, values, others).warnings
+            last = await _last_published(session, kind, values, own_id)
+        return number_advice(kind, values, last) if last else []
     except Exception:
         logger.exception("The bulletin number could not be checked")
         return [NOT_CHECKED]

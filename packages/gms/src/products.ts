@@ -1238,7 +1238,6 @@ export interface IssuedBulletin {
   id: string;
   kind: ProductKind;
   publishedRevision: number | null;
-  updatedAt?: string;
   values: ProductValues;
 }
 /**
@@ -1247,30 +1246,23 @@ export interface IssuedBulletin {
  * consecutive issues of one hazard: the newest published issue of this kind
  * continues it unless it was an All clear or had expired by the new issue
  * time, in which case a new event starts at 1. A number that is not a whole
- * number (hand-typed "3A") restarts the count. A number in use beside the new
- * one, also by a later issue of the event, is skipped. Of two issues of the
- * same minute the one saved last is the later one. FastAPI checks the entered
- * number by the same rule (`bulletin_numbers.py`; shared cases in
- * `bulletin-number-cases.json`). The forecaster can change it.
+ * number (hand-typed "3A") restarts the count. The forecaster can change it.
  */
 export function proposeBulletinNumber(
   kind: ProductKind,
   issuedAt: string,
   products: readonly IssuedBulletin[],
-  excludeId?: string,
-  validTo = ""
+  excludeId?: string
 ): string {
   const issued = localDateTime(issuedAt);
   if (!Number.isFinite(issued)) return "1";
   // Issues with an unreadable issue or expiry time cannot be placed in an
   // event, so they are left out before comparing and sorting.
-  const issues = products
+  const previous = products
     .map((p) => ({
       p,
       at: localDateTime(p.values.issuedAt ?? ""),
       until: localDateTime(p.values.validTo ?? ""),
-      saved: Date.parse(p.updatedAt ?? "") || 0,
-      clear: p.values.notice?.trim() === "All clear",
     }))
     .filter(
       ({ p, at, until }) =>
@@ -1278,32 +1270,15 @@ export function proposeBulletinNumber(
         p.publishedRevision &&
         p.id !== excludeId &&
         Number.isFinite(at) &&
-        Number.isFinite(until)
+        Number.isFinite(until) &&
+        at <= issued
     )
-    .sort(
-      (a, b) => a.at - b.at || a.saved - b.saved || (a.p.id < b.p.id ? -1 : 1)
-    );
-  const before = issues.filter(({ at }) => at <= issued);
-  const earlier = before.slice(before.findLastIndex(({ clear }) => clear) + 1);
-  const used = earlier.filter(({ until }) => until >= issued);
-  // Until the end is entered, every later issue of the event counts.
-  const ownEnd = localDateTime(validTo);
-  let end = Number.isFinite(ownEnd) ? ownEnd : Number.POSITIVE_INFINITY;
-  for (const issue of issues.slice(before.length)) {
-    if (issue.at > end) break;
-    used.push(issue);
-    if (issue.clear) break;
-    end = Math.max(end, issue.until);
-  }
-  const previous = earlier.at(-1);
-  const last =
-    previous && previous.until >= issued
-      ? Number(previous.p.values.bulletinNumber)
-      : 0;
-  let next = Number.isInteger(last) && last > 0 ? last + 1 : 1;
-  const taken = new Set(used.map(({ p }) => Number(p.values.bulletinNumber)));
-  while (taken.has(next)) next += 1;
-  return String(next);
+    .sort((a, b) => b.at - a.at)[0];
+  if (!previous) return "1";
+  const ended =
+    previous.p.values.notice?.trim() === "All clear" || previous.until < issued;
+  const last = Number(previous.p.values.bulletinNumber);
+  return !ended && Number.isInteger(last) && last > 0 ? String(last + 1) : "1";
 }
 export const MARINE_FORECAST_VALIDITY = "05:00 today to 05:00 tomorrow";
 export const MARINE_FORECAST_AREA =

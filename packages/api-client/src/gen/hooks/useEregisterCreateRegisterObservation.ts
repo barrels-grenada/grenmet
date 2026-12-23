@@ -24,7 +24,10 @@ type EregisterCreateRegisterObservationStatus422 =
 type EregisterCreateRegisterObservationOptions = {
   body: RegisterObservationCreate;
   path?: never;
-  query?: never;
+  query?: {
+    expect_empty?: boolean;
+    updated_at?: string | null;
+  };
   headers?: never;
 };
 
@@ -54,9 +57,10 @@ export function eregisterCreateRegisterObservationMutationOptions<
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ query, body }) => {
       return eregisterCreateRegisterObservation({
         ...config,
+        query,
         body,
         throwOnError: true,
       }).unwrap();
@@ -66,7 +70,7 @@ export function eregisterCreateRegisterObservationMutationOptions<
 
 /**
  * `POST /api/v1/eregister/observations`
- * @description Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.
+ * @description Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.
  * @summary Create a register observation
  */
 export function useEregisterCreateRegisterObservation<TContext>(

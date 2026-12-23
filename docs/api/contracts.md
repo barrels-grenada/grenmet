@@ -3290,11 +3290,15 @@ is a string.
 
 There is one live observation per station, time and kind (partial unique
 index): saving again as the observer of an unsent draft
-updates it in place (`200`, same `id`); otherwise `409`.
+updates it in place (`200`, same `id`); otherwise `409`. A form says what it saw, in the
+query: `expect_empty=true` for an hour without an entry, or `updated_at` of the draft it
+shows. When the hour holds anything else by then, also the same account's own draft from
+another tab, the answer is `409` and nothing changes. Both are optional, and in the query
+because an API without them refuses unknown fields in the body but not in the query.
 `POST .../{id}/correct` (body `{"body": {...}, "reason": "..."}`, `201`) saves a
 replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
-it is rejected or already superseded, or when the optional `updated_at` you send (the
+it is rejected or already superseded, or when the optional `updated_at` in the query (the
 entry the observer chose to replace) falls in another second than the stored one:
 then nothing changes. Accepting a replacement of an hour already
 sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email

@@ -312,12 +312,16 @@ async def create(
     data: RegisterObservationCreate,
     user: User,
     state: Literal["draft", "historical"] = "draft",
+    expect_empty: bool = False,
+    seen_updated_at: datetime | None = None,
 ) -> tuple[dict[str, Any], bool]:
     """Save an observation. Returns the row and whether it was newly inserted.
 
     ``state`` is ``draft`` for every API save. Only the archive importer passes
     ``historical``; it may also refresh its own unsent historical row in place, and
-    may load older years (``observation_date``).
+    may load older years (``observation_date``). ``expect_empty`` and
+    ``seen_updated_at`` are what the caller saw of this hour: when it holds anything
+    else by now, nothing is saved.
     """
     refuse_errors(
         [
@@ -338,10 +342,18 @@ async def create(
     existing = await live_row(register, data.station_id, data.observed_at, data.kind)
     if existing is not None:
         # The same 409 below covers "not your draft" and "already sent": a re-save is
-        # a save_draft, refused once any email or WIS2 file is queued or sent.
-        own_draft = str(existing["actor_id"]) == str(user.id) and (
-            transitions.state_allows(existing["state"], "save_draft")
-            or (state == "historical" and existing["state"] == "historical")
+        # a save_draft, refused once any email or WIS2 file is queued or sent. So is
+        # an entry that the caller did not see: another tab of the same account.
+        as_seen = not expect_empty and not transitions.changed_since(
+            existing["updated_at"], seen_updated_at
+        )
+        own_draft = (
+            as_seen
+            and str(existing["actor_id"]) == str(user.id)
+            and (
+                transitions.state_allows(existing["state"], "save_draft")
+                or (state == "historical" and existing["state"] == "historical")
+            )
         )
         if own_draft and not await _has_sends(app_session, existing["id"]):
             result = await register.execute(
@@ -390,6 +402,7 @@ async def correct(
     observation_id: UUID,
     data: RegisterObservationCorrection,
     user: User,
+    seen_updated_at: datetime | None = None,
 ) -> dict[str, Any]:
     """Save a replacement that supersedes ``observation_id``."""
     result = await register.execute(
@@ -401,7 +414,7 @@ async def correct(
         raise ObservationNotFoundError()
     old = dict(found)
     try:
-        transitions.check_version(old["updated_at"], data.updated_at)
+        transitions.check_version(old["updated_at"], seen_updated_at)
         transitions.guard(
             old["state"],
             "correct",
@@ -429,7 +442,7 @@ async def correct(
         history = await history_for(register, old["station_id"], old["observed_at"])
         require_valid_synop(data.body, old["observed_at"], station, history)
     values: dict[str, Any] = {
-        **data.model_dump(exclude={"reason", "updated_at"}),
+        **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
         "id": str(uuid4()),
         "station_id": old["station_id"],

@@ -311,13 +311,6 @@ class RegisterObservationCorrection(BaseModel):
     bufr: dict[str, Any] | None = Field(default=None, description=IGNORED_BUFR)
     iwxxm: dict[str, Any] | None = Field(default=None, description=IGNORED_IWXXM)
     reason: str | None = Field(default=None, max_length=1000)
-    updated_at: Annotated[UtcDateTime, AwareDatetime()] | None = Field(
-        default=None,
-        description=(
-            "`updated_at` of the record the observer chose to replace. When sent and "
-            "the record changed since, the correction is refused with 409."
-        ),
-    )
 
 
 class RegisterObservationCreate(RegisterObservationWrite):

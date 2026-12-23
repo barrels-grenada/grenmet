@@ -563,13 +563,12 @@ export function ERegister() {
         return null;
       }
     }
-    const approvedId = approvedAsKeyed();
-    if (approvedId) {
-      setSaveState("unchanged");
-      markKept();
-      return { kind: "approved", id: approvedId };
-    }
     setSaveState("saving");
+    // The list shows these values approved, but somebody may have replaced them since.
+    if (approvedAsKeyed()) {
+      const now = await checkHour(observationDate.toISOString(), confirmed);
+      if (now.kind === "stop") return now.outcome;
+    }
     // Errors block saving; warnings only advise.
     if (!(await runValidation())) {
       setSaveState("idle");
@@ -596,10 +595,15 @@ export function ERegister() {
     if (!confirmed) {
       const created = await eregisterCreateRegisterObservation({
         body: record,
+        // What this form saw: the register refuses when it holds anything else by now.
+        query:
+          hour.kind === "free"
+            ? { expect_empty: true }
+            : { updated_at: hour.holder.updated_at },
         throwOnError: false,
       });
       if (created.response?.status !== 409) return finishSave(created);
-      // Another entry took the hour since the look, or this draft was already sent.
+      // The hour changed since the look, or this draft was already sent.
       hour = await checkHour(record.observed_at);
       if (hour.kind === "stop") return hour.outcome;
     }
@@ -616,6 +620,7 @@ export function ERegister() {
   ): Promise<HourCheck> {
     const holder = await hourHolder(iso);
     if (!holder) return { kind: "free" };
+    showHolder(holder);
     const unchanged = holdsValues(
       holder.body,
       structuredValues,
@@ -643,14 +648,30 @@ export function ERegister() {
       : { kind: "stop", outcome: { kind: "confirm", holder } };
   }
 
+  // The list gives way to what the register holds now: another entry of the hour is
+  // no longer the approved one.
+  function showHolder(holder: RegisterObservationRead) {
+    const hour = Date.parse(holder.observed_at);
+    setLiveObservations((current) =>
+      current.map((item) => {
+        if (item.id === holder.id) return holder;
+        return item.state !== "rejected" &&
+          Date.parse(item.observed_at) === hour
+          ? { ...item, state: "superseded" as const }
+          : item;
+      })
+    );
+  }
+
   async function saveCorrection(
     holder: RegisterObservationRead,
     body: Record<string, string>
   ): Promise<SaveOutcome> {
     const corrected = await eregisterCorrectRegisterObservation({
       // The version that was shown: a later one is refused, and the form asks again.
-      body: { body, updated_at: holder.updated_at },
+      body: { body },
       path: { observation_id: holder.id },
+      query: { updated_at: holder.updated_at },
       throwOnError: false,
     });
     if (corrected.response?.status === 409) {

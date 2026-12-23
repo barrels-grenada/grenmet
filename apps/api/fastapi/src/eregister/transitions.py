@@ -148,12 +148,17 @@ def whole_seconds(moment: datetime) -> datetime:
     return moment.replace(microsecond=0)
 
 
+def changed_since(updated_at: datetime, seen: datetime | None) -> bool:
+    """Whether the row was saved after ``seen``; ``None`` says nothing was compared."""
+    return seen is not None and whole_seconds(updated_at) != whole_seconds(seen)
+
+
 def check_version(updated_at: datetime, seen: datetime | None) -> None:
     """Refuse with 409 when the row changed after ``seen``, the version on the screen.
 
     Call it with the row locked. ``None`` is a caller that does not say what it saw.
     """
-    if seen is not None and whole_seconds(updated_at) != whole_seconds(seen):
+    if changed_since(updated_at, seen):
         raise AppException(
             "The observation was saved or decided since you opened it; open it again",
             409,

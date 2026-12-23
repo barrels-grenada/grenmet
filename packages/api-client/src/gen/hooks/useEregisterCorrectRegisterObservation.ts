@@ -26,7 +26,9 @@ type EregisterCorrectRegisterObservationOptions = {
   path: {
     observation_id: string;
   };
-  query?: never;
+  query?: {
+    updated_at?: string | null;
+  };
   headers?: never;
 };
 
@@ -57,10 +59,11 @@ export function eregisterCorrectRegisterObservationMutationOptions<
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, body }) => {
+    mutationFn: async ({ path, query, body }) => {
       return eregisterCorrectRegisterObservation({
         ...config,
         path,
+        query,
         body,
         throwOnError: true,
       }).unwrap();

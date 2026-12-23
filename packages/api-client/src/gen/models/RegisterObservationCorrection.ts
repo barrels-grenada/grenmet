@@ -27,8 +27,4 @@ export type RegisterObservationCorrection = {
     [key: string]: unknown;
   } | null;
   reason?: string | null;
-  /**
-   * @description `updated_at` of the record the observer chose to replace. When sent and the record changed since, the correction is refused with 409.
-   */
-  updated_at?: string | null;
 };

@@ -542,6 +542,12 @@ function registerHolds(...observations: object[]) {
   mocks.list.mockResolvedValue({ data: { observations } });
 }
 
+/** The register holds `entry` with the values that this form saved last. */
+function registerHoldsAsSaved(entry: object) {
+  const saved = mocks.create.mock.calls.at(-1)?.[0].body.body;
+  registerHolds({ ...entry, body: saved });
+}
+
 /** An accept call without an answer, after which the register holds `entry`. */
 function unclearAccept(entry: object) {
   mocks.accept.mockImplementation(() => {
@@ -714,6 +720,7 @@ it("treats an unclear accept as approved when the register says so, and never sa
   approve();
 
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+  registerHoldsAsSaved(ACCEPTED);
   approve();
   await waitFor(() => expect(mocks.sends).toHaveBeenCalledTimes(2));
   expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -793,9 +800,16 @@ it("saving the draft again after approving does not touch the approved observati
 
   approve();
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+  registerHoldsAsSaved(ACCEPTED);
+  const looks = mocks.list.mock.calls.length;
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
-  await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
+  // The form looked at the register again, and the save has ended.
+  await waitFor(() => {
+    expect(mocks.list.mock.calls.length).toBeGreaterThan(looks);
+    expect(isEnabled("Save draft")).toBe(true);
+  });
+  expect(screen.getByText(APPROVED_TEXT)).toBeTruthy();
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.correct).not.toHaveBeenCalled();
 });
@@ -861,7 +875,8 @@ it("saves one correction as a draft only after confirmation", async () => {
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
     path: { observation_id: SAVED.id },
-    body: { body: checkedValues(), updated_at: SAVED.updated_at },
+    body: { body: checkedValues() },
+    query: { updated_at: SAVED.updated_at },
   });
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.accept).not.toHaveBeenCalled();
@@ -948,8 +963,39 @@ it("asks again when the entry was saved again after the question", async () => {
   clickButton(REPLACE);
   await screen.findByText(DRAFT_SAVED);
   expect(
-    mocks.correct.mock.calls.map(([call]) => call.body.updated_at)
+    mocks.correct.mock.calls.map(([call]) => call.query.updated_at)
   ).toEqual([SAVED.updated_at, edited.updated_at]);
+});
+
+it("asks the register before it says that the hour is already approved", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  mocks.correct.mockResolvedValue({ data: CORRECTION });
+  await openEntryForm();
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  // Another observer replaced it, and the replacement was approved.
+  const other = {
+    ...ACCEPTED,
+    actor_name: "Next observer",
+    body: { air_temp: "301" },
+    id: "obs-9",
+    updated_at: "2026-11-08T12:20:00Z",
+  };
+  registerHolds(other);
+  clickButton("Save draft");
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain("Next observer");
+  expect(screen.queryByText(ALREADY_APPROVED)).toBeNull();
+  expect(isEnabled("Email observation")).toBe(false);
+  clickButton(REPLACE);
+  await screen.findByText(DRAFT_SAVED);
+  expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
+    path: { observation_id: other.id },
+    query: { updated_at: other.updated_at },
+  });
+  expect(isEnabled("Email observation")).toBe(false);
 });
 
 it("closes the replacement question on Escape or an edit", async () => {
@@ -1631,6 +1677,51 @@ describe("a new observation", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it("asks when another tab of the same account saved the empty hour first", async () => {
+    const other = { ...SAVED, actor_id: "user-me", body: { air_temp: "301" } };
+    // Without the question what the form saw, the register updates an own draft in place.
+    mocks.create.mockImplementation(({ query }) => {
+      registerHolds(other);
+      return Promise.resolve(
+        query?.expect_empty
+          ? CONFLICT
+          : { data: SAVED, response: { status: 200 } }
+      );
+    });
+    await keyAir();
+    press("Save draft");
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toContain("by you is a draft");
+    expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks when its own draft was saved in another tab just before the save", async () => {
+    mocks.create.mockImplementationOnce(() => {
+      registerHolds(SAVED);
+      return Promise.resolve({ data: SAVED });
+    });
+    await keyAir();
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    const edited = {
+      ...SAVED,
+      body: { air_temp: "301" },
+      updated_at: "2026-11-08T12:09:00Z",
+    };
+    mocks.create.mockImplementationOnce(({ query }) => {
+      registerHolds(edited);
+      const stale = query && query.updated_at !== edited.updated_at;
+      return Promise.resolve(stale ? CONFLICT : { data: SAVED });
+    });
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "285" } });
+    press("Save draft");
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(mocks.create.mock.calls[1]?.[0].query).toEqual({
+      updated_at: SAVED.updated_at,
+    });
   });
 
   it("keeps the readings in the archive when another entry took the place of the draft", async () => {

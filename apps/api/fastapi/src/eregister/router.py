@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import AwareDatetime
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -333,7 +334,8 @@ async def validate_synop_observation(
         "issues in `detail.issues`; warnings are allowed. One live observation "
         "exists per station, time and kind: saving again as the observer of an "
         "unsent draft updates it in place (`200`); any other existing live "
-        "observation is `409` (use the correct endpoint). Requires "
+        "observation is `409` (use the correct endpoint), and so is one that is "
+        "not what `expect_empty` or `updated_at` says you saw. Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
         "shows on the public weather site only once it is accepted."
     ),
@@ -356,13 +358,30 @@ async def create_register_observation(
     session: RegisterSession,
     app_session: SessionDep,
     response: Response,
+    expect_empty: Annotated[
+        bool,
+        Query(
+            description="Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+        ),
+    ] = False,
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="`updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409."
+        ),
+    ] = None,
 ) -> RegisterObservationRead:
     _require_register_access(user)
     response.headers["Cache-Control"] = "no-store"
     # The import mark is the importer's: a person's save is never taken for its row.
     body.body = cl1_import.without_import_mark(body.body)
     row, created = await entries.create(
-        register=session, app_session=app_session, data=body, user=user
+        register=session,
+        app_session=app_session,
+        data=body,
+        user=user,
+        expect_empty=expect_empty,
+        seen_updated_at=updated_at,
     )
     if not created:
         response.status_code = 200
@@ -408,6 +427,12 @@ async def correct_register_observation(
     session: RegisterSession,
     app_session: SessionDep,
     response: Response,
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="`updated_at` of the observation you chose to replace. When it changed since, the correction is refused with 409."
+        ),
+    ] = None,
 ) -> RegisterObservationRead:
     require_permission(
         current_user=user, permission_key="eregister.observations.correct"
@@ -418,7 +443,11 @@ async def correct_register_observation(
     # and the publisher leaves the hour alone until the replaced file is held (#2597).
     await sends.lock_hour_of(app_session, session, observation_id)
     saved = await entries.correct(
-        register=session, observation_id=observation_id, data=body, user=user
+        register=session,
+        observation_id=observation_id,
+        data=body,
+        user=user,
+        seen_updated_at=updated_at,
     )
     # The replaced reading must not be retried to WIS2 while the correction is pending.
     await sends.hold_after_correction(

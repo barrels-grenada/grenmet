@@ -39,7 +39,9 @@ export function eregisterCorrectRegisterObservation<
       path: {
         observation_id: string;
       };
-      query?: never;
+      query?: {
+        updated_at?: string | null;
+      };
       headers?: never;
     },
     ThrowOnError

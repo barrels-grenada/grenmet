@@ -1171,7 +1171,7 @@ async def test_correction_checks_the_version_before_it_replaces_the_entry(
     current = await updated_at_of(client, observation)
     url = qc_url(observation, "correct")
     body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
-    stale = await client.post(url, json={"body": body, "updated_at": seen})
+    stale = await client.post(url, json={"body": body}, params={"updated_at": seen})
     assert stale.status_code == 409, stale.text
     assert "open it again" in stale.json()["detail"]
     [held] = (await client.get(OBS_URL)).json()["observations"]
@@ -1179,9 +1179,62 @@ async def test_correction_checks_the_version_before_it_replaces_the_entry(
     assert held["body"]["air_temp"] == "0290"
     assert held["updated_at"] == current
 
-    fresh = await client.post(url, json={"body": body, "updated_at": current})
+    fresh = await client.post(url, json={"body": body}, params={"updated_at": current})
     assert fresh.status_code == 201, fresh.text
     assert fresh.json()["supersedes_id"] == observation
+
+
+async def test_a_save_that_expects_an_empty_hour_never_replaces_an_entry(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    """Two tabs of one account: the second first save is refused, not taken in place."""
+    client, _ = send_client
+    empty = {"expect_empty": True}
+    first = await client.post(OBS_URL, json=record(), params=empty)
+    assert first.status_code == 201, first.text
+    edited = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    second = await client.post(OBS_URL, json=record(body=edited), params=empty)
+    assert second.status_code == 409, second.text
+    assert "already exists" in second.json()["detail"]
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["id"] == first.json()["id"]
+    assert held["body"]["air_temp"] == FULL_ROW["air_temp"]
+
+
+async def test_a_draft_is_saved_again_only_over_the_version_that_was_shown(
+    send_client: tuple[httpx.AsyncClient, User],
+) -> None:
+    client, _ = send_client
+    observation, seen = await _edit_after_opening(client)
+    current = await updated_at_of(client, observation)
+    body = {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+    stale = await client.post(
+        OBS_URL, json=record(body=body), params={"updated_at": seen}
+    )
+    assert stale.status_code == 409, stale.text
+    [held] = (await client.get(OBS_URL)).json()["observations"]
+    assert held["body"]["air_temp"] == "0290"
+
+    fresh = await client.post(
+        OBS_URL, json=record(body=body), params={"updated_at": current}
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["id"] == observation
+
+
+@pytest.mark.parametrize("sent", ["2026-10-19T12:00:00", "soon"])
+async def test_a_version_without_a_time_zone_is_refused(
+    send_client: tuple[httpx.AsyncClient, User], sent: str
+) -> None:
+    client, _ = send_client
+    observation = await save(client)
+    body = {**FULL_ROW, "source": "eregister-workbook"}
+    for url, sent_body in (
+        (OBS_URL, record()),
+        (qc_url(observation, "correct"), {"body": body}),
+    ):
+        refused = await client.post(url, json=sent_body, params={"updated_at": sent})
+        assert refused.status_code == 422, refused.text
 
 
 async def test_correction_without_a_version_works_as_before(

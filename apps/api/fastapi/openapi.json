@@ -62006,7 +62006,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -62014,6 +62014,39 @@
           },
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expect_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft.",
+              "default": false,
+              "title": "Expect Empty"
+            },
+            "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409."
           }
         ],
         "requestBody": {
@@ -62194,6 +62227,25 @@
               "format": "uuid",
               "title": "Observation Id"
             }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of the observation you chose to replace. When it changed since, the correction is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of the observation you chose to replace. When it changed since, the correction is refused with 409."
           }
         ],
         "requestBody": {
@@ -162715,19 +162767,6 @@
               }
             ],
             "title": "Reason"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At",
-            "description": "`updated_at` of the record the observer chose to replace. When sent and the record changed since, the correction is refused with 409."
           }
         },
         "additionalProperties": false,

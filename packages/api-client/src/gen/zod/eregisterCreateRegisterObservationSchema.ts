@@ -11,6 +11,23 @@ import { registerObservationReadSchema } from "./registerObservationReadSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Expect Empty
+ * Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft.
+ */
+export const eregisterCreateRegisterObservationQueryExpectEmptySchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
+ * Updated At
+ * `updated_at` of your own draft as you saw it. When it changed since, the save is refused with 409.
+ */
+export const eregisterCreateRegisterObservationQueryUpdatedAtSchema = z
+  .union([z.iso.datetime(), z.null().nullable()])
+  .optional();
+
+/**
  * RegisterObservationRead
  */
 export const eregisterCreateRegisterObservationStatus200Schema =
@@ -65,3 +82,8 @@ export const eregisterCreateRegisterObservationErrorSchema = z.union([
  */
 export const eregisterCreateRegisterObservationBodySchema =
   registerObservationCreateSchema;
+
+export const eregisterCreateRegisterObservationQuerySchema = z.object({
+  expect_empty: eregisterCreateRegisterObservationQueryExpectEmptySchema,
+  updated_at: eregisterCreateRegisterObservationQueryUpdatedAtSchema,
+});

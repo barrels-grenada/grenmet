@@ -10,6 +10,7 @@ keyed draft, a rejected hour and a correction not yet accepted do not count.
 """
 
 from bisect import bisect_left, bisect_right
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -22,6 +23,7 @@ from .climate_indices import (
     MAX_MISSING_MONTH,
     MAX_MISSING_YEAR,
     RX_WINDOW_DAYS,
+    WET_DAY_MM,
     DailyValue,
     Indices,
     compute,
@@ -73,6 +75,7 @@ def _field(workbook: dict[str, Any], key: str) -> str:
 
 # The oldest year the route accepts.
 FIRST_YEAR = 1900
+ONE_DAY = timedelta(days=1)
 
 # 24 h total from the group, read as on the other public pages.
 rain_total_mm = public.rain_24h_mm
@@ -178,28 +181,68 @@ def _daily(records: list[Any]) -> list[DailyValue]:
     )
 
 
+@dataclass(frozen=True)
+class _Pending:
+    """Days with a reading that is not accepted yet, and those with a rain total."""
+
+    days: set[date]
+    rain_days: set[date]
+
+
 def _lookback(year: int) -> date:
     # Rx5day windows ending in the first days reach into the previous year.
     return date(year, 1, 1) - timedelta(days=RX_WINDOW_DAYS - 1)
 
 
+def _spell_days(year: int, days: list[DailyValue]) -> set[date]:
+    """The days outside ``year`` whose rain decides a spell of that year.
+
+    A spell counts in the year it ends. So these are the days of a spell that runs
+    into the year, with the day that broke it, and 1 January after, which says
+    whether the spell of 31 December ends there.
+    """
+    wet = {d.day: d.rain_mm >= WET_DAY_MM for d in days if d.rain_mm is not None}
+    first, after = date(year, 1, 1), date(year + 1, 1, 1)
+    found = {after} if after in wet and after - ONE_DAY in wet else set()
+    day = first - ONE_DAY
+    while first in wet and day in wet:
+        found.add(day)
+        if wet[day] != wet[first]:
+            break
+        day -= ONE_DAY
+    return found
+
+
 def _summary(
-    year: int, days: list[DailyValue], pending: set[date], today: date
+    year: int, days: list[DailyValue], pending: _Pending, today: date
 ) -> ClimateIndicesYear:
     """One year from ``days`` (sorted). A dry or wet spell counts in the year it
     ends, so the year before and 1 January after are read too."""
     first = bisect_left(days, date(year - 1, 1, 1), key=lambda d: d.day)
     last = bisect_right(days, date(year + 1, 1, 1), key=lambda d: d.day)
-    return _year_indices(
+    summary = _year_indices(
         year,
         days[first:last],
-        any(_lookback(year) <= day <= date(year, 12, 31) for day in pending),
+        any(_lookback(year) <= day <= date(year, 12, 31) for day in pending.days),
         year >= today.year,
     )
+    if "rain" not in summary.annual.incomplete and not pending.rain_days.isdisjoint(
+        _spell_days(year, days[first:last])
+    ):
+        summary.provisional = True
+    return summary
 
 
-def _pending_days(records: list[Any]) -> set[date]:
-    return {climate_day(r["observed_at"]) for r in records if r["pending"]}
+def _pending(records: list[Any]) -> _Pending:
+    waiting = [r for r in records if r["pending"]]
+    return _Pending(
+        days={climate_day(r["observed_at"]) for r in waiting},
+        rain_days={
+            climate_day(r["observed_at"])
+            for r in waiting
+            if rain_total_mm((r["s3_rainfall_24h"] or "").strip()) is not None
+        },
+    )
 
 
 def _one_year(year: int, records: list[Any], today: date) -> ClimateIndicesYear | None:
@@ -207,7 +250,7 @@ def _one_year(year: int, records: list[Any], today: date) -> ClimateIndicesYear 
     days = _daily(records)
     if not any(d.day.year == year for d in days):
         return None
-    return _summary(year, days, _pending_days(records), today)
+    return _summary(year, days, _pending(records), today)
 
 
 async def climate_year(
@@ -225,7 +268,7 @@ async def climate_year(
 def _record_years(records: list[Any], today: date) -> list[ClimateIndicesRecordYear]:
     """Whole-year values of every year with readings (CPU work, no I/O)."""
     days = _daily(records)
-    pending = _pending_days(records)
+    pending = _pending(records)
     years: list[ClimateIndicesRecordYear] = []
     for year in sorted({d.day.year for d in days}):
         summary = _summary(year, days, pending, today)

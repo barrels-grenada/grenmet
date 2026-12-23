@@ -1,4 +1,5 @@
 import { configureApiClient } from "@barrelsgd/api-client";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import {
   onlineManager,
   QueryClient,
@@ -15,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 import {
   afterAll,
   afterEach,
@@ -24,6 +26,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { queryClient as appClient } from "@/lib/query-client";
 import { TafDesk } from "./taf-desk";
 
 const RE_ROW = /TAF TGPY/u;
@@ -53,6 +56,9 @@ const RE_UNKNOWN = /cannot tell which TAF is in force/u;
 const RE_NOT_READ = /could not be read again/u;
 const RE_REASON = /Give the reason/u;
 const RE_STATUS_DRAFT = /Draft, waiting for a check/u;
+const RE_READING = /Reading the TAFs again before the/u;
+const RE_SIGNAL_WENT = /Nothing was sent: the signal went away/u;
+const RE_TOO_LONG = /Nothing was sent: reading the TAFs again took too long/u;
 
 const BASE = "http://localhost";
 const API = `${BASE}/api/v1/aviationmet/org`;
@@ -228,14 +234,17 @@ function record(path: string, reply: () => Response) {
   });
 }
 
-function renderDesk() {
+function testClient() {
   // An answer is kept for a minute, as in the app (lib/query-client.ts).
-  const client = new QueryClient({
+  return new QueryClient({
     defaultOptions: {
       mutations: { retry: false },
       queries: { retry: false, staleTime: 60_000 },
     },
   });
+}
+
+function renderDesk(client = testClient()) {
   return render(
     <QueryClientProvider client={client}>
       <TafDesk />
@@ -719,6 +728,9 @@ describe("TafDesk in force", () => {
         "Nothing was sent: the TAFs could not be read again."
       )
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Amend this TAF" })
+    ).toBeEnabled();
     expect(posts).toEqual([]);
   });
 
@@ -996,6 +1008,15 @@ describe("TafDesk while a TAF is open and nobody touches the page", () => {
         await screen.findByText("Checked, ready to issue", { selector: "p" })
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Aerodrome (ICAO)")).toHaveValue("TGPZ");
+      // Issue would send the stored text, not the one in the editor.
+      const unsaved = "Save or close your changes first.";
+      expect(screen.getByText(unsaved)).toBeInTheDocument();
+      for (const name of ["Check", "Issue", "Discard draft"]) {
+        expect(screen.queryByRole("button", { name })).toBeNull();
+      }
+      fireEvent.click(button("Close"));
+      expect(button("Issue")).toBeEnabled();
+      expect(screen.queryByText(unsaved)).toBeNull();
     });
   });
 
@@ -1188,6 +1209,33 @@ describe("TafDesk amend and cancel", () => {
     );
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.body).toEqual({ reason: "Issued in error" });
+    // The form stays, so the window has to close by itself.
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("closes the confirm dialog on a refusal too, and says why on the page", async () => {
+    rows = [taf({ place: "in_force", status: "issued" })];
+    const why = "A newer TAF was issued for this period.";
+    server.use(
+      record("t1/cancel", () =>
+        HttpResponse.json({ detail: why }, { status: 409 })
+      )
+    );
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.change(await screen.findByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel TAF" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm cancel" })
+    );
+    const told = await screen.findByText(why, { exact: false });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(told).toBeVisible();
+    expect(screen.getByLabelText("Cancellation reason")).toHaveValue(
+      "Issued in error"
+    );
   });
 
   it("shows no Amend or Cancel without the keys, nor on an ended or cancelled TAF", async () => {
@@ -1206,6 +1254,215 @@ describe("TafDesk amend and cancel", () => {
     await screen.findByLabelText("TAF text");
     expect(screen.queryByRole("button", { name: "Cancel TAF" })).toBeNull();
   });
+});
+
+describe("TafDesk when a press cannot go out at once", () => {
+  const LABELS = {
+    amend: "Amendment reason",
+    cancel: "Cancellation reason",
+  } as const;
+  const CLOSED = {
+    amend:
+      "Nothing was sent: the TAF for TGPY was closed before the amendment could go out.",
+    cancel:
+      "Nothing was sent: the TAF for TGPY was closed before the cancellation could go out.",
+  } as const;
+  type Action = keyof typeof LABELS;
+  const ACTIONS: Action[] = ["amend", "cancel"];
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const send = (action: Action) => {
+    press(action === "amend" ? "Amend this TAF" : "Cancel TAF");
+    if (action === "cancel") press("Confirm cancel");
+  };
+  /** Long enough for all that is under way to be answered. */
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+  const signal = (there: boolean) => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(there);
+    act(() => {
+      window.dispatchEvent(new Event(there ? "online" : "offline"));
+    });
+    expect(onlineManager.isOnline()).toBe(there);
+  };
+
+  /** An open TAF with a reason typed, on the query client of the app itself. */
+  async function ready(action: Action) {
+    rows = [
+      taf({ place: "in_force", status: "issued" }),
+      taf({ id: "t2", message_type: "AMD" }),
+    ];
+    server.use(
+      record(`t1/${action}`, () =>
+        HttpResponse.json({ detail: "Refused." }, { status: 409 })
+      )
+    );
+    const desk = renderDesk(appClient);
+    await openRow(RE_ROW);
+    fireEvent.change(await screen.findByLabelText(LABELS[action]), {
+      target: { value: "Wind changed" },
+    });
+    return desk;
+  }
+
+  /** The read before the write is under way until this lets it be answered. */
+  async function pressAndHold(action: Action) {
+    const held = Promise.withResolvers<void>();
+    let asked = 0;
+    server.use(
+      http.get(`${API}/tafs`, async () => {
+        asked += 1;
+        await held.promise;
+        return HttpResponse.json(page([rows[0]]));
+      })
+    );
+    send(action);
+    await waitFor(() => expect(asked).toBe(1));
+    // Said while it lasts, so that nobody leaves in the belief that it is done.
+    expect(screen.getByText(RE_READING)).toBeVisible();
+    return held.resolve;
+  }
+
+  afterEach(() => {
+    signal(true);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    cleanup();
+    appClient.clear();
+  });
+
+  it.each(ACTIONS)(
+    "never sends a %s pressed without signal later",
+    async (action) => {
+      await ready(action);
+      signal(false);
+      send(action);
+      await settle();
+      const told = screen.queryByText(NOT_SENT);
+
+      signal(true);
+      await settle();
+      expect(posts).toEqual([]);
+      expect(told).not.toBeNull();
+      expect(screen.getByLabelText(LABELS[action])).toHaveValue("Wind changed");
+
+      // Only a new press sends it, once. From then on nothing calls it unsent.
+      const answer = await pressAndHold(action);
+      expect(screen.queryByText(NOT_SENT)).toBeNull();
+      answer();
+      await screen.findByText("Refused.", { exact: false });
+      await settle();
+      expect(posts).toHaveLength(1);
+      expect(screen.queryByText(RE_READING)).toBeNull();
+    }
+  );
+
+  it("brings the answer into view when it stands below the screen", async () => {
+    await ready("cancel");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    try {
+      const bottom = window.innerHeight + 40;
+      place.mockReturnValue({ bottom, top: 0 } as DOMRect);
+      signal(false);
+      send("cancel");
+      const told = await screen.findByText(NOT_SENT);
+      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+      expect(scroll.mock.contexts).toContain(told.closest('[role="alert"]'));
+    } finally {
+      place.mockRestore();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it.each(ACTIONS)(
+    "holds no %s while only the query library calls it offline",
+    async (action) => {
+      await ready(action);
+      act(() => onlineManager.setOnline(false));
+      send(action);
+      await waitFor(() => expect(posts).toHaveLength(1));
+      act(() => onlineManager.setOnline(true));
+      await settle();
+      expect(posts).toHaveLength(1);
+    }
+  );
+
+  it.each(ACTIONS)(
+    "sends no %s when the signal goes during the reading",
+    async (action) => {
+      await ready(action);
+      const answer = await pressAndHold(action);
+      signal(false);
+      await settle();
+      const told = screen.queryByText(RE_SIGNAL_WENT);
+
+      signal(true);
+      answer();
+      await settle();
+      expect(posts).toEqual([]);
+      expect(await screen.findByText(RE_SIGNAL_WENT)).toBeVisible();
+      expect(told).not.toBeNull();
+    }
+  );
+
+  it.each(ACTIONS)(
+    "sends no %s when the reading took too long",
+    async (action) => {
+      await ready(action);
+      const answer = await pressAndHold(action);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 16_000);
+      answer();
+      await settle();
+      expect(posts).toEqual([]);
+      expect(await screen.findByText(RE_TOO_LONG)).toBeVisible();
+    }
+  );
+
+  it.each(ACTIONS)(
+    "sends no %s for a TAF that was closed meanwhile, and says so",
+    async (action) => {
+      const said = vi.spyOn(toast, "error");
+      const taken = vi.spyOn(toast, "dismiss");
+      await ready(action);
+      const answer = await pressAndHold(action);
+      await openRow(RE_AMENDMENT);
+      await waitFor(() => expect(said).toHaveBeenCalledTimes(1));
+      expect(said.mock.calls[0]?.[0]).toBe(CLOSED[action]);
+      answer();
+      await settle();
+      expect(posts).toEqual([]);
+
+      // A new press for the same TAF: nothing is left that calls it unsent.
+      const id = said.mock.calls[0]?.[1]?.id;
+      expect(id).toBeTruthy();
+      taken.mockClear();
+      await openRow(RE_ROW);
+      fireEvent.change(await screen.findByLabelText(LABELS[action]), {
+        target: { value: "Wind changed" },
+      });
+      send(action);
+      expect(taken).toHaveBeenCalledWith(id);
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(said).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each(ACTIONS)(
+    "sends no %s when the page is left meanwhile, and says so",
+    async (action) => {
+      const said = vi.spyOn(toast, "error");
+      const desk = await ready(action);
+      const answer = await pressAndHold(action);
+      desk.unmount();
+      answer();
+      await settle();
+      expect(posts).toEqual([]);
+      expect(said.mock.calls.map(([words]) => words)).toEqual([CLOSED[action]]);
+    }
+  );
 });
 
 describe("TafDesk drafting", () => {

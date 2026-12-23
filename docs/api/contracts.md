@@ -744,7 +744,8 @@ The same `api-breaking-changes` job then runs [oasdiff](https://github.com/oasdi
 - required/optional flips in responses: a response property that was always present becoming optional;
 - security: an endpoint's security requirement removed (for example `HTTPBearer` dropped from a route);
 - new bounds: `maxLength`, `maximum`, `minItems` and similar limits set or tightened on request input;
-- a removed response media type or success status code.
+- a removed response media type or success status code;
+- a type of the contract that gets another name. A list of fixed values without a name of its own is named after the first schema in the alphabet that holds it, so a new schema that shares a field with an existing one takes a name that sorts after it (`PublicWarningLater`, not `PublicLaterWarning`).
 
 Settings live in `scripts/api/oasdiff.yaml`. It lowers one rule to a warning: a new enum value in a response (`response-property-enum-value-added`), because adding a status is how the API grows and the generated client ships in the same PR, which matches `check-api-breaking.mjs`. Explain any new override in that file.
 
@@ -975,6 +976,7 @@ machine-readable reason that clients match on instead of the wording of `detail`
 | Code                        | Status | Route                                                                                                              |
 | --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
 | `ATTEMPT_EXPIRED`           | 409    | `POST /events/listings/{slug}/orders` (a replayed `Idempotency-Key` found an expired order)                        |
+| `CAP_ALERT_CHANGED`         | 409    | `POST /cap/alerts/{id}/submit`, `/approve`, `/publish`, `/emergency-publish` (the saved warning was edited)        |
 | `CARD_PAYMENT_UNAVAILABLE`  | 503    | `POST /events/listings/{slug}/orders` (card checkout could not start)                                              |
 | `EVENTS_NOT_ENABLED`        | 403    | the Events organiser gate, for example `GET /events/manage` (the organiser's organisation has Events switched off) |
 | `ORGANISATION_NOT_REJECTED` | 409    | `POST /events/manage/organiser/resubmit`                                                                           |
@@ -2272,7 +2274,7 @@ these anonymous endpoints:
 
 | Endpoint                                              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/cap/warnings`                               | Active public messages grouped by hazard, with `activeCount` counting Actual messages only; each carries `status`, `product` (`Outlook`/`Watch`/`Warning`/legacy `Advisory`) and `colour` (`green`/`yellow`/`orange`/`red`), null when not set. Exercise messages remain in groups for labelled drill display but do not set the public status line.                                                                                                                                                                              |
+| `GET /api/cap/warnings`                               | Active public messages grouped by hazard, with `activeCount` counting Actual messages only; each carries `status`, `product` (`Outlook`/`Watch`/`Warning`/legacy `Advisory`) and `colour` (`green`/`yellow`/`orange`/`red`), null when not set. Exercise messages remain in groups for labelled drill display but do not set the public status line. `later` names what starts later (`PublicWarningLater`: the same fields with `starts` and `group`), never counted.                                                                                                                                                                              |
 | `GET /api/cap/event-icons`                            | OASIS event term and OCHA Humanitarian Icon of each GMS catalogue event (`event` lower case, `code`, `term`, `icon` as `view_box` plus `shapes` of `path`/`circle`/`rect` with plain attributes, null when the term has no OCHA icon), a `fallback` for free-text events, and the credit (`Source: OCHA`, CC BY 3.0 IGO). While the `cap-oasis-event-terms` flag is off: `enabled: false`, no items. Cached like the other public feeds (`s-maxage=60`).                                                                          |
 | `GET /api/cap/latest-active`                          | Active published alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GET /api/cap/alerts`                                 | Published, expired, and cancelled alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -2298,6 +2300,10 @@ CAP management routes are under `/api/v1/cap` and require authenticated users pl
 `GET /api/v1/cap/gms-catalogue` (permission `cap.alert.read` or `app.weather.access`, either desk) returns the GMS warning catalogue: the hazard groups and event names, the category labels (`category_labels`: a list of `{key, label}` objects, one per CAP category), the parish geocodes (`ISO3166-2:GD`), and the product and colour rules (MeteoAlarm awareness code and CAP severity per colour). It is read-only; the desk reads it instead of keeping its own copy. The rules change only through a reviewed code change.
 
 A normal publish checks the generated XML against the official OASIS CAP 1.2 schema (`src/cap/standards`) and refuses a non-conforming document with 422 (the message begins `CAP XML does not conform`). Emergency publish (`POST .../emergency-publish`) and cancellation (`POST .../cancel`) are never blocked by a schema mismatch: the warning goes out, the mismatch is recorded in the audit entry (`schema_mismatch`), logged as an error, and sent to the duty supervisor. This is an audited path, not an approval bypass. When an emergency publish goes out past a mismatch, the response's `snapshot.schema_mismatch` carries the first problem (null otherwise), so the desk can say the warning was published with a format problem.
+
+**The version that was read (#4753).** The staff reads of one warning, and the answers of the calls that change it, carry `content_version`: a fingerprint of what the warning says (null in lists; the public routes leave it out). Submit, approve, publish and emergency publish take it back as the optional `expected_content_version`. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED`: nothing changes and no audit entry is written. The comparison runs under the same row lock as the change of state, so an edit cannot slip in between. Submitting, approving and reviewing do not change the version, so one read serves all three steps, and a colleague's approval does not stop an emergency publish. Treat the value as opaque: a release of the API may compute it differently, so after this 409 read the warning again and go on with the new value.
+
+The field is optional, and a call without it (or with null or an empty value) works as before. Decision of 22 December 2026: it may become required for submit, approve and publish when every client sends it, as a breaking change with its own pull request. It never becomes required for emergency publish: a client that could not read the version must still get a warning out. Cancel and expire take no version: a published text cannot be edited, and a cancellation must not be held up.
 
 `GET /api/v1/cap/alerts` (permission `cap.alert.read`) lists the staff's warnings, filtered by `lifecycle_state`. `exclude_cancel=true` leaves Cancel messages out: they stay `PUBLISHED` for good, so the published warnings in force are `lifecycle_state=PUBLISHED&exclude_cancel=true`, not the newest published messages.
 
@@ -2502,7 +2508,7 @@ Since #3424 the lists every organisation shares have their own keys instead of `
 
 Since #3424 the clock point routes (`/api/v1/hr/attendance/clock-sites*`) also need `attendance.sites.manage` and the terminal routes (`/api/v1/hr/attendance/terminal-*`: device mappings, import, reprocess, punch list) also need `attendance.terminals.manage`, each in addition to `roster.manage` over the department. Every default role holding `roster.manage` holds both, and migration `attendancekeysplits20270103` copies them to existing roles with one `MIGRATION_GRANT` audit row per role and key.
 
-`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; a department transfer on `PATCH` also clears the employment's grade (a grade belongs to one department; `position` goes too when it is the old grade's label and the request names none), and the new grade is chosen in HR Setup, which needs `hr.employment.grade` as any other change of grade (#2274); when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307). Such a transfer ends every role assignment in the organisation except the person's own staff access and the member account (an older console role that is linked to the account itself stays); a change within the department ends none. A superuser who sends `role_ids` to `POST /api/v1/hr/org/staff` needs a fresh step-up on the console or GMS portal session, as on `POST /auth/role-assignments` (403 `step_up_required`, nothing saved); no roles or an empty list needs none. It takes an optional `expected_user_id` (#3295): the pending-registration form sends the person's id, and when the account found by email has a different id, or none exists, the request is refused with 409 before any write; without it the email lookup is unchanged.
 
 ### CAP hazard profiles
 
@@ -2600,8 +2606,9 @@ preserves legacy unsigned API submissions; gaa-admin requires a signature for it
 Sign & submit action. Proxy submitters sign as themselves, never as the employee.
 
 `GET /api/v1/hr/signed-documents/me` lists the caller's signed/subject records.
-`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the signer,
-subject, or an HR document reader scoped over the subject and organisation.
+`GET /api/v1/hr/signed-documents/{id}/pdf` returns the original PDF to the subject,
+the signer (of a copy about somebody else only while they work for that organisation,
+as in the list), or an HR document reader scoped over the subject and organisation.
 Authorized HR form responses include `signed_document_id` when a signed copy exists.
 PDF download names are human and dated in Grenada time, never UUIDs (headers only;
 routes are unchanged), e.g. `GMS Morning Forecast 2026-10-23 0700 (rev 3).pdf` or
@@ -2645,7 +2652,7 @@ approval state at submission, while later decisions live in the workflow.
 
 `GET /api/v1/wxwatch/metadata?day=YYYY-MM-DD` accepts the existing bearer token or session cookie and returns `{groups: [{productKey, name, synopticImages}]}`. Each group contains all eight UTC three-hour slots, with null for missing images. Selection floors observations into their three-hour bucket; GOES-19 uses the closest observation to the bucket start, other sources use the latest fetch. Date bounds are inclusive midnight to exclusive next midnight. Responses are private/no-store; missing database configuration returns 503. Raw collector metadata is not exposed.
 
-`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested GOES-19 image per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and the NOAA/NESDIS public-domain attribution. Only `goes19` rows are exposed; no storage paths. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown or non-GOES ids). The GMS site proxies images at `/api/satellite/{id}`.
+`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
 
 `GET /api/v1/wxwatch/ready` is an anonymous availability check returning 204 or 503 without image data. FastAPI uses its own `WXWATCH_DATABASE_URL`. Gaa-admin no longer connects directly to this database. FastAPI owns archive writes and migrations through `src/wxwatch/alembic.ini`. Legacy Drizzle history is verified before adoption. The collector has no SQL writer. Existing three-hour selection is retained for compatibility; product identities are source-qualified and each image reports timestamp provenance. Legacy records are explicitly `legacy_unknown`.
 
@@ -2864,7 +2871,14 @@ than 15 minutes ahead and not older than 7 days,
 decoded into public units: temperature/dew point (°C), relative humidity (Magnus),
 wind (compass, kt, mph; `wind_calm`), MSL pressure (hPa) with 3-hour trend,
 precipitation with its period (trace flagged), 24-hour rainfall, plain-English
-present weather and cloud cover. `status` is `accepted` for an approved hour,
+present weather and cloud cover. The day's highest is null until the 14:00 reading in
+Grenada and its lowest until the 08:00 one: the groups of the earlier main hours repeat
+yesterday's. `max_temperature_due_at` and `min_temperature_due_at` hold that time while it
+is still to come. After that the highest is the highest of the maxima read since and of
+the day's air temperatures, and the lowest likewise, so the highest never falls during
+the day and is never below `temperature_c`; `max_temperature_provisional` and
+`min_temperature_provisional` are true when the hour a value comes from is not accepted
+yet, whatever `status` says. `status` is `accepted` for an approved hour,
 `provisional` only for an imported hour not yet accepted, and `historical` for an
 imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
@@ -2897,7 +2911,9 @@ The current, unfinished year therefore reads incomplete, not low. This changed t
 first six indices too (TXx, TNn, Rx1day, R10mm, CDD, CWD): a sparse month or year that
 used to publish a value now returns `null` with the variable in `incomplete`.
 `provisional` is true while a contributing
-imported hour is not yet `accepted`; a keyed draft and a correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
+imported hour is not yet `accepted`; for a dry or wet spell across New Year that includes
+its days outside the year and the day before or after that ends it. A keyed draft and a
+correction not yet accepted do not count (#3041); `climate` is `null` with no readings for the
 year. `years` (added for the yearly chart) lists every year with readings, oldest
 first, as `{year, annual, provisional, to_date}` under the same rules, whichever
 `year` was asked for; `to_date` (also on `climate`) is true until the year is over.
@@ -2915,8 +2931,9 @@ MBIA SYNOPs that `/public/current` may show (accepted, plus imported hours not y
 of one daily total per UTC date, taken from the 24-hour rainfall group (RRR, trace
 990 counts as 0 mm); a rain day is a daily total of at least 0.2 mm (WMO-No. 100,
 `rain_day_threshold_mm`). Temperature extremes are the highest/lowest of the
-section 3 maximum/minimum groups and decimal air temperatures, with the time of
-each. `provisional` is true while an imported hour in the month is not `accepted`.
+section 3 maximum/minimum groups and the hourly air temperatures (coded, `0324`, or
+decimal), with the time of each; a maximum from before 14:00 or a minimum from before
+08:00 on the 1st is the day before's and does not count. `provisional` is true while an imported hour in the month is not `accepted`.
 Climpact figures (owner, 1 Nov 2026) come from the same daily totals:
 `heavy_rain_days` counts totals of at least 10 mm (R10mm,
 `heavy_rain_threshold_mm`); `longest_dry_spell_days` with its
@@ -3002,7 +3019,7 @@ docker compose -p grenmet-api \
 
 ### Public CAP warning selection
 
-`GET /api/cap/warnings` returns `{as_of, activeCount, groups}` for GMS. FastAPI
+`GET /api/cap/warnings` returns `{as_of, activeCount, groups, later}` for GMS. FastAPI
 owns eligibility, selection of the information block, hazard grouping and
 severity ordering. It selects Public-scope, PUBLISHED Alert/Update records
 whose sent time is not in the future. Information blocks must be effective
@@ -3010,7 +3027,12 @@ and not expired at the selection clock; an onset in the future does not hide
 an already-effective warning. An active English block
 is preferred, then the most severe one, then sequence/ID order, with one displayed
 warning per alert. An All Clear block for one area comes after the blocks that still
-warn; a warning with only an All Clear in effect is not listed. In the GeoJSON every area carries the text and severity of its own block; blocks
+warn; an All Clear is no warning, so it is in neither list. What starts later is not in
+`groups` and not in `activeCount`: `later` names it from its publication, with `starts`
+and its hazard `group`, the next one to start first, so a reader without that field
+never shows it as in effect. A warning is in both lists when one part is in effect and
+another starts later. Of several parts to come the first to start is named, and the most
+severe of those that start together. In the GeoJSON every area carries the text and severity of its own block; blocks
 that are over or still to start, and areas with only an All Clear, are left out. Texts
 that are read once (email, browser alerts, the newsletter, the saved copy, the advisory
 snapshot, the CAP integration events) take the strongest block that is not over, also
@@ -3046,6 +3068,11 @@ superseded messages out of GMS's Ended list. No database migration.
 `expectedRevision`, and `changeSummary`. It uses the same browser session/CSRF
 and product-kind permissions as authoring. It returns normalized `values`,
 publication-readiness `errors`, and UTC `checked_at`, with `Cache-Control: no-store`.
+The `warnings` list is empty by default and never blocks publication.
+It advises when the bulletin number does not follow the last alert published of the same kind (for a tropical system: of the same system name) that is in force at the issue time, or when it repeats the number of that alert while both are valid.
+It says nothing after an All clear, when the last number is not a whole number from 1 to 999, or when the optional `id` names an alert that was published before.
+If the numbers cannot be compared, the answer is still 200 and `warnings` says so.
+Publishing does not repeat this check: two forecasters who preview at the same time both get no warning.
 It does not save, issue, reserve a revision, or grant publication approval.
 Content errors return 200 with a nonempty errors list; malformed input returns
 422 and unauthorized requests return 401/403. The editor requires a successful
@@ -3335,7 +3362,10 @@ optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the
 warning `long_past` on `day`, except for a correction: the form takes the month from its
 clock, so a mistyped day can land a month back. It is never refused, because missed hours
-are keyed late from paper. `.../publish` (WIS2) answers
+are keyed late from paper. The list gives the same warning for an entry that waits for
+approval and was entered 20 hours or more after its hour (not for a correction or an
+imported sheet). A correction that leaves out `station_name` or `aerodrome_icao` keeps the
+value of the entry it replaces; `null` clears it. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review
@@ -3711,6 +3741,18 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 `StaffSetup.organisation_id` reports employment ownership, or an initial credential
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
+
+`StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
+change: of the employment its department, grade, employee number, type, start, continuous
+service, probation and source facts and supervisor, of the credential `mailbox_ready`; not
+status, approval or roles. `StaffInput.expected_version` (`PUT /hr/setup/staff/{user_id}`) and
+`StaffAddInput.expected_version` (`POST /hr/org/staff`) are optional: when given and the stored
+state is another one, the answer is 409 ("Somebody changed this person after the page was
+read…") with nothing written, no role ended and no mail sent. The check runs after the
+permission checks (a caller without the right gets 403, never the 409), under the lock on the
+person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
+in its own department: the employment's grade when it belongs to the employment's department,
+else the credential's when it belongs to it, else empty.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning

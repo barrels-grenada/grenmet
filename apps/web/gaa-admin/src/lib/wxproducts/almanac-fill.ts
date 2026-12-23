@@ -61,8 +61,8 @@ export function fillDate(
     const day = values[parameterKey(prefix, "date")] ?? "";
     return ISO_DATE.test(day) ? day : null;
   }
-  const issued = values.issuedAt?.slice(0, 10) ?? "";
-  return ISO_DATE.test(issued) ? issued : issueDate;
+  const issued = values.issuedAt?.slice(0, 10) ?? issueDate;
+  return ISO_DATE.test(issued) ? issued : null;
 }
 
 /** Keys whose current value is blank: the only ones a fill may write. */
@@ -108,7 +108,7 @@ function resolveSunMoon(
   astronomy: Astronomy
 ): Resolved | null {
   if (key === "moonPhaseDate") {
-    // The next principal phase on or after the date (accurate to a day).
+    // Include today's phase. Both dates are already Grenada calendar dates.
     const phase = astronomy.phases.find((p) => p.date >= date);
     return phase ? { value: phase.date } : { missing: "no-phase", date };
   }

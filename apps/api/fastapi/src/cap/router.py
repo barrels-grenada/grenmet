@@ -1,5 +1,6 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
+from email.utils import format_datetime
 from functools import partial
 from typing import Annotated, Any
 from xml.etree import ElementTree as ET
@@ -75,6 +76,7 @@ from src.cap.schemas import (
     CapWebhookRotate,
     CapWebhookRotated,
     CapWebhookUpdate,
+    CapWithdrawAction,
     GmsCataloguePublic,
     PublicWarnings,
 )
@@ -97,6 +99,17 @@ public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
 # 2026-11-15, docs/operations/cloudflare-storm-cache.md). Browsers revalidate
 # every time. Errors raise before this header is sent, so they are never stored.
 PUBLIC_FEED_CACHE = "public, max-age=0, s-maxage=60, stale-if-error=86400"
+
+NOT_AS_READ: dict[int | str, dict[str, Any]] = {
+    409: {
+        "model": ApiError,
+        "description": (
+            "The step is not possible in the warning's present state, or the saved "
+            "warning no longer has the `expected_content_version` that was sent "
+            "(code `CAP_ALERT_CHANGED`). Nothing changed."
+        ),
+    }
+}
 
 
 @router.get(
@@ -395,7 +408,7 @@ async def validate_alert(
     response_model=CapAlertPublic,
     summary="Submit a CAP alert",
     description="Submits a validated CAP alert for the next workflow review step.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={**AUTHENTICATED, **NOT_FOUND, **NOT_AS_READ},
 )
 async def submit_alert(
     *,
@@ -611,6 +624,7 @@ async def record_alert_post_event_review(
                 "(code `CAP_SELF_APPROVAL_NOT_ALLOWED`)."
             ),
         },
+        **NOT_AS_READ,
     },
 )
 async def approve_alert(
@@ -633,7 +647,7 @@ async def approve_alert(
     response_model=CapPublishPublic,
     summary="Publish a CAP alert",
     description="Publishes a CAP alert and returns the alert together with its generated publication snapshot.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={**AUTHENTICATED, **NOT_FOUND, **NOT_AS_READ},
 )
 async def publish_alert(
     *,
@@ -656,7 +670,7 @@ async def publish_alert(
     response_model=CapPublishPublic,
     summary="Emergency-publish a CAP alert without approval",
     description="Duty-supervisor only (cap.alert.publish_emergency). Publishes a draft, submitted or approved alert without approval. A reason is mandatory and the action is always audited as emergency_publish.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    responses={**AUTHENTICATED, **NOT_FOUND, **NOT_AS_READ},
 )
 async def emergency_publish_alert(
     *,
@@ -686,7 +700,7 @@ async def cancel_alert(
     session: SessionDep,
     current_user: CurrentUser,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     return await service.cancel_alert(
         session=session,
@@ -708,7 +722,7 @@ async def expire_alert(
     session: SessionDep,
     current_user: CurrentUser,
     alert_id: uuid.UUID,
-    payload: CapAlertAction,
+    payload: CapWithdrawAction,
 ) -> CapAlertPublic:
     return await service.expire_alert(
         session=session,
@@ -1348,6 +1362,12 @@ def _absolute_link(path: str) -> str:
     return f"{base}{path}" if base else path
 
 
+def _rss_date(moment: datetime) -> str:
+    """The date format of RSS. A stored time has no zone and is UTC."""
+    in_utc = moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return format_datetime(in_utc, usegmt=True)
+
+
 def _rss_xml(alerts: list[CapAlertPublic]) -> str:
     rss = ET.Element("rss", version="2.0")
     channel = ET.SubElement(rss, "channel")
@@ -1373,7 +1393,7 @@ def _rss_xml(alerts: list[CapAlertPublic]) -> str:
         ET.SubElement(item, "link").text = _absolute_link(
             alert.xml_url or f"/api/cap/{alert.identifier}.xml"
         )
-        ET.SubElement(item, "pubDate").text = alert.sent.isoformat()
+        ET.SubElement(item, "pubDate").text = _rss_date(alert.sent)
         text = [first_info.description if first_info else alert.note or ""]
         if first_info and not has_started(first_info, now):
             text.insert(0, f"Starts {format_time(first_info.effective)}.")

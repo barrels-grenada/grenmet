@@ -5,6 +5,7 @@ import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
 import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
+import { env } from "@/lib/env";
 import { loadPicture } from "@/lib/load-picture";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { redactForWall } from "@/lib/picture";
@@ -35,6 +36,7 @@ export default async function NowPage({
   });
   const session = await requireSession(`/${org}`);
   const result = await loadPicture(session.accessToken, org);
+  const initialReadAt = Date.now();
 
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
@@ -57,7 +59,9 @@ export default async function NowPage({
           choices={choices}
           initialNotice={wall ? null : notice}
           initialPicture={wall ? redactForWall(result.picture) : result.picture}
+          initialReadAt={initialReadAt}
           org={org}
+          publicSite={env.GMS_SITE_URL}
           wall={wall}
         />
       ) : (

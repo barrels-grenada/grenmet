@@ -22,8 +22,10 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
+import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
@@ -43,9 +45,10 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
+import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
 import { ReportCheck } from "./report-check";
-import { useInView } from "./use-in-view";
+import { showAnswer, useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
@@ -53,6 +56,27 @@ import { who } from "./warning-detail";
 export const ON_RETURN = {
   refetchOnWindowFocus: "always",
   retry: false,
+} as const;
+
+/** What a press sends, in the words of the page. */
+const PRESSES = {
+  amendment: {
+    reading: "Reading the TAFs again before the amendment is started…",
+    rule: amendRule,
+  },
+  cancellation: {
+    reading: "Reading the TAFs again before the TAF is cancelled…",
+    rule: cancelRule,
+  },
+} as const;
+type Press = keyof typeof PRESSES;
+
+/** Why a press ended before anything was sent. */
+const NOTHING_SENT = {
+  failed: "Nothing was sent: the TAFs could not be read again.",
+  late: "Nothing was sent: reading the TAFs again took too long. Press again.",
+  lost: "Nothing was sent: the signal went away. Press again when it is back.",
+  offline: NOT_SENT,
 } as const;
 
 interface Headers {
@@ -195,20 +219,25 @@ function LeadNotice({ amendment, lead }: { amendment: boolean; lead: number }) {
   );
 }
 
+interface ReviewProps {
+  access: TafAccess;
+  headers: Headers;
+  me: string | null;
+  now: Date;
+  onEdit: () => void;
+  options: Options;
+  taf: TafDetail;
+}
+
 /** Nothing is left to check or issue: the TAF it amends was replaced or cancelled. */
 function LateAmendment({
   access,
+  editing,
   headers,
   me,
   options,
   taf,
-}: {
-  access: TafAccess;
-  headers: Headers;
-  me: string | null;
-  options: Options;
-  taf: TafDetail;
-}) {
+}: ReviewProps & { editing: boolean }) {
   const discard = useAviationmetDiscardTaf();
   return (
     <div className="space-y-2">
@@ -216,7 +245,7 @@ function LateAmendment({
         This amendment can no longer be issued: the TAF it amends no longer
         counts. The person who drafted it can discard it.
       </p>
-      {access.canWrite && canDiscard(taf, me) ? (
+      {access.canWrite && canDiscard(taf, me) && !editing ? (
         <Button
           disabled={discard.isPending}
           onClick={() =>
@@ -232,6 +261,17 @@ function LateAmendment({
   );
 }
 
+/** Check, Issue and Discard act on the stored text, not on what the editor shows. */
+function OpenTafControls(props: ReviewProps & { editing: boolean }) {
+  if (props.taf.overtaken) return <LateAmendment {...props} />;
+  if (!props.editing) return <ReviewControls {...props} />;
+  return (
+    <p className="text-muted-foreground text-xs">
+      Save or close your changes first.
+    </p>
+  );
+}
+
 function ReviewControls({
   access,
   headers,
@@ -240,15 +280,7 @@ function ReviewControls({
   onEdit,
   options,
   taf,
-}: {
-  access: TafAccess;
-  headers: Headers;
-  me: string | null;
-  now: Date;
-  onEdit: () => void;
-  options: Options;
-  taf: TafPublic;
-}) {
+}: ReviewProps) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
   const check = useAviationmetCheckTaf();
   const issue = useAviationmetIssueTaf();
@@ -466,7 +498,9 @@ function CancelControls({
             <AlertDialogCancel>Keep TAF</AlertDialogCancel>
             <AlertDialogAction
               disabled={cancel.isPending}
-              onClick={() =>
+              onClick={() => {
+                // The form stays, so nothing else closes this; an answer is on the page.
+                setReason(null);
                 send(() =>
                   cancel.mutate(
                     {
@@ -476,8 +510,8 @@ function CancelControls({
                     },
                     options
                   )
-                )
-              }
+                );
+              }}
             >
               Confirm cancel
             </AlertDialogAction>
@@ -508,7 +542,8 @@ function useFollowLists(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `now` tries again at the next tick after a read that failed
   useEffect(() => {
     if (id === null) return;
-    client.prefetchQuery({
+    // prefetchQuery never rejects: `now` reads again at the next tick.
+    void client.prefetchQuery({
       ...aviationmetGetTafQueryOptions({
         headers: { ...BACKGROUND_READ, "X-Barrels-Organisation": organisation },
         path: { taf_id: id },
@@ -529,10 +564,20 @@ export interface TafPanelProps {
   onOpen: (id: string) => void;
   organisationId: string;
   places: TafPlaces;
-  /** The places as they are now, or null when they cannot be read. */
-  readAgain: () => Promise<TafPlaces>;
+  /** The places as they are now, straight from the API. */
+  readAgain: (signal: AbortSignal) => Promise<TafPlaces>;
   renderEditor: (taf: TafPublic, done: () => void) => React.ReactNode;
   tafId: string;
+}
+
+/** So that nobody leaves in the belief that it is done. */
+function StillReading({ press }: { press: Press | null }) {
+  if (press === null) return null;
+  return (
+    <p className="text-muted-foreground text-sm" ref={showAnswer} role="status">
+      {PRESSES[press].reading}
+    </p>
+  );
 }
 
 export function TafPanel({
@@ -556,7 +601,8 @@ export function TafPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<Press | null>(null);
+  const readFirst = useReadBeforeSending();
   const taf = query.data;
   const panel = useInView(taf !== undefined);
   useFollowLists(taf, listed, headers, now);
@@ -595,16 +641,34 @@ export function TafPanel({
   };
 
   /** Someone else may have issued a TAF since the lists were read. */
-  async function send(rule: typeof amendRule, action: () => void) {
-    setReading(true);
-    const latest = await readAgain();
-    setReading(false);
-    if (rule(shown, latest)) {
+  async function send(press: Press, action: () => void) {
+    const closedToast = `closed-${shown.id}`;
+    // What an earlier press was told is not said about this one.
+    toast.dismiss(closedToast);
+    setMessage(null);
+    setConflict(false);
+    setReading(press);
+    const read = await readFirst(readAgain);
+    if (read.end === "closed") {
+      // Its panel is gone, so only a toast can still say it.
+      toast.error(
+        `Nothing was sent: the TAF for ${shown.aerodrome} was closed before the ${press} could go out.`,
+        { duration: 15_000, id: closedToast }
+      );
+      return;
+    }
+    setReading(null);
+    if (read.end !== "read") {
+      setMessage(NOTHING_SENT[read.end]);
+      return;
+    }
+    const latest = read.value;
+    if (PRESSES[press].rule(shown, latest)) {
       action();
       return;
     }
     if (latest === null) {
-      setMessage("Nothing was sent: the TAFs could not be read again.");
+      setMessage(NOTHING_SENT.failed);
       return;
     }
     setConflict(true);
@@ -635,18 +699,10 @@ export function TafPanel({
           </Button>
         </div>
       ) : null}
-      {taf.overtaken ? (
-        <LateAmendment
+      {isOpen(taf) ? (
+        <OpenTafControls
           access={access}
-          headers={headers}
-          me={me}
-          options={options}
-          taf={taf}
-        />
-      ) : null}
-      {isOpen(taf) && !taf.overtaken ? (
-        <ReviewControls
-          access={access}
+          editing={editing}
           headers={headers}
           me={me}
           now={now}
@@ -659,29 +715,30 @@ export function TafPanel({
       {access.canAmend && showAmend ? (
         <AmendControls
           blocked={canAmend ? null : reason}
-          busy={reading}
+          busy={reading !== null}
           headers={headers}
           onAmended={(id) => {
             onChanged();
             onOpen(id);
           }}
           options={options}
-          send={(action) => send(amendRule, action)}
+          send={(action) => send("amendment", action)}
           taf={taf}
         />
       ) : null}
       {access.canCancel && showCancel ? (
         <CancelControls
           blocked={canCancel ? null : reason}
-          busy={reading}
+          busy={reading !== null}
           headers={headers}
           options={options}
-          send={(action) => send(cancelRule, action)}
+          send={(action) => send("cancellation", action)}
           taf={taf}
         />
       ) : null}
+      <StillReading press={reading} />
       {message ? (
-        <div className="text-destructive text-sm" role="alert">
+        <div className="text-destructive text-sm" ref={showAnswer} role="alert">
           <p>{message}</p>
           {conflict ? (
             <Button onClick={reload} type="button" variant="outline">

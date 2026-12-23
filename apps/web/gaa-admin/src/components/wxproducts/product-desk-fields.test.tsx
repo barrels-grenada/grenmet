@@ -1,6 +1,7 @@
 import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
 import {
+  act,
   render as baseRender,
   fireEvent,
   screen,
@@ -19,6 +20,9 @@ vi.mock("./eregister-access", () => ({
 }));
 
 const actions = vi.hoisted(() => ({
+  astronomy: vi.fn(),
+  tides: vi.fn(),
+  current: vi.fn(),
   loadProductsAction: vi.fn(),
   loadProductHistoryAction: vi.fn(),
   previewProductAction: vi.fn(),
@@ -28,6 +32,11 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({ unwrap: actions.astronomy }),
+  almanacGetTides: ({ query }: { query: { from: string } }) => ({
+    unwrap: () => actions.tides(query.from),
+  }),
+  eregisterPublicCurrentConditions: () => ({ unwrap: actions.current }),
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,
@@ -38,6 +47,7 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
+vi.mock("./warning-raised-note", () => ({ WarningRaisedNote: () => null }));
 
 const WORDING = /^Weather wording$/u;
 const WAVES_FROM_M = /^Waves from \(m\)/u;
@@ -49,6 +59,9 @@ const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
 const ISSUE_DATE = /Issue date and time/u;
 const OPEN_FLOOD = /^Open Flood/u;
+const OPEN_MARINE = /^Open Marine/u;
+const NEW_FLOOD = /^New Flood/u;
+const CONFIRM = /I have checked/u;
 
 function render(ui: ReactElement) {
   return baseRender(
@@ -69,6 +82,13 @@ function render(ui: ReactElement) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  actions.astronomy.mockResolvedValue({ days: [], phases: [] });
+  actions.tides.mockResolvedValue({ events: [] });
+  actions.current.mockResolvedValue({ observation: null });
+  actions.previewProductPdfAction.mockResolvedValue({
+    ok: false,
+    aborted: true,
+  });
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-09T16:00:00Z"));
 });
@@ -86,6 +106,217 @@ async function open(
   });
   await waitFor(() => expect(button).toBeEnabled());
 }
+
+function tideTable(date: string, time: string) {
+  return {
+    events: [
+      {
+        event_type: "HIGH",
+        time_local: `${date}T${time}:00-04:00`,
+        height_m_mllw: 0.6,
+      },
+    ],
+  };
+}
+
+it("opens with editable sun and tide predictions without an unsaved change", async () => {
+  actions.astronomy.mockResolvedValue({
+    days: [
+      { date: "2026-11-09", sunset: { local: "2026-11-09T17:41:00-04:00" } },
+      { date: "2026-11-10", sunrise: { local: "2026-11-10T06:03:00-04:00" } },
+    ],
+    phases: [],
+  });
+  actions.tides.mockResolvedValue(tideTable("2026-11-09", "04:10"));
+  await open(["morning"]);
+
+  expect(
+    await screen.findByText("Filled from the almanac (predicted)")
+  ).toBeVisible();
+  expect(screen.getByLabelText("Sunset today")).toHaveValue("17:41");
+  expect(screen.getByLabelText("Sunrise tomorrow")).toHaveValue("06:03");
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10");
+  expect(screen.getByText("Predicted, not for navigation.")).toBeVisible();
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+  const sun = within(screen.getByRole("region", { name: "Astronomy fields" }));
+  fireEvent.click(
+    sun.getByRole("button", { name: "Fill again: sun and moon" })
+  );
+  expect(
+    await sun.findByText("Filled from the almanac (predicted)")
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Sunset today"), {
+    target: { value: "17:45" },
+  });
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(actions.astronomy).toHaveBeenCalledTimes(2);
+});
+
+it("fills every evening period before its tab opens", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["evening"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledTimes(5));
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+  fireEvent.click(screen.getByRole("tab", { name: "Day 4" }));
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:13");
+  expect(actions.tides).toHaveBeenCalledTimes(5);
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+});
+
+it("replaces only the desk's tides on a change of issue date", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  fireEvent.change(issue, { target: { value: "2026-11-10T05:00" } });
+  await waitFor(() => expect(time).toHaveValue("04:10"));
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(issue, { target: { value: "2026-11-11T05:00" } });
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledWith("2026-11-11"));
+  expect(time).toHaveValue("06:30");
+});
+
+it("leaves tides blank when the new date has no answer, even after a late reply", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides
+    .mockResolvedValueOnce(tideTable("2026-11-09", "04:09"))
+    .mockReturnValueOnce(late.promise);
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  fireEvent.change(issue, { target: { value: "2026-11-10T05:00" } });
+  expect(time).toHaveValue("");
+  fireEvent.change(issue, { target: { value: "2026-11-11T05:00" } });
+  expect(
+    await screen.findByText(
+      "No tide predictions for 11 Nov 2026 in the table. Tide fields left empty."
+    )
+  ).toBeVisible();
+  await act(async () => {
+    late.resolve(tideTable("2026-11-10", "04:10"));
+    await late.promise;
+  });
+  expect(time).toHaveValue("");
+  fireEvent.change(issue, { target: { value: "" } });
+  expect(
+    screen.getByRole("button", { name: "Fill again: tides" })
+  ).toBeDisabled();
+  expect(actions.tides).toHaveBeenCalledTimes(3);
+});
+
+it("stops reading tides after the first save and keeps the saved values", async () => {
+  saveProducts();
+  actions.tides.mockResolvedValue(tideTable("2026-11-09", "04:09"));
+  await open(["marine"]);
+  expect(await screen.findByDisplayValue("04:09")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  expect(actions.tides).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+});
+
+it("drops a late table after an edit, even if the typed value was cleared", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides.mockReturnValue(late.promise);
+  await open(["morning"]);
+  expect(actions.tides).toHaveBeenCalledOnce();
+  const time = screen.getByLabelText("Tide 1 time");
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(time, { target: { value: "" } });
+  await act(async () => {
+    late.resolve(tideTable("2026-11-09", "04:10"));
+    await late.promise;
+  });
+  expect(time).toHaveValue("");
+  expect(screen.queryByDisplayValue("04:10")).toBeNull();
+  expect(
+    screen.getByText(
+      "Not filled: the form changed while the tide table was read. Use Fill again."
+    )
+  ).toBeVisible();
+});
+
+it("still fills the tides while the forecaster writes elsewhere", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides.mockReturnValue(late.promise);
+  await open(["marine"]);
+  const synopsis = screen.getByLabelText("Synopsis *");
+  fireEvent.change(synopsis, { target: { value: "High seas" } });
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "First issue" },
+  });
+  await act(async () => {
+    late.resolve(tideTable("2026-11-09", "04:10"));
+    await late.promise;
+  });
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10");
+  expect(synopsis).toHaveValue("High seas");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+it("opens an issued bulletin without filling its empty tide fields", async () => {
+  await open(["marine"], [bulletin("marine", "1", "01:00")]);
+  actions.tides.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: OPEN_MARINE }));
+  expect(screen.getByLabelText(ISSUE_DATE)).toHaveValue("2026-11-09T01:00");
+  expect(actions.tides).not.toHaveBeenCalled();
+});
+
+const noon = {
+  observation: {
+    station_id: "78958",
+    observed_at: "2026-11-09T16:00:00Z",
+    status: "accepted",
+    temperature_c: 30.4,
+  },
+};
+
+it("opens with the accepted noon temperature for that day", async () => {
+  actions.current.mockResolvedValue(noon);
+  await open(["midday"]);
+  expect(await screen.findByDisplayValue("30.4")).toBeVisible();
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+});
+
+it("offers a retry for a missing noon reading and keeps a typed temperature", async () => {
+  await open(["midday"]);
+  expect(
+    await screen.findByText(
+      "No accepted observation from the last 7 days is in the register."
+    )
+  ).toBeVisible();
+  actions.current.mockResolvedValue(noon);
+  const weather = within(
+    screen.getByRole("region", { name: "Weather fields" })
+  );
+  const retry = weather.getByRole("button", {
+    name: "Fill again: midday temperature",
+  });
+  fireEvent.click(retry);
+  const temperature = await screen.findByDisplayValue("30.4");
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+  fireEvent.change(temperature, { target: { value: "31" } });
+  fireEvent.click(retry);
+  expect(
+    await screen.findByText(
+      "Nothing to fill: the midday temperature already has a value."
+    )
+  ).toBeVisible();
+  expect(temperature).toHaveValue(31);
+});
 
 it("picks several weather types with coverage and writes an editable sentence", async () => {
   await open(["morning"]);
@@ -244,15 +475,111 @@ it("keeps a typed number when the time changes and offers one again once it is c
   expect(number).toHaveValue("3");
 });
 
-function savesDrafts() {
+it.each([
+  ["1e20", "100000000000000000000"],
+  ["12345678901234567", "12345678901234568"],
+])("opens when the last published number is %s", async (last, offered) => {
+  await open(["flood"], [bulletin("flood", last, "11:00")]);
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue(offered);
+});
+
+it("keeps a typed number that matches an offer the desk skipped", async () => {
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "1" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T12:00" } });
+  expect(number).toHaveValue("1");
+});
+
+it("keeps a typed number that equals the one the desk wrote last", async () => {
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  const number = screen.getByLabelText("Bulletin number");
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "7" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:00" } });
+  fireEvent.change(number, { target: { value: "5" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:01" } });
+  expect(number).toHaveValue("5");
+  fireEvent.change(number, { target: { value: "" } });
+  fireEvent.change(issue, { target: { value: "2026-11-09T16:02" } });
+  expect(number).toHaveValue("1");
+});
+
+it("offers no number from before while the list loads after a publication", async () => {
+  saveProducts();
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], warnings: [] },
+  }));
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  let loaded: (result: unknown) => void = () => undefined;
+  actions.loadProductsAction.mockReturnValueOnce(
+    new Promise((resolve) => {
+      loaded = resolve;
+    })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await waitFor(() =>
+    expect(actions.loadProductsAction).toHaveBeenCalledTimes(2)
+  );
+  fireEvent.click(screen.getByRole("button", { name: NEW_FLOOD }));
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+  loaded({
+    ok: true,
+    products: [
+      bulletin("flood", "5", "11:59"),
+      bulletin("flood", "4", "11:00"),
+    ],
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("6")
+  );
+});
+
+it("shows the number warning before confirmation until the alert changes", async () => {
+  const warning =
+    "The last Flood Bulletin was number 5. Check the number of this one.";
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], warnings: [warning] },
+  }));
+  await open(["flood"], [bulletin("flood", "4", "11:00")]);
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  const region = await screen.findByRole("region", {
+    name: "Publication preview",
+  });
+  const message = within(region).getByText(warning);
+  const confirm = within(region).getByRole("checkbox", { name: CONFIRM });
+  expect(message).toBeVisible();
+  expect(message.compareDocumentPosition(confirm)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  );
+  const publish = screen.getByRole("button", { name: "Publish to GMS" });
+  expect(publish).toBeDisabled();
+  fireEvent.click(confirm);
+  expect(publish).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Bulletin number"), {
+    target: { value: "6" },
+  });
+  expect(screen.queryByText(warning)).toBeNull();
+  expect(publish).toBeDisabled();
+});
+
+function saveProducts() {
   actions.saveProductAction.mockImplementation(
-    async ({ id, kind, values }) => ({
+    async ({ action, id, kind, values }) => ({
       ok: true,
       product: {
         id,
         kind,
         revision: 1,
-        publishedRevision: null,
+        publishedRevision: action === "publish" ? 1 : null,
         updatedAt: "2026-11-09T12:00:00-04:00",
         values,
       },
@@ -262,7 +589,7 @@ function savesDrafts() {
 
 it("follows the time in a saved draft and shows the new number as unsaved", async () => {
   const user = userEvent.setup();
-  savesDrafts();
+  saveProducts();
   await open(
     ["marine"],
     [bulletin("marine", "2", "11:00"), bulletin("marine", "1", "01:00")]
@@ -282,7 +609,7 @@ it("follows the time in a saved draft and shows the new number as unsaved", asyn
 
 it("does not fill a cleared number again when the draft is saved", async () => {
   const user = userEvent.setup();
-  savesDrafts();
+  saveProducts();
   await open(["marine"], [bulletin("marine", "2", "01:00")]);
   await user.clear(screen.getByLabelText("Bulletin number"));
   await user.click(screen.getByRole("button", { name: "Save draft" }));
@@ -307,6 +634,38 @@ it("keeps the number while older pages of the archive are read", async () => {
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Bulletin number")).toHaveValue("3");
 });
+
+it.each(["error", "rejection"])(
+  "forgets the newest page after publication and a reload %s",
+  async (failure) => {
+    saveProducts();
+    actions.previewProductAction.mockImplementation(async ({ values }) => ({
+      ok: true,
+      preview: { values, errors: [], warnings: [] },
+    }));
+    await open(["flood"], [bulletin("flood", "4", "11:00")]);
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("5");
+    const error = "Could not load products.";
+    if (failure === "error") {
+      actions.loadProductsAction.mockResolvedValueOnce({ ok: false, error });
+    } else {
+      actions.loadProductsAction.mockRejectedValueOnce(new Error(error));
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and preview" })
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+    await screen.findByText(error);
+    expect(actions.previewProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: actions.saveProductAction.mock.calls[0]?.[0].id,
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: NEW_FLOOD }));
+    expect(screen.getByLabelText("Bulletin number")).toHaveValue("");
+  }
+);
 
 it("offers no number while the last issues are unknown", async () => {
   actions.loadProductsAction.mockResolvedValue({

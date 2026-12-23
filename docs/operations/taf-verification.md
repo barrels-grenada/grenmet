@@ -37,7 +37,8 @@ scores of December are there from 06 UTC on 2 January. A month needs at least 10
 report can be held against, one start hour needs as many of every start hour that was used,
 and an element with fewer than 10 TAFs behind it has no result (0 hours, no rates). The least
 of 10 holds for each element, start hour and choice of groups. A TEMPO or PROB group counts only
-for an element that a report of its hours gives. The gust
+for an element that a report of its hours gives. The comparison with the last report has no
+result while 1 to 9 TAFs of the month had no such report: the difference would be theirs. The gust
 speed, and what became of the hours in which a TEMPO was justified or the weather of a PROB was
 seen, need 10 TAFs of their own.
 Anything else is refused (422). The owner decides whether anyone may see more than that,

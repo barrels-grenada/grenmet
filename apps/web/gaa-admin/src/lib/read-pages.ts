@@ -7,6 +7,8 @@ export const PAGE_SIZE = 100;
 /** 10,000 rows: far past any staff list, and a stop if a count is wrong. */
 export const MAX_PAGES = 100;
 const PARALLEL = 4;
+/** A short interruption is over by then; two attempts at once would meet the same one. */
+const RETRY_PAUSE_MS = 500;
 
 /** Why a result may not hold the whole list. */
 export type PageGap = "capped" | "changed" | "failed";
@@ -28,33 +30,57 @@ function isRefusal(error: unknown): boolean {
   return status === 401 || status === 403;
 }
 
+async function readWithRetry<T>(
+  readPage: ReadPage<T>,
+  page: number,
+  isRefused?: () => boolean
+) {
+  try {
+    return await readPage(page, PAGE_SIZE);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    await new Promise((resolve) => {
+      setTimeout(resolve, RETRY_PAUSE_MS);
+    });
+    // Another page was refused meanwhile: that answer is about this one too.
+    if (isRefused?.()) throw error;
+    return readPage(page, PAGE_SIZE);
+  }
+}
+
 /**
- * Page 1 failing, or any refusal, throws. A later page that fails leaves the
- * rest of the list with `gap: "failed"`, so the screen can show it and say so.
+ * Page 1 failing twice, or any refusal, throws. A later page failing twice
+ * leaves the rest of the list with `gap: "failed"` for the screen to explain.
  */
 export async function readPages<T extends { id: string }>(
   readPage: ReadPage<T>
 ): Promise<Pages<T>> {
-  const first = await readPage(1, PAGE_SIZE);
+  const first = await readWithRetry(readPage, 1);
   const wanted = Math.ceil(first.count / PAGE_SIZE);
   const last = Math.min(wanted, MAX_PAGES);
   const pages: T[][] = [first.data];
   let total = first.count;
   let changed = false;
   let failed = false;
+  let refused = false;
+  const isRefused = () => refused;
   let next = 2;
   async function worker(): Promise<void> {
     while (next <= last && !failed) {
       const page = next;
       next += 1;
       try {
-        const result = await readPage(page, PAGE_SIZE);
+        const result = await readWithRetry(readPage, page, isRefused);
         pages[page - 1] = result.data;
         if (result.count !== first.count) changed = true;
         total = Math.max(total, result.count);
       } catch (error) {
-        if (isRefusal(error)) throw error;
         failed = true;
+        if (isRefusal(error)) {
+          refused = true;
+          throw error;
+        }
       }
     }
   }

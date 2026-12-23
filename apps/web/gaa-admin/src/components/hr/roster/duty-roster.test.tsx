@@ -9,7 +9,16 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { nth } from "@/test/nth";
 import { DutyRoster } from "./duty-roster";
 
@@ -194,6 +203,57 @@ describe("DutyRoster (wired)", () => {
     expect(warnings).toHaveTextContent("G. Example07");
     expect(warnings).toHaveTextContent("Short rest between shifts");
     expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  });
+
+  it("says why a roster period could not be created", async () => {
+    const failed = vi.spyOn(toast, "error");
+    server.use(
+      http.get(`${BASE}/api/v1/hr/rosters/periods`, () =>
+        HttpResponse.json({ data: [], count: 0 })
+      ),
+      http.post(`${BASE}/api/v1/hr/rosters/periods`, () =>
+        HttpResponse.json(
+          { detail: "A roster period for this month already exists" },
+          { status: 409 }
+        )
+      )
+    );
+    renderRoster();
+    const create = await screen.findByRole("button", { name: "Create period" });
+    await waitFor(() => expect(create).toBeEnabled());
+    fireEvent.click(create);
+
+    await waitFor(() =>
+      expect(failed).toHaveBeenCalledWith(
+        "A roster period for this month already exists"
+      )
+    );
+    await waitFor(() => expect(create).toBeEnabled());
+    failed.mockRestore();
+  });
+
+  it("reads the periods again when a create gets no answer", async () => {
+    // The period was made; only the answer was lost.
+    let made = false;
+    server.use(
+      http.get(`${BASE}/api/v1/hr/rosters/periods`, () =>
+        HttpResponse.json(
+          made ? { data: [PERIOD], count: 1 } : { data: [], count: 0 }
+        )
+      ),
+      http.post(`${BASE}/api/v1/hr/rosters/periods`, () => {
+        made = true;
+        return HttpResponse.error();
+      })
+    );
+    renderRoster();
+    const create = await screen.findByRole("button", { name: "Create period" });
+    await waitFor(() => expect(create).toBeEnabled());
+    fireEvent.click(create);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Create period" })).toBeNull()
+    );
   });
 
   it("shows a clear empty state when nothing is breached", async () => {

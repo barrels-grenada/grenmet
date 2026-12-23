@@ -43,7 +43,7 @@ export default async function SynopsisPage() {
             <Provenance
               kind="forecast"
               source={`GMS ${synopsis.kindLabel}`}
-              status="verified"
+              status="issued"
               time={synopsis.issuedAt}
             />
             <Prose paragraphs={synopsis.paragraphs} />

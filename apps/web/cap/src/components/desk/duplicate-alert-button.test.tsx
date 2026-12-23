@@ -22,7 +22,9 @@ beforeEach(() => {
 describe("DuplicateAlertButton", () => {
   it("says plainly that a copy is not an update", () => {
     render(<DuplicateAlertButton alertId={ALERT} canCreate />);
-    expect(screen.getByText(NOT_UPDATE)).toBeInTheDocument();
+    expect(screen.getByText(NOT_UPDATE)).toHaveTextContent(
+      "A copy is a new draft with a new number. The original does not change."
+    );
   });
 
   it("shows a no-access state, not a hidden button, without cap.alert.create", () => {
@@ -39,7 +41,9 @@ describe("DuplicateAlertButton", () => {
     render(<DuplicateAlertButton alertId={ALERT} canCreate />);
     fireEvent.click(screen.getByRole("button", { name: BUTTON }));
     await waitFor(() =>
-      expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${COPY}/edit`)
+      expect(router.push).toHaveBeenCalledWith(
+        `/desk/alerts/${COPY}/edit?copy=1`
+      )
     );
     expect(actions.duplicateAlertAsDraft).toHaveBeenCalledWith(ALERT);
   });

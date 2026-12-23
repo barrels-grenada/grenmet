@@ -342,7 +342,7 @@ export function AreaPicker({
               className="text-gm-text-muted text-micro"
               htmlFor={`${inputId}-desc`}
             >
-              areaDesc
+              Area in words
             </Label>
             <Input
               className="text-body-sm mt-1 border-none bg-transparent p-0 shadow-none focus-visible:ring-0"

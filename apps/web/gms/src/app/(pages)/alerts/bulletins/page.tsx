@@ -1,7 +1,9 @@
 import { BULLETIN_CATEGORIES } from "@barrelsgd/gms/products";
-import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { PublishedProducts } from "@/components/pages/published-products";
+import {
+  PublishedProducts,
+  WARNINGS_ELSEWHERE,
+} from "@/components/pages/published-products";
 export const metadata = { title: "GMS alerts" };
 export const dynamic = "force-dynamic";
 export default function BulletinProductsPage() {
@@ -13,16 +15,7 @@ export default function BulletinProductsPage() {
       />
       <PublishedProducts
         emptyHeading="No green alert in effect for"
-        // A warning can be in effect while this list is empty: never an all-clear.
-        emptyNote={
-          <>
-            Yellow, orange and red warnings are not in this list. See{" "}
-            <Link className="text-gm-blue-ink underline" href="/alerts">
-              all alerts and warnings in effect
-            </Link>
-            .
-          </>
-        }
+        emptyNote={WARNINGS_ELSEWHERE}
         kinds={
           Object.keys(
             BULLETIN_CATEGORIES

@@ -27,9 +27,9 @@ export async function generateMetadata({ params }: Props) {
 function issueDescription(issuedAt?: string, validTo?: string) {
   const sameYear = issuedAt?.slice(0, 4) === validTo?.slice(0, 4);
   return [
-    issuedAt?.trim() && `Issued ${wallClockLabel(issuedAt, "full")}`,
+    issuedAt?.trim() && `Issued ${wallClockLabel(issuedAt, "full")} AST`,
     validTo?.trim() &&
-      `Valid until ${wallClockLabel(validTo, sameYear ? "withinYear" : "full")}`,
+      `Valid until ${wallClockLabel(validTo, sameYear ? "withinYear" : "full")} AST`,
   ]
     .filter(Boolean)
     .join(" · ");

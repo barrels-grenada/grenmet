@@ -297,8 +297,10 @@ export function importedWatch(
     ...entries.filter((entry) => !entry.allClear),
     ...entries.filter((entry) => entry.allClear),
   ].map((entry) => entry.line);
-  // A source that could not be read is not "nothing in force": say so.
-  return complete ? listed : [...listed, ALERTS_UNCONFIRMED];
+  // A source or an item that could not be read is not "nothing in force": say so.
+  return complete && entries.length >= items.length
+    ? listed
+    : [...listed, ALERTS_UNCONFIRMED];
 }
 
 const text = (value: unknown) =>

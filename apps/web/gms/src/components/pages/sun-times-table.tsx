@@ -4,11 +4,14 @@ import { clock12 } from "@/lib/clock";
 import { localDay, localTime, localWeekday } from "@/lib/current-conditions";
 import { sunTimes } from "@/lib/sky";
 
+/** Whole minutes, cut like the clock times beside it, so that the three always agree. */
+const minuteOf = (time: Date) => Math.floor(time.getTime() / 60_000);
+
 export function SunTimesTable({ now }: { now: Date }) {
   const rows = dayRange(grenadaDay(now), 7).map((day) => {
     const { sunrise, sunset } = sunTimes(day);
     const rise = sunrise.toISOString();
-    const minutes = Math.round((sunset.getTime() - sunrise.getTime()) / 60_000);
+    const minutes = minuteOf(sunset) - minuteOf(sunrise);
     return [
       `${localWeekday(rise)} ${localDay(rise)}`,
       clock12(localTime(rise)),

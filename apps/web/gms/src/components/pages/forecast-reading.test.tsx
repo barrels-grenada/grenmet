@@ -141,6 +141,34 @@ describe("ForecastReading", () => {
     }
   );
 
+  it("shows the reading at noon of a midday issue before what is expected", () => {
+    const { container } = render(
+      <ForecastReading
+        kind="midday"
+        values={{ maxTemperature: "31", observedTemperature: "29.4" }}
+      />
+    );
+    expect(texts(container, "dl dt, dl dd")).toEqual([
+      "Midday temperature at MBIA",
+      "29.4\u00a0°C",
+      "Maximum temperature",
+      "31\u00a0°C",
+    ]);
+  });
+
+  it("leads to the warnings also when nothing was in force", () => {
+    render(
+      <ForecastReading
+        kind="evening"
+        values={{ advisories: NOTHING_IN_FORCE, summary: "Fair." }}
+      />
+    );
+    expect(screen.queryByText("What to watch when this was issued")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Alerts and warnings in effect now" })
+    ).toHaveAttribute("href", "/alerts");
+  });
+
   it("shows the sun times of a new morning issue under their own names", () => {
     const { container } = render(
       <ForecastReading
@@ -184,21 +212,24 @@ describe("ForecastReading", () => {
     }
   });
 
-  it.each([undefined, " ", "not JSON", '{"items":"?"}'])(
-    "says that the alerts are not known for the snapshot %j",
-    (advisories) => {
-      render(
-        <ForecastReading
-          kind="evening"
-          values={advisories === undefined ? {} : { advisories }}
-        />
-      );
-      expect(screen.getByText(UNCONFIRMED)).toBeVisible();
-      expect(
-        screen.getByRole("link", { name: "Alerts in effect now" })
-      ).toHaveAttribute("href", "/alerts");
-    }
-  );
+  it.each([
+    undefined,
+    " ",
+    "not JSON",
+    '{"items":"?"}',
+    '{"complete":true,"items":[{"colour":"red"}]}',
+  ])("says that the alerts are not known for the snapshot %j", (advisories) => {
+    render(
+      <ForecastReading
+        kind="evening"
+        values={advisories === undefined ? {} : { advisories }}
+      />
+    );
+    expect(screen.getByText(UNCONFIRMED)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Alerts and warnings in effect now" })
+    ).toHaveAttribute("href", "/alerts");
+  });
 
   it("shows the typed words of an issue from before the snapshot", () => {
     render(
@@ -239,7 +270,7 @@ describe("ForecastReading", () => {
     ).toBeVisible();
     expect(screen.getByText("High seas: Waves on the road.")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Alerts in effect now" })
+      screen.getByRole("link", { name: "Alerts and warnings in effect now" })
     ).toHaveAttribute("href", "/alerts");
   });
 });

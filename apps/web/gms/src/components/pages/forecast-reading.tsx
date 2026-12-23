@@ -28,6 +28,8 @@ function temperature(value?: string) {
 
 function ForecastFacts({ values }: { values: ProductValues }) {
   const facts = [
+    // Midday forecasts only: the reading at noon, before what is expected.
+    ["Midday temperature at MBIA", temperature(values.observedTemperature)],
     ["Maximum temperature", temperature(values.maxTemperature)],
     ["Minimum temperature", temperature(values.minTemperature)],
     ["Chance of rain", values.rainChance],
@@ -118,14 +120,14 @@ export function ForecastReading({
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <Link
-            className="text-body-base text-gm-blue-ink leading-body-base mt-3 inline-block underline"
-            href="/alerts"
-          >
-            Alerts in effect now
-          </Link>
         </PageSection>
       )}
+      {/* An issue stays open for days: a warning can start after it. */}
+      <p className="text-body-base leading-body-base mb-8 lg:mb-12">
+        <Link className="text-gm-blue-ink underline" href="/alerts">
+          Alerts and warnings in effect now
+        </Link>
+      </p>
       {values.word?.trim() && values.definition?.trim() && (
         <PageSection heading="Word of the day">
           <dl className="text-body-base leading-body-base max-w-prose">

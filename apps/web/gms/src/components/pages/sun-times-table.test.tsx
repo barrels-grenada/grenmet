@@ -23,7 +23,7 @@ it("starts on the Grenada date and shows seven days across New Year", () => {
     "Wed 6 Jan",
     "6:29 a.m.",
     "5:55 p.m.",
-    "11 h 27 min",
+    "11 h 26 min",
   ]);
   expect(screen.getByText("Point Salines", { exact: false })).toBeVisible();
 });

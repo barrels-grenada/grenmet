@@ -26,6 +26,17 @@ function ValidityNotice({
   return note ? <FreshnessNotice message={note} /> : null;
 }
 
+/** For a list that is no list of warnings: an empty one must never read as an all-clear. */
+export const WARNINGS_ELSEWHERE = (
+  <>
+    Yellow, orange and red warnings are not in this list. See{" "}
+    <Link className="text-gm-blue-ink underline" href="/alerts">
+      all alerts and warnings in effect
+    </Link>
+    .
+  </>
+);
+
 export async function PublishedProducts({
   emptyHeading,
   emptyNote,

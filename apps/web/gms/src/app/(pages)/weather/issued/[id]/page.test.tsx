@@ -38,7 +38,7 @@ describe("Issued product", () => {
     expect(screen.getByText("Evening Forecast").tagName).toBe("H1");
     expect(
       screen.getByText(
-        "Issued Sunday 20 December 2026, 6:00 p.m. · Valid until Friday 25 December, 7:00 a.m."
+        "Issued Sunday 20 December 2026, 6:00 p.m. AST · Valid until Friday 25 December, 7:00 a.m. AST"
       )
     ).toBeVisible();
     expect(screen.getByText("Tonight, Sunday 20 December")).toBeVisible();
@@ -80,7 +80,7 @@ describe("Issued product", () => {
       "This product is no longer in force."
     );
     expect(
-      screen.getByText("Issued Sunday 20 December 2026, 12:15 a.m.")
+      screen.getByText("Issued Sunday 20 December 2026, 12:15 a.m. AST")
     ).toBeVisible();
   });
 
@@ -95,7 +95,7 @@ describe("Issued product", () => {
     });
     expect(screen.getByText(title).tagName).toBe("H1");
     expect(
-      screen.getByText("Valid until Friday 25 December 2026, 7:00 a.m.")
+      screen.getByText("Valid until Friday 25 December 2026, 7:00 a.m. AST")
     ).toBeVisible();
     expect(page.querySelector("details")).toBeNull();
     expect(screen.getByText("Valid until (Grenada)")).toBeVisible();

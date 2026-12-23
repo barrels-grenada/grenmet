@@ -13,6 +13,7 @@ import { hrApiErrorMessage } from "../hr/api-error";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -124,7 +125,8 @@ function SignInSetupDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed, reason: trimmedReason },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
       resetIssue();
     } catch (caught) {
       if (isStepUpRequired(caught)) {

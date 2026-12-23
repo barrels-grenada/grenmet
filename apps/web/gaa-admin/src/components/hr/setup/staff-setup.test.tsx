@@ -267,6 +267,65 @@ it("approves a pending registration through Add staff with department and role",
   );
 });
 
+it("says where to look when the answer to an approval was lost, and keeps what is typed for others", async () => {
+  let approved = false;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        {
+          ...user,
+          registration_pending: !approved,
+          grade_id: "GMS_SENIOR_TECH",
+        },
+        {
+          ...user,
+          user_id: "00000000-0000-4000-8000-000000000003",
+          name: "Other Person",
+          email: "other@example.com",
+        },
+      ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, () => {
+      approved = true;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Other Person · draft"));
+  const [, others] = screen.getAllByLabelText("Verified employee number");
+  fireEvent.change(others as HTMLElement, { target: { value: "MET-777" } });
+  fireEvent.click(screen.getByText("Test Staff · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  expect(
+    await screen.findByText(
+      "It is not known whether this was saved: something went wrong. Check with “Refresh onboarding status” above before you try again."
+    )
+  ).toHaveAttribute("role", "alert");
+  expect(others).toHaveValue("MET-777");
+  const [refresh] = screen.getAllByRole("button", {
+    name: "Refresh onboarding status",
+  });
+  fireEvent.click(refresh as HTMLElement);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Approve staff access" })
+    ).toBeNull()
+  );
+  await screen.findByText("Test Staff · draft");
+});
+
 it("keeps the refusal visible when Add staff fails", async () => {
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/staff`, () =>

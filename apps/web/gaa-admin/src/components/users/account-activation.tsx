@@ -20,6 +20,7 @@ import { AdminAccountActions } from "./admin-account-actions";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  linkNotShownMessage,
   notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
@@ -58,7 +59,8 @@ function ActivationDetails({
 }) {
   const fieldId = useId();
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
-  const issue = useAuthIssueActivation();
+  // The link stays in this panel only: the query library drops its answer at once.
+  const issue = useAuthIssueActivation({ mutation: { gcTime: 0 } });
   const revoke = useAuthRevokeActivation();
   const section = useRef<HTMLElement>(null);
   const stepUp = useStepUpRetry(section);
@@ -78,7 +80,9 @@ function ActivationDetails({
         path: { user_id: user.id },
         body: { identity_confirmed: confirmed },
       });
-      setLink(result);
+      if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
+      else setLink(result);
+      issue.reset();
       await status.refetch();
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).

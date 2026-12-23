@@ -60,9 +60,9 @@ export function cmsNotChangedMessage(
   return `The CMS access of ${username} was not changed: ${why}.`;
 }
 
-/** Said when a CMS change failed and its field is not there to say it. */
-export function cmsFailedMessage(username: string): string {
-  return `Changing the CMS access of ${username} failed. Open the person again and look at it.`;
+/** Said when a private link was made and its panel is not there to show it. */
+export function linkNotShownMessage(email: string): string {
+  return `A link was made for ${email}, but it is not shown any more. Make a new one when you need it.`;
 }
 
 /** True when the API said no: nothing was stored. Without such an answer nobody knows. */

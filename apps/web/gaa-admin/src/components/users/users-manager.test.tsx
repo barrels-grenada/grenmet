@@ -8,7 +8,6 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -45,7 +44,7 @@ vi.mock("next/navigation", () => ({
 
 const BASE = "http://localhost";
 const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
-const NEW_USER_LABEL = /New user/u;
+const NEW_ACCOUNT = "New account without email";
 const OPEN_ACTIONS = /^Open actions for /u;
 const ALL_101 = /^101 people/u;
 const FIRST_100 = /^100 of 101 people loaded/u;
@@ -206,13 +205,29 @@ describe("UsersManager", () => {
     actor.is_superuser = false;
     renderUsers();
     await screen.findAllByText("Grove Example07");
-    expect(
-      screen.queryByRole("button", { name: NEW_USER_LABEL })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Create account" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: NEW_ACCOUNT })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add staff" })).toBeEnabled();
   });
+
+  it("names a button that is there when nobody is listed yet", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/auth/users`, () =>
+        HttpResponse.json({ ...USERS, data: [], count: 0 })
+      )
+    );
+    renderUsers();
+    expect(
+      (
+        await screen.findAllByText("Add the first person with Add staff", {
+          exact: false,
+        })
+      ).at(0)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add staff" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: NEW_ACCOUNT })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "New user" })).toBeNull();
+  });
+
   it("lists users with roles, status pills, and superuser badge; filters by search", async () => {
     renderUsers();
 
@@ -235,105 +250,6 @@ describe("UsersManager", () => {
     });
     expect(screen.getAllByText("Grove Example07").at(0)).toBeInTheDocument();
     expect(screen.queryByText("Example Admin")).not.toBeInTheDocument();
-  });
-
-  it("onboards a user: account, roles (baseline + suggested), employment", async () => {
-    const posted: {
-      users: unknown[];
-      assignments: unknown[];
-      employment: unknown[];
-    } = { users: [], assignments: [], employment: [] };
-    server.use(
-      http.post(`${BASE}/api/v1/auth/users`, async ({ request }) => {
-        posted.users.push(await request.json());
-        return HttpResponse.json(
-          { ...USERS.data[0], id: "u-new", username: "texample20" },
-          { status: 201 }
-        );
-      }),
-      http.post(`${BASE}/api/v1/auth/role-assignments`, async ({ request }) => {
-        expect(posted.employment).toHaveLength(1);
-        const body = (await request.json()) as Record<string, string>;
-        posted.assignments.push(body);
-        return HttpResponse.json(
-          {
-            id: `a-${posted.assignments.length}`,
-            user_id: body.user_id,
-            role_id: body.role_id,
-            scope: "SELF",
-            effective_from: "2026-07-04T00:00:00+0000",
-            created_at: "2026-07-04T00:00:00+0000",
-            updated_at: "2026-07-04T00:00:00+0000",
-          },
-          { status: 201 }
-        );
-      }),
-      http.post(`${BASE}/api/v1/hr/employment/u-new`, async ({ request }) => {
-        posted.employment.push(await request.json());
-        return HttpResponse.json(
-          {
-            id: "e-1",
-            user_id: "u-new",
-            employee_number: "GMD-100",
-            department_id: "dept_met",
-            position: "Forecaster (Senior Supervisor)",
-            employment_type: "FULL_TIME",
-            status: "ACTIVE",
-          },
-          { status: 201 }
-        );
-      })
-    );
-
-    renderUsers();
-    await screen.findAllByText("Grove Example07");
-
-    fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-    fireEvent.change(await screen.findByLabelText("First name"), {
-      target: { value: "Tessa" },
-    });
-    fireEvent.change(screen.getByLabelText("Last name"), {
-      target: { value: "Example20" },
-    });
-    fireEvent.change(screen.getByLabelText("Username"), {
-      target: { value: "texample20" },
-    });
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "texample20@example.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Temporary password"), {
-      target: { value: "changeme123" },
-    });
-    fireEvent.change(screen.getByLabelText("Employee number"), {
-      target: { value: "GMD-100" },
-    });
-    await screen.findByRole("option", {
-      name: "Forecaster (Senior Supervisor)",
-    });
-    fireEvent.change(screen.getByLabelText("Position"), {
-      target: { value: "Forecaster (Senior Supervisor)" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Create user" }));
-
-    await waitFor(() => {
-      expect(posted.assignments).toHaveLength(1);
-    });
-    expect(posted.users).toHaveLength(1);
-    // Job titles never grant approval authority; onboarding defaults to self-service.
-    expect(posted.assignments).toEqual([
-      {
-        user_id: "u-new",
-        role_id: "r-staff",
-        scope: "SELF",
-        department_id: null,
-      },
-    ]);
-    expect(posted.employment[0]).toEqual({
-      employee_number: "GMD-100",
-      department_id: "dept_met",
-      position: "Forecaster (Senior Supervisor)",
-    });
   });
 });
 
@@ -415,269 +331,6 @@ describe("toUserRows", () => {
   });
 });
 
-/** Fill New user completely and press Create user. */
-async function createTestPerson({
-  page,
-  role = "staff",
-}: {
-  page?: ReactElement;
-  role?: string;
-} = {}) {
-  const view = page ? render(page) : renderUsers();
-  await screen.findAllByText("Grove Example07");
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  await screen.findByLabelText("First name");
-  await screen.findByRole("option", { name: "Forecaster (Senior Supervisor)" });
-  for (const [label, value] of [
-    ["First name", "Test"],
-    ["Last name", "Person"],
-    ["Username", "testperson"],
-    ["Email", "testperson@example.com"],
-    ["Temporary password", "test-password-123"],
-    ["Employee number", "MET-TEST"],
-    ["Position", "Forecaster (Senior Supervisor)"],
-    ["System role", role],
-  ] as const) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  }
-  fireEvent.click(screen.getByRole("button", { name: "Create user" }));
-  return view;
-}
-
-it("closes creation after an account is saved but its role assignment fails", async () => {
-  let accountsCreated = 0;
-  let assignmentsAttempted = 0;
-  server.use(
-    http.post(`${BASE}/api/v1/hr/employment/u-partial`, () =>
-      HttpResponse.json(
-        {
-          id: "e-partial",
-          user_id: "u-partial",
-          organisation_id: "gaa",
-          department_id: "dept_met",
-          status: "ACTIVE",
-        },
-        { status: 201 }
-      )
-    ),
-    http.post(`${BASE}/api/v1/auth/users`, () => {
-      accountsCreated += 1;
-      return HttpResponse.json(
-        { ...USERS.data[0], id: "u-partial" },
-        { status: 201 }
-      );
-    }),
-    http.post(`${BASE}/api/v1/auth/role-assignments`, () => {
-      assignmentsAttempted += 1;
-      return HttpResponse.json(
-        { detail: "Role service unavailable" },
-        { status: 503 }
-      );
-    })
-  );
-  await createTestPerson();
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  );
-  expect(accountsCreated).toBe(1);
-  expect(assignmentsAttempted).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  expect(await screen.findByLabelText("Username")).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Create user" })).toBeDisabled();
-});
-
-/** Accept the account, then refuse its roles for want of a code; counts both. */
-function serveRolesNeedingCode() {
-  const calls = { accounts: 0, assignments: 0 };
-  server.use(
-    http.post(`${BASE}/api/v1/hr/employment/u-partial`, () =>
-      HttpResponse.json(
-        {
-          id: "e-partial",
-          user_id: "u-partial",
-          organisation_id: "gaa",
-          department_id: "dept_met",
-          status: "ACTIVE",
-        },
-        { status: 201 }
-      )
-    ),
-    http.post(`${BASE}/api/v1/auth/users`, () => {
-      calls.accounts += 1;
-      return HttpResponse.json(
-        { ...USERS.data[0], id: "u-partial" },
-        { status: 201 }
-      );
-    }),
-    http.post(`${BASE}/api/v1/auth/role-assignments`, () => {
-      calls.assignments += 1;
-      return HttpResponse.json(
-        { detail: "Step-up required", code: "step_up_required" },
-        { status: 403 }
-      );
-    }),
-    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
-      HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
-    )
-  );
-  return calls;
-}
-
-/** The dialog closed, and opens again empty with no prompt left over. */
-async function expectClosedAndCleared() {
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  );
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  expect(await screen.findByLabelText("Username")).toHaveValue("");
-  expect(screen.queryByLabelText("Authenticator code")).toBeNull();
-}
-
-it.each(["Cancel this change", "Cancel", "Close"])(
-  "says the account exists, and clears the form, when %s ends the code for its roles",
-  async (button) => {
-    const info = vi.spyOn(toast, "info");
-    const calls = serveRolesNeedingCode();
-    await createTestPerson();
-    await screen.findByLabelText("Authenticator code");
-    // The change is fixed while its code is asked for.
-    expect(screen.getByLabelText("System role")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: button }));
-    await expectClosedAndCleared();
-    expect(info).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("Account created, but its roles were not given.")
-    );
-    expect(calls).toEqual({ accounts: 1, assignments: 1 });
-    info.mockRestore();
-  }
-);
-
-/**
- * "staff" needs no code, the other role does. Records what is sent. The API gives a role
- * only to an account whose address is confirmed or that an administrator activated: here
- * it is one of those.
- */
-function serveSecondRoleNeedingCode() {
-  serveRolesNeedingCode();
-  const sent: string[] = [];
-  let verified = false;
-  server.use(
-    http.post(ASSIGNMENTS, async ({ request }) => {
-      const { role_id: role } = (await request.json()) as { role_id: string };
-      sent.push(role);
-      return role === "r-staff" || verified
-        ? HttpResponse.json({ id: `new-${role}` }, { status: 201 })
-        : HttpResponse.json(
-            { detail: "Step-up required", code: "step_up_required" },
-            { status: 403 }
-          );
-    }),
-    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () => {
-      verified = true;
-      return HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" });
-    })
-  );
-  return sent;
-}
-
-// New user leaves the page in the next change: the API gives a role to no account whose
-// address is not confirmed. Until then it must not give one twice.
-it("gives a new person no role twice when only the second one needs a code", async () => {
-  const sent = serveSecondRoleNeedingCode();
-  await createTestPerson({ role: "hr-supervisor" });
-  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
-    target: { value: "123456" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  // The second one is refused, and sent again after the code. "staff" is not.
-  expect(sent).toEqual(["r-staff", "r-sup", "r-sup"]);
-});
-
-it("says that not all roles were given when the page is left before the code", async () => {
-  const info = vi.spyOn(toast, "info");
-  info.mockClear();
-  serveSecondRoleNeedingCode();
-  const lists = vi.fn();
-  server.use(
-    http.get(`${BASE}/api/v1/auth/users`, () => {
-      lists();
-      return HttpResponse.json(USERS);
-    })
-  );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
-  });
-  const page = (
-    <QueryClientProvider client={client}>
-      <UsersManager />
-    </QueryClientProvider>
-  );
-  const visit = await createTestPerson({ page, role: "hr-supervisor" });
-  await screen.findByLabelText("Authenticator code");
-  visit.unmount();
-  expect(info).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining(
-      "Account created, but not all of its roles were given."
-    )
-  );
-  // The next visit reads the list again, with the new account in it.
-  expect(lists).toHaveBeenCalledOnce();
-  render(page);
-  await waitFor(() => expect(lists).toHaveBeenCalledTimes(2));
-});
-
-it("says not to create the account again when its roles are refused after the code", async () => {
-  const error = vi.spyOn(toast, "error");
-  const calls = serveRolesNeedingCode();
-  await createTestPerson();
-  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
-    target: { value: "123456" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
-  await expectClosedAndCleared();
-  expect(error).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining("do not create it again")
-  );
-  expect(calls).toEqual({ accounts: 1, assignments: 2 });
-  error.mockRestore();
-});
-
-it("says that the account exists when its roles are refused after the page was left", async () => {
-  const error = vi.spyOn(toast, "error");
-  const info = vi.spyOn(toast, "info");
-  error.mockClear();
-  info.mockClear();
-  serveRolesNeedingCode();
-  let answer: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  const asked = vi.fn();
-  server.use(
-    http.post(`${BASE}/api/v1/auth/role-assignments`, async () => {
-      asked();
-      await held;
-      return HttpResponse.json(
-        { detail: "Step-up required", code: "step_up_required" },
-        { status: 403 }
-      );
-    })
-  );
-  await createTestPerson();
-  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
-  cleanup();
-  answer();
-  await waitFor(() =>
-    expect(error).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("do not create it again")
-    )
-  );
-  expect(info).not.toHaveBeenCalled();
-  error.mockRestore();
-  info.mockRestore();
-});
-
 it.each(["users", "roles", "role-assignments"])(
   "explains denied %s access and hides management controls",
   async (resource) => {
@@ -694,7 +347,7 @@ it.each(["users", "roles", "role-assignments"])(
       "You do not have permission to manage users. Contact your administrator if you need access."
     );
     expect(
-      screen.queryByRole("button", { name: NEW_USER_LABEL })
+      screen.queryByRole("button", { name: NEW_ACCOUNT })
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Search users")).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -712,7 +365,7 @@ it("shows a recoverable error instead of an empty directory when loading fails",
     "Unable to load user management. Please try again."
   );
   expect(
-    screen.queryByRole("button", { name: NEW_USER_LABEL })
+    screen.queryByRole("button", { name: NEW_ACCOUNT })
   ).not.toBeInTheDocument();
   server.use(
     http.get(`${BASE}/api/v1/auth/users`, () => HttpResponse.json(USERS))
@@ -721,7 +374,7 @@ it("shows a recoverable error instead of an empty directory when loading fails",
   expect(
     (await screen.findAllByText("Grove Example07")).at(0)
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: NEW_USER_LABEL })).toBeEnabled();
+  expect(screen.getByRole("button", { name: NEW_ACCOUNT })).toBeEnabled();
 });
 
 /** 101 people: the last one is alone on page 2. */
@@ -773,7 +426,7 @@ async function openManageDialog(table: HTMLElement) {
   return within(await screen.findByRole("dialog"));
 }
 
-it("distinguishes unknown roles from none and warns in both role dialogs", async () => {
+it("distinguishes unknown roles from none and warns in Manage", async () => {
   server.use(
     http.get(`${BASE}/api/v1/auth/roles`, () =>
       HttpResponse.json({ ...ROLES, data: ROLES.data.slice(0, 1) })
@@ -783,11 +436,6 @@ it("distinguishes unknown roles from none and warns in both role dialogs", async
   const table = await screen.findByRole("table");
   expect(within(table).getByText("Unknown role r-admin")).toBeInTheDocument();
   expect(within(table).getByText("staff")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  const create = within(await screen.findByRole("dialog"));
-  expect(create.getByText("Some roles may be missing.")).toBeInTheDocument();
-  fireEvent.click(create.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   const manage = await openManageDialog(table);
   await manage.findByRole("button", { name: "Revoke staff" });
@@ -1233,7 +881,49 @@ it("shows the saved CMS access again although the list could not be read since",
   ).toHaveValue("writer");
 });
 
-it("warns in New user when the roles could not be read again", async () => {
+it("takes a CMS change as made when only its answer was lost", async () => {
+  const said = vi.spyOn(toast, "success");
+  said.mockClear();
+  const [person] = USERS.data;
+  let stored = "none";
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      HttpResponse.json({
+        ...USERS,
+        data: [{ ...person, cms_access: stored }, ...USERS.data.slice(1)],
+      })
+    ),
+    http.get(`${BASE}/api/v1/auth/users/u-1`, () =>
+      HttpResponse.json({ ...person, cms_access: stored })
+    ),
+    http.patch(`${BASE}/api/v1/auth/users/u-1`, () => {
+      stored = "publisher";
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderUsers();
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  fireEvent.change(
+    await manage.findByRole("combobox", { name: "CMS access" }),
+    { target: { value: "publisher" } }
+  );
+  fireEvent.click(manage.getByRole("button", { name: "Save CMS access" }));
+  await waitFor(() =>
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "CMS access of gexample07 updated. They must sign in to the CMS again."
+    )
+  );
+  expect(manage.queryByRole("alert")).toBeNull();
+  fireEvent.click(manage.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const again = await openManageDialog(table);
+  expect(
+    await again.findByRole("combobox", { name: "CMS access" })
+  ).toHaveValue("publisher");
+});
+
+it("warns in Manage when the roles could not be read again", async () => {
   let broken = false;
   server.use(
     http.get(`${BASE}/api/v1/auth/roles`, () =>
@@ -1254,9 +944,8 @@ it("warns in New user when the roles could not be read again", async () => {
   broken = true;
   await act(() => client.invalidateQueries());
   await screen.findByText(OUT_OF_DATE);
-  fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
-  const create = within(await screen.findByRole("dialog"));
-  expect(create.getByText("Some roles may be missing.")).toBeInTheDocument();
+  const manage = await openManageDialog(screen.getByRole("table"));
+  expect(manage.getByText("Some roles may be missing.")).toBeInTheDocument();
 });
 
 it("gives the keyboard back to the row when Manage closes", async () => {

@@ -13,7 +13,6 @@ import {
   invalidateAfterAccountChange,
   invalidateAfterEmploymentChange,
   invalidateAfterRosterImport,
-  invalidateAfterUserOnboard,
 } from "./hr-invalidation";
 
 function fakeClient() {
@@ -140,27 +139,5 @@ describe("invalidateAfterEmploymentChange", () => {
     );
     // employment + users + 2 unique departments = 4 (duplicate/undefined dropped).
     expect(invalidateQueries).toHaveBeenCalledTimes(4);
-  });
-});
-
-describe("invalidateAfterUserOnboard", () => {
-  it("invalidates users, role assignments, and the department members", async () => {
-    const { client, invalidateQueries } = fakeClient();
-    await invalidateAfterUserOnboard(client, { departmentId: "dept_met" });
-    const keys = invalidatedKeys(invalidateQueries);
-    expect(keys).toContain(JSON.stringify(authGetUsersQueryKey({})));
-    expect(keys).toContain(JSON.stringify(authGetRoleAssignmentsQueryKey({})));
-    expect(keys).toContain(
-      JSON.stringify(
-        hrListDepartmentMembersQueryKey({ path: { department_id: "dept_met" } })
-      )
-    );
-    expect(invalidateQueries).toHaveBeenCalledTimes(3);
-  });
-
-  it("skips department members when no department is given", async () => {
-    const { client, invalidateQueries } = fakeClient();
-    await invalidateAfterUserOnboard(client, {});
-    expect(invalidateQueries).toHaveBeenCalledTimes(2);
   });
 });

@@ -535,6 +535,8 @@ it("opens older products across kinds from the shared archive and starts new for
   );
 });
 
+const START_FROM = /^Start from /u;
+
 it("starts a new forecast from the last issued one without carrying over its timing or forecaster", async () => {
   const last: StoredProduct = {
     id: "9a517fe0-a25b-4f12-a2b4-eaaed8116011",
@@ -566,14 +568,12 @@ it("starts a new forecast from the last issued one without carrying over its tim
       title="Forecasts"
     />
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Start from last issued" })
-  );
+  fireEvent.click(await screen.findByRole("button", { name: START_FROM }));
   expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(
     "Showers over the northern parishes."
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    "Copied from the last issued"
+    "Copied from the Morning Forecast issued 1 Jan 2026"
   );
   actions.saveProductAction.mockResolvedValue({
     ok: false,
@@ -608,9 +608,7 @@ it("does not offer to copy the last issued hazard bulletin", async () => {
     />
   );
   await screen.findByRole("button", { name: "Load example draft" });
-  expect(
-    screen.queryByRole("button", { name: "Start from last issued" })
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: START_FROM })).toBeNull();
 });
 
 it("shows scheduled and fixed issue details only in the text preview", async () => {

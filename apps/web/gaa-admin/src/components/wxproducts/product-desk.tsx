@@ -156,6 +156,16 @@ function lastIssuedForecast(
   issued.sort((a, b) => issuedAt(b).localeCompare(issuedAt(a)));
   return issued[0] ?? null;
 }
+/** Names the date: it is not the latest while that one has an unfinished edit. */
+function startLabel(source: StoredProduct) {
+  const issued = formatComputedValue(
+    source.values.issuedAt?.slice(0, 10) ?? "",
+    "date"
+  );
+  return issued
+    ? `Start from issue of ${issued}`
+    : "Start from an earlier issue";
+}
 /** What a copied forecast left empty and how to fill it: two sentences at most. */
 function copyNote(
   kind: ProductKind,
@@ -182,7 +192,7 @@ function copyNote(
       "Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac.",
   };
   return [
-    `Copied from the last issued ${PRODUCT_KINDS[kind]}${issued ? ` of ${issued}` : ""}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
+    `Copied from the ${PRODUCT_KINDS[kind]}${issued ? ` issued ${issued}` : " issued earlier"}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
     kind === "evening" && empty.length
       ? `${days} empty and must be written.`
       : "",
@@ -370,6 +380,7 @@ function ProductEditor({
   const [message, setMessage] = useState("");
   // A copy replaces the values, so panels that report on them start again.
   const [copies, setCopies] = useState(0);
+  const latestCopy = useRef(0);
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -464,6 +475,8 @@ function ProductEditor({
    * rows are shown as far as the fill reached.
    */
   function applyFill({ patch, prefix, rows }: AlmanacFillApply): string[] {
+    // A fill asked for before a copy belongs to the values the copy replaced.
+    if (copies !== latestCopy.current) return [];
     if (rows > 0)
       setTideRows((current) => ({
         ...current,
@@ -488,8 +501,10 @@ function ProductEditor({
       emptyProduct(kind, issueDate),
       sessionUser.full_name ?? sessionUser.email
     );
+    // Only what the form shows: a hidden value would still be printed.
     const carried = Object.fromEntries(
-      Object.keys(fresh)
+      visibleProductFields(kind)
+        .map((field) => field.key)
         .filter((key) => !(isComputedField(kind, key) || DATED_VALUE.test(key)))
         .flatMap((key) => {
           const from = sourceKey(key, fresh, last.values);
@@ -500,7 +515,8 @@ function ProductEditor({
     replaceValues({ ...fresh, ...carried });
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
-    setCopies((count) => count + 1);
+    latestCopy.current += 1;
+    setCopies(latestCopy.current);
     setReviewed(false);
     setPreview(null);
     setMessage(copyNote(kind, fresh, last.values));
@@ -814,7 +830,7 @@ function ProductEditor({
                           type="button"
                           variant="outline"
                         >
-                          Start from last issued
+                          {startLabel(lastIssued)}
                         </Button>
                       ) : null}
                       {isBulletin(kind) && revision === 0 ? (
@@ -1052,6 +1068,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "almanac"
                                     )}
+                                    key={`almanac-${copies}`}
                                     marine={isMarineKind(kind)}
                                     onFill={applyFill}
                                     prefix={prefix}
@@ -1067,6 +1084,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "register"
                                     )}
+                                    key={`register-${copies}`}
                                     onFill={applyFill}
                                   />
                                 ) : null}
@@ -1078,6 +1096,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "tides"
                                     )}
+                                    key={`tides-${copies}`}
                                     marine={isMarineKind(kind)}
                                     onFill={applyFill}
                                     prefix={prefix}
@@ -1399,7 +1418,7 @@ export function ProductDesk({
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
   // The newest page, kept while older pages are browsed or a reload fails: the
-  // next alert number and "Start from last issued" must not change with those.
+  // next alert number and the forecast to copy must not change with those.
   const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);

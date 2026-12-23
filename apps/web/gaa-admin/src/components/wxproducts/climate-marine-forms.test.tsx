@@ -20,6 +20,7 @@ import { ProductDesk } from "./product-desk";
 // field to the request: the real product actions run against a stubbed fetch.
 
 const monthSummary = vi.hoisted(() => vi.fn());
+const tides = vi.hoisted(() => vi.fn());
 vi.mock("./eregister-access", () => ({
   useEregisterCan: () => () => true,
 }));
@@ -27,6 +28,7 @@ vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetTides: tides,
   eregisterPublicMonthSummary: monthSummary,
   useAuthGetEffectiveAccess: () => ({
     data: {
@@ -43,6 +45,9 @@ const NO_READINGS = /No register readings for this month/u;
 const ENTER_MONTH = /Enter the month reviewed as YYYY-MM\./u;
 const NHC_FILL = /Fill empty fields from NHC/u;
 const FILLED_NOTE = /^From NHC/u;
+const START_FROM = /^Start from /u;
+const EARLIER_NIGHT = /Tonight's text was written for an earlier night/u;
+const TIDE_FILLED = /^Filled from the tide table/u;
 const LEFT_OUT = /Tide.+left out/u;
 
 interface SentProduct {
@@ -138,6 +143,7 @@ beforeEach(() => {
   stored = [];
   nhcGuidance = null;
   save = accept;
+  tides.mockReset();
   monthSummary.mockReset();
   monthSummary.mockResolvedValue({ data: { summary: null } });
   vi.stubGlobal("fetch", vi.fn(server));
@@ -751,9 +757,7 @@ it.each(DATED_VALUES)(
     ];
     await open(kind);
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Start from last issued" })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: START_FROM }));
     // Read before the save replaces the message.
     const told = screen.queryByText(LEFT_OUT) !== null;
     const { values } = await saveDraft();
@@ -799,7 +803,12 @@ it.each([
       {
         id: "9a517fe0-a25b-4f12-a2b4-eaaed8116021",
         kind: "evening",
-        values: { ...source, summary: "Tonight as before." },
+        values: {
+          ...source,
+          // Tonight's maximum is hidden on the evening form; older issues hold it.
+          maxTemperature: "31",
+          summary: "Tonight as before.",
+        },
         revision: 2,
         publishedRevision: 2,
         updatedAt: "2026-11-14T22:00:00Z",
@@ -807,14 +816,14 @@ it.each([
     ];
     await open("evening");
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Start from last issued" })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: START_FROM }));
     const told = screen.queryByText(emptyDays, { exact: false }) !== null;
+    expect(screen.getByText(EARLIER_NIGHT)).toBeInTheDocument();
     const { values } = await saveDraft();
 
     expect(values).toMatchObject({
       summary: "Tonight as before.",
+      maxTemperature: "",
       day1Date: "2026-11-16",
       day4Date: "2026-11-19",
     });
@@ -846,9 +855,7 @@ function issuedMarine(
   };
 }
 async function startFromLast() {
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Start from last issued" })
-  );
+  fireEvent.click(await screen.findByRole("button", { name: START_FROM }));
 }
 
 it.each([
@@ -873,9 +880,7 @@ it.each([
 it("offers no copy when every published forecast has an unfinished edit", async () => {
   stored = [issuedMarine("Not issued.", "2026-11-14", { revision: 3 })];
   await open("marine-forecast");
-  expect(
-    screen.queryByRole("button", { name: "Start from last issued" })
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: START_FROM })).toBeNull();
 });
 
 it("drops the NHC citation when the copy replaces what NHC filled", async () => {
@@ -910,4 +915,81 @@ it("drops the NHC citation when the copy replaces what NHC filled", async () => 
 
   expect(screen.queryByText(FILLED_NOTE)).toBeNull();
   expect((await saveDraft()).guidance).toBeNull();
+});
+
+it("does not call Tonight's text old when the issue is from the same day", async () => {
+  stored = [
+    {
+      id: "9a517fe0-a25b-4f12-a2b4-eaaed8116022",
+      kind: "evening",
+      values: emptyProduct("evening", "2026-11-15"),
+      revision: 2,
+      publishedRevision: 2,
+      updatedAt: "2026-11-15T22:00:00Z",
+    },
+  ];
+  await open("evening");
+  await startFromLast();
+  expect(screen.getByRole("status")).toHaveTextContent("issued 15 Nov 2026");
+  expect(screen.queryByText(EARLIER_NIGHT)).toBeNull();
+});
+
+it("names the date of the issue it offers", async () => {
+  stored = [
+    issuedMarine("Not issued.", "2026-11-14", { revision: 3 }),
+    issuedMarine("Last issued.", "2026-11-13"),
+  ];
+  await open("marine-forecast");
+  expect(
+    await screen.findByRole("button", {
+      name: "Start from issue of 13 Nov 2026",
+    })
+  ).toBeInTheDocument();
+});
+
+const tideTable = {
+  station: "pric",
+  events: [
+    {
+      event_type: "HIGH",
+      time_local: "2026-11-15T05:12:00-04:00",
+      height_m_mllw: 0.6,
+    },
+  ],
+};
+const fillTides = () => fireEvent.click(button("Fill from tide table"));
+
+it("takes away the fill note when a copy empties the fields", async () => {
+  stored = [issuedMarine("Last issued.", "2026-11-14")];
+  tides.mockReturnValue({ unwrap: () => Promise.resolve(tideTable) });
+  await open("marine-forecast");
+  fillTides();
+  expect(await screen.findByText(TIDE_FILLED)).toBeInTheDocument();
+
+  await startFromLast();
+
+  expect(screen.queryByText(TIDE_FILLED)).toBeNull();
+});
+
+it("ignores a fill that answers after the copy", async () => {
+  stored = [issuedMarine("Last issued.", "2026-11-14")];
+  let answer: (table: typeof tideTable) => void = () => undefined;
+  const late = new Promise<typeof tideTable>((resolve) => {
+    answer = resolve;
+  });
+  tides.mockReturnValue({ unwrap: () => late });
+  await open("marine-forecast");
+  fillTides();
+
+  await startFromLast();
+  await act(async () => {
+    answer(tideTable);
+    await late;
+  });
+
+  expect((await saveDraft()).values).toMatchObject({
+    tide1Type: "",
+    tide1Time: "",
+    tide1Height: "",
+  });
 });

@@ -312,6 +312,9 @@ export function NowView({
   );
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(lastGood.getTime());
+  // The browser's own clock at the last good read. The first one came with the
+  // page, by the server's clock: comparing the two would call it old at once.
+  const [readHere, setReadHere] = useState(now);
 
   const refresh = useCallback(async () => {
     const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
@@ -327,6 +330,7 @@ export function NowView({
       if (!response.ok) throw new Error(`status ${response.status}`);
       setPicture((await response.json()) as OpsPicture);
       setLastGood(new Date());
+      setReadHere(Date.now());
       setFailed(false);
     } catch {
       setFailed(true);
@@ -342,6 +346,9 @@ export function NowView({
 
   // A clock tick, so age is judged even when a poll never returns; also on waking.
   useEffect(() => {
+    const opened = Date.now();
+    setReadHere(opened);
+    setNow(opened);
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") setNow(Date.now());
@@ -409,7 +416,7 @@ export function NowView({
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}
         </a>
       </div>
-      {failed || dataOld || now - lastGood.getTime() > staleMs ? (
+      {failed || dataOld || now - readHere > staleMs ? (
         <p
           className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"

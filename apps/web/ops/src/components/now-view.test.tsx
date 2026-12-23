@@ -208,6 +208,33 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("does not call the first picture old on a computer two minutes fast", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    const server = Date.now();
+    vi.setSystemTime(server + 120_000);
+    render(
+      <NowView
+        initialPicture={picture()}
+        initialReadAt={server}
+        org="gaa"
+        pollMs={1_000_000}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(55_000);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The words keep the server's time.
+    expect(screen.getByText("Updated 08:00")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
   it("falls back to an AbortController when AbortSignal.timeout is missing", () => {
     vi.stubGlobal("AbortSignal", {});
     const { signal } = timeoutSignal(1000);

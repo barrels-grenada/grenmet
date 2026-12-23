@@ -358,7 +358,7 @@ async def test_the_worker_sends_no_email_or_push_for_a_message_that_is_not_publi
     mails = (
         await db_async.scalars(
             select(OutboundEmail).where(
-                OutboundEmail.dedupe_key.like(f"cap-alert:{alert.id}:%")
+                OutboundEmail.dedupe_key.like(f"cap-mail:{alert.id}:%")
             )
         )
     ).all()

@@ -3,51 +3,38 @@ unsubscribed, or its warning ended while it waited.
 
 Installed by the cap manifest's ``registrations``, so the platform mail code
 imports no CAP code. The mail is found by the dedupe key ``email_channel`` gives
-it: ``cap-alert:<alert id>:<subscription id>``, or the alert's identifier in the
-first place for mail queued before that. A key that names no one exactly, or a
-check that fails, sends: a warning is never dropped on a guess.
+it, ``cap-mail:<alert id>:<subscription id>``. A key in any other form, or a check
+that fails, sends: a warning is never dropped on a guess.
 """
 
 import logging
 import uuid
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapLifecycleState, CapMessageType, CapReference
-from src.notifications.service import DEDUPE_KEY_MAX
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 
 logger = logging.getLogger(__name__)
 
-_PREFIX = "cap-alert:"
+_PREFIX = "cap-mail:"
 
 
-def _uuid(value: str) -> uuid.UUID | None:
-    """``value`` as a UUID written the canonical way, else None."""
+def _identity(dedupe_key: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """``(alert id, subscription id)`` of a warning mail's key, else None."""
+    if not dedupe_key.startswith(_PREFIX):
+        return None
+    alert_id, _, subscription_id = dedupe_key.removeprefix(_PREFIX).partition(":")
     try:
-        parsed = uuid.UUID(value)
+        return uuid.UUID(alert_id), uuid.UUID(subscription_id)
     except ValueError:
         return None
-    return parsed if str(parsed) == value else None
-
-
-def _identity(dedupe_key: str) -> tuple[str, uuid.UUID] | None:
-    """``(alert id or identifier, subscription id)`` of a whole key, else None. A
-    key as long as the column may have been cut, and a cut one can name another
-    alert."""
-    if not dedupe_key.startswith(_PREFIX) or len(dedupe_key) >= DEDUPE_KEY_MAX:
-        return None
-    alert_ref, _, tail = dedupe_key.removeprefix(_PREFIX).rpartition(":")
-    subscription_id = _uuid(tail)
-    if not alert_ref or subscription_id is None:
-        return None
-    return alert_ref, subscription_id
 
 
 async def _reason(
-    session: AsyncSession, alert_ref: str, subscription_id: uuid.UUID
+    session: AsyncSession, alert_id: uuid.UUID, subscription_id: uuid.UUID
 ) -> str | None:
     status = await session.scalar(
         select(ListSubscription.status).where(ListSubscription.id == subscription_id)
@@ -56,20 +43,9 @@ async def _reason(
         return "No longer subscribed to this list"
     from src.cap.publish import dispatch
 
-    named = [CapAlert.identifier == alert_ref]
-    if (alert_id := _uuid(alert_ref)) is not None:
-        named.append(CapAlert.id == alert_id)
-    alerts = (
-        await session.scalars(
-            select(CapAlert)
-            .where(or_(*named))
-            .limit(2)
-            .execution_options(populate_existing=True)
-        )
-    ).all()
-    if len(alerts) != 1:
+    alert = await session.get(CapAlert, alert_id, populate_existing=True)
+    if alert is None:
         return None
-    alert = alerts[0]
     if alert.msg_type != CapMessageType.UPDATE:
         return await dispatch.alert_not_in_force(session=session, alert=alert)
     # A held Update still goes out after running out of time, but not once it is

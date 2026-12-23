@@ -98,7 +98,7 @@ async def _mails(db: AsyncSession, identifier: str) -> list[OutboundEmail]:
         (
             await db.scalars(
                 select(OutboundEmail).where(
-                    OutboundEmail.dedupe_key.like(f"cap-alert:{alert_id}:%")
+                    OutboundEmail.dedupe_key.like(f"cap-mail:{alert_id}:%")
                 )
             )
         ).all()
@@ -630,27 +630,6 @@ async def test_a_held_warning_mail_is_dropped_once_its_warning_ends(
     assert len(sent) == 1
 
 
-async def _ended_alert_named(db: AsyncSession, identifier: str) -> None:
-    alert = await _add_published_alert(db)
-    alert.identifier = identifier
-    alert.lifecycle_state = CapLifecycleState.CANCELLED
-    await db.commit()
-
-
-@pytest.mark.parametrize("length", [190, 210])
-async def test_a_cut_mail_key_is_never_read_as_another_warning(
-    db_async: AsyncSession, length: int
-) -> None:
-    """The key is cut at 200 characters; what is left can name an ended alert."""
-    subscriber = await _subscriber(db_async)
-    stem = f"old{uuid.uuid4().hex[:8]}"
-    identifier = f"{stem}:".ljust(length, "x")
-    await _ended_alert_named(db_async, stem)
-    key = f"cap-alert:{identifier}:{subscriber.id}"[:200]
-
-    assert await list_hooks.mail_withdrawn(db_async, key) is None
-
-
 async def test_a_reader_who_unsubscribed_gets_no_held_warning_mail(
     db_async: AsyncSession,
 ) -> None:
@@ -661,9 +640,7 @@ async def test_a_reader_who_unsubscribed_gets_no_held_warning_mail(
     await db_async.commit()
 
     reasons = [
-        await list_hooks.mail_withdrawn(
-            db_async, f"cap-alert:{alert.identifier}:{row.id}"
-        )
+        await list_hooks.mail_withdrawn(db_async, f"cap-mail:{alert.id}:{row.id}")
         for row in (stays, leaves)
     ]
 
@@ -684,33 +661,6 @@ async def test_every_reader_is_mailed_whatever_the_identifier_length(
         select(OutboundEmail.to_email).where(OutboundEmail.to_email.in_(readers))
     )
     assert set(queued) == readers
-
-
-@pytest.mark.parametrize("length", [40, 200])
-async def test_a_mail_queued_under_the_old_key_is_not_queued_again(
-    db_async: AsyncSession, length: int
-) -> None:
-    reader = await _subscriber(db_async)
-    alert = await _add_published_alert(db_async)
-    alert.identifier = uuid.uuid4().hex.ljust(length, "x")
-    await db_async.commit()
-    assert reader.email is not None
-    await notification_service.enqueue_email_once(
-        session=db_async,
-        to_email=reader.email,
-        subject="Queued before the deployment",
-        dedupe_key=f"cap-alert:{alert.identifier}:{reader.id}",
-        template="cap-alert",
-        props={},
-    )
-    await db_async.commit()
-
-    await _run(db_async, alert, "publish.email")
-
-    mails = await db_async.scalars(
-        select(OutboundEmail.subject).where(OutboundEmail.to_email == reader.email)
-    )
-    assert list(mails) == ["Queued before the deployment"]
 
 
 @pytest.mark.parametrize(
@@ -776,7 +726,7 @@ async def test_a_new_form_key_is_checked_too(db_async: AsyncSession) -> None:
     alert.lifecycle_state = CapLifecycleState.CANCELLED
     await db_async.commit()
 
-    key = f"cap-alert:{alert.id}:{reader.id}"
+    key = f"cap-mail:{alert.id}:{reader.id}"
 
     assert await list_hooks.mail_withdrawn(db_async, key) == "alert is cancelled"
 
@@ -794,8 +744,51 @@ async def test_a_warning_mail_is_sent_when_its_check_fails(
 
     monkeypatch.setattr(publish_dispatch, "alert_not_in_force", broken)
     alert_id = alert.id
-    key = f"cap-alert:{alert_id}:{reader.id}"
+    key = f"cap-mail:{alert_id}:{reader.id}"
 
     assert await list_hooks.mail_withdrawn(db_async, key) is None
     # The transaction is still usable for the send that follows.
     assert await db_async.scalar(select(CapAlert.id).where(CapAlert.id == alert_id))
+
+
+async def test_a_draft_named_like_an_alert_id_changes_nothing(
+    db_async: AsyncSession,
+) -> None:
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    draft = await _add_published_alert(db_async)
+    draft.identifier = str(alert.id)
+    draft.lifecycle_state = CapLifecycleState.DRAFT
+    await db_async.commit()
+
+    key = f"cap-mail:{alert.id}:{reader.id}"
+
+    assert await list_hooks.mail_withdrawn(db_async, key) == "alert is cancelled"
+
+
+async def test_a_mail_with_the_old_key_is_sent_once_and_unchecked(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    reader = await _subscriber(db_async)
+    alert = await _add_published_alert(db_async)
+    await _run(db_async, alert, "publish.email")
+    [queued] = await _mails(db_async, alert.identifier)
+    queued.dedupe_key = f"cap-alert:{alert.identifier}:{reader.id}"
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    await db_async.commit()
+    sent: list[str] = []
+
+    def accept(**kwargs: Any) -> None:
+        sent.append(kwargs["email_to"])
+
+    monkeypatch.setattr(email_module, "send_email", accept)
+    later = utc_now() + timedelta(seconds=1)
+    topics = [notification_service.EMAIL_DELIVER]
+    for _ in range(2):
+        await outbox.drain(db_async, now=later, only_topics=topics)
+
+    assert sent == [reader.email]

@@ -922,45 +922,56 @@ it("asks once for the roles that people have when that is refused", async () => 
   expect(asked).toHaveBeenCalledOnce();
 });
 
-it("stays closed after a refusal until the list is read again, also when a later try fails", async () => {
-  let status = 200;
-  server.use(
-    http.get(`${BASE}/api/v1/auth/users`, () =>
-      status === 200
-        ? HttpResponse.json(USERS)
-        : HttpResponse.json({ detail: "No" }, { status })
-    )
-  );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <UsersManager />
-    </QueryClientProvider>
-  );
-  await screen.findAllByText("Grove Example07");
-  for (const next of [403, 503]) {
-    status = next;
-    await act(async () => {
-      await client.invalidateQueries();
-      // The library tells the page a moment after the answer.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+it.each(["users", "roles", "role-assignments"])(
+  "never shows the old rows again after the %s were refused, also on the next visit",
+  async (list) => {
+    let status = 200;
+    server.use(
+      http.get(`${BASE}/api/v1/auth/${list}`, () => {
+        if (status !== 200) {
+          return HttpResponse.json({ detail: "No" }, { status });
+        }
+        const lists = { "role-assignments": ROLE_ASSIGNMENTS, roles: ROLES };
+        return HttpResponse.json(lists[list as keyof typeof lists] ?? USERS);
+      })
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: 0, retryDelay: 0 } },
     });
+    const page = (
+      <QueryClientProvider client={client}>
+        <UsersManager />
+      </QueryClientProvider>
+    );
+    async function readAgain(next: number) {
+      status = next;
+      await act(async () => {
+        await client.invalidateQueries();
+        // The library tells the page a moment after the answer.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
+    const visit = render(page);
+    await screen.findAllByText("Grove Example07");
+    await readAgain(403);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "You do not have permission to manage users."
     );
+    await readAgain(503);
     expect(screen.queryByText("Grove Example07")).toBeNull();
+    // A change that ends only now does not bring them back either.
+    act(() => rememberUser(client, USERS.data[0] as unknown as UserPublic));
+    expect(screen.queryByText("Grove Example07")).toBeNull();
+    visit.unmount();
+    render(page);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByText("Grove Example07")).toBeNull();
+    await readAgain(200);
+    expect(
+      (await screen.findAllByText("Grove Example07")).at(0)
+    ).toBeInTheDocument();
   }
-  // A change that ends only now is no reading of the list either.
-  act(() => rememberUser(client, USERS.data[0] as unknown as UserPublic));
-  expect(screen.queryByText("Grove Example07")).toBeNull();
-  status = 200;
-  await act(() => client.invalidateQueries());
-  expect(
-    (await screen.findAllByText("Grove Example07")).at(0)
-  ).toBeInTheDocument();
-});
+);
 
 it("gives the keyboard back to the row when Manage closes", async () => {
   renderUsers();

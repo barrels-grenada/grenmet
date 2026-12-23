@@ -27,6 +27,10 @@ line: hour, element, both values and the reason.
    the workbook at once. Keep the CSV outside the repository (for example
    `/home/<you>/private/78958/`), in a folder that only you can open; never keep station sheets or
    exports inside the repo, and never commit a real sheet. See "The copies" below.
+   A cell is compared as Excel shows it. A 10.4 that is shown as 10 is compared as 10.
+   *Once, for the platform runtime, with the first real sheet before 30 December:* look whether the
+   columns with typed values hide decimals. If they do, the format is changed one time in the
+   template, not every day.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.

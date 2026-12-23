@@ -4,6 +4,7 @@ Rows are made up for the tests; the real sheets hold observations and stay out o
 repository.
 """
 
+import argparse
 import csv
 import io
 import sys
@@ -259,10 +260,19 @@ def test_a_layer_of_empty_or_zero_cells_is_no_layer(nothing: object) -> None:
     assert report.workbook.s3_layer2_amount is None
 
 
-def test_the_highest_cloud_base_of_the_code_table_is_accepted() -> None:
-    (report,) = check([cells(c28=2100)])
+@pytest.mark.parametrize("height", ["2100", "2100.000021"])
+def test_the_highest_cloud_base_of_the_code_table_is_accepted(height: str) -> None:
+    """The sheet calculates the height, so it can end a hair above the bound."""
+    (report,) = check([cells(c28=height)])
+    assert report.errors == []
+    assert "s3_layer2_height" not in {i.field for i in report.issues}
     assert report.workbook is not None
     assert report.workbook.s3_layer2_height == "88"
+
+
+def test_a_cloud_base_above_the_code_table_is_still_refused() -> None:
+    (report,) = check([cells(c28="2100.01")])
+    assert errors(report) == {"s3_layer2_height": "unreadable_cell"}
 
 
 @pytest.mark.parametrize(
@@ -355,6 +365,35 @@ def test_a_row_outside_the_month_of_the_sheet_is_refused(
     assert [r.status for r in reports] == ["ready", "blocked", "ready"]
     assert errors(reports[1])["time_utc"] == "other_month"
     assert "2026-10" in reports[1].errors[0].message
+
+
+@pytest.mark.parametrize("later_first", [False, True])
+async def test_two_months_with_as_many_rows_are_refused_before_anything_is_saved(
+    later_first: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first month in the file won, so half of a wrong sheet was saved."""
+    rows = [cells(c3=8), cells(c3=9), cells(c1=11, c3=8), cells(c1=11, c3=9)]
+    if later_first:
+        rows.reverse()
+    monkeypatch.setattr(import_cl1_synop.database, "create_session", lambda: None)
+    monkeypatch.setattr(
+        import_cl1_synop, "save", lambda *_: pytest.fail("the import went on")
+    )
+    args = argparse.Namespace(
+        csv="sheet.csv", utc_offset_hours=4, historical=False, report=None, apply=True
+    )
+    with pytest.raises(SystemExit) as refused:
+        await import_cl1_synop.run(args, list(enumerate(rows, start=2)))
+    assert "2026-10 and 2026-11 have the same number of rows (2 each)" in str(
+        refused.value
+    )
+
+
+def test_the_month_that_was_taken_is_always_shown(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import_cl1_synop.summary(check([cells(c3=8), cells(c3=9), cells(c1=11)]))
+    assert "Month of the sheet: 2026-10 (2 rows)" in capsys.readouterr().out
 
 
 def test_an_hour_not_observed_outside_the_month_is_refused_too() -> None:

@@ -348,6 +348,11 @@ def test_an_unreadable_row_is_in_the_comparison_in_both_row_orders(
         )
 
 
+def test_a_height_a_hair_above_the_highest_code_is_that_code() -> None:
+    old, _ = parallel_compare.old_hours(sheet(row(c24="2100.000021")))
+    assert old[HOUR]["s3_layer1_height"] == "88"
+
+
 def test_an_unreadable_cell_is_shown_beside_the_value_in_eregister() -> None:
     old, _ = parallel_compare.old_hours(sheet(row(c8="x")))
     new = parallel_compare.new_hours([export_row(matching_fields())])

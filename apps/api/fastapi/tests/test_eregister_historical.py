@@ -440,6 +440,35 @@ async def test_a_refresh_names_the_values_it_removed(
     assert again.cleared == ["2026-10-01 12:00 UTC (sheet row 2): s3_group_909"]
 
 
+async def test_a_run_that_stops_half_way_has_named_what_it_removed(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8, c36=30))
+    save_one = historical.entries.create
+
+    async def stops_at_nine(**call: Any) -> Any:
+        if call["data"].observed_at.hour == 13:
+            raise ConnectionError
+        return await save_one(**call)
+
+    monkeypatch.setattr(historical.entries, "create", stops_at_nine)
+    named: list[str] = []
+    async with register_session() as register:
+        with pytest.raises(ConnectionError):
+            await historical.save_hours(
+                register=register,
+                app_session=db_async,
+                actor=importer,
+                ready=ready_hours(cl1_tests.cells(c3=8, c36=0), cl1_tests.cells(c3=9)),
+                state="historical",
+                removed=named.append,
+            )
+    assert named == ["2026-10-01 12:00 UTC (sheet row 2): s3_group_909"]
+
+
 async def test_historical_run_turns_the_importers_draft_into_historical(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
@@ -506,6 +535,28 @@ async def test_the_summary_names_blocked_hours_that_an_earlier_import_still_hold
     await register_exec("UPDATE register_observations SET state = 'rejected'")
     await import_cl1_synop.show_still_imported(second)
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("changes", [{"c3": "x"}, {"c2": "x"}, {"c2": 2}])
+async def test_an_earlier_hour_whose_row_has_no_right_date_any_more_is_named(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    changes: dict[str, object],
+) -> None:
+    """Nothing links that row to its hour, so the hours without a row are looked up."""
+    _, importer = send_client
+    eight, nine = cl1_tests.cells(c3=8), cl1_tests.cells(c3=9)
+    await import_hours(db_async, importer, eight, nine, state="draft")
+    monkeypatch.setattr(
+        import_cl1_synop.database, "create_session", lambda: register_session()
+    )
+    wrong = cl1_tests.cells(**{"c3": 8, **changes})
+    await import_cl1_synop.show_still_imported(cl1_tests.check([wrong, nine]))
+    shown = capsys.readouterr().out
+    assert "still in the register from an earlier import: 1." in shown
+    assert "2026-10-01 12:00 UTC (no sheet row has this hour): draft" in shown
 
 
 async def test_an_imported_hour_that_waits_for_its_correction_is_still_named(

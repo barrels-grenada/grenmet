@@ -243,7 +243,7 @@ def _unreadable(
             continue
         if name.endswith("_height"):
             value = cl1_import.finite_number(cell)
-            if value is None or not 0 <= value <= cl1_import.MAX_SHEET_HEIGHT:
+            if value is None or not cl1_import.is_sheet_height(value):
                 fields.add(name)
         elif cl1_import.whole_number(cell) is None:
             fields.add(name)

@@ -12,6 +12,9 @@ design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
 
 ## Before you start
 
+- First set all columns of the sheet to the format "General". Excel writes to the CSV what
+  a cell shows: a wind speed of 10.4 in a cell without decimals arrives as 10, and no
+  check can see that.
 - Save each month as its own file, in Excel as "CSV UTF-8 (Comma delimited)". A file in
   another encoding is refused, and so is one with a row of fewer than 37 columns: the
   output names the row and nothing is saved. Excel can leave out empty cells at the end of
@@ -24,6 +27,8 @@ design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
   owner's go only.
 - Load the hourly sheet before the daily values. The daily importer only adds
   values to hourly drafts that the hourly importer made.
+- The sheet does not hold the 24-hour pressure change. Compare it with the paper register;
+  neither the import nor the comparison with the sheet can check it.
 
 ## Step 1: hourly sheet (dry run first)
 
@@ -39,8 +44,10 @@ was not observed; duplicate rows for one hour, values the register would refuse,
 a typed cell with a fraction or text (a wind speed of 10.4), and a cloud layer with
 a form or a height but no amount block that hour.
 
-- **Month.** The sheet's month is the one that most rows have. A row of another month or
-  year is refused (`other_month`): correct its date.
+- **Month.** The sheet's month is the one that most rows have, and the output names it:
+  check that it is the right one. A row of another month or year is refused
+  (`other_month`): correct its date. If two months have the same number of rows, the whole
+  file is refused and nothing is saved.
 - **Hours without a row.** The output lists the hours of that month that no row has. An
   hour in this list beside an hour with two rows usually means a mistyped day. Correct it
   before you save: the first of the two rows is saved, and that can be the wrong one.
@@ -52,7 +59,8 @@ Read the report before going further. Fix the sheet or the decision, then repeat
 the dry run until the report is acceptable.
 
 An hour that is not saved is not changed in the register: a blocked hour, an hour
-that was not observed, and a row whose time cannot be read. If an earlier import saved
+that was not observed, a row whose time cannot be read, and an hour that no row has (any
+more). If an earlier import saved
 it, the output lists it under "Hours still in the register from an earlier import": those
 values stay, and a draft can still be approved. Correct the sheet and run again, or
 correct the hour in the register. If the register does not answer, the output says that
@@ -97,7 +105,10 @@ own drafts can be updated.
 
 - A re-run refreshes only a draft the importer made and nobody has reviewed.
 - A value that the draft had and the sheet no longer has is removed from it. The output
-  lists each one ("removed, the sheet has no value there now"). Daily values stay.
+  lists each one ("removed, the sheet has no value there now"), right after it saved the
+  hour. Daily values stay, except the gust when the sheet has another wind indicator than
+  before: a gust is kept in the unit of that indicator, so it is removed and listed.
+  Load the daily values again then.
 - Every other entry for that hour (typed by an observer, reviewed, waiting for
   quality control, or accepted) is left alone and listed in the report.
 - A rejected or superseded hour is not live, so a re-run saves a fresh draft over it.

@@ -226,6 +226,11 @@ def _is_whole(value: float, whole: int) -> bool:
     return abs(Decimal(str(value)) - whole) <= WHOLE_NUMBER_SLACK
 
 
+def is_sheet_height(value: float) -> bool:
+    """Between 0 and the highest code; what a formula adds to that one is no fault."""
+    return 0 <= value <= MAX_SHEET_HEIGHT or _is_whole(value, MAX_SHEET_HEIGHT)
+
+
 def whole_number(cell: str) -> int | None:
     """The whole number a person typed, or none. A fraction is never rounded away."""
     value = finite_number(cell)
@@ -364,7 +369,7 @@ def _layers(cells: Sequence[str], issues: list[SynopValidationIssue]) -> dict[st
         height = finite_number(cells[height_col])
         if form is not None:
             found[f"{name}_form"] = form
-        if height is None or not 0 <= height <= MAX_SHEET_HEIGHT:
+        if height is None or not is_sheet_height(height):
             _problem(issues, f"{name}_height", cells[height_col])
         else:
             code = height_code(height)
@@ -593,9 +598,24 @@ def _cross_check(
 
 
 def main_month(reports: Sequence[HourReport]) -> tuple[int, int] | None:
-    """The local year and month of most rows: one sheet holds one month."""
+    """The local year and month of most rows: one sheet holds one month.
+
+    Two months with as many rows raise ``Cl1FormatError``: nobody can say which rows
+    are the mistyped ones.
+    """
     months = Counter((r.local.year, r.local.month) for r in reports if r.local)
-    return months.most_common(1)[0][0] if months else None
+    if not months:
+        return None
+    most = max(months.values())
+    first, *others = sorted(month for month, rows in months.items() if rows == most)
+    if others:
+        names = " and ".join(f"{y}-{m:02d}" for y, m in (first, *others))
+        raise Cl1FormatError(
+            f"{names} have the same number of rows ({most} each), so the month of the "
+            "sheet is not known. Correct the year and the month, or save each month as "
+            "its own file."
+        )
+    return first
 
 
 def _mark_other_months(reports: Sequence[HourReport]) -> None:

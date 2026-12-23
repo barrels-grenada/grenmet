@@ -245,7 +245,8 @@ issue. **Checks 1 to 3 and check 7 go on every day after
    (Comma delimited)". Save a **copy**: "Save As" turns the open workbook itself into a CSV. This
    should take about two minutes a day (an estimate, not timed yet). Hand over that CSV rather than the
    whole workbook, because it holds only the hourly sheet. If it has to be the workbook, the platform
-   runtime saves the CSV from it and deletes its copy of the workbook at once. The GMS lead also saves
+   runtime saves the CSV from it and deletes its copy of the workbook at once. A cell is compared as
+   Excel shows it. A 10.4 that is shown as 10 is compared as 10. The GMS lead also saves
    the export, but only if the platform runtime has no account that may (section 1). **The platform
    runtime does the comparison.** Where the two differ, the **paper register** says which one is
    right. If the report that went out was wrong too, call the GMS lead at once: the rule for

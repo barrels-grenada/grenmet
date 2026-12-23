@@ -9,7 +9,7 @@ application database after the register commit.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -231,8 +231,12 @@ async def save_hours(
     actor: User,
     ready: list[tuple[datetime, SynopWorkbook, int]],
     state: Literal["draft", "historical"],
+    removed: Callable[[str], None] | None = None,
 ) -> SaveOutcome:
     """Save the sheet's passing hours, oldest first, through ``entries.create``.
+
+    ``removed`` hears of each hour that lost a value right after it is saved, so a run
+    that stops half way has named them.
 
     ``state`` is ``draft`` or ``historical``. An hour already in the register is
     refreshed in place only when this importer made it and nobody reviewed it
@@ -292,4 +296,6 @@ async def save_hours(
                 if value not in empty and saved["body"].get(name) in empty
             ):
                 outcome.cleared.append(f"{when}: {', '.join(gone)}")
+                if removed is not None:
+                    removed(outcome.cleared[-1])
     return outcome

@@ -42,8 +42,8 @@ INDEXES = (
 
 
 def upgrade() -> None:
-    # A rename waits for running readers and holds up new ones meanwhile: give up instead.
-    op.execute("SET LOCAL lock_timeout = '5s'")
+    # A rename waits for running readers and holds up new ones meanwhile. ``env.py`` limits
+    # that wait (``MIGRATION_LOCK_TIMEOUT``).
     present = set(
         op.get_bind().scalars(
             sa.text(

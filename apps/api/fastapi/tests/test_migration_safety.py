@@ -57,7 +57,8 @@ LOCKING_SQL = re.compile(
 # The whole text gives one constraint another name: no data is touched, so it is
 # waivable like a lock. Anything beside it in the same text makes it destructive again.
 CONSTRAINT_NAME_SQL = re.compile(
-    r"\s*ALTER\s+TABLE\s+[^\s;]+\s+RENAME\s+CONSTRAINT\s+[^\s;]+\s+TO\s+[^\s;]+\s*;?\s*",
+    r"\s*ALTER\s+TABLE\s+[\w.\"{}]+\s+RENAME\s+CONSTRAINT\s+[\w\"{}]+"
+    r"\s+TO\s+[\w\"{}]+\s*;?\s*",
     re.IGNORECASE,
 )
 # SQLAlchemy Core builders cannot express DDL, so executing one is data work.
@@ -654,6 +655,7 @@ def test_safe_or_waived_operations_pass(body: str) -> None:
         "ALTER TABLE users RENAME CONSTRAINT a TO b; DELETE FROM users",
         "ALTER TABLE users RENAME CONSTRAINT a TO b;TRUNCATE users",
         "ALTER TABLE users RENAME constraint$old TO age",
+        "ALTER TABLE users/* RENAME CONSTRAINT */RENAME TO people",
         "ALTER TABLE users RENAME COLUMN age TO years",
         "ALTER TABLE users RENAME TO people",
     ],

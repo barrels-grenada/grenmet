@@ -75,6 +75,20 @@ export const officeRunViewSchema = z.object({
    */
   endedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Startedpressedat
+   * The phone's time of Start, when believable. startedAt is the server's.
+   */
+  startedPressedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Endedpressedat
+   * The phone's time of End, when believable. endedAt is the server's.
+   */
+  endedPressedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancelledat
+   */
+  cancelledAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
    * Cancelreason
    */
   cancelReason: z.union([z.string(), z.null().nullable()]),

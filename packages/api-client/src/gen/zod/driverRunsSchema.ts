@@ -15,6 +15,11 @@ export const driverRunsSchema = z.object({
    */
   day: z.iso.date(),
   /**
+   * Checkedat
+   * The server's time of this answer.
+   */
+  checkedAt: z.iso.datetime(),
+  /**
    * Officephone
    */
   officePhone: z.union([z.string(), z.null().nullable()]),

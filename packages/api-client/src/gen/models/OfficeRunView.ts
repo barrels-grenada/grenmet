@@ -31,6 +31,15 @@ export type OfficeRunView = {
   status: RunStatus;
   startedAt: string | null;
   endedAt: string | null;
+  /**
+   * @description The phone's time of Start, when believable. startedAt is the server's.
+   */
+  startedPressedAt: string | null;
+  /**
+   * @description The phone's time of End, when believable. endedAt is the server's.
+   */
+  endedPressedAt: string | null;
+  cancelledAt: string | null;
   cancelReason: string | null;
   /**
    * @description The stop mark that step undo can still take back.

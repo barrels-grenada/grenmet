@@ -1072,3 +1072,45 @@ async def test_the_board_says_when_it_was_read(
         f"{ADMIN}/runs", headers=headers_for(world.viewer)
     )
     assert instant(response.json()["checkedAt"]) == clock["now"]
+
+
+async def test_start_and_end_keep_the_pressed_time_beside_the_servers(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    run = await world.run(1)
+
+    async def press(step: str, pressed: str) -> dict[str, Any]:
+        response = await world.client.post(
+            f"{ME}/run-steps",
+            json={
+                "runId": run,
+                "step": step,
+                "deviceTime": f"{TUESDAY}T{pressed}:00-04:00",
+            },
+            headers=headers_for(world.driver) | {"Idempotency-Key": f"press-{step}"},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["run"]
+
+    clock["now"] = at(f"{TUESDAY}T11:12")
+    started = await press("start", "11:01")
+    assert instant(started["startedPressedAt"]) == at(f"{TUESDAY}T11:01")
+    assert instant(started["startedAt"]) == clock["now"]
+    # A phone clock running ahead is not believed.
+    ended = await press("end", "11:55")
+    assert ended["endedPressedAt"] is None
+    assert instant(ended["endedAt"]) == clock["now"]
+
+
+async def test_what_the_phone_reads_about_times_and_holidays(
+    world: World, clock: dict[str, datetime]
+) -> None:
+    mine = await world.client.get(f"{ME}/runs", headers=headers_for(world.driver))
+    assert instant(mine.json()["checkedAt"]) == clock["now"]
+    assert (await world.next_bus(2))["publicHolidayTomorrow"] is False
+    await _cancel(world, 1)
+    [gone] = (await world.next_bus(2))["cancelled"]
+    assert instant(gone["departsAt"]) == at(f"{TUESDAY}T11:00")
+    assert instant((await world.board())[1]["cancelledAt"]) == clock["now"]
+    clock["now"] = at("2026-03-11T10:00")
+    assert (await world.next_bus(2))["publicHolidayTomorrow"] is True

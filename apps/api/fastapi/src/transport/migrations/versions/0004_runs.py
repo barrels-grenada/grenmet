@@ -16,7 +16,8 @@ depends_on = None
 def upgrade() -> None:
     op.execute("CREATE TYPE run_status AS ENUM ('scheduled', 'under_way', 'ended')")
     op.execute("CREATE TYPE run_step_kind AS ENUM ('start', 'stop', 'end')")
-    op.execute("""
+    op.execute(  # migration-safety: the tables are created here and hold no rows
+        """
         CREATE TABLE runs (
           id SERIAL PRIMARY KEY,
           trip_id INTEGER NOT NULL REFERENCES timetable_trips(id),
@@ -62,7 +63,10 @@ def upgrade() -> None:
           checked_in_at TIMESTAMPTZ NOT NULL,
           PRIMARY KEY (run_id, rider_user_id)
         );
-    """)
+        CREATE INDEX check_ins_stop_idx ON check_ins (stop_id);
+        CREATE INDEX run_stop_arrivals_stop_idx ON run_stop_arrivals (stop_id);
+    """
+    )
 
 
 def downgrade() -> None:

@@ -21,5 +21,11 @@ export type CancelledBus = {
    * Format: `date-time`
    */
   scheduledAt: string;
+  /**
+   * @description When it would have left its first stop.
+   *
+   * Format: `date-time`
+   */
+  departsAt: string;
   reason: string;
 };

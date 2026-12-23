@@ -60,6 +60,13 @@ class RunView(BaseModel):
     status: RunStatus
     startedAt: UtcDateTime | None
     endedAt: UtcDateTime | None
+    startedPressedAt: UtcDateTime | None = Field(
+        description="The phone's time of Start, when believable. startedAt is the server's."
+    )
+    endedPressedAt: UtcDateTime | None = Field(
+        description="The phone's time of End, when believable. endedAt is the server's."
+    )
+    cancelledAt: UtcDateTime | None
     cancelReason: str | None
     undoStopSequence: int | None = Field(
         description="The stop mark that step undo can still take back."
@@ -86,6 +93,7 @@ class OfficeRunView(RunView):
 
 class DriverRuns(BaseModel):
     day: date
+    checkedAt: UtcDateTime = Field(description="The server's time of this answer.")
     officePhone: str | None
     runs: list[RunView]
 
@@ -173,6 +181,9 @@ class CancelledBus(BaseModel):
     direction: TransportDirection
     shiftName: str
     scheduledAt: UtcDateTime = Field(description="The planned time at this stop.")
+    departsAt: UtcDateTime = Field(
+        description="When it would have left its first stop."
+    )
     reason: str
 
 
@@ -207,6 +218,9 @@ class NextBusBoard(BaseModel):
     stopName: str
     checkedAt: UtcDateTime
     publicHoliday: bool
+    publicHolidayTomorrow: bool = Field(
+        description="From the holidays HR has entered; false when none is entered."
+    )
     officePhone: str | None
     buses: list[NextBus]
     cancelled: list[CancelledBus] = Field(

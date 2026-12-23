@@ -204,6 +204,14 @@ PROGRAMME = (
 
 #: (method, path) of in-scope routes the matrix does not generate, and why.
 ALLOWED: dict[tuple[str, str], str] = {
+    **dict.fromkeys(
+        (
+            ("GET", "/transport/me/stops/{stop_id}/next-bus"),
+            ("GET", "/transport/me/stops/{stop_id}/timetable"),
+        ),
+        "the item is a stop of the published timetable, shared by every rider; the "
+        "staff bus has no organisation and the answer holds no person's record",
+    ),
     (
         "GET",
         "/auth/apps/{app}/me",

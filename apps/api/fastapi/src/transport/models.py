@@ -200,6 +200,9 @@ class Run(TransportModel):
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The phone's times of Start and End, kept when believable.
+    start_pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_pressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[UUID | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)
@@ -230,6 +233,7 @@ class RunStep(TransportModel):
 
 class RunStopArrival(TransportModel):
     __tablename__ = "run_stop_arrivals"
+    __table_args__ = (Index("run_stop_arrivals_stop_idx", "stop_id"),)
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     stop_sequence: Mapped[int] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
@@ -242,6 +246,7 @@ class CheckIn(TransportModel):
     """Personal data: who boarded which run. No seat is reserved."""
 
     __tablename__ = "check_ins"
+    __table_args__ = (Index("check_ins_stop_idx", "stop_id"),)
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
@@ -252,6 +257,7 @@ class RiderStop(TransportModel):
     """Personal data: where a rider catches the bus. The rider can clear it."""
 
     __tablename__ = "rider_stops"
+    __table_args__ = (Index("rider_stops_stop_idx", "stop_id"),)
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
     direction: Mapped[TransportDirection] = mapped_column(

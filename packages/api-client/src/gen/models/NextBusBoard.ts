@@ -14,6 +14,10 @@ export type NextBusBoard = {
    */
   checkedAt: string;
   publicHoliday: boolean;
+  /**
+   * @description From the holidays HR has entered; false when none is entered.
+   */
+  publicHolidayTomorrow: boolean;
   officePhone: string | null;
   buses: NextBus[];
   /**

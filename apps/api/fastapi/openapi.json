@@ -72972,6 +72972,7 @@
           "transport"
         ],
         "summary": "What I can do on the staff bus",
+        "description": "Which of driving, riding and the office the signed-in person has.",
         "operationId": "transportGetMyAccess",
         "responses": {
           "200": {
@@ -73245,6 +73246,7 @@
           "transport"
         ],
         "summary": "List the bus stops",
+        "description": "Stops of the timetable published for today, with directions.",
         "operationId": "transportListStops",
         "responses": {
           "200": {
@@ -73425,6 +73427,7 @@
           "transport"
         ],
         "summary": "My saved stop",
+        "description": "The signed-in rider's stop and direction; nulls when none is saved.",
         "operationId": "transportGetSavedStop",
         "responses": {
           "200": {
@@ -73493,6 +73496,7 @@
           "transport"
         ],
         "summary": "Save or forget my stop",
+        "description": "Both values save the stop; both null forget it.",
         "operationId": "transportSetSavedStop",
         "requestBody": {
           "content": {
@@ -125631,6 +125635,12 @@
             "title": "Scheduledat",
             "description": "The planned time at this stop."
           },
+          "departsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Departsat",
+            "description": "When it would have left its first stop."
+          },
           "reason": {
             "type": "string",
             "title": "Reason"
@@ -125645,6 +125655,7 @@
           "direction",
           "shiftName",
           "scheduledAt",
+          "departsAt",
           "reason"
         ],
         "title": "CancelledBus"
@@ -135752,6 +135763,12 @@
             "format": "date",
             "title": "Day"
           },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checkedat",
+            "description": "The server's time of this answer."
+          },
           "officePhone": {
             "anyOf": [
               {
@@ -135774,6 +135791,7 @@
         "type": "object",
         "required": [
           "day",
+          "checkedAt",
           "officePhone",
           "runs"
         ],
@@ -149191,6 +149209,11 @@
             "type": "boolean",
             "title": "Publicholiday"
           },
+          "publicHolidayTomorrow": {
+            "type": "boolean",
+            "title": "Publicholidaytomorrow",
+            "description": "From the holidays HR has entered; false when none is entered."
+          },
           "officePhone": {
             "anyOf": [
               {
@@ -149246,6 +149269,7 @@
           "stopName",
           "checkedAt",
           "publicHoliday",
+          "publicHolidayTomorrow",
           "officePhone",
           "buses",
           "cancelled",
@@ -150972,6 +150996,44 @@
             ],
             "title": "Endedat"
           },
+          "startedPressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedpressedat",
+            "description": "The phone's time of Start, when believable. startedAt is the server's."
+          },
+          "endedPressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedpressedat",
+            "description": "The phone's time of End, when believable. endedAt is the server's."
+          },
+          "cancelledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelledat"
+          },
           "cancelReason": {
             "anyOf": [
               {
@@ -151115,6 +151177,9 @@
           "status",
           "startedAt",
           "endedAt",
+          "startedPressedAt",
+          "endedPressedAt",
+          "cancelledAt",
           "cancelReason",
           "undoStopSequence",
           "undoStopUntil",
@@ -170183,6 +170248,44 @@
             ],
             "title": "Endedat"
           },
+          "startedPressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedpressedat",
+            "description": "The phone's time of Start, when believable. startedAt is the server's."
+          },
+          "endedPressedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedpressedat",
+            "description": "The phone's time of End, when believable. endedAt is the server's."
+          },
+          "cancelledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelledat"
+          },
           "cancelReason": {
             "anyOf": [
               {
@@ -170256,6 +170359,9 @@
           "status",
           "startedAt",
           "endedAt",
+          "startedPressedAt",
+          "endedPressedAt",
+          "cancelledAt",
           "cancelReason",
           "undoStopSequence",
           "undoStopUntil",

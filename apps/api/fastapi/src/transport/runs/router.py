@@ -55,6 +55,7 @@ StopId = Annotated[int, Path(ge=1, le=2_147_483_647)]
     "/me/access",
     response_model=schemas.MyAccess,
     summary="What I can do on the staff bus",
+    description="Which of driving, riding and the office the signed-in person has.",
     responses=READ,
 )
 async def get_my_access(*, user: BusUser) -> Any:
@@ -139,6 +140,7 @@ async def add_run_step(
     "/me/stops",
     response_model=schemas.RiderStopList,
     summary="List the bus stops",
+    description="Stops of the timetable published for today, with directions.",
     responses=READ,
 )
 async def list_stops(*, user: BusUser, session: TransportSession) -> Any:
@@ -166,6 +168,7 @@ async def get_stop_timetable(
     "/me/saved-stop",
     response_model=schemas.SavedStop,
     summary="My saved stop",
+    description="The signed-in rider's stop and direction; nulls when none is saved.",
     responses=READ,
 )
 async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
@@ -176,6 +179,7 @@ async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
     "/me/saved-stop",
     response_model=schemas.SavedStop,
     summary="Save or forget my stop",
+    description="Both values save the stop; both null forget it.",
     responses=WRITE,
 )
 async def set_saved_stop(

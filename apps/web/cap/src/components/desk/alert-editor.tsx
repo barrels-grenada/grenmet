@@ -174,6 +174,39 @@ function levelChanged(
   return next;
 }
 
+/** What the earlier messages that this draft names mean for it. */
+function ReferenceNote({ alert }: { alert: CapAlertPublic }) {
+  const names = (alert.references ?? [])
+    .map((item) => item.identifier)
+    .join(", ");
+  if (alert.msg_type !== "Alert") {
+    return (
+      <p className="text-body-sm" role="status">
+        This {alert.msg_type} replaces {names} when published. The reference is
+        kept as it is.
+      </p>
+    );
+  }
+  if (alert.import_source) {
+    return (
+      <p className="text-body-sm" role="status">
+        This Alert refers to {names}. The reference is kept as its sender wrote
+        it.
+      </p>
+    );
+  }
+  return (
+    <p
+      className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
+      role="status"
+    >
+      This draft cannot be published: a new warning cannot refer to an earlier
+      one, and it refers to {names}. Go back and choose “Duplicate as draft”:
+      the copy has no reference.
+    </p>
+  );
+}
+
 function EditorNotices({
   carryOver,
   editing,
@@ -196,11 +229,7 @@ function EditorNotices({
         </p>
       ) : null}
       {editing && (editing.references ?? []).length > 0 ? (
-        <p className="text-body-sm" role="status">
-          This {editing.msg_type} replaces{" "}
-          {(editing.references ?? []).map((item) => item.identifier).join(", ")}{" "}
-          when published. The reference is kept as it is.
-        </p>
+        <ReferenceNote alert={editing} />
       ) : null}
       {editing?.import_source ? (
         <p

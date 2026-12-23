@@ -103,6 +103,8 @@ function StaffEditor({
             }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
+            // Reading everything again here would end what is typed for somebody else.
+            whereToLook="with “Refresh onboarding status” above"
           />
         </div>
       )}

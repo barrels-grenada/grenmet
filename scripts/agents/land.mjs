@@ -64,6 +64,8 @@ import { requiredContexts } from "./pr-queue.mjs";
 import {
   checkRiskTier,
   classifyPath,
+  readCodeowners,
+  resolveBase,
   riskLabel,
   runGate,
   stripComments,
@@ -171,17 +173,27 @@ export function clean(text, limit = TEXT_LIMIT) {
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
 
+// The merge itself runs as the App barrels-factory (ADR-0084). Without its key
+// the wrapper warns and uses the login of `gh`; with a key but no token it stops. Reads stay on plain `gh`: an App
+// token cannot answer `gh api user`, which land-flow.mjs needs.
+const GH_AS_APP = fileURLToPath(new URL("./gh-as-app", import.meta.url));
+const APP_WARNING = /^gh-as-app: WARNING .*\n?/gmu;
+
 /** Runs `gh`; tests pass their own runner with the same shape. */
 export function defaultGh(args, { input } = {}) {
-  const result = spawnSync("gh", args, {
+  const command = args.includes("--match-head-commit") ? GH_AS_APP : "gh";
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     input,
     maxBuffer: GH_MAX_BUFFER,
     timeout: GH_TIMEOUT_MS,
   });
+  const stderr = result.stderr ?? "";
+  for (const warning of stderr.match(APP_WARNING) ?? [])
+    console.error(warning.trim());
   return {
     status: result.status ?? 1,
-    stderr: result.stderr ?? "",
+    stderr: stderr.replace(APP_WARNING, ""),
     stdout: result.stdout ?? "",
   };
 }
@@ -201,10 +213,10 @@ function ghJson(gh, args, what) {
   }
 }
 
-function reviewedHead(value) {
+export function reviewedHead(value) {
   if (!FULL_SHA.test(value ?? ""))
     throw new Error("--head takes the full 40-character reviewed head sha");
-  return value;
+  return value.toLowerCase();
 }
 
 export function parseArgs(argv) {
@@ -289,8 +301,13 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     ],
     "reading the inline review comments"
   ).flat();
+  // The base branch's current CODEOWNERS, as the review gate reads it.
+  const api = (path) => ghJson(gh, ["api", path], "reading base CODEOWNERS");
+  const base = `repos/${repo}`;
+  const baseSha = resolveBase(api, base, pull.baseRefName);
   return {
     baseGuard,
+    ownersOf: readCodeowners(api, base, baseSha),
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -463,7 +480,7 @@ export function summariseComments(comments, head) {
 }
 
 /**
- * Changed paths the merge hook treats as owner-merge or agent rules. Paths
+ * Changed paths reserved by CODEOWNERS or the merge hook. Paths
  * are classified as GitHub gave them and returned cleaned, so a file name
  * can never add a line or hidden text to the report.
  */
@@ -611,7 +628,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files, baseGuard },
+  { pull, checks: rawChecks, comments, files, baseGuard, ownersOf },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -622,7 +639,7 @@ export function evaluate(
   let paths = { owner: [], refused: [], safety: [] };
   try {
     paths = classifyPaths(files ?? [], head, (path, sha) =>
-      classifyPath(path, sha, find)
+      classifyPath(path, sha, find, ownersOf)
     );
   } catch (error) {
     hookError = `the merge hook could not be asked about the paths (${clean(error instanceof Error ? error.message : error)}); a person must check this PR`;
@@ -635,6 +652,7 @@ export function evaluate(
     ...(files === null
       ? ["the changed-file list is unavailable or incomplete"]
       : []),
+    ...(ownersOf ? [] : ["base .github/CODEOWNERS unreadable or invalid"]),
     ...(hookError ? [hookError] : []),
     ...paths.refused.map((entry) => `the merge hook refuses ${entry}`),
     ...checkProblems(checks),
@@ -668,7 +686,7 @@ export function evaluate(
     mergeState: clean(pull.mergeStateStatus),
     number: pull.number,
     paths: {
-      known: files !== null && hookError === "",
+      known: files !== null && hookError === "" && Boolean(ownersOf),
       owner: paths.owner,
       safety: paths.safety,
     },
@@ -744,7 +762,7 @@ function commentLines(comments) {
 
 function pathLines(paths) {
   if (!paths.known)
-    return [row("Paths", "unknown (file list or hook answer unavailable)")];
+    return [row("Paths", "unknown (file list or policy unavailable)")];
   if (paths.owner.length + paths.safety.length === 0)
     return [row("Paths", "no owner-merge or agent-rules paths")];
   const lines = [];

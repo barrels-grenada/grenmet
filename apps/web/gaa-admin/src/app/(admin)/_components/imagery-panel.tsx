@@ -1,10 +1,20 @@
 import type { WeatherImage } from "@barrelsgd/api-client";
+import type { ImagerySummary } from "./home-data";
 import { relativeTime, summarizeImagery } from "./home-data";
 import { loadImagery } from "./home-loaders";
 import { ImageryStrip } from "./imagery-strip";
 import { Panel, PanelEmpty, PanelUnavailable } from "./panel";
 
 const MAX_FRAMES = 8;
+const WHAT_IT_SHOWS = "Latest satellite and model frames";
+
+function coverage(summary: ImagerySummary): string {
+  if (summary.expected === 0) return WHAT_IT_SHOWS;
+  const slots = `${summary.captured} of ${summary.expected} synoptic slots captured`;
+  return summary.latest
+    ? `${slots}, latest ${relativeTime(summary.latest.observationTime)}`
+    : slots;
+}
 
 /** Newest frame per source — the strip shows breadth (every source), not a
  *  single source's timeline; that is what /wxwatch is for. */
@@ -29,7 +39,7 @@ export async function ImageryPanel({ className }: { className?: string }) {
     return (
       <Panel
         className={className}
-        description="Latest satellite and model frames"
+        description={WHAT_IT_SHOWS}
         title="WxWatch imagery"
       >
         <PanelUnavailable message={imagery.message} />
@@ -44,7 +54,7 @@ export async function ImageryPanel({ className }: { className?: string }) {
     <Panel
       action={{ href: "/wxwatch", label: "Open gallery" }}
       className={className}
-      description={`${summary.captured} of ${summary.expected} synoptic slots captured — latest ${relativeTime(summary.latest?.observationTime)}`}
+      description={coverage(summary)}
       title="WxWatch imagery"
     >
       {frames.length === 0 ? (

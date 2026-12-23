@@ -12,7 +12,7 @@
   {
     "prompt": "Help me design a deeper interface for the notifications module.",
     "should_use": ["codebase-design"],
-    "should_not_use": ["improve-codebase-architecture"]
+    "should_not_use": ["domain-modeling"]
   },
   {
     "prompt": "Commit this and push dev.",
@@ -37,7 +37,7 @@
   {
     "prompt": "File the friction we hit with the flaky Docker gate.",
     "should_use": ["file-friction"],
-    "should_not_use": ["triage"]
+    "should_not_use": ["ci-triage"]
   },
   {
     "prompt": "Change the sidebar in gaa-admin's shared layout.",
@@ -47,32 +47,12 @@
   {
     "prompt": "Grill me on this caching plan before I build it.",
     "should_use": ["grilling"],
-    "should_not_use": ["to-prd"]
-  },
-  {
-    "prompt": "Write a handoff so Codex can continue this.",
-    "should_use": ["handoff"],
-    "should_not_use": ["to-prd"]
-  },
-  {
-    "prompt": "Implement issue #412 from the PRD.",
-    "should_use": ["implement"],
-    "should_not_use": ["to-issues"]
-  },
-  {
-    "prompt": "Scan the codebase for architecture improvement opportunities.",
-    "should_use": ["improve-codebase-architecture"],
-    "should_not_use": ["codebase-design"]
+    "should_not_use": ["teach"]
   },
   {
     "prompt": "Run the pre-merge checks on this branch.",
     "should_use": ["land"],
     "should_not_use": ["commit"]
-  },
-  {
-    "prompt": "Build a throwaway prototype to test the shift-swap state machine.",
-    "should_use": ["prototype"],
-    "should_not_use": ["implement"]
   },
   {
     "prompt": "Why does this card look off? Fix the visual hierarchy.",
@@ -105,29 +85,9 @@
     "should_not_use": ["grilling"]
   },
   {
-    "prompt": "Break this PRD into GitHub issues.",
-    "should_use": ["to-issues"],
-    "should_not_use": ["to-prd"]
-  },
-  {
-    "prompt": "Turn our conversation into a PRD.",
-    "should_use": ["to-prd"],
-    "should_not_use": ["to-issues"]
-  },
-  {
-    "prompt": "Triage the new issues and external PRs.",
-    "should_use": ["triage"],
-    "should_not_use": ["file-friction"]
-  },
-  {
     "prompt": "Make this component match the design reference.",
     "should_use": ["ui-check"],
     "should_not_use": ["land"]
-  },
-  {
-    "prompt": "Help me write a new skill properly.",
-    "should_use": ["writing-great-skills"],
-    "should_not_use": ["teach"]
   },
   {
     "prompt": "Get a fresh-context review of this diff, plus the security reviewer on the new public endpoint.",

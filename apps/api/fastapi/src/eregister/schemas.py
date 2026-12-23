@@ -1,4 +1,5 @@
 from datetime import date as CalendarDate
+from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4
 
@@ -6,14 +7,16 @@ from pydantic import (
     AwareDatetime,
     ConfigDict,
     Field,
+    PlainSerializer,
     RootModel,
     StringConstraints,
+    WithJsonSchema,
     field_validator,
     model_validator,
 )
 
 from src.auth import shown_names
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, UtcDateTime, datetime_to_gmt_str
 
 from . import transitions
 from .transitions import RegisterState
@@ -102,7 +105,7 @@ class SynopWorkbook(BaseModel):
     metar_text: str | None = Field(
         default=None,
         max_length=400,
-        description="The METAR typed or copied by the observer; each element is compared with the observation (warnings only).",
+        description="The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error.",
     )
     observer_initials: str | None = Field(default=None, max_length=4)
     notes: str | None = Field(default=None, max_length=4000)
@@ -214,6 +217,19 @@ class RegisterObservationWrite(BaseModel):
     iwxxm: dict[str, Any] | None = Field(default=None, description=IGNORED_IWXXM)
 
 
+def _exact_gmt(moment: datetime) -> str:
+    return f"{datetime_to_gmt_str(moment)[:-1]}.{moment.microsecond:06d}Z"
+
+
+# The time of the last change names a version, so two saves within one second must not
+# look alike: the only time of the register that is given exactly.
+VersionTime = Annotated[
+    datetime,
+    PlainSerializer(_exact_gmt, return_type=str, when_used="json"),
+    WithJsonSchema({"type": "string", "format": "date-time"}, mode="serialization"),
+]
+
+
 class RegisterObservationRead(RegisterObservationWrite):
     bufr: dict[str, Any] | None = Field(
         default=None,
@@ -250,7 +266,7 @@ class RegisterObservationRead(RegisterObservationWrite):
         description="Validation findings, warnings included (SYNOP, listing only).",
     )
     created_at: UtcDateTime
-    updated_at: UtcDateTime
+    updated_at: VersionTime
 
     allowed_actions: list[str] = Field(
         default_factory=list,
@@ -392,6 +408,13 @@ class QcDecisionRequest(BaseModel):
         default=None,
         max_length=1000,
         description="Required to reject or reopen; optional note when accepting.",
+    )
+    updated_at: Annotated[UtcDateTime, AwareDatetime()] | None = Field(
+        default=None,
+        description=(
+            "`updated_at` of the record the reviewer opened. When sent and the "
+            "record changed since, the decision is refused with 409."
+        ),
     )
 
 

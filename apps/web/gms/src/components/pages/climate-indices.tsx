@@ -13,13 +13,15 @@ import type { Metric, Variable } from "@/lib/climate-metrics";
 import {
   daysReported,
   isWithheld,
+  metricValue,
   RAIN_METRICS,
   TEMPERATURE_METRICS,
 } from "@/lib/climate-metrics";
 
 const MONTH_PERIOD = /^\d{4}-(\d{2})$/u;
 const FOUR_DIGITS = /^\d{4}$/u;
-const FIRST_YEAR = 2015;
+const MIN_QUERY_YEAR = 1900;
+const FALLBACK_FIRST_YEAR = 2015;
 const MAX_MISSING_YEAR = 15;
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-GB", {
   month: "long",
@@ -124,22 +126,34 @@ export function climateIndexRows(
   ]);
 }
 
-/** Years offered by the picker, newest first. */
-export function yearOptions(currentYear: number): number[] {
-  return Array.from(
-    { length: Math.max(1, currentYear - FIRST_YEAR + 1) },
+/** Keep gaps in the record selectable, newest year first. */
+function yearOptions(
+  currentYear: number,
+  selectedYear: number,
+  years: readonly ClimateIndicesRecordYear[] | null
+): number[] {
+  // No series, or an empty one: offer at least what the picker always had.
+  let first = years?.length ? currentYear : FALLBACK_FIRST_YEAR;
+  for (const { year } of years ?? []) {
+    if (year >= MIN_QUERY_YEAR && year < first) first = year;
+  }
+  const options = Array.from(
+    { length: currentYear - first + 1 },
     (_, index) => currentYear - index
   );
+  // A direct link can predate the record, or the yearly series may be down.
+  if (selectedYear < first) options.push(selectedYear);
+  return options;
 }
 
-/** A `?year=` value inside the offered range, else the current year. */
+/** Validate a direct link before fetching the station record. */
 export function parseYear(
   value: string | string[] | undefined,
   currentYear: number
 ): number {
   const text = Array.isArray(value) ? value[0] : value;
   const year = text && FOUR_DIGITS.test(text) ? Number(text) : Number.NaN;
-  return year >= FIRST_YEAR && year <= currentYear ? year : currentYear;
+  return year >= MIN_QUERY_YEAR && year <= currentYear ? year : currentYear;
 }
 
 /**
@@ -156,8 +170,12 @@ export function ClimateIndicesSection({
   result: ClimateIndicesResult;
   year: number;
 }) {
+  const years = result.status === "unavailable" ? null : result.years;
   return (
-    <section aria-labelledby="climate-indices" className="space-y-3">
+    <section
+      aria-labelledby="climate-indices"
+      className="mb-8 space-y-3 lg:mb-12"
+    >
       <h2
         className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="climate-indices"
@@ -176,19 +194,19 @@ export function ClimateIndicesSection({
           Year
         </label>
         <select
-          className="rounded-gm-card border-gm-border bg-gm-surface text-gm-heading text-body leading-body focus-visible:shadow-gm-focus border px-3 py-2 focus-visible:outline-none"
+          className="rounded-gm-card border-gm-border-input bg-gm-surface text-gm-heading text-body-base leading-body-base focus-visible:shadow-gm-focus min-h-11 border px-3 py-2 focus-visible:outline-none"
           defaultValue={String(year)}
           id="climate-indices-year"
           name="year"
         >
-          {yearOptions(currentYear).map((option) => (
+          {yearOptions(currentYear, year, years).map((option) => (
             <option key={option} value={option}>
               {option}
             </option>
           ))}
         </select>
         <button
-          className="rounded-gm-card border-gm-border text-gm-heading text-body leading-body focus-visible:shadow-gm-focus border px-3 py-2 font-semibold focus-visible:outline-none"
+          className="rounded-gm-card border-gm-border-input text-gm-heading text-body leading-body focus-visible:shadow-gm-focus min-h-11 border px-3 py-2 font-semibold focus-visible:outline-none"
           type="submit"
         >
           Show year
@@ -207,7 +225,7 @@ export function ClimateIndicesSection({
             : "Climate indices are not available right now. Check back later."}
         </p>
       )}
-      {result.status !== "unavailable" && <Yearly years={result.years} />}
+      {result.status !== "unavailable" && <Yearly years={years} />}
     </section>
   );
 }
@@ -274,6 +292,14 @@ function Yearly({
   );
 }
 
+function hasFigure(data: ClimateIndicesYear, group: Group) {
+  return [...data.months, data.annual].some((period) =>
+    group.metrics.some(
+      (metric) => metricValue(metric, period).kind === "figure"
+    )
+  );
+}
+
 function Body({ data }: { data: ClimateIndicesYear }) {
   return (
     <>
@@ -291,17 +317,24 @@ function Body({ data }: { data: ClimateIndicesYear }) {
           <h3 className="text-gm-heading text-body leading-body font-bold">
             {group.name}
           </h3>
-          <InfoTable
-            caption={`${group.name} by month, ${data.year}, with the year as the last row`}
-            headers={[
-              "Period",
-              ...group.metrics.map((metric) => (
-                <MetricTitle key={metric.key} metric={metric} />
-              )),
-              "Days read",
-            ]}
-            rows={climateIndexRows(data, group)}
-          />
+          {hasFigure(data, group) ? (
+            <InfoTable
+              caption={`${group.name} by month, ${data.year}, with the year as the last row`}
+              headers={[
+                "Period",
+                ...group.metrics.map((metric) => (
+                  <MetricTitle key={metric.key} metric={metric} />
+                )),
+                "Days read",
+              ]}
+              rows={climateIndexRows(data, group)}
+            />
+          ) : (
+            <p className="text-body leading-body text-gm-text-secondary">
+              Too few days were reported in {data.year} to show{" "}
+              {group.name.toLowerCase()} figures.
+            </p>
+          )}
         </div>
       ))}
       <IncompleteNotes notes={incompleteNotes(data)} />

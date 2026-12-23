@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { StrictMode } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -19,32 +20,56 @@ import {
   vi,
 } from "vitest";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
-import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
+import { reportError } from "@/lib/report-error";
+import { OneChangeAtATime, useOneChange } from "./one-change";
+import {
+  STEP_UP_CANCELLED_MESSAGE,
+  STEP_UP_NOT_MADE_MESSAGE,
+} from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
-vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 function Host({
-  cancelled,
-  onCancel,
   retry = () => undefined,
+  ...options
 }: {
-  cancelled?: string;
+  notMade?: string;
   onCancel?: () => void;
-  retry?: () => void;
+  retry?: () => unknown;
 }) {
   const { ask, prompt } = useStepUpRetry();
   return (
     <>
-      <button onClick={() => ask(retry, { cancelled, onCancel })} type="button">
+      <button onClick={() => ask(retry, options)} type="button">
         Save
       </button>
       {prompt}
     </>
   );
+}
+
+function AskAgain({ delayed, run }: { delayed: boolean; run: () => void }) {
+  const { ask, prompt } = useStepUpRetry();
+  function retry() {
+    if (delayed) setTimeout(() => ask(run), 0);
+    else ask(run);
+  }
+  return (
+    <>
+      <button onClick={() => ask(retry)} type="button">
+        Save
+      </button>
+      {prompt}
+    </>
+  );
+}
+
+function Locked() {
+  return <p>{useOneChange().locked ? "locked" : "free"}</p>;
 }
 
 const server = setupServer();
@@ -61,6 +86,77 @@ afterEach(() => {
 });
 
 describe("useStepUpRetry prompt", () => {
+  it.each([false, true])(
+    "asks for a new code after another refusal and runs once (delayed: %s)",
+    async (delayed) => {
+      const run = vi.fn();
+      const codes: unknown[] = [];
+      server.use(
+        http.post(
+          "http://localhost/api/v1/auth/sessions/me/step-up",
+          async ({ request }) => {
+            codes.push(await request.json());
+            return HttpResponse.json({
+              step_up_verified_at: "2026-12-22T10:00:00Z",
+            });
+          }
+        )
+      );
+      render(<AskAgain delayed={delayed} run={run} />);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      const first = screen.getByLabelText("Authenticator code");
+      fireEvent.change(first, { target: { value: "123456" } });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+      await waitFor(() =>
+        expect(screen.getByLabelText("Authenticator code")).toHaveValue("")
+      );
+      expect(run).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "654321" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(run).toHaveBeenCalledOnce());
+      expect(codes).toEqual([{ code: "123456" }, { code: "654321" }]);
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    }
+  );
+
+  it.each([
+    [
+      "throws at once",
+      () => {
+        throw new RangeError("Invalid time value");
+      },
+    ],
+    ["is refused", () => Promise.reject(new Error("offline"))],
+  ])(
+    "gives the lock of the dialog back when the change %s after the code",
+    async (_, retry) => {
+      vi.mocked(reportError).mockClear();
+      server.use(
+        http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+          HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
+        )
+      );
+      render(
+        <OneChangeAtATime>
+          <Host retry={retry} />
+          <Locked />
+        </OneChangeAtATime>
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(screen.getByText("locked")).toBeVisible();
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(reportError).toHaveBeenCalledOnce());
+      expect(await screen.findByText("free")).toBeVisible();
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    }
+  );
+
   it("asks the passkey for the access action, never the pay one", async () => {
     vi.mocked(startPasskeyStepUpAction).mockResolvedValue({
       outcome: "unavailable",
@@ -72,6 +168,77 @@ describe("useStepUpRetry prompt", () => {
       expect(startPasskeyStepUpAction).toHaveBeenCalledWith("other_admin")
     );
     expect(startPasskeyStepUpAction).not.toHaveBeenCalledWith("view_pay");
+  });
+
+  it("asks in React's strict mode too, where a screen is mounted twice", () => {
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Authenticator code")).toBeVisible();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says that nothing was made when its screen was closed before the refusal", () => {
+    let late: ReturnType<typeof useStepUpRetry> | undefined;
+    const retry = vi.fn();
+    function Late() {
+      late = useStepUpRetry();
+      return late.prompt;
+    }
+    const { unmount } = render(<Late />);
+    expect(late?.isGone()).toBe(false);
+    unmount();
+    expect(late?.isGone()).toBe(true);
+    late?.ask(retry);
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      STEP_UP_NOT_MADE_MESSAGE
+    );
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{}, STEP_UP_NOT_MADE_MESSAGE],
+    [{ notMade: "Not for A." }, "Not for A."],
+  ])(
+    "says once that a waiting change was not made when its screen goes away (%o)",
+    (options, words) => {
+      const retry = vi.fn();
+      const onCancel = vi.fn();
+      const { unmount } = render(
+        <Host {...options} onCancel={onCancel} retry={retry} />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(toast.info).not.toHaveBeenCalled();
+      unmount();
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(words);
+      // Leaving is a cancel, with all that belongs to one.
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(retry).not.toHaveBeenCalled();
+    }
+  );
+
+  it("says nothing when its screen goes away after the change was cancelled or made", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" })
+      )
+    );
+    const retry = vi.fn();
+    const { unmount } = render(<Host retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    vi.mocked(toast.info).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+    unmount();
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it("closes on cancel, says so, and never runs the change", () => {
@@ -132,11 +299,4 @@ describe("useStepUpRetry prompt", () => {
       expect(retry).not.toHaveBeenCalled();
     }
   );
-
-  it("says what the screen asked it to when a cancel means more there", () => {
-    render(<Host cancelled="The account exists." />);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
-    expect(toast.info).toHaveBeenCalledExactlyOnceWith("The account exists.");
-  });
 });

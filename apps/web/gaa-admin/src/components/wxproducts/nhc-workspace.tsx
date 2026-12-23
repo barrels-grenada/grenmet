@@ -198,7 +198,7 @@ export function NhcWorkspace({
         <label>
           View
           <select
-            className="bg-background block rounded-md border p-2"
+            className="bg-background block h-8 rounded-lg border px-2"
             defaultValue={params.get("latest") ?? "true"}
             name="latest"
           >
@@ -209,7 +209,7 @@ export function NhcWorkspace({
         <label>
           Family
           <select
-            className="bg-background block rounded-md border p-2"
+            className="bg-background block h-8 rounded-lg border px-2"
             defaultValue={params.get("family") ?? ""}
             name="family"
           >
@@ -224,7 +224,7 @@ export function NhcWorkspace({
         <label htmlFor="nhc-product">
           Product
           <Input
-            className="w-52"
+            className="block w-52"
             defaultValue={params.get("product") ?? ""}
             id="nhc-product"
             name="product"
@@ -233,7 +233,7 @@ export function NhcWorkspace({
         <label htmlFor="nhc-storm">
           Storm ID
           <Input
-            className="w-36"
+            className="block w-36"
             defaultValue={params.get("storm") ?? ""}
             id="nhc-storm"
             name="storm"

@@ -233,7 +233,7 @@ test("changes under governed parents run the portfolio coverage check", () => {
   ])
     assert.ok(names(planChecks([file])).includes("portfolio coverage"), file);
   assert.ok(
-    !names(planChecks(["docs/agents/journal.md"])).includes(
+    !names(planChecks(["docs/agents/primitives.md"])).includes(
       "portfolio coverage"
     )
   );

@@ -38,6 +38,39 @@ export const STEP_UP_AGAIN_MESSAGE =
 /** Shown when the person closes the code prompt instead of giving a code. */
 export const STEP_UP_CANCELLED_MESSAGE = "Cancelled. This change was not made.";
 
+/** Said when the refusal arrives after the screen was closed: nobody can give a code there. */
+export const STEP_UP_NOT_MADE_MESSAGE =
+  "The last change was not made: it needs a fresh two-step check. Start it again.";
+
+/** The same, where it is known for whom the change was. */
+export function notMadeMessage(username: string): string {
+  return `A change for ${username} was not made: it needs a fresh two-step check. Open the person again to make it.`;
+}
+
+/** Said when the answer is missing: the change can have been stored all the same. */
+export function notKnownMessage(what: string, look: string): string {
+  return `It is not known whether ${what}: something went wrong. Check ${look} before you try again.`;
+}
+
+/** Said when a CMS change ends and its field is not there to say it. */
+export function cmsNotChangedMessage(
+  username: string,
+  why = "it can no longer be changed here"
+): string {
+  return `The CMS access of ${username} was not changed: ${why}.`;
+}
+
+/** Said when a private link was made and its panel is not there to show it. */
+export function linkNotShownMessage(email: string): string {
+  return `A link was made for ${email}, but it is not shown any more. Make a new one when you need it.`;
+}
+
+/** True when the API said no: nothing was stored. Without such an answer nobody knows. */
+export function isRefusal(error: unknown): boolean {
+  const status = statusOf(error);
+  return status !== undefined && status >= 400 && status < 500;
+}
+
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */
 export function isStepUpRequired(error: unknown): boolean {
   if (statusOf(error) !== 403 || !error || typeof error !== "object") {

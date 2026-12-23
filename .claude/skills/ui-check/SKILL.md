@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. With no reference, critiques a surface against the Refactoring UI ladder and returns a ranked, token-legal fix list (critique.md). Use when the user shares a design or screenshot to match, asks to make a component look like a reference, or asks for a design critique of a page with no reference."
+description: "Use when the user shares a design or screenshot to match, asks to make a component look like a reference, or asks for a design critique of a page with no reference. Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. With no reference, critiques a surface against the Refactoring UI ladder and returns a ranked, token-legal fix list (critique.md)."
 allowed-tools: Bash(pnpm dev:*), Bash(pnpm design-system:*), Bash(pnpm ui:screenshots *), Read, Edit, Glob, Grep
 ---
 
@@ -69,7 +69,9 @@ the reference (or the intent from Step 2), the screenshot paths, and
 `.claude/skills/ui-check/critique.md` to follow. Ask for the three most
 important problems, each with the screenshot file, what is visibly wrong, the
 smallest token-legal fix, and what must not change. It must judge the PNGs, not
-your description of them.
+your description of them. If you cannot start a subagent (the `designer` role),
+hand back the reference and the screenshot paths and stop here: the lead sends
+them to a reviewer and returns the findings for Step 7.
 
 **Step 7 — Repair loop**
 Fix one finding at a time with the smallest change, rerun `pnpm ui:screenshots`

@@ -407,6 +407,7 @@ async def _cancellation_of(session: AsyncSession, taf: Taf) -> Taf:
     cnl = await session.scalar(
         select(Taf)
         .where(
+            Taf.organisation_id == taf.organisation_id,
             Taf.supersedes_id == taf.id,
             Taf.message_type == TafMessageType.CANCELLATION.value,
         )

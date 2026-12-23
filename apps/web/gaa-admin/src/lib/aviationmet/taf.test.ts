@@ -7,9 +7,11 @@ import {
   changedText,
   checkRule,
   EMPTY_TAF_FORM,
+  hasMoved,
   issuedLeadText,
   issueRule,
   leadTimeText,
+  notStandingReason,
   parseClouds,
   placesIn,
   routineWindowError,
@@ -479,6 +481,46 @@ describe("display", () => {
     expect(statusLabel(one, NOW, "replaced")).toBe("Replaced by a later TAF");
     expect(statusLabel(one, NOW, "in_force")).toBe("Issued");
     expect(statusLabel(one, NOW)).toBe("Issued");
+  });
+});
+
+describe("a TAF that is open while something happens to it", () => {
+  const shown = taf({ place: "in_force", status: "issued" });
+
+  it("is read again when its status or place is another one", () => {
+    expect(hasMoved(shown, { ...shown })).toBe(false);
+    expect(hasMoved(shown, { ...shown, place: "replaced" })).toBe(true);
+    expect(hasMoved(shown, { ...shown, status: "superseded" })).toBe(true);
+    // Its text and people are not looked at: the status changes with them.
+    expect(hasMoved(shown, { ...shown, revision: 9 })).toBe(false);
+  });
+  it("is read again when it is on no list and should be", () => {
+    for (const place of ["in_force", "next", "cancelled"] as const) {
+      expect(hasMoved({ ...shown, place }, undefined)).toBe(true);
+    }
+    expect(hasMoved({ ...shown, place: "replaced" }, undefined)).toBe(false);
+    expect(hasMoved(taf(), undefined)).toBe(false);
+  });
+  it("takes a place the API does not send for none", () => {
+    const { place: _place, ...older } = taf();
+    expect(hasMoved(older as TafPublic, taf())).toBe(false);
+    expect(hasMoved(taf(), older as TafPublic)).toBe(false);
+  });
+  it("says why it cannot be amended or cancelled", () => {
+    const why = (over: Partial<TafPublic>) => {
+      const one = taf({ status: "issued", ...over });
+      return notStandingReason(one, placesIn([one], [], NOW.getTime(), NOW));
+    };
+    expect(why({ place: "replaced" })).toBe("A later TAF replaced this one.");
+    expect(why({ status: "superseded" })).toBe(
+      "A later TAF replaced this one."
+    );
+    expect(why({ place: "cancelled" })).toBe("This TAF was cancelled.");
+    expect(why({ status: "cancelled" })).toBe("This TAF was cancelled.");
+    expect(why({})).toBe("This TAF is no longer in force.");
+    expect(notStandingReason(shown, null)).toBe(
+      "We cannot tell which TAF is in force."
+    );
   });
 });
 

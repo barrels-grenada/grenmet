@@ -2,6 +2,7 @@
 
 import type { TafDetail, TafPublic } from "@barrelsgd/api-client";
 import {
+  aviationmetGetTafQueryOptions,
   useAviationmetAmendTaf,
   useAviationmetCancelTaf,
   useAviationmetCheckTaf,
@@ -21,7 +22,8 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import type { TafAccess, TafPlace, TafPlaces } from "@/lib/aviationmet/taf";
 import {
   amendRule,
@@ -29,14 +31,17 @@ import {
   canEditDraft,
   changedText,
   checkRule,
+  hasMoved,
   issuedLeadText,
   issueRule,
+  notStandingReason,
   previewLeadMinutes,
   statusLabel,
   tafActionError,
   validateReason,
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { CodingFindings } from "./coding-findings";
 import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
@@ -258,6 +263,7 @@ function ReviewControls({
 
 function ReasonForm({
   action,
+  blocked,
   busy,
   id,
   label,
@@ -265,6 +271,8 @@ function ReasonForm({
   variant,
 }: {
   action: string;
+  /** Why it cannot be sent now; the typed reason stays. */
+  blocked: string | null;
   busy: boolean;
   id: string;
   label: string;
@@ -296,7 +304,17 @@ function ReasonForm({
           {error}
         </p>
       ) : null}
-      <Button disabled={busy} type="submit" variant={variant}>
+      {blocked ? (
+        <p className="text-muted-foreground text-xs" id={`${id}-blocked`}>
+          {blocked}
+        </p>
+      ) : null}
+      <Button
+        aria-describedby={blocked ? `${id}-blocked` : undefined}
+        disabled={busy || blocked !== null}
+        type="submit"
+        variant={variant}
+      >
         {action}
       </Button>
     </form>
@@ -304,6 +322,7 @@ function ReasonForm({
 }
 
 function AmendControls({
+  blocked,
   busy,
   headers,
   onAmended,
@@ -311,6 +330,7 @@ function AmendControls({
   send,
   taf,
 }: {
+  blocked: string | null;
   busy: boolean;
   headers: Headers;
   onAmended: (id: string) => void;
@@ -321,7 +341,12 @@ function AmendControls({
   const amend = useAviationmetAmendTaf();
   return (
     <ReasonForm
-      action="Amend this TAF"
+      action={
+        taf.status === "cancelled"
+          ? "Amend the cancelled TAF"
+          : "Amend this TAF"
+      }
+      blocked={blocked}
       busy={busy || amend.isPending}
       id="amend-reason"
       label="Amendment reason"
@@ -342,12 +367,14 @@ function AmendControls({
 }
 
 function CancelControls({
+  blocked,
   busy,
   headers,
   options,
   send,
   taf,
 }: {
+  blocked: string | null;
   busy: boolean;
   headers: Headers;
   options: Options;
@@ -360,6 +387,7 @@ function CancelControls({
     <>
       <ReasonForm
         action="Cancel TAF"
+        blocked={blocked}
         busy={busy || cancel.isPending}
         id="cancel-reason"
         label="Cancellation reason"
@@ -404,8 +432,41 @@ function CancelControls({
   );
 }
 
+/** True from the first time on: a form must not vanish with what was typed in it. */
+function useOffered(offered: boolean): boolean {
+  const [once, setOnce] = useState(offered);
+  if (offered && !once) setOnce(true);
+  return once || offered;
+}
+
+/** Reads the open TAF again while the lists say something else about it. */
+function useFollowLists(
+  taf: TafPublic | undefined,
+  listed: TafPublic | undefined,
+  headers: Headers,
+  now: Date
+) {
+  const client = useQueryClient();
+  const organisation = headers["X-Barrels-Organisation"];
+  const id = taf && hasMoved(taf, listed) ? taf.id : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `now` tries again at the next tick after a read that failed
+  useEffect(() => {
+    if (id === null) return;
+    client.prefetchQuery({
+      ...aviationmetGetTafQueryOptions({
+        headers: { ...BACKGROUND_READ, "X-Barrels-Organisation": organisation },
+        path: { taf_id: id },
+      }),
+      retry: false,
+      staleTime: 0,
+    });
+  }, [client, id, now, organisation]);
+}
+
 export interface TafPanelProps {
   access: TafAccess;
+  /** The same TAF as the lists have it, which are read again and again. */
+  listed: TafPublic | undefined;
   me: string | null;
   now: Date;
   onChanged: () => void;
@@ -420,6 +481,7 @@ export interface TafPanelProps {
 
 export function TafPanel({
   access,
+  listed,
   me,
   now,
   onChanged,
@@ -439,10 +501,16 @@ export function TafPanel({
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState(false);
-  const panel = useInView(query.data !== undefined);
+  const taf = query.data;
+  const panel = useInView(taf !== undefined);
+  useFollowLists(taf, listed, headers, now);
+  const canAmend = taf !== undefined && amendRule(taf, places);
+  const canCancel = taf !== undefined && cancelRule(taf, places);
+  const showAmend = useOffered(canAmend);
+  const showCancel = useOffered(canCancel);
 
   if (query.isPending) return <p role="status">Loading TAF…</p>;
-  if (query.isError || !query.data) {
+  if (!taf) {
     return (
       <div role="alert">
         <p>This TAF could not be loaded.</p>
@@ -452,7 +520,8 @@ export function TafPanel({
       </div>
     );
   }
-  const taf = query.data;
+  const shown = taf;
+  const reason = notStandingReason(shown, places);
 
   function reload() {
     setMessage(null);
@@ -474,7 +543,7 @@ export function TafPanel({
     setReading(true);
     const latest = await readAgain();
     setReading(false);
-    if (rule(taf, latest)) {
+    if (rule(shown, latest)) {
       action();
       return;
     }
@@ -495,6 +564,21 @@ export function TafPanel({
       ref={panel}
     >
       <Summary me={me} now={now} place={places?.get(taf.id)} taf={taf} />
+      {query.isError ? (
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          <p className="text-muted-foreground text-sm">
+            This TAF could not be read again, so it may have changed.
+          </p>
+          <Button
+            onClick={() => query.refetch()}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Read this TAF again
+          </Button>
+        </div>
+      ) : null}
       {taf.status === "draft" || taf.status === "checked" ? (
         <ReviewControls
           access={access}
@@ -507,8 +591,9 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && amendRule(taf, places) ? (
+      {access.canAmend && showAmend ? (
         <AmendControls
+          blocked={canAmend ? null : reason}
           busy={reading}
           headers={headers}
           onAmended={(id) => {
@@ -520,8 +605,9 @@ export function TafPanel({
           taf={taf}
         />
       ) : null}
-      {access.canCancel && cancelRule(taf, places) ? (
+      {access.canCancel && showCancel ? (
         <CancelControls
+          blocked={canCancel ? null : reason}
           busy={reading}
           headers={headers}
           options={options}

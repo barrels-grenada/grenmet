@@ -326,30 +326,25 @@ def _check_rvr(r: _Report, token: str, match: re.Match[str]) -> int:
     return min(int(v) for _, v in values)
 
 
-def _check_weather(
-    r: _Report, token: str, match: re.Match[str], visibility: int | None
-) -> bool:
-    """Check one w'w' group; return True if it names a reduction (BR/FG/...)."""
+def _weather_fault(match: re.Match[str]) -> str | None:
+    """Why the parts of a w'w' group do not go together; ``None`` when they do."""
     intensity, desc, ph = match.group("int"), match.group("desc"), match.group("ph")
-    if not desc and not ph:
-        return False
     precip = re.findall(PRECIP, ph) if ph and re.fullmatch(f"(?:{PRECIP})+", ph) else []
-    bad: str | None = None
     if desc in ("MI", "BC", "PR") and ph != "FG":
-        bad = f"{desc} is used with FG only."
-    elif desc in ("DR", "BL") and ph not in ("DU", "SA", "SN", None):
-        bad = f"{desc} is used with DU, SA or SN."
-    elif desc in ("DR", "BL", "MI", "BC", "PR") and ph is None:
-        bad = f"{desc} needs a phenomenon after it."
-    elif desc == "SH" and not (
+        return f"{desc} is used with FG only."
+    if desc in ("DR", "BL") and ph not in ("DU", "SA", "SN", None):
+        return f"{desc} is used with DU, SA or SN."
+    if desc in ("DR", "BL", "MI", "BC", "PR") and ph is None:
+        return f"{desc} needs a phenomenon after it."
+    if desc == "SH" and not (
         (ph is None and intensity == "VC")
         or (
             precip
             and all(p in ("RA", "SN", "GR", "GS", "PL", "SG", "UP") for p in precip)
         )
     ):
-        bad = "SH goes with RA, SN, GR, GS, PL or SG (not DZ), or VCSH."
-    elif (
+        return "SH goes with RA, SN, GR, GS, PL or SG (not DZ), or VCSH."
+    if (
         desc == "TS"
         and ph is not None
         and not (
@@ -357,23 +352,43 @@ def _check_weather(
             and all(p in ("RA", "SN", "GR", "GS", "PL", "SG", "UP") for p in precip)
         )
     ):
-        bad = "TS is alone or with RA, SN, GR, GS, PL, SG."
-    elif desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
-        bad = "FZ goes with DZ, RA or FG."
-    elif intensity == "VC" and (
+        return "TS is alone or with RA, SN, GR, GS, PL, SG."
+    if desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
+        return "FZ goes with DZ, RA or FG."
+    if intensity == "VC" and (
         precip
         or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")
         or (ph is None and desc not in ("TS", "SH"))
     ):
-        bad = "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."
-    elif intensity == "VC" and desc in ("DR", "MI", "BC", "PR", "FZ"):
-        bad = "VC is not combined with this descriptor."
-    elif intensity in ("+", "-") and (
+        return "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."
+    if intensity == "VC" and desc in ("DR", "MI", "BC", "PR", "FZ"):
+        return "VC is not combined with this descriptor."
+    if intensity in ("+", "-") and (
         ph in ("BR", "FG", "FU", "VA", "DU", "SA", "HZ", "PO", "SQ")
         or (ph == "FC" and intensity == "-")
         or (ph is None and desc not in ("TS", "SH"))
     ):
-        bad = "Intensity (+ or -) applies to precipitation, TS, SH, FC, DS and SS."
+        return "Intensity (+ or -) applies to precipitation, TS, SH, FC, DS and SS."
+    return None
+
+
+def is_allowed_weather(token: str) -> bool:
+    """A present weather group that the coding rules allow.
+
+    ``is_weather`` also reads MIRA or VCRA, so that the check can say what is wrong
+    with it. What such a group means nobody can tell, so no score may use it."""
+    match = WEATHER.match(token)
+    return match is not None and is_weather(token) and _weather_fault(match) is None
+
+
+def _check_weather(
+    r: _Report, token: str, match: re.Match[str], visibility: int | None
+) -> bool:
+    """Check one w'w' group; return True if it names a reduction (BR/FG/...)."""
+    intensity, desc, ph = match.group("int"), match.group("desc"), match.group("ph")
+    if not desc and not ph:
+        return False
+    bad = _weather_fault(match)
     if bad:
         r.error("weather_combination", bad, token)
     if visibility is not None and not bad:

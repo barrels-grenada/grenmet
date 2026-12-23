@@ -621,3 +621,29 @@ async def test_an_older_taf_waits_for_a_new_one_that_is_being_issued(
     refused = await asyncio.wait_for(second, timeout=15)
     assert refused.status_code == 409, refused.text
     assert NEWER in refused.json()["detail"]
+
+
+async def test_a_cancellation_of_another_organisation_is_never_read(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """No route can make such a row. Were there one, it would not be amended."""
+    world, other = await _world(db_async), await _world(db_async)
+    taf = await _running(db_async, world)
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert cnl.status_code == 201, cnl.text
+    await db_async.execute(
+        update(Taf)
+        .where(Taf.id == cnl.json()["id"])
+        .values(organisation_id=other.org_id)
+    )
+    await db_async.commit()
+    refused = await async_client.post(
+        f"{TAFS}/{taf.id}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway open"},
+    )
+    assert refused.status_code == 404, refused.text

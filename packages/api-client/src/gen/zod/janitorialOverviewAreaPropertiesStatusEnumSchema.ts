@@ -13,4 +13,5 @@ export const janitorialOverviewAreaPropertiesStatusEnumSchema = z.enum([
   "late",
   "missed",
   "not_planned",
+  "unknown",
 ]);

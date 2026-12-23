@@ -17,4 +17,12 @@ export const janitorialOverviewPersonSchema = z.object({
    * Name
    */
   name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Lastscanarea
+   */
+  lastScanArea: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Lastscanat
+   */
+  lastScanAt: z.union([z.iso.datetime(), z.null().nullable()]),
 });

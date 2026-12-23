@@ -43,6 +43,10 @@ export const cleanerProblemSchema = z.object({
    */
   resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Resolutionnote
+   */
+  resolutionNote: z.union([z.string(), z.null().nullable()]),
+  /**
    * Photos
    */
   photos: z.array(proofPhotoSchema),

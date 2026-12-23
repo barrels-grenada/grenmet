@@ -68757,7 +68757,7 @@
           "janitorial"
         ],
         "summary": "Get how one building's areas stand on one shift",
-        "description": "For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (from half way through the shift), missed (no visit 30 minutes after the end) or not_planned (nobody rostered), with who was rostered, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+        "description": "For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (past dueAt, from the area's rhythm), missed (no visit 30 minutes after the end), not_planned (nobody rostered) or unknown (it would be late or missed, but nothing has been heard from the rostered cleaners), with who was rostered and where each last scanned, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
         "operationId": "janitorialGetShiftOverview",
         "security": [
           {
@@ -130217,6 +130217,17 @@
             ],
             "title": "Resolvedat"
           },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/ProofPhoto"
@@ -130236,6 +130247,7 @@
           "status",
           "reportedAt",
           "resolvedAt",
+          "resolutionNote",
           "photos"
         ],
         "title": "CleanerProblem"
@@ -143113,6 +143125,40 @@
           "status": {
             "$ref": "#/components/schemas/JanitorialOverviewAreaPropertiesStatusEnum"
           },
+          "rhythmMinutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhythmminutes"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
+          },
+          "minutesLate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minuteslate"
+          },
           "assigned": {
             "items": {
               "$ref": "#/components/schemas/JanitorialOverviewPerson"
@@ -143166,6 +143212,9 @@
           "areaCode",
           "areaName",
           "status",
+          "rhythmMinutes",
+          "dueAt",
+          "minutesLate",
           "assigned",
           "visitedBy",
           "lastStartedAt",
@@ -143205,6 +143254,10 @@
             "type": "integer",
             "title": "Notplanned"
           },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          },
           "openProblems": {
             "type": "integer",
             "title": "Openproblems"
@@ -143219,6 +143272,7 @@
           "late",
           "missed",
           "notPlanned",
+          "unknown",
           "openProblems"
         ],
         "title": "JanitorialOverviewCounts"
@@ -143240,12 +143294,37 @@
               }
             ],
             "title": "Name"
+          },
+          "lastScanArea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanarea"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
           }
         },
         "type": "object",
         "required": [
           "staffId",
-          "name"
+          "name",
+          "lastScanArea",
+          "lastScanAt"
         ],
         "title": "JanitorialOverviewPerson"
       },
@@ -143407,6 +143486,10 @@
             "format": "date-time",
             "title": "Endsat"
           },
+          "cleanersRostered": {
+            "type": "integer",
+            "title": "Cleanersrostered"
+          },
           "counts": {
             "$ref": "#/components/schemas/JanitorialOverviewCounts"
           },
@@ -143426,6 +143509,7 @@
           "shiftName",
           "startsAt",
           "endsAt",
+          "cleanersRostered",
           "counts",
           "areas"
         ],
@@ -175523,6 +175607,17 @@
             ],
             "title": "Resolvedat"
           },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/ProofPhoto"
@@ -175548,17 +175643,6 @@
               }
             ],
             "title": "Reporterstaffid"
-          },
-          "resolutionNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolutionnote"
           }
         },
         "type": "object",
@@ -175572,11 +175656,11 @@
           "status",
           "reportedAt",
           "resolvedAt",
+          "resolutionNote",
           "photos",
           "buildingId",
           "source",
-          "reporterStaffId",
-          "resolutionNote"
+          "reporterStaffId"
         ],
         "title": "SupervisorProblem"
       },
@@ -190068,7 +190152,8 @@
           "due",
           "late",
           "missed",
-          "not_planned"
+          "not_planned",
+          "unknown"
         ]
       },
       "JanitorialShiftAssignmentPropertiesStatusEnum": {

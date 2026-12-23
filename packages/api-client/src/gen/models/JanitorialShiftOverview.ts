@@ -22,6 +22,7 @@ export type JanitorialShiftOverview = {
    * Format: `date-time`
    */
   endsAt: string;
+  cleanersRostered: number;
   counts: JanitorialOverviewCounts;
   areas: JanitorialOverviewArea[];
 };

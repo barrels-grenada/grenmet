@@ -85,6 +85,7 @@ def _cleaner_view(
         status=_STATUS.validate_python(problem.status),
         reportedAt=problem.created_at,
         resolvedAt=problem.resolved_at,
+        resolutionNote=problem.resolution_note,
         photos=photos,
     )
 
@@ -97,7 +98,6 @@ def _supervisor_view(
         buildingId=area.building_id,
         source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
-        resolutionNote=problem.resolution_note,
     )
 
 

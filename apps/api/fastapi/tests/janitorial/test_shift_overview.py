@@ -7,6 +7,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from sqlalchemy import Engine, text
 
 from src.janitorial.shifts import overview
 from src.janitorial.work import qr
@@ -70,14 +71,33 @@ async def _done(api: Api, user_id: UUID, visit_id: str) -> None:
     assert done.status_code == 200, done.text
 
 
+def _stamp(engine: Engine, visit_id: str, at: datetime) -> None:
+    """Visit times are the database's clock; put one on the test's clock."""
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE visits SET started_at = :at, completed_at ="
+                " CASE WHEN completed_at IS NULL THEN NULL ELSE :at END"
+                " WHERE id = :id"
+            ),
+            {"at": at, "id": visit_id},
+        )
+
+
+async def _area(api: Api, pattern_id: int, area_id: int) -> dict[str, Any]:
+    body = (await _view(api, pattern_id)).json()
+    return next(row for row in body["areas"] if row["areaId"] == area_id)
+
+
 async def test_a_supervisor_sees_each_areas_state_who_and_open_problems(
-    api: Api, accounts: Accounts, clock: Clock
+    api: Api, accounts: Accounts, clock: Clock, fresh_weather_engine: Engine
 ) -> None:
     clock(_at(TODAY, time(9, 0)))
     ids = await _roster(api, accounts)
     day = await _pattern_id(api)
     visit = (await _scan(api, ids["maria"])).json()["id"]
     await _done(api, ids["maria"], visit)
+    _stamp(fresh_weather_engine, visit, _at(TODAY, time(9, 0)))
     async with api(*WORK, user_id=ids["maria"]) as client:
         await client.post(
             f"{BASE}/me/problems",
@@ -91,6 +111,11 @@ async def test_a_supervisor_sees_each_areas_state_who_and_open_problems(
     assert hall["visitedBy"] == []
     assert (restrooms["openProblems"], hall["openProblems"]) == (0, 1)
     assert restrooms["sentLater"] is False
+    assert (restrooms["rhythmMinutes"], hall["rhythmMinutes"]) == (15, None)
+    assert restrooms["dueAt"] == f"{TODAY}T13:15:00Z"
+    assert hall["dueAt"] == f"{TODAY}T18:00:00Z"
+    assert hall["assigned"][0]["lastScanArea"] == "Restrooms"
+    assert body["cleanersRostered"] == 1
     assert body["counts"] == {
         "done": 1,
         "underWay": 0,
@@ -99,6 +124,7 @@ async def test_a_supervisor_sees_each_areas_state_who_and_open_problems(
         "late": 0,
         "missed": 0,
         "notPlanned": 0,
+        "unknown": 0,
         "openProblems": 1,
     }
 
@@ -123,7 +149,9 @@ async def test_a_supervisor_of_one_building_sees_nothing_of_another(
     assert [other.status_code, unknown.status_code] == [404, 404]
     assert other.json()["detail"] == unknown.json()["detail"]
     assert [row["areaId"] for row in own.json()["areas"]] == [10, 11]
-    assert own.json()["counts"]["due"] == 2
+    counts = own.json()["counts"]
+    # Nobody has been heard from, so the restrooms' passed time is not "late".
+    assert (counts["due"], counts["unknown"], counts["late"]) == (1, 1, 0)
 
 
 async def test_cleaners_cannot_read_it_and_bad_input_is_refused(
@@ -140,19 +168,119 @@ async def test_cleaners_cannot_read_it_and_bad_input_is_refused(
     assert (await _view(api, day, day="9999-12-31")).status_code == 422
 
 
-async def test_late_from_half_way_and_missed_once_the_window_closes(
+async def test_late_after_its_due_time_and_missed_once_the_window_closes(
     api: Api, accounts: Accounts, clock: Clock
 ) -> None:
-    await _roster(api, accounts)
+    ids = await _roster(api, accounts)
     day = await _pattern_id(api)
-    for at, expected in (
-        (time(9, 59), "due"),
-        (time(10, 0), "late"),
-        (time(14, 30), "late"),
-        (time(14, 31), "missed"),
+    assert (await _scan(api, ids["maria"])).status_code == 201
+    # The hall has no rhythm in the plan: it is due by the end of the shift.
+    for at, expected, minutes in (
+        (time(14, 0), "due", None),
+        (time(14, 12), "late", 12),
+        (time(14, 30), "late", 30),
+        (time(14, 31), "missed", None),
     ):
         clock(_at(TODAY, at))
-        assert (await _statuses(api, day))[11] == expected, at
+        hall = await _area(api, day, 11)
+        assert (hall["status"], hall["minutesLate"]) == (expected, minutes), at
+
+
+async def test_an_areas_rhythm_brings_it_due_again(
+    api: Api, accounts: Accounts, clock: Clock, fresh_weather_engine: Engine
+) -> None:
+    clock(_at(TODAY, time(9, 0)))
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    visit = (await _scan(api, ids["maria"])).json()["id"]
+    await _done(api, ids["maria"], visit)
+    _stamp(fresh_weather_engine, visit, _at(TODAY, time(9, 0)))
+    clock(_at(TODAY, time(9, 15)))
+    assert (await _area(api, day, 10))["status"] == "done"
+    clock(_at(TODAY, time(9, 18)))
+    restrooms = await _area(api, day, 10)
+    assert (restrooms["status"], restrooms["minutesLate"]) == ("late", 3)
+    # A shift that closed with a visit is done, however often it was due.
+    clock(_at(TODAY, time(15, 0)))
+    assert (await _area(api, day, 10))["status"] == "done"
+
+
+async def test_without_word_from_the_cleaner_nothing_is_called_missed(
+    api: Api, accounts: Accounts, clock: Clock
+) -> None:
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        shift = (await client.get(f"{BASE}/me/shift-assignments")).json()[0]
+    clock(_at(TODAY, time(14, 31)))
+    assert await _statuses(api, day) == {10: "unknown", 11: "unknown"}
+    clock(_at(TODAY, time(10, 0)))
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        clocked = await client.post(
+            f"{BASE}/me/shift-assignments/{shift['id']}/clock-in", json={}
+        )
+    assert clocked.status_code == 201, clocked.text
+    clock(_at(TODAY, time(14, 31)))
+    assert await _statuses(api, day) == {10: "missed", 11: "missed"}
+
+
+async def test_a_last_scan_in_another_building_stays_hidden(
+    api: Api, accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    day = await _pattern_id(api)
+    async with api(*MANAGER) as client:
+        board = (
+            await client.get(
+                f"{BASE}/shifts",
+                params={"site": "GND", "from": str(TODAY), "to": str(TODAY)},
+            )
+        ).json()
+        zone = next(z for z in board["zones"] if z["areaIds"] == [10, 11])
+        await client.patch(
+            f"{BASE}/zones/{zone['id']}",
+            json={
+                "name": zone["name"],
+                "areaIds": [10, 11, 20],
+                "active": True,
+                "expectedRevision": zone["revision"],
+            },
+        )
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(
+            f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0020")}
+        )
+    assert sent.status_code == 201, sent.text
+    boss = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants",
+            json={"email": "sup@gaa.example.com", "buildingIds": [1]},
+        )
+    body = (await _view(api, day, keys=SUPERVISOR, user_id=boss.id)).json()
+    (person,) = body["areas"][0]["assigned"]
+    assert (person["lastScanArea"], person["lastScanAt"]) == (None, None)
+
+
+async def test_the_cleaner_reads_the_supervisors_answer(
+    api: Api, accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(
+            f"{BASE}/me/problems",
+            json={"areaId": 11, "category": "spill", "description": "Wet floor"},
+        )
+    assert made.json()["resolutionNote"] is None
+    async with api(*MANAGER) as client:
+        done = await client.post(
+            f"{BASE}/problems/{made.json()['id']}/resolve",
+            json={"note": "Dried and signed."},
+        )
+    assert done.status_code == 200, done.text
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        (mine,) = (await client.get(f"{BASE}/me/problems")).json()
+    assert mine["resolutionNote"] == "Dried and signed."
 
 
 async def test_a_night_shift_keeps_its_date_across_midnight(
@@ -164,7 +292,7 @@ async def test_a_night_shift_keeps_its_date_across_midnight(
     assert (await _scan(api, ids["maria"])).status_code == 201
     clock(_at(TOMORROW, time(1, 59)))
     assert await _statuses(api, night) == {10: "under_way", 11: "due"}
-    clock(_at(TOMORROW, time(2, 0)))
+    clock(_at(TOMORROW, time(6, 1)))
     assert (await _statuses(api, night))[11] == "late"
     clock(_at(TOMORROW, time(6, 31)))
     assert await _statuses(api, night) == {10: "unfinished", 11: "missed"}
@@ -221,7 +349,7 @@ async def test_a_scan_sent_late_counts_for_the_shift_it_was_made_on(
     day = await _pattern_id(api)
     evening = await _with_evening_shift(api, ids)
     clock(_at(TODAY, time(14, 40)))
-    assert (await _statuses(api, day))[10] == "missed"
+    assert (await _statuses(api, day))[10] == "unknown"
     sent = await _scan(
         api,
         ids["maria"],
@@ -231,7 +359,7 @@ async def test_a_scan_sent_late_counts_for_the_shift_it_was_made_on(
     assert sent.status_code == 201, sent.text
     row = (await _view(api, day)).json()["areas"][0]
     assert (row["status"], row["sentLater"]) == ("unfinished", True)
-    assert (await _statuses(api, evening))[10] == "due"
+    assert (await _statuses(api, evening))[10] == "unknown"
     await _done(api, ids["maria"], sent.json()["id"])
     assert (await _statuses(api, day))[10] == "done"
 

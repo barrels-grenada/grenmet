@@ -38,6 +38,10 @@ export const janitorialOverviewCountsSchema = z.object({
    */
   notPlanned: z.int(),
   /**
+   * Unknown
+   */
+  unknown: z.int(),
+  /**
    * Openproblems
    */
   openProblems: z.int(),

@@ -201,6 +201,8 @@ class CleanerProblem(BaseModel):
     status: ProblemStatus
     reportedAt: UtcDateTime
     resolvedAt: UtcDateTime | None
+    # The supervisor's answer, set when resolved.
+    resolutionNote: str | None
     photos: list[ProofPhoto]
 
 
@@ -208,4 +210,3 @@ class SupervisorProblem(CleanerProblem):
     buildingId: int
     source: Literal["cleaner", "public"]
     reporterStaffId: UUID | None
-    resolutionNote: str | None

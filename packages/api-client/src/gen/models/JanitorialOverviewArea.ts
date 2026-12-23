@@ -11,6 +11,9 @@ export type JanitorialOverviewArea = {
   areaCode: string;
   areaName: string;
   status: JanitorialOverviewAreaPropertiesStatusEnum;
+  rhythmMinutes: number | null;
+  dueAt: string | null;
+  minutesLate: number | null;
   assigned: JanitorialOverviewPerson[];
   visitedBy: JanitorialOverviewPerson[];
   lastStartedAt: string | null;

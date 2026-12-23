@@ -147,6 +147,27 @@ async def test_no_advice_when_the_last_alert_cannot_be_counted_on(
     assert await warnings(async_client, draft("8")) == []
 
 
+async def test_the_same_number_at_the_same_time_whichever_was_issued_first(
+    async_client, archive
+):
+    """A colleague publishes number 5 with a later issue time than mine."""
+    await archive(alert("5", "11:45"))
+    assert await warnings(async_client, draft("5")) == advice("5")
+    # Any other number: the last alert has not begun at my issue time.
+    assert await warnings(async_client, draft("8")) == []
+    # One that begins when mine ends is not at the same time.
+    after = {"validFrom": "2026-11-09T15:00", "validTo": "2026-11-09T18:00"}
+    await archive(alert("5", "11:50", **after))
+    assert await warnings(async_client, draft("5")) == []
+
+
+@pytest.mark.parametrize("begins", ["2026-11-09T14:00", "", "soon"])
+async def test_no_advice_before_the_last_alert_has_begun(async_client, archive, begins):
+    await archive(alert("4", "10:00", validFrom=begins))
+    mine = alert("8", "11:00")
+    assert await warnings(async_client, draft(values=mine)) == []
+
+
 async def test_a_new_event_after_an_all_clear_counts_by_itself(async_client, archive):
     await archive(alert("6", "10:00"))
     await archive(alert("7", "10:30", notice="All clear"))
@@ -164,11 +185,11 @@ async def test_two_systems_at_once_are_counted_apart(async_client, archive):
         values = storm(number, name, "11:30")
         return await warnings(async_client, draft(kind="cyclone", values=values))
 
-    cyclone = "Tropical Cyclone Bulletin"
+    cyclone = "Tropical Cyclone Bulletin for Storm "
     assert await ask("8", " storm a ") == []
-    assert await ask("3", "Storm A") == advice("7", cyclone)
+    assert await ask("3", "Storm A") == advice("7", cyclone + "A")
     assert await ask("3", "Storm B") == []
-    assert await ask("8", "Storm B") == advice("2", cyclone)
+    assert await ask("8", "Storm B") == advice("2", cyclone + "B")
     assert await ask("9", "Storm C") == []
 
 
@@ -206,6 +227,13 @@ async def test_no_advice_while_an_alert_published_before_is_edited(
     await archive(alert())
     assert await warnings(async_client, draft("3")) == advice()
     assert await warnings(async_client, draft("3", id=str(own))) == []
+
+
+async def test_the_id_of_another_kind_changes_nothing(async_client, archive):
+    other = await archive(alert(), kind="wind")
+    await archive(alert())
+    assert await warnings(async_client, draft("8", id=str(other))) == advice()
+    assert await warnings(async_client, draft("8", id=str(uuid4()))) == advice()
 
 
 @pytest.mark.usefixtures("_desk", "db_async")

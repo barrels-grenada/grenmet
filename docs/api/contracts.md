@@ -3027,7 +3027,7 @@ superseded messages out of GMS's Ended list. No database migration.
 and product-kind permissions as authoring. It returns normalized `values`,
 publication-readiness `errors`, and UTC `checked_at`, with `Cache-Control: no-store`.
 The `warnings` list is empty by default and never blocks publication.
-It advises when the bulletin number does not follow the last alert published of the same kind (for a tropical system: of the same system name) that is in force at the issue time.
+It advises when the bulletin number does not follow the last alert published of the same kind (for a tropical system: of the same system name) that is in force at the issue time, or when it repeats the number of that alert while both are valid.
 It says nothing after an All clear, when the last number is not a whole number from 1 to 999, or when the optional `id` names an alert that was published before.
 If the numbers cannot be compared, the answer is still 200 and `warnings` says so.
 Publishing does not repeat this check: two forecasters who preview at the same time both get no warning.

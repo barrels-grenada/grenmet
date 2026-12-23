@@ -9,6 +9,7 @@ import logging
 import re
 from asyncio import timeout
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -34,26 +35,31 @@ def number_advice(
     kind: str, values: Mapping[str, str], last: Mapping[str, Any]
 ) -> list[str]:
     """What to say about the number, given the values of the last published alert."""
-    try:
-        issued = local_time(values.get("issuedAt") or "")
-        in_force = (
-            local_time(last.get("issuedAt") or "")
-            <= issued
-            <= local_time(last.get("validTo") or "")
-        )
-    except ValueError:
-        return []
     label = (last.get("bulletinNumber") or "").strip()
-    if (
-        not in_force
-        or (last.get("notice") or "").strip() == "All clear"
-        or not _COUNTED.fullmatch(label)
-        or (values.get("bulletinNumber") or "").strip() == str(int(label) + 1)
+    entered = (values.get("bulletinNumber") or "").strip()
+    if (last.get("notice") or "").strip() == "All clear" or not _COUNTED.fullmatch(
+        label
     ):
         return []
+    try:
+        issued, begins, ends = _times(values)
+        last_issued, last_begins, last_ends = _times(last)
+    except ValueError:
+        return []
+    # The same number twice at one time, whichever of the two was issued first.
+    repeated = entered == label and begins < last_ends and last_begins < ends
+    in_force = max(last_issued, last_begins) <= issued <= last_ends
+    if not repeated and (not in_force or entered == str(int(label) + 1)):
+        return []
+    system = (last.get("systemName") or "").strip() if kind == "cyclone" else ""
+    name = f"{PRODUCT_TITLES[kind]} for {system}" if system else PRODUCT_TITLES[kind]
+    return [f"The last {name} was number {label}. Check the number of this one."]
+
+
+def _times(values: Mapping[str, Any]) -> list[datetime]:
     return [
-        f"The last {PRODUCT_TITLES[kind]} was number {label}. "
-        "Check the number of this one."
+        local_time(values.get(key) or "")
+        for key in ("issuedAt", "validFrom", "validTo")
     ]
 
 
@@ -80,7 +86,9 @@ async def _last_published(
         .subquery()
     )
     if own_id is not None and await session.scalar(
-        select(first.c.id).where(first.c.product_id == own_id)
+        select(first.c.id)
+        .join(AuthoredProduct, AuthoredProduct.id == first.c.product_id)
+        .where(first.c.product_id == own_id, AuthoredProduct.kind == kind)
     ):
         # Published before, so this is an edit or a correction, not the next alert.
         return None

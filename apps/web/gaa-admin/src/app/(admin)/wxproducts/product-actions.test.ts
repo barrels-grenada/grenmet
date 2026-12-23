@@ -167,7 +167,16 @@ it("previews without the alert id when the API refuses it", async () => {
     return Promise.resolve(
       "id" in body
         ? Response.json(
-            { detail: [{ type: "extra_forbidden", loc: ["body", "id"] }] },
+            {
+              detail: "Request validation failed",
+              errors: [
+                {
+                  type: "extra_forbidden",
+                  loc: ["body", "flood", "id"],
+                  msg: "Extra inputs are not permitted",
+                },
+              ],
+            },
             { status: 422 }
           )
         : Response.json({
@@ -185,12 +194,9 @@ it("previews without the alert id when the API refuses it", async () => {
   expect(fetcher).toHaveBeenCalledTimes(3);
   expect(JSON.parse(fetcher.mock.calls[2]?.[1]?.body)).toEqual(withoutId);
 });
-it.each([
-  [422, 3],
-  [503, 2],
-])(
-  "reports a preview refused with %i after %i requests",
-  async (status, calls) => {
+it.each([422, 503])(
+  "asks once when a preview is refused with %i for another reason",
+  async (status) => {
     fetcher.mockImplementation((path: string) =>
       Promise.resolve(
         path.endsWith("browser-session")
@@ -206,7 +212,7 @@ it.each([
       changeSummary: "",
     });
     expect(result.ok).toBe(false);
-    expect(fetcher).toHaveBeenCalledTimes(calls);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   }
 );
 it("does not provide a valid preview during an outage", async () => {

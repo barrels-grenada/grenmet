@@ -25,11 +25,27 @@ import { productInputSchema } from "@/lib/wxproducts/product-input";
 
 class ProductApiError extends Error {
   readonly status: number;
+  readonly unknownFields: unknown[];
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, unknownFields: unknown[] = []) {
     super(message);
     this.status = status;
+    this.unknownFields = unknownFields;
   }
+}
+
+/** The fields a 422 names as unknown to this API. */
+function unknownFieldsOf(body: unknown): unknown[] {
+  const refusal = z
+    .object({
+      errors: z.array(
+        z.object({ type: z.string(), loc: z.array(z.unknown()) })
+      ),
+    })
+    .safeParse(body);
+  return (refusal.data?.errors ?? [])
+    .filter(({ type }) => type === "extra_forbidden")
+    .map(({ loc }) => loc.at(-1));
 }
 
 function toUiValues(
@@ -91,7 +107,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
       [400, 403, 409, 422].includes(response.status) && detail.success
         ? detail.data.detail
         : "Check your session and connection, then try again.",
-      response.status
+      response.status,
+      unknownFieldsOf(body)
     );
   }
   return body;
@@ -218,7 +235,11 @@ export async function previewProductAction(raw: unknown) {
     // alert can go out. A preview saves nothing, so ask once more without it.
     const answer = await ask(input).catch((error: unknown) => {
       const { id, ...rest } = input;
-      if (id && error instanceof ProductApiError && error.status === 422)
+      if (
+        id &&
+        error instanceof ProductApiError &&
+        error.unknownFields.includes("id")
+      )
         return ask(rest);
       throw error;
     });

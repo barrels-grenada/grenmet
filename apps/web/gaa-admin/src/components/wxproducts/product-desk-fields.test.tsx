@@ -251,13 +251,13 @@ it("keeps a typed number when the time changes and offers one again once it is c
   expect(number).toHaveValue("3");
 });
 
-it.each(["1e20", "12345678901234567"])(
-  "opens when the last published number is %s",
-  async (last) => {
-    await open(["flood"], [bulletin("flood", last, "11:00")]);
-    expect(screen.getByLabelText("Bulletin number")).not.toHaveValue("");
-  }
-);
+it.each([
+  ["1e20", "100000000000000000000"],
+  ["12345678901234567", "12345678901234568"],
+])("opens when the last published number is %s", async (last, offered) => {
+  await open(["flood"], [bulletin("flood", last, "11:00")]);
+  expect(screen.getByLabelText("Bulletin number")).toHaveValue(offered);
+});
 
 it("keeps a typed number that matches an offer the desk skipped", async () => {
   await open(["flood"], [bulletin("flood", "4", "11:00")]);

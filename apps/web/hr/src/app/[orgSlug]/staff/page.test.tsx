@@ -126,7 +126,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     expect(items[1]).toHaveTextContent("Employee number:not set");
   });
 
-  it("shows someone offboarded, and someone whose employment is not active", async () => {
+  it("shows a withdrawn sign-in, and someone whose employment is not active", async () => {
     vi.mocked(loadMyOrganisations).mockResolvedValue({
       ok: true,
       organisations: [GAA],
@@ -146,7 +146,9 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       ],
     });
     render(await OrganisationStaffPage(params("gaa")));
-    expect(screen.getByText("Offboarded")).toBeInTheDocument();
+    const [withdrawn] = screen.getAllByRole("listitem");
+    expect(withdrawn).toHaveTextContent("Staff sign-in withdrawn");
+    expect(withdrawn).toHaveTextContent("Staff access:withdrawn");
     expect(screen.getByText("Employment not active")).toBeInTheDocument();
   });
 

@@ -46,6 +46,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.mocked(reportError).mockClear();
 });
@@ -188,6 +189,53 @@ describe("loadRosterCover", () => {
       ok: true,
       value: { departmentsRead: 16, departmentsTotal: 17, failed: 1, rows: [] },
     });
+  });
+
+  it.each([
+    // Department 7 hangs, so the third group is never asked.
+    { answers: (n: number) => n !== 7, asked: 12, read: 11 },
+    { answers: () => false, asked: 6, read: 0 },
+  ])("gives all reads together ten seconds ($read answer)", async (c) => {
+    vi.useFakeTimers();
+    const roster = await import("@/lib/hr-roster");
+    const list = Array.from({ length: 17 }, (_, i) => ({
+      id: String(i + 1),
+      organisation_id: ORG_ID,
+      code: `D${i + 1}`,
+      name: `Department ${i + 1}`,
+    }));
+    vi.spyOn(roster, "loadRosterDepartments").mockResolvedValue({
+      ok: true,
+      value: list,
+    });
+    const reads = vi
+      .spyOn(roster, "loadRosterWindow")
+      .mockImplementation((_token, { departmentId }) =>
+        c.answers(Number(departmentId))
+          ? Promise.resolve({ ok: true, value: [] })
+          : new Promise(() => undefined)
+      );
+    const done = vi.fn();
+    const load = loadRosterCover("tok-1", ORG_ID);
+    void load.then(done);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalledOnce();
+    expect(await load).toMatchObject(
+      c.read === 0
+        ? { ok: false, reason: "unavailable" }
+        : {
+            ok: true,
+            value: {
+              departmentsRead: c.read,
+              departmentsTotal: 17,
+              failed: 17 - c.read,
+            },
+          }
+    );
+    expect(reads).toHaveBeenCalledTimes(c.asked);
+    expect(reportError).toHaveBeenCalledOnce();
   });
 
   it("stops at 60 and keeps the total number of departments", async () => {

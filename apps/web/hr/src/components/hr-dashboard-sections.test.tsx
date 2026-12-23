@@ -175,6 +175,27 @@ describe("RosterGaps", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not call a department list that the API cut complete", () => {
+    render(
+      <RosterGaps
+        load={{
+          ok: true,
+          value: {
+            date: "2026-12-19",
+            departmentsRead: 60,
+            departmentsTotal: 200,
+            failed: 0,
+            rows: [],
+          },
+        }}
+        rosterHref="/x"
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Showing 60 of 200 or more departments."
+    );
+  });
+
   it("does not say no one is on duty when there is no department to read", () => {
     render(
       <RosterGaps

@@ -206,3 +206,6 @@ export function coverToday(
 
 /** Maximum department rosters read per dashboard visit. */
 export const MAX_DEPARTMENTS = 60;
+
+/** The API cuts its department list here without saying so. */
+export const DEPARTMENT_LIST_LIMIT = 200;

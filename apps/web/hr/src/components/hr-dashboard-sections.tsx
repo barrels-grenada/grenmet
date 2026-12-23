@@ -9,7 +9,11 @@ import type {
   PayrollSummary,
   StepState,
 } from "@/lib/hr-dashboard-model";
-import { MAX_DEPARTMENTS, waitingWords } from "@/lib/hr-dashboard-model";
+import {
+  DEPARTMENT_LIST_LIMIT,
+  MAX_DEPARTMENTS,
+  waitingWords,
+} from "@/lib/hr-dashboard-model";
 import { dayHeading } from "@/lib/roster-format";
 
 const LINK_CLASS =
@@ -220,9 +224,11 @@ function coverNotice(cover: RosterCover) {
   if (departmentsRead === departmentsTotal) {
     return null;
   }
-  const notes = [
-    `Showing ${departmentsRead} of ${departmentsTotal} departments.`,
-  ];
+  const total =
+    departmentsTotal >= DEPARTMENT_LIST_LIMIT
+      ? `${DEPARTMENT_LIST_LIMIT} or more`
+      : departmentsTotal;
+  const notes = [`Showing ${departmentsRead} of ${total} departments.`];
   if (departmentsTotal > MAX_DEPARTMENTS) {
     notes.push(`This page checks up to ${MAX_DEPARTMENTS} departments.`);
   }

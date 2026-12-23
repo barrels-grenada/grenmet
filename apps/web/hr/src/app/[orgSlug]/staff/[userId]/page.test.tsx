@@ -166,11 +166,26 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(screen.getByText("30 November 2026")).toBeInTheDocument();
-    expect(screen.getByText("Offboarded")).toBeInTheDocument();
+    expect(screen.getByText("Staff sign-in withdrawn")).toBeInTheDocument();
     expect(screen.getAllByText("Ended").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Employment status")).toHaveValue(
       "TERMINATED"
     );
+  });
+
+  it("does not end the employment of someone whose account was deleted", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      // The credential is revoked, the employment is still active.
+      record: { ...ADA, account_active: false, status: "inactive" },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    const access = screen.getByRole("heading", { name: "Account and access" });
+    expect(access.parentElement).toHaveTextContent("Staff sign-in withdrawn");
+    expect(access.parentElement).toHaveTextContent("Staff access:withdrawn");
+    expect(access.parentElement).not.toHaveTextContent("approved");
+    expect(screen.getByLabelText("Employment status")).toHaveValue("ACTIVE");
   });
 
   it.each(["INACTIVE", "TERMINATED"] as const)(

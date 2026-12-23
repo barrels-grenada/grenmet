@@ -1,5 +1,6 @@
 import "server-only";
 import type {
+  DepartmentPublic,
   RosterCalendarEntry,
   WorkflowInboxItem,
 } from "@barrelsgd/api-client";
@@ -92,13 +93,61 @@ export async function loadPayrollSection(
 }
 
 const ROSTER_BATCH_SIZE = 6;
+/** For all roster reads of a visit together: the whole page waits for them. */
+const ROSTER_LIMIT_MS = 10_000;
+
+interface DepartmentRead {
+  department: string;
+  load: RosterLoad<RosterCalendarEntry[]>;
+}
+
+/** Reads the rosters a few at a time. What has no answer in time is left out. */
+async function readRosters(
+  accessToken: string,
+  departments: readonly DepartmentPublic[],
+  date: string
+): Promise<DepartmentRead[]> {
+  const reads: DepartmentRead[] = [];
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true;
+      reportError(new Error("Roster reads ran out of time"), "hr-roster-limit");
+      resolve();
+    }, ROSTER_LIMIT_MS);
+  });
+  const readOne = async (department: DepartmentPublic) => {
+    const load = await loadRosterWindow(accessToken, {
+      departmentId: department.id,
+      start: date,
+      end: date,
+    });
+    if (!late) {
+      reads.push({ department: department.name, load });
+    }
+  };
+  const readAll = async () => {
+    for (let i = 0; i < departments.length && !late; i += ROSTER_BATCH_SIZE) {
+      await Promise.all(
+        departments.slice(i, i + ROSTER_BATCH_SIZE).map(readOne)
+      );
+    }
+  };
+  try {
+    await Promise.race([readAll(), timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return reads;
+}
 
 export interface RosterCover {
   date: string;
   /** Successful reads, including departments with no shifts. */
   departmentsRead: number;
   departmentsTotal: number;
-  /** Failed or refused reads, excluding departments beyond the limit. */
+  /** Failed, refused or too late, excluding departments beyond the limit. */
   failed: number;
   rows: CoverRow[];
 }
@@ -113,28 +162,11 @@ export async function loadRosterCover(
   }
   const date = todayInGrenada();
   const selected = departments.value.slice(0, MAX_DEPARTMENTS);
-  const reads: {
-    department: string;
-    load: RosterLoad<RosterCalendarEntry[]>;
-  }[] = [];
-  for (let i = 0; i < selected.length; i += ROSTER_BATCH_SIZE) {
-    const batch = selected.slice(i, i + ROSTER_BATCH_SIZE);
-    const results = await Promise.all(
-      batch.map(async (department) => ({
-        department: department.name,
-        load: await loadRosterWindow(accessToken, {
-          departmentId: department.id,
-          start: date,
-          end: date,
-        }),
-      }))
-    );
-    reads.push(...results);
-  }
+  const reads = await readRosters(accessToken, selected, date);
   const granted = reads.flatMap(({ department, load }) =>
     load.ok ? [{ department, entries: load.value }] : []
   );
-  if (granted.length === 0 && reads.length > 0) {
+  if (granted.length === 0 && selected.length > 0) {
     return { ok: false, reason: "unavailable" };
   }
   return {
@@ -143,7 +175,7 @@ export async function loadRosterCover(
       date,
       departmentsRead: granted.length,
       departmentsTotal: departments.value.length,
-      failed: reads.length - granted.length,
+      failed: selected.length - granted.length,
       rows: coverToday(granted),
     },
   };

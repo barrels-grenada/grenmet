@@ -15,8 +15,9 @@ const STATUS: Record<
 > = {
   ready: { label: "HR details ready", variant: "solid-success" },
   draft: { label: "HR details incomplete", variant: "solid-warning" },
-  // Set only by offboarding, which ends the account, the roles and the employment.
-  inactive: { label: "Offboarded", variant: "solid-light" },
+  // The staff credential was revoked: by offboarding, or because the account was
+  // deleted. The second leaves the employment as it is, so this says nothing of it.
+  inactive: { label: "Staff sign-in withdrawn", variant: "solid-light" },
 };
 
 const NOT_ACTIVE = {
@@ -55,6 +56,15 @@ function statusBadge(member: StaffSetup) {
 export function StaffStatusBadge({ member }: { member: StaffSetup }) {
   const badge = statusBadge(member);
   return <Badge variant={badge.variant}>{badge.label}</Badge>;
+}
+
+/** The "Staff access" fact: a withdrawn sign-in is never called approved. */
+export function StaffAccessFact({ member }: { member: StaffSetup }) {
+  let value = member.registration_pending ? "approval needed" : "approved";
+  if (member.status === "inactive") {
+    value = "withdrawn";
+  }
+  return <StaffFact label="Staff access" value={value} />;
 }
 
 /** The "HR details" fact, about the details alone and not the employment. */

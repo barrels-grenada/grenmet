@@ -14,6 +14,7 @@ import {
 import { StaffEdit } from "@/components/staff-edit";
 import {
   HrDetailsFact,
+  StaffAccessFact,
   StaffFact,
   StaffStatusBadge,
 } from "@/components/staff-status";
@@ -190,10 +191,7 @@ function StaffRecordState({
             label="Email"
             value={member.email_verified ? "verified" : "verification pending"}
           />
-          <StaffFact
-            label="Staff access"
-            value={member.registration_pending ? "approval needed" : "approved"}
-          />
+          <StaffAccessFact member={member} />
           <HrDetailsFact member={member} />
         </dl>
       </section>

@@ -3,6 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import {
   HrDetailsFact,
+  StaffAccessFact,
   StaffFact,
   StaffStatusBadge,
 } from "@/components/staff-status";
@@ -46,12 +47,7 @@ export function StaffList({
                 member.email_verified ? "verified" : "verification pending"
               }
             />
-            <StaffFact
-              label="Staff access"
-              value={
-                member.registration_pending ? "approval needed" : "approved"
-              }
-            />
+            <StaffAccessFact member={member} />
             <HrDetailsFact member={member} />
             <StaffFact
               label="Employee number"

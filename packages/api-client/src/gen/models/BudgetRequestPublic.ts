@@ -4,6 +4,7 @@
  */
 
 import type { BudgetBasis } from "./BudgetBasis.js";
+import type { BudgetCurrency } from "./BudgetCurrency.js";
 import type { BudgetDecisionPublic } from "./BudgetDecisionPublic.js";
 import type { BudgetRequestStatus } from "./BudgetRequestStatus.js";
 import type { BudgetStepPublic } from "./BudgetStepPublic.js";
@@ -32,7 +33,10 @@ export type BudgetRequestPublic = {
   basis: BudgetBasis;
   replaces_item: string | null;
   substitute_reason: string | null;
-  currency: string;
+  /**
+   * @description The currencies a budget request may be written in.
+   */
+  currency: BudgetCurrency;
   budgeted_amount_minor: number;
   requested_amount_minor: number;
   /**
@@ -41,6 +45,10 @@ export type BudgetRequestPublic = {
   balance_minor: number;
   over_budget: boolean;
   general_by_deputy: boolean;
+  /**
+   * @description The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy
+   */
+  waiting_for_deputy: boolean;
   steps: BudgetStepPublic[];
   decisions: BudgetDecisionPublic[];
   submitted_at: string | null;

@@ -44,6 +44,7 @@ BUDGET_APPROVED = "stores.budget_request_approved"
 BUDGET_REJECTED = "stores.budget_request_rejected"
 BUDGET_RETURNED = "stores.budget_request_returned"
 BUDGET_RECEIVED = "stores.budget_request_received"
+BUDGET_DEPUTY_NAMED = "stores.budget_deputy_named"
 
 # The event that tells the holders of each step that a request waits, and the role
 # the organisation tunes it with (``default_roles``, notification settings).
@@ -143,6 +144,18 @@ def _register_budget() -> None:
             body="Open the portal to see what to change, then submit it again.",
             variables=VARIABLES,
             receivers=BUDGET_RECEIVERS,
+        ),
+        EventDef(
+            key=BUDGET_DEPUTY_NAMED,
+            label="You were named budget deputy",
+            description="The organisation named you to sign the last budget step "
+            "when its holder is the one asking.",
+            audience="The person named deputy",
+            title="You were named budget deputy",
+            body="{{ waiting_count }} budget request(s) wait for your decision.",
+            variables=("waiting_count",),
+            receivers=BUDGET_RECEIVERS,
+            email_mutable=False,
         ),
         EventDef(
             key=BUDGET_RECEIVED,
@@ -353,9 +366,10 @@ async def budget_waiting(
     """Tell whoever decides next that the request waits. ``step`` is the step it now
     waits at, or ``None`` when all three said yes and the accounts office is next.
     When the last step is the deputy's, only the deputy is told."""
-    by_deputy = (
-        step is BudgetStep.GENERAL and req.general_by_deputy and deputy_id is not None
-    )
+    # The last step of a request its holder asked belongs to the deputy of that
+    # moment alone; with none who can sign, nobody is told (the request says it
+    # waits for a deputy to be named, and the next one named is told then).
+    by_deputy = step is BudgetStep.GENERAL and req.general_by_deputy
     return await _notify_budget(
         session,
         req,
@@ -390,4 +404,30 @@ async def budget_told(
         recipients_only=True,
         actor_id=actor_id,
         tell_requester=True,
+    )
+
+
+async def budget_deputy_named(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    deputy_id: uuid.UUID,
+    named_at: str,
+    waiting_count: int,
+    actor_id: uuid.UUID,
+) -> int:
+    """Tell the person just named: that they were, and how many requests wait for
+    them now (a number only: no amount, no item). One notice per naming."""
+    return await notification_service.notify(
+        session,
+        event_key=BUDGET_DEPUTY_NAMED,
+        organisation_id=organisation_id,
+        recipients=(deputy_id,),
+        context={"waiting_count": waiting_count},
+        link_path=BUDGET_LINK,
+        entity_type="stores_budget_deputy",
+        entity_id=organisation_id,
+        dedupe_key=f"{BUDGET_DEPUTY_NAMED}:{organisation_id}:{deputy_id}:{named_at}",
+        exclude=(actor_id,),
+        recipients_only=True,
     )

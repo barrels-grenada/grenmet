@@ -54,6 +54,15 @@ class BudgetStep(str, Enum):
     GENERAL = "general"
 
 
+class BudgetCurrency(str, Enum):
+    """The currencies a budget request may be written in."""
+
+    XCD = "XCD"
+    USD = "USD"
+    EUR = "EUR"
+    GBP = "GBP"
+
+
 class BudgetDecisionKind(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -283,11 +292,11 @@ class BudgetRequest(Base):
         sa.CheckConstraint(
             "budgeted_amount_minor >= 0 AND "
             f"budgeted_amount_minor <= {MAX_BUDGET_AMOUNT_MINOR} AND "
-            "requested_amount_minor >= 0 AND "
+            "requested_amount_minor > 0 AND "
             f"requested_amount_minor <= {MAX_BUDGET_AMOUNT_MINOR}",
             name="amounts",
         ),
-        sa.CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency"),
+        sa.CheckConstraint(f"currency IN ({_values(BudgetCurrency)})", name="currency"),
         sa.CheckConstraint("budget_year BETWEEN 2000 AND 2200", name="budget_year"),
         sa.CheckConstraint("round >= 1", name="round"),
         sa.CheckConstraint(
@@ -307,6 +316,7 @@ class BudgetRequest(Base):
         ),
         sa.Index("ix_stores_budget_request_requester", "requester_user_id"),
         sa.Index("ix_stores_budget_request_received_by", "received_by_user_id"),
+        sa.Index("ix_stores_budget_request_deputy", "deputy_user_id"),
         sa.ForeignKeyConstraint(
             ["department_id", "organisation_id"],
             ["hr.department.id", "hr.department.organisation_id"],
@@ -335,8 +345,15 @@ class BudgetRequest(Base):
     budgeted_amount_minor: Mapped[int] = mapped_column(sa.BigInteger)
     requested_amount_minor: Mapped[int] = mapped_column(sa.BigInteger)
     #: Worked out at submit: the person who asked holds the last step, so the
-    #: organisation's deputy signs it (the deputy is read when the step is decided).
+    #: organisation's deputy signs it.
     general_by_deputy: Mapped[bool] = mapped_column(default=False)
+    #: Who was the deputy when the request reached the last step. A request stays
+    #: with that person when the organisation names another deputy later. Empty
+    #: while the request has not reached the last step, and when there was no deputy
+    #: who could sign: it then waits for the next person named.
+    deputy_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id"), nullable=True
+    )
     submitted_at: Mapped[datetime | None]
     received_at: Mapped[datetime | None]
     received_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -373,6 +390,12 @@ class BudgetRequestDecision(Base):
         ),
         sa.CheckConstraint("round >= 1", name="round"),
         sa.CheckConstraint(
+            f"requested_amount_minor > 0 AND "
+            f"requested_amount_minor <= {MAX_BUDGET_AMOUNT_MINOR}",
+            name="amount",
+        ),
+        sa.CheckConstraint(f"currency IN ({_values(BudgetCurrency)})", name="currency"),
+        sa.CheckConstraint(
             "decision IN ('approved', 'not_needed') OR note IS NOT NULL", name="note"
         ),
         sa.CheckConstraint(
@@ -396,6 +419,11 @@ class BudgetRequestDecision(Base):
         ForeignKey("user.id"), nullable=True
     )
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    #: What the decision was made on: the requested amount and currency of that
+    #: round (for a ``not_needed`` row, as submitted), and whether the deputy signed.
+    requested_amount_minor: Mapped[int] = mapped_column(sa.BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    by_deputy: Mapped[bool] = mapped_column(default=False)
     decided_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 

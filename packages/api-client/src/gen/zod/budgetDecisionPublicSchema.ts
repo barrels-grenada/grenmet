@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 import { budgetDecisionKindSchema } from "./budgetDecisionKindSchema.js";
 import { budgetStepSchema } from "./budgetStepSchema.js";
 
@@ -40,6 +41,21 @@ export const budgetDecisionPublicSchema = z.object({
    * Note
    */
   note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Requested Amount Minor
+   * The amount the decision was made on (that round's)
+   */
+  requested_amount_minor: z.int(),
+  /**
+   * BudgetCurrency
+   * The currencies a budget request may be written in.
+   */
+  currency: budgetCurrencySchema,
+  /**
+   * By Deputy
+   * The deputy signed this step
+   */
+  by_deputy: z.boolean(),
   /**
    * Decided At
    */

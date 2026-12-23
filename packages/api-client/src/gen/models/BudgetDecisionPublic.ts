@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { BudgetCurrency } from "./BudgetCurrency.js";
 import type { BudgetDecisionKind } from "./BudgetDecisionKind.js";
 import type { BudgetStep } from "./BudgetStep.js";
 
@@ -20,6 +21,18 @@ export type BudgetDecisionPublic = {
   decided_by_user_id: string | null;
   decided_by_name: string | null;
   note: string | null;
+  /**
+   * @description The amount the decision was made on (that round's)
+   */
+  requested_amount_minor: number;
+  /**
+   * @description The currencies a budget request may be written in.
+   */
+  currency: BudgetCurrency;
+  /**
+   * @description The deputy signed this step
+   */
+  by_deputy: boolean;
   /**
    * Format: `date-time`
    */

@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { budgetBasisSchema } from "./budgetBasisSchema.js";
+import { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 
 /**
  * BudgetRequestUpdate
@@ -43,13 +44,10 @@ export const budgetRequestUpdateSchema = z.object({
     .union([z.string().max(500), z.null().nullable()])
     .optional(),
   /**
-   * Currency
+   * BudgetCurrency
+   * The currencies a budget request may be written in.
    */
-  currency: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
-    .optional()
-    .default("XCD"),
+  currency: budgetCurrencySchema.optional().default("XCD"),
   /**
    * Budgeted Amount Minor
    */
@@ -57,5 +55,5 @@ export const budgetRequestUpdateSchema = z.object({
   /**
    * Requested Amount Minor
    */
-  requested_amount_minor: z.int().min(0).max(100000000000),
+  requested_amount_minor: z.int().max(100000000000).gt(0),
 });

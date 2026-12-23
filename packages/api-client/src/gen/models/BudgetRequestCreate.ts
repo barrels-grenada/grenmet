@@ -4,6 +4,7 @@
  */
 
 import type { BudgetBasis } from "./BudgetBasis.js";
+import type { BudgetCurrency } from "./BudgetCurrency.js";
 
 /**
  * @description Saves a draft; sending it for decision is a separate step (``submit``).
@@ -27,17 +28,16 @@ export type BudgetRequestCreate = {
   replaces_item?: string | null;
   substitute_reason?: string | null;
   /**
-   * @pattern ^[A-Z]{3}$
+   * @description The currencies a budget request may be written in.
    * @default 'XCD'
    */
-  currency?: string;
+  currency?: BudgetCurrency;
   /**
    * @minimum 0
    * @maximum 100000000000
    */
   budgeted_amount_minor: number;
   /**
-   * @minimum 0
    * @maximum 100000000000
    */
   requested_amount_minor: number;

@@ -47,6 +47,12 @@ def upgrade() -> None:
         sa.Column("budgeted_amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("requested_amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("general_by_deputy", sa.Boolean(), nullable=False),
+        sa.Column(
+            "deputy_user_id",
+            sa.Uuid(),
+            sa.ForeignKey("user.id", name="budget_request_deputy_user_id_fkey"),
+            nullable=True,
+        ),
         sa.Column("submitted_at", sa.DateTime(), nullable=True),
         sa.Column("received_at", sa.DateTime(), nullable=True),
         sa.Column(
@@ -75,12 +81,13 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "budgeted_amount_minor >= 0 AND "
             f"budgeted_amount_minor <= {MAX_AMOUNT_MINOR} AND "
-            "requested_amount_minor >= 0 AND "
+            "requested_amount_minor > 0 AND "
             f"requested_amount_minor <= {MAX_AMOUNT_MINOR}",
             name="budget_request_amounts_check",
         ),
         sa.CheckConstraint(
-            "currency ~ '^[A-Z]{3}$'", name="budget_request_currency_check"
+            "currency IN ('XCD', 'USD', 'EUR', 'GBP')",
+            name="budget_request_currency_check",
         ),
         sa.CheckConstraint(
             "budget_year BETWEEN 2000 AND 2200", name="budget_request_budget_year_check"
@@ -121,6 +128,12 @@ def upgrade() -> None:
         ["received_by_user_id"],
         schema=SCHEMA,
     )
+    op.create_index(
+        "ix_stores_budget_request_deputy",
+        "budget_request",
+        ["deputy_user_id"],
+        schema=SCHEMA,
+    )
 
     op.create_table(
         "budget_request_decision",
@@ -146,6 +159,9 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column("note", sa.String(500), nullable=True),
+        sa.Column("requested_amount_minor", sa.BigInteger(), nullable=False),
+        sa.Column("currency", sa.String(3), nullable=False),
+        sa.Column("by_deputy", sa.Boolean(), nullable=False),
         sa.Column("decided_at", sa.DateTime(), nullable=False),
         sa.UniqueConstraint(
             "request_id",
@@ -168,6 +184,15 @@ def upgrade() -> None:
             name="budget_request_decision_decision_check",
         ),
         sa.CheckConstraint("round >= 1", name="budget_request_decision_round_check"),
+        sa.CheckConstraint(
+            "requested_amount_minor > 0 AND "
+            f"requested_amount_minor <= {MAX_AMOUNT_MINOR}",
+            name="budget_request_decision_amount_check",
+        ),
+        sa.CheckConstraint(
+            "currency IN ('XCD', 'USD', 'EUR', 'GBP')",
+            name="budget_request_decision_currency_check",
+        ),
         sa.CheckConstraint(
             "decision IN ('approved', 'not_needed') OR note IS NOT NULL",
             name="budget_request_decision_note_check",

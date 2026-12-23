@@ -31,6 +31,7 @@ from .exceptions import (
     StoresValidationError,
 )
 from .models import (
+    BudgetCurrency,
     BudgetDecisionKind,
     BudgetDeputy,
     BudgetRequest,
@@ -125,8 +126,9 @@ def _readable(
 ) -> bool:
     """The one reading rule (the list query ``_visible`` says the same in SQL).
 
-    The deputy sees a request only while it waits for them, or once they have decided
-    on it: never every request that ever went to a deputy."""
+    The deputy sees a request only while it waits for them (the person stored on it
+    when it reached the last step, not whoever is deputy today), or once they have
+    decided on it: never every request that ever went to a deputy."""
     if req.organisation_id != ctx.organisation_id:
         return False
     if req.requester_user_id == ctx.user.id:
@@ -138,8 +140,7 @@ def _readable(
         req.department_id in reach.readable_departments
         or reach.reads_whole_organisation
         or (
-            reach.is_deputy
-            and req.general_by_deputy
+            req.deputy_user_id == ctx.user.id
             and (req.status == S.WAITING_GENERAL or decided_by_me)
         )
     )
@@ -212,7 +213,7 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
 
 
 async def _read_key_held(
-    session: AsyncSession, ctx: Context, user_id: uuid.UUID
+    session: AsyncSession, organisation_id: str, user_id: uuid.UUID
 ) -> bool:
     """The person holds the budget read key in this organisation, through a role
     assignment in effect now (any scope: reading only needs a role to open the request)."""
@@ -224,7 +225,7 @@ async def _read_key_held(
     role_ids = {
         a.role_id
         for a in await active_assignments(session, user_id)
-        if a.organisation_id == ctx.organisation_id
+        if a.organisation_id == organisation_id
     }
     if not role_ids:
         return False
@@ -240,11 +241,55 @@ async def _read_key_held(
     )
 
 
+async def _hand_over_waiting(
+    session: AsyncSession, organisation_id: str, deputy_id: uuid.UUID
+) -> int:
+    """Requests at the last step that nobody who can sign holds: the person just
+    named takes them (never one they asked themselves or already signed a step of). A request whose stored
+    deputy can still sign stays with that person. Returns how many requests now
+    wait for ``deputy_id``."""
+    waiting = list(
+        (
+            await session.scalars(
+                select(BudgetRequest)
+                .where(
+                    BudgetRequest.organisation_id == organisation_id,
+                    BudgetRequest.status == S.WAITING_GENERAL,
+                    BudgetRequest.general_by_deputy.is_(True),
+                )
+                .order_by(BudgetRequest.id)
+                .with_for_update()
+            )
+        ).all()
+    )
+    can_sign: dict[uuid.UUID, bool] = {}
+    for req in waiting:
+        if req.requester_user_id == deputy_id or await _decided_in_round(
+            session, req, deputy_id
+        ):
+            continue
+        stored = req.deputy_user_id
+        if stored is not None and stored != deputy_id:
+            if stored not in can_sign:
+                can_sign[stored] = await _deputy_can_sign(
+                    session, organisation_id, stored
+                )
+            if can_sign[stored] and not await _decided_in_round(session, req, stored):
+                continue
+        req.deputy_user_id = deputy_id
+    await session.flush()
+    return sum(1 for req in waiting if req.deputy_user_id == deputy_id)
+
+
 async def set_deputy(
     session: AsyncSession, ctx: Context, user_id: uuid.UUID
 ) -> BudgetDeputyPublic:
     if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
         raise StoresPermissionError("Insufficient permission")
+    if user_id == ctx.user.id:
+        raise StoresValidationError(
+            "Nobody names themselves as deputy. Ask another administrator to do it."
+        )
     employed = await session.scalar(
         select(EmploymentRecord.id).where(
             EmploymentRecord.user_id == user_id,
@@ -256,26 +301,64 @@ async def set_deputy(
         raise StoresValidationError(
             "The deputy must be an active employee of the organisation"
         )
-    if not await _read_key_held(session, ctx, user_id):
+    if not await _read_key_held(session, ctx.organisation_id, user_id):
         raise StoresValidationError(
             "Give this person the role stores-budget-deputy first: without it "
             "they cannot open the requests they are asked to sign"
         )
-    audit_service.set_actor(session, ctx.user.id)
-    deputy = await session.get(BudgetDeputy, ctx.organisation_id, with_for_update=True)
-    if deputy is None:
-        session.add(
-            BudgetDeputy(
-                organisation_id=ctx.organisation_id,
-                user_id=user_id,
-                named_by_user_id=ctx.user.id,
-            )
+    own_open = await session.scalar(
+        select(BudgetRequest.id)
+        .where(
+            BudgetRequest.organisation_id == ctx.organisation_id,
+            BudgetRequest.requester_user_id == ctx.user.id,
+            BudgetRequest.general_by_deputy.is_(True),
+            BudgetRequest.status.in_(transitions.BUDGET_WAITING),
         )
-    else:
+        .limit(1)
+    )
+    if own_open is not None:
+        raise StoresStateError(
+            "You have a budget request of your own that the deputy signs or will "
+            "sign. Change the deputy once it is finished, or ask another "
+            "administrator to do it."
+        )
+    audit_service.set_actor(session, ctx.user.id)
+    # Two administrators naming the first deputy at once both find no row: the one
+    # that loses the insert (a savepoint, so the audit row of the insert is kept)
+    # falls through to the locked update, and answers 200 like the other.
+    try:
+        async with session.begin_nested():
+            session.add(
+                BudgetDeputy(
+                    organisation_id=ctx.organisation_id,
+                    user_id=user_id,
+                    named_by_user_id=ctx.user.id,
+                )
+            )
+    except IntegrityError:
+        pass
+    deputy = await session.scalar(
+        select(BudgetDeputy)
+        .where(BudgetDeputy.organisation_id == ctx.organisation_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if deputy is None:
+        raise StoresStateError("The deputy could not be named; try again")
+    if deputy.user_id != user_id:
         deputy.user_id = user_id
         deputy.named_by_user_id = ctx.user.id
         deputy.named_at = utc_now()
     await session.flush()
+    waiting = await _hand_over_waiting(session, ctx.organisation_id, user_id)
+    await notifications.budget_deputy_named(
+        session,
+        organisation_id=ctx.organisation_id,
+        deputy_id=user_id,
+        named_at=deputy.named_at.isoformat(),
+        waiting_count=waiting,
+        actor_id=ctx.user.id,
+    )
     return await get_deputy(session, ctx)
 
 
@@ -377,18 +460,20 @@ def _require_own_department(ctx: Context, req: BudgetRequest) -> None:
 
 
 async def _deputy_can_sign(
-    session: AsyncSession, ctx: Context, deputy_id: uuid.UUID
+    session: AsyncSession, organisation_id: str, deputy_id: uuid.UUID
 ) -> bool:
     """The named deputy is still an active employee and still holds the role that
     opens the requests they sign."""
     employed = await session.scalar(
         select(EmploymentRecord.id).where(
             EmploymentRecord.user_id == deputy_id,
-            EmploymentRecord.organisation_id == ctx.organisation_id,
+            EmploymentRecord.organisation_id == organisation_id,
             EmploymentRecord.status == EmploymentStatus.ACTIVE,
         )
     )
-    return employed is not None and await _read_key_held(session, ctx, deputy_id)
+    return employed is not None and await _read_key_held(
+        session, organisation_id, deputy_id
+    )
 
 
 async def _plan_submit(
@@ -412,7 +497,9 @@ async def _plan_submit(
     if (
         by_deputy
         and reach.deputy_user_id is not None
-        and not await _deputy_can_sign(session, ctx, reach.deputy_user_id)
+        and not await _deputy_can_sign(
+            session, ctx.organisation_id, reach.deputy_user_id
+        )
     ):
         raise StoresStateError(
             "You hold the last approval step yourself, so the organisation's "
@@ -421,6 +508,23 @@ async def _plan_submit(
             "to name another deputy, then submit again."
         )
     return SubmitPlan(frozenset(not_needed), by_deputy)
+
+
+async def _decided_in_round(
+    session: AsyncSession, req: BudgetRequest, user_id: uuid.UUID
+) -> bool:
+    """The person already signed an earlier step of this round: nobody decides twice
+    in a round, so they cannot also sign the last step."""
+    found = await session.scalar(
+        select(BudgetRequestDecision.id)
+        .where(
+            BudgetRequestDecision.request_id == req.id,
+            BudgetRequestDecision.round == req.round,
+            BudgetRequestDecision.decided_by_user_id == user_id,
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def _announce(
@@ -432,14 +536,27 @@ async def _announce(
     actor_id: uuid.UUID,
 ) -> None:
     """Tell whoever decides next. Nobody is told about a step that is not needed:
-    ``target`` is already the first needed one."""
+    ``target`` is already the first needed one.
+
+    When the request reaches the last step and the deputy signs it, the deputy of
+    this moment is stored on it and keeps it, whoever is named later. With no deputy
+    who can sign (none named, the asker, no longer employed, lost the role) the
+    column stays empty and the request waits for the next person named."""
+    if target is S.WAITING_GENERAL and req.general_by_deputy:
+        usable = (
+            deputy_id is not None
+            and deputy_id != req.requester_user_id
+            and await _deputy_can_sign(session, req.organisation_id, deputy_id)
+            and not await _decided_in_round(session, req, deputy_id)
+        )
+        req.deputy_user_id = deputy_id if usable else None
     rule = transitions.STEP_OF_STATE.get(target)
     await notifications.budget_waiting(
         session,
         req,
         reference(req.number),
         step=rule.step if rule else None,
-        deputy_id=deputy_id,
+        deputy_id=req.deputy_user_id,
         actor_id=actor_id,
     )
 
@@ -458,6 +575,9 @@ async def _apply_submit(
                 step=step,
                 decision=BudgetDecisionKind.NOT_NEEDED,
                 decided_by_user_id=None,
+                requested_amount_minor=req.requested_amount_minor,
+                currency=req.currency,
+                by_deputy=False,
             )
         )
     target = transitions.next_state_after(None, set(plan.not_needed))
@@ -480,7 +600,7 @@ def _fill(req: BudgetRequest, fields: BudgetRequestFields) -> None:
     req.basis = fields.basis
     req.replaces_item = fields.replaces_item
     req.substitute_reason = fields.substitute_reason
-    req.currency = fields.currency
+    req.currency = fields.currency.value
     req.budgeted_amount_minor = fields.budgeted_amount_minor
     req.requested_amount_minor = fields.requested_amount_minor
 
@@ -592,15 +712,23 @@ async def _check_decider(
     if req.requester_user_id == ctx.user.id:
         raise StoresPermissionError("Nobody decides about their own budget request")
     by_deputy = rule.when_asker_holds == "deputy" and req.general_by_deputy
+    if by_deputy and req.deputy_user_id is None:
+        raise StoresStateError(
+            "This budget request waits for a deputy: there was none who could sign "
+            "when it reached the last step. An administrator names one, and the "
+            "request goes to that person."
+        )
     authorised = (
-        reach.is_deputy if by_deputy else holds_step(reach, rule, req.department_id)
+        req.deputy_user_id == ctx.user.id
+        if by_deputy
+        else holds_step(reach, rule, req.department_id)
     )
     if not authorised:
         holds_another = any(
             holds_step(reach, other, req.department_id)
             for other in BUDGET_STEPS
             if other.step != rule.step
-        ) or (reach.is_deputy and req.general_by_deputy)
+        ) or (req.general_by_deputy and req.deputy_user_id == ctx.user.id)
         if holds_another:
             raise StoresStateError(
                 "This budget request is not waiting for your step "
@@ -633,6 +761,9 @@ async def _record(
             decision=kind,
             decided_by_user_id=ctx.user.id,
             note=note,
+            requested_amount_minor=req.requested_amount_minor,
+            currency=req.currency,
+            by_deputy=rule.when_asker_holds == "deputy" and req.general_by_deputy,
         )
     )
     try:
@@ -725,6 +856,7 @@ async def return_request(
     returned_round = req.round
     req.round += 1
     req.general_by_deputy = False
+    req.deputy_user_id = None
     await notifications.budget_told(
         session,
         req,
@@ -792,19 +924,18 @@ def _visible(ctx: Context, reach: Reach) -> ColumnElement[bool]:
         others.append(BudgetRequest.department_id.in_(reach.readable_departments))
     if reach.reads_whole_organisation:
         others.append(BudgetRequest.organisation_id == ctx.organisation_id)
-    if reach.is_deputy:
-        # The same rule as ``_readable``: a deputy request that waits for the deputy,
-        # or one this person has decided on.
-        decided_by_me = exists().where(
-            BudgetRequestDecision.request_id == BudgetRequest.id,
-            BudgetRequestDecision.decided_by_user_id == ctx.user.id,
+    # The same rule as ``_readable``: a request stored with this person as its
+    # deputy that waits for them, or one they have decided on.
+    decided_by_me = exists().where(
+        BudgetRequestDecision.request_id == BudgetRequest.id,
+        BudgetRequestDecision.decided_by_user_id == ctx.user.id,
+    )
+    others.append(
+        and_(
+            BudgetRequest.deputy_user_id == ctx.user.id,
+            or_(BudgetRequest.status == S.WAITING_GENERAL, decided_by_me),
         )
-        others.append(
-            and_(
-                BudgetRequest.general_by_deputy.is_(True),
-                or_(BudgetRequest.status == S.WAITING_GENERAL, decided_by_me),
-            )
-        )
+    )
     if not others:
         return own
     return or_(own, (BudgetRequest.status != S.DRAFT) & or_(*others))
@@ -830,8 +961,13 @@ def _waiting_for_me(ctx: Context, reach: Reach) -> ColumnElement[bool]:
         if rule.when_asker_holds == "deputy":
             # The deputy signs instead of the holders when the asker holds the step.
             held = and_(held, BudgetRequest.general_by_deputy.is_(False))
-            if reach.is_deputy:
-                held = or_(held, BudgetRequest.general_by_deputy.is_(True))
+            held = or_(
+                held,
+                and_(
+                    BudgetRequest.general_by_deputy.is_(True),
+                    BudgetRequest.deputy_user_id == ctx.user.id,
+                ),
+            )
         per_step.append(and_(BudgetRequest.status == rule.waiting, held))
     return and_(
         BudgetRequest.requester_user_id != ctx.user.id,
@@ -909,7 +1045,7 @@ def can_decide(
     ):
         return False
     if rule.when_asker_holds == "deputy" and req.general_by_deputy:
-        return reach.is_deputy
+        return req.deputy_user_id == ctx.user.id
     return holds_step(reach, rule, req.department_id)
 
 
@@ -1010,12 +1146,15 @@ async def to_public(
                 basis=req.basis,
                 replaces_item=req.replaces_item,
                 substitute_reason=req.substitute_reason,
-                currency=req.currency,
+                currency=BudgetCurrency(req.currency),
                 budgeted_amount_minor=req.budgeted_amount_minor,
                 requested_amount_minor=req.requested_amount_minor,
                 balance_minor=req.budgeted_amount_minor - req.requested_amount_minor,
                 over_budget=req.requested_amount_minor > req.budgeted_amount_minor,
                 general_by_deputy=req.general_by_deputy,
+                waiting_for_deputy=req.status is S.WAITING_GENERAL
+                and req.general_by_deputy
+                and req.deputy_user_id is None,
                 steps=steps,
                 decisions=[
                     BudgetDecisionPublic(
@@ -1028,6 +1167,9 @@ async def to_public(
                         if d.decided_by_user_id
                         else None,
                         note=d.note,
+                        requested_amount_minor=d.requested_amount_minor,
+                        currency=BudgetCurrency(d.currency),
+                        by_deputy=d.by_deputy,
                         decided_at=d.decided_at,
                     )
                     for d in decisions

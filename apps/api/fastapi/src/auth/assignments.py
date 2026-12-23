@@ -110,7 +110,10 @@ async def create_user_role_assignment(
     target = await session.get(User, assignment_in.user_id)
     if role is None or target is None:
         raise AppException("Role or user not found", 404)
-    from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+    from src.auth.delegation import (
+        DEPARTMENT_AUTHORITY_ROLES,
+        OTHER_DEPARTMENT_ROLES,
+    )
 
     if (
         role.name in DEPARTMENT_AUTHORITY_ROLES
@@ -127,8 +130,18 @@ async def create_user_role_assignment(
         employment is not None
         and db_assignment.scope == RoleAssignmentScope.DEPARTMENT
         and db_assignment.department_id != employment.department_id
+        and role.name not in OTHER_DEPARTMENT_ROLES
     ):
         raise AppException("Target must belong to the appointed department", 400)
+    if (
+        employment is not None
+        and db_assignment.scope == RoleAssignmentScope.DEPARTMENT
+        and role.name in OTHER_DEPARTMENT_ROLES
+        and employment.organisation_id != organisation_id
+    ):
+        raise AppException(
+            "Target must be employed in the department's organisation", 400
+        )
     if db_assignment.effective_to and db_assignment.effective_to <= utc_now():
         raise AppException("Expiry must be in the future", 400)
     if current_user is not None:

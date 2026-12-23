@@ -338,6 +338,8 @@ export type { BrowserSession } from "./BrowserSession.js";
 export type { BudgetApprove } from "./BudgetApprove.js";
 export type { BudgetBasis } from "./BudgetBasis.js";
 export { budgetBasis } from "./BudgetBasis.js";
+export type { BudgetCurrency } from "./BudgetCurrency.js";
+export { budgetCurrency } from "./BudgetCurrency.js";
 export type { BudgetDecisionKind } from "./BudgetDecisionKind.js";
 export { budgetDecisionKind } from "./BudgetDecisionKind.js";
 export type { BudgetDecisionPublic } from "./BudgetDecisionPublic.js";

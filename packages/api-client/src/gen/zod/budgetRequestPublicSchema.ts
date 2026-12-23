@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { budgetBasisSchema } from "./budgetBasisSchema.js";
+import { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 import { budgetDecisionPublicSchema } from "./budgetDecisionPublicSchema.js";
 import { budgetRequestStatusSchema } from "./budgetRequestStatusSchema.js";
 import { budgetStepPublicSchema } from "./budgetStepPublicSchema.js";
@@ -82,9 +83,10 @@ export const budgetRequestPublicSchema = z.object({
    */
   substitute_reason: z.union([z.string(), z.null().nullable()]),
   /**
-   * Currency
+   * BudgetCurrency
+   * The currencies a budget request may be written in.
    */
-  currency: z.string(),
+  currency: budgetCurrencySchema,
   /**
    * Budgeted Amount Minor
    */
@@ -106,6 +108,11 @@ export const budgetRequestPublicSchema = z.object({
    * General By Deputy
    */
   general_by_deputy: z.boolean(),
+  /**
+   * Waiting For Deputy
+   * The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy
+   */
+  waiting_for_deputy: z.boolean(),
   /**
    * Steps
    */

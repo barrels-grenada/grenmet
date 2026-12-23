@@ -3,13 +3,14 @@ from datetime import date
 from enum import Enum
 from typing import Annotated, Self
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
 from .models import (
     MAX_BUDGET_AMOUNT_MINOR,
     BudgetBasis,
+    BudgetCurrency,
     BudgetDecisionKind,
     BudgetRequestStatus,
     BudgetStep,
@@ -279,8 +280,9 @@ class StoresAccessPublic(BaseModel):
 
 # --- Budget requests -----------------------------------------------------------
 
-Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 Amount = Annotated[int, Field(ge=0, le=MAX_BUDGET_AMOUNT_MINOR)]
+#: What is asked for is more than nothing.
+RequestedAmount = Annotated[int, Field(gt=0, le=MAX_BUDGET_AMOUNT_MINOR)]
 
 
 class BudgetRequestFields(BaseModel):
@@ -296,9 +298,9 @@ class BudgetRequestFields(BaseModel):
         default=None, max_length=200, description="What the item stands in for"
     )
     substitute_reason: str | None = Field(default=None, max_length=500)
-    currency: Currency = "XCD"
+    currency: BudgetCurrency = BudgetCurrency.XCD
     budgeted_amount_minor: Amount
-    requested_amount_minor: Amount
+    requested_amount_minor: RequestedAmount
 
     @field_validator("item")
     @classmethod
@@ -393,6 +395,11 @@ class BudgetDecisionPublic(BaseModel):
     decided_by_user_id: uuid.UUID | None
     decided_by_name: str | None
     note: str | None
+    requested_amount_minor: int = Field(
+        description="The amount the decision was made on (that round's)"
+    )
+    currency: BudgetCurrency
+    by_deputy: bool = Field(description="The deputy signed this step")
     decided_at: UtcDateTime
 
 
@@ -414,12 +421,16 @@ class BudgetRequestPublic(BaseModel):
     basis: BudgetBasis
     replaces_item: str | None
     substitute_reason: str | None
-    currency: str
+    currency: BudgetCurrency
     budgeted_amount_minor: int
     requested_amount_minor: int
     balance_minor: int = Field(description="Budgeted less requested; negative is over")
     over_budget: bool
     general_by_deputy: bool
+    waiting_for_deputy: bool = Field(
+        description="The last step is the deputy's and nobody who can sign holds it: "
+        "it goes to the next person the organisation names deputy"
+    )
     steps: list[BudgetStepPublic]
     decisions: list[BudgetDecisionPublic]
     submitted_at: UtcDateTime | None

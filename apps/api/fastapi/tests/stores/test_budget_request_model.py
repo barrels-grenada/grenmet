@@ -55,9 +55,11 @@ async def test_a_valid_request_starts_as_a_draft_in_round_one(
     "changes",
     [
         {"requested_amount_minor": -1},
+        {"requested_amount_minor": 0},
         {"budgeted_amount_minor": -1},
         {"currency": "xcd"},
         {"currency": "XC"},
+        {"currency": "JPY"},
         {"budget_year": 1999},
         {"round": 0},
         {"basis": BudgetBasis.SUBSTITUTE},
@@ -110,6 +112,8 @@ def _decision(request: BudgetRequest, user_id: Any, **changes: Any) -> Any:
         "step": BudgetStep.MANAGER,
         "decision": BudgetDecisionKind.APPROVED,
         "decided_by_user_id": user_id,
+        "requested_amount_minor": 450_00,
+        "currency": "XCD",
     }
     values.update(changes)
     return BudgetRequestDecision(**values)

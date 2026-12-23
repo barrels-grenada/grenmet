@@ -124856,6 +124856,17 @@
         ],
         "title": "BudgetBasis"
       },
+      "BudgetCurrency": {
+        "type": "string",
+        "enum": [
+          "XCD",
+          "USD",
+          "EUR",
+          "GBP"
+        ],
+        "title": "BudgetCurrency",
+        "description": "The currencies a budget request may be written in."
+      },
       "BudgetDecisionKind": {
         "type": "string",
         "enum": [
@@ -124917,6 +124928,19 @@
             ],
             "title": "Note"
           },
+          "requested_amount_minor": {
+            "type": "integer",
+            "title": "Requested Amount Minor",
+            "description": "The amount the decision was made on (that round's)"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/BudgetCurrency"
+          },
+          "by_deputy": {
+            "type": "boolean",
+            "title": "By Deputy",
+            "description": "The deputy signed this step"
+          },
           "decided_at": {
             "type": "string",
             "format": "date-time",
@@ -124932,6 +124956,9 @@
           "decided_by_user_id",
           "decided_by_name",
           "note",
+          "requested_amount_minor",
+          "currency",
+          "by_deputy",
           "decided_at"
         ],
         "title": "BudgetDecisionPublic",
@@ -125118,9 +125145,7 @@
             "title": "Substitute Reason"
           },
           "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$",
-            "title": "Currency",
+            "$ref": "#/components/schemas/BudgetCurrency",
             "default": "XCD"
           },
           "budgeted_amount_minor": {
@@ -125132,7 +125157,7 @@
           "requested_amount_minor": {
             "type": "integer",
             "maximum": 100000000000.0,
-            "minimum": 0.0,
+            "exclusiveMinimum": 0.0,
             "title": "Requested Amount Minor"
           }
         },
@@ -125277,8 +125302,7 @@
             "title": "Substitute Reason"
           },
           "currency": {
-            "type": "string",
-            "title": "Currency"
+            "$ref": "#/components/schemas/BudgetCurrency"
           },
           "budgeted_amount_minor": {
             "type": "integer",
@@ -125300,6 +125324,11 @@
           "general_by_deputy": {
             "type": "boolean",
             "title": "General By Deputy"
+          },
+          "waiting_for_deputy": {
+            "type": "boolean",
+            "title": "Waiting For Deputy",
+            "description": "The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy"
           },
           "steps": {
             "items": {
@@ -125429,6 +125458,7 @@
           "balance_minor",
           "over_budget",
           "general_by_deputy",
+          "waiting_for_deputy",
           "steps",
           "decisions",
           "submitted_at",
@@ -125526,9 +125556,7 @@
             "title": "Substitute Reason"
           },
           "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$",
-            "title": "Currency",
+            "$ref": "#/components/schemas/BudgetCurrency",
             "default": "XCD"
           },
           "budgeted_amount_minor": {
@@ -125540,7 +125568,7 @@
           "requested_amount_minor": {
             "type": "integer",
             "maximum": 100000000000.0,
-            "minimum": 0.0,
+            "exclusiveMinimum": 0.0,
             "title": "Requested Amount Minor"
           }
         },

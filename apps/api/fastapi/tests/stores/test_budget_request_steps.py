@@ -374,14 +374,17 @@ async def test_a_deputy_who_signed_an_earlier_step_cannot_sign_the_last_one(
     assert (
         await act(async_client, deputy, created["id"], "approve")
     ).status_code == 200
-    stuck = await act(async_client, deputy, created["id"], "approve")
-    assert stuck.status_code == 409
-    assert "already decided" in stuck.json()["detail"]
+    # The deputy already signed this round, so the request reaches the last step
+    # with nobody who could sign it: it says so, and waits for the next one named.
     detail = (await read(async_client, gm, created["id"])).json()
     assert detail["status"] == "waiting_general"
+    assert detail["waiting_for_deputy"] is True
     assert detail["can_decide"] is False
+    stuck = await act(async_client, deputy, created["id"], "approve")
+    assert stuck.status_code == 409
+    assert "waits for a deputy" in stuck.json()["detail"]
 
-    # The organisation names another deputy; that counts for the request that waits.
+    # The organisation names another deputy; that person gets the request.
     replacement = await person(db_async, "dept_a", READ)
     await name_deputy(db_async, async_client, replacement)
     done = await act(async_client, replacement, created["id"], "approve")

@@ -43,6 +43,9 @@ test("a duty manager works the ops log and the incident pages", {
     await page.goto(base);
     await expect(page.getByText(NOW_TITLE)).toBeVisible();
     await expect(page.getByText("No active aviation warnings")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Public weather warnings" })
+    ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
 
     // Add an entry from the Now view.

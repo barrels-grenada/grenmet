@@ -144,7 +144,13 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not refresh, showing the picture from"
     );
-    expect(screen.getByText("No active aviation warnings")).toBeInTheDocument();
+    // The last picture had none, but nobody knows whether that is still true.
+    expect(screen.queryByText("No active aviation warnings")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Aviation warnings" })
+    ).toHaveTextContent(
+      "Aviation warnings cannot be read right now. None was active at 08:00. There may be one now."
+    );
   });
 
   it("marks the picture stale after 60 s without a good answer, even if no poll fails", async () => {

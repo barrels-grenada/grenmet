@@ -267,6 +267,49 @@ it("approves a pending registration through Add staff with department and role",
   );
 });
 
+it("reads the staff again, and keeps saying it, when the answer to an approval was lost", async () => {
+  let approved = false;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([
+        {
+          ...user,
+          registration_pending: !approved,
+          grade_id: "GMS_SENIOR_TECH",
+        },
+      ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, () => {
+      approved = true;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  expect(
+    await screen.findByText(
+      "staff@example.com: It is not known whether this was saved: something went wrong. Check the list of staff before you try again."
+    )
+  ).toHaveAttribute("role", "status");
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  expect(
+    screen.queryByRole("button", { name: "Approve staff access" })
+  ).toBeNull();
+});
+
 it("keeps the refusal visible when Add staff fails", async () => {
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/staff`, () =>

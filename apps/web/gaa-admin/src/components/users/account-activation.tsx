@@ -59,7 +59,8 @@ function ActivationDetails({
 }) {
   const fieldId = useId();
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
-  const issue = useAuthIssueActivation();
+  // The link stays in this panel only: the query library drops its answer at once.
+  const issue = useAuthIssueActivation({ mutation: { gcTime: 0 } });
   const revoke = useAuthRevokeActivation();
   const section = useRef<HTMLElement>(null);
   const stepUp = useStepUpRetry(section);
@@ -81,6 +82,7 @@ function ActivationDetails({
       });
       if (stepUp.isGone()) toast.info(linkNotShownMessage(user.email));
       else setLink(result);
+      issue.reset();
       await status.refetch();
     } catch (caught) {
       // Issuing a link needs a fresh two-step check (superuser-only action).

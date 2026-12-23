@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (GAA/GMS are the client; the portal serves GMS); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How each part of the GMS Admin app works, moved out of `apps/web/gaa-admin/AGENTS.md`
 so agents load it only when they work on that part. The AGENTS.md file keeps the
@@ -77,8 +77,10 @@ its role is still ticked. Closing Manage or switching people cancels the waiting
 change and what has not been sent yet. A toast tells what was not made, and any refusal
 or failure that arrives after that: the code prompt says it by itself (`notMade` of
 `useStepUpRetry().ask`), the rest checks whether its screen is still open. When the
-answer to a change never comes, it can have been stored all the same: the text says that
-this is not known (`notKnownMessage`), and what is stored is read again.
+answer to a change of roles, of the account, of the employment or of CMS access, or to Add
+staff, never comes, it can have been stored all the same. The text then says that this is
+not known (`notKnownMessage`), and what is stored is read again. The private links only
+say that it failed: a new one can be made at any time.
 The stored CMS access is read again in the same way. If it is not what the screen
 showed, nothing is sent, the field shows the new value and an alert says that the
 change was cancelled.

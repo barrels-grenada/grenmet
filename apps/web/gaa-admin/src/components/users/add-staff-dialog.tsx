@@ -15,12 +15,15 @@ import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { AddStaffForm } from "@/components/hr/setup/add-staff-form";
 import { readGrades } from "@/components/hr/setup/setup-api";
+import { invalidateKeys } from "@/lib/hr-invalidation";
 
 /** Add staff from the Users list: account, department, roles and approval in one step. */
 export function AddStaffDialog() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState("");
+  // Everything on the page, and anew what is being read for the first time right now.
+  const readAgain = () => invalidateKeys(queryClient, [[]]);
   const organisations = useHrGetOrganisations({ query: { enabled: open } });
   const choices = organisations.data ?? [];
   const organisationId =
@@ -74,8 +77,8 @@ export function AddStaffDialog() {
           <AddStaffForm
             grades={grades.data}
             key={organisationId}
-            onDone={() => queryClient.invalidateQueries()}
-            onNotKnown={() => queryClient.invalidateQueries()}
+            onDone={readAgain}
+            onNotKnown={readAgain}
             organisationId={organisationId}
           />
         )}

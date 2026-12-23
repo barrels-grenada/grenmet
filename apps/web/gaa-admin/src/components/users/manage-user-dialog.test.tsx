@@ -3228,6 +3228,34 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     }
   );
 
+  it("can change CMS access again after an answer was lost, with no list to tell what is stored", async () => {
+    const said = vi.spyOn(toast, "success");
+    said.mockClear();
+    let answers = false;
+    server.use(
+      noRecord(),
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        storedUser = { ...USER, ...((await request.json()) as object) };
+        return answers
+          ? HttpResponse.json(storedUser)
+          : new HttpResponse(null, { status: 502 });
+      })
+    );
+    renderManage();
+    const access = await screen.findByRole("combobox", { name: "CMS access" });
+    const save = screen.getByRole("button", { name: "Save CMS access" });
+    fireEvent.change(access, { target: { value: "writer" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(said).toHaveBeenCalledOnce());
+    await waitFor(() => expect(save).toBeEnabled());
+    answers = true;
+    fireEvent.change(access, { target: { value: "publisher" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    expect(storedUser.cms_access).toBe("publisher");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("changes no CMS access when the person has become an administrator meanwhile", async () => {
     const said = vi.spyOn(toast, "info");
     said.mockClear();

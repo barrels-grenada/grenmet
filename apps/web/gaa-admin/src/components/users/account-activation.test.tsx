@@ -141,6 +141,35 @@ it("requires identity confirmation, displays blockers, and can revoke a private 
     ).not.toBeInTheDocument()
   );
 });
+it("keeps the private link nowhere once its panel is closed", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = render(
+    <SecurityUrlProvider url="https://auth.example/security">
+      <QueryClientProvider client={client}>
+        <AccountActivation open user={user} />
+      </QueryClientProvider>
+    </SecurityUrlProvider>
+  );
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create activation link" })
+  );
+  await screen.findByDisplayValue(
+    "https://auth.example/activate#token=private"
+  );
+  unmount();
+  const kept = () =>
+    JSON.stringify(
+      client
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state)
+    );
+  await waitFor(() => expect(kept()).not.toContain("token=private"));
+});
+
 it("asks for the authenticator code when issuing a link needs step-up, then issues once (#3424)", async () => {
   let posts = 0;
   server.use(

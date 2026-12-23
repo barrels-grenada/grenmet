@@ -881,7 +881,9 @@ it("shows the saved CMS access again although the list could not be read since",
   ).toHaveValue("writer");
 });
 
-it("shows what is stored when the answer to a CMS change never came", async () => {
+it("takes a CMS change as made when only its answer was lost", async () => {
+  const said = vi.spyOn(toast, "success");
+  said.mockClear();
   const [person] = USERS.data;
   let stored = "none";
   server.use(
@@ -907,12 +909,12 @@ it("shows what is stored when the answer to a CMS change never came", async () =
     { target: { value: "publisher" } }
   );
   fireEvent.click(manage.getByRole("button", { name: "Save CMS access" }));
-  await waitFor(() => expect(stored).toBe("publisher"));
   await waitFor(() =>
-    expect(
-      manage.getByRole("button", { name: "Save CMS access" })
-    ).toBeEnabled()
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      "CMS access of gexample07 updated. They must sign in to the CMS again."
+    )
   );
+  expect(manage.queryByRole("alert")).toBeNull();
   fireEvent.click(manage.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const again = await openManageDialog(table);

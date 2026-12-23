@@ -140,8 +140,16 @@ export function CmsAccessControl({
       authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
     ]);
 
-  /** Without a refusal it can have been stored all the same: the list says what is. */
-  async function sayFailed(refused: boolean) {
+  /** The person, when the change is stored after all and only its answer was lost. */
+  async function readStored(error: unknown): Promise<UserPublic | null> {
+    const person = isRefusal(error) ? null : await readPerson();
+    return person && (person.cms_access ?? "none") === cmsAccess
+      ? person
+      : null;
+  }
+
+  async function sayFailed(error: unknown) {
+    const refused = isRefusal(error);
     const text = refused
       ? cmsNotChangedMessage(user.username, "the server refused it")
       : notKnownMessage(
@@ -151,6 +159,22 @@ export function CmsAccessControl({
     if (isClosed()) toast.error(text);
     else setCmsError(text);
     if (!refused) await readAgain();
+  }
+
+  /** What was asked for is stored: the screen and the list take it over. */
+  async function finish(
+    started: typeof session.current,
+    changed: UserPublic,
+    remember: ReturnType<typeof rememberUser>
+  ) {
+    if (session.current === started) {
+      session.current = { open, stored: cmsAccess };
+    }
+    remember(changed, "cms_access");
+    await readAgain();
+    toast.success(
+      `CMS access of ${user.username} updated. They must sign in to the CMS again.`
+    );
   }
 
   async function saveCmsAccess(afterStepUp = false) {
@@ -163,14 +187,7 @@ export function CmsAccessControl({
         path: { user_id: user.id },
         body: { cms_access: cmsAccess },
       });
-      if (session.current === started) {
-        session.current = { open, stored: cmsAccess };
-      }
-      remember(changed, "cms_access");
-      await readAgain();
-      toast.success(
-        `CMS access of ${user.username} updated. They must sign in to the CMS again.`
-      );
+      await finish(started, changed, remember);
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (isClosed() || session.current !== started) sayEnded();
@@ -183,7 +200,9 @@ export function CmsAccessControl({
         return;
       }
       reportError(error, "cms-access");
-      await sayFailed(isRefusal(error));
+      const stored = await readStored(error);
+      if (stored) await finish(started, stored, remember);
+      else await sayFailed(error);
     }
   }
 

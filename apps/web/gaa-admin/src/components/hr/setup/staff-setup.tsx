@@ -98,7 +98,11 @@ function StaffEditor({
             expectedUserId={staff.user_id}
             grades={grades}
             onDone={(result) => {
-              onAdded(result.message);
+              onAdded(`Done. ${result.message}`);
+              onSaved();
+            }}
+            onNotKnown={(text) => {
+              onAdded(text);
               onSaved();
             }}
             organisationId={organisationId}
@@ -616,7 +620,7 @@ export function StaffSetupManager({
   if (error) return <p role="alert">{error}</p>;
   return (
     <div className="space-y-6">
-      {added && <p role="status">Done. {added}</p>}
+      {added && <p role="status">{added}</p>}
       <p>
         Complete verified staff details here.{" "}
         <Link className="underline" href="/users">

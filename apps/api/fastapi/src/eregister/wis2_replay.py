@@ -1,0 +1,176 @@
+"""What WMO's public network holds for one station, read from outside (#4756).
+
+The source is a WIS2 Global Replay: the Global Service that keeps about a day of the
+notification messages it hears from the Global Brokers, over plain HTTPS and without a
+key. A message under the ``cache/`` topic says that a Global Cache, run by another
+centre, holds the report. Messages of small reports carry the report itself.
+
+Everything read here is untrusted. Only the one fixed address is asked: links inside a
+message are never followed. A source that cannot be read, is behind, or answers only in
+part raises ``ReplayError``: "could not look" is never "not there".
+"""
+
+import asyncio
+import base64
+import binascii
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
+
+import httpx
+
+ITEMS_URL: Final = (
+    "https://wis2-grep.weather.gc.ca/collections/wis2-notification-messages/items"
+)
+USER_AGENT: Final = "barrels-grenada-verification"
+TIMEOUT_SECONDS: Final = 10.0
+#: The whole look, both requests: a source that drips bytes cannot hold the job.
+LOOK_SECONDS: Final = 40.0
+MAX_BYTES: Final = 3_000_000
+MAX_MESSAGES: Final = 1000
+#: A surface report is a few hundred bytes. Anything larger is not decoded.
+MAX_REPORT_BYTES: Final = 20_000
+#: The source hears thousands of messages in this time. None at all: it stands still.
+FRESH_WITHIN: Final = timedelta(minutes=15)
+
+
+class ReplayError(Exception):
+    """The network could not be read; ``reason`` is a fixed word for the log."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class CachedReport:
+    """One Global Cache message. ``bufr`` is None when it carries no usable report."""
+
+    observed_at: datetime | None
+    bufr: bytes | None
+
+
+def make_client() -> httpx.AsyncClient:
+    """Ignores proxy and netrc environment settings and never redirects."""
+    return httpx.AsyncClient(
+        timeout=TIMEOUT_SECONDS,
+        follow_redirects=False,
+        trust_env=False,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/geo+json"},
+    )
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def _get(client: httpx.AsyncClient, params: dict[str, str]) -> dict[str, Any]:
+    body = bytearray()
+    try:
+        async with client.stream("GET", ITEMS_URL, params=params) as response:
+            if response.status_code != 200:
+                raise ReplayError("http_status")
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > MAX_BYTES:
+                    raise ReplayError("too_large")
+    except httpx.TimeoutException as exc:
+        raise ReplayError("timeout") from exc
+    except httpx.HTTPError as exc:
+        raise ReplayError("http_error") from exc
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError) as exc:
+        raise ReplayError("not_json") from exc
+    if (
+        not isinstance(payload, dict)
+        or not isinstance(payload.get("features"), list)
+        or type(payload.get("numberMatched")) is not int
+    ):
+        raise ReplayError("malformed")
+    return payload
+
+
+def _time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+        return parsed.astimezone(UTC) if parsed.tzinfo else None
+    except ValueError, OverflowError:
+        return None
+
+
+def _bufr(content: object) -> bytes | None:
+    if not isinstance(content, dict) or content.get("encoding") != "base64":
+        return None
+    value = content.get("value")
+    if not isinstance(value, str) or len(value) > MAX_REPORT_BYTES * 2:
+        return None
+    try:
+        report = base64.b64decode(value, validate=True)
+    except binascii.Error, ValueError:
+        return None
+    if len(report) > MAX_REPORT_BYTES or not report.startswith(b"BUFR"):
+        return None
+    return report
+
+
+async def cached_reports(
+    client: httpx.AsyncClient,
+    *,
+    wigos_id: str,
+    topic: str,
+    since: datetime,
+    now: datetime,
+) -> list[CachedReport]:
+    """The distinct reports of the station that Global Caches announced since ``since``.
+
+    ``topic`` is the ``cache/`` topic. Several caches announce one report, so equal
+    reports count once. Raises ``ReplayError`` when the answer proves nothing.
+    """
+    try:
+        async with asyncio.timeout(LOOK_SECONDS):
+            pulse = await _get(
+                client,
+                {
+                    "f": "json",
+                    "limit": "1",
+                    # The source filters ``datetime`` on the time of publication.
+                    "datetime": f"{_stamp(now - FRESH_WITHIN)}/{_stamp(now)}",
+                },
+            )
+            if pulse["numberMatched"] == 0:
+                raise ReplayError("behind")
+            payload = await _get(
+                client,
+                {
+                    "f": "json",
+                    "limit": str(MAX_MESSAGES),
+                    "wigos_station_identifier": wigos_id,
+                    "topic": topic,
+                    "datetime": f"{_stamp(since)}/..",
+                },
+            )
+    except TimeoutError as exc:
+        raise ReplayError("timeout") from exc
+    if payload["numberMatched"] > len(payload["features"]):
+        raise ReplayError("incomplete")
+    found: dict[CachedReport, None] = {}
+    for feature in payload["features"]:
+        properties = feature.get("properties") if isinstance(feature, dict) else None
+        if not isinstance(properties, dict):
+            raise ReplayError("malformed")
+        # Checked again here: a source that ignores a filter must prove nothing.
+        if (
+            properties.get("topic") != topic
+            or properties.get("wigos_station_identifier") != wigos_id
+        ):
+            continue
+        found[
+            CachedReport(
+                _time(properties.get("datetime")), _bufr(properties.get("content"))
+            )
+        ] = None
+    return list(found)

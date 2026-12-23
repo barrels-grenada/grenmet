@@ -67,3 +67,19 @@ async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
             extra={"area": "worker", "error_type": type(exc).__name__},
         )
         return 0
+
+
+@monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
+async def check_network_seen(ctx: dict[str, Any]) -> int:
+    """Alert when an approved hour is not on WMO's network (#4756). Reads only."""
+    from src.database import async_session_factory
+    from src.eregister import database as register_database
+    from src.eregister import network_seen
+
+    register = register_database.create_session()
+    if register is None:
+        return 0
+    async with register, async_session_factory() as session:
+        return await network_seen.run(
+            session=session, register=register, redis=ctx.get("redis")
+        )

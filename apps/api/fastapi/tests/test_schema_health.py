@@ -1,12 +1,11 @@
 """The migrated schema stays healthy (#2196, part 1 of 3).
 
-Runs our own catalog queries (``tests/schema_health.py``; idea credited to
-Splinter, the Supabase advisor, PostgreSQL licence) over every database the
+Runs our own catalog queries (``src/operations/schema_checks.py``) over every database the
 suite migrates: the main database and one fresh database each for wxproducts,
 wxwatch, eregister, janitorial and transport (each is built by its own
 ``alembic upgrade head``).
 
-Known exceptions live in ``tests/schema_health_allowlist.txt``, one per line:
+Known exceptions live in ``src/operations/schema_checks_known.txt``, one per line:
 ``check | database | identifier | reason``. A finding that is not listed fails,
 a line without a reason fails, and a line that matches nothing fails, so the
 list can only shrink as the schema is fixed.
@@ -24,13 +23,16 @@ from sqlalchemy.engine import Connection, Engine, make_url
 
 from alembic import command
 from src.config import settings
-from tests.schema_health import CHECKS, NON_ALLOWLISTABLE, run_check
+from src.operations.schema_checks import (
+    CHECKS,
+    NON_ALLOWLISTABLE,
+    Finding,
+    load_known,
+    run_check,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-ALLOWLIST = Path(__file__).with_name("schema_health_allowlist.txt")
 SEPARATE_DATABASES = ("wxproducts", "wxwatch", "eregister", "janitorial", "transport")
-
-Finding = tuple[str, str, str]
 
 
 def _migrate(engine: Engine, domain: str) -> None:
@@ -92,47 +94,21 @@ def findings(migrated_databases: dict[str, Engine]) -> set[Finding]:
     return found
 
 
-def load_allowlist(path: Path = ALLOWLIST) -> tuple[dict[Finding, str], list[str]]:
-    """Parse the allowlist into ``{finding: reason}`` plus a list of bad lines."""
-    entries: dict[Finding, str] = {}
-    problems: list[str] = []
-    for number, raw in enumerate(path.read_text().splitlines(), start=1):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = [part.strip() for part in line.split(" | ", 3)]
-        if len(parts) != 4 or not parts[3]:
-            problems.append(
-                f"line {number}: needs 'check | database | identifier | reason'"
-            )
-            continue
-        check, database, identifier, reason = parts
-        if check not in CHECKS or check in NON_ALLOWLISTABLE:
-            problems.append(
-                f"line {number}: unknown or non-allowlistable check {check!r}"
-            )
-            continue
-        if (check, database, identifier) in entries:
-            problems.append(f"line {number}: listed twice")
-        entries[(check, database, identifier)] = reason
-    return entries, problems
-
-
 def _format(items: set[Finding]) -> str:
     return "\n".join(f"{c} | {d} | {i} | <reason>" for c, d, i in sorted(items))
 
 
 def test_allowlist_is_well_formed() -> None:
-    _, problems = load_allowlist()
+    _, problems = load_known()
     assert problems == [], "\n".join(problems)
 
 
 def test_no_new_schema_problems(findings: set[Finding]) -> None:
-    allowed, _ = load_allowlist()
+    allowed, _ = load_known()
     new = {f for f in findings if f[0] not in NON_ALLOWLISTABLE} - set(allowed)
     assert new == set(), (
         "schema health: fix the migration, or (only with a real reason) add to "
-        f"tests/schema_health_allowlist.txt:\n{_format(new)}"
+        f"src/operations/schema_checks_known.txt:\n{_format(new)}"
     )
 
 
@@ -146,7 +122,7 @@ def test_no_unpinned_security_definer_functions(findings: set[Finding]) -> None:
 
 
 def test_allowlist_has_no_stale_entries(findings: set[Finding]) -> None:
-    allowed, _ = load_allowlist()
+    allowed, _ = load_known()
     stale = set(allowed) - findings
     assert stale == set(), (
         "these allowlist entries match nothing any more; delete the lines:\n"
@@ -165,7 +141,7 @@ def test_allowlist_loader_rejects_missing_reasons(tmp_path: Path) -> None:
         "security_definer_function_unpinned | main | public.f() | no\n"
         "no_primary_key | main | public.a | again\n"
     )
-    entries, problems = load_allowlist(path)
+    entries, problems = load_known(path)
     assert list(entries) == [("no_primary_key", "main", "public.a")]
     assert len(problems) == 5
 
@@ -326,3 +302,85 @@ def test_detects_security_definer_view(probe: Connection) -> None:
         )
     )
     assert _probe_findings(probe, "security_definer_view") == [f"{PROBE}.definer"]
+
+
+def test_detects_rules_that_do_not_hold(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE TABLE {PROBE}.parent (id int PRIMARY KEY);
+            CREATE TABLE {PROBE}.child (p int, q int CHECK (q > 0));
+            ALTER TABLE {PROBE}.child ADD CONSTRAINT unseen
+                FOREIGN KEY (p) REFERENCES {PROBE}.parent NOT VALID;
+            """
+        )
+    )
+    assert _probe_findings(probe, "constraint_not_validated") == [
+        f"{PROBE}.child:unseen"
+    ]
+    probe.execute(text(f"ALTER TABLE {PROBE}.child VALIDATE CONSTRAINT unseen"))
+    assert _probe_findings(probe, "constraint_not_validated") == []
+
+
+def test_detects_an_index_whose_build_failed(probe: Connection) -> None:
+    probe.execute(text(f"CREATE TABLE {PROBE}.t (a int)"))
+    probe.execute(text(f"CREATE INDEX t_good ON {PROBE}.t (a)"))
+    probe.execute(text(f"CREATE UNIQUE INDEX t_broken ON {PROBE}.t (a)"))
+    # What a failed CREATE INDEX CONCURRENTLY leaves; that needs its own transaction.
+    probe.execute(
+        text(
+            "UPDATE pg_index SET indisvalid = false "
+            "WHERE indexrelid = CAST(:broken AS regclass)"
+        ),
+        {"broken": f"{PROBE}.t_broken"},
+    )
+    assert _probe_findings(probe, "invalid_index") == [f"{PROBE}.t:t_broken"]
+
+
+def test_detects_an_id_with_no_foreign_key(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE TABLE {PROBE}.route (id int PRIMARY KEY);
+            CREATE TABLE {PROBE}.buses (id int PRIMARY KEY);
+            CREATE TABLE {PROBE}.trip (
+                id int PRIMARY KEY,
+                route_id int,
+                bus_id int REFERENCES {PROBE}.buses,
+                device_id int,
+                parent_route_id text
+            );
+            """
+        )
+    )
+    assert _probe_findings(probe, "id_without_foreign_key") == [
+        f"{PROBE}.trip.route_id"
+    ]
+    probe.execute(
+        text(
+            f"ALTER TABLE {PROBE}.trip ADD FOREIGN KEY (route_id) REFERENCES {PROBE}.route"
+        )
+    )
+    assert _probe_findings(probe, "id_without_foreign_key") == []
+
+
+def test_detects_a_status_that_takes_any_text(probe: Connection) -> None:
+    probe.execute(
+        text(
+            f"""
+            CREATE TYPE {PROBE}.phase AS ENUM ('open', 'closed');
+            CREATE TABLE {PROBE}.t (
+                status text,
+                old_state varchar(20),
+                ruled_status text CHECK (ruled_status IN ('open', 'closed')),
+                phase_status {PROBE}.phase,
+                runway_status varchar(1000),
+                statusnote text
+            );
+            """
+        )
+    )
+    assert _probe_findings(probe, "status_without_rule") == [
+        f"{PROBE}.t.old_state",
+        f"{PROBE}.t.status",
+    ]

@@ -1,4 +1,8 @@
-"""Schema health queries over the migrated databases (#2196, part 1).
+"""Questions about the structure of a database (#2196).
+
+``tests/test_schema_health.py`` asks them of the databases our migrations build,
+``database_report.py`` of the ones an installation runs on. What is known and may
+stay for now is in ``schema_checks_known.txt``, each line with its reason.
 
 The idea (not the code) comes from Splinter, the lint set behind Supabase's
 database advisor (PostgreSQL licence). Each check below is our own query over
@@ -10,6 +14,8 @@ Splinter numbers: 0001 unindexed foreign keys, 0004 no primary key, 0009
 duplicate index, 0010 security-definer view, 0011 mutable function
 ``search_path``, 0014 extension in ``public``.
 """
+
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -26,6 +32,30 @@ _OUR_RELATION = """
     )
 """
 
+# A covering index is valid, not partial, and starts with the columns of the key
+# in the same order.
+_NO_COVERING_INDEX = """
+    NOT EXISTS (
+        SELECT 1 FROM pg_index i
+        WHERE i.indrelid = con.conrelid
+          AND i.indisvalid
+          AND i.indpred IS NULL
+          AND i.indnkeyatts >= cardinality(con.conkey)
+          AND NOT EXISTS (
+              SELECT 1 FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, pos)
+              WHERE (i.indkey::int2[])[k.pos - 1] IS DISTINCT FROM k.attnum
+          )
+    )
+"""
+
+
+def with_fragments(query: str) -> str:
+    """Put the shared conditions into a query over ``c``, ``n`` and ``con``."""
+    return query.replace("__OUR_RELATION__", _OUR_RELATION).replace(
+        "__NO_COVERING_INDEX__", _NO_COVERING_INDEX
+    )
+
+
 UNINDEXED_FOREIGN_KEYS = """
 SELECT n.nspname || '.' || c.relname || ':' || con.conname
 FROM pg_constraint con
@@ -34,19 +64,7 @@ JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE con.contype = 'f'
   AND con.conparentid = 0
   AND __OUR_RELATION__
-  AND NOT EXISTS (
-      -- A covering index is valid, not partial, and starts with the FK
-      -- columns in the same order.
-      SELECT 1 FROM pg_index i
-      WHERE i.indrelid = con.conrelid
-        AND i.indisvalid
-        AND i.indpred IS NULL
-        AND i.indnkeyatts >= cardinality(con.conkey)
-        AND NOT EXISTS (
-            SELECT 1 FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, pos)
-            WHERE (i.indkey::int2[])[k.pos - 1] IS DISTINCT FROM k.attnum
-        )
-  )
+  AND __NO_COVERING_INDEX__
 ORDER BY 1
 """
 
@@ -158,12 +176,93 @@ WHERE p.prosecdef
 ORDER BY 1
 """
 
+# Weak rules: the database accepts what the rule was meant to keep out.
+
+# Added without a look at the rows that were there (NOT VALID), or not applied at
+# all (NOT ENFORCED, PostgreSQL 18; the column is missing on older servers).
+CONSTRAINTS_NOT_VALIDATED = """
+SELECT n.nspname || '.' || c.relname || ':' || con.conname
+FROM pg_constraint con
+JOIN pg_class c ON c.oid = con.conrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE (NOT con.convalidated OR to_jsonb(con) ->> 'conenforced' = 'false')
+  AND __OUR_RELATION__
+ORDER BY 1
+"""
+
+# Left behind by a build that failed: no query uses it.
+INVALID_INDEXES = """
+SELECT n.nspname || '.' || c.relname || ':' || ic.relname
+FROM pg_index i
+JOIN pg_class ic ON ic.oid = i.indexrelid
+JOIN pg_class c ON c.oid = i.indrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE NOT i.indisvalid
+  AND __OUR_RELATION__
+ORDER BY 1
+"""
+
+# ``<table>_id`` with the type of that table's key, in the same schema. An id of a
+# table in another schema belongs to another module and has no key on purpose
+# (ADR-0077).
+IDS_WITHOUT_FOREIGN_KEY = """
+SELECT DISTINCT n.nspname || '.' || c.relname || '.' || a.attname
+FROM pg_attribute a
+JOIN pg_class c ON c.oid = a.attrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_class target ON target.relnamespace = c.relnamespace
+  AND target.oid <> c.oid
+  AND target.relkind IN ('r', 'p')
+  AND target.relname IN (
+      left(a.attname, -3), left(a.attname, -3) || 's', left(a.attname, -3) || 'es'
+  )
+JOIN pg_constraint pk ON pk.conrelid = target.oid AND pk.contype = 'p'
+  AND cardinality(pk.conkey) = 1
+JOIN pg_attribute key ON key.attrelid = target.oid AND key.attnum = pk.conkey[1]
+  AND key.atttypid = a.atttypid
+WHERE c.relkind IN ('r', 'p')
+  AND NOT c.relispartition
+  AND a.attnum > 0
+  AND NOT a.attisdropped
+  AND a.attname LIKE '%\\_id'
+  AND __OUR_RELATION__
+  AND NOT EXISTS (
+      SELECT 1 FROM pg_constraint con
+      WHERE con.conrelid = c.oid AND con.contype = 'f'
+        AND a.attnum = ANY (con.conkey)
+  )
+ORDER BY 1
+"""
+
+# A short text named ``status`` or ``state`` with no CHECK. Longer ones are remarks.
+STATUS_WITHOUT_RULE = """
+SELECT n.nspname || '.' || c.relname || '.' || a.attname
+FROM pg_attribute a
+JOIN pg_class c ON c.oid = a.attrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_type t ON t.oid = a.atttypid
+WHERE c.relkind IN ('r', 'p')
+  AND NOT c.relispartition
+  AND a.attnum > 0
+  AND NOT a.attisdropped
+  AND a.attname ~ '(^|_)(status|state)$'
+  AND t.typcategory = 'S'
+  AND (a.atttypmod = -1 OR a.atttypmod - 4 <= 80)
+  AND __OUR_RELATION__
+  AND NOT EXISTS (
+      SELECT 1 FROM pg_constraint con
+      WHERE con.conrelid = c.oid AND con.contype = 'c'
+        AND a.attnum = ANY (con.conkey)
+  )
+ORDER BY 1
+"""
+
 #: Checks that fail outright: no allowlist line can excuse a finding.
 NON_ALLOWLISTABLE = frozenset({"security_definer_function_unpinned"})
 
 #: Check name -> query. The names are the first column of the allowlist.
 CHECKS: dict[str, str] = {
-    k: v.replace("__OUR_RELATION__", _OUR_RELATION)
+    k: with_fragments(v)
     for k, v in {
         "unindexed_foreign_key": UNINDEXED_FOREIGN_KEYS,
         "no_primary_key": TABLES_WITHOUT_PRIMARY_KEY,
@@ -172,8 +271,20 @@ CHECKS: dict[str, str] = {
         "security_definer_function_unpinned": SECURITY_DEFINER_FUNCTIONS_UNPINNED,
         "extension_in_public": EXTENSIONS_IN_SCHEMA,
         "security_definer_view": SECURITY_DEFINER_VIEWS,
+        "constraint_not_validated": CONSTRAINTS_NOT_VALIDATED,
+        "invalid_index": INVALID_INDEXES,
+        "id_without_foreign_key": IDS_WITHOUT_FOREIGN_KEY,
+        "status_without_rule": STATUS_WITHOUT_RULE,
     }.items()
 }
+
+KNOWN = Path(__file__).with_name("schema_checks_known.txt")
+
+#: A reason with these words is a debt. Any other reason is a decision.
+TO_REPAIR = "follow-up migration"
+
+#: check, database, identifier
+Finding = tuple[str, str, str]
 
 
 def run_check(connection: Connection, check: str) -> list[str]:
@@ -181,3 +292,29 @@ def run_check(connection: Connection, check: str) -> list[str]:
     query = text(CHECKS[check])
     params = {"schema": "public"} if check == "extension_in_public" else {}
     return [row[0] for row in connection.execute(query, params)]
+
+
+def load_known(path: Path = KNOWN) -> tuple[dict[Finding, str], list[str]]:
+    """The findings that may stay, with their reasons, and the lines that say none."""
+    entries: dict[Finding, str] = {}
+    problems: list[str] = []
+    for number, raw in enumerate(path.read_text().splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split(" | ", 3)]
+        if len(parts) != 4 or not parts[3]:
+            problems.append(
+                f"line {number}: needs 'check | database | identifier | reason'"
+            )
+            continue
+        check, database, identifier, reason = parts
+        if check not in CHECKS or check in NON_ALLOWLISTABLE:
+            problems.append(
+                f"line {number}: unknown or non-allowlistable check {check!r}"
+            )
+            continue
+        if (check, database, identifier) in entries:
+            problems.append(f"line {number}: listed twice")
+        entries[(check, database, identifier)] = reason
+    return entries, problems

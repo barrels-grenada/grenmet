@@ -25,10 +25,8 @@ export interface ShownBus extends PlannedBus {
 
 /** A bus Transport took out of today's service. */
 export interface CancelledShown {
-  /** When the rider would have got on; at the own stop when `atMyStop`. */
+  /** When the rider would have got on: at the own stop, or where the bus home leaves. */
   readonly at: Date;
-  /** Only the time at the own stop is known, not when the bus home leaves. */
-  readonly atMyStop: boolean;
   readonly key: string;
   readonly reason: string;
   readonly routeNumber: number;
@@ -41,6 +39,8 @@ export interface RiderAnswer {
   readonly cancelled: readonly CancelledShown[];
   /** True or false when the server said so today; null when nobody has. */
   readonly holiday: boolean | null;
+  /** The server has a public holiday for tomorrow; false says nothing. */
+  readonly holidayTomorrow: boolean;
   /** The last bus of today that has gone. */
   readonly lastLeft: Date | null;
   /** On a holiday: the everyday bus people expect that does not run. */
@@ -155,22 +155,15 @@ const tripKey = (tripId: number, day: string) => `${tripId}:${day}`;
 /** The cancelled buses the server named, in time order. */
 function cancelledBuses(
   board: NextBusBoard | null,
-  plans: readonly PlannedBus[],
   way: Way
 ): CancelledShown[] {
   return (board?.cancelled ?? [])
-    .map((bus) => {
-      const plan = plans.find(
-        (item) => item.tripId === bus.tripId && item.day === bus.serviceDate
-      );
-      return {
-        at: plan ? boardingTime(plan, way) : new Date(bus.scheduledAt),
-        atMyStop: way === "home" && plan === undefined,
-        key: tripKey(bus.tripId, bus.serviceDate),
-        reason: bus.reason,
-        routeNumber: bus.routeNumber,
-      };
-    })
+    .map((bus) => ({
+      at: new Date(way === "work" ? bus.scheduledAt : bus.departsAt),
+      key: tripKey(bus.tripId, bus.serviceDate),
+      reason: bus.reason,
+      routeNumber: bus.routeNumber,
+    }))
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
@@ -191,11 +184,16 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
   const today = dayOf(now);
   // A holiday the server named holds for that whole day, also without signal.
   const holiday = holidayToday([board, question.otherBoard], today);
+  const holidayTomorrow = [board, question.otherBoard].some(
+    (item) =>
+      item?.publicHolidayTomorrow && dayOf(new Date(item.checkedAt)) === today
+  );
   const nothing: RiderAnswer = {
     after: [],
     bus: null,
     cancelled: [],
     holiday,
+    holidayTomorrow,
     lastLeft: null,
     notToday: null,
     source: "nothing",
@@ -211,7 +209,7 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
   const todays = plansOn(today, holiday ?? false);
   const planned = [...plansOn(addDays(today, -1), false), ...todays];
   // Without signal the last answer still counts: a cancelled bus stays cancelled.
-  const cancelled = cancelledBuses(board, planned, way);
+  const cancelled = cancelledBuses(board, way);
   const gone = new Set(cancelled.map((bus) => bus.key));
   const runs = (bus: PlannedBus) => !gone.has(tripKey(bus.tripId, bus.day));
   const plans = planned.filter(runs);
@@ -246,7 +244,7 @@ export function answerRider(question: RiderQuestion): RiderAnswer {
     lastLeft: last ? boardingTime(last, way) : null,
     tomorrow: firstTomorrow(
       live,
-      plansOn(addDays(today, 1), false).filter(runs),
+      plansOn(addDays(today, 1), holidayTomorrow).filter(runs),
       question
     ),
   };

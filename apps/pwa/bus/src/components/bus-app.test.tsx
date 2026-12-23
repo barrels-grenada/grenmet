@@ -101,6 +101,8 @@ const RE_UNDO = /^Undo/u;
 const RE_TOO_LATE = /It was too late for that/u;
 const RE_ENDED_ROW = /Ended at 5:22/u;
 const RE_CANCELLED = /Cancelled, do not drive/u;
+const RE_CANCELLED_AT = /Cancelled by Transport at 5:30/u;
+const RE_ASK_HOME = /how you get home/u;
 const RE_BROKEN_DOWN = /The bus has broken down/u;
 const RE_SENT_LATE = /This was sent late/u;
 const RUNS_CALL = "GET /api/v1/transport/me/runs";
@@ -188,6 +190,36 @@ describe("a driver", () => {
     expect(new Set(server.marks.map(({ key }) => key)).size).toBe(3);
     // The driver keeps reading 4:25, though the server wrote 4:40.
     expect(screen.getByText("4:25 am")).toBeInTheDocument();
+  });
+
+  it("keeps the pressed start and end on another phone, and says when it was cancelled", async () => {
+    setTime("05:45");
+    busServer({
+      runs: () =>
+        driverRuns([
+          driving(
+            { 6: "05:21" },
+            {
+              endedAt: at("05:40"),
+              endedPressedAt: at("05:22"),
+              status: "ended",
+            }
+          ),
+          {
+            ...SECOND_RUN,
+            cancelledAt: at("05:30"),
+            cancelReason: "The bus has broken down.",
+            status: "cancelled",
+          },
+        ]),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    expect(
+      await screen.findByRole("button", { name: RE_ENDED_ROW })
+    ).toBeInTheDocument();
+    press(RE_CANCELLED);
+    expect(screen.getByText(RE_CANCELLED_AT)).toBeInTheDocument();
   });
 
   it("closes and opens with waiting marks, without and then with signal", async () => {
@@ -644,6 +676,33 @@ describe("a rider", () => {
     expect(
       screen.getByRole("link", { name: "Call Transport" })
     ).toBeInTheDocument();
+  });
+
+  it("says when the cancelled bus home would have left, and whom to ask", async () => {
+    setTime("22:00");
+    chooseStop();
+    busServer({
+      board: () =>
+        board({
+          buses: [],
+          cancelled: [
+            cancelledBus({
+              departsAt: at("22:20"),
+              direction: "outbound",
+              scheduledAt: at("23:02"),
+              tripId: 108,
+            }),
+          ],
+          checkedAt: at("22:00"),
+        }),
+      timetable: timetable(),
+    });
+    render(<BusApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Home" }));
+    expect(
+      await screen.findByText("The 10:20 pm bus is cancelled")
+    ).toBeInTheDocument();
+    expect(await screen.findByText(RE_ASK_HOME)).toBeInTheDocument();
   });
 
   it("says that a stop was sent late", async () => {

@@ -133,8 +133,8 @@ function decide(problem: Problem): WorkResult<WorkPayload> {
 export interface SentListener {
   /** The server has the check-in and says until when it can be taken back. */
   onCheckIn: (view: CheckInView) => void;
-  /** The server has the mark. `applied` is false when the run had passed it. */
-  onMark: (mark: Mark, run: RunView, applied: boolean) => void;
+  /** The server has a mark; `run` is how the run stands now. */
+  onMark: (run: RunView) => void;
 }
 
 export function workSender(session: BusSession, listener: SentListener) {
@@ -177,7 +177,7 @@ export function workSender(session: BusSession, listener: SentListener) {
     if (!outcome.ok) {
       return decide(outcome.problem);
     }
-    listener.onMark(mark, outcome.value.run, outcome.value.applied);
+    listener.onMark(outcome.value.run);
     return { outcome: "sent" };
   };
 }

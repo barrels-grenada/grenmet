@@ -22,6 +22,7 @@ import { useNow, useOnline } from "@/lib/hooks";
 import {
   canReopen,
   earlyWait,
+  endOf,
   lastMarked,
   nextRun,
   stageOf,
@@ -492,16 +493,13 @@ function Ended({
   work,
 }: RunScreenProps & { readonly onReopen?: () => void }) {
   const next = nextRun(driver.runs);
+  const end = endOf(run);
   return (
     <>
       <Body>
         <BackButton onPress={onBack} />
         <Middle>
-          <Title>
-            {run.endedAt
-              ? `Run ended at ${timeText(run.endedAt)}`
-              : "Run ended"}
-          </Title>
+          <Title>{end ? `Run ended at ${timeText(end)}` : "Run ended"}</Title>
           <p>
             {next
               ? `Your next run is Route ${next.routeNumber}, ${toOrFrom(next).toLowerCase()}, at ${timeText(next.departsAt)}.`

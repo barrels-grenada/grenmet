@@ -19,9 +19,8 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
   once. The last answer is kept for a start without signal.
 - **Driver** (`use-driver.ts`, `run-state.ts`, `driver-today.tsx`,
   `run-screen.tsx`): every press goes through the outbox (`work-queue.ts`), online
-  too, and is laid over the server's run (`withMarks`). A stop keeps the time it was
-  pressed; a start and an end get the time they arrive, so for those this phone's
-  own times are kept (`marks`). A second press within 1.5 s is a double tap.
+  too, and is laid over the server's run (`withMarks`). Every mark keeps the time it was
+  pressed when the server believes it (`startOf`, `endOf`). A second press within 1.5 s is a double tap.
 - **Taking back**: `undo` (the last stop) and `reopen` (an ended run) are run steps
   and also go through the outbox. The server allows them until `undoStopUntil` and
   `reopenUntil`, counted from the arrival, so a mark that still waits can always be
@@ -42,7 +41,7 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 
 - **Storage:** `localStorage` holds `bus.session`, `bus.owner`,
   `bus.fresh-sign-in`, `bus.work.<id>` (waiting marks) and `bus.kept.<id>.*`
-  (`phone-store.ts`: runs, marks, stop, timetable, check-in, roles, phone), plus
+  (`phone-store.ts`: runs, stop, timetable, check-in, roles, phone), plus
   the install hint's record. No name, no email. Sign-out and a different person
   wipe `bus.work.*` and `bus.kept.*`. The access token stays in memory.
 - The outbox runs on the phone's own clock (its 12-hour limit compares two times

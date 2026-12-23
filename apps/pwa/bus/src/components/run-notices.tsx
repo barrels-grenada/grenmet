@@ -11,7 +11,7 @@ import {
   StepButton,
 } from "@/components/ui";
 import { plural, timeText } from "@/lib/clock";
-import { stopsAhead } from "@/lib/run-state";
+import { endOf, stopsAhead } from "@/lib/run-state";
 
 /** A run that ended before its last stop. `onReopen` is set while it can open again. */
 export function EndedEarly({
@@ -28,6 +28,7 @@ export function EndedEarly({
   readonly run: RunView;
 }) {
   const left = stopsAhead(run);
+  const end = endOf(run);
   return (
     <>
       <Body>
@@ -41,9 +42,7 @@ export function EndedEarly({
             className="mt-2 text-[1.75rem] leading-tight font-bold tracking-tight outline-none"
             tabIndex={-1}
           >
-            {run.endedAt
-              ? `Run ended at ${timeText(run.endedAt)}`
-              : "Run ended"}
+            {end ? `Run ended at ${timeText(end)}` : "Run ended"}
           </h1>
           <p className="mt-2">
             {left.map((stop) => stop.stopName).join(", ")}: nobody is driving
@@ -92,6 +91,7 @@ export function CancelledRun({
           <p className="text-pwa-bad flex items-center gap-1.5 font-semibold">
             <Icon name="cross" small />
             Cancelled by Transport
+            {run.cancelledAt ? ` at ${timeText(run.cancelledAt)}` : ""}
           </p>
           <h1
             className="mt-2 text-[1.75rem] leading-tight font-bold tracking-tight outline-none"

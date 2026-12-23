@@ -11,7 +11,6 @@ import { onReturn } from "@/lib/hooks";
 import type { Kept } from "@/lib/phone-store";
 import { keep, readKept } from "@/lib/phone-store";
 import type { Problem } from "@/lib/problems";
-import type { Mark } from "@/lib/run-state";
 import { stillToday, withMarks } from "@/lib/run-state";
 import type { BusSession } from "@/lib/session";
 import type { Work } from "@/lib/use-work";
@@ -19,8 +18,6 @@ import type { SentListener } from "@/lib/work-queue";
 
 /** How often an open app asks whether Transport changed the day's runs. */
 const RELOAD_MS = 60_000;
-/** A phone keeps this many of its own marks: far more than two days of runs. */
-const KEPT_MARKS = 300;
 
 export interface Driver {
   /** The day the runs on screen belong to is over, or the last load failed. */
@@ -54,7 +51,6 @@ function markLabel(run: RunView, step: RunStepKind, stopName: string): string {
 /** Holds what the server said about marks; made before the outbox, which calls it. */
 export function useSentMarks(ownerId: string | null) {
   const [base, setBase] = useState<Kept<DriverRuns> | null>(null);
-  const [sent, setSent] = useState<readonly Mark[]>([]);
   const [checkIn, setCheckIn] = useState<CheckInView | null>(null);
   /** Counts answered marks, so an older list never overwrites a newer run. */
   const answered = useRef(0);
@@ -62,11 +58,9 @@ export function useSentMarks(ownerId: string | null) {
   useEffect(() => {
     if (ownerId === null) {
       setBase(null);
-      setSent([]);
       return;
     }
     setBase(readKept("runs", ownerId));
-    setSent(readKept("marks", ownerId)?.value ?? []);
   }, [ownerId]);
 
   const listener = useMemo<SentListener>(
@@ -83,7 +77,7 @@ export function useSentMarks(ownerId: string | null) {
         }
         setCheckIn(view);
       },
-      onMark(mark, run, applied) {
+      onMark(run) {
         if (ownerId === null) {
           return;
         }
@@ -99,20 +93,11 @@ export function useSentMarks(ownerId: string | null) {
           keep("runs", ownerId, value, kept.savedAt);
           setBase({ savedAt: kept.savedAt, value });
         }
-        // The server keeps the press time of a stop itself.
-        if (applied && (mark.step === "start" || mark.step === "end")) {
-          const marks = [
-            ...(readKept("marks", ownerId)?.value ?? []),
-            mark,
-          ].slice(-KEPT_MARKS);
-          keep("marks", ownerId, marks, timeNow().toISOString());
-          setSent(marks);
-        }
       },
     }),
     [ownerId]
   );
-  return { answered, base, checkIn, listener, sent, setBase };
+  return { answered, base, checkIn, listener, setBase };
 }
 
 export type SentMarks = ReturnType<typeof useSentMarks>;
@@ -130,7 +115,7 @@ export function useDriver(options: {
 }): Driver {
   const { active, drives, onRefused, ownerId, sentMarks, session, work } =
     options;
-  const { answered, base, sent, setBase } = sentMarks;
+  const { answered, base, setBase } = sentMarks;
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<Problem | null>(null);
   const latest = useRef(0);
@@ -192,9 +177,7 @@ export function useDriver(options: {
       : []
   );
   const today = dayOf(timeNow());
-  const all = (base?.value.runs ?? []).map((run) =>
-    withMarks(run, waiting, sent)
-  );
+  const all = (base?.value.runs ?? []).map((run) => withMarks(run, waiting));
   const isToday = base?.value.day === today;
 
   function mark(run: RunView, step: RunStepKind, stopSequence?: number) {

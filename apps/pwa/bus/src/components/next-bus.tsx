@@ -173,11 +173,7 @@ function CancelledBuses({
         <Source
           key={bus.key}
           kind="warn"
-          title={
-            bus.atMyStop
-              ? `Cancelled: the bus due at your stop at ${timeText(bus.at)}`
-              : `The ${timeText(bus.at)} bus is cancelled`
-          }
+          title={`The ${timeText(bus.at)} bus is cancelled`}
         >
           Route {bus.routeNumber}. {bus.reason}
         </Source>
@@ -450,6 +446,9 @@ function NoMoreToday({
         {answer.lastLeft ? (
           <p>The last one was planned for {timeText(answer.lastLeft)}.</p>
         ) : null}
+        {way === "home" && answer.cancelled.length > 0 ? (
+          <p>Ask Transport now how you get home.</p>
+        ) : null}
       </div>
       {tomorrow ? (
         <>
@@ -471,7 +470,10 @@ function NoMoreToday({
             }
           >
             {day}.{" "}
-            {tomorrow.live
+            {answer.holidayTomorrow
+              ? "It is a public holiday, and holiday times run."
+              : ""}
+            {tomorrow.live || answer.holidayTomorrow
               ? ""
               : "If tomorrow is a public holiday, other times run."}
             {tomorrow.confirmed ? "" : "Transport still has to confirm it."}

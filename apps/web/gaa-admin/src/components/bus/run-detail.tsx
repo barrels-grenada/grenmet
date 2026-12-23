@@ -18,13 +18,16 @@ import {
   dayLabel,
   directionText,
   driverText,
+  endOf,
   grenadaDay,
   inOfficeWindow,
   lateness,
   leaves,
   minutesPastDeparture,
   minutesText,
+  momentText,
   quietMinutes,
+  startOf,
   stopMark,
 } from "@/lib/transport/runs";
 import { BusAccessNeeded, BusHeader } from "./portal";
@@ -155,10 +158,14 @@ function RunState({
   const overdue =
     waiting && !live.age.old ? minutesPastDeparture(run, live.now) : null;
   const quiet = past || live.age.old ? null : quietMinutes(run, live.now);
+  const end = endOf(run);
   const lines = [
     overdue === null ? null : `${minutesText(overdue)} past its time.`,
     startText(run),
-    run.endedAt ? `Ended ${clock(run.endedAt)}.` : null,
+    end ? `Ended ${clock(end)}.` : null,
+    run.cancelledAt
+      ? `Cancelled ${momentText(run.cancelledAt, live.now)}.`
+      : null,
     run.standing === "missed" ? "No start was marked." : null,
     quiet === null
       ? null
@@ -195,11 +202,12 @@ function RunState({
 }
 
 function startText(run: OfficeRunView): string | null {
-  if (!run.startedAt) return null;
+  const start = startOf(run);
+  if (!start) return null;
   const late = run.startedLate
-    ? minutesPastDeparture(run, Date.parse(run.startedAt))
+    ? minutesPastDeparture(run, Date.parse(start))
     : null;
-  return `Started ${clock(run.startedAt)}${late === null ? "" : `, ${minutesText(late)} late`}.`;
+  return `Started ${clock(start)}${late === null ? "" : `, ${minutesText(late)} late`}.`;
 }
 
 /** What the office can do with the whole run. */

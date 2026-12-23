@@ -19,7 +19,7 @@ import {
   timeNow,
   timeText,
 } from "@/lib/clock";
-import { nextRun } from "@/lib/run-state";
+import { endOf, nextRun, startOf } from "@/lib/run-state";
 import type { Driver } from "@/lib/use-driver";
 import type { Work } from "@/lib/use-work";
 
@@ -124,10 +124,11 @@ function RunState({ run }: { readonly run: RunView }) {
       </span>
     );
   }
+  const end = endOf(run);
   return (
     <span className="text-pwa-muted block">
-      {run.status === "ended" && run.endedAt
-        ? `Ended at ${timeText(run.endedAt)}`
+      {run.status === "ended" && end
+        ? `Ended at ${timeText(end)}`
         : toOrFrom(run)}
     </span>
   );
@@ -142,9 +143,10 @@ function NextRun({
 }) {
   const first = run.stops[0];
   const firstStop = first ? `First stop ${first.stopName}.` : "";
+  const start = startOf(run);
   const note =
-    run.status === "under_way" && run.startedAt
-      ? `Started at ${timeText(run.startedAt)}.`
+    run.status === "under_way" && start
+      ? `Started at ${timeText(start)}.`
       : firstStop;
   return (
     <div className="border-pwa-accent flex flex-col gap-3 rounded-2xl border-3 p-4">

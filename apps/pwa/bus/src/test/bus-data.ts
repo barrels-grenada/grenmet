@@ -37,10 +37,12 @@ export function run(over: Partial<RunView> = {}): RunView {
   return {
     arrivesAt: at("05:20", day),
     busLabel: "Bus 4",
+    cancelledAt: null,
     cancelReason: null,
     departsAt: at("04:10", day),
     direction: "inbound",
     endedAt: null,
+    endedPressedAt: null,
     reopenUntil: null,
     routeId: 2,
     routeName: "North coast",
@@ -49,6 +51,7 @@ export function run(over: Partial<RunView> = {}): RunView {
     serviceDate: day,
     shiftName: "6:00 am",
     startedAt: null,
+    startedPressedAt: null,
     status: "scheduled",
     stops: STOPS.map((stop, index) => ({
       reachedAt: null,
@@ -96,7 +99,7 @@ export function driverRuns(
   runs: RunView[] = [run(), SECOND_RUN],
   day = TUESDAY
 ): DriverRuns {
-  return { day, officePhone: PHONE, runs };
+  return { checkedAt: new Date().toISOString(), day, officePhone: PHONE, runs };
 }
 
 function trip(over: Partial<TimetableTripView>): TimetableTripView {
@@ -321,6 +324,7 @@ export const SEEN_BUS = liveBus({
 /** Transport took the 4:38 out of today's service. */
 export function cancelledBus(over: Partial<CancelledBus> = {}): CancelledBus {
   return {
+    departsAt: at("04:10"),
     direction: "inbound",
     reason: "The bus has broken down.",
     routeName: "North coast",
@@ -342,6 +346,7 @@ export function board(over: Partial<NextBusBoard> = {}): NextBusBoard {
     message: null,
     officePhone: PHONE,
     publicHoliday: false,
+    publicHolidayTomorrow: false,
     stopId: PALM_ROW.id,
     stopName: PALM_ROW.name,
     ...over,

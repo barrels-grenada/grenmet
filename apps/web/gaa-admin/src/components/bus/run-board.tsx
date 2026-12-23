@@ -30,6 +30,7 @@ import {
   quietMinutes,
   runHref,
   sectionRuns,
+  startOf,
 } from "@/lib/transport/runs";
 import { DayPicker } from "./day-picker";
 import { BusAccessNeeded, BusHeader } from "./portal";
@@ -389,13 +390,11 @@ function Progress({
     );
   }
   const last = lastMarkedStop(run);
+  const start = startOf(run);
   const quiet = past || live.age.old ? null : quietMinutes(run, live.now);
   const seen = last?.reachedAt
     ? [`${last.stopName} ${clock(last.reachedAt)}`, lateness(run, last)?.text]
-    : [
-        run.startedAt ? `Started ${clock(run.startedAt)}` : null,
-        "no stop marked",
-      ];
+    : [start ? `Started ${clock(start)}` : null, "no stop marked"];
   return (
     <>
       <StopDots run={run} />

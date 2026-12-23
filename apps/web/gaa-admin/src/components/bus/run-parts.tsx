@@ -17,6 +17,7 @@ import type { StopMark } from "@/lib/transport/runs";
 import {
   clock,
   dayLabel,
+  endOf,
   lateBadge,
   needsSomebody,
   stopMark,
@@ -98,13 +99,15 @@ export function RunBadge({
         </Badge>
       );
     }
-    case "ended":
+    case "ended": {
+      const end = endOf(run);
       return (
         <Badge variant="solid-success">
           <Check aria-hidden="true" /> Ended
-          {run.endedAt ? ` ${clock(run.endedAt)}` : ""}
+          {end ? ` ${clock(end)}` : ""}
         </Badge>
       );
+    }
     case "cancelled":
       return (
         <Badge variant="outline">

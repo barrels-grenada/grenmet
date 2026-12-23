@@ -1,4 +1,8 @@
-import type { OfficeRunView, RunBoard } from "@barrelsgd/api-client";
+import type {
+  DriverOption,
+  OfficeRunView,
+  RunBoard,
+} from "@barrelsgd/api-client";
 import {
   configureApiClient,
   transportListRunBoardQueryKey,
@@ -30,6 +34,11 @@ import {
 vi.mock("next/navigation", () => ({
   usePathname: () => "/bus",
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+}));
+
+const refused = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({
+  toast: { error: refused, success: vi.fn(), warning: vi.fn() },
 }));
 
 import { BusRunBoard } from "./run-board";
@@ -73,13 +82,14 @@ const TAKE_OVER = /^Take over/u;
 const STOP_HANDLING = /^Stop handling this/u;
 const CANCEL_RUN = /^Cancel this run/u;
 const NO_WAY_BACK = /This cannot be undone\./u;
+const CANCELLED_405 = /Cancelled 4:05 am\./u;
 const CHANGED_TO = /It is now Keisha Rowe, Bus 1\./u;
 
 let answer: RunBoard;
 let askedDays: (string | null)[];
 let keys: string[];
 let sent: unknown;
-let drivers: { name: string | null; userId: string }[];
+let drivers: DriverOption[];
 
 const server = setupServer(
   http.get(RUNS, ({ request }) => {
@@ -132,9 +142,9 @@ beforeEach(() => {
   keys = ["transport.view", "transport.dispatch.manage"];
   sent = undefined;
   drivers = [
-    { name: "Ansel Boyd", userId: ANSEL },
-    { name: "Dario Penn", userId: DARIO },
-    { name: "Keisha Rowe", userId: KEISHA },
+    { departmentName: "Ground transport", name: "Ansel Boyd", userId: ANSEL },
+    { departmentName: null, name: "Dario Penn", userId: DARIO },
+    { departmentName: null, name: "Keisha Rowe", userId: KEISHA },
   ];
 });
 afterEach(() => {
@@ -443,10 +453,16 @@ describe("one run", () => {
   it("offers every driver, also for a day on which nobody drives yet", async () => {
     await showRun(run());
     fireEvent.click(await screen.findByRole("button", { name: SET_DRIVER }));
-    await screen.findByRole("option", { name: "Ansel Boyd" });
+    await screen.findByRole("option", { name: "Dario Penn" });
+    // The department tells two people of one name apart.
     expect(
       screen.getAllByRole("option").map((option) => option.textContent)
-    ).toEqual(["Choose a driver", "Ansel Boyd", "Dario Penn", "Keisha Rowe"]);
+    ).toEqual([
+      "Choose a driver",
+      "Ansel Boyd, Ground transport",
+      "Dario Penn",
+      "Keisha Rowe",
+    ]);
   });
 
   it("says that nobody is a driver yet", async () => {
@@ -473,7 +489,9 @@ describe("one run", () => {
       screen.getByRole("button", { name: "Load the drivers again" })
     );
     expect(
-      await screen.findByRole("option", { name: "Ansel Boyd" })
+      await screen.findByRole("option", {
+        name: "Ansel Boyd, Ground transport",
+      })
     ).toBeInTheDocument();
   });
 
@@ -583,6 +601,7 @@ describe("somebody is handling a late run", () => {
     ).toBeVisible();
     expect(sent).toEqual({
       handling: true,
+      seenHandlerUserId: null,
       serviceDate: DAY,
       tripId: late.tripId,
     });
@@ -594,7 +613,40 @@ describe("somebody is handling a late run", () => {
     answer = board([late]);
     fireEvent.click(stopIt);
     expect(await screen.findByRole("button", { name: HANDLE })).toBeVisible();
-    expect(sent).toMatchObject({ handling: false });
+    expect(sent).toEqual({
+      handling: false,
+      serviceDate: DAY,
+      tripId: late.tripId,
+    });
+  });
+
+  it("tells the second person who was faster and shows it on the board", async () => {
+    const late = lateRun();
+    await showBoard([late]);
+    server.use(
+      http.put(HANDLERS, () =>
+        HttpResponse.json(
+          { detail: "Owen Marsh is dealing with this run now" },
+          { status: 409 }
+        )
+      )
+    );
+    const button = await screen.findByRole("button", { name: HANDLE });
+    answer = board([
+      {
+        ...late,
+        handledAt: at("04:24"),
+        handlerName: "Owen Marsh",
+        handlerUserId: OWEN,
+      },
+    ]);
+    fireEvent.click(button);
+    expect(
+      await screen.findByText("Owen Marsh is handling this, since 4:24 am.")
+    ).toBeVisible();
+    expect(refused).toHaveBeenCalledWith(
+      "Owen Marsh is dealing with this run now"
+    );
   });
 
   it("offers it for a missed run, not for one that goes as planned", async () => {
@@ -657,6 +709,7 @@ describe("cancelling a run", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button")).not.toBeInTheDocument()
     );
+    expect(screen.getByText(CANCELLED_405)).toBeVisible();
   });
 
   it("keeps the form and says why when it is refused", async () => {

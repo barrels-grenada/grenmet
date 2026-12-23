@@ -116,12 +116,31 @@ export function runName(run: OfficeRunView): string {
   return `${leaves(run, run.serviceDate)} run, Route ${run.routeNumber}`;
 }
 
-/** Since when somebody handles the run; the date only when it is not today. */
-export function handledSince(run: OfficeRunView, now: number): string | null {
-  if (run.handledAt === null) return null;
-  const day = grenadaDay(run.handledAt);
-  const time = clock(run.handledAt);
+/** A past moment; the date only when it is not today. */
+export function momentText(moment: string, now: number): string {
+  const day = grenadaDay(moment);
+  const time = clock(moment);
   return day === grenadaDay(now) ? time : `${time}, ${dayLabel(day)}`;
+}
+
+/** Since when somebody handles the run. */
+export function handledSince(run: OfficeRunView, now: number): string | null {
+  return run.handledAt === null ? null : momentText(run.handledAt, now);
+}
+
+type Moments = Pick<
+  OfficeRunView,
+  "endedAt" | "endedPressedAt" | "startedAt" | "startedPressedAt"
+>;
+
+/** When the driver pressed Start; the API's own time when the phone's is unknown. */
+export function startOf(run: Moments): string | null {
+  return run.startedAt && (run.startedPressedAt ?? run.startedAt);
+}
+
+/** When the driver pressed End, in the same way. */
+export function endOf(run: Moments): string | null {
+  return run.endedAt && (run.endedPressedAt ?? run.endedAt);
 }
 
 /** Late or missed, and nobody has said yet that they are handling it. */
@@ -160,14 +179,14 @@ export function sectionRuns(runs: readonly OfficeRunView[]): RunSections {
   );
   const having = (standing: OfficeRunView["standing"]) =>
     sorted.filter((run) => run.standing === standing);
-  const endOf = (run: OfficeRunView) =>
-    Date.parse(run.endedAt ?? run.departsAt);
+  const endTime = (run: OfficeRunView) =>
+    Date.parse(endOf(run) ?? run.departsAt);
   return {
     call: having("late").sort(
       (a, b) => Number(needsSomebody(b)) - Number(needsSomebody(a))
     ),
     cancelled: having("cancelled"),
-    ended: having("ended").sort((a, b) => endOf(b) - endOf(a)),
+    ended: having("ended").sort((a, b) => endTime(b) - endTime(a)),
     later: having("scheduled"),
     missed: having("missed"),
     underWay: having("under_way"),
@@ -249,7 +268,7 @@ export function lateBadge(run: OfficeRunView): string | null {
 /** Minutes since the driver's last mark once that is long, or null. */
 export function quietMinutes(run: OfficeRunView, now: number): number | null {
   if (run.standing !== "under_way") return null;
-  const last = lastMarkedStop(run)?.reachedAt ?? run.startedAt;
+  const last = lastMarkedStop(run)?.reachedAt ?? startOf(run);
   if (!last) return null;
   const minutes = minutesBetween(last, now);
   return minutes >= QUIET_MINUTES ? minutes : null;

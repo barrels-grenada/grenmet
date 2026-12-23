@@ -71,7 +71,11 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
       return null;
     }
     const answer = world.runs();
-    return { ...answer, runs: runs ?? answer.runs };
+    return {
+      ...answer,
+      checkedAt: world.serverTime().toISOString(),
+      runs: runs ?? answer.runs,
+    };
   };
   const undoUntil = () =>
     new Date(world.serverTime().getTime() + UNDO_MS).toISOString();
@@ -153,8 +157,8 @@ export function busServer(over: Partial<World> & Pick<World, "timetable">) {
 }
 
 /**
- * Like the API: a stop keeps the time it was pressed, a start and an end the
- * time they arrived, and the time to take one back counts from the arrival.
+ * Like the API: every mark keeps the time it was pressed, a start and an end
+ * beside the time they arrived; the time to take one back counts from the arrival.
  */
 function moved(
   run: RunView,
@@ -164,9 +168,21 @@ function moved(
 ): RunView {
   switch (body.step) {
     case "end":
-      return { ...run, endedAt: arrived, reopenUntil: until, status: "ended" };
+      return {
+        ...run,
+        endedAt: arrived,
+        endedPressedAt: body.deviceTime,
+        reopenUntil: until,
+        status: "ended",
+      };
     case "reopen":
-      return { ...run, endedAt: null, reopenUntil: null, status: "under_way" };
+      return {
+        ...run,
+        endedAt: null,
+        endedPressedAt: null,
+        reopenUntil: null,
+        status: "under_way",
+      };
     case "undo":
       return {
         ...run,
@@ -182,6 +198,8 @@ function moved(
       return {
         ...run,
         startedAt: run.startedAt ?? arrived,
+        startedPressedAt:
+          body.step === "start" ? body.deviceTime : run.startedPressedAt,
         status: "under_way",
         stops: run.stops.map((stop) =>
           stop.sequence === body.stopSequence

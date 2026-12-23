@@ -4,8 +4,10 @@ import type { Mark } from "@/lib/run-state";
 import {
   canReopen,
   earlyWait,
+  endOf,
   nextRun,
   stageOf,
+  startOf,
   stillToday,
   stopsAhead,
   undoableStop,
@@ -28,13 +30,21 @@ describe("a run with the driver's own marks", () => {
     expect(stopsAhead(shown)[0]?.stopName).toBe("Old Mill Junction");
   });
 
-  it("keeps the time a run was ended, not the time that arrived", () => {
-    const fromServer = driving(
+  it("names a start and an end by when they were pressed, else by the server", () => {
+    const sentLate = driving(
       { 6: "05:21" },
-      { endedAt: at("05:40"), status: "ended" }
+      {
+        endedAt: at("05:40"),
+        endedPressedAt: at("05:23"),
+        startedAt: at("04:19"),
+        startedPressedAt: at("04:10"),
+        status: "ended",
+      }
     );
-    const shown = withMarks(fromServer, [], [mark("end", "05:23")]);
-    expect(shown.endedAt).toBe(at("05:23"));
+    expect(startOf(sentLate)).toBe(at("04:10"));
+    expect(endOf(sentLate)).toBe(at("05:23"));
+    expect(endOf({ ...sentLate, endedPressedAt: null })).toBe(at("05:40"));
+    expect(endOf(withMarks(sentLate, [mark("reopen", "05:24")]))).toBeNull();
   });
 
   it("takes a waiting mark back, however long it has waited", () => {

@@ -39,6 +39,7 @@ export function run(overrides: Partial<OfficeRunView> = {}): OfficeRunView {
   return {
     arrivesAt: at("05:30"),
     busLabel: null,
+    cancelledAt: null,
     cancelReason: null,
     checkIns: 0,
     departsAt: at("04:10"),
@@ -46,6 +47,7 @@ export function run(overrides: Partial<OfficeRunView> = {}): OfficeRunView {
     driverName: null,
     driverUserId: null,
     endedAt: null,
+    endedPressedAt: null,
     handledAt: null,
     handlerName: null,
     handlerUserId: null,
@@ -59,6 +61,7 @@ export function run(overrides: Partial<OfficeRunView> = {}): OfficeRunView {
     standing: "scheduled",
     startedAt: null,
     startedLate: false,
+    startedPressedAt: null,
     status: "scheduled",
     stops: [stop(1, "Fern Valley", "04:10"), stop(2, "Airport", "05:30")],
     timetableStatus: "confirmed",
@@ -101,6 +104,7 @@ export const underWayRun = (overrides: Partial<OfficeRunView> = {}) =>
 
 export const cancelledRun = (overrides: Partial<OfficeRunView> = {}) =>
   run({
+    cancelledAt: at("04:05"),
     cancelReason: "The road at Upper Field is closed",
     standing: "cancelled",
     status: "cancelled",

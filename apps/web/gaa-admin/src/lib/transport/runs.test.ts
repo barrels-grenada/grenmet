@@ -28,10 +28,24 @@ import {
   parseDay,
   quietMinutes,
   sectionRuns,
+  startOf,
   stopMark,
 } from "./runs";
 
 const ids = (runs: { tripId: number }[]) => runs.map((item) => item.tripId);
+
+describe("a start sent late by a phone without signal", () => {
+  it("counts from when the driver pressed, not from when it arrived", () => {
+    const sent = underWayRun({
+      startedAt: at("04:10"),
+      startedPressedAt: at("03:52"),
+      stops: [stop(1, "Harbour Gate", "03:50")],
+    });
+    expect(startOf(sent)).toBe(at("03:52"));
+    expect(quietMinutes(sent, Date.parse(at("04:14")))).toBe(22);
+    expect(startOf(run())).toBeNull();
+  });
+});
 
 describe("the Grenada day and clock", () => {
   it("stays on the Grenada day until midnight there", () => {

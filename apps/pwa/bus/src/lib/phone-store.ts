@@ -1,5 +1,5 @@
 // What the app keeps on the phone so it opens on an answer without signal: the
-// driver's last runs and own marks, the rider's stop, timetable and check-in.
+// driver's last runs, the rider's stop, timetable and check-in.
 // One key per thing and person, validated on every read, gone on sign-out and
 // when somebody else signs in. A phone that refuses storage keeps nothing.
 
@@ -9,8 +9,6 @@ import {
   timetableVersionDetailSchema,
   transportCatalogueSchema,
 } from "@barrelsgd/api-client";
-import type { Mark } from "@/lib/run-state";
-import { isStep } from "@/lib/run-state";
 import type { Timetable, Way } from "@/lib/timetable";
 
 const PREFIX = "bus.kept.";
@@ -47,7 +45,6 @@ export interface KeptRoles {
 
 interface Shapes {
   "check-in": KeptCheckIn;
-  marks: readonly Mark[];
   phone: string;
   roles: KeptRoles;
   runs: DriverRuns;
@@ -59,17 +56,6 @@ type Fields = Record<string, unknown>;
 
 function fields(value: unknown): Fields | null {
   return typeof value === "object" && value !== null ? (value as Fields) : null;
-}
-
-function isMark(value: unknown): value is Mark {
-  const mark = fields(value);
-  return (
-    mark !== null &&
-    typeof mark.madeAt === "string" &&
-    typeof mark.runId === "number" &&
-    isStep(mark.step) &&
-    (mark.stopSequence === null || typeof mark.stopSequence === "number")
-  );
 }
 
 const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
@@ -86,7 +72,6 @@ const READ: { [K in keyof Shapes]: (value: unknown) => Shapes[K] | null } = {
       ? (value as KeptCheckIn)
       : null;
   },
-  marks: (value) => (Array.isArray(value) ? value.filter(isMark) : null),
   phone: (value) => (typeof value === "string" ? value : null),
   roles: (value) => {
     const v = fields(value);

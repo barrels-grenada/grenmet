@@ -87,7 +87,7 @@ describe("a cancelled bus", () => {
   it("is named with its reason, and the one after it is next", () => {
     const answer = ask("04:20", { board: cancelled });
     expect(answer.cancelled).toMatchObject([
-      { atMyStop: false, reason: "The bus has broken down." },
+      { reason: "The bus has broken down." },
     ]);
     expect(time(answer.cancelled[0]?.at)).toBe(at("04:38"));
     expect(answer.bus?.tripId).toBe(103);
@@ -101,11 +101,12 @@ describe("a cancelled bus", () => {
     expect(ask("05:00", { board: cancelled }).cancelled).toEqual([]);
   });
 
-  it("home is named by when it leaves the airport, if that is known", () => {
+  it("home is named by when it leaves the airport, also without a timetable", () => {
     const home = board({
       buses: [],
       cancelled: [
         cancelledBus({
+          departsAt: at("14:20"),
           direction: "outbound",
           scheduledAt: at("15:02"),
           tripId: 107,
@@ -115,9 +116,8 @@ describe("a cancelled bus", () => {
     });
     const known = ask("14:00", { board: home, way: "home" }).cancelled[0];
     expect(time(known?.at)).toBe(at("14:20"));
-    const unknown = ask("14:00", { board: home, timetable: null, way: "home" });
-    expect(unknown.cancelled[0]?.atMyStop).toBe(true);
-    expect(time(unknown.cancelled[0]?.at)).toBe(at("15:02"));
+    const bare = ask("14:00", { board: home, timetable: null, way: "home" });
+    expect(time(bare.cancelled[0]?.at)).toBe(at("14:20"));
   });
 });
 
@@ -180,6 +180,17 @@ describe("holiday", () => {
   it("holds for the way home while that is still being asked", () => {
     const answer = ask("04:20", { otherBoard: holiday, way: "home" });
     expect(answer.holiday).toBe(true);
+  });
+
+  it("tomorrow gives the holiday's first bus", () => {
+    const evening = board({
+      buses: [],
+      checkedAt: at("22:45"),
+      publicHolidayTomorrow: true,
+    });
+    const answer = ask("22:45", { board: evening });
+    expect(answer.holidayTomorrow).toBe(true);
+    expect(time(answer.tomorrow?.mineAt)).toBe(at("05:45", "2027-01-13"));
   });
 
   it("is not guessed without an answer from the server", () => {

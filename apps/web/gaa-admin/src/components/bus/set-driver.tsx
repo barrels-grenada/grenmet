@@ -238,7 +238,9 @@ function DriverSelect({
         ) : null}
         {drivers.map((driver) => (
           <NativeSelectOption key={driver.userId} value={driver.userId}>
-            {driver.name ?? "Driver without a name"}
+            {[driver.name ?? "Driver without a name", driver.departmentName]
+              .filter(Boolean)
+              .join(", ")}
           </NativeSelectOption>
         ))}
       </NativeSelect>

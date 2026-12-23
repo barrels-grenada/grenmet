@@ -68,6 +68,8 @@ export function HandleRun({
     mutationFn: async () => {
       await setRunHandler({
         handling: !mine,
+        // Two people may press together: the API tells the second who has it.
+        ...(mine ? {} : { seenHandlerUserId: run.handlerUserId }),
         serviceDate: run.serviceDate,
         tripId: run.tripId,
       });
@@ -78,6 +80,10 @@ export function HandleRun({
     },
     onError: (error) => {
       toast.error(errorMessage(error, "That could not be saved. Try again."));
+      // Whatever was refused, the board shows how it stands now.
+      queryClient.invalidateQueries({
+        queryKey: transportListRunBoardQueryKey(),
+      });
     },
   });
   let label = "I am handling this";

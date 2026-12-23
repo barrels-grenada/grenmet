@@ -30,21 +30,10 @@ const waitingUndo = (mark: Mark): string =>
 
 /**
  * The run as the driver knows it. `waiting` are marks the server has not
- * answered yet: they move the run on. `sent` are this phone's starts and ends it
- * has: the server keeps the time those arrived, so the driver's own times are put
- * back. For a stop the server keeps the time it was pressed.
+ * answered yet: they move the run on.
  */
-export function withMarks(
-  run: RunView,
-  waiting: readonly Mark[],
-  sent: readonly Mark[] = []
-): RunView {
+export function withMarks(run: RunView, waiting: readonly Mark[]): RunView {
   let next = run;
-  for (const mark of sent) {
-    if (mark.runId === run.runId) {
-      next = ownTime(next, mark);
-    }
-  }
   for (const mark of waiting) {
     if (mark.runId === run.runId) {
       next = moved(next, mark);
@@ -53,14 +42,14 @@ export function withMarks(
   return next;
 }
 
-function ownTime(run: RunView, mark: Mark): RunView {
-  if (mark.step === "start" && run.startedAt !== null) {
-    return { ...run, startedAt: mark.madeAt };
-  }
-  if (mark.step === "end" && run.endedAt !== null) {
-    return { ...run, endedAt: mark.madeAt };
-  }
-  return run;
+/** When the driver pressed Start; the server's time when it did not believe the phone. */
+export function startOf(run: RunView): string | null {
+  return run.startedAt && (run.startedPressedAt ?? run.startedAt);
+}
+
+/** When the driver pressed End, in the same way. */
+export function endOf(run: RunView): string | null {
+  return run.endedAt && (run.endedPressedAt ?? run.endedAt);
 }
 
 function moved(run: RunView, mark: Mark): RunView {
@@ -76,6 +65,7 @@ function moved(run: RunView, mark: Mark): RunView {
             ...run,
             status: "ended",
             endedAt: mark.madeAt,
+            endedPressedAt: mark.madeAt,
             reopenUntil: waitingUndo(mark),
           };
     case "reopen":
@@ -104,6 +94,7 @@ function reopened(run: RunView): RunView {
   return {
     ...run,
     endedAt: null,
+    endedPressedAt: null,
     reopenUntil: null,
     status: started ? "under_way" : "scheduled",
   };
@@ -112,7 +103,12 @@ function reopened(run: RunView): RunView {
 function drivenOn(run: RunView, mark: Mark): RunView {
   const started: RunView =
     run.status === "scheduled"
-      ? { ...run, status: "under_way", startedAt: mark.madeAt }
+      ? {
+          ...run,
+          status: "under_way",
+          startedAt: mark.madeAt,
+          startedPressedAt: mark.madeAt,
+        }
       : run;
   if (mark.step === "start") {
     return started;

@@ -76,11 +76,13 @@ async function attempt<T>(
 }
 
 export function loadMyRuns(session: BusSession): Promise<Outcome<DriverRuns>> {
-  return attempt("bus-runs", () =>
-    ask(session, driverRunsSchema, () =>
+  return attempt("bus-runs", async () => {
+    const runs = await ask(session, driverRunsSchema, () =>
       transportListMyRuns({ signal: signal() })
-    )
-  );
+    );
+    noteServerTime(runs.checkedAt);
+    return runs;
+  });
 }
 
 export function sendRunStep(

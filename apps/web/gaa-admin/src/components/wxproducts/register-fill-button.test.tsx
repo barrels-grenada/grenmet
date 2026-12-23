@@ -42,7 +42,7 @@ function setup(written: string[] = ["observedTemperature"]) {
   render(
     <RegisterFillButton date="2026-11-11" fields={fields} onFill={onFill} />
   );
-  fireEvent.click(screen.getByRole("button", { name: "Fill from register" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fill again" }));
   return onFill;
 }
 
@@ -96,7 +96,7 @@ describe("RegisterFillButton", () => {
     expect(
       (
         screen.getByRole("button", {
-          name: "Fill from register",
+          name: "Fill again",
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);

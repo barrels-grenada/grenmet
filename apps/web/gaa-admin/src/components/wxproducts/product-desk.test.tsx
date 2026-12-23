@@ -54,6 +54,13 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({
+    unwrap: async () => ({ days: [], phases: [] }),
+  }),
+  almanacGetTides: () => ({ unwrap: async () => ({ events: [] }) }),
+  eregisterPublicCurrentConditions: () => ({
+    unwrap: async () => ({ observation: null }),
+  }),
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,

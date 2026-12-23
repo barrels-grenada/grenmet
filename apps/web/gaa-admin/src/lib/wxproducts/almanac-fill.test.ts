@@ -79,6 +79,7 @@ describe("clock and date helpers", () => {
       "2026-11-09"
     );
     expect(fillDate({}, "2026-11-01", "")).toBe("2026-11-01");
+    expect(fillDate({ issuedAt: "" }, "2026-11-01", "")).toBeNull();
     expect(fillDate({ day2Date: "2026-11-10" }, "2026-11-09", "day2")).toBe(
       "2026-11-10"
     );

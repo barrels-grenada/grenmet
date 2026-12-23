@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 SUBSCRIBED_MESSAGE = "Browser notifications are on for this device."
 UNSUBSCRIBED_MESSAGE = "Browser notifications are off for this device."
 _GONE = frozenset({404, 410})
-#: Request timeout and too many requests: like a 5xx, try again later.
-_BUSY = frozenset({408, 429})
+#: Says nothing about the browser, like a 5xx: our keys are refused, or the service
+#: is busy.
+_NOT_THE_BROWSER = frozenset({401, 403, 408, 429})
 _SEND_TIMEOUT_SECONDS = 10
 #: The most one browser can take: connecting and the answer each time out.
 SEND_BUDGET_SECONDS = 2 * _SEND_TIMEOUT_SECONDS
@@ -113,8 +114,10 @@ class SendOutcome:
     ok: bool
     gone: bool = False
     #: The failure counts against this browser. False when it says nothing about it:
-    #: the push service was slow, busy or down.
+    #: the push service was slow, busy or down, or refused our keys.
     counts: bool = False
+    #: No answer came: counted only against a browser that never had a message.
+    unreached: bool = False
     error: str | None = None
 
 
@@ -169,17 +172,21 @@ def _send_blocking(
         status = getattr(exc.response, "status_code", None)
         if status in _GONE:
             return SendOutcome(ok=False, gone=True, error=f"HTTP {status}")
-        busy = status is not None and (status in _BUSY or status >= 500)
+        passing = status is not None and (status in _NOT_THE_BROWSER or status >= 500)
         return SendOutcome(
             ok=False,
-            counts=not busy,
+            counts=not passing,
             error=f"HTTP {status}" if status else "failed",
         )
     except (requests.Timeout, TimeoutError) as exc:
         return SendOutcome(ok=False, error=type(exc).__name__)
-    except (OSError, ValueError, TypeError, KeyError) as exc:
-        # No connection, or keys that cannot be used: a browser that never works has
-        # to go in the end.
+    except OSError as exc:
+        # Refused, dropped, no name or broken off. Made-up addresses end here too.
+        return SendOutcome(
+            ok=False, counts=True, unreached=True, error=type(exc).__name__
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        # Keys that cannot be used.
         return SendOutcome(ok=False, counts=True, error=type(exc).__name__)
     return SendOutcome(ok=True)
 
@@ -214,15 +221,20 @@ async def record_outcome(
             return "sent"
         return await _changed_during_the_send(session, subscription.id)
     if not outcome.gone:
+        counts = outcome.counts
+        if counts and outcome.unreached:
+            # A browser that has had a message is real: the network is not its fault.
+            had_one = select(PushSubscription.last_success_at).where(*target)
+            counts = await session.scalar(had_one) is None
         count = await session.scalar(
             update(PushSubscription)
             .where(*target)
-            .values(failure_count=PushSubscription.failure_count + int(outcome.counts))
+            .values(failure_count=PushSubscription.failure_count + int(counts))
             .returning(PushSubscription.failure_count)
         )
         if count is None:
             return await _changed_during_the_send(session, subscription.id)
-        if not outcome.counts or count < push_settings.WEBPUSH_MAX_FAILURES:
+        if not counts or count < push_settings.WEBPUSH_MAX_FAILURES:
             return "failed"
     removed = await session.scalar(
         delete(PushSubscription).where(*target).returning(PushSubscription.id)

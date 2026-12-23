@@ -208,10 +208,12 @@ def _answer(status: int) -> WebPushException:
         (_answer(500), False),
         (_answer(503), False),
         (_answer(400), True),
-        (_answer(403), True),
+        (_answer(401), False),
+        (_answer(403), False),
         (WebPushException("Invalid p256dh key specified"), True),
         (ValueError("not a point on the curve"), True),
         (requests.ConnectionError(), True),
+        (requests.exceptions.ChunkedEncodingError(), True),
     ],
     ids=repr,
 )
@@ -227,6 +229,9 @@ async def test_only_a_failure_of_its_own_counts_against_a_browser(
     monkeypatch.setattr(service, "webpush", fail)
     outcome = await service.send(_subscription(), {})
     assert (outcome.ok, outcome.gone, outcome.counts) == (False, False, counts)
+    # No answer: record_outcome counts it only for a browser that never had one.
+    broken_off = (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
+    assert outcome.unreached == (type(failure) in broken_off)
 
 
 @pytest.mark.usefixtures("push_off")

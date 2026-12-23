@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
@@ -102,6 +103,23 @@ async def _work(db: AsyncSession, job: CapJobEvent) -> CapJobEvent:
     return job
 
 
+async def _published(db: AsyncSession, alert: CapAlert) -> CapJobEvent:
+    """One of the jobs that publishing queues besides the channel under test."""
+    job = await _queue(db, alert, "publish.pdf")
+    job.status = CapJobStatus.SUCCEEDED
+    await db.commit()
+    return job
+
+
+async def _jobs(db: AsyncSession, alert_id: uuid.UUID, kind: str) -> list[CapJobEvent]:
+    found = await db.scalars(
+        select(CapJobEvent)
+        .where(CapJobEvent.alert_id == alert_id, CapJobEvent.kind == kind)
+        .execution_options(populate_existing=True)
+    )
+    return list(found.all())
+
+
 class Receivers:
     """Two webhook receivers or two browsers that note what reaches them."""
 
@@ -160,15 +178,14 @@ async def test_a_retry_after_a_later_message_sends_nothing(
 
     receivers.answer = 200
     newer = await _message(db_async, warning, msg_type=later)
+    other = await _published(db_async, newer)
     assert (await _work(db_async, job)).status == CapJobStatus.SKIPPED
     assert job.result is not None
     assert job.result["skipped"] is True
     assert str(job.result["reason"]).startswith("alert is ")
-    assert len(receivers.got) == 2
-
-    # The later message itself goes to both.
-    sent = await _work(db_async, await _queue(db_async, newer, kind))
-    assert sent.status == CapJobStatus.SUCCEEDED
+    # The job of the later message was lost: it got one, and that went to both.
+    [sent] = await _jobs(db_async, newer.id, kind)
+    assert (sent.status, sent.payload) == (CapJobStatus.SUCCEEDED, other.payload)
     assert len(receivers.got) == 4
 
 
@@ -345,61 +362,28 @@ async def test_a_mail_that_cannot_be_written_again_goes_out_as_queued(
     ]
 
 
-@pytest.mark.parametrize("status", ["QUEUED", "RUNNING", "FAILED"])
-async def test_a_replaced_warning_is_mailed_while_its_update_is_not(
-    db_async: AsyncSession, outgoing: list[dict[str, Any]], status: str
+@pytest.mark.parametrize("later_job", [None, "QUEUED", "RUNNING", "FAILED", "SKIPPED"])
+async def test_a_replaced_warning_is_never_mailed(
+    db_async: AsyncSession, outgoing: list[dict[str, Any]], later_job: str | None
 ) -> None:
-    """The email job of the Update has not queued its messages, here also for good."""
-    await channels._subscriber(db_async)
-    warning = await _message(db_async)
-    instruction = update(CapInfo).where(CapInfo.alert_id == warning.id)
-    await db_async.execute(instruction.values(instruction="Stay off the bridge."))
-    await _work(db_async, await _queue(db_async, warning, "publish.email"))
-    newer = await _message(db_async, warning, msg_type=CapMessageType.UPDATE)
-    job = await _queue(db_async, newer, "publish.email")
-    job.status, job.attempts = CapJobStatus(status), 5
-    await db_async.commit()
-
-    await _send_mail(db_async)
-
-    [mail] = outgoing
-    assert "What to do:</strong> Stay off the bridge." in mail["html_content"]
-
-
-@pytest.mark.parametrize(
-    "case", ["queued", "no job", "skipped", "over", "all clear", "cancelled", "ended"]
-)
-async def test_a_replaced_warning_is_not_mailed_for_any_other_reason(
-    db_async: AsyncSession, outgoing: list[dict[str, Any]], case: str
-) -> None:
+    """Also while the Update has sent nothing yet; and when its job is lost it gets one."""
     await channels._subscriber(db_async)
     warning = await _message(db_async)
     await _work(db_async, await _queue(db_async, warning, "publish.email"))
     newer = await _message(db_async, warning, msg_type=CapMessageType.UPDATE)
-    if case != "no job":
+    other = await _published(db_async, newer)
+    if later_job:
         job = await _queue(db_async, newer, "publish.email")
-        job.status = {
-            "queued": CapJobStatus.SUCCEEDED,
-            "skipped": CapJobStatus.SKIPPED,
-        }.get(case, CapJobStatus.FAILED)
-        job.attempts = 5
-    parts = update(CapInfo).where(CapInfo.alert_id == newer.id)
-    past = utc_now() - HOUR
-    if case == "over":
-        await db_async.execute(
-            update(CapInfo).where(CapInfo.alert_id == warning.id).values(expires=past)
-        )
-    elif case == "ended":
-        await db_async.execute(parts.values(expires=past))
-    elif case == "all clear":
-        await db_async.execute(parts.values(response_types=["AllClear"]))
-    elif case == "cancelled":
-        await _message(db_async, newer, msg_type=CapMessageType.CANCEL)
-    await db_async.commit()
+        job.status, job.attempts = CapJobStatus(later_job), DEFAULT_MAX_ATTEMPTS
+        await db_async.commit()
 
     await _send_mail(db_async)
 
     assert outgoing == []
+    [job] = await _jobs(db_async, newer.id, "publish.email")
+    assert job.status == CapJobStatus(later_job or "QUEUED")
+    if not later_job:
+        assert job.payload == other.payload
 
 
 async def _browsers(db: AsyncSession, *names: str) -> list[str]:
@@ -410,7 +394,7 @@ async def _browsers(db: AsyncSession, *names: str) -> list[str]:
 async def test_a_push_run_out_of_time_goes_on_where_it_stopped(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ids = await _browsers(db_async, "one", "two", "three")
+    ids = sorted(await _browsers(db_async, "one", "two", "three"))
     now = [0.0]
     tried: list[str] = []
 
@@ -473,8 +457,8 @@ async def test_a_browser_that_renewed_during_the_send_is_sent_to_again(
 async def test_a_browser_that_left_before_its_turn_is_not_sent_to(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first, second, third = await _browsers(db_async, "one", "two", "three")
-    left = await db_async.get(PushSubscription, second)
+    first, second, third = sorted(await _browsers(db_async, "one", "two", "three"))
+    left = await db_async.get(PushSubscription, uuid.UUID(second))
     assert left is not None
     endpoint = left.endpoint
     sent: list[str] = []
@@ -529,7 +513,7 @@ async def test_a_browser_that_left_during_the_send_counts_as_removed(
 async def test_a_push_run_whose_worker_stopped_is_taken_over_for_the_others(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first, second, third = await _browsers(db_async, "one", "two", "three")
+    first, second, third = sorted(await _browsers(db_async, "one", "two", "three"))
     sent: list[str] = []
 
     async def send(
@@ -612,19 +596,32 @@ async def _work_until_over(db: AsyncSession, job: CapJobEvent) -> None:
 
 
 @pytest.mark.parametrize(
-    ("failure", "counted"),
+    ("failure", "had_one", "counted"),
     [
-        (requests.ReadTimeout(), 0),
-        (_http(503), 0),
-        (_http(400), 1),
-        (requests.ConnectionError(), 1),
+        (requests.ReadTimeout(), False, 0),
+        (_http(503), False, 0),
+        (_http(400), True, 1),
+        (_http(401), False, 0),
+        (_http(403), False, 0),
+        (requests.ConnectionError(), False, 1),
+        (requests.ConnectionError(), True, 0),
+        (requests.exceptions.ChunkedEncodingError(), True, 0),
     ],
-    ids=["timeout", "down", "refused", "no connection"],
+    ids=repr,
 )
 async def test_one_warning_never_signs_a_browser_off(
-    db_async: AsyncSession, push_answers: PushService, failure: Exception, counted: int
+    db_async: AsyncSession,
+    push_answers: PushService,
+    failure: Exception,
+    had_one: bool,
+    counted: int,
 ) -> None:
     browsers = await _browsers(db_async, *(f"b{n}" for n in range(30)))
+    if had_one:
+        await db_async.execute(
+            update(PushSubscription).values(last_success_at=utc_now())
+        )
+        await db_async.commit()
     push_answers.answers = lambda _endpoint: failure
     job = await _queue(db_async, await _message(db_async), "publish.push")
 
@@ -689,10 +686,11 @@ async def test_a_browser_counts_once_also_when_a_run_breaks_off(
     monkeypatch: pytest.MonkeyPatch,
     broken: str,
 ) -> None:
-    refused, other = await _browsers(db_async, "refused", "other")
-    push_answers.answers = lambda endpoint: (
-        _http(400) if "refused" in endpoint else None
-    )
+    refused, other = sorted(await _browsers(db_async, "one", "two"))
+    row = await db_async.get(PushSubscription, uuid.UUID(refused))
+    assert row is not None
+    address = row.endpoint
+    push_answers.answers = lambda asked: _http(400) if asked == address else None
     name = "record_outcome" if broken == "save" else "send"
     real = getattr(push_service, name)
     stops = [asyncio.CancelledError() if broken == "worker" else RuntimeError("broken")]
@@ -732,7 +730,7 @@ async def test_a_browser_counts_once_also_when_a_run_breaks_off(
 
     await _work(db_async, job)
 
-    assert len([one for one in push_answers.asked if "refused" in one]) == 2
+    assert push_answers.asked.count(address) == 2
     assert await _failure_counts(db_async) == {refused: 1, other: 0}
 
 
@@ -749,3 +747,73 @@ async def test_a_push_of_an_update_that_is_over_says_so(
     job = await _work(db_async, await _queue(db_async, update_, "publish.push"))
     assert job.status == CapJobStatus.SUCCEEDED
     assert push_answers.bodies == ["Ended. Grenada"]
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_push_of_an_update_that_ends_during_a_run_says_so(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _browsers(db_async, "one", "two")
+    ongoing = await _message(db_async)
+    newer = await _message(db_async, ongoing, msg_type=CapMessageType.UPDATE)
+    newer_id = newer.id
+    bodies: list[str] = []
+
+    async def send(
+        _subscription: push_service.PushTarget, payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        bodies.append(payload["body"])
+        async with AsyncSession(bind=db_async.bind) as other:
+            await other.execute(
+                update(CapAlert)
+                .where(CapAlert.id == newer_id)
+                .values(lifecycle_state=CapLifecycleState.EXPIRED)
+            )
+            await other.commit()
+        return push_service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(push_service, "send", send)
+    job = await _work(db_async, await _queue(db_async, newer, "publish.push"))
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert bodies == ["Moderate: Grenada", "Ended. Grenada"]
+
+
+# Point 3: the place does not depend on the saved browser.
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_that_left_does_not_send_a_run_back_to_the_front(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b, c, d = sorted(await _browsers(db_async, "one", "two", "three", "four"))
+    # Signed up in the order of their ids, so only the leaving decides.
+    for seconds, browser in enumerate((a, b, c, d)):
+        await db_async.execute(
+            update(PushSubscription)
+            .where(PushSubscription.id == uuid.UUID(browser))
+            .values(created_at=utc_now() + timedelta(seconds=seconds))
+        )
+    await db_async.commit()
+    now = [0.0]
+    asked: list[str] = []
+
+    async def slow(
+        subscription: push_service.PushTarget, _payload: dict[str, str]
+    ) -> push_service.SendOutcome:
+        asked.append(str(subscription.id))
+        now[0] += publishers.JOB_BUDGET_SECONDS / 2 - 1
+        return push_service.SendOutcome(ok=False, error="HTTP 503")
+
+    monkeypatch.setattr(publishers, "_clock", lambda: now[0])
+    monkeypatch.setattr(push_service, "send", slow)
+    await _queue(db_async, await _message(db_async), "publish.push")
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+    assert asked == [a, b]
+
+    saved = await db_async.get(PushSubscription, uuid.UUID(c))
+    assert saved is not None
+    await push_service.unsubscribe(session=db_async, endpoint=saved.endpoint)
+    async with httpx.AsyncClient() as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+
+    # The one not tried yet comes first, then those that failed.
+    assert asked[2:] == [d, a]

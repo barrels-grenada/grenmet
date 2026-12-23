@@ -18,7 +18,7 @@ class PushConfig(BaseSettings):
     # Operator contact sent to push services, as a mailto: or https: URL.
     WEBPUSH_CONTACT: str | None = None
     # A subscription is dropped after this many messages in a row that failed for a
-    # reason of its own (never for a slow or broken push service).
+    # reason of its own (never for a slow or broken push service; see push/AGENTS.md).
     WEBPUSH_MAX_FAILURES: int = 10
 
     @property

@@ -22,6 +22,7 @@ from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.utils import create_access_token
 from src.hr.roster.models import PublicHoliday
 from src.main import app
+from src.transport import database, jobs
 from src.transport.config import transport_settings
 from src.transport.dependencies import get_session
 from src.transport.runs import service, transitions
@@ -982,3 +983,26 @@ async def test_one_driver_for_several_days(world: World) -> None:
     assert [d["serviceDate"] for d in every["skipped"]] == [HOLIDAY, SUNDAY]
     some = (await series(weekdays=["monday"])).json()
     assert (some["assigned"], some["skipped"]) == (["2026-03-16"], [])
+
+
+async def test_old_check_ins_are_deleted_only_when_switched_on(
+    world: World, clock: dict[str, datetime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "create_session", world.transport)
+    clock["now"] = at(f"{TUESDAY}T10:45")
+    assert (await world.check_in(1)).status_code == 200
+
+    async def kept() -> int:
+        async with world.transport() as session:
+            return len((await session.execute(text("SELECT 1 FROM check_ins"))).all())
+
+    # 90 days after 10 March is 8 June: that day it is still kept.
+    clock["now"] = at("2026-06-09T04:20")
+    assert await jobs.purge_check_ins({}) == 0
+    assert await kept() == 1
+    monkeypatch.setattr(transport_settings, "CHECK_IN_PURGE_ENABLED", True)
+    clock["now"] = at("2026-06-08T04:20")
+    assert await jobs.purge_check_ins({}) == 0
+    clock["now"] = at("2026-06-09T04:20")
+    assert await jobs.purge_check_ins({}) == 1
+    assert await kept() == 0

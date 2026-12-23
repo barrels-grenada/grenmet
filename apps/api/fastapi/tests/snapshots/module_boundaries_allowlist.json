@@ -16,9 +16,6 @@
     "notifications <-> subscriptions"
   ],
   "product imports another product": [
-    "nhc/router.py -> wxwatch",
-    "nhc/worker.py -> wxwatch",
-    "wxproducts/guidance.py -> nhc",
-    "wxproducts/guidance.py -> wxwatch"
+    "wxproducts/guidance.py -> nhc"
   ]
 }

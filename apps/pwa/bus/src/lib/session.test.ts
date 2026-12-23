@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EndReason, SessionStorageLike } from "@/lib/session";
+import {
+  BusSession,
+  browserLocalStorage,
+  browserSessionStorage,
+  FRESH_SIGN_IN_KEY,
+  OWNER_KEY,
+  parseLogin,
+  SESSION_STORAGE_KEY,
+} from "@/lib/session";
+import {
+  countCalls,
+  json,
+  loginBody,
+  ORIGIN,
+  routeFetch,
+} from "@/test/bus-fetch";
+
+const REFRESH = "POST /api/v1/auth/sessions/refresh";
+const LOGOUT = "POST /api/v1/auth/sessions/logout";
+
+/** A Map-backed sessionStorage stand-in. */
+function fakeStorage(): SessionStorageLike & {
+  readonly map: Map<string, string>;
+} {
+  const map = new Map<string, string>();
+  return {
+    map,
+    getItem: (key) => map.get(key) ?? null,
+    removeItem: (key) => {
+      map.delete(key);
+    },
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+  };
+}
+
+function sessionWith(storage: SessionStorageLike | null) {
+  return new BusSession({ origin: ORIGIN, storage, now: () => Date.now() });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("BusSession storage", () => {
+  it("keeps the session token in the injected storage and the person in memory only", () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+
+    expect([...storage.map.entries()]).toEqual([
+      [SESSION_STORAGE_KEY, "s-1"],
+      // The opaque id only, so the app opens without signal. No name, no email.
+      [OWNER_KEY, "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e"],
+    ]);
+    expect(session.person()).toEqual({
+      id: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+      email: "rider@example.test",
+      fullName: "Test Person",
+    });
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("reads a session token left by an earlier load of this tab", () => {
+    const storage = fakeStorage();
+    storage.setItem(SESSION_STORAGE_KEY, "kept");
+
+    expect(sessionWith(storage).hasSession()).toBe(true);
+    expect(sessionWith(null).hasSession()).toBe(false);
+  });
+
+  it("uses localStorage for the session and sessionStorage for the sign-in attempt", () => {
+    expect(browserLocalStorage()).toBe(window.localStorage);
+    expect(browserSessionStorage()).toBe(window.sessionStorage);
+  });
+});
+
+describe("parseLogin", () => {
+  it("refuses an answer that does not match the schema", () => {
+    expect(() => parseLogin({ nope: true })).toThrow();
+  });
+});
+
+describe("BusSession refresh", () => {
+  it("turns a token kept from before a reload into a signed-in person", async () => {
+    const storage = fakeStorage();
+    storage.setItem(SESSION_STORAGE_KEY, "kept");
+    const session = sessionWith(storage);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "renewed" })),
+    });
+
+    await session.ensureFresh();
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.person()?.email).toBe("rider@example.test");
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("renewed");
+    // A fresh access token is not renewed again.
+    await session.ensureFresh();
+    expect(countCalls(spy, REFRESH)).toBe(1);
+  });
+
+  it("shares one request between callers", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(
+      parseLogin(loginBody({ sessionToken: "old", accessExpiresInMs: 1000 }))
+    );
+    const spy = routeFetch({
+      [REFRESH]: () =>
+        json(200, loginBody({ sessionToken: "new", accessToken: "access-2" })),
+    });
+
+    await Promise.all([session.refresh(null), session.refresh(null)]);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("new");
+  });
+
+  it("does not retry a call for a cleaner who signed in after it started", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "first" })));
+    const spy = routeFetch({
+      [LOGOUT]: () => json(204, null),
+    });
+    const refused = Object.assign(new Error("refused"), {
+      name: "ResponseError",
+      status: 401,
+      response: new Response(null, { status: 401 }),
+    });
+    let runs = 0;
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+
+    await expect(
+      session.call(async () => {
+        runs += 1;
+        // While the first request is pending, one cleaner leaves and another arrives.
+        await session.signOut();
+        session.adopt(
+          parseLogin(
+            loginBody({ sessionToken: "second", accessToken: "access-second" })
+          )
+        );
+        throw refused;
+      })
+    ).rejects.toThrow();
+
+    expect(runs).toBe(1);
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(true);
+    expect(reasons).toEqual([]);
+  });
+
+  it("returns to sign-in when the server refuses the session", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "gone" })));
+    routeFetch({ [REFRESH]: () => json(401, { detail: "no" }) });
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(session.hasSession()).toBe(false);
+    expect(session.person()).toBeNull();
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+    expect(reasons).toEqual(["expired"]);
+    // A server-ended session asks for a fresh sign-in next time (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
+  });
+
+  it("keeps the session when there is no signal, then ends it as dropped", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "maybe" })));
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+    routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+    expect(session.hasSession()).toBe(true);
+
+    routeFetch({ [REFRESH]: () => json(401, {}) });
+    await expect(session.refresh(null)).rejects.toThrow();
+    expect(reasons).toEqual(["dropped"]);
+    // Dropped sessions also force a fresh sign-in (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
+  });
+});
+
+describe("BusSession sign-out", () => {
+  it("revokes on the server and clears the tab even when that call fails", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "bye" })));
+    const spy = routeFetch({ [LOGOUT]: () => json(500, {}) });
+
+    await session.signOut();
+
+    expect(countCalls(spy, LOGOUT)).toBe(1);
+    expect(session.hasSession()).toBe(false);
+    expect(session.person()).toBeNull();
+    // Only the not-a-secret flag stays: the next sign-in asks for a fresh credential.
+    expect([...storage.map.keys()]).toEqual([FRESH_SIGN_IN_KEY]);
+    expect(session.needsFreshCredential()).toBe(true);
+  });
+
+  it("clears the fresh-credential flag once a sign-in is adopted", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    expect(session.needsFreshCredential()).toBe(true);
+
+    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
+    expect(session.needsFreshCredential()).toBe(false);
+  });
+
+  it("does not ask for a fresh credential on a first sign-in", () => {
+    expect(sessionWith(fakeStorage()).needsFreshCredential()).toBe(false);
+  });
+});
+
+describe("BusSession with two instances on one phone", () => {
+  it("refreshes with the token another instance stored, not its own stale copy", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    // The second instance (another tab) rotated the token.
+    storage.map.set(SESSION_STORAGE_KEY, "s-2");
+    const sent: string[] = [];
+    routeFetch({
+      [REFRESH]: async (request) => {
+        sent.push(
+          ((await request.json()) as { session_token: string }).session_token
+        );
+        return json(200, loginBody({ sessionToken: "s-3" }));
+      },
+    });
+
+    await first.refresh(null);
+
+    expect(sent).toEqual(["s-2"]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-3");
+  });
+
+  it("adopts a new token on a storage event, and ends when another instance signed out", () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+    const stop = session.watchStorage(window);
+
+    storage.map.set(SESSION_STORAGE_KEY, "s-2");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(true);
+    expect(reasons).toEqual([]);
+
+    storage.map.delete(SESSION_STORAGE_KEY);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(false);
+    expect(reasons).toEqual(["expired"]);
+    stop();
+  });
+
+  it("ignores storage events for other keys and after it stops watching", () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const stop = session.watchStorage(window);
+    storage.map.delete(SESSION_STORAGE_KEY);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "something-else" })
+    );
+    expect(session.hasSession()).toBe(true);
+    stop();
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(true);
+  });
+});
+
+describe("BusSession after another instance signed out", () => {
+  it("does not refresh a session whose stored token was removed", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    storage.map.delete(SESSION_STORAGE_KEY);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+});
+
+describe("BusSession with storage that refuses a write", () => {
+  it("does not treat a missing stored token as another tab's sign-out after a sign-out and a refused write", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    // The next sign-in cannot be stored (quota or a refusing browser).
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-2" })));
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-3" })),
+    });
+
+    await session.refresh(null);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.hasSession()).toBe(true);
+  });
+});

@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { momentOn } from "@/lib/clock";
+import type { RiderQuestion } from "@/lib/rider-answer";
+import { answerRider, canCheckIn } from "@/lib/rider-answer";
+import { dayGroups } from "@/lib/timetable";
+import {
+  at,
+  board,
+  liveBus,
+  PALM_ROW,
+  SEEN_BUS,
+  SUNDAY,
+  TUESDAY,
+  timetable,
+} from "@/test/bus-data";
+
+function ask(time: string, over: Partial<RiderQuestion> = {}, day = TUESDAY) {
+  return answerRider({
+    board: null,
+    now: momentOn(day, time),
+    stopId: PALM_ROW.id,
+    timetable: timetable(),
+    way: "work",
+    ...over,
+  });
+}
+
+const time = (value: Date | undefined | null) => value?.toISOString();
+
+describe("with signal", () => {
+  it("shows what a driver marked, with the planned time", () => {
+    const answer = ask("04:27", {
+      board: board({ buses: [SEEN_BUS], checkedAt: at("04:27") }),
+    });
+    expect(answer.source).toBe("live");
+    expect(answer.bus?.live?.lastStopName).toBe("Old Mill Junction");
+    expect(time(answer.bus?.mineAt)).toBe(at("04:38"));
+  });
+
+  it("does not call an old answer live", () => {
+    const answer = ask("04:35", {
+      board: board({ buses: [SEEN_BUS], checkedAt: at("04:27") }),
+    });
+    expect(answer.source).toBe("saved");
+    expect(answer.bus?.live).toBeNull();
+  });
+
+  it("leaves out buses of the other direction and reads on in the timetable when the answer was cut off", () => {
+    const other = (scheduledAt: string, tripId: number) =>
+      liveBus({ direction: "outbound", scheduledAt: at(scheduledAt), tripId });
+    const answer = ask("05:20", {
+      board: board({
+        buses: [other("07:02", 102), other("08:00", 201), other("09:00", 202)],
+        checkedAt: at("05:20"),
+      }),
+    });
+    // Not "no more buses today": the answer had no room for the 12:38.
+    expect(time(answer.bus?.mineAt)).toBe(at("12:38"));
+    expect(answer.bus?.live).toBeNull();
+  });
+
+  it("trusts a complete answer over the timetable: a bus that ended is gone", () => {
+    const answer = ask("04:30", {
+      board: board({ buses: [], checkedAt: at("04:30") }),
+    });
+    expect(answer.bus).toBeNull();
+    expect(answer.tomorrow).not.toBeNull();
+  });
+});
+
+describe("last bus gone", () => {
+  it("names the first of tomorrow and never an old time", () => {
+    const answer = ask("22:45", {
+      board: board({ buses: [], checkedAt: at("22:45") }),
+      way: "home",
+    });
+    expect(answer.bus).toBeNull();
+    expect(time(answer.lastLeft)).toBe(at("22:20"));
+    expect(time(answer.tomorrow?.departsAt)).toBe(at("06:20", "2027-01-13"));
+  });
+});
+
+describe("after midnight", () => {
+  it("still shows last night's late bus", () => {
+    const late = {
+      ...(timetable().detail.trips[0] as ReturnType<
+        typeof timetable
+      >["detail"]["trips"][number]),
+      departTime: "23:50",
+      id: 300,
+      stops: [
+        {
+          sequence: 1,
+          stopId: 4,
+          stopName: "Palm Row",
+          time: "24:15",
+          timepoint: true,
+        },
+      ],
+    };
+    const answer = ask("00:05", { timetable: timetable([late]) }, "2027-01-13");
+    expect(answer.bus?.tripId).toBe(300);
+    expect(time(answer.bus?.mineAt)).toBe(at("00:15", "2027-01-13"));
+  });
+});
+
+describe("holiday", () => {
+  const holiday = board({
+    buses: [liveBus({ scheduledAt: at("05:45"), tripId: 105 })],
+    checkedAt: at("04:20"),
+    publicHoliday: true,
+  });
+
+  it("names the everyday bus that does not run", () => {
+    const answer = ask("04:20", { board: holiday });
+    expect(answer.holiday).toBe(true);
+    expect(time(answer.notToday)).toBe(at("04:38"));
+    expect(time(answer.bus?.mineAt)).toBe(at("05:45"));
+  });
+
+  it("stays a holiday when the signal goes", () => {
+    const answer = ask("04:50", { board: holiday });
+    expect(answer.source).toBe("saved");
+    expect(time(answer.bus?.mineAt)).toBe(at("05:45"));
+  });
+
+  it("is not guessed without an answer from the server", () => {
+    expect(ask("04:20").holiday).toBeNull();
+    expect(time(ask("04:20", {}, SUNDAY).bus?.mineAt)).toBe(
+      at("05:45", SUNDAY)
+    );
+  });
+});
+
+describe("check-in", () => {
+  it("opens while the bus is running, and from 15 minutes before a bus home", () => {
+    const now = momentOn(TUESDAY, "04:27");
+    const shown = (buses: Parameters<typeof board>[0]) =>
+      ask("04:27", { board: board({ checkedAt: at("04:27"), ...buses }) }).bus;
+    const seen = shown({ buses: [SEEN_BUS] });
+    const waiting = shown({ buses: [liveBus()] });
+    expect(seen && canCheckIn(seen, "work", now)).toBe(true);
+    expect(waiting && canCheckIn(waiting, "work", now)).toBe(false);
+    const home = ask("14:06", { way: "home" }).bus;
+    expect(home && canCheckIn(home, "home", momentOn(TUESDAY, "14:06"))).toBe(
+      true
+    );
+  });
+});
+
+describe("days with the same buses", () => {
+  it("are named the way staff say them", () => {
+    expect(
+      dayGroups(timetable().catalogue).map((group) => group.label)
+    ).toEqual(["Monday to Saturday", "Sunday and public holidays"]);
+  });
+});

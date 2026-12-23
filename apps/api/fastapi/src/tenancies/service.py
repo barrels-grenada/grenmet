@@ -3,13 +3,14 @@
 import logging
 import uuid
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.exceptions import AppValidationError, NotFoundError
 from src.pagination import PaginationParams
 from src.storage import uploads
@@ -34,11 +35,27 @@ from .register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 
 logger = logging.getLogger(__name__)
 
+#: Insurance is renewed yearly. A later date is a typing mistake that would keep the
+#: reminders silent for years.
+INSURANCE_YEARS = 5
+#: One text for a record that does not exist and for one of another organisation.
+NOT_FOUND = "This record was not found. Go back to the list and open it again"
+
 #: A tenancy with its unit's code and name and its tenant's company name.
 type LeaseRow = tuple[Tenancy, str, str, str]
 
 
-async def get[T: (Unit, Tenant, Tenancy, HandoverTemplate, Handover, IssuedItem)](
+async def get[
+    T: (
+        Unit,
+        Tenant,
+        Tenancy,
+        TenancyDocument,
+        HandoverTemplate,
+        Handover,
+        IssuedItem,
+    )
+](
     session: AsyncSession,
     model: type[T],
     org: str,
@@ -51,7 +68,7 @@ async def get[T: (Unit, Tenant, Tenancy, HandoverTemplate, Handover, IssuedItem)
         query = query.with_for_update().execution_options(populate_existing=True)
     row = await session.scalar(query)
     if row is None:
-        raise NotFoundError()
+        raise NotFoundError(NOT_FOUND)
     return row
 
 
@@ -128,7 +145,9 @@ async def save_unit(
     except IntegrityError as exc:
         if getattr(exc.orig, "sqlstate", None) != "23505":
             raise
-        raise TenancyConflict("That unit code is already in use") from exc
+        raise TenancyConflict(
+            "Another unit has this code. Choose a different code"
+        ) from exc
     return unit
 
 
@@ -139,7 +158,9 @@ async def delete_unit(session: AsyncSession, org: str, unit_id: uuid.UUID) -> No
         .where(Tenancy.organisation_id == org, Tenancy.unit_id == unit.id)
         .limit(1)
     ):
-        raise TenancyConflict("A unit with tenancy history cannot be removed")
+        raise TenancyConflict(
+            'This unit has a tenancy or a draft, so its record stays. Switch off "in use" instead'
+        )
     await session.delete(unit)
     await session.flush()
 
@@ -166,19 +187,56 @@ async def save_tenant(
     data: schemas.TenancyTenantInput,
     tenant_id: uuid.UUID | None = None,
 ) -> Tenant:
+    """The company itself. Contacts have their own routes and keys."""
     tenant = (
-        Tenant(organisation_id=org)
+        Tenant(organisation_id=org, contacts=[])
         if tenant_id is None
         else await get(session, Tenant, org, tenant_id, lock=True)
     )
     tenant.company_name, tenant.activity = data.company_name, data.activity
     tenant.active = data.active
-    contacts = [c.model_dump(mode="json") for c in data.contacts]
-    if tenant_id is not None and tenant.contacts != contacts:
-        tenant.contact_revision += 1
-    tenant.contacts = contacts
     session.add(tenant)
     await session.flush()
+    return tenant
+
+
+async def set_contacts(
+    session: AsyncSession, tenant: Tenant, contacts: list[dict[str, str | None]]
+) -> None:
+    """Every change of contacts comes through here. The caller holds the row lock.
+
+    History gets its own subject, so it needs the contact key, and says only that the
+    list changed."""
+    if tenant.contacts == contacts:
+        return
+    before = tenant.contact_revision
+    tenant.contacts = contacts
+    tenant.contact_revision = before + 1
+    await audit_service.record_change(
+        session,
+        entity_type="tenancy_contacts",
+        entity_id=tenant.organisation_id,
+        record_type="tenancy_contacts",
+        record_id=str(tenant.id),
+        action="update",
+        changes={"contact_revision": (before, before + 1)},
+        organisation_id=tenant.organisation_id,
+    )
+    await session.flush()
+
+
+async def save_contacts(
+    session: AsyncSession, org: str, tenant_id: uuid.UUID, data: schemas.TenancyContacts
+) -> Tenant:
+    tenant = await get(session, Tenant, org, tenant_id, lock=True)
+    if data.revision != tenant.contact_revision:
+        # Also after an account deletion: an old form must not bring a person back.
+        raise TenancyConflict(
+            "The contacts changed after you opened them. Load them again and repeat your change"
+        )
+    await set_contacts(
+        session, tenant, [c.model_dump(mode="json") for c in data.contacts]
+    )
     return tenant
 
 
@@ -198,7 +256,7 @@ async def lease(session: AsyncSession, org: str, tenancy_id: uuid.UUID) -> Lease
         await session.execute(_listing(org).where(Tenancy.id == tenancy_id))
     ).one_or_none()
     if row is None:
-        raise NotFoundError()
+        raise NotFoundError(NOT_FOUND)
     return row[0], row[1], row[2], row[3]
 
 
@@ -234,6 +292,7 @@ async def leases(
             TenancyDocument.tenancy_id == Tenancy.id,
             TenancyDocument.kind == TenancyDocumentKind.INSURANCE.value,
             TenancyDocument.expiry_date >= today,
+            TenancyDocument.withdrawn_at.is_(None),
         )
         query = query.where(~valid.exists())
     count = await session.scalar(
@@ -266,23 +325,36 @@ async def move(
     reason: str | None = None,
 ) -> Tenancy:
     lease = await get(session, Tenancy, org, tenancy_id, lock=True)
+    transitions.check_move(lease, target)
     if target is TenancyStatus.ACTIVE:
+        if lease.end_date <= local_today():
+            raise TenancyConflict(
+                "The period of this draft is already over. Draft a new tenancy with the right dates"
+            )
         unit = await get(session, Unit, org, lease.unit_id, lock=True)
         tenant = await get(session, Tenant, org, lease.tenant_id, lock=True)
-        if not unit.in_use or not tenant.active:
-            raise TenancyConflict("The unit and tenant must be active")
+        if not unit.in_use:
+            raise TenancyConflict(
+                "This unit is not in use. Switch it on in the unit register first"
+            )
+        if not tenant.active:
+            raise TenancyConflict(
+                "This company is not active. Switch it on in the company register first"
+            )
     if target is TenancyStatus.ENDED and not reason:
         outstanding = await session.scalar(
             select(IssuedItem.id)
             .where(
                 IssuedItem.organisation_id == org,
                 IssuedItem.tenancy_id == lease.id,
-                IssuedItem.returned_at.is_(None),
+                *OUT,
             )
             .limit(1)
         )
         if outstanding:
-            raise TenancyConflict("Give a reason to end with items still out")
+            raise TenancyConflict(
+                "Keys or equipment are still out. Take them back or record them as lost, or give a reason"
+            )
     transitions.move_tenancy(lease, target)
     if target is TenancyStatus.ENDED:
         lease.end_reason = reason
@@ -293,7 +365,7 @@ async def move(
         if getattr(exc.orig, "sqlstate", None) != "23P01":
             raise
         raise TenancyConflict(
-            "This unit is already occupied during those dates"
+            "Another tenancy of this unit covers these dates. Choose other dates or end the other tenancy first"
         ) from exc
     logger.info(
         "Tenancy status changed",
@@ -310,11 +382,17 @@ async def attach(
 ) -> TenancyDocument:
     lease = await get(session, Tenancy, org, tenancy_id, lock=True)
     if lease.status == TenancyStatus.ENDED.value:
-        raise TenancyConflict("This tenancy has ended")
+        raise TenancyConflict(
+            "This tenancy has ended, so its documents are closed. Add the document to the current tenancy"
+        )
+    if data.kind is TenancyDocumentKind.INSURANCE and data.expiry_date is not None:
+        _check_insurance_end(data.expiry_date)
     if not await uploads.lock_usable(
         session, data.file_id, organisation_id=org, purpose="tenancy-document"
     ):
-        raise AppValidationError("A finished tenancy document is required")
+        raise AppValidationError(
+            "The upload of this file is not finished. Upload it again and then add it"
+        )
     document = TenancyDocument(
         organisation_id=org,
         tenancy_id=lease.id,
@@ -323,8 +401,52 @@ async def attach(
         expiry_date=data.expiry_date,
     )
     session.add(document)
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "23505":
+            raise
+        raise TenancyConflict(
+            "This file is already a document of this tenancy. Withdraw it first to add it with other details"
+        ) from exc
+    return document
+
+
+def _check_insurance_end(end: date) -> None:
+    today = local_today()
+    if (end.year, end.month, end.day) > (
+        today.year + INSURANCE_YEARS,
+        today.month,
+        today.day,
+    ):
+        raise AppValidationError(
+            f"This insurance end date is more than {INSURANCE_YEARS} years ahead. Check the year on the certificate"
+        )
+
+
+async def withdraw(
+    session: AsyncSession,
+    org: str,
+    tenancy_id: uuid.UUID,
+    document_id: uuid.UUID,
+    reason: str,
+) -> TenancyDocument:
+    """The document stays on the list, marked as withdrawn, and counts for nothing."""
+    await get(session, Tenancy, org, tenancy_id, lock=True)
+    document = await get(session, TenancyDocument, org, document_id, lock=True)
+    if document.tenancy_id != tenancy_id:
+        raise NotFoundError(NOT_FOUND)
+    if document.withdrawn_at is not None:
+        raise TenancyConflict(
+            "This document is already withdrawn. Load the list again to see it"
+        )
+    document.withdrawn_at, document.withdrawn_reason = utc_now(), reason
     await session.flush()
     return document
+
+
+#: Neither back nor lost.
+OUT = (IssuedItem.returned_at.is_(None), IssuedItem.lost_at.is_(None))
 
 
 async def documents(
@@ -346,7 +468,9 @@ async def current_lease(
 ) -> Tenancy:
     lease = await get(session, Tenancy, org, tenancy_id, lock=True)
     if lease.status not in OCCUPYING:
-        raise TenancyConflict("This tenancy must be active or ending")
+        raise TenancyConflict(
+            "This is only possible while a tenancy is active or ending. Start the tenancy first, or choose the current one"
+        )
     return lease
 
 
@@ -368,19 +492,43 @@ async def issue_item(
         # The partial unique index decides, also between two requests at once.
         if getattr(exc.orig, "sqlstate", None) != "23505":
             raise
-        raise TenancyConflict("That number is already out") from exc
+        raise TenancyConflict(
+            "This number is already out or was lost. Take it back first, or use another number"
+        ) from exc
     await events.publish_key(session, item, KEY_HANDED_OUT, item.issued_at)
+    return item
+
+
+async def _not_back(session: AsyncSession, org: str, item_id: uuid.UUID) -> IssuedItem:
+    item = await get(session, IssuedItem, org, item_id)
+    await get(session, Tenancy, org, item.tenancy_id, lock=True)
+    item = await get(session, IssuedItem, org, item_id, lock=True)
+    if item.returned_at is not None:
+        raise TenancyConflict(
+            "This was already taken back. Load the list again to see when"
+        )
+    return item
+
+
+async def lose_item(
+    session: AsyncSession, org: str, item_id: uuid.UUID, reason: str
+) -> IssuedItem:
+    """A lost key never came back: no event, and its number stays taken. A key that
+    turns up later is taken back as usual."""
+    item = await _not_back(session, org, item_id)
+    if item.lost_at is not None:
+        raise TenancyConflict(
+            "This is already recorded as lost. Take it back if it was found"
+        )
+    item.lost_at, item.lost_reason = utc_now(), reason
+    await session.flush()
     return item
 
 
 async def return_item(
     session: AsyncSession, org: str, item_id: uuid.UUID
 ) -> IssuedItem:
-    item = await get(session, IssuedItem, org, item_id)
-    await get(session, Tenancy, org, item.tenancy_id, lock=True)
-    item = await get(session, IssuedItem, org, item_id, lock=True)
-    if item.returned_at is not None:
-        raise TenancyConflict("This item has already been returned")
+    item = await _not_back(session, org, item_id)
     item.returned_at = utc_now()
     await session.flush()
     await events.publish_key(session, item, KEY_TAKEN_BACK, item.returned_at)
@@ -399,7 +547,7 @@ async def items(
         IssuedItem.organisation_id == org, IssuedItem.tenancy_id == tenancy_id
     )
     if outstanding:
-        query = query.where(IssuedItem.returned_at.is_(None))
+        query = query.where(*OUT)
     return await page(
         session, query.order_by(IssuedItem.issued_at, IssuedItem.id), pagination
     )

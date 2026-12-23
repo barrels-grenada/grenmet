@@ -22,6 +22,13 @@ Search = Annotated[
 ]
 
 
+def _contacts(row: models.Tenant) -> schemas.TenancyContacts:
+    return schemas.TenancyContacts(
+        revision=row.contact_revision,
+        contacts=[schemas.TenancyContact.model_validate(c) for c in row.contacts],
+    )
+
+
 def _listing(row: service.LeaseRow) -> schemas.TenancyListing:
     lease, unit_code, unit_name, company_name = row
     return schemas.TenancyListing(
@@ -188,6 +195,44 @@ async def update_tenant(
 
 
 @router.get(
+    "/tenants/{tenant_id}/contacts",
+    response_model=schemas.TenancyContacts,
+    status_code=status.HTTP_200_OK,
+    summary="Read a company's contacts",
+    description="The contact people and the revision to send back when you change them.",
+    operation_id="tenanciesGetContacts",
+    responses=READ_ERRORS,
+)
+async def get_contacts(
+    *, session: SessionDep, org: deps.ContactReader, tenant_id: uuid.UUID
+) -> Any:
+    return _contacts(
+        await service.get(session, models.Tenant, org.organisation_id, tenant_id)
+    )
+
+
+@router.put(
+    "/tenants/{tenant_id}/contacts",
+    response_model=schemas.TenancyContacts,
+    status_code=status.HTTP_200_OK,
+    summary="Replace a company's contacts",
+    description="Send the whole list with the revision you read. 409 when it changed since, also because a person deleted their account.",
+    operation_id="tenanciesUpdateContacts",
+    responses=WRITE_ERRORS,
+)
+async def update_contacts(
+    *,
+    session: SessionDep,
+    org: deps.ContactEditor,
+    tenant_id: uuid.UUID,
+    payload: schemas.TenancyContacts,
+) -> Any:
+    row = await service.save_contacts(session, org.organisation_id, tenant_id, payload)
+    await session.commit()
+    return _contacts(row)
+
+
+@router.get(
     "/leases",
     response_model=PaginatedResponse[schemas.TenancyListing],
     status_code=status.HTTP_200_OK,
@@ -319,7 +364,7 @@ async def end_lease(
     response_model=PaginatedResponse[schemas.TenancyDocumentPublic],
     status_code=status.HTTP_200_OK,
     summary="List tenancy documents",
-    description="Read private upload references and expiry dates.",
+    description="Private upload references and end dates. A withdrawn document stays on the list with its reason.",
     operation_id="tenanciesListDocuments",
     responses=READ_ERRORS,
 )
@@ -349,7 +394,7 @@ async def list_documents(
     response_model=schemas.TenancyDocumentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Attach a document",
-    description="Use a completed tenancy-document upload from this organisation.",
+    description="Use a completed tenancy-document upload from this organisation. An insurance end more than five years ahead is refused.",
     operation_id="tenanciesAttachDocument",
     responses=WRITE_ERRORS,
 )
@@ -361,6 +406,30 @@ async def attach_document(
     payload: schemas.TenancyDocumentCreate,
 ) -> Any:
     row = await service.attach(session, org.organisation_id, tenancy_id, payload)
+    await session.commit()
+    return row
+
+
+@router.post(
+    "/leases/{tenancy_id}/attachments/{document_id}/withdraw",
+    response_model=schemas.TenancyDocumentPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Withdraw a document",
+    description="Mark a wrong document as withdrawn, with a reason. It stays visible and no longer counts as insurance.",
+    operation_id="tenanciesWithdrawDocument",
+    responses=WRITE_ERRORS,
+)
+async def withdraw_document(
+    *,
+    session: SessionDep,
+    org: deps.DocumentWithdrawer,
+    tenancy_id: uuid.UUID,
+    document_id: uuid.UUID,
+    payload: schemas.TenancyReason,
+) -> Any:
+    row = await service.withdraw(
+        session, org.organisation_id, tenancy_id, document_id, payload.reason
+    )
     await session.commit()
     return row
 
@@ -421,7 +490,8 @@ async def create_template(
 async def list_handovers(
     *, session: SessionDep, org: deps.CheckReader, tenancy_id: uuid.UUID
 ) -> Any:
-    return await handovers.for_lease(session, org.organisation_id, tenancy_id)
+    rows = await handovers.for_lease(session, org.organisation_id, tenancy_id)
+    return await handovers.shown(session, rows)
 
 
 @router.post(
@@ -429,7 +499,7 @@ async def list_handovers(
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Start a handover",
-    description="Move-in uses an organisation template. Move-out follows the signed move-in.",
+    description="Move-in uses an organisation template. Move-out follows the confirmed move-in.",
     operation_id="tenanciesStartHandover",
     responses=WRITE_ERRORS,
 )
@@ -441,7 +511,7 @@ async def start_handover(
 ) -> Any:
     row = await handovers.start(session, org.organisation_id, payload)
     await session.commit()
-    return row
+    return (await handovers.shown(session, [row]))[0]
 
 
 @router.put(
@@ -449,7 +519,7 @@ async def start_handover(
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_200_OK,
     summary="Record handover conditions",
-    description="Supply observations in template order before signing.",
+    description="Supply observations in template order. Each save raises the revision.",
     operation_id="tenanciesUpdateHandover",
     responses=WRITE_ERRORS,
 )
@@ -460,30 +530,34 @@ async def update_handover(
     check_id: uuid.UUID,
     payload: schemas.TenancyHandoverUpdate,
 ) -> Any:
-    row = await handovers.record(session, org.organisation_id, check_id, payload)
+    row = await handovers.record(
+        session, org.organisation_id, check_id, payload, org.user.id
+    )
     await session.commit()
-    return row
+    return (await handovers.shown(session, [row]))[0]
 
 
 @router.post(
     "/handovers/{check_id}/confirm",
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_200_OK,
-    summary="Sign a handover",
-    description="Record two signatories and lock the completed check.",
-    operation_id="tenanciesSignHandover",
+    summary="Confirm a handover",
+    description="Records the names of both sides and your account, and locks the check. Send the revision you read. 409 when it changed since, or when you recorded the conditions last.",
+    operation_id="tenanciesConfirmHandover",
     responses=WRITE_ERRORS,
 )
-async def sign_handover(
+async def confirm_handover(
     *,
     session: SessionDep,
-    org: deps.CheckSigner,
+    org: deps.CheckConfirmer,
     check_id: uuid.UUID,
-    payload: schemas.TenancySignatures,
+    payload: schemas.TenancyHandoverConfirm,
 ) -> Any:
-    row = await handovers.sign(session, org.organisation_id, check_id, payload)
+    row = await handovers.confirm(
+        session, org.organisation_id, check_id, payload, org.user.id
+    )
     await session.commit()
-    return row
+    return (await handovers.shown(session, [row]))[0]
 
 
 @router.get(
@@ -491,7 +565,7 @@ async def sign_handover(
     response_model=PaginatedResponse[schemas.TenancyItemPublic],
     status_code=status.HTTP_200_OK,
     summary="List keys and equipment",
-    description="Use outstanding to see only unreturned items.",
+    description="Use outstanding to see only what is out: neither returned nor lost.",
     operation_id="tenanciesListItems",
     responses=READ_ERRORS,
 )
@@ -522,7 +596,7 @@ async def list_items(
     response_model=schemas.TenancyItemPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Issue keys or equipment",
-    description="Record a handout for an active or ending tenancy. A number that is still out anywhere in the organisation is refused with 409.",
+    description="Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
     operation_id="tenanciesIssueItem",
     responses=WRITE_ERRORS,
 )
@@ -552,11 +626,32 @@ async def return_item(
 
 
 @router.post(
+    "/items/{item_id}/lost",
+    response_model=schemas.TenancyItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Record a loss",
+    description="Needs a reason. The number stays taken. An item that is found later is returned as usual.",
+    operation_id="tenanciesLoseItem",
+    responses=WRITE_ERRORS,
+)
+async def lose_item(
+    *,
+    session: SessionDep,
+    org: deps.ItemLossReporter,
+    item_id: uuid.UUID,
+    payload: schemas.TenancyReason,
+) -> Any:
+    row = await service.lose_item(session, org.organisation_id, item_id, payload.reason)
+    await session.commit()
+    return row
+
+
+@router.post(
     "/people/export",
     response_model=schemas.TenancyPersonExport,
     status_code=status.HTTP_200_OK,
     summary="Export what is held about a contact",
-    description="Contact entries with the email in the body, and the handovers signed and items held under the same name for that tenant. Check who is asking first. The export is audited without the address.",
+    description="Contact entries with the email in the body, and the handovers and items recorded under the same name for that company. Add the name to find a person who is no longer a contact. Needs a session that passed two-step sign-in. Check who is asking first. The export is audited without the address or the name.",
     operation_id="tenanciesExportPerson",
     responses=READ_ERRORS,
 )
@@ -567,7 +662,7 @@ async def export_person(
     payload: schemas.TenancyPersonLookup,
 ) -> schemas.TenancyPersonExport:
     found = await privacy.export_person(
-        session, org.organisation_id, str(payload.email), actor_id=org.user.id
+        session, org.organisation_id, payload, actor_id=org.user.id
     )
     await session.commit()
     return found

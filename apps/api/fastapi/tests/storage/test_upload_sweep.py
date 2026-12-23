@@ -136,6 +136,43 @@ async def test_an_unreferenced_old_booking_upload_is_swept(
     assert row.object_key in store.deleted
 
 
+async def test_a_tenancy_document_is_swept_only_when_it_was_never_attached(
+    db_async: AsyncSession, store: FakeStore
+) -> None:
+    org = await make_org(db_async, "Tenancy files")
+    left, attached, withdrawn, fresh = [
+        await _upload(
+            db_async,
+            org.id,
+            purpose="tenancy-document",
+            app="tenancies",
+            created_ago=age,
+            completed_ago=age,
+        )
+        for age in (OLD, OLD, OLD, NEW)
+    ]
+    first = await _tenancy_document(db_async, org.id, attached.id)
+    db_async.add(
+        TenancyDocument(
+            organisation_id=org.id,
+            tenancy_id=first.tenancy_id,
+            file_id=withdrawn.id,
+            kind="agreement",
+            withdrawn_at=utc_now(),
+            withdrawn_reason="Wrong file",
+        )
+    )
+    await db_async.commit()
+
+    await _sweep()
+
+    assert not await _exists(db_async, left.id)
+    assert left.object_key in store.deleted
+    for kept in (attached, withdrawn, fresh):
+        assert await _exists(db_async, kept.id)
+        assert kept.object_key not in store.deleted
+
+
 async def test_a_reference_removed_just_inside_the_window_keeps_the_file(
     db_async: AsyncSession, store: FakeStore
 ) -> None:
@@ -226,7 +263,6 @@ async def test_an_old_upload_completed_just_now_is_not_swept(
         ("listing-image", "events"),
         ("incident-photo", "incidents"),
         ("opslog-photo", "opslog"),
-        ("tenancy-document", "tenancies"),
     ],
 )
 async def test_an_upload_of_another_purpose_is_not_touched(

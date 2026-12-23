@@ -9,6 +9,6 @@ import type { TenancyItemPublic } from "./TenancyItemPublic.js";
 export type TenancyPersonRecord = {
   company_name: string;
   contacts: TenancyContact[];
-  signed_handovers: string[];
+  handovers: string[];
   items: TenancyItemPublic[];
 };

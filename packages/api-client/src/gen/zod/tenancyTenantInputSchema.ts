@@ -4,7 +4,6 @@
  */
 
 import * as z from "zod";
-import { tenancyContactSchema } from "./tenancyContactSchema.js";
 
 /**
  * TenancyTenantInput
@@ -18,10 +17,6 @@ export const tenancyTenantInputSchema = z.strictObject({
    * Activity
    */
   activity: z.string().min(1).max(240),
-  /**
-   * Contacts
-   */
-  contacts: z.array(tenancyContactSchema).max(50).optional(),
   /**
    * Active
    */

@@ -10,7 +10,22 @@ TENANCY_TRANSITIONS = {
 }
 
 
+NEXT_STEP = {
+    TenancyStatus.DRAFT: "It is a draft: start it first",
+    TenancyStatus.ACTIVE: "It is active: record notice before you end it",
+    TenancyStatus.ENDING: "Notice is recorded: end it when the company has left",
+    TenancyStatus.ENDED: "It has ended: draft a new tenancy instead",
+}
+
+
+def check_move(tenancy: Tenancy, target: TenancyStatus) -> None:
+    status = TenancyStatus(tenancy.status)
+    if TENANCY_TRANSITIONS.get(status) is not target:
+        raise TenancyConflict(
+            f"This step is not possible for this tenancy. {NEXT_STEP[status]}"
+        )
+
+
 def move_tenancy(tenancy: Tenancy, target: TenancyStatus) -> None:
-    if TENANCY_TRANSITIONS.get(TenancyStatus(tenancy.status)) is not target:
-        raise TenancyConflict("This tenancy cannot make that transition")
+    check_move(tenancy, target)
     tenancy.status = target.value

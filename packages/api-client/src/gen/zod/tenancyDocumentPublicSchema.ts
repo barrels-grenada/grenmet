@@ -30,4 +30,12 @@ export const tenancyDocumentPublicSchema = z.strictObject({
    * Tenancy Id
    */
   tenancy_id: z.uuid(),
+  /**
+   * Withdrawn At
+   */
+  withdrawn_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Withdrawn Reason
+   */
+  withdrawn_reason: z.union([z.string(), z.null().nullable()]),
 });

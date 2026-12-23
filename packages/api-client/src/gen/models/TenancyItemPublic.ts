@@ -40,4 +40,6 @@ export type TenancyItemPublic = {
    */
   issued_at: string;
   returned_at: string | null;
+  lost_at: string | null;
+  lost_reason: string | null;
 };

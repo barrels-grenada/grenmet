@@ -119,6 +119,8 @@ def upgrade() -> None:
         sa.Column("file_id", sa.Uuid(), nullable=False),
         sa.Column("kind", sa.String(20), nullable=False),
         sa.Column("expiry_date", sa.Date(), nullable=True),
+        sa.Column("withdrawn_at", sa.DateTime(), nullable=True),
+        sa.Column("withdrawn_reason", sa.String(500), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"], ["org.organisation.id"], ondelete="CASCADE"
@@ -128,15 +130,12 @@ def upgrade() -> None:
             ["tenancies.tenancy.organisation_id", "tenancies.tenancy.id"],
             name="document_tenancy_fk",
         ),
-        sa.UniqueConstraint(
-            "organisation_id",
-            "tenancy_id",
-            "file_id",
-            name="document_org_tenancy_id_file_id",
-        ),
         sa.CheckConstraint("kind IN ('agreement','insurance','other')", name="kind"),
         sa.CheckConstraint(
             "kind <> 'insurance' OR expiry_date IS NOT NULL", name="expiry"
+        ),
+        sa.CheckConstraint(
+            "(withdrawn_at IS NULL) = (withdrawn_reason IS NULL)", name="withdrawal"
         ),
         schema="tenancies",
     )
@@ -144,6 +143,20 @@ def upgrade() -> None:
         "document_expiry_idx", "document", ["expiry_date"], schema="tenancies"
     )
     op.create_index("document_file_idx", "document", ["file_id"], schema="tenancies")
+    op.create_index(
+        "document_org_tenancy_idx",
+        "document",
+        ["organisation_id", "tenancy_id"],
+        schema="tenancies",
+    )
+    op.create_index(
+        "document_file_once",
+        "document",
+        ["organisation_id", "tenancy_id", "file_id"],
+        unique=True,
+        schema="tenancies",
+        postgresql_where=sa.text("withdrawn_at IS NULL"),
+    )
     op.create_table(
         "template",
         sa.Column("id", sa.Uuid(), primary_key=True),
@@ -165,9 +178,12 @@ def upgrade() -> None:
         sa.Column("template_id", sa.Uuid(), nullable=False),
         sa.Column("kind", sa.String(12), nullable=False),
         sa.Column("lines", sa.JSON(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("recorded_by", sa.Uuid(), nullable=True),
         sa.Column("officer", sa.String(120), nullable=True),
         sa.Column("representative", sa.String(120), nullable=True),
-        sa.Column("signed_at", sa.DateTime(), nullable=True),
+        sa.Column("confirmed_at", sa.DateTime(), nullable=True),
+        sa.Column("confirmed_by", sa.Uuid(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"], ["org.organisation.id"], ondelete="CASCADE"
@@ -187,8 +203,8 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("kind IN ('move-in','move-out')", name="kind"),
         sa.CheckConstraint(
-            "(signed_at IS NULL AND officer IS NULL AND representative IS NULL) OR (signed_at IS NOT NULL AND officer IS NOT NULL AND representative IS NOT NULL)",
-            name="signatures",
+            "num_nonnulls(confirmed_at, confirmed_by, officer, representative) IN (0, 4)",
+            name="confirmation",
         ),
         schema="tenancies",
     )
@@ -210,6 +226,8 @@ def upgrade() -> None:
         sa.Column("issued_to", sa.String(120), nullable=False),
         sa.Column("issued_at", sa.DateTime(), nullable=False),
         sa.Column("returned_at", sa.DateTime(), nullable=True),
+        sa.Column("lost_at", sa.DateTime(), nullable=True),
+        sa.Column("lost_reason", sa.String(500), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"], ["org.organisation.id"], ondelete="CASCADE"
@@ -223,6 +241,7 @@ def upgrade() -> None:
         sa.CheckConstraint("kind IN ('key','equipment')", name="kind"),
         sa.CheckConstraint("kind <> 'key' OR number IS NOT NULL", name="key_number"),
         sa.CheckConstraint("number IS NULL OR quantity = 1", name="numbered_single"),
+        sa.CheckConstraint("(lost_at IS NULL) = (lost_reason IS NULL)", name="loss"),
         schema="tenancies",
     )
     op.create_index(

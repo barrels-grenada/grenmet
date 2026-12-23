@@ -3,8 +3,6 @@
  * Do not edit manually.
  */
 
-import type { TenancyContact } from "./TenancyContact.js";
-
 export type TenancyTenantInput = {
   /**
    * @minLength 1
@@ -16,7 +14,6 @@ export type TenancyTenantInput = {
    * @maxLength 240
    */
   activity: string;
-  contacts?: TenancyContact[];
   /**
    * @default true
    */

@@ -4010,7 +4010,7 @@ Adding an outcome code or an optional field is additive; removing one is breakin
 See the [tenancies reference](tenancies-reference.md) for `/api/v1/tenancies/org`,
 explicit membership grants (given by an owner with a two-step session) and private `tenancy-document` uploads. Storage requires
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
-to fetch its link. `POST /leases/{tenancy_id}/end` always takes a JSON
+to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
 
 ## Operations log (ADR-0067, issue #1874)

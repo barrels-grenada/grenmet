@@ -101015,6 +101015,238 @@
         }
       }
     },
+    "/api/v1/tenancies/org/tenants/{tenant_id}/contacts": {
+      "get": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "Read a company's contacts",
+        "description": "The contact people and the revision to send back when you change them.",
+        "operationId": "tenanciesGetContacts",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyContacts"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "Replace a company's contacts",
+        "description": "Send the whole list with the revision you read. 409 when it changed since, also because a person deleted their account.",
+        "operationId": "tenanciesUpdateContacts",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenancyContacts"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyContacts"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenancies/org/leases": {
       "get": {
         "tags": [
@@ -101790,7 +102022,7 @@
           "tenancies"
         ],
         "summary": "List tenancy documents",
-        "description": "Read private upload references and expiry dates.",
+        "description": "Private upload references and end dates. A withdrawn document stays on the list with its reason.",
         "operationId": "tenanciesListDocuments",
         "security": [
           {
@@ -101923,7 +102155,7 @@
           "tenancies"
         ],
         "summary": "Attach a document",
-        "description": "Use a completed tenancy-document upload from this organisation.",
+        "description": "Use a completed tenancy-document upload from this organisation. An insurance end more than five years ahead is refused.",
         "operationId": "tenanciesAttachDocument",
         "security": [
           {
@@ -101972,6 +102204,143 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyDocumentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenancies/org/leases/{tenancy_id}/attachments/{document_id}/withdraw": {
+      "post": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "Withdraw a document",
+        "description": "Mark a wrong document as withdrawn, with a reason. It stays visible and no longer counts as insurance.",
+        "operationId": "tenanciesWithdrawDocument",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenancy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenancy Id"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenancyReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -102401,7 +102770,7 @@
           "tenancies"
         ],
         "summary": "Start a handover",
-        "description": "Move-in uses an organisation template. Move-out follows the signed move-in.",
+        "description": "Move-in uses an organisation template. Move-out follows the confirmed move-in.",
         "operationId": "tenanciesStartHandover",
         "security": [
           {
@@ -102518,7 +102887,7 @@
           "tenancies"
         ],
         "summary": "Record handover conditions",
-        "description": "Supply observations in template order before signing.",
+        "description": "Supply observations in template order. Each save raises the revision.",
         "operationId": "tenanciesUpdateHandover",
         "security": [
           {
@@ -102644,9 +103013,9 @@
         "tags": [
           "tenancies"
         ],
-        "summary": "Sign a handover",
-        "description": "Record two signatories and lock the completed check.",
-        "operationId": "tenanciesSignHandover",
+        "summary": "Confirm a handover",
+        "description": "Records the names of both sides and your account, and locks the check. Send the revision you read. 409 when it changed since, or when you recorded the conditions last.",
+        "operationId": "tenanciesConfirmHandover",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -102687,7 +103056,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancySignatures"
+                "$ref": "#/components/schemas/TenancyHandoverConfirm"
               }
             }
           }
@@ -102772,7 +103141,7 @@
           "tenancies"
         ],
         "summary": "List keys and equipment",
-        "description": "Use outstanding to see only unreturned items.",
+        "description": "Use outstanding to see only what is out: neither returned nor lost.",
         "operationId": "tenanciesListItems",
         "security": [
           {
@@ -102917,7 +103286,7 @@
           "tenancies"
         ],
         "summary": "Issue keys or equipment",
-        "description": "Record a handout for an active or ending tenancy. A number that is still out anywhere in the organisation is refused with 409.",
+        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
         "operationId": "tenanciesIssueItem",
         "security": [
           {
@@ -103145,13 +103514,140 @@
         }
       }
     },
+    "/api/v1/tenancies/org/items/{item_id}/lost": {
+      "post": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "Record a loss",
+        "description": "Needs a reason. The number stays taken. An item that is found later is returned as usual.",
+        "operationId": "tenanciesLoseItem",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenancyReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyItemPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenancies/org/people/export": {
       "post": {
         "tags": [
           "tenancies"
         ],
         "summary": "Export what is held about a contact",
-        "description": "Contact entries with the email in the body, and the handovers signed and items held under the same name for that tenant. Check who is asking first. The export is audited without the address.",
+        "description": "Contact entries with the email in the body, and the handovers and items recorded under the same name for that company. Add the name to find a person who is no longer a contact. Needs a session that passed two-step sign-in. Check who is asking first. The export is audited without the address or the name.",
         "operationId": "tenanciesExportPerson",
         "security": [
           {
@@ -182009,6 +182505,31 @@
         ],
         "title": "TenancyContact"
       },
+      "TenancyContacts": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/TenancyContact"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Contacts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "contacts"
+        ],
+        "title": "TenancyContacts",
+        "description": "The whole list, with the revision it was read at."
+      },
       "TenancyCreate": {
         "properties": {
           "tenant_id": {
@@ -182120,6 +182641,29 @@
             "type": "string",
             "format": "uuid",
             "title": "Tenancy Id"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "withdrawn_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Reason"
           }
         },
         "additionalProperties": false,
@@ -182128,7 +182672,9 @@
           "file_id",
           "kind",
           "id",
-          "tenancy_id"
+          "tenancy_id",
+          "withdrawn_at",
+          "withdrawn_reason"
         ],
         "title": "TenancyDocumentPublic"
       },
@@ -182151,6 +182697,37 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TenancyEnd"
+      },
+      "TenancyHandoverConfirm": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision",
+            "description": "The revision of the conditions you read."
+          },
+          "officer": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Officer"
+          },
+          "representative": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Representative"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "officer",
+          "representative"
+        ],
+        "title": "TenancyHandoverConfirm",
+        "description": "The names recorded for both sides. Typed text, not signatures."
       },
       "TenancyHandoverCreate": {
         "properties": {
@@ -182298,6 +182875,33 @@
             "type": "array",
             "title": "Lines"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name"
+          },
           "officer": {
             "anyOf": [
               {
@@ -182320,7 +182924,7 @@
             ],
             "title": "Representative"
           },
-          "signed_at": {
+          "confirmed_at": {
             "anyOf": [
               {
                 "type": "string",
@@ -182330,7 +182934,30 @@
                 "type": "null"
               }
             ],
-            "title": "Signed At"
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By Name"
           }
         },
         "type": "object",
@@ -182340,9 +182967,12 @@
           "template_id",
           "kind",
           "lines",
+          "revision",
+          "recorded_by",
           "officer",
           "representative",
-          "signed_at"
+          "confirmed_at",
+          "confirmed_by"
         ],
         "title": "TenancyHandoverPublic"
       },
@@ -182493,6 +183123,29 @@
               }
             ],
             "title": "Returned At"
+          },
+          "lost_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost At"
+          },
+          "lost_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Reason"
           }
         },
         "additionalProperties": false,
@@ -182504,7 +183157,9 @@
           "issued_to",
           "id",
           "issued_at",
-          "returned_at"
+          "returned_at",
+          "lost_at",
+          "lost_reason"
         ],
         "title": "TenancyItemPublic"
       },
@@ -182663,6 +183318,20 @@
             "maxLength": 254,
             "format": "email",
             "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Also find hand-overs and items under this typed name, for a person who is no longer a contact."
           }
         },
         "additionalProperties": false,
@@ -182685,13 +183354,13 @@
             "type": "array",
             "title": "Contacts"
           },
-          "signed_handovers": {
+          "handovers": {
             "items": {
               "type": "string",
               "format": "date-time"
             },
             "type": "array",
-            "title": "Signed Handovers"
+            "title": "Handovers"
           },
           "items": {
             "items": {
@@ -182705,7 +183374,7 @@
         "required": [
           "company_name",
           "contacts",
-          "signed_handovers",
+          "handovers",
           "items"
         ],
         "title": "TenancyPersonRecord"
@@ -182785,28 +183454,21 @@
         ],
         "title": "TenancyPublic"
       },
-      "TenancySignatures": {
+      "TenancyReason": {
         "properties": {
-          "officer": {
+          "reason": {
             "type": "string",
-            "maxLength": 120,
+            "maxLength": 500,
             "minLength": 1,
-            "title": "Officer"
-          },
-          "representative": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Representative"
+            "title": "Reason"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "officer",
-          "representative"
+          "reason"
         ],
-        "title": "TenancySignatures"
+        "title": "TenancyReason"
       },
       "TenancyStatus": {
         "type": "string",
@@ -182913,14 +183575,6 @@
             "minLength": 1,
             "title": "Activity"
           },
-          "contacts": {
-            "items": {
-              "$ref": "#/components/schemas/TenancyContact"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Contacts"
-          },
           "active": {
             "type": "boolean",
             "title": "Active",
@@ -182948,14 +183602,6 @@
             "maxLength": 240,
             "minLength": 1,
             "title": "Activity"
-          },
-          "contacts": {
-            "items": {
-              "$ref": "#/components/schemas/TenancyContact"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Contacts"
           },
           "active": {
             "type": "boolean",

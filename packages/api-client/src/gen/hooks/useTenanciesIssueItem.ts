@@ -64,7 +64,7 @@ export function tenanciesIssueItemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/items`
- * @description Record a handout for an active or ending tenancy. A number that is still out anywhere in the organisation is refused with 409.
+ * @description Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.
  * @summary Issue keys or equipment
  */
 export function useTenanciesIssueItem<TContext>(

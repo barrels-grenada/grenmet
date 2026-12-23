@@ -11,12 +11,12 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TenancyHandoverPublic } from "../models/TenancyHandoverPublic.js";
-import type { TenancySignatures } from "../models/TenancySignatures.js";
+import type { TenancyDocumentPublic } from "../models/TenancyDocumentPublic.js";
+import type { TenancyReason } from "../models/TenancyReason.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type TenanciesSignHandoverResponses = {
-  "200": TenancyHandoverPublic;
+type TenanciesWithdrawDocumentResponses = {
+  "200": TenancyDocumentPublic;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
@@ -26,16 +26,17 @@ type TenanciesSignHandoverResponses = {
 };
 
 /**
- * `POST /api/v1/tenancies/org/handovers/{check_id}/confirm`
- * @description Record two signatories and lock the completed check.
- * @summary Sign a handover
+ * `POST /api/v1/tenancies/org/leases/{tenancy_id}/attachments/{document_id}/withdraw`
+ * @description Mark a wrong document as withdrawn, with a reason. It stays visible and no longer counts as insurance.
+ * @summary Withdraw a document
  */
-export function tenanciesSignHandover<ThrowOnError extends boolean = true>(
+export function tenanciesWithdrawDocument<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: TenancySignatures;
+      body: TenancyReason;
       path: {
-        check_id: string;
+        tenancy_id: string;
+        document_id: string;
       };
       query?: never;
       headers?: {
@@ -44,15 +45,17 @@ export function tenanciesSignHandover<ThrowOnError extends boolean = true>(
     },
     ThrowOnError
   >
-): Unwrappable<RequestResult<TenanciesSignHandoverResponses, ThrowOnError>> {
+): Unwrappable<
+  RequestResult<TenanciesWithdrawDocumentResponses, ThrowOnError>
+> {
   const { client: apiClient = client, ...config } = options;
 
   return withUnwrap<
-    RequestResult<TenanciesSignHandoverResponses, ThrowOnError>
+    RequestResult<TenanciesWithdrawDocumentResponses, ThrowOnError>
   >(
-    apiClient<TenanciesSignHandoverResponses, ThrowOnError>({
+    apiClient<TenanciesWithdrawDocumentResponses, ThrowOnError>({
       method: "POST",
-      url: "/api/v1/tenancies/org/handovers/{check_id}/confirm",
+      url: "/api/v1/tenancies/org/leases/{tenancy_id}/attachments/{document_id}/withdraw",
       security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,

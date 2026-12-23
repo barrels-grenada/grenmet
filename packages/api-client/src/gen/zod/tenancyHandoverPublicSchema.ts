@@ -32,6 +32,18 @@ export const tenancyHandoverPublicSchema = z.object({
    */
   lines: z.array(tenancyHandoverLinePublicSchema),
   /**
+   * Revision
+   */
+  revision: z.int(),
+  /**
+   * Recorded By
+   */
+  recorded_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Recorded By Name
+   */
+  recorded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Officer
    */
   officer: z.union([z.string(), z.null().nullable()]),
@@ -40,7 +52,15 @@ export const tenancyHandoverPublicSchema = z.object({
    */
   representative: z.union([z.string(), z.null().nullable()]),
   /**
-   * Signed At
+   * Confirmed At
    */
-  signed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Confirmed By
+   */
+  confirmed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Confirmed By Name
+   */
+  confirmed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
 });

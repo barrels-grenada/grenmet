@@ -212,6 +212,14 @@ class UploadAppError(AppException):
         )
 
 
+class UploadPermissionError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "You may not add this kind of file. Ask the person who manages your organisation's roles",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+
 def _require_configured() -> None:
     if not storage.storage_service.is_configured:
         raise UploadsNotConfiguredError()
@@ -257,7 +265,7 @@ async def _require_writer(
     if purpose.write_key and not await grants.has_org_permission(
         session, membership=context.org.membership, permission_key=purpose.write_key
     ):
-        raise UploadAppError()
+        raise UploadPermissionError()
 
 
 async def create_upload(

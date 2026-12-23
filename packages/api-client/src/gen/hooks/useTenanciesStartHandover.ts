@@ -64,7 +64,7 @@ export function tenanciesStartHandoverMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/handovers`
- * @description Move-in uses an organisation template. Move-out follows the signed move-in.
+ * @description Move-in uses an organisation template. Move-out follows the confirmed move-in.
  * @summary Start a handover
  */
 export function useTenanciesStartHandover<TContext>(

@@ -5543,6 +5543,11 @@ export {
   useTenanciesAttachDocument,
 } from "./useTenanciesAttachDocument.js";
 export {
+  tenanciesConfirmHandoverMutationKey,
+  tenanciesConfirmHandoverMutationOptions,
+  useTenanciesConfirmHandover,
+} from "./useTenanciesConfirmHandover.js";
+export {
   tenanciesCreateLeaseMutationKey,
   tenanciesCreateLeaseMutationOptions,
   useTenanciesCreateLease,
@@ -5577,6 +5582,12 @@ export {
   tenanciesExportPersonMutationOptions,
   useTenanciesExportPerson,
 } from "./useTenanciesExportPerson.js";
+export type { TenanciesGetContactsQueryKey } from "./useTenanciesGetContacts.js";
+export {
+  tenanciesGetContactsQueryKey,
+  tenanciesGetContactsQueryOptions,
+  useTenanciesGetContacts,
+} from "./useTenanciesGetContacts.js";
 export type { TenanciesGetLeaseQueryKey } from "./useTenanciesGetLease.js";
 export {
   tenanciesGetLeaseQueryKey,
@@ -5636,20 +5647,25 @@ export {
   useTenanciesListUnits,
 } from "./useTenanciesListUnits.js";
 export {
+  tenanciesLoseItemMutationKey,
+  tenanciesLoseItemMutationOptions,
+  useTenanciesLoseItem,
+} from "./useTenanciesLoseItem.js";
+export {
   tenanciesReturnItemMutationKey,
   tenanciesReturnItemMutationOptions,
   useTenanciesReturnItem,
 } from "./useTenanciesReturnItem.js";
 export {
-  tenanciesSignHandoverMutationKey,
-  tenanciesSignHandoverMutationOptions,
-  useTenanciesSignHandover,
-} from "./useTenanciesSignHandover.js";
-export {
   tenanciesStartHandoverMutationKey,
   tenanciesStartHandoverMutationOptions,
   useTenanciesStartHandover,
 } from "./useTenanciesStartHandover.js";
+export {
+  tenanciesUpdateContactsMutationKey,
+  tenanciesUpdateContactsMutationOptions,
+  useTenanciesUpdateContacts,
+} from "./useTenanciesUpdateContacts.js";
 export {
   tenanciesUpdateHandoverMutationKey,
   tenanciesUpdateHandoverMutationOptions,
@@ -5665,6 +5681,11 @@ export {
   tenanciesUpdateUnitMutationOptions,
   useTenanciesUpdateUnit,
 } from "./useTenanciesUpdateUnit.js";
+export {
+  tenanciesWithdrawDocumentMutationKey,
+  tenanciesWithdrawDocumentMutationOptions,
+  useTenanciesWithdrawDocument,
+} from "./useTenanciesWithdrawDocument.js";
 export {
   ticketingAddMemberMutationKey,
   ticketingAddMemberMutationOptions,

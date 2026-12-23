@@ -1256,7 +1256,9 @@ READINGS = {"lines": [{"area": "Hall", "item": "Door", "condition": "Good"}]}
 
 async def property_unit(w: World) -> Params:
     for tenant in (w.a, w.b):
-        await property_support.grant(w.db, tenant.org_id, tenant.owner, "manager")
+        await property_support.grant(
+            w.db, tenant.org_id, tenant.owner, *property_support.ROLES
+        )
     unit = await _made(w, PROPERTY + "/units", property_support.UNIT)
     return {"unit_id": unit["id"]}
 
@@ -1296,6 +1298,16 @@ async def property_files(w: World) -> Params:
     }
 
 
+async def property_document(w: World) -> Params:
+    params = await property_files(w)
+    document = await _made(
+        w,
+        LEASE.format(**params) + "/attachments",
+        {"kind": "agreement", "file_id": params["file_id"]},
+    )
+    return {**params, "document_id": document["id"]}
+
+
 async def property_item(w: World) -> Params:
     params = await property_active(w)
     item = await _made(
@@ -1325,10 +1337,12 @@ async def property_check(w: World) -> Params:
             "template_id": template["id"],
         },
     )
+    # Another account records, so A's owner may confirm.
+    recorder = await _member_with(w, w.a, "tenancies-handovers")
     saved = await w.client.put(
         API + CHECK.format(check_id=check["id"]),
         json=READINGS,
-        headers=headers_for(w.a.owner, w.a.org_id),
+        headers=headers_for(recorder, w.a.org_id),
     )
     assert saved.status_code == 200, saved.text
     return {**params, "check_id": check["id"]}
@@ -1864,6 +1878,13 @@ CASES: list[Case] = [
         property_draft,
         {**property_support.TENANT, "active": False},
     ),
+    Case("GET", PROPERTY + "/tenants/{tenant_id}/contacts", property_draft),
+    Case(
+        "PUT",
+        PROPERTY + "/tenants/{tenant_id}/contacts",
+        property_draft,
+        {"revision": 1, "contacts": [{"name": "Pat One", "role": "Director"}]},
+    ),
     Case("GET", LEASE, property_draft),
     Case("POST", LEASE + "/activate", property_draft),
     Case("POST", LEASE + "/notice", property_active),
@@ -1876,7 +1897,19 @@ CASES: list[Case] = [
         lambda p: {"kind": "agreement", "file_id": p["file_id"]},
         other_body=lambda p: {"kind": "agreement", "file_id": p["b_file_id"]},
     ),
+    Case(
+        "POST",
+        LEASE + "/attachments/{document_id}/withdraw",
+        property_document,
+        {"reason": "Wrong file"},
+    ),
     Case("GET", LEASE + "/items", property_item),
+    Case(
+        "POST",
+        PROPERTY + "/items/{item_id}/lost",
+        property_item,
+        {"reason": "Not found"},
+    ),
     Case("POST", PROPERTY + "/items/{item_id}/return", property_item),
     Case("GET", LEASE + "/handovers", property_check),
     Case("PUT", CHECK, property_check, READINGS),
@@ -1884,7 +1917,7 @@ CASES: list[Case] = [
         "POST",
         CHECK + "/confirm",
         property_check,
-        {"officer": "Officer", "representative": "Holder"},
+        {**property_support.NAMES, "revision": 1},
     ),
     # incidents
     Case(

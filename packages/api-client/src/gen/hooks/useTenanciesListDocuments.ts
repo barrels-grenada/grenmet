@@ -84,7 +84,7 @@ export function tenanciesListDocumentsQueryOptions(
 
 /**
  * `GET /api/v1/tenancies/org/leases/{tenancy_id}/attachments`
- * @description Read private upload references and expiry dates.
+ * @description Private upload references and end dates. A withdrawn document stays on the list with its reason.
  * @summary List tenancy documents
  */
 export function useTenanciesListDocuments<

@@ -20,9 +20,9 @@ export const tenancyPersonRecordSchema = z.object({
    */
   contacts: z.array(tenancyContactSchema),
   /**
-   * Signed Handovers
+   * Handovers
    */
-  signed_handovers: z.array(z.iso.datetime()),
+  handovers: z.array(z.iso.datetime()),
   /**
    * Items
    */

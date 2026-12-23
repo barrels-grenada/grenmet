@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import date
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
 from pydantic import (
+    AfterValidator,
     ConfigDict,
     EmailStr,
     Field,
@@ -24,6 +25,17 @@ from .models import (
     TenancyStatus,
     TenancyUnitKind,
 )
+
+
+def _one_space(value: str) -> str:
+    return " ".join(value.split())
+
+
+#: A typed name, stored with single spaces so that one person has one spelling.
+PersonName = Annotated[
+    str, Field(min_length=1, max_length=120), AfterValidator(_one_space)
+]
+Reason = Annotated[str, Field(min_length=1, max_length=500)]
 
 
 class TenancyInput(BaseModel):
@@ -56,7 +68,7 @@ class TenancyUnitListing(TenancyUnitPublic):
 
 
 class TenancyContact(TenancyInput):
-    name: str = Field(min_length=1, max_length=120)
+    name: PersonName
     role: str = Field(min_length=1, max_length=120)
     email: EmailStr | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, min_length=1, max_length=40)
@@ -71,12 +83,18 @@ class TenancyContact(TenancyInput):
 class TenancyTenantInput(TenancyInput):
     company_name: str = Field(min_length=1, max_length=200)
     activity: str = Field(min_length=1, max_length=240)
-    contacts: list[TenancyContact] = Field(default_factory=list, max_length=50)
     active: bool = True
 
 
 class TenancyTenantPublic(TenancyTenantInput):
     id: uuid.UUID
+
+
+class TenancyContacts(TenancyInput):
+    """The whole list, with the revision it was read at."""
+
+    revision: int = Field(ge=1)
+    contacts: list[TenancyContact] = Field(max_length=50)
 
 
 class TenancyCreate(TenancyInput):
@@ -107,7 +125,7 @@ class TenancyListing(TenancyPublic):
 
 
 class TenancyEnd(TenancyInput):
-    reason: str | None = Field(default=None, min_length=1, max_length=500)
+    reason: Reason | None = None
 
 
 class TenancyDocumentCreate(TenancyInput):
@@ -125,6 +143,12 @@ class TenancyDocumentCreate(TenancyInput):
 class TenancyDocumentPublic(TenancyDocumentCreate):
     id: uuid.UUID
     tenancy_id: uuid.UUID
+    withdrawn_at: UtcDateTime | None
+    withdrawn_reason: str | None
+
+
+class TenancyReason(TenancyInput):
+    reason: Reason
 
 
 class TenancyTemplateLine(TenancyInput):
@@ -162,14 +186,17 @@ class TenancyHandoverUpdate(TenancyInput):
     lines: list[TenancyObservation] = Field(min_length=1, max_length=200)
 
 
-class TenancySignatures(TenancyInput):
-    officer: str = Field(min_length=1, max_length=120)
-    representative: str = Field(min_length=1, max_length=120)
+class TenancyHandoverConfirm(TenancyInput):
+    """The names recorded for both sides. Typed text, not signatures."""
+
+    revision: int = Field(ge=1, description="The revision of the conditions you read.")
+    officer: PersonName
+    representative: PersonName
 
     @model_validator(mode="after")
     def different_people(self) -> Self:
         if self.officer.casefold() == self.representative.casefold():
-            raise ValueError("Two different people must sign")
+            raise ValueError("Enter the names of two different people")
         return self
 
 
@@ -195,9 +222,14 @@ class TenancyHandoverPublic(BaseModel):
     template_id: uuid.UUID
     kind: TenancyHandoverKind
     lines: list[TenancyHandoverLinePublic]
+    revision: int
+    recorded_by: uuid.UUID | None
+    recorded_by_name: str | None = None
     officer: str | None
     representative: str | None
-    signed_at: UtcDateTime | None
+    confirmed_at: UtcDateTime | None
+    confirmed_by: uuid.UUID | None
+    confirmed_by_name: str | None = None
 
 
 class TenancyItemCreate(TenancyInput):
@@ -212,7 +244,7 @@ class TenancyItemCreate(TenancyInput):
     )
     description: str = Field(min_length=1, max_length=160)
     quantity: int = Field(default=1, ge=1, le=1000000)
-    issued_to: str = Field(min_length=1, max_length=120)
+    issued_to: PersonName
 
     @model_validator(mode="after")
     def numbered_items_are_single(self) -> Self:
@@ -227,16 +259,22 @@ class TenancyItemPublic(TenancyItemCreate):
     id: uuid.UUID
     issued_at: UtcDateTime
     returned_at: UtcDateTime | None
+    lost_at: UtcDateTime | None
+    lost_reason: str | None
 
 
 class TenancyPersonLookup(TenancyInput):
     email: EmailStr = Field(max_length=254)
+    name: PersonName | None = Field(
+        default=None,
+        description="Also find hand-overs and items under this typed name, for a person who is no longer a contact.",
+    )
 
 
 class TenancyPersonRecord(BaseModel):
     company_name: str
     contacts: list[TenancyContact]
-    signed_handovers: list[UtcDateTime]
+    handovers: list[UtcDateTime]
     items: list[TenancyItemPublic]
 
 

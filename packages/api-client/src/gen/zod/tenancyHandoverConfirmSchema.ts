@@ -6,9 +6,15 @@
 import * as z from "zod";
 
 /**
- * TenancySignatures
+ * TenancyHandoverConfirm
+ * The names recorded for both sides. Typed text, not signatures.
  */
-export const tenancySignaturesSchema = z.strictObject({
+export const tenancyHandoverConfirmSchema = z.strictObject({
+  /**
+   * Revision
+   * The revision of the conditions you read.
+   */
+  revision: z.int().min(1),
   /**
    * Officer
    */

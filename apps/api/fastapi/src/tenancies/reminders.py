@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
@@ -33,7 +34,7 @@ def register() -> None:
             key=EXPIRY,
             label="Tenancy or insurance expiring",
             description="A tenancy or an insurance document is approaching its end date.",
-            audience="Property officers and managers",
+            audience="Members with the property reminders role",
             title="{{ kind }} of unit {{ unit }}: end date {{ end }}",
             body="The end date of the {{ kind }} record for unit {{ unit }} is {{ end }}.",
             variables=("kind", "unit", "end"),
@@ -57,13 +58,32 @@ async def _recipients(session: AsyncSession, org: str) -> list[uuid.UUID]:
     ]
 
 
-async def send_due(session: AsyncSession, *, today: date) -> int:
+async def organisations(session: AsyncSession) -> Sequence[str]:
+    """Active organisations with a tenancy that can get a reminder."""
+    return (
+        await session.scalars(
+            select(PlatformOrganisation.id)
+            .where(
+                PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
+                select(Tenancy.id)
+                .where(
+                    Tenancy.organisation_id == PlatformOrganisation.id,
+                    Tenancy.status.in_(OCCUPYING),
+                )
+                .exists(),
+            )
+            .order_by(PlatformOrganisation.id)
+        )
+    ).all()
+
+
+async def send_due(session: AsyncSession, org: str, *, today: date) -> int:
     """Send the closest threshold reached, once per person, end date and threshold.
 
     The tenancy row is locked, so overlapping runs cannot both pass the duplicate
     check. The key never holds the day of the run: a late run sends what was missed,
     up to ``LATE`` after the end itself. Only the newest insurance counts, so a
-    renewed certificate raises no alarm about the old one.
+    renewed certificate raises no alarm about the old one. A withdrawn one never does.
     """
     window = (today - LATE, today + timedelta(days=max(DAYS)))
     insured_until = (
@@ -72,6 +92,7 @@ async def send_due(session: AsyncSession, *, today: date) -> int:
             TenancyDocument.kind == TenancyDocumentKind.INSURANCE.value,
             TenancyDocument.organisation_id == Tenancy.organisation_id,
             TenancyDocument.tenancy_id == Tenancy.id,
+            TenancyDocument.withdrawn_at.is_(None),
         )
         .correlate(Tenancy)
         .scalar_subquery()
@@ -81,21 +102,20 @@ async def send_due(session: AsyncSession, *, today: date) -> int:
         .join(Unit, Unit.id == Tenancy.unit_id)
         .join(PlatformOrganisation, PlatformOrganisation.id == Tenancy.organisation_id)
         .where(
+            Tenancy.organisation_id == org,
             PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
             Tenancy.status.in_(OCCUPYING),
             Tenancy.end_date.between(*window) | insured_until.between(*window),
         )
-        .order_by(Tenancy.organisation_id, Tenancy.id)
+        .order_by(Tenancy.id)
         .with_for_update(of=Tenancy, skip_locked=True)
     )
     told = 0
-    recipients: dict[str, list[uuid.UUID]] = {}
-    for lease, unit_code, insurance_end in rows.all():
-        org = lease.organisation_id
-        if org not in recipients:
-            recipients[org] = await _recipients(session, org)
-        if not recipients[org]:
-            continue
+    due = rows.all()
+    recipients = await _recipients(session, org) if due else []
+    if not recipients:
+        return 0
+    for lease, unit_code, insurance_end in due:
         for kind, end in (("Tenancy", lease.end_date), ("Insurance", insurance_end)):
             if end is None or not window[0] <= end <= window[1]:
                 continue
@@ -104,12 +124,12 @@ async def send_due(session: AsyncSession, *, today: date) -> int:
                 session,
                 event_key=EXPIRY,
                 organisation_id=org,
-                recipients=recipients[org],
+                recipients=recipients,
                 recipients_only=True,
                 context={"kind": kind, "unit": unit_code, "end": str(end)},
                 entity_type="tenancy",
                 entity_id=str(lease.id),
                 dedupe_key=f"tenancies:{kind}:{lease.id}:{end}:{days}",
             )
-    logger.info("Tenancy reminders queued: %s", told)
+    logger.info("Tenancy reminders queued: %s", told, extra={"organisation_id": org})
     return told

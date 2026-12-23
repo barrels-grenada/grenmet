@@ -2824,13 +2824,29 @@
       "audit_reads": false,
       "description": "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)"
     },
+    "tenancies.contacts.read": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can see the contact people of a company"
+    },
+    "tenancies.contacts.update": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can change the contact people of a company"
+    },
     "tenancies.documents.attach": {
       "binding": "organisation",
       "entitlement": "tenancies",
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Attach a tenancy document"
+      "description": "Can add a tenancy document"
     },
     "tenancies.documents.read": {
       "binding": "organisation",
@@ -2838,7 +2854,23 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read tenancy documents"
+      "description": "Can open tenancy documents"
+    },
+    "tenancies.documents.withdraw": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can withdraw a tenancy document"
+    },
+    "tenancies.handovers.confirm": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can confirm a hand-over check"
     },
     "tenancies.handovers.create": {
       "binding": "organisation",
@@ -2846,7 +2878,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Start a handover check"
+      "description": "Can start a hand-over check"
     },
     "tenancies.handovers.read": {
       "binding": "organisation",
@@ -2854,15 +2886,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read handover checks"
-    },
-    "tenancies.handovers.sign": {
-      "binding": "organisation",
-      "entitlement": "tenancies",
-      "risk": "standard",
-      "grant_only": true,
-      "audit_reads": false,
-      "description": "Record both handover signatures"
+      "description": "Can see hand-over checks"
     },
     "tenancies.handovers.update": {
       "binding": "organisation",
@@ -2870,7 +2894,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Record handover conditions"
+      "description": "Can record conditions in a hand-over check"
     },
     "tenancies.items.issue": {
       "binding": "organisation",
@@ -2878,7 +2902,15 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Issue keys or equipment"
+      "description": "Can hand out a key or equipment"
+    },
+    "tenancies.items.lost": {
+      "binding": "organisation",
+      "entitlement": "tenancies",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Can record a key or equipment as lost"
     },
     "tenancies.items.read": {
       "binding": "organisation",
@@ -2886,7 +2918,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read issued items"
+      "description": "Can see which keys and equipment are out"
     },
     "tenancies.items.return": {
       "binding": "organisation",
@@ -2894,7 +2926,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Record an item return"
+      "description": "Can take back a key or equipment"
     },
     "tenancies.leases.activate": {
       "binding": "organisation",
@@ -2902,7 +2934,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Activate a tenancy"
+      "description": "Can start a tenancy"
     },
     "tenancies.leases.create": {
       "binding": "organisation",
@@ -2910,7 +2942,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Draft a tenancy"
+      "description": "Can draft a tenancy"
     },
     "tenancies.leases.end": {
       "binding": "organisation",
@@ -2918,7 +2950,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "End a tenancy"
+      "description": "Can end a tenancy"
     },
     "tenancies.leases.notice": {
       "binding": "organisation",
@@ -2926,7 +2958,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Record notice of termination"
+      "description": "Can record notice on a tenancy"
     },
     "tenancies.leases.read": {
       "binding": "organisation",
@@ -2934,7 +2966,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read tenancies"
+      "description": "Can see tenancies"
     },
     "tenancies.people.export": {
       "binding": "organisation",
@@ -2942,7 +2974,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Export what is held about a contact"
+      "description": "Can export what is held about a person"
     },
     "tenancies.reminders.receive": {
       "binding": "organisation",
@@ -2950,7 +2982,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Receive tenancy and insurance expiry reminders"
+      "description": "Gets reminders about end dates and insurance"
     },
     "tenancies.team.manage": {
       "binding": "organisation",
@@ -2958,7 +2990,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Manage tenancy roles"
+      "description": "Can manage the tenancy roles, as an owner with two-step sign-in"
     },
     "tenancies.templates.create": {
       "binding": "organisation",
@@ -2966,7 +2998,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Create a handover template"
+      "description": "Can make a hand-over list"
     },
     "tenancies.templates.read": {
       "binding": "organisation",
@@ -2974,7 +3006,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read handover templates"
+      "description": "Can see hand-over lists"
     },
     "tenancies.tenants.create": {
       "binding": "organisation",
@@ -2982,7 +3014,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Register a tenant"
+      "description": "Can add a company"
     },
     "tenancies.tenants.read": {
       "binding": "organisation",
@@ -2990,7 +3022,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read tenants and their contacts"
+      "description": "Can see companies, without their contacts"
     },
     "tenancies.tenants.update": {
       "binding": "organisation",
@@ -2998,7 +3030,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Change a tenant and its contacts"
+      "description": "Can change a company, without its contacts"
     },
     "tenancies.units.create": {
       "binding": "organisation",
@@ -3006,7 +3038,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Register a unit"
+      "description": "Can add a unit"
     },
     "tenancies.units.delete": {
       "binding": "organisation",
@@ -3014,7 +3046,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Remove an unused unit"
+      "description": "Can remove a unit that was never rented"
     },
     "tenancies.units.read": {
       "binding": "organisation",
@@ -3022,7 +3054,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Read units and their present tenants"
+      "description": "Can see units and who rents them today"
     },
     "tenancies.units.update": {
       "binding": "organisation",
@@ -3030,7 +3062,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Change a unit"
+      "description": "Can change a unit"
     },
     "ticketing.events.manage": {
       "binding": "organisation",

@@ -59,7 +59,7 @@ export function tenanciesExportPersonMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/people/export`
- * @description Contact entries with the email in the body, and the handovers signed and items held under the same name for that tenant. Check who is asking first. The export is audited without the address.
+ * @description Contact entries with the email in the body, and the handovers and items recorded under the same name for that company. Add the name to find a person who is no longer a contact. Needs a session that passed two-step sign-in. Check who is asking first. The export is audited without the address or the name.
  * @summary Export what is held about a contact
  */
 export function useTenanciesExportPerson<TContext>(

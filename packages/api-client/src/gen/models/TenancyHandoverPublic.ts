@@ -21,7 +21,12 @@ export type TenancyHandoverPublic = {
   template_id: string;
   kind: TenancyHandoverKind;
   lines: TenancyHandoverLinePublic[];
+  revision: number;
+  recorded_by: string | null;
+  recorded_by_name?: string | null;
   officer: string | null;
   representative: string | null;
-  signed_at: string | null;
+  confirmed_at: string | null;
+  confirmed_by: string | null;
+  confirmed_by_name?: string | null;
 };

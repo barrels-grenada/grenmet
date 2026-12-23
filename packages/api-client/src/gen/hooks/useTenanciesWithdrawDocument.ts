@@ -10,16 +10,17 @@ import type {
 } from "@tanstack/react-query";
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
-import { tenanciesSignHandover } from "../clients/tenanciesSignHandover.js";
+import { tenanciesWithdrawDocument } from "../clients/tenanciesWithdrawDocument.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TenancyHandoverPublic } from "../models/TenancyHandoverPublic.js";
-import type { TenancySignatures } from "../models/TenancySignatures.js";
+import type { TenancyDocumentPublic } from "../models/TenancyDocumentPublic.js";
+import type { TenancyReason } from "../models/TenancyReason.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type TenanciesSignHandoverOptions = {
-  body: TenancySignatures;
+type TenanciesWithdrawDocumentOptions = {
+  body: TenancyReason;
   path: {
-    check_id: string;
+    tenancy_id: string;
+    document_id: string;
   };
   query?: never;
   headers?: {
@@ -27,10 +28,14 @@ type TenanciesSignHandoverOptions = {
   };
 };
 
-export const tenanciesSignHandoverMutationKey = () =>
-  [{ url: "/api/v1/tenancies/org/handovers/:check_id/confirm" }] as const;
+export const tenanciesWithdrawDocumentMutationKey = () =>
+  [
+    {
+      url: "/api/v1/tenancies/org/leases/:tenancy_id/attachments/:document_id/withdraw",
+    },
+  ] as const;
 
-export function tenanciesSignHandoverMutationOptions<TContext = unknown>(
+export function tenanciesWithdrawDocumentMutationOptions<TContext = unknown>(
   config: Partial<
     Omit<
       RequestConfig,
@@ -38,9 +43,9 @@ export function tenanciesSignHandoverMutationOptions<TContext = unknown>(
     >
   > = {}
 ) {
-  const mutationKey = tenanciesSignHandoverMutationKey();
+  const mutationKey = tenanciesWithdrawDocumentMutationKey();
   return mutationOptions<
-    TenancyHandoverPublic,
+    TenancyDocumentPublic,
     ResponseErrorConfig<
       | ApiError
       | ApiError
@@ -49,12 +54,12 @@ export function tenanciesSignHandoverMutationOptions<TContext = unknown>(
       | ApiError
       | ValidationErrorResponse
     >,
-    TenanciesSignHandoverOptions,
+    TenanciesWithdrawDocumentOptions,
     TContext
   >({
     mutationKey,
     mutationFn: async ({ path, body, headers }) => {
-      return tenanciesSignHandover({
+      return tenanciesWithdrawDocument({
         ...config,
         path,
         body,
@@ -66,14 +71,14 @@ export function tenanciesSignHandoverMutationOptions<TContext = unknown>(
 }
 
 /**
- * `POST /api/v1/tenancies/org/handovers/{check_id}/confirm`
- * @description Record two signatories and lock the completed check.
- * @summary Sign a handover
+ * `POST /api/v1/tenancies/org/leases/{tenancy_id}/attachments/{document_id}/withdraw`
+ * @description Mark a wrong document as withdrawn, with a reason. It stays visible and no longer counts as insurance.
+ * @summary Withdraw a document
  */
-export function useTenanciesSignHandover<TContext>(
+export function useTenanciesWithdrawDocument<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TenancyHandoverPublic,
+      TenancyDocumentPublic,
       ResponseErrorConfig<
         | ApiError
         | ApiError
@@ -82,7 +87,7 @@ export function useTenanciesSignHandover<TContext>(
         | ApiError
         | ValidationErrorResponse
       >,
-      TenanciesSignHandoverOptions,
+      TenanciesWithdrawDocumentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
@@ -102,12 +107,12 @@ export function useTenanciesSignHandover<TContext>(
   const { mutation = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...mutationOptions } = mutation;
   const mutationKey =
-    mutationOptions.mutationKey ?? tenanciesSignHandoverMutationKey();
+    mutationOptions.mutationKey ?? tenanciesWithdrawDocumentMutationKey();
 
-  const baseOptions = tenanciesSignHandoverMutationOptions(
+  const baseOptions = tenanciesWithdrawDocumentMutationOptions(
     config
   ) as UseMutationOptions<
-    TenancyHandoverPublic,
+    TenancyDocumentPublic,
     ResponseErrorConfig<
       | ApiError
       | ApiError
@@ -116,12 +121,12 @@ export function useTenanciesSignHandover<TContext>(
       | ApiError
       | ValidationErrorResponse
     >,
-    TenanciesSignHandoverOptions,
+    TenanciesWithdrawDocumentOptions,
     TContext
   >;
 
   return useMutation<
-    TenancyHandoverPublic,
+    TenancyDocumentPublic,
     ResponseErrorConfig<
       | ApiError
       | ApiError
@@ -130,7 +135,7 @@ export function useTenanciesSignHandover<TContext>(
       | ApiError
       | ValidationErrorResponse
     >,
-    TenanciesSignHandoverOptions,
+    TenanciesWithdrawDocumentOptions,
     TContext
   >(
     {
@@ -140,7 +145,7 @@ export function useTenanciesSignHandover<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TenancyHandoverPublic,
+    TenancyDocumentPublic,
     ResponseErrorConfig<
       | ApiError
       | ApiError
@@ -149,7 +154,7 @@ export function useTenanciesSignHandover<TContext>(
       | ApiError
       | ValidationErrorResponse
     >,
-    TenanciesSignHandoverOptions,
+    TenanciesWithdrawDocumentOptions,
     TContext
   >;
 }

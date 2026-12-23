@@ -12,7 +12,7 @@ from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 from tests.organisations.test_grants import _membership
 
-from .support import API, KEY, UNIT, active, grant, post, world
+from .support import API, KEY, ROLES, UNIT, active, grant, post, world
 
 MfaAdmin = Callable[[], Awaitable[tuple[User, dict[str, str]]]]
 
@@ -33,20 +33,10 @@ async def test_only_explicit_roles_and_enabled_product(
         headers = headers_for(user, org.id)
         result = await async_client.get(API + "/units", headers=headers)
         assert result.status_code == 403
-    reader = headers_for(users[0], org.id)
-    await grant(db_async, org.id, users[0], "reader")
-    assert (await async_client.get(API + "/units", headers=reader)).status_code == 200
-    denied = await async_client.post(API + "/units", headers=reader, json=UNIT)
-    assert denied.status_code == 403
-    await grant(db_async, org.id, users[1], "officer")
-    officer = headers_for(users[1], org.id)
-    unit = await post(async_client, officer, "/units", UNIT)
-    refused = await async_client.delete(API + "/units/" + unit["id"], headers=officer)
-    assert refused.status_code == 403
     disabled = await make_org(
         db_async, "Disabled", members=((users[0], MembershipRole.OWNER),)
     )
-    await grant(db_async, disabled.id, users[0], "manager")
+    await grant(db_async, disabled.id, users[0], *ROLES)
     response = await async_client.get(
         API + "/units", headers=headers_for(users[0], disabled.id)
     )
@@ -71,10 +61,10 @@ async def test_only_an_owner_with_two_step_sign_in_gives_the_first_role(
         apps=("tenancies",),
     )
     strong["X-Barrels-Organisation"] = org.id
-    await grant(db_async, org.id, manager, "manager")
+    await grant(db_async, org.id, manager, *ROLES)
     member = await _membership(db_async, org.id, target)
     url = f"/api/v1/organisations/org/members/{member.id}/grants"
-    body = {"role_key": "tenancies-reader"}
+    body = {"role_key": "tenancies-viewer"}
     # An owner without the second step, an admin and a property manager are refused.
     for user in (owner, admin, manager):
         refused = await async_client.post(
@@ -130,6 +120,28 @@ async def test_isolation_even_by_code_count_search_and_foreign_reference(
         API + "/leases", headers=b, json={**body, "unit_id": unit["id"]}
     )
     assert refused.status_code == 404
+
+
+async def test_another_organisations_list_starts_no_check(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    a, b = await world(db_async), await world(db_async)
+    line = {"area": "Hall", "item": "Door"}
+    foreign = await post(
+        async_client, a, "/templates", {"name": "Private list", "lines": [line]}
+    )
+    lease_id = await active(async_client, b)
+    answers = []
+    for template_id in (foreign["id"], str(uuid.uuid4())):
+        body = {"tenancy_id": lease_id, "kind": "move-in", "template_id": template_id}
+        answer = await async_client.post(API + "/handovers", headers=b, json=body)
+        assert answer.status_code == 404
+        answers.append(answer.json())
+    assert answers[0] == answers[1]
+    listed = await async_client.get(API + "/templates", headers=b)
+    assert listed.json()["count"] == 0
+    checks = await async_client.get(API + f"/leases/{lease_id}/handovers", headers=b)
+    assert checks.json() == []
 
 
 async def test_a_key_number_out_elsewhere_is_no_hint(

@@ -20,4 +20,6 @@ export type TenancyDocumentPublic = {
    * Format: `uuid`
    */
   tenancy_id: string;
+  withdrawn_at: string | null;
+  withdrawn_reason: string | null;
 };

@@ -9,4 +9,8 @@ export type TenancyPersonLookup = {
    * @maxLength 254
    */
   email: string;
+  /**
+   * @description Also find hand-overs and items under this typed name, for a person who is no longer a contact.
+   */
+  name?: string | null;
 };

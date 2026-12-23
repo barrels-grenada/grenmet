@@ -67,7 +67,7 @@ export function tenanciesAttachDocumentMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/tenancies/org/leases/{tenancy_id}/attachments`
- * @description Use a completed tenancy-document upload from this organisation.
+ * @description Use a completed tenancy-document upload from this organisation. An insurance end more than five years ahead is refused.
  * @summary Attach a document
  */
 export function useTenanciesAttachDocument<TContext>(

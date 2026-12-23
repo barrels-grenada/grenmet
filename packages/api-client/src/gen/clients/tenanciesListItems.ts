@@ -25,7 +25,7 @@ type TenanciesListItemsResponses = {
 
 /**
  * `GET /api/v1/tenancies/org/leases/{tenancy_id}/items`
- * @description Use outstanding to see only unreturned items.
+ * @description Use outstanding to see only what is out: neither returned nor lost.
  * @summary List keys and equipment
  */
 export function tenanciesListItems<ThrowOnError extends boolean = true>(

@@ -16,7 +16,7 @@ from src.utils import timezones
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 
-from .support import API, UNIT, draft, grant, post, world
+from .support import API, ROLES, TENANT, UNIT, draft, grant, post, put, world
 
 
 @pytest.mark.parametrize("source", list(TenancyStatus))
@@ -46,7 +46,7 @@ async def test_two_managers_one_unit_and_adjacent_dates(
     await org_service.add_member(
         db_async, organisation_id=org_id, user_id=other.id, role=MembershipRole.MEMBER
     )
-    await grant(db_async, org_id, other, "manager")
+    await grant(db_async, org_id, other, *ROLES)
     b = headers_for(other, org_id)
     body = await draft(async_client, a)
     leases = [await post(async_client, h, "/leases", body) for h in (a, b)]
@@ -133,6 +133,9 @@ async def test_dates_follow_the_day_in_grenada(
     }
     lease = await post(async_client, h, "/leases", body)
     path = f"/leases/{lease['id']}"
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
+    )
     await post(async_client, h, path + "/activate")
 
     async def seen(moment: datetime) -> tuple[str | None, int]:
@@ -154,6 +157,39 @@ async def test_dates_follow_the_day_in_grenada(
     await post(async_client, h, path + "/notice")
     ended = await post(async_client, h, path + "/end", {})
     assert ended["ended_on"] == "2026-03-20"
+
+
+@pytest.mark.asyncio
+async def test_a_refused_start_says_what_to_do(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    h = await world(db_async)
+    body = await draft(async_client, h)
+    today = timezones.local_today()
+
+    async def start(**changes: object) -> httpx.Response:
+        lease = await post(async_client, h, "/leases", {**body, **changes})
+        return await async_client.post(
+            API + f"/leases/{lease['id']}/activate", headers=h
+        )
+
+    # The end date is the first free day: a period that ends today is over.
+    over = await start(end_date=str(today))
+    assert over.status_code == 409
+    assert "Draft a new tenancy" in over.text
+    unit, tenant = f"/units/{body['unit_id']}", f"/tenants/{body['tenant_id']}"
+    await put(async_client, h, unit, {**UNIT, "in_use": False})
+    refused = await start()
+    assert refused.status_code == 409
+    assert "unit register" in refused.text
+    await put(async_client, h, unit, UNIT)
+    await put(async_client, h, tenant, {**TENANT, "active": False})
+    refused = await start()
+    assert refused.status_code == 409
+    assert "company register" in refused.text
+    await put(async_client, h, tenant, TENANT)
+    last_day = await start(end_date=str(today + timedelta(days=1)))
+    assert last_day.status_code == 200
 
 
 @pytest.mark.asyncio

@@ -13,4 +13,9 @@ export const tenancyPersonLookupSchema = z.strictObject({
    * Email
    */
   email: z.email().max(254),
+  /**
+   * Name
+   * Also find hand-overs and items under this typed name, for a person who is no longer a contact.
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
 });

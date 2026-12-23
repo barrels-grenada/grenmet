@@ -56,4 +56,12 @@ export const tenancyItemPublicSchema = z.strictObject({
    * Returned At
    */
   returned_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Lost At
+   */
+  lost_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Lost Reason
+   */
+  lost_reason: z.union([z.string(), z.null().nullable()]),
 });

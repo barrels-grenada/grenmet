@@ -158,16 +158,22 @@ class TenancyDocument(Base):
             ["tenancies.tenancy.organisation_id", "tenancies.tenancy.id"],
             name="document_tenancy_fk",
         ),
-        sa.UniqueConstraint(
-            "organisation_id",
-            "tenancy_id",
-            "file_id",
-            name="document_org_tenancy_id_file_id",
-        ),
         sa.CheckConstraint("kind IN ('agreement','insurance','other')", name="kind"),
         sa.CheckConstraint(
             "kind <> 'insurance' OR expiry_date IS NOT NULL", name="expiry"
         ),
+        sa.CheckConstraint(
+            "(withdrawn_at IS NULL) = (withdrawn_reason IS NULL)", name="withdrawal"
+        ),
+        sa.Index(
+            "document_file_once",
+            "organisation_id",
+            "tenancy_id",
+            "file_id",
+            unique=True,
+            postgresql_where=sa.text("withdrawn_at IS NULL"),
+        ),
+        sa.Index("document_org_tenancy_idx", "organisation_id", "tenancy_id"),
         sa.Index("document_expiry_idx", "expiry_date"),
         sa.Index("document_file_idx", "file_id"),
         {"schema": "tenancies"},
@@ -179,6 +185,8 @@ class TenancyDocument(Base):
     file_id: Mapped[uuid.UUID]
     kind: Mapped[str] = mapped_column(sa.String(20))
     expiry_date: Mapped[date | None]
+    withdrawn_at: Mapped[datetime | None]
+    withdrawn_reason: Mapped[str | None] = mapped_column(sa.String(500))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
@@ -220,8 +228,8 @@ class Handover(Base):
         ),
         sa.CheckConstraint("kind IN ('move-in','move-out')", name="kind"),
         sa.CheckConstraint(
-            "(signed_at IS NULL AND officer IS NULL AND representative IS NULL) OR (signed_at IS NOT NULL AND officer IS NOT NULL AND representative IS NOT NULL)",
-            name="signatures",
+            "num_nonnulls(confirmed_at, confirmed_by, officer, representative) IN (0, 4)",
+            name="confirmation",
         ),
         sa.Index("handover_org_template_idx", "organisation_id", "template_id"),
         {"schema": "tenancies"},
@@ -233,9 +241,13 @@ class Handover(Base):
     template_id: Mapped[uuid.UUID]
     kind: Mapped[str] = mapped_column(sa.String(12))
     lines: Mapped[list[dict[str, str | None]]] = mapped_column(sa.JSON())
+    #: Goes up with every save of the conditions; a confirmation names the one it read.
+    revision: Mapped[int] = mapped_column(default=0)
+    recorded_by: Mapped[uuid.UUID | None]
     officer: Mapped[str | None] = mapped_column(sa.String(120))
     representative: Mapped[str | None] = mapped_column(sa.String(120))
-    signed_at: Mapped[datetime | None]
+    confirmed_at: Mapped[datetime | None]
+    confirmed_by: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
@@ -254,6 +266,7 @@ class IssuedItem(Base):
         sa.CheckConstraint("kind IN ('key','equipment')", name="kind"),
         sa.CheckConstraint("kind <> 'key' OR number IS NOT NULL", name="key_number"),
         sa.CheckConstraint("number IS NULL OR quantity = 1", name="numbered_single"),
+        sa.CheckConstraint("(lost_at IS NULL) = (lost_reason IS NULL)", name="loss"),
         sa.Index(
             "issued_item_number_out",
             "organisation_id",
@@ -275,4 +288,6 @@ class IssuedItem(Base):
     issued_to: Mapped[str] = mapped_column(sa.String(120))
     issued_at: Mapped[datetime] = mapped_column(default=utc_now)
     returned_at: Mapped[datetime | None]
+    lost_at: Mapped[datetime | None]
+    lost_reason: Mapped[str | None] = mapped_column(sa.String(500))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

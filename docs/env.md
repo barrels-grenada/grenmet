@@ -293,6 +293,7 @@ the API image and the local source mount contain the same migration assets.
 | `SOCIAL_LINK_HOSTS` | Comma-separated hostnames a social post's link may point to (for example `gms.example.org`; lower case, no scheme or port). Read by the API at intake. **Empty (the default) refuses every social post**, with a 422 that names the host. Set it before the CMS sends posts for social. |
 | `SOCIAL_IMAGE_HOSTS` | Comma-separated hostnames a social post's image may come from (the CMS media host). Read by the API at intake. Empty refuses every image, so every post with an image is refused. |
 | `RESEND_API_KEY` | Email provider key — takes priority over SMTP when set |
+| `RESEND_SENDS_PER_SECOND` | Most sends one API or worker process starts each second (default 8, at least 1). The provider's documented limit is per team, so the processes share it. Not set by deployment |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL` | Fallback email via SMTP (MailCatcher in local dev) |
 | `EMAILS_FROM_EMAIL` | Sender address for outgoing emails |
 | `EMAILS_FROM_NAME` | Optional display name for outgoing emails |

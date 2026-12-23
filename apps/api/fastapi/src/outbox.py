@@ -12,7 +12,8 @@ Delivery is at-least-once, one row per transaction: the handler's own writes and
 the row's ``done`` status commit together, so a handler that only writes to the
 main database runs exactly once. Handlers that touch anything else must be
 idempotent. A failure backs off 1 minute doubling to 1 hour and the row is
-``dead`` after ``MAX_ATTEMPTS`` failures. Payloads may hold personal data: a
+``dead`` after ``MAX_ATTEMPTS`` failures. Mail throttling costs no attempt
+while the row is young. Payloads may hold personal data: a
 finished (``done``) row's payload is cleared, ``src.worker.retention`` deletes
 done and dead rows after 30 days, and nothing here logs payloads.
 
@@ -33,7 +34,6 @@ from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 
-import anyio
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -63,7 +63,7 @@ class TerminalFailure(Exception):
 BATCH_SIZE = 50
 # Leave the last handler a minute before the worker's 300 s timeout.
 _RUN_SECONDS = 240
-_WARNING_BURST = 10
+_BURST_SIZE = 10
 _BURST_SECONDS = 30
 _clock = time.monotonic
 # A new run starts every 30 s and each holds one of the worker's job places, so
@@ -71,10 +71,11 @@ _clock = time.monotonic
 # the jobs that queue the next warning keep a place.
 _MAX_LONG_RUNS = 2
 _long_runs: set[object] = set()
-# The provider's rate limit is a short window: wait it out. This many refusals in
-# a row with no mail getting through stops mail for the run.
-_RATE_LIMIT_WAIT_SECONDS = 1.0
+# The sender shares its cooldown across runs. Repeated refusals also stop
+# this run from working through the rest of the mail queue.
 _RATE_LIMIT_STRIKES = 3
+# A throttled row this old spends attempts again, so none is postponed for ever.
+_RATE_LIMIT_MAX_AGE = timedelta(hours=24)
 _RETRY_BASE_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 
@@ -278,21 +279,21 @@ type _Candidate = tuple[uuid.UUID, str]
 
 
 def _claim_order(queues: list[deque[_Candidate]]) -> Iterator[tuple[int, _Candidate]]:
-    """Give both lower priorities a turn even during a sustained warning."""
-    warnings, accounts, ordinary = queues
-    while warnings:
-        until = _clock() + _BURST_SECONDS
-        for _ in range(_WARNING_BURST):
-            yield WARNING, warnings.popleft()
-            if not warnings or _clock() >= until:
-                break
-        if warnings and accounts:
-            yield ACCOUNT, accounts.popleft()
-        if warnings and ordinary:
-            yield ORDINARY, ordinary.popleft()
-    for rank in (ACCOUNT, ORDINARY):
-        for key in queues[rank]:
-            yield rank, key
+    """Give each lower priority a turn between bursts of higher-priority work."""
+    for rank in (WARNING, ACCOUNT):
+        queue = queues[rank]
+        while queue:
+            until = _clock() + _BURST_SECONDS
+            for _ in range(_BURST_SIZE):
+                yield rank, queue.popleft()
+                if not queue or _clock() >= until:
+                    break
+            if queue:
+                for lower in range(rank + 1, len(queues)):
+                    if queues[lower]:
+                        yield lower, queues[lower].popleft()
+    for key in queues[ORDINARY]:
+        yield ORDINARY, key
 
 
 async def drain(
@@ -391,8 +392,6 @@ async def drain(
                 await _record_failure(session, message, exc, now or utc_now())
                 if email_module.is_rate_limited(exc):
                     rate_limited += 1
-                    if rate_limited < _RATE_LIMIT_STRIKES:
-                        await anyio.sleep(_RATE_LIMIT_WAIT_SECONDS)
             else:
                 STATUS_MOVES.require(row.status, OutboxStatus.DONE)
                 row.status = OutboxStatus.DONE.value
@@ -446,21 +445,29 @@ async def _record_failure(
     if row is None:
         await session.rollback()
         return
-    row.attempts += 1
+    # Age only ends the free retries: a scheduled or re-armed row is already old
+    # and still gets the normal attempts.
+    if (
+        email_module.is_rate_limited(error)
+        and moment < row.created_at + _RATE_LIMIT_MAX_AGE
+    ):
+        delay = timedelta(seconds=_RETRY_BASE_SECONDS)
+        dead = False
+    else:
+        row.attempts += 1
+        delay = timedelta(seconds=retry_delay_seconds(row.attempts))
+        dead = is_exhausted(row.attempts, MAX_ATTEMPTS) or isinstance(
+            error, TerminalFailure
+        )
     # The exception type only: messages can quote the payload's personal data.
     row.last_error = type(error).__name__
     row.updated_at = moment
-    dead = is_exhausted(row.attempts, MAX_ATTEMPTS) or isinstance(
-        error, TerminalFailure
-    )
     if dead:
         STATUS_MOVES.require(row.status, OutboxStatus.DEAD)
         row.status = OutboxStatus.DEAD.value
         await _run_dead_handler(session, message, error)
     else:
-        row.next_attempt_at = moment + timedelta(
-            seconds=retry_delay_seconds(row.attempts)
-        )
+        row.next_attempt_at = moment + delay
         logger.warning(
             "Outbox handler failed; will retry",
             extra={

@@ -1,6 +1,7 @@
 import logging
 import re
 import smtplib
+import threading
 import time
 import unicodedata
 from collections.abc import Callable, Mapping
@@ -61,6 +62,9 @@ IDEMPOTENCY_KEY_KINDS = frozenset({"notification-delivery", "outbound-email", "o
 # does. Expiry fails the send as ``HttpClientError``, which the outbox retries.
 RESEND_TOTAL_DEADLINE_SECONDS = 20.0
 _RESEND_CHUNK_BYTES = 8192
+_send_clock = time.monotonic
+_send_sleep = time.sleep
+_RATE_LIMIT_WINDOW_SECONDS = 1.0
 
 
 class _DeadlineRequestsClient(HTTPClient):
@@ -73,6 +77,20 @@ class _DeadlineRequestsClient(HTTPClient):
     def __init__(self, timeout: int, deadline_seconds: float) -> None:
         self._timeout = timeout
         self._deadline_seconds = deadline_seconds
+        self._pace_lock = threading.Lock()
+        self._next_send = 0.0
+
+    def _wait_to_send(self) -> None:
+        # All sends in this process use this client on worker threads. Recheck
+        # after waking in case another send won the slot or received a 429.
+        while True:
+            with self._pace_lock:
+                now = _send_clock()
+                delay = self._next_send - now
+                if delay <= 0:
+                    self._next_send = now + 1 / email_settings.RESEND_SENDS_PER_SECOND
+                    return
+            _send_sleep(delay)
 
     def request(
         self,
@@ -83,6 +101,7 @@ class _DeadlineRequestsClient(HTTPClient):
         files: dict[str, Any] | None = None,
         data: dict[str, str] | None = None,
     ) -> tuple[bytes, int, Mapping[str, str]]:
+        self._wait_to_send()
         deadline = time.monotonic() + self._deadline_seconds
         try:
             response = requests.request(
@@ -96,6 +115,11 @@ class _DeadlineRequestsClient(HTTPClient):
                 stream=True,
             )
             try:
+                if response.status_code == 429:
+                    with self._pace_lock:
+                        self._next_send = max(
+                            self._next_send, _send_clock() + _RATE_LIMIT_WINDOW_SECONDS
+                        )
                 body = bytearray()
                 for chunk in response.iter_content(chunk_size=_RESEND_CHUNK_BYTES):
                     body.extend(chunk)

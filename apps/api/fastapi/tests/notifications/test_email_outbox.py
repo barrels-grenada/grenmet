@@ -234,6 +234,23 @@ async def test_other_mail_gets_a_turn_while_warnings_are_still_due(
     assert [address for address in sent if address in warnings] == warnings
 
 
+async def test_ordinary_mail_gets_a_turn_during_a_full_batch_of_account_mail(
+    db_async: AsyncSession, configured: list[dict[str, str]]
+) -> None:
+    newsletter = _mail(db_async, "newsletter")
+    accounts = [
+        _mail(db_async, "subscription-confirm") for _ in range(outbox.BATCH_SIZE)
+    ]
+    await db_async.commit()
+
+    topics = [notification_service.EMAIL_DELIVER]
+    assert await outbox.drain(db_async, only_topics=topics) == outbox.BATCH_SIZE
+    sent = [call["email_to"] for call in configured]
+    assert sent[0] == accounts[0]
+    assert newsletter in sent
+    assert [address for address in sent if address != newsletter] == accounts[:-1]
+
+
 async def test_slow_warning_run_shares_time_and_stops_at_the_deadline(
     db_async: AsyncSession,
     configured: list[dict[str, str]],

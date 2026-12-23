@@ -70,6 +70,44 @@ def test_resend_calls_time_out_after_ten_seconds(
     assert resend_http.calls[0]["timeout"] == email_module.RESEND_TIMEOUT_SECONDS == 10
 
 
+def test_queued_and_direct_mail_share_the_send_pace_and_cooldown(
+    resend_http: _FakeHttp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 0.0
+
+    def send(key: str | None = None) -> None:
+        _real_send_email(
+            email_to="reader@example.com",
+            subject="Hello",
+            html_content="x",
+            idempotency_key=key,
+        )
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+        if now == 0.5:
+            # A second run wins the slot before the waiting caller resumes.
+            resend_http.reply(429, {"name": "rate_limit_exceeded", "message": "Busy"})
+            with pytest.raises(ResendError):
+                send("outbox/2")
+
+    monkeypatch.setattr(email_settings, "RESEND_SENDS_PER_SECOND", 2)
+    monkeypatch.setattr(email_module, "_send_clock", lambda: now)
+    monkeypatch.setattr(email_module, "_send_sleep", advance)
+    monkeypatch.setattr(resend.default_http_client, "_next_send", 0.0)
+
+    send("outbox/1")
+    assert now == 0.0
+    now += 0.125
+    send()
+    assert now == 1.5
+    now += 3.0
+    send("outbox/3")
+    assert now == 4.5
+    assert len(resend_http.calls) == 4
+
+
 def test_the_idempotency_key_reaches_resend(
     resend_http: _FakeHttp,
 ) -> None:

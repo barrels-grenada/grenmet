@@ -2,7 +2,7 @@
 
 from typing import Self
 
-from pydantic import EmailStr, model_validator
+from pydantic import EmailStr, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +23,9 @@ class EmailConfig(BaseSettings):
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: EmailStr | None = None
     RESEND_API_KEY: str | None = None
+    # Per process. The provider's documented default is 10 requests a second for
+    # the whole team, so the worker leaves 2 for mail the API sends directly.
+    RESEND_SENDS_PER_SECOND: float = Field(default=8, ge=1, allow_inf_nan=False)
     EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
     EMAIL_TEST_USER: EmailStr = "test@example.com"
 

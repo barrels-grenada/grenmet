@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* Native-app touch behaviour shared by every app (no PWA features). */
 @import "@barrelsgd/ui/styles/app-feel";
+/* Screen sizes, page column, card and the other parts every app can share. */
+@import "@barrelsgd/ui/styles/layout";
 
 /* GMS brand palette — this is the public Grenada Meteorological Service site. */
 @import "@barrelsgd/gms/styles/foundation";
@@ -342,6 +344,8 @@
     --brand-highlight: var(--gm-accent);
 
     --brand-surface-page: var(--gm-surface-page);
+    --brand-shadow-card: var(--gm-shadow-card);
+    --card-radius: var(--gm-radius-card);
     --brand-surface: var(--gm-surface);
     --brand-surface-panel: var(--gm-surface-panel);
     --brand-surface-secondary: var(--gm-surface-secondary);
@@ -383,7 +387,7 @@
 .gm-site.dark {
   --background: var(--gm-surface-page);
   --foreground: var(--gm-text-primary);
-  --card: var(--gm-surface);
+  --card: var(--gm-surface-card);
   --card-foreground: var(--gm-text-primary);
   --popover: var(--gm-surface);
   --popover-foreground: var(--gm-text-primary);
@@ -416,38 +420,10 @@ html[data-units="imperial"] [data-units-only="metric"] {
 }
 
 /*
- * One set of movement for the whole site: `ease-gm-out` for what appears or
- * answers a tap, `ease-gm-move` for what travels on the screen. Nothing the
+ * One set of movement for the whole site: `ease-ui-out` for what appears or
+ * answers a tap, `ease-ui-move` for what travels on the screen. Nothing the
  * reader is looking up moves on its own, and nothing repeats.
  */
-@theme inline {
-  --ease-gm-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-gm-move: cubic-bezier(0.77, 0, 0.175, 1);
-}
-
-/* A control gives a little under the finger, at once. */
-@utility gm-press {
-  @media (prefers-reduced-motion: no-preference) {
-    transition:
-      scale 140ms cubic-bezier(0.23, 1, 0.32, 1),
-      background-color 140ms ease,
-      border-color 140ms ease;
-    &:active {
-      scale: 0.97;
-    }
-  }
-}
-
-/* A small text link keeps its size and gets a finger-sized area around it. */
-@utility gm-tap {
-  position: relative;
-  &::after {
-    position: absolute;
-    inset: -12px -8px;
-    content: "";
-  }
-}
-
 /* The small sky picture arrives once with its panel (home/sky-scene.tsx). */
 @keyframes gm-sky-rise {
   from {

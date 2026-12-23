@@ -54,7 +54,7 @@ function Fact({
   turn?: { rotate: string };
 }) {
   return (
-    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5">
+    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3">
       <Icon
         aria-hidden
         className="text-gm-sky row-span-2 mt-0.5 size-6"

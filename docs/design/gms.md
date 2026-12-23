@@ -113,7 +113,7 @@ rounded:
 spacing:
   unit: 4px
   cell-x: 16px
-  cell-y: 10px
+  cell-y: 12px
   card: 16px
   card-lg: 20px
   section: 32px
@@ -221,7 +221,7 @@ Principles, in priority order:
 
 1. **Legible before beautiful.** AA contrast, 16px body, plain language.
 2. **Colour is meaning.** Hazard hues are regulated (CAP risk scale); brand hues never signal danger.
-3. **Quiet chrome.** Borders over shadows, few radii, one primary action per view.
+3. **Quiet chrome.** One soft lift for cards, few radii, one primary action per view.
 4. **State the facts.** Every product shows who issued it, when, for where, and until when.
 
 **Voice** (Mini Brand Presentation 2026): _clear and accessible_ — plain language
@@ -249,9 +249,10 @@ the YAML is `--gm-navy`; every other key is `--gm-<key>`.
 | Cloud | `#a2d6f9` | `--gm-cloud`, `--gm-accent` | Soft fills. `--gm-accent` is the highlight on navy and sky grounds (text, icons, focus rings) and a fill with navy text. |
 | Pale | `#f5fafe` | `--gm-pale` | Quiet page bands. |
 | Night | `#0c0344` | `--gm-night` | Dark page. |
-| Orange | `#fe9920` | `--gm-orange`, `--gm-icon-sun` | **Logo and weather icons only.** It is almost the amber warning colour, so no orange buttons, links or banners. |
+| Orange | `#fe9920` | `--gm-orange`, `--gm-icon-sun` | Logo, weather icons and small signs ([where](#where-the-colours-go-owner-23-dec-2026)). It is almost the amber warning colour, so no orange links or banners. |
 | Page           | `#ffffff` | `--gm-surface-page`      | Page background (`bg-background`).                                                                                      |
 | Surface        | `#f5fafe` | `--gm-surface`           | Table heads, captions, quiet bands.                                                                                     |
+| Card           | `#ffffff` | `--gm-surface-card`     | A card on the page. Dark: `#251a80`, a step lighter than the page (`#0c0344`) and its bands (`#160a5c`), so it shows without relying on its outline.|
 | Panel          | `#ecf6fe` | `--gm-surface-panel`     | Grouped panels, compact footers.                                                                                        |
 | Secondary      | `#ecf6fe` | `--gm-surface-secondary` | Secondary buttons and chips.                                                                                            |
 | Muted          | `#e6f2fd` | `--gm-surface-muted`     | Muted fills, skeletons.                                                                                                 |
@@ -307,6 +308,18 @@ The public shows exactly the issued colour (`@barrelsgd/gms/warning-levels`, own
 
 Public-guidance aliases: `gm-weather-severity-{low,be-aware,be-prepared,take-action,expired}`.
 
+### Where the colours go (owner, 23 Dec 2026)
+
+Blue carries the site; the sun's orange and the light blues keep it from being one colour.
+
+- **Orange** (`gm-icon-sun`): the short line before a section's small heading, the symbol in a page's
+  band, sun and heat signs, the highest temperature's arrow, and on navy the symbols and the one "Get alerts" button (navy words on
+  it). It is close to the orange warning level, so it never fills a box of words, never sits on
+  the alerts pages, and is never text on a light ground (2.2:1).
+- **Signs** (`SignTile`): sun and heat orange, rain and health blue, wind and air pale, sea sky blue,
+  everything else navy with an orange symbol.
+- Yellow, red, green and grey belong to warnings alone.
+
 ## Typography
 
 Noto Sans (`font-sans`; `font-document` for printable output) for all running text
@@ -344,10 +357,18 @@ system mono).
 
 - **Spacing:** Tailwind's scale on a 4px unit. Never define `--spacing-*` (it shadows
   Tailwind's computed scale — see [Design System](../design-system.md#how-the-design-system-works)).
-- **Rhythm:** card padding `p-4 lg:p-5`; cell padding `px-4 py-2.5 lg:px-5 lg:py-3`;
+- **Rhythm:** card padding `p-4 lg:p-5`; cell padding `px-4 py-3 lg:px-6`;
   section gap `mb-8 lg:mb-12`; tile grid `gap-3`; stacked prose `space-y-6`.
-- **Width:** page `max-w-6xl`; reading `max-w-3xl` / `max-w-prose`.
+- **Parts, not copies:** the page column is `ui-column`, a card is `ui-card`, a quiet
+  tinted box is `ui-note`, the small line of
+  capitals is `ui-kicker` (`packages/ui/src/styles/layout.css`); the coloured sign beside a name is
+  `SignTile`. Name the part and add only what is the page's own. `src/lib/parts.test.ts` refuses a
+  page that writes one out by hand.
+- **Width:** page `ui-column`; reading `max-w-3xl` / `max-w-prose`.
 - **Header:** `h-header` (72px), sticky, `border-b border-gm-border`.
+- **Screen sizes, space and columns:** [the shared rules](../design-system.md#layout-every-app).
+  Here `xs` gives two small cards across, `phone` the full-size logo, `sm` the desktop's columns
+  with a phone's spacing, `lg` the open menu bar and rows of four. A height that matters uses `dvh`.
 - **Mobile first:** design at 375px, then `sm`/`lg`. Touch targets ≥44px on mobile
   (the header CTA is `h-11`).
 - **Page skeleton:** breadcrumbs (automatic, from the pages layout) → `PageHeader` →
@@ -356,12 +377,13 @@ system mono).
 
 ## Elevation & Depth
 
-Separation comes from **hairline borders, not shadows**: `border border-gm-border` on a
-`bg-background` or `bg-gm-surface*` fill. Depth ladder:
+A card is the same thing in light and dark (owner, 23 Dec 2026): its own fill, a hairline
+border and one soft lift. Never rely on the outline alone.
 
-1. Flat — page and sections (no border).
-2. Bordered — tiles, tables, panels (`border-gm-border`).
-3. Raised — cards that genuinely float: `shadow-card` (1–3px, 10% black).
+1. Page and bands — white and `--gm-pale`; dark `#0c0344` and `#160a5c`.
+2. Card — `bg-gm-surface-card shadow-card border border-gm-border`: white with a soft navy
+   shadow; dark, a step lighter than the page with a deeper shadow.
+3. Inside a card — a tint (`bg-gm-surface`, `--gm-surface-panel`), never a second lifted card.
 4. Overlay — dialogs, sheets, menus: the primitive's own shadow.
 
 Focus is always visible: `focus-visible:ring-*`, or `shadow-gm-focus` on custom controls.
@@ -387,7 +409,7 @@ Each: **Role** · **Specs** · **Context**.
 - **Info table** (`…/pages/info-table.tsx`) · Reference data · `rounded-gm-card border`; head `bg-gm-surface` navy bold uppercase tracked `text-label`; cells `text-body` secondary; `monoColumns` for coded data · Wrapped in a focusable, labelled `section` that scrolls sideways, so keyboard users can reach and scroll it (owner, 13 Nov 2026); always has a caption, which also names the region.
 - **Page header / section** (`page-header.tsx`, `pages/page-section.tsx`) · Titles · h1 navy Cabin uppercase `text-gm-display`, subtitle secondary `text-body-base`; h2 navy Cabin `text-heading-md`, `mb-3 lg:mb-4` · Every page.
 - **Issued product** (`/weather/issued/[id]`) · One title, Grenada issue and validity times, then the PDF and feed links. Morning, midday and evening forecasts lead with the forecaster’s words and facts. Dated days use `InfoTable`, one card per day on phones. Keep the issued wording, units and precision. Separate alerts at issue time from the link to current alerts. The heading of the forecast names the day of issue. The time of publication and the revision stay in view; “Full forecast paper” opens the paper. An alert snapshot that cannot be read says so, and each alert names its colour level in words. Other products show the paper in full.
-- **Link list** (`…/pages/link-list.tsx`) · Onward links · 2-col grid of `rounded-gm-card` bordered cards, blue-ink arrow, border turns blue-ink on hover; no shadow.
+- **Link list** (`…/pages/link-list.tsx`) · Onward links · 2-col grid of `rounded-gm-card` bordered cards, blue-ink arrow, border turns blue-ink on hover.
 - **Alert status line** (`alertsSummary` in `apps/web/gms/src/lib/cap-alerts.ts`, re-exported from `cap.ts`) · The live warning state · exactly one wording everywhere: "No active alerts", "<level> · <n> active" (e.g. "Be prepared · 1 active", level from the most severe alert), or "Alerts unavailable"; under "No active alerts" the guidance line and the legend's green row read "Nothing in effect. Plan as normal."; when nothing at all is in effect `/alerts` lists both checks once ("Warnings and watches: none in effect", "Green alerts: none in effect") instead of two empty sections (owner, 13 Nov 2026); surface coloured by `WARNING_LEVEL_SURFACE` · Header pill (icon and colour on phones, words from the width where the bar has room; owner, 10 Nov 2026; more than 22 characters stand on two lines, at the same size), mobile menu top row, mobile accordion title, desktop panel header, Alerts menu card — all link to `/alerts`.
 - **Alert card** (`@barrelsgd/gms/components/alert-card`) · A CAP warning · severity strip `gm-warning-*-bg/-fg`, `rounded-t-lg`, `font-document`; strip title states severity in words · The only place hazard colours are large fills.
 - **Sky hero** (`apps/web/gms/src/components/home/sky-hero.tsx`, table layout approved 9 Oct 2026) · The latest reading and the five-day forecast as one set of tabs · the brand line "Your spice weather" (heading face, uppercase), then a Now tab and five day tabs, and the selected tab's panel under them; Now is selected on `/`, a dated route selects its day (`/weather` selects today) · Phones: a picture card for the selected tab (Now: pin, observed time · station, hero numeral, weather, feels like; a day: date · Forecast, maximum, sky in words, minimum; both with a small sky scene, same height), then a six-column strip whose first column is Now · Tablet and desktop: the Now card is the first tab beside the five day tabs · Day tabs: day, date, coloured sky icon (rain sky, sun orange; from the forecaster's Conditions choice, rain words win; a chosen Clear or Fair is the sun, tonight the moon of the "Tonight" tile with the word "Clear" or "Fair"; "clear" in the text alone names no sky; no known sky, no icon and no word), maximum and minimum; after the evening forecast today's tab reads "Tonight" with its low on top, and the Now card links "Tonight: …, low …"; chance of rain is in the day panel, not the row (owner, 10 Nov 2026); each links to its dated route · Panels use one reading grid: icon, bold value, optional small qualifier, label; two columns on phones, four on tablets, auto-fill on desktop; air quality spans the row on phones · Now panel: wind, gusts, humidity, dew point, pressure (trend as an arrow), visibility, cloud cover, UV, rain, air quality · Day panel: maximum and minimum (in the picture card on phones), Forecast chip, date, the forecaster's words, then wind, gusts, chance of rain, rainfall, humidity, cloud cover, seas (sea state as qualifier), swell, sunrise, sunset, high tides, low tides, visibility, air quality; forecasts carry no feels like or UV · One Metric / Imperial switch sets every unit, sits in the first hero card and is remembered (owner, 1 Nov 2026): metric shows °C, km/h and mm, imperial °F, mph and inches; the API keeps WMO units (knots, see the units section of `docs/web/gms-reference.md`). No shortcut buttons under the hero. No provenance chips (owner decision); a reading older than two hours says "Last observed 13:00". Today's card says when its forecast was issued, on the scrim when that was another day. Level tags are neutral, never hazard colours. Warnings never sit in the hero.
@@ -442,9 +464,9 @@ table. Keep the list of periods with too few days reported.
 
 - Hardcode a hex, `px` size or radius, or add values to Tailwind config.
 - Put `gm-accent` or cloud text on a light ground, sky as small text (2.7:1), or white text on sky.
-- Use `gm-orange` anywhere but the logo and weather icons.
+- Use `gm-orange` for a banner, a box of words or text on a light ground.
 - Use a hazard colour for decoration, or a brand hue to signal danger.
-- Stack shadows on in-page cards, or use radii beyond the five above.
+- Give a card any shadow but `shadow-card`, lift a card inside a card, or use radii beyond the five above.
 - Set `width`/`height` on the logo or hardcode an asset path.
 - Use a gradient anywhere but the home hero, or put small text on it without `bg-gm-scrim`.
 - Reach for generic "AI" styling: gradient-filled text, glassmorphism, emoji icons, card-kit grids with no hierarchy.
@@ -471,7 +493,7 @@ Guidelines to this lane:
 - **Targets:** ≥24px everywhere, ≥44px for primary touch targets.
 - **Non-text contrast:** controls whose boundary identifies them (inputs, checkboxes) need ≥3:1. `--input` resolves to `--gm-border-input` (3.56:1) in every GMS brand layer — never draw a control's outline with `--gm-border`.
 - **Colour is never the only signal:** pair with text or an icon (see Warning Pattern Checklist in `docs/design-system.md`).
-- **Motion:** only to show cause and effect; honour `prefers-reduced-motion` (CSS only: `motion-safe:`/`motion-reduce:` or a media query; the app loads no animation library); animate `opacity`/`transform` only; never `transition-all`. Use the two shared curves in `globals.css`: `ease-gm-out` for what appears or answers a tap, `ease-gm-move` for what travels. A control takes `gm-press`; a small text link takes `gm-tap` (a finger-sized area). The marked tab slides to the chosen one; the sky picture arrives once with its panel; the menu comes down and its rows follow. Nothing repeats, figures never move on their own, and a card at the edge of a row changes size only, never opacity (faded small print fails contrast).
+- **Motion:** only to show cause and effect; honour `prefers-reduced-motion` (CSS only: `motion-safe:`/`motion-reduce:` or a media query; the app loads no animation library); animate `opacity`/`transform` only; never `transition-all`. Use the two shared curves in `globals.css`: `ease-ui-out` for what appears or answers a tap, `ease-ui-move` for what travels. A control takes `ui-press`; a small text link takes `ui-tap` (a finger-sized area). The marked tab slides to the chosen one; the sky picture arrives once with its panel; the menu comes down and its rows follow. Nothing repeats, figures never move on their own, and a card at the edge of a row changes size only, never opacity (faded small print fails contrast).
 - **Forms:** visible labels, errors beside the field, focus the first error on submit, correct `type`/`inputmode`/`autocomplete`, never block paste, 16px inputs on mobile.
 - **Content:** plain language, sentence case, active voice, numerals for counts, `…` not `...`, times with a zone ("06:00 AST"), locale-aware dates.
 

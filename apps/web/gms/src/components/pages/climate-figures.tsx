@@ -35,7 +35,7 @@ export async function ClimateFigures({ month }: { month: string }) {
   return (
     <section
       aria-labelledby="climate-figures"
-      className="rounded-gm-card border-gm-border space-y-3 border p-4"
+      className="ui-card space-y-3 p-4"
     >
       <h2
         className="font-gm-heading text-gm-heading text-heading-sm leading-heading-sm font-bold"
@@ -55,8 +55,9 @@ export async function ClimateFigures({ month }: { month: string }) {
           </dl>
           <p className="text-body-sm text-gm-text-secondary leading-body-sm">
             Maurice Bishop International Airport (station 78958), from the
-            observation register. Figures are provisional until every reading is
-            accepted.
+            observation register.
+            {summary.provisional &&
+              " Figures are provisional until every reading is accepted."}
           </p>
         </>
       ) : (

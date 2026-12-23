@@ -138,7 +138,7 @@ export async function WeatherNow() {
           video={mediaItems(livePosts.posts, "video")}
         />
         <div className="border-gm-sky flex flex-col gap-3 border-l-3 pl-4">
-          <p className="text-gm-text-muted text-label leading-label font-bold tracking-wider uppercase">
+          <p className="ui-kicker text-gm-text-muted">
             From the duty forecaster
             {note?.postedAt && (
               <span className="font-normal tracking-normal normal-case">
@@ -157,7 +157,7 @@ export async function WeatherNow() {
           ) : (
             note?.alertUrl && (
               <a
-                className="gm-tap text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
+                className="ui-tap text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
                 href={note.alertUrl}
               >
                 Read the alert
@@ -166,9 +166,7 @@ export async function WeatherNow() {
             )
           )}
           <section aria-label="Live from GMS" className="mt-2">
-            <h3 className="text-gm-text-muted text-label leading-label mb-1 font-bold tracking-wider uppercase">
-              Live from GMS
-            </h3>
+            <h3 className="ui-kicker text-gm-text-muted mb-1">Live from GMS</h3>
             {updates.length > 0 ? (
               <ul className="flex flex-col gap-3">
                 {updates.map((post) => (

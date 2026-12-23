@@ -21,8 +21,8 @@
        sit behind small white text, use the matching -ink below instead.
        --gm-blue is 4.1:1 on white: large areas and large white text only.
        --gm-sky and --gm-cloud are fills that carry navy text, never white.
-       --gm-orange is for the logo and weather icons ONLY: it is almost the
-       amber warning colour. */
+       --gm-orange is almost the amber warning colour: small signs, the sun and
+       one button only (docs/design/gms.md, Where the colours go). */
     --gm-navy: #150578;
     --gm-blue: #2076ff;
     --gm-sky: #33a1fd;
@@ -54,6 +54,11 @@
 
     /* Surfaces */
     --gm-surface-page: #ffffff;
+    /* A card on the page. On a dark screen it is a step lighter than the page and
+       its bands, so the card shows by itself and not by its outline alone. */
+    --gm-surface-card: #ffffff;
+    --gm-shadow-card:
+      0 1px 2px rgb(21 5 120 / 0.07), 0 6px 16px -4px rgb(21 5 120 / 0.12);
     --gm-surface: var(--gm-pale);
     --gm-surface-panel: #ecf6fe;
     --gm-surface-secondary: #ecf6fe;
@@ -160,6 +165,9 @@
      own dark themes until they opt in. */
   .gm-site.dark {
     --gm-surface-page: var(--gm-night);
+    --gm-surface-card: #251a80;
+    --gm-shadow-card:
+      0 1px 2px rgb(4 0 24 / 0.3), 0 6px 16px -4px rgb(4 0 24 / 0.5);
     --gm-surface: #160a5c;
     --gm-surface-panel: #1c0f6e;
     --gm-surface-secondary: #1c0f6e;
@@ -207,6 +215,9 @@
      again, scoped to the paper. */
   .gm-site.dark .gm-paper {
     --gm-surface-page: #ffffff;
+    --gm-surface-card: #ffffff;
+    --gm-shadow-card:
+      0 1px 2px rgb(21 5 120 / 0.07), 0 6px 16px -4px rgb(21 5 120 / 0.12);
     --gm-surface: var(--gm-pale);
     --gm-surface-panel: #ecf6fe;
     --gm-surface-secondary: #ecf6fe;
@@ -221,6 +232,9 @@
     --gm-heading: var(--gm-navy);
     --background: #ffffff;
     --foreground: #111827;
+    --card: #ffffff;
+    --border: var(--gm-border);
+    --brand-shadow-card: none;
     color: var(--gm-text-primary);
     color-scheme: light;
     background: var(--gm-surface-page);
@@ -257,6 +271,7 @@
   --color-gm-shift-day: var(--gm-shift-day);
   --color-gm-shift-evening: var(--gm-shift-evening);
   --color-gm-surface-page: var(--gm-surface-page);
+  --color-gm-surface-card: var(--gm-surface-card);
   --color-gm-surface: var(--gm-surface);
   --color-gm-surface-panel: var(--gm-surface-panel);
   --color-gm-surface-secondary: var(--gm-surface-secondary);

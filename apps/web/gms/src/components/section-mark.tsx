@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { sectionIcon } from "@/components/section-icon";
 
-/** The section's symbol, large and faint in the corner of the page's band. */
+/** The section's symbol, large, in the sun's orange, in the corner of the page's band. */
 export function SectionMark() {
   const section = usePathname()?.split("/")[1] ?? "";
   const Icon = sectionIcon(`/${section}`);
@@ -11,7 +11,8 @@ export function SectionMark() {
   return (
     <Icon
       aria-hidden="true"
-      className="text-gm-sky/25 pointer-events-none absolute right-0 bottom-3 size-16 sm:size-20 lg:size-24 print:hidden"
+      // Orange is also a warning level, so the alerts pages keep the blue.
+      className={`${section === "alerts" ? "text-gm-sky/50" : "text-gm-icon-sun/70"} pointer-events-none absolute right-0 bottom-3 size-16 sm:size-20 lg:size-24 print:hidden`}
       strokeWidth={1.25}
     />
   );

@@ -59,7 +59,7 @@ const LEGAL_LINKS = [
 ] as const;
 
 const LINK =
-  "hover:text-gm-text-inverse inline-flex min-h-11 items-center hover:underline";
+  "hover:text-gm-text-inverse inline-flex min-h-9 items-center hover:underline";
 
 const TILE =
   "bg-gm-text-inverse/10 hover:bg-gm-text-inverse/15 text-gm-text-inverse flex min-h-11 rounded-lg px-3 py-2";
@@ -89,7 +89,7 @@ function PhoneTile({
 
 /**
  * Bold sky footer: from a bright top down to deep navy, brand block and four link columns. The band is
- * full window width; its rows align to the page column (`max-w-6xl`, as the
+ * full window width; its rows align to the page column (`ui-column`, as the
  * header does).
  */
 export function Footer() {
@@ -98,7 +98,7 @@ export function Footer() {
   return (
     <footer className="from-gm-sky-mid to-gm-navy text-body text-gm-text-inverse/80 leading-body lg:text-body-base lg:leading-body-base relative bg-linear-to-b to-[26rem] sm:to-[18rem]">
       {/* Alerts sign-up and emergency advice open the footer (owner, 1 Nov 2026). */}
-      <div className="mx-auto grid max-w-6xl gap-3 px-4 pt-6 sm:px-6 sm:pt-10 lg:grid-cols-[3fr_2fr] xl:px-8">
+      <div className="ui-column grid gap-3 pt-6 sm:pt-10 md:grid-cols-[3fr_2fr]">
         <section
           aria-labelledby="footer-alerts-title"
           className="rounded-gm-card from-gm-cloud to-gm-sky text-gm-navy relative isolate flex flex-col gap-3 overflow-hidden bg-linear-to-br p-4 sm:p-5"
@@ -123,7 +123,7 @@ export function Footer() {
             </div>
           </div>
           <Link
-            className="gm-press bg-gm-navy text-body text-gm-text-inverse leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
+            className="ui-press bg-gm-icon-sun text-body text-gm-navy leading-body flex h-11 w-fit items-center justify-center rounded-md px-4 font-bold"
             href="/alerts/get-alerts"
           >
             Get alerts
@@ -135,7 +135,7 @@ export function Footer() {
         >
           <SirenIcon
             aria-hidden="true"
-            className="absolute -right-4 -bottom-6 -z-10 size-32 rotate-6 opacity-15"
+            className="text-gm-icon-sun absolute -right-4 -bottom-6 -z-10 size-20 rotate-6 opacity-30 md:size-24"
             strokeWidth={1.25}
           />
           <h2
@@ -156,8 +156,8 @@ export function Footer() {
           </p>
         </section>
       </div>
-      <div className="mx-auto grid max-w-6xl gap-x-6 gap-y-3 px-4 pt-6 pb-3 sm:grid-cols-2 sm:gap-y-8 sm:px-6 sm:pt-10 sm:pb-8 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))] xl:px-8">
-        <div className="flex flex-col gap-3 pb-1 sm:col-span-2 lg:col-span-1">
+      <div className="ui-column grid gap-x-6 gap-y-3 pt-6 pb-3 sm:grid-cols-4 sm:gap-y-6 sm:pt-8 sm:pb-6 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
+        <div className="flex flex-col gap-3 pb-1 sm:col-span-4 lg:col-span-1">
           <Link
             aria-label="Grenada Meteorological Service — home"
             className="dark w-fit"
@@ -219,11 +219,11 @@ export function Footer() {
             className="border-gm-text-inverse/15 max-sm:border-t max-sm:pt-3"
             key={column.heading}
           >
-            <h2 className="text-gm-accent text-label leading-label lg:text-caption lg:leading-caption font-bold tracking-wider uppercase sm:mb-3">
+            <h2 className="ui-kicker text-gm-accent lg:text-caption lg:leading-caption sm:mb-1.5">
               {column.heading}
             </h2>
             {/* Phones: links run on in rows; wider: a column each. */}
-            <ul className="flex flex-wrap gap-x-5 sm:flex-col sm:gap-2">
+            <ul className="flex flex-wrap gap-x-5 sm:flex-col sm:gap-1">
               {column.links
                 .filter((link) => !isUnfinishedPath(link.href))
                 .map((link) => (
@@ -239,7 +239,7 @@ export function Footer() {
       </div>
 
       <div className="border-gm-text-inverse/15 border-t">
-        <div className="text-body-sm leading-body-sm lg:text-body lg:leading-body mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 px-4 py-3 sm:gap-y-2 sm:px-6 sm:py-4 xl:px-8">
+        <div className="ui-column text-body-sm leading-body-sm lg:text-body lg:leading-body flex flex-wrap items-center gap-x-5 py-3 sm:gap-y-2 sm:py-4">
           <p className="text-body-sm leading-body-sm lg:text-body lg:leading-body">
             {copyright}
           </p>

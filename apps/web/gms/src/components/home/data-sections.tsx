@@ -23,6 +23,8 @@ import {
   HomeSection,
 } from "@/components/home/home-section";
 import { StatFigure } from "@/components/home/stat-figure";
+import type { SignTone } from "@/components/sign-tile";
+import { SIGN_TONE, SignTile } from "@/components/sign-tile";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
 import { hasForecastInForce } from "@/lib/desk-feed";
 import type { MonthGroupKey } from "@/lib/month-summary";
@@ -52,14 +54,22 @@ import { cn } from "@/lib/utils";
 /** The sector tiles: icon and the service page each one links to. */
 const SECTOR_TILES: Record<
   SectorKey,
-  { Icon: typeof PalmtreeIcon; href: string }
+  { Icon: LucideIcon; href: string; tone: SignTone }
 > = {
-  tourism: { Icon: PalmtreeIcon, href: "/services/tourism" },
-  marine: { Icon: ShipIcon, href: "/marine" },
-  aviation: { Icon: PlaneIcon, href: "/services/aviation" },
-  agriculture: { Icon: SproutIcon, href: "/services/agriculture" },
-  health: { Icon: HeartPulseIcon, href: "/services/health" },
-  "roads-transport": { Icon: CarIcon, href: "/services/roads-transport" },
+  tourism: { Icon: PalmtreeIcon, href: "/services/tourism", tone: "sun" },
+  marine: { Icon: ShipIcon, href: "/marine", tone: "sea" },
+  aviation: { Icon: PlaneIcon, href: "/services/aviation", tone: "air" },
+  agriculture: {
+    Icon: SproutIcon,
+    href: "/services/agriculture",
+    tone: "base",
+  },
+  health: { Icon: HeartPulseIcon, href: "/services/health", tone: "rain" },
+  "roads-transport": {
+    Icon: CarIcon,
+    href: "/services/roads-transport",
+    tone: "base",
+  },
 };
 
 /** The card's name and subtitle; the full page uses the same words. */
@@ -222,7 +232,7 @@ export async function SectorDeskCard({
         <CardPictureArea picture={cardPictures?.week ?? STOCK_PICTURES.week} />
         <ul aria-label="Sectors this week" className="grid grid-cols-6 gap-1.5">
           {SECTORS.map(({ value, label }) => {
-            const { Icon } = SECTOR_TILES[value];
+            const { Icon, tone } = SECTOR_TILES[value];
             const peak = tiles?.find((tile) => tile.sector === value)?.peak;
             const { state, word } = sectorStatus(peak, Boolean(tiles));
             return (
@@ -236,7 +246,7 @@ export async function SectorDeskCard({
                   <span
                     className={cn(
                       "flex aspect-square w-full items-center justify-center rounded-lg",
-                      !peak && "bg-gm-navy text-gm-accent"
+                      !peak && SIGN_TONE[tone]
                     )}
                     style={
                       peak
@@ -263,7 +273,7 @@ export async function SectorDeskCard({
           })}
         </ul>
         <Link
-          className="gm-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
+          className="ui-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
           href={PLAN_YOUR_WEEK_HREF as Route}
         >
           See the whole week
@@ -288,7 +298,7 @@ export async function SectorWeek() {
       <WeekNotices {...week} quiet={quiet} />
       <ul className="divide-gm-border flex flex-col divide-y">
         {SECTORS.map(({ value, label }) => {
-          const { Icon, href } = SECTOR_TILES[value];
+          const { Icon, href, tone } = SECTOR_TILES[value];
           const tile = tiles?.find((item) => item.sector === value);
           return (
             <li className="scroll-mt-24 py-4" id={value} key={value}>
@@ -297,12 +307,8 @@ export async function SectorWeek() {
                   className="flex min-w-0 items-center gap-2 hover:underline"
                   href={href as Route}
                 >
-                  <span className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
-                  <span className="text-gm-sky-ink text-label leading-label font-semibold tracking-wider uppercase">
-                    {label}
-                  </span>
+                  <SignTile Icon={Icon} tone={tone} />
+                  <span className="ui-kicker text-gm-sky-ink">{label}</span>
                 </Link>
                 {tile ? <ImpactBar peak={tile.peak} /> : null}
                 {tile ? <SectorItems tile={tile} /> : null}
@@ -425,9 +431,7 @@ function SectorItems({ tile }: { tile: SectorTile }) {
               </span>
             </p>
             {item.everyone && (
-              <p className="text-gm-sky-ink text-label leading-label font-semibold tracking-wider uppercase">
-                Affects everyone
-              </p>
+              <p className="ui-kicker text-gm-sky-ink">Affects everyone</p>
             )}
             {item.summary && (
               <p className="text-body-sm leading-body-sm">{item.summary}</p>
@@ -452,12 +456,13 @@ function SectorItems({ tile }: { tile: SectorTile }) {
   );
 }
 
-const GROUP_ICONS: Record<MonthGroupKey, LucideIcon> = {
-  rain: DropletIcon,
-  temperature: ThermometerIcon,
-  wind: WindIcon,
-  dry: SunIcon,
-};
+const GROUP_SIGNS: Record<MonthGroupKey, { Icon: LucideIcon; tone: SignTone }> =
+  {
+    rain: { Icon: DropletIcon, tone: "rain" },
+    temperature: { Icon: ThermometerIcon, tone: "sun" },
+    wind: { Icon: WindIcon, tone: "air" },
+    dry: { Icon: SunIcon, tone: "base" },
+  };
 
 /** The month's figures for a page of its own: a card per topic, or one line that says there are none. */
 export async function MonthFigures() {
@@ -467,24 +472,19 @@ export async function MonthFigures() {
   return month ? (
     /* Phones: one short table, a line per topic, to read at a glance
            (owner, 23 Dec 2026). Wider: a card per topic with the details. */
-    <ul className="max-sm:rounded-gm-card max-sm:border-gm-border max-sm:bg-background max-sm:divide-gm-border grid max-sm:divide-y max-sm:border sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+    <ul className="max-sm:ui-card max-sm:divide-gm-border grid max-sm:divide-y sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
       {month.groups.map((group) => {
-        const Icon = GROUP_ICONS[group.key];
+        const { Icon, tone } = GROUP_SIGNS[group.key];
         return (
           <li
             className={cn(
-              "sm:rounded-gm-card sm:border-gm-border sm:bg-background grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-3 py-2",
+              "sm:ui-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-3 py-2",
               "sm:flex sm:flex-col sm:items-stretch sm:gap-3 sm:border sm:p-4 lg:p-5"
             )}
             key={group.key}
           >
             <h3 className="text-body text-gm-heading leading-body max-sm:text-body-sm flex items-center gap-2 font-bold">
-              <span
-                aria-hidden="true"
-                className="bg-gm-navy text-gm-accent flex size-8 shrink-0 items-center justify-center rounded-lg"
-              >
-                <Icon className="size-4" />
-              </span>
+              <SignTile Icon={Icon} tone={tone} />
               {/* Phones: the icon and the units say it (owner, 23 Dec 2026). */}
               <span className={group.notice ? undefined : "max-sm:sr-only"}>
                 {group.name}
@@ -498,7 +498,7 @@ export async function MonthFigures() {
               <dl className="grid grid-cols-2 gap-x-2 sm:gap-3 lg:grid-cols-1">
                 {group.stats.map((stat) => (
                   <div className="flex flex-col gap-0.5" key={stat.label}>
-                    <dt className="text-gm-text-secondary text-caption leading-caption sm:text-label sm:leading-label max-sm:order-1 sm:font-bold sm:tracking-wider sm:uppercase">
+                    <dt className="text-gm-text-secondary text-caption leading-caption sm:ui-kicker max-sm:order-1">
                       {stat.label}
                     </dt>
                     {/* A figure not reported yet is words only, no dash

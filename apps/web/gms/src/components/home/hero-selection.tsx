@@ -95,7 +95,7 @@ export function TabHighlight({
     <span
       aria-hidden="true"
       className={cn(
-        "ease-gm-move pointer-events-none absolute inset-y-0 left-0 -z-10 transition-transform duration-200 motion-reduce:transition-none",
+        "ease-ui-move pointer-events-none absolute inset-y-0 left-0 -z-10 transition-transform duration-200 motion-reduce:transition-none",
         className
       )}
       style={{

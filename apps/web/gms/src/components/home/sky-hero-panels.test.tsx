@@ -261,7 +261,7 @@ describe("Now", () => {
     // The first tab says Last over the reading time, never Now.
     const [tab] = tabs();
     expect(tab).toHaveTextContent(LAST_TAB);
-    expect(tab).toHaveTextContent("13:00");
+    expect(tab).toHaveTextContent("1 p.m.");
   });
 
   it("puts the date on the label when the reading is from another day", () => {

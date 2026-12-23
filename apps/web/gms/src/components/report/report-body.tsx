@@ -72,7 +72,7 @@ function Rows({ rows }: { rows: readonly ProductRow[] }) {
         const isLong = row.type === "textarea" || row.value.length > 60;
         return (
           <div
-            className={`flex gap-2.5 ${isLong ? "col-span-full max-w-prose" : ""}`}
+            className={`flex gap-3 ${isLong ? "col-span-full max-w-prose" : ""}`}
             key={row.key}
           >
             {Icon && (
@@ -104,7 +104,7 @@ function Tides({ tides }: { tides: readonly ReportTide[] }) {
       {tides.map(({ height, isHigh, time }) => {
         const Icon = isHigh ? ArrowUpToLineIcon : ArrowDownToLineIcon;
         return (
-          <li className="flex gap-2.5" key={time}>
+          <li className="flex gap-3" key={time}>
             <Icon
               aria-hidden="true"
               className="text-gm-sky-ink mt-0.5 size-5 shrink-0"

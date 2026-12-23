@@ -15,7 +15,7 @@ export default function ArticlesLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6 sm:pb-12 xl:px-8">
+    <div className="ui-column pb-8 sm:pb-12">
       <SiteBreadcrumbs />
       <PageTransition>{children}</PageTransition>
       <MoreInSection />

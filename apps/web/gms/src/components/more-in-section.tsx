@@ -1,9 +1,7 @@
 "use client";
 
-import { ArrowRightIcon } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkList } from "@/components/pages/link-list";
 import { breadcrumbTrail } from "@/lib/breadcrumbs";
 import { PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 
@@ -40,27 +38,7 @@ export function MoreInSection() {
       >
         More in {section.label}
       </h2>
-      <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3">
-        {links.map(({ description, href, name }) => (
-          <li key={href}>
-            <Link
-              className="group rounded-gm-card bg-gm-surface hover:bg-gm-surface-panel focus-visible:shadow-gm-focus flex h-full flex-col gap-1 p-3 outline-none sm:p-4"
-              href={href as Route}
-            >
-              <span className="text-body leading-body text-gm-heading flex items-start justify-between gap-2 font-bold group-hover:underline">
-                {name}
-                <ArrowRightIcon
-                  aria-hidden="true"
-                  className="text-gm-blue-ink mt-0.5 size-4 shrink-0"
-                />
-              </span>
-              <span className="text-body-sm leading-body-sm text-gm-text-secondary">
-                {description}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <LinkList links={links} />
     </nav>
   );
 }

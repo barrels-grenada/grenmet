@@ -1,4 +1,5 @@
 import type { PublicSatelliteImage } from "@barrelsgd/api-client";
+import { SwipeRow } from "@barrelsgd/ui/components/swipe-row";
 import Image from "next/image";
 import { ModelMap } from "@/components/model-map";
 import { postedLabel } from "@/lib/clock";
@@ -35,10 +36,8 @@ function satelliteStage(images: PublicSatelliteImage[], now: Date) {
   const views = satelliteViews(images).filter(isWebSize);
   if (views.length === 0) return null;
   return (
-    <ul
-      aria-label="Satellite views"
-      className="flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain"
-    >
+    // The arrows stand on the picture, not on the words under it.
+    <SwipeRow buttonClassName="top-[45%]" label="Satellite views">
       {views.map((image, index) => (
         <li
           className={`shrink-0 snap-start ${views.length > 1 ? "w-[92%]" : "w-full"}`}
@@ -69,6 +68,6 @@ function satelliteStage(images: PublicSatelliteImage[], now: Date) {
           </figure>
         </li>
       ))}
-    </ul>
+    </SwipeRow>
   );
 }

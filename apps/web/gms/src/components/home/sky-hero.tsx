@@ -34,6 +34,11 @@ const STATION_CODE = /^.*\((.+)\)$/u;
  * small text always sits on `bg-gm-scrim` (the gradient's light stop is under
  * AA for small type).
  */
+/** "5 p.m.", or "5:30 p.m.": the site's one clock, short enough for a tab. */
+function stripClock(iso: string): string {
+  return clock12(localTime(iso)).replace(":00 ", " ");
+}
+
 /**
  * The first tab's label and time. A reading older than two hours says
  * "Last" over its time (or its weekday from an earlier day), never "Now"
@@ -45,7 +50,7 @@ function stripTime(
 ): { label: "Now" | "Last"; time: string | null } {
   if (!observedAt) return { label: "Now", time: null };
   if (!isStale(observedAt, now)) {
-    return { label: "Now", time: localTime(observedAt) };
+    return { label: "Now", time: stripClock(observedAt) };
   }
   return {
     label: "Last",
@@ -53,7 +58,7 @@ function stripTime(
     // weekday, so a reading from weeks ago is not mistaken for today's.
     time: isOtherGrenadaDay(observedAt, now)
       ? `${localWeekday(observedAt)} ${localDay(observedAt)}`
-      : localTime(observedAt),
+      : stripClock(observedAt),
   };
 }
 
@@ -175,7 +180,7 @@ export function SkyHero({
         aria-labelledby="sky-hero-title"
         className="bg-gm-gradient-sky text-gm-text-inverse"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-2 px-4 pt-1 pb-2 sm:px-6 sm:pt-2 sm:pb-4 lg:gap-2.5 lg:pt-3 lg:pb-6 xl:px-8">
+        <div className="ui-column grid grid-cols-1 gap-2 pt-2 pb-2 sm:pt-2 sm:pb-4 lg:gap-3 lg:pt-3 lg:pb-6">
           {/* The place is shown in the card; the heading is for screen readers. */}
           <h1 className="sr-only" id="sky-hero-title">
             {station
@@ -190,8 +195,8 @@ export function SkyHero({
             {switcher}
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-2.5">
-            <div className="rounded-gm-card bg-gm-scrim relative px-4 py-2.5 sm:py-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-3">
+            <div className="rounded-gm-card bg-gm-scrim relative px-4 py-3 sm:py-3">
               {/* Units switch sits in the card's top corner on every tab: it
                   is the card header's control, not part of the day's words. On
                   phones it lies over the corner, so it takes no row. */}
@@ -200,7 +205,7 @@ export function SkyHero({
               </div>
               <ByTab panels={cards} />
             </div>
-            <div className="grid min-w-0 content-start gap-2 lg:gap-2.5">
+            <div className="grid min-w-0 content-start gap-2 lg:gap-3">
               <SkyDayStrip
                 days={days}
                 now={

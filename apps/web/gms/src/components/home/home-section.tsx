@@ -31,9 +31,13 @@ export function HomeSection({
         tone === "surface" ? "bg-gm-surface" : "bg-background"
       )}
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 xl:px-8">
+      <div className="ui-column">
         <div className="mb-3 sm:mb-5">
-          <p className="text-gm-sky-ink text-label leading-label font-bold tracking-widest uppercase sm:mb-1">
+          <p className="ui-kicker text-gm-sky-ink flex items-center gap-2 sm:mb-1">
+            <span
+              aria-hidden="true"
+              className="bg-gm-icon-sun h-0.75 w-5 shrink-0 rounded-full"
+            />
             {kicker}
           </p>
           {/* The onward link sits on the title's line; beside a long title on a
@@ -44,7 +48,7 @@ export function HomeSection({
             </h2>
             {link && (
               <Link
-                className="gm-tap text-body-sm text-gm-blue-ink leading-body-sm sm:text-body sm:leading-body mb-1 flex shrink-0 items-center gap-1 font-semibold hover:underline"
+                className="ui-tap text-body-sm text-gm-blue-ink leading-body-sm sm:text-body sm:leading-body mb-1 flex shrink-0 items-center gap-1 font-semibold hover:underline"
                 href={link.href as Route}
               >
                 {link.label}
@@ -65,8 +69,7 @@ export function HomeSection({
 }
 
 /** The rounded, bordered card every home section is built from. */
-export const HOME_CARD =
-  "rounded-gm-card border border-gm-border bg-background p-3.5 sm:p-4 lg:p-5";
+export const HOME_CARD = "ui-card p-4 sm:p-4 lg:p-5";
 
 /** One card in the From the Desk row: most of a phone screen, a fixed width on tablets (two and a glimpse of the third), one grid column on desktops. */
 export const DESK_CARD_ITEM =

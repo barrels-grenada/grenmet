@@ -23,8 +23,7 @@ const SECTIONS = {
 const PROSE =
   "max-w-prose space-y-4 text-body-base leading-body-base [&_a]:text-gm-blue-ink [&_a]:underline [&_h2]:mt-8 [&_h2]:font-bold [&_h2]:font-gm-heading [&_h2]:text-gm-heading [&_h2]:text-heading-md [&_h2]:leading-heading-md [&_h3]:font-bold [&_h3]:text-gm-heading [&_h3]:text-heading-sm [&_h3]:leading-heading-sm [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc";
 
-const ASIDE_BOX =
-  "flex flex-col gap-2 rounded-gm-card border border-gm-border p-4 text-body leading-body";
+const ASIDE_BOX = "ui-card flex flex-col gap-2 p-4 text-body leading-body";
 
 /**
  * Page metadata for a CMS article by its full slug: its title, its summary as
@@ -174,7 +173,7 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
           <div
             className={`${ASIDE_BOX} bg-gm-surface-panel border-transparent`}
           >
-            <h2 className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
+            <h2 className="ui-kicker text-gm-text-secondary">
               Official forecast
             </h2>
             <Link
@@ -196,7 +195,7 @@ export function CmsArticleBody({ content }: { content: PublishedContent }) {
           {others.length > 0 && (
             <section aria-labelledby="related-links" className={ASIDE_BOX}>
               <h2
-                className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase"
+                className="ui-kicker text-gm-text-secondary"
                 id="related-links"
               >
                 Sources and related

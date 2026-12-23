@@ -144,8 +144,8 @@ function SectionRow({
           <span
             className={`flex size-10 shrink-0 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 group-active:scale-95 motion-reduce:transition-none ${
               current
-                ? "bg-gm-navy text-gm-accent"
-                : "bg-gm-surface-panel text-gm-blue-ink group-data-panel-open:bg-gm-navy group-data-panel-open:text-gm-accent"
+                ? "bg-gm-navy text-gm-icon-sun"
+                : "bg-gm-surface-panel text-gm-blue-ink group-data-panel-open:bg-gm-navy group-data-panel-open:text-gm-icon-sun"
             }`}
           >
             <Icon aria-hidden="true" className="gm-menu-icon size-5" />
@@ -176,7 +176,7 @@ function SectionRow({
         </Accordion.Trigger>
       </Accordion.Header>
       <Accordion.Panel
-        className="ease-gm-out overflow-hidden transition-[height] duration-150 motion-reduce:transition-none"
+        className="ease-ui-out overflow-hidden transition-[height] duration-150 motion-reduce:transition-none"
         style={{ height: "var(--accordion-panel-height, 0)" }}
       >
         <div className="flex flex-col gap-3 pt-0.5 pb-4">
@@ -299,13 +299,13 @@ export function NavDrawer({
       <div className="from-gm-navy to-gm-navy-panel text-gm-text-inverse grid shrink-0 grid-cols-4 gap-2 bg-linear-to-b px-4 py-3 sm:px-6">
         {QUICK_LINKS.map(({ href, label, Icon }, row) => (
           <a
-            className="gm-menu-row gm-press bg-gm-text-inverse/10 active:bg-gm-text-inverse/25 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center font-semibold outline-none focus-visible:ring-2"
+            className="gm-menu-row ui-press bg-gm-text-inverse/10 active:bg-gm-text-inverse/25 text-body-sm leading-body-sm hover:bg-gm-text-inverse/20 focus-visible:ring-gm-accent flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center font-semibold outline-none focus-visible:ring-2"
             href={href}
             key={href}
             onClick={onClose}
             style={rowStyle(row / 2)}
           >
-            <Icon aria-hidden="true" className="text-gm-accent size-5" />
+            <Icon aria-hidden="true" className="text-gm-icon-sun size-5" />
             {label}
           </a>
         ))}
@@ -335,7 +335,7 @@ export function NavDrawer({
       </nav>
 
       {/* One block under the list: where else to find us, then the two actions. */}
-      <div className="border-gm-border bg-gm-surface flex shrink-0 flex-col gap-2 border-t px-4 py-2.5 sm:px-6">
+      <div className="border-gm-border bg-gm-surface flex shrink-0 flex-col gap-2 border-t px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2">
           <p className="text-body leading-body text-gm-heading mr-auto font-semibold">
             Follow us
@@ -355,7 +355,7 @@ export function NavDrawer({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a
-            className="gm-press bg-gm-navy text-gm-text-inverse text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full font-bold outline-none focus-visible:ring-2"
+            className="ui-press bg-gm-icon-sun text-gm-navy text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-md font-bold outline-none focus-visible:ring-2"
             href="/alerts/get-alerts"
             onClick={onClose}
           >
@@ -363,7 +363,7 @@ export function NavDrawer({
             Get alerts
           </a>
           <a
-            className="gm-press border-gm-border bg-background text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-full border font-bold outline-none hover:underline focus-visible:ring-2"
+            className="ui-press border-gm-border bg-background text-gm-heading text-body leading-body focus-visible:ring-gm-blue-ink flex min-h-11 items-center justify-center gap-2 rounded-md border font-bold outline-none hover:underline focus-visible:ring-2"
             href="/about/contact"
             onClick={onClose}
           >

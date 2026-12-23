@@ -127,7 +127,7 @@ export function ReadingGrid({
   return (
     <dl
       className={cn(
-        "border-gm-text-inverse/15 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t pt-4 sm:gap-y-3 lg:grid-cols-4",
+        "border-gm-text-inverse/15 max-2xs:grid-cols-1 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t pt-4 sm:gap-y-3 lg:grid-cols-3",
         className
       )}
     >
@@ -137,9 +137,9 @@ export function ReadingGrid({
         return (
           <div
             className={cn(
-              "grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] content-start items-start gap-x-2.5 lg:grid-cols-[2rem_minmax(0,1fr)_auto]",
+              "grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] content-start items-start gap-x-3 lg:grid-cols-[2rem_minmax(0,1fr)_auto]",
               quality &&
-                "bg-gm-scrim col-span-2 items-center rounded-lg px-3 py-2.5 sm:col-span-1 sm:bg-transparent sm:p-0"
+                "bg-gm-scrim col-span-2 items-center rounded-lg px-3 py-3 sm:col-span-1 sm:bg-transparent sm:p-0"
             )}
             key={reading.label}
           >

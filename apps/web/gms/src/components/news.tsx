@@ -11,7 +11,7 @@ function NewsCard({ lead, post }: { lead: boolean; post: WeatherArticle }) {
   return (
     <a
       className={cn(
-        "border-gm-border bg-background rounded-gm-card flex overflow-clip border md:flex-col",
+        "ui-card flex overflow-clip md:flex-col",
         lead && "flex-col"
       )}
       href={post.href}

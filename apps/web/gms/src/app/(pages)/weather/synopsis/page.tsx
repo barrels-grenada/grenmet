@@ -40,7 +40,7 @@ export default async function SynopsisPage() {
       )}
       {result.status === "ok" && !synopsis && (
         <p
-          className="rounded-gm-card border-gm-border text-body-base leading-body-base border p-4"
+          className="ui-card text-body-base leading-body-base p-4"
           role="status"
         >
           No forecast narrative is currently published. Check back after the

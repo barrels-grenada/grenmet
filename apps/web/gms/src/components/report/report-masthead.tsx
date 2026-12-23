@@ -129,7 +129,7 @@ export function ReportMasthead({
             const Icon = ICONS[icon];
             return (
               <div
-                className="grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2.5"
+                className="grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-3"
                 key={label}
               >
                 <Icon

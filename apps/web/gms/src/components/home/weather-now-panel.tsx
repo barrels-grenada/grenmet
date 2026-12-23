@@ -137,7 +137,7 @@ export function WeatherNowPanel({
         {/* The marked tab slides to the one that is chosen. */}
         <span
           aria-hidden="true"
-          className="bg-gm-text-inverse/15 ring-gm-accent ease-gm-move absolute inset-y-0 left-0 -z-10 rounded-md ring-2 transition-transform duration-200 ring-inset motion-reduce:transition-none"
+          className="bg-gm-text-inverse/15 ring-gm-accent ease-ui-move absolute inset-y-0 left-0 -z-10 rounded-md ring-2 transition-transform duration-200 ring-inset motion-reduce:transition-none"
           style={{
             transform: `translateX(${TABS.indexOf(active) * 100}%)`,
             width: `${100 / TABS.length}%`,
@@ -148,7 +148,7 @@ export function WeatherNowPanel({
             aria-controls={`${baseId}-panel`}
             aria-selected={tab === key}
             className={cn(
-              "text-caption leading-caption hover:bg-gm-text-inverse/10 sm:text-body sm:leading-body gm-press flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:whitespace-nowrap"
+              "text-caption leading-caption hover:bg-gm-text-inverse/10 sm:text-body sm:leading-body ui-press flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1.5 font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:whitespace-nowrap"
             )}
             id={`${baseId}-${key}`}
             key={key}
@@ -285,7 +285,7 @@ export function WeatherNowPanel({
         )}
 
         <Link
-          className="gm-tap text-body text-gm-accent leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
+          className="ui-tap text-body text-gm-accent leading-body flex w-fit items-center gap-1 px-1 font-semibold hover:underline"
           href={active.href as Route}
         >
           Open the full {active.label.toLowerCase()} page

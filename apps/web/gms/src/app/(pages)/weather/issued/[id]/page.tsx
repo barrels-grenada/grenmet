@@ -65,7 +65,7 @@ export default async function IssuedProductPage({ params }: Props) {
       />
       {!product.current && (
         <p
-          className="rounded-gm-card border-gm-border bg-gm-surface text-body text-gm-heading leading-body border p-3 font-semibold"
+          className="ui-note text-body text-gm-heading leading-body p-3 font-semibold"
           role="note"
         >
           This product is no longer in force. It is kept for reference; see the

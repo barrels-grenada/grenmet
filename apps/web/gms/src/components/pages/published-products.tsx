@@ -57,10 +57,7 @@ export async function PublishedProducts({
   );
   if (result.status === "unavailable")
     return (
-      <p
-        className="rounded-gm-card border-gm-border text-body-base leading-body-base border p-4"
-        role="status"
-      >
+      <p className="ui-card text-body-base leading-body-base p-4" role="status">
         Published product information cannot be retrieved right now. Check with
         the Grenada Meteorological Service for the latest information.
       </p>
@@ -70,10 +67,7 @@ export async function PublishedProducts({
   );
   if (emptyNotice && products.length === 0) {
     return (
-      <p
-        className="rounded-gm-card border-gm-border text-body-base leading-body-base border p-4"
-        role="status"
-      >
+      <p className="ui-card text-body-base leading-body-base p-4" role="status">
         {emptyNotice}
       </p>
     );
@@ -98,7 +92,7 @@ export async function PublishedProducts({
               <ul className="space-y-2 lg:space-y-3">
                 {issues.map((product) => (
                   <li
-                    className="rounded-gm-card border-gm-border bg-background text-body leading-body flex flex-col gap-1 border p-3.5 lg:p-5"
+                    className="ui-card text-body leading-body flex flex-col gap-1 p-4 lg:p-5"
                     key={product.id}
                   >
                     <Link

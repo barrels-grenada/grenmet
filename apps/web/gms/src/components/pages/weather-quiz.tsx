@@ -32,10 +32,7 @@ export function WeatherQuiz({
         {questions.map((q, qi) => {
           const choice = picked[qi];
           return (
-            <li
-              className="rounded-gm-card border-gm-border bg-background border p-4 lg:p-5"
-              key={q.question}
-            >
+            <li className="ui-card p-4 lg:p-5" key={q.question}>
               <fieldset>
                 <legend className="text-body-base text-gm-heading leading-body-base font-bold">
                   {qi + 1}. {q.question}

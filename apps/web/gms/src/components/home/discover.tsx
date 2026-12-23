@@ -163,7 +163,7 @@ function cmsCards(
 }
 
 const CARD =
-  "relative isolate flex h-full w-full flex-col gap-1 overflow-hidden rounded-gm-card bg-linear-to-br p-3 md:p-4 gm-press";
+  "relative isolate flex h-full w-full flex-col gap-1 overflow-hidden rounded-gm-card shadow-card ring-gm-text-inverse/10 ring-1 ring-inset bg-linear-to-br p-3 md:p-4 ui-press";
 
 const LINE = "border-t border-current/20 pt-2";
 
@@ -181,13 +181,19 @@ function CardBody({ card }: { card: Card }) {
     <>
       <Icon
         aria-hidden="true"
-        className="absolute -right-4 -bottom-4 -z-10 size-28 -rotate-6 opacity-15 md:size-36"
+        className={cn(
+          "absolute -right-5 -bottom-5 -z-10 size-24 -rotate-6 md:size-28",
+          card.light ? "opacity-15" : "text-gm-icon-sun opacity-25"
+        )}
         strokeWidth={1.25}
       />
       <span
-        className={`${card.light ? "bg-gm-navy text-gm-text-inverse" : "bg-gm-text-inverse/15"} text-label leading-label mb-1 flex w-fit items-center gap-1.5 rounded-full px-2 py-1 font-bold tracking-wide uppercase`}
+        className={`${card.light ? "bg-gm-navy text-gm-text-inverse" : "bg-gm-text-inverse/15"} text-label leading-label mb-1 flex w-fit items-center gap-1.5 rounded-full px-2 py-1 font-bold tracking-wide whitespace-nowrap uppercase`}
       >
-        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        <Icon
+          aria-hidden="true"
+          className="text-gm-icon-sun size-3.5 shrink-0"
+        />
         {card.kicker}
       </span>
       <span className={heading}>{card.title}</span>
@@ -262,7 +268,7 @@ export async function Discover({ now = new Date() }: { now?: Date } = {}) {
   return (
     <HomeSection tone="surface" {...words}>
       {/* Phones: two per row (owner, 23 Dec 2026). Wider: one row. */}
-      <ul className="grid grid-cols-2 gap-3 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:gap-3">
+      <ul className="grid grid-cols-2 gap-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
         {cards.map((card) => (
           <li className="flex" key={card.key}>
             <CardLink card={card} />

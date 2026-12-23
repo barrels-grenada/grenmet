@@ -43,7 +43,7 @@ export function AerodromeSummaryCard({
   return (
     <section
       aria-labelledby="aerodrome-summary-heading"
-      className="rounded-gm-card border-gm-border bg-gm-surface mb-6 border p-4 lg:p-6"
+      className="ui-note mb-6 p-4 lg:p-6"
     >
       <p className="text-body-sm text-gm-text-secondary leading-body-sm mb-2 font-semibold">
         {SUMMARY_LABEL}
@@ -102,7 +102,7 @@ function OfficialReport({
       <h3 className="text-gm-heading text-nav leading-nav mb-2 font-semibold">
         {heading}
       </h3>
-      <pre className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm overflow-x-auto border p-3 font-mono whitespace-pre-wrap">
+      <pre className="ui-note text-body-sm leading-body-sm overflow-x-auto p-3 font-mono whitespace-pre-wrap">
         {report.text}
       </pre>
       {kind === "taf" ? (

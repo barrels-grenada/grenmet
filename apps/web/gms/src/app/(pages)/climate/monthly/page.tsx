@@ -74,10 +74,7 @@ export default async function MonthlyPage() {
         title="Climate Bulletin"
       />
       {result.status === "unavailable" ? (
-        <p
-          className="rounded-gm-card border-gm-border border p-4"
-          role="status"
-        >
+        <p className="ui-card p-4" role="status">
           The Climate Bulletin cannot be retrieved right now.
         </p>
       ) : null}

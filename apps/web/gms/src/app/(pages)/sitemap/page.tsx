@@ -48,7 +48,7 @@ export default function SitemapPage() {
                   id={groupId(section.label, group.heading)}
                   key={group.heading}
                 >
-                  <h3 className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
+                  <h3 className="ui-kicker text-gm-text-secondary">
                     {group.heading}
                   </h3>
                   <ul className="space-y-1.5">

@@ -77,7 +77,10 @@ function spellRange(
 ): string {
   if (!(start && end)) return "Not reported yet";
   if (start === end) return calendarDay(start);
-  return `${calendarDay(start)} to ${calendarDay(end)}`;
+  const [first, last] = [calendarDay(start), calendarDay(end)];
+  // One month is named once: "17 to 23 December".
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${sameMonth ? first.split(" ")[0] : first} to ${last}`;
 }
 
 function windDirection(point: string | null | undefined): string {

@@ -24,7 +24,7 @@ const entry = (over: Partial<SearchEntry>): SearchEntry => ({
 
 describe("searchIndex over the real menu", () => {
   it("finds a menu page by title", () => {
-    expect(hrefs("radar")[0]).toBe("/weather/radar");
+    expect(hrefs("satellite")[0]).toBe("/weather/satellite");
   });
 
   it("matches word prefixes and needs every word", () => {

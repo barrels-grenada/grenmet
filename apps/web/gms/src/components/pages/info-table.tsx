@@ -60,10 +60,10 @@ export function InfoTable({
   return (
     <section
       aria-label={caption ? `Table: ${caption}` : "Table"}
-      className="rounded-gm-card border-gm-border overflow-hidden border"
+      className="ui-card overflow-hidden"
     >
       {caption && (
-        <p className="border-gm-border bg-gm-surface text-gm-text-secondary text-label leading-label border-b px-4 py-2.5 sm:hidden">
+        <p className="border-gm-border bg-gm-surface text-gm-text-secondary text-label leading-label border-b px-4 py-3 sm:hidden">
           {caption}
         </p>
       )}
@@ -84,13 +84,13 @@ export function InfoTable({
                     className={
                       columnIndex === 0
                         ? "sr-only"
-                        : "text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase"
+                        : "ui-kicker text-gm-text-secondary"
                     }
                   >
                     {cellLabel(headers[columnIndex])}
                   </dt>
                   <dd
-                    className={`text-body leading-body ${columnIndex === 0 ? "text-gm-heading font-bold" : "text-gm-text-secondary"} ${monoColumns?.includes(columnIndex) ? "font-mono tabular-nums" : ""}`}
+                    className={`text-body leading-body ${columnIndex === 0 ? "text-gm-heading font-bold" : "text-gm-text-secondary"} ${monoColumns?.includes(columnIndex) ? "font-mono wrap-anywhere tabular-nums" : ""}`}
                   >
                     {cell}
                   </dd>
@@ -107,7 +107,7 @@ export function InfoTable({
       >
         <table className="w-full border-collapse text-left">
           {caption && (
-            <caption className="border-gm-border bg-gm-surface text-gm-text-secondary text-label leading-label border-b px-4 py-2.5 lg:px-5">
+            <caption className="border-gm-border bg-gm-surface text-gm-text-secondary text-label leading-label border-b px-4 py-3 lg:px-5">
               {caption}
             </caption>
           )}
@@ -115,7 +115,7 @@ export function InfoTable({
             <tr>
               {headers.map((header, columnIndex) => (
                 <th
-                  className="text-gm-heading text-label leading-label px-4 py-2.5 font-bold tracking-wider whitespace-nowrap uppercase lg:px-5 lg:py-3"
+                  className="ui-kicker text-gm-heading px-4 py-3 whitespace-nowrap lg:px-5 lg:py-3"
                   key={columns[columnIndex]}
                   scope="col"
                 >
@@ -130,9 +130,9 @@ export function InfoTable({
                 {row.map((cell, columnIndex) => (
                   <td
                     className={cn(
-                      "text-body text-gm-text-secondary leading-body px-4 py-2.5 lg:px-5 lg:py-3",
+                      "text-body text-gm-text-secondary leading-body px-4 py-3 lg:px-5 lg:py-3",
                       monoColumns?.includes(columnIndex) &&
-                        "font-mono tabular-nums"
+                        "font-mono wrap-anywhere tabular-nums"
                     )}
                     key={columns[columnIndex]}
                   >

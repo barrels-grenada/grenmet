@@ -54,7 +54,7 @@ function TideTables({ days, result }: { days: string[]; result: TidesResult }) {
       {byDay
         .filter((entry) => entry.events.length > 0)
         .map(({ day, events: dayEvents }) => (
-          <li className="py-2.5 md:flex md:items-center md:gap-6" key={day}>
+          <li className="py-3 md:flex md:items-center md:gap-6" key={day}>
             <h3 className="text-body text-gm-heading leading-body mb-1 font-bold md:mb-0 md:w-24">
               {dayHeading(day)}
             </h3>

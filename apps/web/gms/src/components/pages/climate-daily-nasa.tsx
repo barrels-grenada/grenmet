@@ -55,7 +55,7 @@ export async function ClimateDailyNasa() {
         <Body data={result.data} />
       ) : (
         <p
-          className="rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4"
+          className="ui-card text-body leading-body text-gm-text-secondary p-4"
           role="status"
         >
           Satellite rainfall and solar data are not available right now. Check
@@ -81,10 +81,7 @@ function Body({ data }: { data: ClimateDailyResponse }) {
         kilowatt-hours per square metre per day.
       </p>
       {data.stale && (
-        <p
-          className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm border p-3"
-          role="status"
-        >
+        <p className="ui-note text-body-sm leading-body-sm p-3" role="status">
           These figures are older than usual
           {latest ? `. The latest day shown is ${dayLabel(latest)}` : ""}
           {fetchedAt ? `. Last updated ${stampLabel(fetchedAt)}` : ""}. A newer

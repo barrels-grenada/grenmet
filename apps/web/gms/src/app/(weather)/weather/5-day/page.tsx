@@ -25,7 +25,7 @@ function DayRows({ days }: { days: readonly ForecastDayData[] }) {
       {forecastRows(days).map(
         ([day, outlook, high, low, wind, rain], index) => (
           <li
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-2.5 lg:grid-cols-[8rem_minmax(0,1fr)_auto_14rem]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-3 lg:grid-cols-[8rem_minmax(0,1fr)_auto_14rem]"
             key={days[index]?.date}
           >
             <h3 className="text-body-base leading-body-base text-gm-heading font-bold">

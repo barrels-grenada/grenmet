@@ -15,7 +15,7 @@ export default function AboutPage() {
     <>
       <PageHeader
         description="The national meteorological service of Grenada, Carriacou and Petite Martinique."
-        title="About the Grenada Meteorological Service"
+        title="About GMS"
       />
       <PageSection heading="What we do">
         <Prose

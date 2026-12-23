@@ -24,7 +24,7 @@ export function AlertSignupResult() {
   }
   return (
     <p
-      className="border-gm-border bg-gm-surface text-body-base text-gm-heading mb-6 rounded border-l-4 px-4 py-3"
+      className="ui-note text-body-base text-gm-heading mb-6 border-l-4 px-4 py-3"
       role="status"
     >
       {SIGNUP_RESULTS[result]}
@@ -101,7 +101,7 @@ export function AlertEmailSignup() {
   if (state.status === "success") {
     return (
       <p
-        className="border-gm-border bg-gm-surface text-body-base text-gm-heading rounded border-l-4 px-4 py-3"
+        className="ui-note text-body-base text-gm-heading border-l-4 px-4 py-3"
         role="status"
       >
         Check your email to confirm. We will only send alerts once you click the

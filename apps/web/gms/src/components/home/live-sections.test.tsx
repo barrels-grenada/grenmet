@@ -81,7 +81,7 @@ const WATCH_ON_YOUTUBE = /^Watch on YouTube/u;
 const ISSUED_UNAVAILABLE = /Issued forecasts cannot be retrieved right now/u;
 const NO_FORECAST = /No public forecast is in effect right now/u;
 const BASED_ON = /^Based on/u;
-const MORE_PRODUCTS = /More forecasts and bulletins/u;
+const MORE_PRODUCTS = /Forecasts and bulletins/u;
 const QUIET_WEEK = {
   as_of: "2026-10-28T15:00:00Z",
   complete: true,
@@ -689,10 +689,8 @@ it("credits every story picture, and says Unsplash for the stock fallback", asyn
   expect(screen.getByText("Photo: Kendra Mitchell")).toBeInTheDocument();
   expect(screen.getByText("Photo: GMS")).toBeInTheDocument();
   expect(screen.getByText("Photo: Unsplash")).toBeInTheDocument();
-  // Thumbnail credits stay on one line; the full text is in the tooltip.
-  const thumbCredit = screen.getByText("Photo: GMS");
-  expect(thumbCredit).toHaveClass("truncate");
-  expect(thumbCredit).toHaveAttribute("title", "Photo: GMS");
+  // A credit is never cut off: a phone has no tooltip to read the rest.
+  expect(screen.getByText("Photo: GMS")).not.toHaveClass("truncate");
 });
 
 it("hides only desk posts that have no place left in the desktop row", () => {

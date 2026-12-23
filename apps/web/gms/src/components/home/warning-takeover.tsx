@@ -27,8 +27,8 @@ export function WarningTakeover({ alerts }: { alerts: AlertsResult }) {
       aria-labelledby="takeover-title"
       className="border-gm-risk-red bg-background border-b-6"
     >
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-6 sm:px-6 xl:px-8">
-        <p className="bg-gm-warning-red-bg text-gm-warning-red-fg text-label leading-label flex w-fit items-center gap-2 rounded px-2.5 py-1 font-bold tracking-wider uppercase">
+      <div className="ui-column grid gap-4 py-6">
+        <p className="ui-kicker bg-gm-warning-red-bg text-gm-warning-red-fg flex w-fit items-center gap-2 rounded px-3 py-1">
           <TriangleAlertIcon aria-hidden="true" className="size-4" />
           Take action now
         </p>
@@ -43,7 +43,7 @@ export function WarningTakeover({ alerts }: { alerts: AlertsResult }) {
         <ul className="grid gap-3 md:grid-cols-2">
           {urgent.map((alert) => (
             <li
-              className="rounded-gm-card border-gm-border border-l-gm-risk-red border border-l-6 p-4"
+              className="ui-card border-l-gm-risk-red border-l-6 p-4"
               key={alert.identifier}
             >
               <p className="text-body-base text-gm-heading leading-body-base font-bold">

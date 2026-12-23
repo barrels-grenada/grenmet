@@ -65,7 +65,7 @@ function AlertsStatusNow({
     <>
       <span
         className={cn(
-          "text-body leading-body w-fit rounded-md px-2.5 py-1 font-bold",
+          "text-body leading-body w-fit rounded-md px-3 py-1 font-bold",
           WARNING_LEVEL_SURFACE[level]
         )}
       >
@@ -88,8 +88,7 @@ function Featured({
   feature: NavFeature;
 }) {
   const card = "flex flex-col gap-2 self-start rounded-gm-card bg-gm-navy p-4";
-  const eyebrow =
-    "font-bold text-gm-text-inverse/75 text-label uppercase leading-label tracking-wider";
+  const eyebrow = "ui-kicker text-gm-text-inverse/75";
   const cta =
     "mt-1 flex items-center gap-1 font-semibold text-body text-gm-accent leading-body hover:underline";
 
@@ -100,7 +99,7 @@ function Featured({
         <WithStatus
           alerts={alerts}
           fallback={
-            <span className="bg-gm-text-inverse/10 text-body text-gm-text-inverse leading-body w-fit rounded-md px-2.5 py-1 font-bold">
+            <span className="bg-gm-text-inverse/10 text-body text-gm-text-inverse leading-body w-fit rounded-md px-3 py-1 font-bold">
               {CHECKING_ALERTS}
             </span>
           }
@@ -161,7 +160,7 @@ function Panel({
     section.groups.filter((_, i) => i % 4 === c)
   );
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[repeat(4,minmax(0,1fr))_16rem] gap-x-7 gap-y-5 px-6 pt-6 pb-7 xl:px-8">
+    <div className="ui-column grid grid-cols-[repeat(4,minmax(0,1fr))_16rem] gap-x-7 gap-y-5 pt-6 pb-7">
       <div className="border-gm-border col-span-full flex items-baseline gap-4 border-b pb-3">
         <h2 className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide uppercase">
           {section.label}

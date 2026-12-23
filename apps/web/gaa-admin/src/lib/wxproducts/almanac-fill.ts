@@ -43,7 +43,7 @@ function dateOfLocal(local: string | null | undefined): string | null {
   return LOCAL_DATE_TIME.exec(local ?? "")?.[1] ?? null;
 }
 
-function readableDate(isoDate: string): string {
+export function readableDate(isoDate: string): string {
   return format(parseISO(isoDate), "d MMM yyyy");
 }
 
@@ -75,6 +75,12 @@ export function emptyKeys(
 
 const TIDE_KEY = /^(day\d)?[tT]ide\d(?:Type|Time|Height)$/u;
 
+/** The period prefix of a tide field key (`""`, `"day1"` ...), null for any other key. */
+export function tidePeriod(key: string): string | null {
+  const match = TIDE_KEY.exec(key);
+  return match ? (match[1] ?? "") : null;
+}
+
 /**
  * The two texts FastAPI derives from a period's tide fields (`highTides`,
  * `lowTides`), emptied when they still hold text. They are hidden in the form
@@ -99,8 +105,8 @@ export function derivedTideTexts(
 ): ProductValues {
   const periods = new Set(
     Object.keys(patch).flatMap((key) => {
-      const match = TIDE_KEY.exec(key);
-      return match ? [match[1] ?? ""] : [];
+      const period = tidePeriod(key);
+      return period === null ? [] : [period];
     })
   );
   return Object.assign(

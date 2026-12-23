@@ -63,6 +63,7 @@ const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
 const CONFIRM = /I have checked/u;
 const START_FROM = /^Start from /u;
+const ANY_CHANGE_LINE = /Your change to the tides/u;
 const WEATHER_SUMMARY = /Weather forecast/u;
 
 function render(ui: ReactElement) {
@@ -182,8 +183,134 @@ it("replaces only the desk's tides on a change of issue date", async () => {
   expect(screen.getByText("Unsaved changes")).toBeVisible();
   fireEvent.change(time, { target: { value: "06:30" } });
   fireEvent.change(issue, { target: { value: "2026-11-11T05:00" } });
-  await waitFor(() => expect(actions.tides).toHaveBeenCalledWith("2026-11-11"));
+  // A corrected time does not stay alone: the tides of a period go together.
+  await waitFor(() => expect(time).toHaveValue("04:11"));
+  expect(
+    screen.getByText("Your change to the tides was for 10 Nov 2026.")
+  ).toBeVisible();
+});
+
+const YOUR_CHANGE = "Your change to the tides was for 9 Nov 2026.";
+
+function twoTides(date: string) {
+  return {
+    events: [
+      {
+        event_type: "HIGH",
+        time_local: `${date}T04:00:00-04:00`,
+        height_m_mllw: 0.6,
+      },
+      {
+        event_type: "LOW",
+        time_local: `${date}T10:00:00-04:00`,
+        height_m_mllw: 0.1,
+      },
+    ],
+  };
+}
+
+it("replaces all the tides of a period when one was corrected and the date changes", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    date === "2026-11-09" ? twoTides(date) : tideTable(date, "05:30")
+  );
+  await open(["marine"]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 2 time")).toHaveValue("10:00")
+  );
+  fireEvent.change(screen.getByLabelText("Tide 2 time"), {
+    target: { value: "10:20" },
+  });
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 1 time")).toHaveValue("05:30")
+  );
+  expect(screen.getByLabelText("Tide 2 time")).toHaveValue("");
+  expect(screen.getByText(YOUR_CHANGE)).toBeVisible();
+});
+
+it("empties tides with a row taken out when the new date has no table and says so", async () => {
+  actions.tides
+    .mockResolvedValueOnce(twoTides("2026-11-09"))
+    .mockResolvedValue({ events: [] });
+  await open(["marine"]);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Tide 2 time")).toHaveValue("10:00")
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Remove tide 1" }));
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("10:00");
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  expect(await screen.findByText(YOUR_CHANGE)).toBeVisible();
+  expect(
+    screen.getByText(
+      "No tide predictions for 10 Nov 2026 in the table. Tide fields left empty."
+    )
+  ).toBeVisible();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("");
+});
+
+it("empties corrected tides and still says so when the new table cannot be read", async () => {
+  actions.tides
+    .mockResolvedValueOnce(tideTable("2026-11-09", "04:09"))
+    .mockRejectedValue(new Error("down"));
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  expect(await screen.findByText(YOUR_CHANGE)).toBeVisible();
+  expect(
+    screen.getByText("The tide table could not be read. Nothing was filled.")
+  ).toBeVisible();
+  expect(time).toHaveValue("");
+});
+
+it("never empties tides typed by hand from the start", async () => {
+  actions.tides
+    .mockResolvedValueOnce({ events: [] })
+    .mockResolvedValue(tideTable("2026-11-10", "04:10"));
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledOnce());
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  expect(
+    await screen.findByText(
+      "Tide slots already have values. Clear them to fill from the almanac."
+    )
+  ).toBeVisible();
   expect(time).toHaveValue("06:30");
+  expect(screen.queryByText(ANY_CHANGE_LINE)).toBeNull();
+});
+
+it("empties nothing while the date is empty and keeps a correction when the same date returns", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, "04:09")
+  );
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  fireEvent.change(issue, { target: { value: "" } });
+  expect(time).toHaveValue("04:09");
+  fireEvent.change(issue, { target: { value: "2026-11-09T05:00" } });
+  expect(time).toHaveValue("04:09");
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(issue, { target: { value: "" } });
+  expect(time).toHaveValue("06:30");
+  expect(
+    screen.getByRole("button", { name: "Fill again: tides" })
+  ).toBeDisabled();
+  fireEvent.change(issue, { target: { value: "2026-11-09T05:00" } });
+  expect(time).toHaveValue("06:30");
+  expect(screen.queryByText(ANY_CHANGE_LINE)).toBeNull();
 });
 
 it("leaves tides blank when the new date has no answer, even after a late reply", async () => {

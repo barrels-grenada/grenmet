@@ -157,7 +157,7 @@ remain available; the new desk stores authored drafts/publications separately.
 
 ## Starting a land forecast from the last one
 
-"Start from issue of <date>" on the morning, midday and evening forecasts copies the wording of the latest published issue of the same kind that has no unfinished edit. Tide, sun and moon times and the midday temperature are not copied. A new or copied form fills them by itself from the tide table, the almanac (morning) and the register (midday) where those have them; "Fill again" asks once more. Type the sun times where there is no button. A filled value can be changed. On the evening forecast each outlook day takes the earlier wording for the same date; a day the earlier issue did not cover stays empty and must be written.
+"Start from issue of <date>" on the morning, midday and evening forecasts copies the wording of the latest published issue of the same kind that has no unfinished edit. Tide, sun and moon times and the midday temperature are not copied. A new or copied form fills them by itself from the tide table, the almanac (morning) and the register (midday) where those have them; "Fill again" asks once more. Type the sun times where there is no button. A filled value can be changed. If you change the date, the sun, moon and temperature values you did not change follow it, and the tides of that day are replaced together; when you had corrected a tide, the form says `Your change to the tides was for <date>.` Tides you typed yourself are left alone. On the evening forecast each outlook day takes the earlier wording for the same date; a day the earlier issue did not cover stays empty and must be written.
 
 ## Issuing the Marine Forecast and the Climate Bulletin
 
@@ -165,7 +165,7 @@ Both are authored in GMS Admin under the weather desk and published by the autho
 
 **Marine Forecast** (Forecasts page, kind "Marine forecast"; daily, before 05:00 Grenada time):
 
-1. Open Forecasts and choose the Marine forecast tab. "Start from issue of <date>" copies the wording of that published issue (the one before the latest while the latest has an unfinished edit); issue time, validity (05:00 to 05:00 next day), area and forecaster are set for today. Tide times and heights, sun and moon times and the moon phase are not copied; they fill by themselves for the new date, and "Fill again" asks once more.
+1. Open Forecasts and choose the Marine forecast tab. "Start from issue of <date>" copies the wording of that published issue (the one before the latest while the latest has an unfinished edit); issue time, validity (05:00 to 05:00 next day), area and forecaster are set for today. Tide times and heights, sun and moon times and the moon phase are not copied; they fill by themselves for the new date, and "Fill again" asks once more. Changing the date replaces the tides together (the form names a corrected tide it replaced); tides you typed yourself stay.
 2. Fill or check the synopsis, wind, sea state, swell and outlook. Enter wind in knots and waves in metres. Do not type alert or small craft text: the CAP warnings and GMS alerts in force are imported when you save or preview.
 3. Choose "Validate and preview", read the preview and the PDF, then tick the review box ("I have checked the content...").
 4. Choose "Publish to GMS". The forecast appears on the public marine page and in the issued archive. To pull it back, use Withdraw and give the reason in the revision note.

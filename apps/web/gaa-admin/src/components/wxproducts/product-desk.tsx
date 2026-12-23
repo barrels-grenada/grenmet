@@ -68,6 +68,8 @@ import {
   emptyKeys,
   emptyTideTexts,
   fillDate,
+  readableDate,
+  tidePeriod,
 } from "@/lib/wxproducts/almanac-fill";
 import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
@@ -403,6 +405,11 @@ function ProductEditor({
   const edits = useRef(new Map<string, number>());
   const held = useRef(0);
   const suggested = useRef(new Map<string, { date: string; value: string }>());
+  // Which date a period's tides were read for, and whether anyone changed them
+  // since. They are one unit: a change of date replaces them all.
+  const tideSource = useRef(
+    new Map<string, { corrected: boolean; date: string }>()
+  );
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -510,6 +517,10 @@ function ProductEditor({
   function edited(key: string) {
     edits.current.set(key, (edits.current.get(key) ?? 0) + 1);
     suggested.current.delete(key);
+    const period = tidePeriod(key);
+    const source = period === null ? undefined : tideSource.current.get(period);
+    if (period !== null && source)
+      tideSource.current.set(period, { ...source, corrected: true });
   }
   function replaceValues(values: ProductValues) {
     setDefaultValues(values);
@@ -545,8 +556,23 @@ function ProductEditor({
     const current = () =>
       before === stamp() &&
       fillDate(form.state.values, issueDate, prefix) === date;
-    // A missing or failed read must never leave yesterday's predictions.
-    if (automatic) {
+    const notes: string[] = [];
+    if (automatic && group.some(({ fillFrom }) => fillFrom === "tides")) {
+      // The tides of a period are one unit. Only a valid date that differs from
+      // the one they were read for empties them: an empty or half typed date
+      // empties nothing, and typed tides were never read, so they stay.
+      const source = tideSource.current.get(prefix);
+      if (date && source && source.date !== date) {
+        tideSource.current.delete(prefix);
+        const filled = group.some(({ key }) => form.getFieldValue(key));
+        writeFill(Object.fromEntries(group.map(({ key }) => [key, ""])), date);
+        if (filled && source.corrected)
+          notes.push(
+            `Your change to the tides was for ${readableDate(source.date)}.`
+          );
+      }
+    } else if (automatic) {
+      // A missing or failed read must never leave yesterday's predictions.
       const stale: ProductValues = {};
       for (const { key } of group) {
         const last = suggested.current.get(key);
@@ -561,7 +587,7 @@ function ProductEditor({
     }
     const hasSuggestions =
       automatic && group.some(({ key }) => suggested.current.has(key));
-    return { current, hasSuggestions, values: form.state.values };
+    return { current, hasSuggestions, notes, values: form.state.values };
   }
   function applyFill({ patch, prefix, rows }: FillApply): string[] {
     const keys = emptyKeys(patch, (key) => form.getFieldValue(key));
@@ -571,10 +597,13 @@ function ProductEditor({
         ...current,
         [prefix]: Math.max(current[prefix] ?? 1, rows),
       }));
+    const date = fillDate(form.state.values, issueDate, prefix);
     writeFill(
       Object.fromEntries(keys.map((key) => [key, patch[key] ?? ""])),
-      fillDate(form.state.values, issueDate, prefix)
+      date
     );
+    if (automatic && date && keys.some((key) => tidePeriod(key) !== null))
+      tideSource.current.set(prefix, { corrected: false, date });
     return keys;
   }
   /**
@@ -607,6 +636,7 @@ function ProductEditor({
     replaceValues({ ...fresh, ...carried });
     // The copy starts with its dated fields empty; they are filled again.
     suggested.current.clear();
+    tideSource.current.clear();
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
     latestCopy.current += 1;

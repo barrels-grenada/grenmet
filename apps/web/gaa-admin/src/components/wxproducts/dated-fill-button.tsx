@@ -21,6 +21,8 @@ export interface FillProps {
   ) => {
     current: () => boolean;
     hasSuggestions: boolean;
+    /** Lines for this fill, shown whatever the read answers. */
+    notes: string[];
     values: ProductValues;
   };
   date: string | null;
@@ -71,7 +73,8 @@ export function DatedFillButton({
   const [lines, setLines] = useState<string[]>([]);
   const fill = useEffectEvent(async (signal: AbortSignal) => {
     const start = beginFill?.(fields, prefix, date);
-    setLines([]);
+    const lead = start?.notes ?? [];
+    setLines(lead);
     setError("");
     setBusy(Boolean(date));
     if (!date) return;
@@ -80,6 +83,7 @@ export function DatedFillButton({
       if (signal.aborted) return;
       if (start && !start.current()) {
         setLines([
+          ...lead,
           `Not filled: the form changed while the ${source} was read. Use Fill again.`,
         ]);
         return;
@@ -87,15 +91,16 @@ export function DatedFillButton({
       const { patch, rows = 0, notes, summary = [] } = result;
       const written = onFill({ patch, prefix, rows });
       if (written.length) {
-        setLines([hint, ...summary, ...notes]);
+        setLines([...lead, hint, ...summary, ...notes]);
       } else if (start?.hasSuggestions) {
-        setLines([hint]);
+        setLines([...lead, hint]);
       } else if (source === "almanac" && !Object.keys(patch).length) {
-        setLines(["No almanac values for this date."]);
+        setLines([...lead, "No almanac values for this date."]);
       } else if (notes.length) {
-        setLines(notes);
+        setLines([...lead, ...notes]);
       } else {
         setLines([
+          ...lead,
           source === "register"
             ? "Nothing to fill: the midday temperature already has a value."
             : "Nothing to fill: these fields already have values.",
@@ -148,13 +153,12 @@ export function DatedFillButton({
       ) : null}
       <div
         aria-live="polite"
-        className={
-          error
-            ? "text-destructive space-y-0.5 text-xs"
-            : "text-muted-foreground space-y-0.5 text-xs"
-        }
+        className="text-muted-foreground space-y-0.5 text-xs"
       >
-        {error || lines.map((line) => <p key={line}>{line}</p>)}
+        {error ? <p className="text-destructive">{error}</p> : null}
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
       </div>
     </div>
   );

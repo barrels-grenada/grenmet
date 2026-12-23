@@ -488,10 +488,12 @@ async def latest(session: AsyncSession, now: datetime) -> PublicObservation | No
     (
         (observation.max_temperature_c, observation.max_temperature_provisional),
         (observation.min_temperature_c, observation.min_temperature_provisional),
-    ) = await _day_extremes(session, day, row["observed_at"])
-    if row["observed_at"] < day + HIGHEST_FROM:
+    ) = await _day_extremes(
+        session, day, (row["observed_at"], row["body"], row["state"])
+    )
+    if not is_todays(row["observed_at"], day, HIGHEST_FROM):
         observation.max_temperature_due_at = day + HIGHEST_FROM
-    if row["observed_at"] < day + LOWEST_FROM:
+    if not is_todays(row["observed_at"], day, LOWEST_FROM):
         observation.min_temperature_due_at = day + LOWEST_FROM
     return observation
 
@@ -512,13 +514,25 @@ def grenada_day_start(at: datetime) -> datetime:
 # 78958 show, so they must never stand under "today".
 HIGHEST_FROM = timedelta(hours=14)
 LOWEST_FROM = timedelta(hours=8)
+# The report of a main hour can be stored with a time a few minutes before it.
+EARLY = timedelta(minutes=15)
+
+
+def is_todays(at: datetime, day: datetime, first: timedelta) -> bool:
+    """Whether the highest or lowest in a report of ``at`` is of the day that starts at
+    ``day``; ``first`` is ``HIGHEST_FROM`` or ``LOWEST_FROM``."""
+    return at >= day + first - EARLY
 
 
 async def _day_extremes(
-    session: AsyncSession, day: datetime, until: datetime
+    session: AsyncSession, day: datetime, newest: tuple[datetime, object, str]
 ) -> tuple[tuple[float | None, bool], tuple[float | None, bool]]:
     """Highest and lowest so far on the Grenada day that starts at ``day``, each with
     whether its hour is provisional.
+
+    ``newest`` is the time, body and state of the reading as the page shows it. It is
+    not read again: a correction approved in between would stand beside the old
+    temperature.
 
     Observers key Tx and Tn only at the main hours, so an intermediate reading
     (18:00 local, for example) has none; the day's extremes stay on the page (owner,
@@ -533,7 +547,7 @@ async def _day_extremes(
             SELECT o.observed_at, o.body, %PUBLIC_STATE% AS state
             FROM register_observations o
             WHERE o.kind = 'SYNOP' AND o.station_id = :station
-              AND o.observed_at >= :start AND o.observed_at <= :until
+              AND o.observed_at >= :start AND o.observed_at < :before
               AND %PUBLIC_ROW%
               AND %PUBLIC_STATE% <> 'historical'
             """
@@ -542,22 +556,22 @@ async def _day_extremes(
             "station": MBIA_STATION,
             "import_mark": IMPORT_NOTE_PREFIX,
             "start": day,
-            "until": until,
+            "before": newest[0],
         },
     )
     highest: list[tuple[float, bool]] = []
     lowest: list[tuple[float, bool]] = []
     air: list[tuple[float, bool]] = []
-    for at, body, state in result.all():
+    for at, body, state in [*result.all(), newest]:
         workbook = stored_workbook(body)
         provisional = public_status(state) == "provisional"
         for found, field, first in (
-            (highest, "s3_max_temp", day + HIGHEST_FROM),
-            (lowest, "s3_min_temp", day + LOWEST_FROM),
-            (air, "air_temp", day),
+            (highest, "s3_max_temp", HIGHEST_FROM),
+            (lowest, "s3_min_temp", LOWEST_FROM),
+            (air, "air_temp", timedelta(0)),
         ):
             value = temperature(_value(workbook, field))
-            if value is not None and at >= first:
+            if value is not None and is_todays(at, day, first):
                 found.append((value, provisional))
     # Of two equal values the accepted one counts.
     return (
@@ -798,8 +812,8 @@ async def month_summary(
         _MONTH_SQL,
         {
             **window,
-            "highest_from": first_day + HIGHEST_FROM,
-            "lowest_from": first_day + LOWEST_FROM,
+            "highest_from": first_day + HIGHEST_FROM - EARLY,
+            "lowest_from": first_day + LOWEST_FROM - EARLY,
             "rain_day": RAIN_DAY_MM,
             "heavy_rain": HEAVY_RAIN_MM,
             "coldest": value_limits.TEMPERATURE_MIN_C,

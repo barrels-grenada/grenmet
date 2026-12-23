@@ -223,8 +223,8 @@ src/app/
   stack card, tabs, panel and keep one height on every tab (`ByTab` stacks the
   panels); wider screens put the card on the left and the tabs over the panel
   on the right, as short as the selected tab (`ByTab fit`). Now card: "Now ·
-  station" (or "Last observed …" past two hours), temperature with today's
-  lowest and highest so far either side, sky (observer's words, else cloud),
+  station" (or "Last observed …" past two hours), temperature with the day's
+  lowest and highest so far either side (an older reading names its day), sky (observer's words, else cloud),
   feels like and wind with gusts, one line when the lowest or highest is provisional
   (its hour is not accepted yet) or still to come ("Highest today: first reading at
   14:00"), and a link to today's forecast. Day card:

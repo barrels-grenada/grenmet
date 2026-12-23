@@ -241,17 +241,17 @@ def register(
 
 
 async def test_only_approved_recorded_values_count(register: AsyncSession) -> None:
-    # 10:00 UTC and 22:00 UTC are 06:00 and 18:00 in Grenada on 10 December.
+    # 12:00 UTC and 22:00 UTC are 08:00 and 18:00 in Grenada on 10 December.
     await _reading(
         register,
-        at(10, 10),
+        at(10, 12),
         s3_max_temp="312",
         s3_min_temp="241",
         s3_rainfall_24h="0123",
     )
     await _reading(register, at(10, 22), s3_max_temp="318", s3_min_temp="250")
     # Not approved, so ignored whatever it says.
-    await _reading(register, at(10, 12), state="draft", s3_max_temp="400")
+    await _reading(register, at(10, 19), state="draft", s3_max_temp="400")
     await _reading(register, at(10, 13), state="rejected", s3_min_temp="100")
     # An hourly air temperature never stands in for a recorded extreme.
     await _reading(register, at(10, 14), air_temp="45.0")
@@ -267,10 +267,28 @@ async def test_only_approved_recorded_values_count(register: AsyncSession) -> No
     assert day.rain_mm == Decimal("12.3")
 
 
+async def test_the_extremes_of_the_day_before_do_not_count(
+    register: AsyncSession,
+) -> None:
+    """The reports of 02:00 and 08:00 in Grenada repeat the highest of the day before."""
+
+    async def recorded() -> tuple[Decimal | None, Decimal | None]:
+        (day,) = await register_source.observed_days("78958", DAY, DAY)
+        return day.max_c, day.min_c
+
+    await _reading(register, at(10, 6), s3_max_temp="330", s3_min_temp="221")
+    assert await recorded() == (None, None)
+    await _reading(register, at(10, 12), s3_max_temp="330", s3_min_temp="243")
+    assert await recorded() == (None, Decimal("24.3"))
+    # The report of 14:00, stored five minutes early.
+    await _reading(register, at(10, 17, 55), s3_max_temp="315", s3_min_temp="243")
+    assert await recorded() == (Decimal("31.5"), Decimal("24.3"))
+
+
 async def test_a_stored_value_that_is_not_text_does_not_count(
     register: AsyncSession,
 ) -> None:
-    await _reading(register, at(10, 10), s3_max_temp="312", s3_rainfall_24h="0123")
+    await _reading(register, at(10, 18), s3_max_temp="312", s3_rainfall_24h="0123")
     await _reading(
         register, at(10, 22), s3_max_temp=450, s3_min_temp=100, s3_rainfall_24h=9998
     )
@@ -282,8 +300,8 @@ async def test_a_stored_value_that_is_not_text_does_not_count(
 async def test_a_superseded_reading_is_replaced_by_its_correction(
     register: AsyncSession,
 ) -> None:
-    first = await _reading(register, at(10, 10), s3_max_temp="400")
-    await _reading(register, at(10, 10, 5), supersedes=first, s3_max_temp="310")
+    first = await _reading(register, at(10, 18), s3_max_temp="400")
+    await _reading(register, at(10, 18, 5), supersedes=first, s3_max_temp="310")
     (day,) = await register_source.observed_days("78958", DAY, DAY)
     assert day.max_c == Decimal("31.0")
 

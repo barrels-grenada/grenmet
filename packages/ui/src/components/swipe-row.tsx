@@ -71,10 +71,12 @@ export function SwipeRow({
       <ul
         aria-label={label}
         className={cn(
-          "flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden",
+          "focus-visible:ring-ring flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-scrollbar]:hidden",
           className
         )}
         ref={row}
+        // A row that moves is a stop for the keyboard: its arrow keys scroll it.
+        tabIndex={overflows ? 0 : undefined}
       >
         {children}
       </ul>

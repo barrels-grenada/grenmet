@@ -193,12 +193,15 @@
   /* The navy band at the top of a page. It reaches both edges of the window from
      inside the page's container: a border image paints outside its box and never
      makes the page wider, so no sideways scroll. Paper gets no band. */
+  /* The plain colour under it keeps the light words readable without the picture. */
   .gm-band {
+    background-color: var(--gm-navy);
     border-image:
       linear-gradient(var(--gm-navy), var(--gm-navy)) fill 0 / 0 / 0 100vw;
   }
 
   .gm-band-end {
+    background-color: var(--gm-navy-panel);
     border-image:
       linear-gradient(var(--gm-navy), var(--gm-navy-panel)) fill 0 / 0 / 0 100vw;
   }
@@ -207,6 +210,7 @@
     .gm-band,
     .gm-band-end {
       color: var(--gm-heading);
+      background-color: transparent;
       border-image: none;
     }
   }

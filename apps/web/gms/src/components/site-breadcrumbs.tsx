@@ -42,10 +42,10 @@ export function SiteBreadcrumbs() {
                   )}
                   <BreadcrumbItem>
                     <BreadcrumbLink
-                      className={`text-gm-text-inverse hover:text-gm-accent focus-visible:ring-gm-accent inline-flex min-h-11 items-center rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 ${
+                      className={`hover:text-gm-accent focus-visible:ring-gm-accent inline-flex min-h-11 items-center rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 ${
                         index === 0
                           ? "text-body-base leading-body-base text-gm-accent font-bold"
-                          : "font-medium"
+                          : "text-gm-text-inverse font-medium"
                       }`}
                       render={<Link href={crumb.href as Route} />}
                     >

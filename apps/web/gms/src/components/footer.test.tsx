@@ -88,9 +88,9 @@ describe("Footer", () => {
 
   it("aligns its rows to the page column like the header", () => {
     const { container } = render(<Footer />);
-    // All three rows (alerts and emergency, link columns, legal line) sit in a
-    // centred max-w-6xl box.
-    const rows = [...container.querySelectorAll("footer .mx-auto.max-w-6xl")];
+    // All three rows (alerts and emergency, link columns, legal line) sit in
+    // the shared page column.
+    const rows = [...container.querySelectorAll("footer .ui-column")];
     expect(rows).toHaveLength(3);
   });
 

@@ -17,6 +17,7 @@ from src.cap.models import (
     CapInfo,
     CapLifecycleState,
     CapMessageType,
+    CapReference,
     CapScope,
     CapStatus,
     CapUrgency,
@@ -292,13 +293,17 @@ def test_an_update_shows_the_block_that_has_started_before_a_later_one():
     )
     now = info(sequence=1, headline="Now", effective=NOW - timedelta(hours=1))
 
-    def shown(*blocks):
+    def shown(*blocks, taking_over=True):
         update = alert(msg_type="Update", info=list(blocks))
-        result = service.select_public_warnings([update], NOW)
+        result = service.select_public_warnings(
+            [update], NOW, taking_over={update.id} if taking_over else set()
+        )
         return [a.headline for group in result.groups for a in group.alerts]
 
     assert shown(later, now) == ["Now"]
     assert shown(later) == ["From this evening"]
+    # It replaced nothing in effect, so it waits for its own start.
+    assert shown(later, taking_over=False) == []
 
 
 @pytest.mark.parametrize("status", ["Actual", "Exercise", "Test"])
@@ -491,19 +496,29 @@ async def _seed_alert(
     infos: list[tuple[datetime | None, datetime | None]],
     msg_type: CapMessageType = CapMessageType.ALERT,
     status: CapStatus = CapStatus.ACTUAL,
-) -> None:
-    """A published public alert with one information block per (effective, expires)."""
+    replaces: CapAlert | None = None,
+    replaced_at: datetime | None = None,
+) -> CapAlert:
+    """A published public alert with one information block per (effective, expires).
+
+    ``replaces``: the message that it ended. ``replaced_at``: when it was ended itself.
+    """
     alert = CapAlert(
         identifier=identifier,
         sender="cap@example.com",
         status=status,
         msg_type=msg_type,
         scope=CapScope.PUBLIC,
-        lifecycle_state=CapLifecycleState.PUBLISHED,
+        lifecycle_state=(
+            CapLifecycleState.EXPIRED if replaced_at else CapLifecycleState.PUBLISHED
+        ),
+        expired_at=replaced_at,
         created_by_user_id=creator_id,
     )
     db.add(alert)
     await db.flush()
+    if replaces is not None:
+        db.add(_reference(alert, replaces))
     for sequence, (effective, expires) in enumerate(infos):
         db.add(
             CapInfo(
@@ -521,6 +536,17 @@ async def _seed_alert(
             )
         )
     await db.commit()
+    await db.refresh(alert)
+    return alert
+
+
+def _reference(message: CapAlert, earlier: CapAlert) -> CapReference:
+    return CapReference(
+        alert_id=message.id,
+        sender=earlier.sender,
+        identifier=earlier.identifier,
+        sent=earlier.sent,
+    )
 
 
 async def _unfiltered_public_warnings(db: AsyncSession, clock: datetime):
@@ -603,11 +629,11 @@ NOW_NAIVE = datetime.now(UTC).replace(tzinfo=None)
             CapMessageType.ALERT,
             False,
         ),
-        # an Update that starts later: shown, because it ended the earlier warning.
+        # an Update that starts later and ended no warning in effect: not shown.
         (
             [(NOW_NAIVE + timedelta(hours=1), NOW_NAIVE + timedelta(hours=2))],
             CapMessageType.UPDATE,
-            True,
+            False,
         ),
         # an expired Update: not shown.
         (
@@ -658,6 +684,96 @@ async def test_sql_filter_matches_python_selection(
     assert [item[2] for item in _shown(result) if item[1] == identifier] == [
         item[2] for item in _shown(reference) if item[1] == identifier
     ]
+
+
+HOUR = timedelta(hours=1)
+STARTED = (NOW_NAIVE - 3 * HOUR, NOW_NAIVE + 3 * HOUR)
+NOT_STARTED = (NOW_NAIVE + 1 * HOUR, NOW_NAIVE + 4 * HOUR)
+ENDED = (NOW_NAIVE - 5 * HOUR, NOW_NAIVE - 2 * HOUR)
+
+
+@pytest.mark.parametrize(
+    ("replaced", "shown"),
+    [
+        # The messages that the Update came after, oldest first, each with its blocks.
+        pytest.param([[STARTED]], True, id="a warning in effect"),
+        pytest.param([[NOT_STARTED]], False, id="a warning that had not started"),
+        pytest.param([[ENDED]], False, id="a warning that was over"),
+        pytest.param([[ENDED, NOT_STARTED]], False, id="between two blocks"),
+        pytest.param([[NOT_STARTED, STARTED]], True, id="one block in effect"),
+        pytest.param([[STARTED], [NOT_STARTED]], True, id="an Update shown early"),
+        pytest.param(
+            [[STARTED], [NOT_STARTED], [NOT_STARTED]],
+            True,
+            id="two Updates shown early",
+        ),
+        pytest.param(
+            [[NOT_STARTED], [NOT_STARTED]], False, id="a warning never in effect"
+        ),
+        pytest.param([[STARTED], [ENDED]], False, id="an Update that was over"),
+    ],
+)
+async def test_an_update_shows_before_its_start_only_in_place_of_a_warning_in_effect(
+    db_async: AsyncSession,
+    replaced: list[list[tuple[datetime, datetime]]],
+    shown: bool,
+) -> None:
+    creator = await make_user(db_async)
+    earlier: CapAlert | None = None
+    for number, blocks in enumerate(replaced):
+        earlier = await _seed_alert(
+            db_async,
+            creator_id=creator.id,
+            identifier=f"replaced-{uuid4()}",
+            infos=blocks,
+            msg_type=CapMessageType.UPDATE if number else CapMessageType.ALERT,
+            replaces=earlier,
+            replaced_at=NOW_NAIVE - HOUR,
+        )
+    update = await _seed_alert(
+        db_async,
+        creator_id=creator.id,
+        identifier=f"update-{uuid4()}",
+        infos=[NOT_STARTED],
+        msg_type=CapMessageType.UPDATE,
+        replaces=earlier,
+    )
+
+    result = await service.public_warnings(session=db_async)
+
+    assert [item[1] for item in _shown(result)] == [update.identifier] * shown
+    assert result.activeCount == int(shown)
+
+
+async def test_the_search_ends_when_two_updates_name_each_other(
+    db_async: AsyncSession,
+) -> None:
+    creator = await make_user(db_async)
+    first = await _seed_alert(
+        db_async,
+        creator_id=creator.id,
+        identifier=f"first-{uuid4()}",
+        infos=[NOT_STARTED],
+        msg_type=CapMessageType.UPDATE,
+        replaced_at=NOW_NAIVE - HOUR,
+    )
+    second = await _seed_alert(
+        db_async,
+        creator_id=creator.id,
+        identifier=f"second-{uuid4()}",
+        infos=[NOT_STARTED],
+        msg_type=CapMessageType.UPDATE,
+        replaces=first,
+        replaced_at=NOW_NAIVE - HOUR,
+    )
+    db_async.add(_reference(first, second))
+    await db_async.commit()
+
+    found = await public_queries._updates_taking_over(
+        session=db_async, update_ids=[first.id, second.id]
+    )
+
+    assert found == frozenset()
 
 
 async def test_cancel_and_publish_invalidate_the_cached_warnings(

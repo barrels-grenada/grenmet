@@ -38,18 +38,15 @@ export const CERTAINTY_LABEL: Record<CapCertainty, string> = {
 };
 
 /**
- * The warning that a Cancel message withdrew. Its page says that it was cancelled
- * and why. A page for the Cancel message itself would have no text, or would show its
- * own text with a level as if it were in force.
+ * The warnings that a Cancel message withdrew, in its order. Their pages say that they
+ * were cancelled and why. Empty for every other message.
  */
-export function cancelledWarning(alert: CapAlertPublicView): string | null {
-  if (alert.msg_type !== "Cancel") return null;
-  const [first] = [...(alert.references ?? [])].sort(
-    (a, b) => a.sequence - b.sequence
-  );
-  return first && first.identifier !== alert.identifier
-    ? first.identifier
-    : null;
+export function cancelledWarnings(alert: CapAlertPublicView): string[] {
+  if (alert.msg_type !== "Cancel") return [];
+  return [...(alert.references ?? [])]
+    .sort((a, b) => a.sequence - b.sequence)
+    .map((reference) => reference.identifier)
+    .filter((identifier) => identifier !== alert.identifier);
 }
 
 /** Path of a warning's own page. CAP identifiers may contain `:` and `.`. */
@@ -66,15 +63,38 @@ export function hasWarningPage(status: string): boolean {
   return status === "Actual";
 }
 
-/** The info block the public reads: English first, then authored order. */
-export function primaryInfo(alert: CapAlertPublicView): CapInfoPublic | null {
-  const infos = [...(alert.info ?? [])].sort(
-    (a, b) =>
-      Number(!(a.language ?? "en").toLowerCase().startsWith("en")) -
-        Number(!(b.language ?? "en").toLowerCase().startsWith("en")) ||
-      a.sequence - b.sequence
-  );
-  return infos[0] ?? null;
+const isPast = (iso: string | null | undefined, at: number) =>
+  Boolean(iso) && new Date(iso ?? "").getTime() <= at;
+
+/**
+ * The info block the public reads, chosen as the warnings feed chooses it
+ * (`select_public_warnings`): not over, then already started, then English, then
+ * authored order. A page must never give the instructions of a block that is over while
+ * another one still counts. A warning that was withdrawn is read as at that moment.
+ */
+export function primaryInfo(
+  alert: CapAlertPublicView,
+  now: Date
+): CapInfoPublic | null {
+  const withdrawn = alert.expired_at
+    ? new Date(alert.expired_at).getTime()
+    : Number.POSITIVE_INFINITY;
+  const at = Math.min(withdrawn, now.getTime());
+  const rank = (info: CapInfoPublic) => [
+    Number(isPast(info.expires, at)),
+    Number(Boolean(info.effective) && !isPast(info.effective, at)),
+    Number(!(info.language ?? "en").toLowerCase().startsWith("en")),
+    info.sequence,
+  ];
+  const [first] = [...(alert.info ?? [])].sort((a, b) => {
+    const other = rank(b);
+    return (
+      rank(a)
+        .map((value, index) => value - (other[index] ?? 0))
+        .find((difference) => difference !== 0) ?? 0
+    );
+  });
+  return first ?? null;
 }
 
 /**
@@ -85,6 +105,8 @@ export function primaryInfo(alert: CapAlertPublicView): CapInfoPublic | null {
 export interface WarningDetail {
   areas: string[];
   cancellationReason: string | null;
+  /** Set only for a Cancel message with a text of its own: what it withdrew. */
+  cancels: string[] | null;
   certainty: string;
   ended: "cancelled" | "expired" | null;
   /** Grenada-time text for when it ended, if the record says. */
@@ -121,6 +143,10 @@ function endedHow(
   alert: CapAlertPublicView,
   now: Date
 ): WarningDetail["ended"] {
+  // A Cancel message is never in force, whatever level its own text has.
+  if (alert.msg_type === "Cancel") {
+    return "cancelled";
+  }
   if (alert.replaced_by_identifier) {
     return null;
   }
@@ -133,28 +159,40 @@ function endedHow(
   return naturalEndAt(alert, now) ? "expired" : null;
 }
 
+function endedAt(alert: CapAlertPublicView, now: Date): string | null {
+  // A Cancel message ends its warning when it is sent; its own end says nothing.
+  if (alert.msg_type === "Cancel") {
+    return alert.sent;
+  }
+  return (
+    alert.expired_at ??
+    naturalEndAt(alert, now) ??
+    (alert.lifecycle_state === "PUBLISHED" ? null : alert.updated_at)
+  );
+}
+
+function whyCancelled(alert: CapAlertPublicView): string | null {
+  const reason =
+    alert.msg_type === "Cancel" ? alert.note : alert.cancellation_reason;
+  return reason?.trim() || null;
+}
+
 export function toWarningDetail(
   alert: CapAlertPublicView,
   now = new Date()
 ): WarningDetail | null {
-  const info = primaryInfo(alert);
+  const info = primaryInfo(alert, now);
   if (!info) {
     return null;
   }
   const ended = endedHow(alert, now);
   return {
     areas: (info.areas ?? []).map((area) => area.area_desc),
-    cancellationReason:
-      ended === "cancelled" ? (alert.cancellation_reason ?? null) : null,
+    cancels: alert.msg_type === "Cancel" ? cancelledWarnings(alert) : null,
+    cancellationReason: ended === "cancelled" ? whyCancelled(alert) : null,
     certainty: CERTAINTY_LABEL[info.certainty ?? "Unknown"],
     ended,
-    endedAt: ended
-      ? formatWarningTime(
-          alert.expired_at ??
-            naturalEndAt(alert, now) ??
-            (alert.lifecycle_state === "PUBLISHED" ? null : alert.updated_at)
-        )
-      : null,
+    endedAt: ended ? formatWarningTime(endedAt(alert, now)) : null,
     event: info.event,
     expires: formatWarningTime(info.expires),
     headline: info.headline,
@@ -192,21 +230,22 @@ export function recentlyEnded(
   const cutoff = now.getTime() - windowMs;
   return alerts
     .flatMap((alert) => {
-      if (alert.replaced_by_identifier) {
+      // The warning that a Cancel message withdrew is in this list itself.
+      if (alert.replaced_by_identifier || alert.msg_type === "Cancel") {
         return [];
       }
-      const info = primaryInfo(alert);
-      const endedAt =
+      const info = primaryInfo(alert, now);
+      const end =
         alert.expired_at ??
         naturalEndAt(alert, now) ??
         (alert.lifecycle_state === "CANCELLED" ||
         alert.lifecycle_state === "EXPIRED"
           ? alert.updated_at
           : null);
-      if (!endedAt) {
+      if (!end) {
         return [];
       }
-      const time = new Date(endedAt).getTime();
+      const time = new Date(end).getTime();
       if (
         !info ||
         alert.status !== "Actual" ||
@@ -218,7 +257,7 @@ export function recentlyEnded(
       }
       return [
         {
-          endedAt: formatWarningTime(endedAt) ?? endedAt,
+          endedAt: formatWarningTime(end) ?? end,
           event: info.event,
           headline: info.headline,
           how:

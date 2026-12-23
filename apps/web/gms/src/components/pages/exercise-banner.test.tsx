@@ -24,8 +24,12 @@ function warning(name: string, status: string, severity = "Severe") {
   };
 }
 
+/** Counts as the API does: real warnings only. */
 function feed(...groups: ReturnType<typeof warning>[]): AlertsResult {
-  return { activeCount: 1, groups, status: "ok" } as AlertsResult;
+  const activeCount = groups
+    .flatMap((group) => group.alerts)
+    .filter((alert) => alert.status === "Actual").length;
+  return { activeCount, groups, status: "ok" } as AlertsResult;
 }
 
 const DRILL_BESIDE_A_FLOOD = feed(
@@ -38,6 +42,17 @@ describe("ExerciseBanner", () => {
     render(<ExerciseBanner result={feed(warning("Tsunami", "Exercise"))} />);
     expect(screen.getByRole("alert")).toHaveTextContent(DRILL);
     expect(screen.getByText(NO_ACTION)).toBeVisible();
+  });
+
+  it("keeps dark text on its yellow in the dark theme too", () => {
+    render(<ExerciseBanner result={feed(warning("Tsunami", "Exercise"))} />);
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveClass(
+      "bg-gm-warning-yellow-bg",
+      "text-gm-warning-yellow-fg"
+    );
+    // The page's own text colour turns white in the dark theme.
+    expect(banner.innerHTML).not.toContain("text-gm-text-");
   });
 
   it("stays off the page of a real warning when the drill is about another hazard", () => {

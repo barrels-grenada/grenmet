@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ORANGE_ACTIVE = /Orange · Be prepared/u;
+const CANCELLED_AT = /Cancelled · .*AST/u;
 const ENDED_AT = /Ended · .*AST/u;
 const WAS_ORANGE = /Was Orange · Be prepared/u;
 
@@ -100,23 +101,88 @@ describe("weather site warning page", () => {
     await expect(renderPage()).rejects.toThrow("redirect:");
   });
 
-  it.each([
-    ["without a text", { info: [] }],
-    ["with a text of its own", {}],
-  ])(
-    "opens the cancelled warning from the link of a Cancel message %s",
-    async (_name, top) => {
-      vi.mocked(fetchPublicAlert).mockResolvedValue({
-        alert: alert({
-          ...top,
+  it("opens the cancelled warning from the link of a Cancel message without a text", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        info: [],
+        msg_type: "Cancel",
+        references: [{ identifier: "urn:w0", sequence: 0 }],
+      }),
+      status: "ok",
+    });
+    await expect(renderPage()).rejects.toThrow("redirect:/alerts/urn%3Aw0");
+  });
+
+  it("shows the own text of a Cancel message as cancelled, with a link to the warning", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert(
+        {
           msg_type: "Cancel",
+          note: "The wind has dropped",
           references: [{ identifier: "urn:w0", sequence: 0 }],
-        }),
-        status: "ok",
-      });
-      await expect(renderPage()).rejects.toThrow("redirect:/alerts/urn%3Aw0");
-    }
-  );
+        },
+        { instruction: "Boats can go out again." }
+      ),
+      status: "ok",
+    });
+    const { container } = await renderPageReturn();
+    expect(screen.getByText(CANCELLED_AT)).toBeVisible();
+    expect(container.querySelector(".bg-gm-warning-grey-bg")).not.toBeNull();
+    expect(screen.queryByText(ORANGE_ACTIVE)).toBeNull();
+    expect(screen.queryByText("Until")).toBeNull();
+    expect(screen.getByText("Reason: The wind has dropped")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "What to do" })).toBeVisible();
+    expect(screen.getByText("Boats can go out again.")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "See the cancelled warning" })
+    ).toHaveAttribute("href", "/alerts/urn%3Aw0");
+  });
+
+  it("never gives the instructions of a cancelled warning as advice for now", async () => {
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert(
+        {
+          cancellation_reason: "The wind has dropped",
+          expired_at: "2026-10-18T13:00:00Z",
+          lifecycle_state: "CANCELLED",
+        },
+        { instruction: "Leave the shore." }
+      ),
+      status: "ok",
+    });
+    await renderPage();
+    expect(screen.getByText("Leave the shore.")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "What the warning said to do" })
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What to do" })).toBeNull();
+  });
+
+  it("never shows the instructions of a part that is over while another is to come", async () => {
+    const [first] = alert().info ?? [];
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: alert({
+        info: [
+          {
+            ...first,
+            expires: "2026-10-18T13:00:00Z",
+            instruction: "Leave the shore.",
+            sequence: 0,
+          },
+          {
+            ...first,
+            effective: "2099-10-18T16:00:00Z",
+            instruction: "Tie up the boats.",
+            sequence: 1,
+          },
+        ],
+      }),
+      status: "ok",
+    });
+    await renderPage();
+    expect(screen.getByText("Tie up the boats.")).toBeVisible();
+    expect(screen.queryByText("Leave the shore.")).toBeNull();
+  });
 
   it("shows an unstated severity in grey words", async () => {
     vi.mocked(fetchPublicAlert).mockResolvedValue({

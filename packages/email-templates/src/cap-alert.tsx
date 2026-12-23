@@ -30,6 +30,8 @@ export interface CapAlertEmailProps {
   label: string;
   listName: string;
   projectName: string;
+  /** Why a warning was cancelled; only on a cancellation. */
+  reason?: string | null;
   severity: string;
   unsubscribeLink: string;
   urgency: string;
@@ -48,6 +50,7 @@ export function CapAlertEmail({
   effective,
   expires,
   instruction,
+  reason,
   alertLink,
   capLink,
   unsubscribeLink,
@@ -77,6 +80,11 @@ export function CapAlertEmail({
               <Text style={detail}>Effective: {effective}</Text>
             ) : null}
             {expires ? <Text style={detail}>Expires: {expires}</Text> : null}
+            {reason ? (
+              <Text style={paragraph}>
+                <strong>Reason:</strong> {reason}
+              </Text>
+            ) : null}
             {instruction ? (
               <Text style={paragraph}>
                 <strong>What to do:</strong> {instruction}

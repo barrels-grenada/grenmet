@@ -13,7 +13,7 @@ import { fetchPublicAlert, severityLevel } from "@/lib/cap";
 import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
 import {
-  cancelledWarning,
+  cancelledWarnings,
   toWarningDetail,
   warningHref,
 } from "@/lib/warning-detail";
@@ -42,7 +42,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : { title: "Warning" };
 }
 
-/** The level strip: the issued colour while in force; grey "Ended" after. */
+/**
+ * The level strip: the issued colour while in force; grey "Ended" after. A Cancel
+ * message has no level to name: its own is not that of the warning it withdrew.
+ */
 function WarningStrip({
   detail,
 }: {
@@ -63,7 +66,7 @@ function WarningStrip({
           ? `${detail.ended === "cancelled" ? "Cancelled" : "Ended"}${detail.endedAt ? ` · ${detail.endedAt}` : ""}`
           : warningLevelHeading(level)}
       </span>
-      {detail.ended ? (
+      {detail.ended && !detail.cancels && (
         <span
           className={cn(
             "text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase",
@@ -72,7 +75,8 @@ function WarningStrip({
         >
           Was {warningLevelHeading(issuedLevel)}
         </span>
-      ) : (
+      )}
+      {!detail.ended && (
         <span className="text-body-sm leading-body-sm">
           {detail.severity === "Unknown"
             ? detail.certainty
@@ -80,6 +84,72 @@ function WarningStrip({
         </span>
       )}
     </div>
+  );
+}
+
+/** On the page of a Cancel message: what it withdrew. */
+function CancelledWarnings({ identifiers }: { identifiers: string[] }) {
+  if (identifiers.length === 0) return null;
+  return (
+    <p className="text-body-base text-gm-text-primary leading-body-base mb-6">
+      This message cancels{" "}
+      {identifiers.length === 1 ? "an earlier warning" : "earlier warnings"}.{" "}
+      {identifiers.map((identifier, index) => (
+        <Link
+          className="text-gm-blue-ink mr-3 font-semibold underline"
+          href={warningHref(identifier) as Route}
+          key={identifier}
+        >
+          See the cancelled warning
+          {identifiers.length > 1 ? ` (${index + 1})` : ""}
+        </Link>
+      ))}
+    </p>
+  );
+}
+
+/** The words above the text: what an ended warning said is not advice for now. */
+function headings(detail: NonNullable<ReturnType<typeof toWarningDetail>>) {
+  return detail.ended && !detail.cancels
+    ? { advice: "What the warning said to do", expect: "What was expected" }
+    : { advice: "What to do", expect: "What to expect" };
+}
+
+/** Where, when and how likely. A Cancel message calls the hazard off: no times. */
+function WarningFacts({
+  detail,
+}: {
+  detail: NonNullable<ReturnType<typeof toWarningDetail>>;
+}) {
+  return (
+    <dl className="border-gm-border bg-gm-surface grid gap-4 rounded border p-4 lg:p-5">
+      {[
+        [
+          "Where",
+          detail.areas.length > 0 ? detail.areas.join(", ") : "Not stated",
+        ],
+        ...(detail.cancels
+          ? []
+          : [
+              ["Starts", detail.starts ?? "In effect now"],
+              ["Until", detail.expires ?? "Until further notice"],
+              ["How likely", detail.certainty],
+            ]),
+        ["Issued", detail.issued],
+        ["Issued by", detail.sender],
+      ].map(([term, value]) =>
+        value ? (
+          <div key={term}>
+            <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wide uppercase">
+              {term}
+            </dt>
+            <dd className="text-body-base text-gm-text-primary leading-body-base">
+              {value}
+            </dd>
+          </div>
+        ) : null
+      )}
+    </dl>
   );
 }
 
@@ -120,15 +190,16 @@ export default async function WarningPage({ params, searchParams }: Props) {
     );
   }
 
-  const cancelled = cancelledWarning(result.alert);
-  if (cancelled) {
-    redirect(warningHref(cancelled) as Route);
-  }
-
   const detail = toWarningDetail(result.alert);
   if (!detail) {
+    // A Cancel message without a text of its own: the cancelled warning says why.
+    const [cancelled] = cancelledWarnings(result.alert);
+    if (cancelled) {
+      redirect(warningHref(cancelled) as Route);
+    }
     notFound();
   }
+  const heading = headings(detail);
 
   const { updatedFrom } = await searchParams;
   const icons = await iconsRequest;
@@ -157,7 +228,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
       {detail.status !== "Actual" && (
         <p
-          className="border-gm-risk-red bg-gm-risk-yellow text-body-base text-gm-text-primary leading-body-base mb-6 rounded border-2 p-4 font-bold lg:p-5"
+          className="border-gm-risk-red bg-gm-warning-yellow-bg text-body-base text-gm-warning-yellow-fg leading-body-base mb-6 rounded border-2 p-4 font-bold lg:p-5"
           role="alert"
         >
           Exercise — this message is marked {detail.status} and is part of a
@@ -173,48 +244,25 @@ export default async function WarningPage({ params, searchParams }: Props) {
         </p>
       )}
 
+      {detail.cancels && <CancelledWarnings identifiers={detail.cancels} />}
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
         <div>
-          <PageSection heading="What to expect">
+          <PageSection heading={heading.expect}>
             <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
               {detail.whatToExpect}
             </p>
           </PageSection>
-          <PageSection heading="What to do">
+          <PageSection heading={heading.advice}>
             <p className="text-body-base text-gm-text-primary leading-body-base max-w-prose text-pretty whitespace-pre-line">
               {detail.instruction ??
-                "No specific actions were issued with this warning. Follow updates from the Grenada Meteorological Service and advice from NaDMA."}
+                `No specific actions were issued with this ${detail.cancels ? "message" : "warning"}. Follow updates from the Grenada Meteorological Service and advice from NaDMA.`}
             </p>
           </PageSection>
         </div>
 
         <aside>
-          <dl className="border-gm-border bg-gm-surface grid gap-4 rounded border p-4 lg:p-5">
-            {[
-              [
-                "Where",
-                detail.areas.length > 0
-                  ? detail.areas.join(", ")
-                  : "Not stated",
-              ],
-              ["Starts", detail.starts ?? "In effect now"],
-              ["Until", detail.expires ?? "Until further notice"],
-              ["How likely", detail.certainty],
-              ["Issued", detail.issued],
-              ["Issued by", detail.sender],
-            ].map(([term, value]) =>
-              value ? (
-                <div key={term}>
-                  <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wide uppercase">
-                    {term}
-                  </dt>
-                  <dd className="text-body-base text-gm-text-primary leading-body-base">
-                    {value}
-                  </dd>
-                </div>
-              ) : null
-            )}
-          </dl>
+          <WarningFacts detail={detail} />
           <ul className="text-body text-gm-blue-ink leading-body mt-4 flex flex-col gap-2">
             <li>
               <Link className="underline" href="/alerts">

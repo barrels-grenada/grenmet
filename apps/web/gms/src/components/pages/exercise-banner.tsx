@@ -9,7 +9,8 @@ import { alertsLevel, exerciseStatuses, onlyGroups } from "@/lib/cap-alerts";
  * During a drill — CARIBE WAVE, a national hurricane simulation — the warning
  * surfaces must say so unmistakably. A test message that reads as a live
  * warning is the single worst failure a warning site can have, so this is
- * deliberately loud and sits above the alerts themselves.
+ * deliberately loud and sits above the alerts themselves. Its text takes the colour
+ * that goes with the yellow, which stays dark in the dark theme too.
  */
 export function ExerciseBanner({
   only,
@@ -45,13 +46,13 @@ export function ExerciseBanner({
 
   return (
     <div
-      className="rounded-gm-card border-gm-risk-red bg-gm-risk-yellow mb-6 border-2 p-4 lg:p-5"
+      className="rounded-gm-card border-gm-risk-red bg-gm-warning-yellow-bg text-gm-warning-yellow-fg mb-6 border-2 p-4 lg:p-5"
       role="alert"
     >
-      <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold uppercase">
+      <p className="text-heading-sm leading-heading-sm font-bold uppercase">
         Exercise — this is a drill
       </p>
-      <p className="text-body-base text-gm-text-primary leading-body-base mt-1">
+      <p className="text-body-base leading-body-base mt-1">
         One or more messages below are marked {marked} and are part of a test,
         not a live warning. Take no protective action on the basis of these
         messages.

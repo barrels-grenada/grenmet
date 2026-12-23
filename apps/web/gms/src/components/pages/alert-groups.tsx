@@ -168,9 +168,17 @@ export const NO_SMALL_CRAFT_WARNING = (
 );
 
 /**
+ * Said instead of `emptyLabel` while another real warning is in effect. A warning
+ * stands in one group only ("Coastal flooding after a tsunami" under Tsunami), so an
+ * empty group is no proof that its hazard is absent.
+ */
+const NONE_IN_THIS_CATEGORY = "No warnings are listed under this category.";
+
+/**
  * Renders live CAP groups. When the feed is unavailable the wording matches
  * the masthead ribbon deliberately: an unreachable feed must never be presented as
- * "no alerts in effect".
+ * "no alerts in effect". `emptyLabel` is said only while no real warning at all is in
+ * effect.
  */
 export function AlertGroups({
   emptyLabel = "There are no alerts in effect for Grenada, Carriacou or Petite Martinique.",
@@ -200,20 +208,17 @@ export function AlertGroups({
     ? result.groups.filter((group) => only.includes(group.name))
     : result.groups;
   const total = groups.reduce((sum, group) => sum + group.alerts.length, 0);
-  const others = (
-    <OtherWarnings
-      alerts={result.groups
-        .filter((group) => !groups.includes(group))
-        .flatMap((group) => group.alerts)
-        .filter((alert) => alert.status === "Actual")}
-    />
-  );
+  const otherAlerts = result.groups
+    .filter((group) => !groups.includes(group))
+    .flatMap((group) => group.alerts)
+    .filter((alert) => alert.status === "Actual");
+  const others = <OtherWarnings alerts={otherAlerts} />;
 
   if (total === 0) {
     return (
       <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
         <p className="text-body text-gm-text-secondary leading-body">
-          {emptyLabel}
+          {otherAlerts.length > 0 ? NONE_IN_THIS_CATEGORY : emptyLabel}
         </p>
         {others}
       </div>

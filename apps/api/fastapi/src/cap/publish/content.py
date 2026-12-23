@@ -46,6 +46,8 @@ class AlertContent:
     effective: str | None
     expires: str | None
     instruction: str | None
+    # Why a warning was cancelled; None for every other message.
+    reason: str | None
     alert_link: str
     cap_link: str
 
@@ -97,18 +99,22 @@ async def referenced_alert(session: AsyncSession, alert: CapAlert) -> CapAlert |
 async def load_content(
     *, session: AsyncSession, alert: CapAlert
 ) -> AlertContent | None:
-    """Content for an alert; a Cancel borrows the text of the alert it cancels.
+    """Content for an alert.
 
-    The link of every Cancel, also of one with a text of its own, opens the page of
-    the cancelled warning: that page says that it was cancelled and why.
+    A Cancel with a text of its own is sent with that text, and its link opens its own
+    page. A Cancel without one borrows the headline, hazard and areas of the warning it
+    cancels, never its instructions, and its link opens the page of that warning, which
+    says that it was cancelled and why.
     """
     info = await _info_for(session, alert.id)
     page = alert.identifier
-    if info is None or alert.msg_type == CapMessageType.CANCEL:
+    borrowed = False
+    if info is None:
         referenced = await referenced_alert(session, alert)
         if referenced is not None:
-            info = info or await _info_for(session, referenced.id)
+            info = await _info_for(session, referenced.id)
             page = referenced.identifier
+            borrowed = True
     if info is None:
         return None
     areas = (
@@ -129,7 +135,8 @@ async def load_content(
         areas="; ".join(area.area_desc for area in areas),
         effective=None if cancelled else format_time(info.effective or alert.sent),
         expires=None if cancelled else format_time(info.expires),
-        instruction=(alert.note if cancelled else info.instruction),
+        instruction=None if borrowed else info.instruction,
+        reason=alert.note if cancelled else None,
         alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),
     )

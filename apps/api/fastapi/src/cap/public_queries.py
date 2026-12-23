@@ -1,10 +1,13 @@
 """Read-only queries behind the public CAP feeds and warnings."""
 
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.cap.common import _as_naive
 from src.cap.exceptions import (
@@ -270,13 +273,72 @@ WARNINGS_FEED_STATUSES = frozenset(
 )
 
 
-def _has_started(info: CapInfoPublic, instant: datetime) -> bool:
+def _has_started(info: CapInfo | CapInfoPublic, instant: datetime) -> bool:
     return info.effective is None or _as_naive(info.effective) <= instant
 
 
+def _has_ended(info: CapInfo | CapInfoPublic, instant: datetime) -> bool:
+    return info.expires is not None and _as_naive(info.expires) <= instant
+
+
+async def _updates_taking_over(
+    *, session: AsyncSession, update_ids: Collection[UUID]
+) -> frozenset[UUID]:
+    """The Updates that replaced a warning while it was shown as in effect.
+
+    Publishing an Update ends the warning it replaces at once. If that warning was in
+    effect, the Update must show at once too, or there is a time without any warning.
+    An Update of a warning that had not started takes nothing away, so it waits for its
+    own start. The replaced warning can itself be an Update that showed early, so the
+    walk goes back until a warning that had started, or had ended, when it was replaced.
+    """
+    taking_over: set[UUID] = set()
+    steps = {(update_id, update_id) for update_id in update_ids}
+    seen = set(steps)
+    while steps:
+        rows = await session.execute(
+            select(CapReference.alert_id, CapAlert)
+            .join(
+                CapAlert,
+                sa.and_(
+                    CapAlert.identifier == CapReference.identifier,
+                    CapAlert.sender == CapReference.sender,
+                    CapAlert.sent == CapReference.sent,
+                ),
+            )
+            .where(CapReference.alert_id.in_({message for _, message in steps}))
+            .options(selectinload(CapAlert.info_blocks))
+        )
+        replaced: dict[UUID, list[CapAlert]] = {}
+        for message, earlier in rows.all():
+            replaced.setdefault(message, []).append(earlier)
+        further: set[tuple[UUID, UUID]] = set()
+        for update_id, message in steps:
+            for earlier in replaced.get(message, []):
+                if earlier.expired_at is None:
+                    continue
+                at = _as_naive(earlier.expired_at)
+                blocks = [b for b in earlier.info_blocks if not _has_ended(b, at)]
+                if any(_has_started(block, at) for block in blocks):
+                    taking_over.add(update_id)
+                elif blocks and earlier.msg_type == CapMessageType.UPDATE:
+                    further.add((update_id, earlier.id))
+        steps = {step for step in further - seen if step[0] not in taking_over}
+        seen |= steps
+    return frozenset(taking_over)
+
+
 def select_public_warnings(
-    alerts: list[CapAlertPublic], now: datetime
+    alerts: list[CapAlertPublic],
+    now: datetime,
+    *,
+    taking_over: Collection[UUID] = frozenset(),
 ) -> PublicWarnings:
+    """The warnings in effect at ``now``, by hazard.
+
+    ``taking_over`` names the Updates that show before their own start
+    (:func:`_updates_taking_over`).
+    """
     import re
 
     from src.cap.schemas import PublicWarning, PublicWarningGroup
@@ -298,13 +360,11 @@ def select_public_warnings(
             or _as_naive(alert.sent) > instant
         ):
             continue
-        # Publishing an Update ends the earlier warning at once, so the Update shows
-        # at once too: a later start must not leave a time without any warning.
         candidates = [
             info
             for info in alert.info
-            if (alert.msg_type == CapMessageType.UPDATE or _has_started(info, instant))
-            and (info.expires is None or _as_naive(info.expires) > instant)
+            if (alert.id in taking_over or _has_started(info, instant))
+            and not _has_ended(info, instant)
         ]
         if not candidates:
             continue
@@ -363,7 +423,8 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
     # Published alerts are never moved to EXPIRED by time, so every alert ever
     # published stays PUBLISHED. Filter to those with an information block in
     # effect now in SQL; loading the rest (with their areas) made this slow.
-    # select_public_warnings still applies the same rules and is the authority.
+    # An Update that starts later is loaded too: it can show before its start.
+    # select_public_warnings applies the rules and is the authority.
     in_effect = (
         select(CapInfo.id)
         .where(
@@ -390,7 +451,17 @@ async def public_warnings(*, session: AsyncSession) -> PublicWarnings:
         .options(*_alert_selectinload_options())
     )
     rows = (await session.execute(statement)).scalars().all()
+    alerts = [_to_public_from_loaded(row, redact_internal=True) for row in rows]
+    waiting = [
+        alert.id
+        for alert in alerts
+        if alert.msg_type == CapMessageType.UPDATE
+        and not any(
+            _has_started(info, now) and not _has_ended(info, now) for info in alert.info
+        )
+    ]
     return select_public_warnings(
-        [_to_public_from_loaded(row, redact_internal=True) for row in rows],
+        alerts,
         clock,
+        taking_over=await _updates_taking_over(session=session, update_ids=waiting),
     )

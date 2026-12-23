@@ -56,7 +56,10 @@ describe("AlertGroups links", () => {
         result={result("Actual")}
       />
     );
-    expect(screen.getByText("No flood warning is in effect.")).toBeVisible();
+    expect(
+      screen.getByText("No warnings are listed under this category.")
+    ).toBeVisible();
+    expect(screen.queryByText("No flood warning is in effect.")).toBeNull();
     expect(screen.getByText(OTHER_WARNINGS)).toHaveTextContent("Strong Wind");
     expect(
       screen.getByRole("link", { name: "See all warnings in effect" })
@@ -97,9 +100,14 @@ describe("AlertGroups links", () => {
 
   it("does not name a drill of another hazard as a warning", () => {
     render(
-      <AlertGroups only={["Flood / Heavy Rain"]} result={result("Exercise")} />
+      <AlertGroups
+        emptyLabel="No flood warning is in effect."
+        only={["Flood / Heavy Rain"]}
+        result={result("Exercise")}
+      />
     );
     expect(screen.queryByText(OTHER_WARNINGS)).toBeNull();
+    expect(screen.getByText("No flood warning is in effect.")).toBeVisible();
   });
 
   it("gives a drill no level colour or level heading, and leads with the label", () => {

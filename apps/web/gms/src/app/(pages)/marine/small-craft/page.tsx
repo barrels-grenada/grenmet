@@ -36,7 +36,7 @@ export default async function SmallCraftPage() {
       </PageSection>
       <PageSection heading="GMS alerts (green level)">
         <PublishedProducts
-          emptyNotice="No marine alert is in effect."
+          emptyNotice="No green-level marine alert is in effect."
           kinds={["marine"]}
         />
       </PageSection>

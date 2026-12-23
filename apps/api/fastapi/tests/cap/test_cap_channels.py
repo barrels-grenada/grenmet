@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import (
     CapAlert,
+    CapArea,
+    CapInfo,
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
@@ -22,7 +24,9 @@ from src.cap.models import (
 )
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
+from src.email_config import email_settings
 from src.notifications import service as notification_service
+from src.notifications.dispatch import _render_outbound
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.push import service as push_service
 from src.push.config import push_settings
@@ -241,14 +245,34 @@ async def test_push_success_updates_state_and_payload(
     assert browser.failure_count == 0
 
 
+OLD_INSTRUCTION = "Leave the low ground now."
+OWN_TEXT = {
+    "headline": "Flood warning for the south lifted",
+    "event": "Flooding is over",
+    "instruction": "You can go home. Keep away from the river.",
+    "areas": "Carriacou",
+}
+
+
+async def _set_text(db: AsyncSession, alert: CapAlert, text: dict[str, str]) -> None:
+    info = (await db.scalars(select(CapInfo).where(CapInfo.alert_id == alert.id))).one()
+    area = (await db.scalars(select(CapArea).where(CapArea.info_id == info.id))).one()
+    info.headline = text.get("headline", info.headline)
+    info.event = text.get("event", info.event)
+    info.instruction = text["instruction"]
+    area.area_desc = text.get("areas", area.area_desc)
+
+
 @pytest.mark.usefixtures("push_on")
 @pytest.mark.parametrize("own_text", [False, True])
-async def test_a_cancellation_links_to_the_page_of_the_cancelled_warning(
+async def test_a_cancellation_is_sent_with_its_own_text_and_never_the_old_instructions(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, own_text: bool
 ) -> None:
-    """Also when the Cancel has a text of its own: only that page says cancelled."""
     warning = await _add_published_alert(db_async)
+    await _set_text(db_async, warning, {"instruction": OLD_INSTRUCTION})
     cancel = await _add_published_alert(db_async, with_info=own_text)
+    if own_text:
+        await _set_text(db_async, cancel, OWN_TEXT)
     cancel.msg_type = CapMessageType.CANCEL
     cancel.note = "Issued in error"
     db_async.add(
@@ -259,7 +283,9 @@ async def test_a_cancellation_links_to_the_page_of_the_cancelled_warning(
             sent=warning.sent,
         )
     )
-    page = f"/alerts/{quote(warning.identifier, safe='')}"
+    # Its own page when it has a text; else that of the warning, which says cancelled.
+    shown = cancel if own_text else warning
+    page = f"/alerts/{quote(shown.identifier, safe='')}"
     own_xml = f"/api/cap/{quote(cancel.identifier, safe='')}.xml"
     cancel_identifier = cancel.identifier
     await db_async.commit()
@@ -270,11 +296,44 @@ async def test_a_cancellation_links_to_the_page_of_the_cancelled_warning(
     await _run(db_async, cancel, "publish.push")
     await _run(db_async, cancel, "publish.email")
 
-    assert json.loads(sent[0]["data"])["url"].endswith(page)
+    pushed = json.loads(sent[0]["data"])
     (mail,) = await _mails(db_async, cancel_identifier)
+    assert pushed["url"].endswith(page)
     assert mail.props["alertLink"].endswith(page)
     assert mail.props["capLink"].endswith(own_xml)
-    assert mail.props["instruction"] == "Issued in error"
+    assert mail.props["reason"] == "Issued in error"
+    text = {key: mail.props[key] for key in OWN_TEXT}
+    if own_text:
+        assert text == OWN_TEXT
+        assert pushed["title"] == OWN_TEXT["headline"]
+        assert pushed["body"] == "Cancelled. Carriacou"
+    else:
+        assert text == {
+            "headline": "Yellow heavy rain warning",
+            "event": "Heavy rain",
+            "instruction": None,
+            "areas": "Grenada",
+        }
+
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    assert "<strong>Reason:</strong> Issued in error" in html
+    assert OLD_INSTRUCTION not in html
+    assert (OWN_TEXT["instruction"] in html) is own_text
+
+
+async def test_only_a_cancellation_has_a_reason(db_async: AsyncSession) -> None:
+    """The note of a warning is for the CAP file: the email does not repeat it."""
+    alert = await _add_published_alert(db_async)
+    alert.note = "Issued after the morning sounding"
+    identifier = alert.identifier
+    await db_async.commit()
+    await _subscriber(db_async)
+
+    await _run(db_async, alert, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    assert mail.props["reason"] is None
 
 
 @pytest.mark.usefixtures("push_on")

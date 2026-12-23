@@ -22,7 +22,7 @@ vi.mock("@/components/pages/published-products", () => ({
 
 import SmallCraftPage from "./page";
 
-const NO_MARINE_WARNING = /no marine warning/iu;
+const DENIAL = /no (?:marine|small craft) (?:alert|warning)/iu;
 
 const GALE: AlertsResult = {
   activeCount: 1,
@@ -45,8 +45,23 @@ const GALE: AlertsResult = {
   status: "ok",
 };
 
-it("never denies a marine warning while a gale warning stands under Wind", async () => {
+it("denies no warning while a gale warning stands under Wind", async () => {
   mocks.alerts.mockResolvedValue(GALE);
+  render(await SmallCraftPage());
+  expect(
+    screen.getByText("No warnings are listed under this category.")
+  ).toBeVisible();
+  expect(
+    screen.getByText("Other warnings in effect:", { exact: false })
+  ).toHaveTextContent("Gale Warning");
+  expect(
+    screen.getByRole("link", { name: "See all warnings in effect" })
+  ).toHaveAttribute("href", "/alerts");
+  expect(screen.queryByText(DENIAL)).toBeNull();
+});
+
+it("says where the other marine warnings stand while none is in effect", async () => {
+  mocks.alerts.mockResolvedValue({ activeCount: 0, groups: [], status: "ok" });
   render(await SmallCraftPage());
   expect(
     screen.getByText("No small craft warning is in effect.", { exact: false })
@@ -56,7 +71,6 @@ it("never denies a marine warning while a gale warning stands under Wind", async
   expect(
     screen.getByRole("link", { name: "all alerts and warnings in effect" })
   ).toHaveAttribute("href", "/alerts");
-  expect(screen.queryByText(NO_MARINE_WARNING)).toBeNull();
 });
 
 it("also shows the green marine alert", async () => {

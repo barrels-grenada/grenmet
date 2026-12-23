@@ -1014,6 +1014,10 @@ it("closes the replacement question on Escape or an edit", async () => {
   await openHeldHour(ACCEPTED);
   approve();
   await screen.findByRole("alertdialog");
+  // The question starts to listen for Escape when it puts the focus here.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Go back" })).toHaveFocus()
+  );
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   approve();

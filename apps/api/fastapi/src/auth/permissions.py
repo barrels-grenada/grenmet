@@ -180,6 +180,16 @@ EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employme
 # hrprofilephotoremove20270112 copies it to existing roles.
 PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Shift types and public holidays, shared by every organisation, split from
+# ``roster.manage`` (#3424); migration rostersharedkeys20270113 copies them to existing
+# roles. Only a grant without a scope reaches them, so they are not in
+# ``SCOPE_BOUNDED_KEYS``, and the department authority roles (which always need a
+# department appointment) could never use them and do not list them.
+ROSTER_SHARED_SPLIT_KEYS: tuple[str, ...] = (
+    "roster.shift_types.manage",
+    "roster.holidays.manage",
+    "roster.holidays.remove",
+)
 # Clock points and terminal punches, split from ``roster.manage`` (#3424); migration
 # attendancekeysplits20270103 copies them to existing roles.
 ATTENDANCE_SPLIT_KEYS: tuple[str, ...] = (
@@ -386,6 +396,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "roster.view",
             "roster.manage",
             *ROSTER_SPLIT_KEYS,
+            *ROSTER_SHARED_SPLIT_KEYS,
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",

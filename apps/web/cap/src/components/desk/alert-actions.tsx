@@ -23,13 +23,18 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useId, useRef, useState, useTransition } from "react";
 import type { AlertCheck } from "@/components/desk/alert-check";
 import { AlertCheckResult, useAlertCheck } from "@/components/desk/alert-check";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { FinalFocus } from "@/components/desk/publish-dialog";
-import { EmergencyDialog, StepDialog } from "@/components/desk/publish-dialog";
+import {
+  CONTENT,
+  EmergencyDialog,
+  Fact,
+  StepDialog,
+} from "@/components/desk/publish-dialog";
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
 import { checkWords } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
@@ -244,8 +249,7 @@ function WithdrawSection({
   alert,
   busy,
   id,
-  note,
-  onNote,
+  onReason,
   onRun,
   permissions,
   onOpen,
@@ -255,8 +259,7 @@ function WithdrawSection({
   readonly alert: CapAlertPublic;
   readonly busy: boolean;
   readonly id: string;
-  readonly note: string;
-  readonly onNote: (value: string) => void;
+  readonly onReason: (value: string) => void;
   readonly onRun: (action: Action) => void;
   readonly permissions: DeskPermissions;
   readonly reason: string;
@@ -291,15 +294,15 @@ function WithdrawSection({
               <Textarea
                 id={`${id}-reason`}
                 maxLength={2000}
-                onChange={(event) => onNote(event.target.value)}
-                value={note}
+                onChange={(event) => onReason(event.target.value)}
+                value={reason}
               />
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
             {permissions.cancel && can(alert, "cancel") ? (
               <Button
-                disabled={!reason}
+                disabled={!reason.trim()}
                 onClick={(event) => onOpen("cancel", event)}
                 type="button"
                 variant="destructive"
@@ -318,8 +321,9 @@ function WithdrawSection({
             ) : null}
           </div>
           <p className="text-body-sm text-muted-foreground">
-            Cancel issues a public CAP Cancel message retracting this alert.
-            Mark expired lets it lapse without any new public message.
+            Cancel issues a public CAP Cancel message retracting this alert, and
+            your reason goes out with it. Mark expired lets it lapse without any
+            new public message.
           </p>
         </>
       ) : null}
@@ -611,7 +615,10 @@ export function AlertActions({
   const id = useId();
   const [refreshing, startRefresh] = useTransition();
   const [busy, setBusy] = useState(false);
+  // Three texts that never fill each other: the note stays in the audit history,
+  // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
+  const [withdrawReason, setWithdrawReason] = useState("");
   const [emergencyReason, setEmergencyReason] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [chosen, setChosen] = useState<StepChoice | null>(null);
@@ -629,7 +636,6 @@ export function AlertActions({
     stage.inReview
   );
   const isAuthor = isAuthorOf(alert, userId);
-  const reason = note.trim();
   const updatable = canIssueUpdate(alert, permissions);
 
   // Back to the button after "Go back"; to the result once a step was started.
@@ -651,6 +657,13 @@ export function AlertActions({
     setDialog(next);
   };
 
+  function textFor(action: Action): string {
+    if (action === "emergency") return emergencyReason.trim();
+    if (action === "cancel" || action === "expire")
+      return withdrawReason.trim();
+    return note.trim();
+  }
+
   async function run(action: Action, importConfirmed = false) {
     if (busy) return;
     start("Working…");
@@ -658,7 +671,7 @@ export function AlertActions({
       const result = await performAction(action, {
         alert,
         importConfirmed,
-        reason: action === "emergency" ? emergencyReason.trim() : reason,
+        reason: textFor(action),
       });
       if ("redirect" in result) {
         router.push(result.redirect as Route);
@@ -669,6 +682,7 @@ export function AlertActions({
       }
       setMessage(result.message);
       setNote("");
+      setWithdrawReason("");
       setEmergencyReason("");
     } catch (caught) {
       setMessage("");
@@ -693,7 +707,7 @@ export function AlertActions({
     const outcome = await takeSteps({
       alert,
       importConfirmed,
-      note: reason || null,
+      note: note.trim() || null,
       onStep: (index) => setMessage(`Working on ${stepLine(steps, index)}…`),
       steps,
     });
@@ -767,12 +781,11 @@ export function AlertActions({
           alert={alert}
           busy={busy}
           id={id}
-          note={note}
-          onNote={setNote}
           onOpen={open}
+          onReason={setWithdrawReason}
           onRun={run}
           permissions={permissions}
-          reason={reason}
+          reason={withdrawReason}
           updatable={updatable}
         />
       ) : null}
@@ -801,13 +814,17 @@ export function AlertActions({
       />
       <Confirm
         action="Confirm cancellation"
-        description="This issues a public CAP Cancel message retracting the published alert. It cannot be undone."
+        description="This issues a public CAP Cancel message with your reason, retracting the published alert. It cannot be undone."
         finalFocus={finalFocus}
         onConfirm={() => run("cancel")}
         onOpenChange={(next) => setDialog(next ? "cancel" : null)}
         open={dialog === "cancel"}
         title="Cancel this alert?"
-      />
+      >
+        <dl className="text-body-sm">
+          <Fact term="Public reason">{withdrawReason.trim()}</Fact>
+        </dl>
+      </Confirm>
       <Confirm
         action="Confirm: mark expired"
         description="The alert leaves the public active list at once. No public CAP message is sent."
@@ -823,6 +840,7 @@ export function AlertActions({
 
 function Confirm({
   action,
+  children,
   description,
   finalFocus,
   onConfirm,
@@ -831,6 +849,7 @@ function Confirm({
   title,
 }: {
   action: string;
+  children?: ReactNode;
   description: string;
   finalFocus: FinalFocus;
   onConfirm: () => void;
@@ -840,9 +859,10 @@ function Confirm({
 }) {
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
-      <AlertDialogContent finalFocus={finalFocus}>
+      <AlertDialogContent className={CONTENT} finalFocus={finalFocus}>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel>Go back</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{action}</AlertDialogAction>

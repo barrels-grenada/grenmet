@@ -29,8 +29,10 @@ export function HrSetupTabs() {
   });
   const allScopeKeys = accessQuery.data?.all_scope_permission_keys ?? [];
   const globalKeys = accessQuery.data?.global_permission_keys ?? [];
-  const canManageSharedShifts =
-    actor.is_superuser || globalKeys.includes("roster.manage");
+  // Shift types and holidays are shared by every organisation: only a key held
+  // without a scope changes them, and each list has its own.
+  const canChangeShared = (key: string) =>
+    actor.is_superuser || globalKeys.includes(key);
   const scopedKeys = accessQuery.data?.permission_keys ?? [];
   const canEditOrganisationRules =
     actor.is_superuser || allScopeKeys.includes("roster.rules.manage");
@@ -95,10 +97,15 @@ export function HrSetupTabs() {
               Shared shift definitions. Department rosters determine where each
               shift is used.
             </p>
-            <ShiftTypesManager canManage={canManageSharedShifts} />
+            <ShiftTypesManager
+              canManage={canChangeShared("roster.shift_types.manage")}
+            />
           </TabsContent>
           <TabsContent className="w-full min-w-0" value="holidays">
-            <HolidaysManager canManage={canManageSharedShifts} />
+            <HolidaysManager
+              canManage={canChangeShared("roster.holidays.manage")}
+              canRemove={canChangeShared("roster.holidays.remove")}
+            />
           </TabsContent>
           <TabsContent className="w-full min-w-0" value="departments">
             <DepartmentsManager organisationId={organisationId} />

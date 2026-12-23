@@ -13,6 +13,7 @@ import type { Metric, Variable } from "@/lib/climate-metrics";
 import {
   daysReported,
   isWithheld,
+  metricValue,
   RAIN_METRICS,
   TEMPERATURE_METRICS,
 } from "@/lib/climate-metrics";
@@ -157,7 +158,10 @@ export function ClimateIndicesSection({
   year: number;
 }) {
   return (
-    <section aria-labelledby="climate-indices" className="space-y-3">
+    <section
+      aria-labelledby="climate-indices"
+      className="mb-8 space-y-3 lg:mb-12"
+    >
       <h2
         className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="climate-indices"
@@ -274,6 +278,14 @@ function Yearly({
   );
 }
 
+function hasFigure(data: ClimateIndicesYear, group: Group) {
+  return [...data.months, data.annual].some((period) =>
+    group.metrics.some(
+      (metric) => metricValue(metric, period).kind === "figure"
+    )
+  );
+}
+
 function Body({ data }: { data: ClimateIndicesYear }) {
   return (
     <>
@@ -291,17 +303,24 @@ function Body({ data }: { data: ClimateIndicesYear }) {
           <h3 className="text-gm-heading text-body leading-body font-bold">
             {group.name}
           </h3>
-          <InfoTable
-            caption={`${group.name} by month, ${data.year}, with the year as the last row`}
-            headers={[
-              "Period",
-              ...group.metrics.map((metric) => (
-                <MetricTitle key={metric.key} metric={metric} />
-              )),
-              "Days read",
-            ]}
-            rows={climateIndexRows(data, group)}
-          />
+          {hasFigure(data, group) ? (
+            <InfoTable
+              caption={`${group.name} by month, ${data.year}, with the year as the last row`}
+              headers={[
+                "Period",
+                ...group.metrics.map((metric) => (
+                  <MetricTitle key={metric.key} metric={metric} />
+                )),
+                "Days read",
+              ]}
+              rows={climateIndexRows(data, group)}
+            />
+          ) : (
+            <p className="text-body leading-body text-gm-text-secondary">
+              Too few days were reported in {data.year} to show{" "}
+              {group.name.toLowerCase()} figures.
+            </p>
+          )}
         </div>
       ))}
       <IncompleteNotes notes={incompleteNotes(data)} />

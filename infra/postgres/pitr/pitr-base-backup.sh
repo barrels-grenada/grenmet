@@ -8,7 +8,8 @@
 # It leaves its result in $PITR_BASE_BACKUP. pitr-health.sh reports every result but a
 # finished one, so a failure shows in the same alert as every other problem. It also lists
 # the base backups that it made in $PITR_BASE_BACKUPS, and trusts no other. It remembers the
-# oldest one that has to stay in $PITR_BASE_BACKUP_OLDEST, and fails when that one is gone.
+# oldest one that has to stay in $PITR_BASE_BACKUP_OLDEST, and fails when that one is gone, or
+# when it does not know it any more.
 # KEEP_DAYS: a restore can go back at least this far (default 35). It must stay longer than
 # the bucket lock (28 days), which refuses to delete anything younger.
 set -eu
@@ -85,11 +86,18 @@ only_ours() {
   unknown=$(printf '%s\n' "$listing" | pitr_unknown)
   [ "$unknown" = 0 ] || refuse "the bucket lists $unknown base backups that this server did not make: nothing is removed"
 }
-# Without this a run would take the next one for the oldest, and call that a success.
+# Without this a run would take the next one for the oldest, and call that a success. In the
+# first run nothing is remembered, and nothing but the new one is there.
+new=
 oldest_there() {
   oldest=$(pitr_oldest)
-  [ -z "$oldest" ] || printf '%s\n' "$listing" | pitr_backups | grep -q " $oldest\$" ||
-    refuse "$oldest is not in the bucket, but has to be: a restore cannot go back as far as it should. Nothing is removed"
+  there=$(printf '%s\n' "$listing" | pitr_backups | sed "s/^[^ ]* //")
+  if [ -n "$oldest" ]; then
+    printf '%s\n' "$there" | grep -qx "$oldest" ||
+      refuse "$oldest is not in the bucket, but has to be: a restore cannot go back as far as it should. Nothing is removed"
+  elif [ "$there" != "$new" ]; then
+    refuse "this server does not remember the oldest base backup that has to be in the bucket, and others are there. Somebody has to name it (docs/operations/pitr.md, \"Name the oldest one\"). Nothing is removed"
+  fi
 }
 both_lists() {
   sed 's/^/own /' "$PITR_BASE_BACKUPS" 2>/dev/null || true
@@ -170,7 +178,8 @@ status=0
 sh /opt/grenmet/pitr/pitr-fetch.sh --check "$new" "$made" || status=$?
 [ "$status" != 4 ] || step=pages
 [ "$status" = 0 ] || refuse "nothing older than $new is removed"
-echo "$(now) $new good" >>"$PITR_BASE_BACKUPS"
+# With the time that was just compared. The journal gets the same line, in case the list is lost.
+echo "$made $new good" | tee -a "$PITR_BASE_BACKUPS"
 
 step=unknown
 only_ours
@@ -183,18 +192,14 @@ remember() { # remember <name of the oldest one that has to stay>
 }
 keep=$(oldest_needed "$stored" "$new")
 kept=${keep#* }
-# While nothing is old enough to go, the oldest one is the one remembered before, and in a
-# first run the first good one.
-[ -n "$kept" ] || kept=$oldest
-[ -n "$kept" ] || kept=$(both_lists | awk '
-  $1 == "own" && $4 == "good" {good[$3] = 1}
-  $1 == "bucket" && ($3 in good) {print $3; exit}')
+# While nothing is old enough to go, the oldest one is the one remembered before, and in the
+# first run the new one.
+kept=${kept:-${oldest:-$new}}
 # A restore to the window's first days has only this one. It was good when it was made, but a
 # file of it can be gone since, and WAL-G lists it all the same: compare its files in every run.
 if [ "$kept" != "$new" ]; then
-  # No time when this server's list was lost: then only the backup's own record can tell.
   listed=$(awk -v name="$kept" '$2 == name && $3 == "good" {time = $1} END {print time}' "$PITR_BASE_BACKUPS")
-  sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "${listed:-unknown}"
+  sh /opt/grenmet/pitr/pitr-fetch.sh --check "$kept" "$listed"
 fi
 # Before the removal: cut off after it, the health check would miss one that had to go.
 remember "$kept"

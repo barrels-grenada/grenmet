@@ -1,8 +1,8 @@
 #!/bin/sh
 # Fetches a base backup for a restore (#2195, docs/operations/pitr.md, "Restore to a
 # timestamp"). Run it in the restore container instead of `wal-g backup-fetch`:
-#   sh /opt/grenmet/pitr/pitr-fetch.sh <data directory> <base backup> <its time on the server's list>
-# The time is `unknown` when that list and its copy are lost.
+#   sh /opt/grenmet/pitr/pitr-fetch.sh <data directory> <base backup> <its time on the server's list> <target time>
+# It needs that time, because the bucket cannot say whether a base backup ever passed its checks.
 #
 # It checks the backup's folder before the download and once more after it:
 #   - the folder holds the files that the backup recorded, all of them and no other;
@@ -10,23 +10,27 @@
 #   - nothing is newer than the backup's finish marker, and that marker has the time that the
 #     server's list says;
 #   - the backup recorded no damaged page, which a restore would bring back.
-# The data directory gets its name only after the second check, so a restore that stopped
-# leaves nothing that PostgreSQL would start from.
+# Then it writes the settings of the restore, and stops when the backup brought other settings
+# that run commands. The data directory gets its name only after all of this, so a restore that
+# stopped leaves nothing that PostgreSQL would start from.
 #
-# With --check in place of the data directory it only checks. pitr-base-backup.sh does that
-# before it calls a base backup good, so one that a restore would refuse shows the same day,
-# and in every run for the oldest one that a restore needs.
+# With --check in place of the data directory, and without a target time, it only checks.
+# pitr-base-backup.sh does that before it calls a base backup good, so one that a restore would
+# refuse shows the same day, and in every run for the oldest one that a restore needs.
 set -eu
 umask 077
 stop() {
   echo "$1" >&2
   exit 1
 }
-[ $# = 3 ] || {
-  echo "usage: pitr-fetch.sh <data directory | --check> <base backup> <its time on the server's list, or unknown>" >&2
-  exit 2
-}
-dir=$1 name=$2 listed=$3
+case "${1:-}/$#" in
+  --check/3 | [!-]*/4) ;;
+  *)
+    echo "usage: pitr-fetch.sh <data directory> <base backup> <its time on the server's list> <target time>, or pitr-fetch.sh --check <base backup> <its time>" >&2
+    exit 2
+    ;;
+esac
+dir=$1 name=$2 listed=$3 target=${4:-}
 new="$dir.unchecked"
 work=$(mktemp -d)
 ended() {
@@ -58,16 +62,15 @@ else
   for used in "$dir" "$new"; do
     [ ! -e "$used" ] || stop "$used is already there: restore into a new volume"
   done
+  printf '%s\n' "$target" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?[+]00' ||
+    stop "\"$target\" is not a target time in UTC, such as 2026-12-21 01:15:00+00"
 fi
-earliest='' latest=''
-if [ "$listed" != unknown ]; then
-  printf '%s\n' "$listed" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z' && at=$(date -d "$listed" +%s) ||
-    stop "not a time as the server's list writes it"
-  # 60 seconds allow for a difference between the server's clock and the store's. The list
-  # gets its line a few minutes after the marker, at most.
-  latest=$(date -u -d "@$((at + 60))" '+%Y-%m-%d %H:%M:%S')
-  earliest=$(date -u -d "@$((at - 600))" '+%Y-%m-%d %H:%M:%S')
-fi
+printf '%s\n' "$listed" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z' && at=$(date -d "$listed" +%s) ||
+  stop "$name: \"$listed\" is not a time as the server's list writes it for a good one"
+# The list has the time just after the marker, by the server's clock. This allows for a
+# difference between that clock and the store's.
+latest=$(date -u -d "@$((at + 60))" '+%Y-%m-%d %H:%M:%S')
+earliest=$(date -u -d "@$((at - 600))" '+%Y-%m-%d %H:%M:%S')
 
 ask() { # ask <question to the store>
   TZ=UTC timeout -k 5 "$limit" wal-g st "$@" && return
@@ -127,9 +130,9 @@ compare() {
     @finished == 1 or differs("the store lists " . @finished . " finish markers");
     my ($marked, $finished) = @{$finished[0]};
     push @wrong, "the finish marker is from $finished, later than the server\x27s list says"
-      if $latest ne "" && $finished gt $latest;
+      if $finished gt $latest;
     push @wrong, "the finish marker is from $finished, long before the server\x27s list says"
-      if $earliest ne "" && $finished lt $earliest;
+      if $finished lt $earliest;
 
     my (%size, %time);
     for (lines("folder")) {
@@ -188,8 +191,7 @@ compare() {
       print STDERR "$name: $damaged of its files held damaged pages when it was made\n";
       exit 4;
     }
-    print "$name: ", scalar(@data), " data files, $total bytes, finished $finished UTC: ",
-      $latest ne "" ? "as the backup left them\n" : "they match the backup\x27s own record. NOT compared with the server\x27s list\n";
+    print "$name: ", scalar(@data), " data files, $total bytes, finished $finished UTC: as the backup left them\n";
   ' "$work" "$name" "$earliest" "$latest" "$most" || status=$?
   case $status in 124 | 137) echo "$name: the answers were not compared within $limit seconds" >&2 ;; esac
   return "$status"
@@ -197,7 +199,24 @@ compare() {
 
 check
 [ "$dir" != --check ] || exit 0
+# PostgreSQL has to reach it through its parent.
+(umask 022 && mkdir -p "${dir%/*}")
 mkdir -m 700 "$new"
 wal-g backup-fetch "$new" "$name"
 check_again
+# PostgreSQL takes the last of two, so what is left of an earlier restore does no harm.
+own="restore_command = 'wal-g wal-fetch %f %p'"
+touch "$new/recovery.signal"
+cat >>"$new/postgresql.auto.conf" <<EOF
+$own
+recovery_target_time = '$target'
+recovery_target_timeline = current
+recovery_target_action = promote
+EOF
+# A backup can carry settings that run commands. Only the one above may be there.
+commands=$(cd "$new" && grep -hiE '^[[:space:]]*(include|data_directory|jit_provider|[a-z_.]*(command|librar))' postgresql.conf postgresql.auto.conf) ||
+  stop "the settings of the restored database could not be read"
+[ "$(printf '%s\n' "$commands" | sort -u)" = "$own" ] ||
+  stop "the restored settings can run other commands than this restore's. Show the owner what is there:
+$commands"
 mv "$new" "$dir"

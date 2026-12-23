@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -88,7 +88,11 @@ case "$*" in
   "st ls -r basebackups_005/base_"*) [ "\${TZ:-}" = UTC ] || exit 66; printf '%s' "\${STUB_OLD_FOLDER:-}"; exit 0 ;;
   "st cat basebackups_005/base_"*"/files_metadata.json") printf '%s' "$STUB_FILES"; exit 0 ;;
   "st cat basebackups_005/base_"*"_backup_stop_sentinel.json") printf '%s' "$STUB_MARKER"; exit 0 ;;
-  "backup-fetch "*" $STUB_NEW") echo 18 >"$2/PG_VERSION"; exit "\${STUB_FETCH_EXIT:-0}" ;;
+  "backup-fetch "*" $STUB_NEW")
+    echo 18 >"$2/PG_VERSION"
+    [ -n "\${STUB_NO_CONF:-}" ] || printf '%s\n' "# include = 'x'" "\${STUB_CONF:-port = 5432}" >"$2/postgresql.conf"
+    printf '%s\n' "\${STUB_AUTO_CONF:-}" >"$2/postgresql.auto.conf"
+    exit "\${STUB_FETCH_EXIT:-0}" ;;
 esac
 exit 64
 `,
@@ -468,7 +472,7 @@ const ownList = (listing, states = ["made", "good"]) =>
 const oldestIs = (name, generation = "g1") =>
   `${name} ${generation}/${SYSTEM_ID}\n`;
 const ownOldest = (listing) => {
-  const first = listing ? JSON.parse(listing)[0] : undefined;
+  const [first] = listing ? JSON.parse(listing) : [];
   return first ? oldestIs(first.backup_name) : null;
 };
 
@@ -789,7 +793,7 @@ function baseBackup(
     ages = [48, 24],
     listing = backups(...ages),
     list = ownList(listing),
-    oldest = null,
+    oldest = ownOldest(listing),
     limit,
     prepare,
     ...overrides
@@ -839,6 +843,7 @@ function baseBackup(
 
 const RESULT_STARTED = /^started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ now\n$/u;
 const RESULT_DONE = /^done \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ base_F{24}\n$/u;
+const LAST_WORD = /\S+$/u;
 const LIST_MADE = /^20\S+Z base_F{24} made\n$/u;
 const LIST_MADE_OR_NOTHING = /^(?:20\S+Z base_F{24} made\n)?$/u;
 const LIST_GOOD = /^20\S+Z base_F{24} made\n20\S+Z base_F{24} good\n$/u;
@@ -855,6 +860,28 @@ test("base backup: takes one, and records its start and its name", (t) => {
   const first = baseBackup(t, { ages: [], list: null });
   assert.equal(first.status, 0, first.said);
   assert.match(first.result, RESULT_DONE);
+});
+
+// Every question for the time gives an answer one minute later than the one before.
+const LATER = `#!/bin/sh
+case "$*" in *-d*) exec /usr/bin/date "$@" ;; esac
+echo >>"$STUB_LOG.dates"
+exec /usr/bin/date "$1" -d "$(grep -c "" "$STUB_LOG.dates") minutes" "$2"
+`;
+
+test("base backup: the time on the list is the one that was compared", (t) => {
+  const run = baseBackup(t, {
+    prepare: ({ root }) => {
+      writeFileSync(join(root, "bin", "date"), LATER);
+      chmodSync(join(root, "bin", "date"), 0o755);
+    },
+  });
+  assert.equal(run.status, 0, run.said);
+  const [made, good] = run.added.trimEnd().split("\n");
+  // A later one could be too late for the check of a restore, which compares the same way.
+  assert.equal(good, made.replace(LAST_WORD, "good"));
+  // The journal has the line too, in case the list is lost.
+  assert.ok(run.said.split("\n").includes(good), run.said);
 });
 
 test("base backup: keeps the newest one from before the window, and all later ones", (t) => {
@@ -898,17 +925,18 @@ test("base backup: only a good one of this server can be the one it keeps", (t) 
     // The newest old one is damaged, or was never checked: the one before it stays.
     [without(36 * DAY), 43 * DAY],
     [without(36 * DAY, 43 * DAY), 50 * DAY],
-    [without(...ages), null],
     // A good one that is no longer in the bucket.
     [`${without()}${hoursAgo(35.5 * DAY)} ${baseName(1)} good\n`, 36 * DAY],
   ]) {
     const run = baseBackup(t, { listing, list });
     assert.equal(run.status, 0, run.said);
-    assert.deepEqual(
-      run.deletes,
-      keep ? [`delete before ${baseName(keep)} --confirm`] : []
-    );
+    assert.deepEqual(run.deletes, [
+      `delete before ${baseName(keep)} --confirm`,
+    ]);
   }
+  const none = baseBackup(t, { listing, list: without(...ages) });
+  assert.ok(none.said.includes("FAILED, step: oldest"), none.said);
+  assert.deepEqual(none.deletes, []);
 });
 
 const FIRST_WORD = /^\S+/u;
@@ -1013,7 +1041,6 @@ test("base backup: removes nothing when a restore would refuse the one that it k
 
 test("base backup: remembers the oldest one that has to stay", (t) => {
   const ages = [50 * DAY, 43 * DAY, 36 * DAY, 7 * DAY];
-  const made = ["made"];
   for (const [overrides, expected] of [
     [{ ages: [], list: null }, NEW],
     // Nothing is old enough to go: the first one still has to be there.
@@ -1023,19 +1050,8 @@ test("base backup: remembers the oldest one that has to stay", (t) => {
     [{ ages, oldest: oldestIs(baseName(50 * DAY)) }, baseName(36 * DAY)],
     // Known before anything is removed, so a run that is cut off there raises no false alarm.
     [{ ages, STUB_DELETE_EXIT: "1" }, baseName(36 * DAY)],
-    // After the list was lost only the new one is good. The older one still has to be there.
-    [
-      {
-        ages: [48, 24],
-        list: ownList(backups(48, 24), made),
-        oldest: oldestIs(baseName(48)),
-      },
-      baseName(48),
-    ],
-    [{ ages: [48, 24], list: ownList(backups(48, 24), made) }, NEW],
-    // Another generation has its own folder in the bucket. Neither is a broken record kept.
+    // Another generation has its own folder in the bucket.
     [{ ages: [], list: null, oldest: oldestIs(baseName(48), "g0") }, NEW],
-    [{ ages: [48, 24], oldest: "hunter2\n" }, baseName(48)],
   ]) {
     const run = baseBackup(t, overrides);
     assert.equal(run.status === 0, !overrides.STUB_DELETE_EXIT, run.said);
@@ -1062,7 +1078,33 @@ test("base backup: fails and removes nothing when the oldest one is gone", (t) =
     assert.equal(dry.result, null);
   }
   // A dry run leaves no record of its own either.
-  assert.equal(baseBackup(t, { args: [] }).oldest, null);
+  assert.equal(baseBackup(t, { args: [], ages: [] }).oldest, null);
+});
+
+test("base backup: takes none for the oldest by itself when it does not remember one", (t) => {
+  const week = backups(48, 24);
+  for (const lost of [
+    { oldest: null },
+    { oldest: "hunter2\n" },
+    { oldest: oldestIs(baseName(48), "g0") },
+    // Both records were lost, and every name was written on a new list.
+    { oldest: null, list: ownList(week, ["made"]) },
+    // Older ones are there that the window needs, so the others could go.
+    { oldest: null, ages: [50 * DAY, 36 * DAY, 7 * DAY] },
+  ]) {
+    const run = baseBackup(t, lost);
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.said.includes("FAILED, step: oldest"), run.said);
+    assert.ok(run.said.includes("does not remember the oldest"), run.said);
+    assert.ok(run.result.endsWith(" oldest\n"), run.result);
+    assert.deepEqual(run.deletes, []);
+    // The new one is good all the same, and it says so again until somebody names one.
+    assert.match(run.added, LIST_GOOD);
+    assert.equal(run.oldest, lost.oldest);
+    const dry = baseBackup(t, { args: [], ...lost });
+    assert.notEqual(dry.status, 0, dry.said);
+    assert.ok(dry.said.includes("does not remember the oldest"), dry.said);
+  }
 });
 
 // Its finish marker is still there, so WAL-G lists the backup as if nothing was missing.
@@ -1076,18 +1118,9 @@ test("base backup: compares the files of the oldest one in every run", (t) => {
   for (const [overrides, name] of [
     [{ ages: old }, baseName(36 * DAY)],
     [{ ages: old, oldest: oldestIs(baseName(50 * DAY)) }, baseName(36 * DAY)],
-    // Nothing is old enough to go: the one that is remembered, or the first good one.
-    [{ ages: week, oldest: oldestIs(baseName(48)) }, baseName(48)],
+    // Nothing is old enough to go: the one that is remembered.
     [{ ages: week }, baseName(48)],
-    // After the server's list was lost, only the backup's own record can tell.
-    [
-      {
-        ages: week,
-        list: ownList(backups(...week), ["made"]),
-        oldest: oldestIs(baseName(48)),
-      },
-      baseName(48),
-    ],
+    [{ ages: week, oldest: oldestIs(baseName(24)) }, baseName(24)],
   ]) {
     const intact = baseBackup(t, overrides);
     assert.equal(intact.status, 0, intact.said);
@@ -1101,20 +1134,56 @@ test("base backup: compares the files of the oldest one in every run", (t) => {
     assert.deepEqual(run.deletes, []);
     // The new one is good all the same, and what is remembered stays.
     assert.match(run.added, LIST_GOOD);
-    assert.equal(run.oldest, overrides.oldest ?? null);
+    assert.equal(
+      run.oldest,
+      overrides.oldest ?? ownOldest(backups(...overrides.ages))
+    );
   }
+  // Without its time nobody can say that it ever was good.
+  const unproven = baseBackup(t, {
+    ages: week,
+    list: ownList(backups(...week), ["made"]),
+  });
+  assert.notEqual(unproven.status, 0, unproven.said);
+  assert.ok(
+    unproven.said.includes(`${baseName(48)}: "" is not a time`),
+    unproven.said
+  );
+  assert.ok(unproven.said.includes("FAILED, step: oldest"), unproven.said);
   // The first run has only the new one, which it has just compared.
   const first = baseBackup(t, { ages: [], list: null });
   assert.equal(first.read, 2, first.said);
 });
 
-const FORGET =
-  /^docker exec -u postgres \S+ sh -c '([^'\n]*pitr-base-backup-oldest[^'\n]*)'$/mu;
+const RUNBOOK = readFileSync(repoFile("docs/operations/pitr.md"), "utf8");
+const IN_CONTAINER =
+  "docker exec -u postgres (?:-e (\\S+)=(\\S+) )?\\S+ sh -c '";
 
-test("runbook: its command takes the next good one for the oldest", (t) => {
-  const [, command] = FORGET.exec(
-    readFileSync(repoFile("docs/operations/pitr.md"), "utf8")
+/** Runs a command of the runbook as the container would: the one that holds `part`. */
+const byRunbook = (box, part, values, env = {}) => {
+  const found = [
+    ...RUNBOOK.matchAll(new RegExp(`${IN_CONTAINER}([^'\n]*)'$`, "gmu")),
+  ].filter(([, , , command]) => command.includes(part));
+  assert.equal(found.length, 1, part);
+  const [[, name, value, command]] = found;
+  let text = command;
+  for (const [placeholder, filled] of Object.entries(values)) {
+    assert.ok(text.includes(placeholder), placeholder);
+    text = text.replaceAll(placeholder, filled);
+  }
+  return box.run(
+    "/bin/sh",
+    [
+      "-c",
+      text
+        .replaceAll(CONTAINER_DIR, `${box.scripts}/`)
+        .replaceAll(BASE_RESULT, box.baseResult),
+    ],
+    { ...env, ...(name && { [name]: value }) }
   );
+};
+
+test("runbook: its commands take a refused one off the list and name the next one", (t) => {
   for (const [ages, next] of [
     [[72, 48, 24], 48],
     // The newest old one is damaged: the one before it still covers those days.
@@ -1126,13 +1195,8 @@ test("runbook: its command takes the next good one for the oldest", (t) => {
       ages,
       oldest: oldestIs(baseName(damaged)),
       prepare: (box) => {
-        const done = box.run("/bin/sh", [
-          "-c",
-          command
-            .replaceAll("<name>", baseName(damaged))
-            .replaceAll(BASE_RESULT, box.baseResult),
-        ]);
-        assert.equal(done.status, 0, done.stderr);
+        const taken = byRunbook(box, "sed -i", { "<name>": baseName(damaged) });
+        assert.equal(taken.status, 0, taken.stderr);
         const left = readFileSync(box.baseList, "utf8");
         const states = left
           .split("\n")
@@ -1140,11 +1204,81 @@ test("runbook: its command takes the next good one for the oldest", (t) => {
           .map((line) => line.split(" ")[2]);
         // Still one of this server's own, so it is not reported as unknown.
         assert.deepEqual(states, ["made"]);
+        const named = byRunbook(box, "PITR_BASE_BACKUP_OLDEST", {
+          "<name>": baseName(next),
+        });
+        assert.equal(named.status, 0, named.stderr);
+        assert.equal(
+          readFileSync(box.baseOldest, "utf8"),
+          oldestIs(baseName(next))
+        );
       },
     });
     assert.equal(run.status, 0, run.said);
     assert.equal(run.oldest, oldestIs(baseName(next)), run.said);
   }
+});
+
+test("runbook: after both records were lost, one line for each and one name repair them", (t) => {
+  const listing = backups(48, 24);
+  const lost = { listing, list: null, oldest: null };
+  const add = (box, state) => {
+    for (const { backup_name: name, time } of JSON.parse(listing)) {
+      const added = byRunbook(box, 'echo "<time>', {
+        "<time>": onList(time),
+        "<name>": name,
+        "<good or made>": state,
+      });
+      assert.equal(added.status, 0, added.stderr);
+    }
+  };
+  const nameOldest = (box) =>
+    byRunbook(box, "PITR_BASE_BACKUP_OLDEST", { "<name>": baseName(48) });
+  for (const [prepare, said] of [
+    [
+      (box) => {
+        add(box, "good");
+        nameOldest(box);
+      },
+      null,
+    ],
+    // Half of it is not enough: the run fails until somebody has looked at all of it.
+    [(box) => add(box, "good"), "does not remember the oldest"],
+    [
+      (box) => {
+        add(box, "made");
+        nameOldest(box);
+      },
+      `${baseName(48)}: "" is not a time`,
+    ],
+  ]) {
+    const run = baseBackup(t, { ...lost, prepare });
+    assert.equal(run.status === 0, said === null, run.said);
+    assert.ok(run.said.includes(said ?? "finished"), run.said);
+  }
+});
+
+const FROM_JOURNAL = /^ *journalctl .* -o cat \| (grep -E '[^']+') \| /mu;
+
+test("runbook: its command finds the good ones in the journal", (t) => {
+  const box = sandbox(t);
+  const [, filter] = FROM_JOURNAL.exec(RUNBOOK);
+  const { said, added } = baseBackup(t);
+  writeFileSync(join(box.root, "journal"), said);
+  const found = box.run("/bin/sh", ["-c", `${filter} <journal`]);
+  assert.equal(found.stdout, `${added.trimEnd().split("\n").at(-1)}\n`);
+});
+
+test("runbook: its check of an old generation looks into that one", (t) => {
+  const box = sandbox(t);
+  byRunbook(
+    box,
+    "--check",
+    { "<name>": NEW, "<its time on the list>": LISTED },
+    { PITR_WALG_GENERATION: "g2" }
+  );
+  const places = new Set(box.calls().map((call) => call.split("|")[1]));
+  assert.deepEqual([...places], [`${BASE_PREFIX}/g1/${SYSTEM_ID}`]);
 });
 
 test("base backup: does not read a record that is too large", (t) => {
@@ -1436,13 +1570,23 @@ test("timer: every week, also after the server was off, and never by itself", ()
 // pitr-fetch.sh: a restore reads a base backup only when its folder is as the backup left it.
 
 const ASK_LIMIT = "\nlimit=120\n";
+const UNTIL = "2026-12-21 01:15:00+00";
+const AUTO_CONF = "postgresql.auto.conf";
 
 function fetchBase(
   t,
-  { name = NEW, time = LISTED, args, prepare, limit, ...overrides } = {}
+  {
+    name = NEW,
+    time = LISTED,
+    until = UNTIL,
+    args,
+    prepare,
+    limit,
+    ...overrides
+  } = {}
 ) {
   const box = sandbox(t);
-  const target = join(box.root, "restored");
+  const target = join(box.root, "18", "restored");
   prepare?.(target);
   if (limit) {
     const path = join(box.scripts, "pitr-fetch.sh");
@@ -1452,7 +1596,7 @@ function fetchBase(
   }
   const { status, stdout, stderr } = box.run(
     join(box.scripts, "pitr-fetch.sh"),
-    args ?? [target, name, time],
+    args ?? [target, name, time, until],
     withRealSizes({ ...AS_LEFT, ...overrides })
   );
   const calls = box.calls().map((call) => call.split("|")[0]);
@@ -1463,6 +1607,11 @@ function fetchBase(
     read: calls.filter((call) => call.startsWith("st cat ")).length,
     pauses: calls.filter((call) => call.startsWith("sleep ")),
     restored: existsSync(join(target, "PG_VERSION")),
+    recovers: existsSync(join(target, "recovery.signal")),
+    parent: existsSync(target) ? statSync(dirname(target)).mode % 0o1000 : null,
+    settings: existsSync(join(target, AUTO_CONF))
+      ? readFileSync(join(target, AUTO_CONF), "utf8")
+      : null,
     unchecked: existsSync(`${target}.unchecked`),
   };
 }
@@ -1484,12 +1633,56 @@ test("fetch: restores a base backup whose folder is as the backup left it", (t) 
     assert.ok(run.restored);
     assert.equal(run.unchecked, false);
     assert.equal(run.said.split("as the backup left them").length, 3);
-    assert.equal(run.said.includes("NOT compared"), false);
   }
-  const lost = fetchBase(t, { time: "unknown" });
-  assert.equal(lost.status, 0, lost.said);
-  assert.ok(lost.said.includes("NOT compared with the server's list"));
-  assert.equal(lost.said.includes("as the backup left them"), false);
+});
+
+const OWN_COMMAND = "restore_command = 'wal-g wal-fetch %f %p'";
+
+test("fetch: writes the settings of the restore, after those of the backup", (t) => {
+  const before = "restore_command = 'wal-g wal-fetch %f %p'\nwork_mem = '8MB'";
+  for (const until of [UNTIL, "2026-12-21 01:15:00.123456+00"]) {
+    const run = fetchBase(t, { until, STUB_AUTO_CONF: before });
+    assert.equal(run.status, 0, run.said);
+    assert.ok(run.recovers);
+    // PostgreSQL runs as another user than this script, and has to get there.
+    assert.equal(run.parent, 0o755);
+    // On the timeline of its base backup, and open for writing at the end.
+    assert.equal(
+      run.settings,
+      [
+        before,
+        OWN_COMMAND,
+        `recovery_target_time = '${until}'`,
+        "recovery_target_timeline = current",
+        "recovery_target_action = promote",
+        "",
+      ].join("\n")
+    );
+  }
+});
+
+test("fetch: leaves no data directory when the backup's settings run other commands", (t) => {
+  const others = "the restored settings can run other commands";
+  for (const [overrides, said, shown] of [
+    [{ STUB_CONF: "include_dir = 'conf.d'" }, others],
+    [{ STUB_CONF: "  Shared_Preload_Libraries = 'x'" }, others],
+    [{ STUB_CONF: "data_directory = '/x'" }, others],
+    [{ STUB_AUTO_CONF: "ssl_passphrase_command = 'x'" }, others],
+    [{ STUB_AUTO_CONF: "restore_command = 'x'" }, others],
+    // The one file has the expected line, and the other cannot be read.
+    [{ STUB_NO_CONF: "1" }, "could not be read", ""],
+  ]) {
+    const run = fetchBase(t, overrides);
+    assert.notEqual(run.status, 0, run.said);
+    assert.ok(run.fetched);
+    assert.equal(run.restored, false);
+    assert.ok(run.said.includes(said), run.said);
+    assert.ok(
+      run.said.includes(shown ?? Object.values(overrides)[0]),
+      run.said
+    );
+    assert.ok(run.said.includes(UNCLEAR), run.said);
+  }
 });
 
 const part = (name, file) => ({
@@ -1622,11 +1815,6 @@ const NOT_FIT = {
     WITH_DAMAGE,
     "1 of its files held damaged",
   ],
-  // Without the list nothing else says that this one was never good.
-  "the backup holds damaged pages and the list is lost": [
-    { ...WITH_DAMAGE, time: "unknown" },
-    "1 of its files held damaged",
-  ],
   // Then somebody changed it too, and that is what counts.
   "a damaged backup's folder was changed": [
     { ...WITH_DAMAGE, ...part("part_002.tar.zst", [9, "13:22:06"]) },
@@ -1673,7 +1861,18 @@ const NOT_CHECKED = {
   ],
   "the time is not one of the list": [
     { time: "tomorrow" },
-    "not a time as the server's list writes it",
+    `${NEW}: "tomorrow" is not a time as the server's list writes it`,
+  ],
+  // The bucket cannot say whether it ever passed its checks.
+  "nobody knows its time": [{ time: "unknown" }, '"unknown" is not a time'],
+  "it has no time": [{ time: "" }, `${NEW}: "" is not a time`],
+  "the target time is in no zone": [
+    { until: "2026-12-21 01:15:00" },
+    '"2026-12-21 01:15:00" is not a target time in UTC',
+  ],
+  "the target time is in Grenada time": [
+    { until: "2026-12-20 21:15:00-04" },
+    "is not a target time in UTC",
   ],
 };
 
@@ -1768,11 +1967,22 @@ test("fetch: leaves no data directory when the folder changes during the downloa
   }
 });
 
-test("fetch: needs all three values and an unused data directory", (t) => {
-  assert.equal(fetchBase(t, { args: [NEW, LISTED] }).status, 2);
+test("fetch: needs all its values and an unused data directory", (t) => {
+  for (const args of [
+    [],
+    ["/x", NEW, LISTED],
+    ["/x", NEW, LISTED, UNTIL, "x"],
+    ["--check", NEW],
+    ["--check", NEW, LISTED, UNTIL],
+    ["--chekc", NEW, LISTED, UNTIL],
+  ]) {
+    const run = fetchBase(t, { args });
+    assert.equal(run.status, 2, run.said);
+    assert.equal(run.fetched, false);
+  }
   for (const suffix of ["", ".unchecked"]) {
     const run = fetchBase(t, {
-      prepare: (target) => mkdirSync(`${target}${suffix}`),
+      prepare: (target) => mkdirSync(`${target}${suffix}`, { recursive: true }),
     });
     assert.notEqual(run.status, 0, run.said);
     assert.equal(run.fetched, false);
@@ -1780,6 +1990,8 @@ test("fetch: needs all three values and an unused data directory", (t) => {
 });
 
 const DIRECT_FETCH = /^\s*wal-g backup-fetch /mu;
+const CHECKED_FETCH =
+  /\bsh \/opt\/grenmet\/pitr\/pitr-fetch\.sh \S+ "\$base" "\$listed" "\$[t1]"/iu;
 
 test("fetch: the runbook and the drill restore only through the folder check", () => {
   for (const path of [
@@ -1787,52 +1999,37 @@ test("fetch: the runbook and the drill restore only through the folder check", (
     "infra/postgres/pitr/pitr-drill.sh",
   ]) {
     const text = readFileSync(repoFile(path), "utf8");
-    assert.ok(
-      text.includes(`sh ${CONTAINER_DIR}pitr-fetch.sh "$D" "$1" "$2"`),
-      path
-    );
+    assert.match(text, CHECKED_FETCH, path);
     assert.doesNotMatch(text, DIRECT_FETCH, path);
-  }
-});
-
-const RESTORE_SETTINGS =
-  /^restore_command = .*\nrecovery_target_time = .*\nrecovery_target_timeline = current\nrecovery_target_action = promote\nEOF/mu;
-
-test("restore: the runbook and the drill stay on the timeline of the base backup", () => {
-  for (const path of [
-    "docs/operations/pitr.md",
-    "infra/postgres/pitr/pitr-drill.sh",
-  ]) {
-    assert.match(readFileSync(repoFile(path), "utf8"), RESTORE_SETTINGS, path);
   }
 });
 
 const SETTING = /^(\w+) = /gmu;
 const RESET = /-c ["']alter system reset (\w+)["']/gu;
 
-test("restore: what a restore sets is taken out again after it", () => {
+test("restore: what a restore sets is taken out again after it", (t) => {
+  const set = [...fetchBase(t).settings.matchAll(SETTING)].map(
+    ([, name]) => name
+  );
+  assert.equal(set.length, 4);
   for (const path of [
     "docs/operations/pitr.md",
     "infra/postgres/pitr/pitr-drill.sh",
   ]) {
     const text = readFileSync(repoFile(path), "utf8");
-    const [settings] = RESTORE_SETTINGS.exec(text);
-    const set = [...settings.matchAll(SETTING)].map(([, name]) => name);
     const reset = [...text.matchAll(RESET)].map(([, name]) => name);
     assert.deepEqual(reset, set, path);
   }
 });
 
 const RESTORE_BLOCK = /^```bash\n(\(\n[^`]*pitr-fetch\.sh[^`]*\n\))\n```$/mu;
-const OWN_COMMAND = "restore_command = 'wal-g wal-fetch %f %p'";
-// It answers the four questions of the block, and notes every call on one line.
+// It answers the three questions of the block, and notes every call.
 const DOCKER = `#!/bin/sh
-printf '%s\\n' "$(printf '%s' "$*" | tr '\\n' ' ')" >>"$STUB_LOG"
+printf '%s\\n' "$*" >>"$STUB_LOG"
 case "$*" in
   "container inspect pitr-test") exit "\${STUB_CONTAINER:-1}" ;;
   "volume inspect pitr-test") exit "\${STUB_VOLUME:-1}" ;;
   *pitr-fetch.sh*) exit "\${STUB_FETCH:-0}" ;;
-  *postgresql.auto.conf*) printf '%s\\n' "$STUB_COMMANDS" ;;
 esac
 `;
 
@@ -1846,12 +2043,11 @@ function restoreByRunbook(t, overrides = {}) {
   chmodSync(docker, 0o755);
   const { status, stdout, stderr } = box.run("/bin/bash", ["-c", block], {
     HOME: box.root,
-    T: "2026-12-21 01:15:00+00",
+    T: UNTIL,
     BASE: NEW,
     LISTED,
     PITR_POSTGRES_IMAGE: "image",
     WALG_S3_PREFIX: BASE_PREFIX,
-    STUB_COMMANDS: OWN_COMMAND,
     ...overrides,
   });
   const calls = box.calls();
@@ -1859,6 +2055,7 @@ function restoreByRunbook(t, overrides = {}) {
     status,
     said: stdout + stderr,
     created: calls.some((call) => call.startsWith("volume create ")),
+    fetched: calls.find((call) => call.includes("pitr-fetch.sh")),
     started: calls.some((call) => call.startsWith("run -d --name pitr-test ")),
   };
 }
@@ -1867,20 +2064,18 @@ test("runbook: the restore starts the copy only when every step before it worked
   const run = restoreByRunbook(t);
   assert.equal(run.status, 0, run.said);
   assert.ok(run.started);
-  // From a server that was restored itself, where nobody took the settings out.
-  const twice = restoreByRunbook(t, {
-    STUB_COMMANDS: `${OWN_COMMAND}\n${OWN_COMMAND}`,
-  });
-  assert.ok(twice.started, twice.said);
+  // Where the image of PostgreSQL 18 looks for its data.
+  assert.ok(
+    run.fetched.endsWith(
+      ` /var/lib/postgresql/18/docker ${NEW} ${LISTED} ${UNTIL}`
+    ),
+    run.fetched
+  );
   for (const [overrides, said] of [
+    [{ STUB_FETCH: "1" }, ""],
     [{ STUB_FETCH: "3" }, ""],
-    [{ STUB_COMMANDS: "" }, "STOP"],
-    [{ STUB_COMMANDS: "restore_command = 'other'" }, "STOP"],
-    [
-      { STUB_COMMANDS: `${OWN_COMMAND}\nssl_passphrase_command = 'other'` },
-      "ssl_passphrase_command",
-    ],
     [{ BASE: undefined }, "BASE"],
+    [{ LISTED: undefined }, "LISTED"],
   ]) {
     const stopped = restoreByRunbook(t, overrides);
     assert.notEqual(stopped.status, 0, stopped.said);

@@ -42,7 +42,7 @@ PITR_BASE_BACKUP=/var/lib/postgresql/pitr-base-backup
 PITR_BASE_BACKUPS=/var/lib/postgresql/pitr-base-backups
 # The oldest base backup that has to be in the bucket, as "<name> <generation>/<system
 # identifier>". When it is gone a restore cannot go back as far as it should, and nothing
-# in the bucket says so. It stays reported until someone deletes this file.
+# in the bucket says so. It stays reported until someone names another one here.
 PITR_BASE_BACKUP_OLDEST=/var/lib/postgresql/pitr-base-backup-oldest
 # Prints that name, or nothing when none is remembered for this generation and cluster.
 pitr_oldest() {

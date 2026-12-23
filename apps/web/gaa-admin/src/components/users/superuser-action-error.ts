@@ -55,6 +55,11 @@ export function cmsNotChangedMessage(
   return `The CMS access of ${username} was not changed: ${why}.`;
 }
 
+/** Said when a CMS change failed and its field is not there to say it. */
+export function cmsFailedMessage(username: string): string {
+  return `Changing the CMS access of ${username} failed. Open the person again and look at it.`;
+}
+
 /** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */
 export function isStepUpRequired(error: unknown): boolean {
   if (statusOf(error) !== 403 || !error || typeof error !== "object") {

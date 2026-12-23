@@ -204,17 +204,18 @@ it("locks the activation panels while a code is asked for, and unlocks them on c
   fireEvent.click(
     screen.getByRole("button", { name: "Create activation link" })
   );
-  await screen.findByLabelText("Authenticator code");
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
   expect(screen.getByRole("checkbox")).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
   expect(screen.getByRole("checkbox")).toBeEnabled();
+  expect(screen.getByRole("region", { name: "Account setup" })).toHaveFocus();
 
   fireEvent.click(screen.getByRole("button", { name: "Activate account" }));
   fireEvent.change(screen.getByLabelText(REASON_LABEL), {
     target: { value: "Verified in person at the front desk" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Confirm activation" }));
-  await screen.findByLabelText("Authenticator code");
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
   expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));

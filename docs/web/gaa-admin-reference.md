@@ -65,10 +65,11 @@ src/app/
 Manage makes one change at a time (`users/one-change.tsx`): a change holds the
 lock from the press until its last answer, with the wait for its code in between,
 and the buttons of every section are locked meanwhile. A new section starts its
-changes with `useOneChange().start`. Right before roles are sent, at the press and
+changes with `useOneChange().start`. Right before each role is sent, at the press and
 again after a code, the person's roles are read once more and a role they have by
 now is left out: the API takes a second assignment of the same role. An assignment
-that is only suspended (a deactivated account, an ended employment) counts as had.
+counts as had until its own end has passed, also while it is suspended (a
+deactivated account, an ended employment).
 Otherwise a request that was refused for a code is sent again unchanged. Closing
 Manage or switching people cancels the waiting change; a refusal that arrives after
 that is told in a toast (`useStepUpRetry().isGone`).

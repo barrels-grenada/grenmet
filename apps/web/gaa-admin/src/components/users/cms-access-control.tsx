@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
+  cmsFailedMessage,
   cmsNotChangedMessage,
   isStepUpRequired,
   notMadeMessage,
@@ -29,6 +30,14 @@ const CHANGED_ELSEWHERE_MESSAGE =
   "CMS access changed elsewhere. Your change was cancelled.";
 const NOT_CHECKED_MESSAGE =
   "The stored CMS access could not be checked, so nothing was changed. Try again.";
+
+/** Why a change was not sent, when its field was closed before that. */
+function whyNotSent(now: CmsAccess | null, known: CmsAccess | null): string {
+  if (now === null) return "what is stored could not be checked";
+  return now === known
+    ? "Manage was closed before it was sent"
+    : "somebody else changed it meanwhile";
+}
 
 export function CmsAccessControl({
   user,
@@ -80,12 +89,6 @@ export function CmsAccessControl({
     else toast.info(cmsNotChangedMessage(user.username));
   }
 
-  /** Nothing was sent. Said at the field, or in a toast when that is closed. */
-  function sayNotSent(atTheField: string, why: string) {
-    if (isClosed()) toast.info(cmsNotChangedMessage(user.username, why));
-    else setCmsError(atTheField);
-  }
-
   /** The person as stored now, or null when that cannot be read. */
   async function readPerson(): Promise<UserPublic | null> {
     try {
@@ -102,32 +105,37 @@ export function CmsAccessControl({
   /**
    * Whether what is stored is still what this change was made on. Somebody else can have
    * taken the access away since the list was drawn, while a code was asked for, or during
-   * this look, when the list brings it first. The change must not give it back.
+   * this look, when the list brings it first. The change must not give it back. When the
+   * dialog closes during the look, the list has nobody to tell: then nothing is sent.
    */
   async function isStillStored(started: typeof session.current) {
     const person = await readPerson();
-    if (!person) {
-      sayNotSent(NOT_CHECKED_MESSAGE, "what is stored could not be checked");
+    const now = person ? (person.cms_access ?? "none") : null;
+    if (isClosed()) {
+      const why = whyNotSent(now, started.stored);
+      toast.info(cmsNotChangedMessage(user.username, why));
+    } else if (person === null || now === null) {
+      setCmsError(NOT_CHECKED_MESSAGE);
       return false;
-    }
-    const now = person.cms_access ?? "none";
-    const listIsNewer = session.current !== started && !isClosed();
-    if (listIsNewer) sayEnded();
+    } else if (session.current !== started) sayEnded();
     else if (person.is_superuser) {
       toast.info(cmsNotChangedMessage(user.username));
     } else if (now === started.stored) return true;
     else {
-      session.current = { ...session.current, stored: now };
+      session.current = { open, stored: now };
       setCmsAccess(now);
-      sayNotSent(
-        CHANGED_ELSEWHERE_MESSAGE,
-        "somebody else changed it meanwhile"
-      );
+      setCmsError(CHANGED_ELSEWHERE_MESSAGE);
     }
     await queryClient.invalidateQueries({
       queryKey: authGetUsersQueryKey({}),
     });
     return false;
+  }
+
+  /** It can have been stored all the same: only the answer is missing. */
+  function sayFailed() {
+    if (isClosed()) toast.error(cmsFailedMessage(user.username));
+    else setCmsError("Unable to update CMS access. Try again.");
   }
 
   async function saveCmsAccess(afterStepUp = false) {
@@ -159,7 +167,7 @@ export function CmsAccessControl({
         return;
       }
       reportError(error, "cms-access");
-      setCmsError("Unable to update CMS access. Try again.");
+      sayFailed();
     }
   }
 

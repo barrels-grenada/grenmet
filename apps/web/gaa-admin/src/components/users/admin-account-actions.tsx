@@ -41,7 +41,8 @@ export function AdminAccountActions({
   const securityUrl = useSecurityUrl();
   const activate = useAuthAdminActivateAccount();
   const resend = useAuthAdminResendVerification();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   const [mode, setMode] = useState<Mode>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<SuperuserActionFailure | null>(null);
@@ -154,7 +155,12 @@ export function AdminAccountActions({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="admin-account-actions">
+    <div
+      className="flex flex-col gap-3"
+      data-testid="admin-account-actions"
+      ref={section}
+      tabIndex={-1}
+    >
       <p className="text-sm">
         Activation pending: {status.activation_pending ? "yes" : "no"}. Admin
         activated: {status.admin_activated ? "yes" : "no"}.

@@ -153,38 +153,28 @@ function assignFailure(
 
 type Assignments = UserRoleAssignmentsPublic["data"];
 
+/** Its own end has passed: it never counts again. */
+function hasEnded({
+  effective_to: end,
+  is_effective: counts,
+}: Assignments[number]): boolean {
+  if (counts !== false || !end) return false;
+  return Date.parse(end) <= Date.now();
+}
+
 /**
- * The roles that a person has, or gets back by themselves. A deactivated account or an
- * ended employment only suspends an assignment: a second one would stand beside it
- * later. A role can be given again when its own end has passed, or when the one that is
- * suspended belongs to another employer: with a deactivated account nobody can tell
- * whether it is suspended for that reason.
+ * The roles that a person has, or gets back by themselves. A deactivated account, an
+ * ended employment or a delegation whose authority ended only suspends an assignment: a
+ * second one would stand beside it later.
  */
-function heldRoleIdsOf(
-  assignments: Assignments,
-  employerId: string | null | undefined,
-  accountIsActive: boolean
-): ReadonlySet<string> {
-  const now = Date.now();
-  const held = assignments.filter((a) => {
-    if (a.is_effective !== false) return true;
-    if (a.effective_to && Date.parse(a.effective_to) <= now) return false;
-    if (!(accountIsActive && employerId)) return true;
-    return (a.organisation_id ?? employerId) === employerId;
-  });
-  return new Set(held.map((a) => a.role_id));
+function heldRoleIdsOf(assignments: Assignments): ReadonlySet<string> {
+  return new Set(assignments.filter((a) => !hasEnded(a)).map((a) => a.role_id));
 }
 
 /** Why a role that the list calls inactive is not among the roles to add. */
-function InactiveRoleNote({
-  assignments,
-  held,
-}: {
-  assignments: Assignments;
-  held: ReadonlySet<string>;
-}) {
+function InactiveRoleNote({ assignments }: { assignments: Assignments }) {
   const waits = assignments.some(
-    (a) => a.is_effective === false && held.has(a.role_id)
+    (a) => a.is_effective === false && !hasEnded(a)
   );
   return waits ? (
     <p className="text-muted-foreground text-sm">
@@ -219,10 +209,19 @@ interface RoleRequest {
   readonly role: RolePublic;
 }
 
-/** What happened to one role in a batch: assigned, or refused with a message. */
+/**
+ * What happened to one role in a batch: assigned, or not, with a message. `done` when
+ * there is nothing left to try: the role leaves the selection.
+ */
 type RoleOutcome =
   | { roleId: string; roleName: string; assigned: true }
-  | { roleId: string; roleName: string; assigned: false; message: string };
+  | {
+      roleId: string;
+      roleName: string;
+      assigned: false;
+      done?: boolean;
+      message: string;
+    };
 
 /**
  * Per-role result of a batch. Successes and refusals are shown together, so a
@@ -403,10 +402,8 @@ function ManageUser({
   // A 404 means "no employment record yet" (expected); other failures are not
   // treated as a missing record, so a network blip does not block assigning.
   const hasNoEmployment = isMissingEmployment(employmentQuery);
-  const employerId = employmentQuery.data?.organisation_id;
-  const isActive = user.is_active !== false;
 
-  const heldRoleIds = heldRoleIdsOf(assignments, employerId, isActive);
+  const heldRoleIds = heldRoleIdsOf(assignments);
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
   // Read right before sending: a role can leave the list while a code is asked for.
   const offeredIds = useRef<readonly string[]>([]);
@@ -451,7 +448,7 @@ function ManageUser({
       body: {
         user_id: user.id,
         role_id: role.id,
-        organisation_id: employerId,
+        organisation_id: employmentQuery.data?.organisation_id,
         scope: isSuperuser ? roleScope : "SELF",
         department_id:
           isSuperuser && roleScope === "DEPARTMENT" ? roleDepartment : null,
@@ -461,8 +458,58 @@ function ManageUser({
     };
   }
 
-  /** Sends one role and returns its outcome. */
+  /** The person's roles as they are now, or null when they cannot be read. */
+  async function readAssignments(): Promise<Assignments | null> {
+    try {
+      // Not through the query library: when the last screen with this list goes away
+      // during the read, it gives its older list back without an error.
+      const { data } = await authGetRoleAssignments({
+        query: { user_id: user.id },
+        throwOnError: true,
+      }).unwrap();
+      return data;
+    } catch (error) {
+      reportError(error, "hr-role-assign-check");
+      return null;
+    }
+  }
+
+  /**
+   * Why a role must not go out now, or null. The API takes a second assignment of the
+   * same role, and revoking one of the two would leave the access in place. Somebody else
+   * can have given it since the list was drawn, while a code was asked for, or while the
+   * role before it was sent.
+   */
+  async function whyNot(
+    role: RolePublic
+  ): Promise<{ done: boolean; why: string } | null> {
+    const now = await readAssignments();
+    if (!now) {
+      return {
+        done: false,
+        why: "the roles this person has could not be checked. Try again.",
+      };
+    }
+    if (heldRoleIdsOf(now).has(role.id)) {
+      return { done: true, why: "this person has it already." };
+    }
+    return offeredIds.current.includes(role.id)
+      ? null
+      : { done: true, why: "it is no longer on the list of roles." };
+  }
+
+  /** Looks again, sends one role and returns its outcome. */
   async function assignOne({ body, role }: RoleRequest): Promise<RoleOutcome> {
+    const stop = await whyNot(role);
+    if (stop) {
+      return {
+        roleId: role.id,
+        roleName: role.name,
+        assigned: false,
+        done: stop.done,
+        message: `${role.name} was not assigned: ${stop.why}`,
+      };
+    }
     try {
       await assignMutation.mutateAsync({ body });
       return { roleId: role.id, roleName: role.name, assigned: true };
@@ -492,58 +539,6 @@ function ManageUser({
       }
     }
     return { outcomes, waiting: [] };
-  }
-
-  /** The person's roles as they are now, or null when they cannot be read. */
-  async function readAssignments(): Promise<Assignments | null> {
-    try {
-      // Not through the query library: when the last screen with this list goes away
-      // during the read, it gives its older list back without an error.
-      const { data } = await authGetRoleAssignments({
-        query: { user_id: user.id },
-        throwOnError: true,
-      }).unwrap();
-      return data;
-    } catch (error) {
-      reportError(error, "hr-role-assign-check");
-      return null;
-    }
-  }
-
-  /**
-   * Leaves out the roles that must not go out now. The API takes a second assignment of
-   * the same role, and revoking one of the two would leave the access in place. Somebody
-   * else can have given the role since the list was drawn, or while a code was asked for.
-   */
-  async function checkRequests(requests: RoleRequest[]) {
-    const now = await readAssignments();
-    function whyNot({ body, role }: RoleRequest): string | null {
-      if (!now) {
-        return "the roles this person has could not be checked. Try again.";
-      }
-      const had = heldRoleIdsOf(now, body.organisation_id, isActive);
-      if (had.has(role.id)) return "this person has it already.";
-      return offeredIds.current.includes(role.id)
-        ? null
-        : "it is no longer on the list of roles.";
-    }
-    const leftOut: RoleOutcome[] = [];
-    const wanted: RoleRequest[] = [];
-    for (const request of requests) {
-      const { id, name } = request.role;
-      const why = whyNot(request);
-      if (why === null) wanted.push(request);
-      else {
-        leftOut.push({
-          roleId: id,
-          roleName: name,
-          assigned: false,
-          message: `${name} was not assigned: ${why}`,
-        });
-      }
-    }
-    // With the list unread they stay ticked, for another try.
-    return { leftOut, unticked: now ? leftOut : [], wanted };
   }
 
   /**
@@ -590,11 +585,9 @@ function ManageUser({
   ): Promise<void> {
     const session = sessionRef.current;
     setRoleResults(earlier.length > 0 ? earlier : null);
-    const { leftOut, unticked, wanted } = await checkRequests(requests);
-    const { outcomes, waiting } = await assignBatch(wanted);
-    const all = [...earlier, ...leftOut, ...outcomes];
-    const assigned = outcomes.filter((outcome) => outcome.assigned);
-    const settled = [...assigned, ...unticked];
+    const { outcomes, waiting } = await assignBatch(requests);
+    const all = [...earlier, ...outcomes];
+    const settled = outcomes.filter((o) => o.assigned || o.done);
     showOutcomes(session, all, settled, waiting.length > 0);
     if (waiting.length > 0) {
       const what = waiting.map(({ role }) => role.name).join(", ");
@@ -665,6 +658,8 @@ function ManageUser({
     await queryClient.invalidateQueries({
       queryKey: authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
     });
+    // The account decides which of the roles count.
+    await refresh();
     toast.success(
       `${user.username} ${user.is_active ? "deactivated" : "reactivated"}`
     );
@@ -772,7 +767,7 @@ function ManageUser({
                 );
               })}
             </div>
-            <InactiveRoleNote assignments={assignments} held={heldRoleIds} />
+            <InactiveRoleNote assignments={assignments} />
             {isSuperuser && (
               <label className="space-y-1 text-sm" htmlFor="assignment-scope">
                 Assignment scope

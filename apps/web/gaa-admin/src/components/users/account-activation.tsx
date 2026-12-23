@@ -13,7 +13,7 @@ import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { AdminAccountActions } from "./admin-account-actions";
@@ -60,7 +60,8 @@ function ActivationDetails({
   const status = useAuthGetOnboardingStatus({ path: { user_id: user.id } });
   const issue = useAuthIssueActivation();
   const revoke = useAuthRevokeActivation();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const stepUp = useStepUpRetry(section);
   const [confirmed, setConfirmed] = useState(false);
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +100,12 @@ function ActivationDetails({
     }
   }
   return (
-    <section aria-label="Account setup" className="flex flex-col gap-3">
+    <section
+      aria-label="Account setup"
+      className="flex flex-col gap-3"
+      ref={section}
+      tabIndex={-1}
+    >
       <h3 className="text-sm font-medium">Account setup & access</h3>
       {status.isPending ? <p>Checking access…</p> : null}
       {status.isError ? (

@@ -6,7 +6,7 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
@@ -93,7 +93,8 @@ function SignInSetupDetails({
   const [reason, setReason] = useState("");
   const [link, setLink] = useState<ActivationLink | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const stepUp = useStepUpRetry(section);
 
   // Closing the dialog unmounts this panel: clear mutation state with it.
   useEffect(
@@ -180,7 +181,12 @@ function SignInSetupDetails({
   }
 
   return (
-    <section aria-label="Sign-in setup" className="flex flex-col gap-3">
+    <section
+      aria-label="Sign-in setup"
+      className="flex flex-col gap-3"
+      ref={section}
+      tabIndex={-1}
+    >
       <h3 className="text-sm font-medium">Set up sign-in</h3>
       <p className="text-muted-foreground text-sm">
         Use this when the person cannot receive sign-in codes by email, for

@@ -117,10 +117,17 @@ def _bufr(content: object) -> bytes | None:
     return report
 
 
-def _is_cache_message(feature: object) -> bool:
+def _is_fresh_cache_message(feature: object, now: datetime) -> bool:
     properties = feature.get("properties") if isinstance(feature, dict) else None
-    topic = properties.get("topic") if isinstance(properties, dict) else None
-    return isinstance(topic, str) and topic.startswith("cache/")
+    if not isinstance(properties, dict):
+        return False
+    topic, published = properties.get("topic"), _time(properties.get("pubtime"))
+    return (
+        isinstance(topic, str)
+        and topic.startswith("cache/")
+        and published is not None
+        and now - FRESH_WITHIN <= published <= now
+    )
 
 
 async def cached_reports(
@@ -143,14 +150,16 @@ async def cached_reports(
                 {
                     "f": "json",
                     "limit": "20",
-                    # A text search; the topics of the answer are checked below. Our own
-                    # node's announcements would not show that caches are heard.
+                    # A text search; the topics and times of the answer are checked below.
+                    # Our own node's announcements would not show that caches are heard.
                     "q": "cache",
                     # The source filters ``datetime`` on the time of publication.
                     "datetime": f"{_stamp(now - FRESH_WITHIN)}/{_stamp(now)}",
                 },
             )
-            if not any(_is_cache_message(item) for item in pulse["features"]):
+            if not any(
+                _is_fresh_cache_message(item, now) for item in pulse["features"]
+            ):
                 raise ReplayError("behind")
             payload = await _get(
                 client,
@@ -171,12 +180,12 @@ async def cached_reports(
         properties = feature.get("properties") if isinstance(feature, dict) else None
         if not isinstance(properties, dict):
             raise ReplayError("malformed")
-        # Checked again here: a source that ignores a filter must prove nothing.
+        # A source that ignores a filter, or names things in another way, proves nothing.
         if (
             properties.get("topic") != topic
             or properties.get("wigos_station_identifier") != wigos_id
         ):
-            continue
+            raise ReplayError("not_as_asked")
         found[
             CachedReport(
                 _time(properties.get("datetime")), _bufr(properties.get("content"))

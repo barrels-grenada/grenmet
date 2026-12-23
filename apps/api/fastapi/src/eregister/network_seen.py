@@ -85,6 +85,8 @@ _SEEN_TTL: Final = 24 * 3600
 #: BUFR stores a position to 0.00001 degree. The present route reports another position.
 POSITION_TOLERANCE: Final = 0.0005
 VALUE_TOLERANCE: Final = 0.001
+#: Eighths become whole percents, and 37.5 can be rounded either way.
+TOLERANCES: Final = {"cloud_cover_tot": 1.0}
 _IDENTITY: Final = (
     "wsi_series",
     "wsi_issuer",
@@ -147,20 +149,23 @@ class Look:
 
 
 @cache
-def measured_columns() -> dict[str, str]:
-    """Column of our file -> BUFR element, from the mapping the publisher's file goes
-    through. One list for both: a new field of the file is compared without a change here.
+def mapped_elements() -> dict[str, str]:
+    """Name -> BUFR element, from the mapping the publisher's file goes through.
+
+    One list for both: a new field of the file is compared without a change here. The
+    name is the column; a column that fills several elements has one name for each.
     """
     mapping = json.loads(bufr.TEMPLATE_PATH.read_text(encoding="utf-8"))
-    return {
-        entry["value"].removeprefix("data:"): entry["eccodes_key"]
-        for entry in mapping["data"]
-        if str(entry.get("value", "")).startswith("data:")
-    }
+    elements: dict[str, str] = {}
+    for entry in mapping["data"]:
+        if str(entry.get("value", "")).startswith("data:"):
+            column, key = entry["value"].removeprefix("data:"), entry["eccodes_key"]
+            elements[f"{column} {key}" if column in elements else column] = key
+    return elements
 
 
 def read_report(message: bytes) -> dict[str, Any]:
-    """Every element of a report by the column it comes from; a missing one is None.
+    """Every mapped element of a report by its name; a missing one is None.
 
     Untrusted input: the header is checked before the data section is unpacked.
     """
@@ -181,11 +186,11 @@ def read_report(message: bytes) -> dict[str, Any]:
             encode.UPDATE_SEQUENCE_COLUMN: ec.codes_get(handle, "updateSequenceNumber")
         }
         ec.codes_set(handle, "unpack", 1)
-        for column, key in measured_columns().items():
+        for name, key in mapped_elements().items():
             present = ec.codes_is_defined(handle, key) and not ec.codes_is_missing(
                 handle, key
             )
-            values[column] = ec.codes_get(handle, key) if present else None
+            values[name] = ec.codes_get(handle, key) if present else None
     except ec.CodesInternalError as error:
         raise bufr.ConversionError("the message could not be read") from error
     finally:
@@ -266,7 +271,7 @@ def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
             other_sender = True
             continue
         if all(
-            _close(ours[name], theirs[name], VALUE_TOLERANCE)
+            _close(ours[name], theirs[name], TOLERANCES.get(name, VALUE_TOLERANCE))
             for name in ours
             if name not in _IDENTITY and name not in _POSITION
         ):
@@ -294,13 +299,14 @@ _APPROVED_SINCE = text(
 )
 # An hour that also has an approved report is not a draft-only hour. An old hour that is
 # entered now was not missed today; an old hour that is corrected now was sent before.
+# ``qc_at`` of a draft is the time at which its approval was taken back.
 _DRAFTS = text(
     """
     SELECT o.id, o.observed_at, o.supersedes_id FROM register_observations o
     WHERE o.station_id = :station AND o.kind = 'SYNOP'
       AND o.state IN ('draft', 'qc_pending')
       AND o.observed_at <= :until
-      AND o.created_at BETWEEN :since AND :until
+      AND GREATEST(o.created_at, o.qc_at) BETWEEN :since AND :until
       AND (o.supersedes_id IS NOT NULL OR o.observed_at >= :since)
       AND NOT EXISTS (
         SELECT 1 FROM register_observations a
@@ -373,8 +379,9 @@ async def _not_handed_over(
 ) -> list[Hour]:
     """Approved versions without any send row, and versions that are still a draft.
 
-    Only what could be sent: hours of the observer, from after the last time that
-    sending was switched on, and inside the window in which an hour may still be sent.
+    Only what could be sent: hours of the observer, inside the window in which an hour
+    may still be sent. Sending must have been on: at the approval of an approved version,
+    and from the hour itself for a draft.
     """
     periods = await deliveries.off_periods(session, station_id=station, until=now)
     switched_on = max((end for _, end in periods if end is not None), default=None)
@@ -430,7 +437,11 @@ async def _not_handed_over(
             reason=reason,
         )
         for row, reason in found
-        if (switched_on is None or gate.valid_hour(row["observed_at"]) >= switched_on)
+        if (
+            reason == "unsent"
+            or switched_on is None
+            or gate.valid_hour(row["observed_at"]) >= switched_on
+        )
         and missing_hours.within_window(row["observed_at"], now=now)
         and gate.official_source(
             station_row["schedule"],
@@ -534,7 +545,7 @@ def _detail(hour: Hour, other_sender: bool) -> str:
         return text_
     text_ = f"The approved {what} of station {hour.station_id} for {hour.text}"
     if hour.reason == "unsent":
-        return f"{text_} was never handed over for sending. It has to be sent by hand."
+        return f"{text_} was never handed over for sending. Tell your GMS lead."
     if hour.queued:
         text_ += " is still waiting to be sent and is not on WMO's network."
     else:
@@ -654,6 +665,19 @@ async def _tell_could_not_look(
     )
     if now - since < LOOK_FAILING_FOR:
         return 0
+    key = f"{gms.OBSERVATION_NOT_ON_NETWORK}:look:{station}:{since.isoformat()}"
+    # Any recipient counts: a new person on duty is not told the same outage again.
+    if await session.scalar(
+        select(Notification.id)
+        .where(
+            Notification.event_key == gms.OBSERVATION_NOT_ON_NETWORK,
+            Notification.entity_type == LOOK,
+            Notification.entity_id == station,
+            Notification.dedupe_key.startswith(f"{key}:", autoescape=True),
+        )
+        .limit(1)
+    ):
+        return 0
     recipients = await gms.duty_or_holders(session, gms.OBSERVER_PERMISSIONS, now=now)
     return await gms.tell(
         session,
@@ -668,7 +692,7 @@ async def _tell_could_not_look(
         link_path=LINK,
         entity_type=LOOK,
         entity_id=station,
-        dedupe_key=f"{gms.OBSERVATION_NOT_ON_NETWORK}:look:{station}:{since.isoformat()}",
+        dedupe_key=key,
     )
 
 

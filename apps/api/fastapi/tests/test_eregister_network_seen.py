@@ -8,6 +8,7 @@ wrote, so "ours" is recognised in the same bytes that wis2box would publish.
 import base64
 import csv
 import io
+import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -63,12 +64,15 @@ class Network:
     """A Global Replay with the messages a test puts in it.
 
     It filters as the real one does: ``datetime`` on the time of publication, and the
-    topic and the station by equality.
+    topic and the station by equality. A test can make it a source that does not.
     """
 
     def __init__(self) -> None:
         self.features: list[dict[str, Any]] = []
         self.pulse_topic = "cache/a/wis2/another-centre/data/core/weather"
+        #: How long ago the newest message of any cache was published.
+        self.pulse_age = timedelta(minutes=1)
+        self.ignores_filters = False
         self.answer: Callable[[], httpx.Response] | None = None
         #: ``answer`` replaces the answer about the station only.
         self.answer_reports_only = False
@@ -109,6 +113,8 @@ class Network:
     def _found(self, params: httpx.QueryParams) -> list[dict[str, Any]]:
         start, end = params["datetime"].split("/")
         assert end == ".."
+        if self.ignores_filters:
+            return self.features
         return [
             feature
             for feature in self.features
@@ -126,7 +132,17 @@ class Network:
         if self.answer is not None and not (pulse and self.answer_reports_only):
             return self.answer()
         if pulse:
-            found = [{"properties": {"topic": self.pulse_topic}}]
+            asked_at = datetime.fromisoformat(
+                request.url.params["datetime"].split("/")[1]
+            )
+            found = [
+                {
+                    "properties": {
+                        "topic": self.pulse_topic,
+                        "pubtime": _iso(asked_at - self.pulse_age),
+                    }
+                }
+            ]
         else:
             if self.during is not None:
                 await self.during()
@@ -428,9 +444,64 @@ def test_every_column_that_the_file_fills_is_compared() -> None:
     row = encode.wis2_row(book, decoded, OBSERVED, network_seen.wis2box_settings)
     filled = {name for name, value in row.items() if value != ""}
     compared = network_seen.read_report(bufr.to_bufr(encode.wis2_csv(row)))
+    mapping = json.loads(bufr.TEMPLATE_PATH.read_text(encoding="utf-8"))["data"]
+    # Every place in the report, not every column: one column can fill several places.
+    places = [
+        (entry["value"].removeprefix("data:"), entry["eccodes_key"])
+        for entry in mapping
+        if entry["value"].startswith("data:")
+    ]
 
-    assert filled <= set(compared)
-    assert {name for name in filled if compared[name] is None} == set()
+    assert sorted(network_seen.mapped_elements().values()) == sorted(
+        key for _, key in places
+    )
+    assert [column for column, _ in places].count("thermometer_height") == 3
+    with_value = [name for name, value in compared.items() if value is not None]
+    # The update sequence number stands in the header, outside the mapped places.
+    assert len(with_value) == 1 + sum(column in filled for column, _ in places)
+
+
+def _with_element(message: bytes, key: str, value: float) -> bytes:
+    ec = bufr._eccodes()
+    handle = ec.codes_new_from_message(message)
+    try:
+        ec.codes_set(handle, "unpack", 1)
+        ec.codes_set(handle, key, value)
+        ec.codes_set(handle, "pack", 1)
+        return ec.codes_get_message(handle)
+    finally:
+        ec.codes_release(handle)
+
+
+@pytest.mark.parametrize(
+    ("key", "change", "seen"),
+    [
+        ("#1#heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform", 1, False),
+        ("#6#heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform", 1, False),
+        ("#11#heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform", 1, False),
+        ("#1#cloudCoverTotal", 1, True),
+        ("#1#cloudCoverTotal", 2, False),
+    ],
+)
+async def test_every_place_of_a_value_is_compared(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    key: str,
+    change: int,
+    seen: bool,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    ours = _bufr(content)
+    names = {place: name for name, place in network_seen.mapped_elements().items()}
+    value = network_seen.read_report(ours)[names[key]]
+    network.add(_with_element(ours, key, value - change))
+
+    await _look(db_async, network, redis)
+
+    assert (await _told(db_async, observer) == []) is seen
 
 
 def test_a_message_of_several_reports_is_refused_before_it_is_unpacked() -> None:
@@ -492,8 +563,44 @@ async def test_an_approved_hour_that_was_never_handed_over_is_told(
     assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) == 0
 
     (told,) = await _told(db_async, observer)
-    assert "never handed over for sending" in told.body
+    assert "never handed over for sending. Tell your GMS lead." in told.body
     assert network.requests == []
+
+
+@pytest.mark.parametrize("approved_after", [True, False])
+async def test_the_approval_decides_whether_sending_was_on(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+    approved_after: bool,
+) -> None:
+    client, _ = send_client
+
+    async def crashed(**_kwargs: object) -> None:
+        return None
+
+    observation = await send_tests.save(client)
+    with monkeypatch.context() as crash:
+        crash.setattr(sends, "dispatch_after_acceptance", crashed)
+        accepted = await client.post(send_tests.qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    await _switch(client, False)
+    await _switch(client, True)
+    switched_on = datetime.now(UTC)
+    # The hour itself is from before the switch in both cases.
+    minutes = timedelta(minutes=5 if approved_after else -5)
+    await _set_times(
+        observation,
+        observed_at=switched_on - timedelta(hours=2),
+        qc_at=switched_on + minutes,
+    )
+
+    now = switched_on + timedelta(minutes=36)
+    assert (await _look(db_async, network, redis, now) >= 1) is approved_after
+    assert len(await _told(db_async, observer)) == int(approved_after)
 
 
 async def test_an_approved_hour_whose_send_was_refused_is_not_told(
@@ -700,6 +807,26 @@ async def test_an_hour_with_only_a_draft_is_told_after_thirty_minutes(
     assert network.requests == []
 
 
+async def test_the_time_of_a_reopened_report_runs_from_its_reopening(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation = await send_tests.save(send_client[0])
+    await send_tests.set_state(observation, "qc_pending")
+    reopened = OBSERVED + timedelta(hours=3)
+    await _set_times(
+        observation, created_at=OBSERVED + timedelta(minutes=10), qc_at=reopened
+    )
+
+    assert await _look(db_async, network, redis, reopened + timedelta(minutes=29)) == 0
+    assert await _look(db_async, network, redis, reopened + timedelta(minutes=31)) >= 1
+    (told,) = await _told(db_async, observer)
+    assert "still not approved" in told.body
+
+
 async def _switch(client: httpx.AsyncClient, enabled: bool) -> None:
     response = await client.put(
         "/api/v1/eregister/stations/78958/sending", json={"enabled": enabled}
@@ -777,8 +904,6 @@ def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
         ),
         (lambda: httpx.Response(200, text="<html>"), False),
         (_answer(0), False),
-        # Nodes are heard, caches are not: nothing could be seen there.
-        (_answer(5000, {"properties": {"topic": "origin/a/wis2/x/cache"}}), False),
         (_answer(9), True),
         (_answer(1, "x"), True),
         (
@@ -792,7 +917,6 @@ def _answer(matched: int, *features: Any) -> Callable[[], httpx.Response]:
         "redirect",
         "not-json",
         "behind",
-        "no-cache-heard",
         "incomplete",
         "malformed",
         "too-large",
@@ -827,6 +951,75 @@ async def test_a_network_that_cannot_be_read_is_told_once_and_never_as_missing(
         network_seen.LOOK,
         network_seen.NOT_SEEN,
     ]
+
+
+@pytest.mark.parametrize(
+    "fault", ["old", "no-cache-heard", "other-topic", "other-station", "no-station"]
+)
+async def test_an_answer_that_is_not_what_was_asked_is_no_look(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    fault: str,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    network.ignores_filters = True
+    if fault == "old":
+        network.pulse_age = wis2_replay.FRESH_WITHIN + timedelta(minutes=1)
+    elif fault == "no-cache-heard":
+        # Nodes are heard, caches are not: nothing could be seen there.
+        network.pulse_topic = "origin/a/wis2/x/cache"
+    elif fault == "other-topic":
+        network.add(_bufr(content), topic=TOPIC.replace("cache/", "origin/", 1))
+    elif fault == "other-station":
+        network.add(_bufr(content), wigos_station_identifier="0-20000-0-78954")
+    else:
+        network.add(_bufr(content), wigos_station_identifier=None)
+
+    assert await _look(db_async, network, redis) == 0
+    await _look(db_async, network, redis, LATER + timedelta(minutes=20))
+
+    (told,) = await _told(db_async, observer)
+    assert told.entity_type == network_seen.LOOK
+
+
+async def test_a_relief_observer_is_not_told_the_same_outage_again(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _sent(send_client[0], db_async)
+    network.answer = lambda: httpx.Response(503)
+    assert await _look(db_async, network, redis) == 0
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=20)) >= 1
+    assert len(await _told(db_async, observer)) == 1
+    relief = await make_user(db_async)
+    await db_async.commit()
+
+    async def on_duty(*_args: object, **_kwargs: object) -> set[UUID]:
+        return {relief.id}
+
+    monkeypatch.setattr(gms, "duty_or_holders", on_duty)
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=30)) == 0
+    assert await _told(db_async, relief) == []
+
+    # The network answers, and later fails again: that is another outage.
+    network.answer = None
+    await _look(db_async, network, redis, LATER + timedelta(minutes=40))
+    network.answer = lambda: httpx.Response(503)
+    await _look(db_async, network, redis, LATER + timedelta(minutes=50))
+    await _look(db_async, network, redis, LATER + timedelta(minutes=70))
+    looks = [
+        row
+        for row in await _told(db_async, relief)
+        if row.entity_type == network_seen.LOOK
+    ]
+    assert len(looks) == 1
 
 
 @pytest.mark.parametrize("content", [None, b"BUFR broken"], ids=["absent", "broken"])

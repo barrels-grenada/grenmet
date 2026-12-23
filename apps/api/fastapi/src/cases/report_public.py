@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
@@ -37,7 +37,11 @@ from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 
-from .exceptions import PublicNotAvailableError
+from .exceptions import (
+    PublicNotAvailableError,
+    PublicPhotoUnavailableError,
+    PublicPlaceBusyError,
+)
 from .hazard_models import PublicReport, ReportPlace, ReportSettings
 from .report_schemas import PublicReportInput
 from .service import naive_utc
@@ -53,6 +57,8 @@ MAX_BODY_BYTES = MAX_PHOTO_BYTES + 128 * 1024
 MAX_FIELD_BYTES = 64 * 1024
 #: The longest the form's time may lie in the future (clock differences).
 FUTURE_SLACK = timedelta(minutes=5)
+#: What one place takes, counted among reports that were saved.
+PLACE_SAVED_PER_HOUR = 60
 
 _HTML_TAG = re.compile(r"<\s*/?\s*[A-Za-z!?][^>]*>")
 _EMAIL = re.compile(r"^[^@\s<>]{1,64}@[^@\s<>]{1,190}\.[^@\s<>.]{2,}$")
@@ -243,9 +249,12 @@ async def store_photo(organisation_id: str, raw: bytes) -> StoredPhoto:
     upload_id, key = uploads.object_key(
         organisation_id, "safety", PHOTO_PURPOSE, uploads.IMAGE_TYPES[content_type]
     )
-    await run_in_threadpool(
-        storage.storage_service.put_object, key, clean, content_type=content_type
-    )
+    try:
+        await run_in_threadpool(
+            storage.storage_service.put_object, key, clean, content_type=content_type
+        )
+    except BotoCoreError, ClientError, storage.StorageNotConfiguredError:
+        raise PublicPhotoUnavailableError() from None
     return StoredPhoto(upload_id, key, content_type, len(clean))
 
 
@@ -268,8 +277,20 @@ async def save_report(
     contact: str | None,
     photo: StoredPhoto | None,
 ) -> None:
-    """Write the report (and the photo's row) in the caller's short transaction."""
+    """Write the report (and the photo's row) in the caller's short transaction. A place
+    takes ``PLACE_SAVED_PER_HOUR`` saved reports an hour; only saved ones are counted, so
+    refused checks never use it up."""
     now = utc_now()
+    saved = await session.scalar(
+        select(func.count())
+        .select_from(PublicReport)
+        .where(
+            PublicReport.place_id == place.place_id,
+            PublicReport.created_at >= naive_utc(now) - timedelta(hours=1),
+        )
+    )
+    if int(saved or 0) >= PLACE_SAVED_PER_HOUR:
+        raise PublicPlaceBusyError()
     if photo is not None:
         session.add(
             OrgUpload(

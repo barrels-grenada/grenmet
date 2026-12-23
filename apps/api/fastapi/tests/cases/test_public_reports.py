@@ -5,7 +5,6 @@ import hashlib
 import io
 import logging
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -579,13 +578,68 @@ async def test_the_form_declares_its_limits_and_keeps_the_code_out_of_the_store(
         for item in limits
         if item.scope and str(item.scope).startswith("cases-public-report")
     }
-    assert declared == {
-        "60 per 1 minute",
-        "5 per 1 minute",
-        "30 per 1 hour",
-        "2 per 1 hour",
-        "10 per 1 hour",
-    }
-    code = "SecretCodeValue0123456789"
-    fake = SimpleNamespace(path_params={"code": code})
-    assert code not in report_public_router.place_key(fake)  # type: ignore[arg-type]
+    # Per visitor only: colleagues behind one airport address share nothing else.
+    assert declared == {"60 per 1 minute", "10 per 1 minute", "60 per 1 hour"}
+    assert not hasattr(report_public_router, "place_key")
+
+
+async def test_three_people_behind_one_address_at_one_place_all_get_through(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    for _ in range(3):
+        sent = await send(
+            async_client, code, good(), headers={"x-test-address": SEEN_FROM}
+        )
+        assert sent.status_code == 202, sent.text
+    assert len(await stored(db_async)) == 3
+
+
+async def test_a_place_takes_a_bounded_number_of_saved_reports_and_refusals_do_not_count(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    shelf: Shelf,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.turnstile import VerificationFailedError
+
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    monkeypatch.setattr(report_public, "PLACE_SAVED_PER_HOUR", 2)
+    good_check = report_public_router.require_turnstile
+
+    async def refuse(*_a: Any, **_k: Any) -> None:
+        raise VerificationFailedError
+
+    monkeypatch.setattr(report_public_router, "require_turnstile", refuse)
+    for _ in range(4):
+        assert (await send(async_client, code, good())).status_code == 400
+    monkeypatch.setattr(report_public_router, "require_turnstile", good_check)
+    assert (await send(async_client, code, good())).status_code == 202
+    assert (await send(async_client, code, good())).status_code == 202
+    over = await send(async_client, code, good(), photo=jpeg_with_camera_data())
+    assert over.status_code == 429
+    assert len(await stored(db_async)) == 2
+    assert shelf.objects == {}  # the photo of the refused report went
+    assert len(shelf.deleted) == 1
+
+
+async def test_a_photo_that_cannot_be_stored_gives_503_and_saves_nothing(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from botocore.exceptions import EndpointConnectionError
+
+    def down(*_a: Any, **_k: Any) -> None:
+        raise EndpointConnectionError(endpoint_url="http://storage.example.com")
+
+    monkeypatch.setattr(storage.storage_service, "put_object", down)
+    crew = await make_crew(db_async)
+    code = await open_place(async_client, crew)
+    sent = await send(async_client, code, good(), photo=jpeg_with_camera_data())
+    assert sent.status_code == 503
+    assert "without it" in sent.json()["detail"]
+    assert await stored(db_async) == []
+    assert (await send(async_client, code, good())).status_code == 202

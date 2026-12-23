@@ -11,7 +11,6 @@ transaction open), the photo stored, then one short transaction that reads the p
 again and writes the report.
 """
 
-import hashlib
 import logging
 from typing import Annotated, Any
 
@@ -25,7 +24,7 @@ from src.dependencies import SessionDep
 from src.exceptions import AppValidationError
 from src.models import ApiError
 from src.openapi_responses import BAD_REQUEST, NOT_FOUND, RateLimitedBody
-from src.rate_limit import limiter, visitor_address
+from src.rate_limit import limiter
 from src.storage import service as storage
 from src.turnstile import require_turnstile
 
@@ -48,24 +47,8 @@ _PART_NAMES = {*report_public._FIELDS, "photo", "turnstile_token", HONEYPOT}
 _MAX_FIELDS = len(_PART_NAMES) + 2
 
 READ_LIMIT = "60/minute"
-MINUTE_LIMIT = "5/minute"
-HOUR_LIMIT = "30/hour"
-PLACE_VISITOR_LIMIT = "2/hour"
-PLACE_LIMIT = "10/hour"
-
-
-def _code_hash(request: Request) -> str:
-    code = str(request.path_params.get("code", ""))
-    return hashlib.sha256(code.encode()).hexdigest()[:32]
-
-
-def place_visitor_key(request: Request) -> str:
-    """One visitor at one place; the code itself is never stored in the limit store."""
-    return f"{visitor_address(request)}:{_code_hash(request)}"
-
-
-def place_key(request: Request) -> str:
-    return _code_hash(request)
+MINUTE_LIMIT = "10/minute"
+HOUR_LIMIT = "60/hour"
 
 
 async def bounded_body(request: Request) -> None:
@@ -95,6 +78,7 @@ _RESPONSES: dict[int | str, dict[str, Any]] = {
     411: {"model": ApiError, "description": "The length of the request is required"},
     413: {"model": ApiError, "description": "The request is too large"},
     429: {"model": RateLimitedBody, "description": "Too many reports"},
+    503: {"model": ApiError, "description": "The photo could not be saved"},
 }
 
 _FORM_BODY: dict[str, Any] = {
@@ -150,8 +134,9 @@ async def place_info(
         "plain text), where, when, anonymous, name, contact, photo (one picture) and "
         "turnstile_token. The words are a stranger's text: HTML is refused. A person "
         "who chose anonymous keeps no name or contact. The answer is only "
-        "{received: true}. Turnstile is checked; each visitor may send 5 a minute and "
-        "30 an hour, 2 an hour to one place, and one place takes 10 an hour (429). "
+        "{received: true}. Turnstile is checked; each visitor may send 10 a minute and "
+        "60 an hour, and one place takes 60 saved reports an hour (429). A photo that "
+        "cannot be stored gives 503; send the report without it. "
         "The same 404 as the form's page for every unavailable place."
     ),
     openapi_extra=_FORM_BODY,
@@ -160,12 +145,6 @@ async def place_info(
 )
 @limiter.limit(MINUTE_LIMIT, scope="cases-public-report-minute")
 @limiter.limit(HOUR_LIMIT, scope="cases-public-report-hour")
-@limiter.limit(
-    PLACE_VISITOR_LIMIT,
-    key_func=place_visitor_key,
-    scope="cases-public-report-place-visitor",
-)
-@limiter.limit(PLACE_LIMIT, key_func=place_key, scope="cases-public-report-place")
 async def send_report(*, request: Request, session: SessionDep, code: CodePath) -> Any:
     try:
         form = await request.form(

@@ -10,12 +10,14 @@ newest version of every hour of the observer is expected on the network ``GRACE`
 the latest of the hour, its last save and its approval. An approved version that is not
 there is told as not seen; a version that still waits for approval is told as that. An
 hour from before the last switch-on is not looked at: whoever turns the switch is there
-and looks. The send log only words the message; ``gms_sweeps.send_failed`` may tell about
-the same failed send.
+and looks. The send log words the message and gives a new send its own ``GRACE``
+(``Hour.is_overdue``); ``gms_sweeps.send_failed`` may tell about the same failed send.
 
-One message names every hour that a run finds, each version once, and one names the hours
-that arrived since. A failed look is tried once more. Each kind of failure is reported
-once a day. What was told is read back from the notifications themselves (``_codes``).
+One message names every hour that a run finds, and one names the hours that arrived
+since. A version is told once for each thing that is wrong with it: not approved, no
+send, waiting, failed, or sent and not seen. A failed look is tried once more. Each kind
+of failure is reported once a day. What was told is read back from the notifications
+themselves (``_codes``).
 
 Ours is recognised by content: our own file is encoded again and must agree with the
 report in the cache in every element that the wis2box mapping fills, and in the update
@@ -100,6 +102,13 @@ _POSITION: Final = ("latitude", "longitude")
 Verdict = Literal["seen", "not_seen", "unreadable_report", "own_report"]
 
 Handover = Literal["none", "queued", "failed", "done"]
+#: One letter for each, so that no message hides the one after it; ``d`` is a draft.
+_STEPS: Final[dict[Handover, str]] = {
+    "none": "n",
+    "queued": "q",
+    "failed": "f",
+    "done": "s",
+}
 
 
 @dataclass(frozen=True)
@@ -115,18 +124,25 @@ class Hour:
     approved: bool
     body: object
     sequence: int = 0
-    #: Only for the words of the message.
+    #: For the words of the message, and for its letter in ``code``.
     handover: Handover = "none"
+    #: When the newest send was queued, or handed to wis2box. None for a failed one:
+    #: nothing more is coming.
+    sent_from: datetime | None = None
 
     @property
     def code(self) -> str:
         """Day and hour, what is wrong, and the version; see ``_codes``."""
-        # A failed send has its own letter: sent again and not seen is news.
-        step = "d"
-        if self.approved:
-            step = "f" if self.handover == "failed" else "n"
+        step = _STEPS[self.handover] if self.approved else "d"
         hour = gate.valid_hour(self.observed_at)
         return f"{hour:%d%H}{step}{self.observation_id.hex[:6]}"
+
+    def is_overdue(self, now: datetime) -> bool:
+        """Whether a missing report may be told: a new send has ``GRACE`` of its own.
+
+        The hour is looked at meanwhile, so that its arrival is told without delay.
+        """
+        return self.sent_from is None or self.sent_from + GRACE <= now
 
     @property
     def seen_mark(self) -> str:
@@ -351,14 +367,17 @@ async def _hour(
     """The version of ``row``. ``send`` is its newest send: one that ended before the
     approval says nothing about what was approved."""
     handover: Handover = "none"
+    sent_from: datetime | None = None
     if send is not None and send.status == STATUS_QUEUED:
-        handover = "queued"
+        handover, sent_from = "queued", send.created_at
     elif (
         send is not None
         and row.approved
         and send.updated_at.replace(tzinfo=UTC) >= row.decided_at
     ):
-        handover = "done" if send.status == STATUS_SENT else "failed"
+        handover = "failed"
+        if send.status == STATUS_SENT:
+            handover, sent_from = "done", send.sent_at or send.updated_at
     # The number that ``sends.queue_wis2`` put into the file: a correction of a version
     # that never went out is a first report.
     numbered = row.supersedes_id is not None and (
@@ -374,6 +393,7 @@ async def _hour(
         body=row.body,
         sequence=len(await gate.ancestors(register, row.id)) if numbered else 0,
         handover=handover,
+        sent_from=None if sent_from is None else sent_from.replace(tzinfo=UTC),
     )
 
 
@@ -633,7 +653,8 @@ async def run(
                 if verdict == "seen":
                     seen.append(hour)
                 elif verdict == "not_seen":
-                    missing.append((hour, other_sender))
+                    if hour.is_overdue(moment):
+                        missing.append((hour, other_sender))
                 else:
                     unknown.append((hour, verdict))
         finally:

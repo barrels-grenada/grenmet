@@ -163,3 +163,19 @@ async def test_a_department_of_another_organisation_is_refused_on_both_routes(
             route, headers=auth(admin), json=_body(head, role, "dept_far")
         )
         assert refused.status_code == 400, (route, refused.text)
+
+
+async def test_a_person_with_no_employment_record_is_refused_on_both_routes(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    role = await _role(db_async, "stores-budget-director")
+    admin = await _superuser(db_async)
+    await make_department(db_async, "dept_b")
+    nobody = await make_user(db_async)  # an account, no employment anywhere
+    for route in (GRANTS, ADMIN_GRANTS):
+        refused = await async_client.post(
+            route,
+            headers=auth(admin),
+            json=_body(nobody, role, "dept_b", organisation_id="gaa"),
+        )
+        assert refused.status_code == 400, (route, refused.text)

@@ -122,7 +122,7 @@ def register() -> None:
         entity_type="stores_budget_request",
         entity_id_attr="request_id",
         label="Budget request decision",
-        sensitive=("note",),
+        sensitive=("note", "requested_amount_minor"),
     )
     registry.track(
         BudgetDeputy,

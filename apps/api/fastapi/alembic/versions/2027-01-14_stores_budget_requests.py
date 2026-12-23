@@ -73,34 +73,36 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "status IN ('draft', 'waiting_manager', 'waiting_director', "
             "'waiting_general', 'approved', 'received', 'rejected', 'cancelled')",
-            name="budget_request_status_check",
+            name=op.f("budget_request_status_check"),
         ),
         sa.CheckConstraint(
-            "basis IN ('budgeted', 'substitute')", name="budget_request_basis_check"
+            "basis IN ('budgeted', 'substitute')",
+            name=op.f("budget_request_basis_check"),
         ),
         sa.CheckConstraint(
             "budgeted_amount_minor >= 0 AND "
             f"budgeted_amount_minor <= {MAX_AMOUNT_MINOR} AND "
             "requested_amount_minor > 0 AND "
             f"requested_amount_minor <= {MAX_AMOUNT_MINOR}",
-            name="budget_request_amounts_check",
+            name=op.f("budget_request_amounts_check"),
         ),
         sa.CheckConstraint(
             "currency IN ('XCD', 'USD', 'EUR', 'GBP')",
-            name="budget_request_currency_check",
+            name=op.f("budget_request_currency_check"),
         ),
         sa.CheckConstraint(
-            "budget_year BETWEEN 2000 AND 2200", name="budget_request_budget_year_check"
+            "budget_year BETWEEN 2000 AND 2200",
+            name=op.f("budget_request_budget_year_check"),
         ),
-        sa.CheckConstraint("round >= 1", name="budget_request_round_check"),
+        sa.CheckConstraint("round >= 1", name=op.f("budget_request_round_check")),
         sa.CheckConstraint(
             "basis = 'budgeted' OR "
             "(replaces_item IS NOT NULL AND substitute_reason IS NOT NULL)",
-            name="budget_request_substitute_check",
+            name=op.f("budget_request_substitute_check"),
         ),
         sa.CheckConstraint(
             "(received_at IS NULL) = (received_by_user_id IS NULL)",
-            name="budget_request_receipt_check",
+            name=op.f("budget_request_receipt_check"),
         ),
         schema=SCHEMA,
     )
@@ -177,29 +179,31 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "step IN ('manager', 'director', 'general')",
-            name="budget_request_decision_step_check",
+            name=op.f("budget_request_decision_step_check"),
         ),
         sa.CheckConstraint(
             "decision IN ('approved', 'rejected', 'returned', 'not_needed')",
-            name="budget_request_decision_decision_check",
+            name=op.f("budget_request_decision_decision_check"),
         ),
-        sa.CheckConstraint("round >= 1", name="budget_request_decision_round_check"),
+        sa.CheckConstraint(
+            "round >= 1", name=op.f("budget_request_decision_round_check")
+        ),
         sa.CheckConstraint(
             "requested_amount_minor > 0 AND "
             f"requested_amount_minor <= {MAX_AMOUNT_MINOR}",
-            name="budget_request_decision_amount_check",
+            name=op.f("budget_request_decision_amount_check"),
         ),
         sa.CheckConstraint(
             "currency IN ('XCD', 'USD', 'EUR', 'GBP')",
-            name="budget_request_decision_currency_check",
+            name=op.f("budget_request_decision_currency_check"),
         ),
         sa.CheckConstraint(
             "decision IN ('approved', 'not_needed') OR note IS NOT NULL",
-            name="budget_request_decision_note_check",
+            name=op.f("budget_request_decision_note_check"),
         ),
         sa.CheckConstraint(
             "(decision = 'not_needed') = (decided_by_user_id IS NULL)",
-            name="budget_request_decision_person_check",
+            name=op.f("budget_request_decision_person_check"),
         ),
         schema=SCHEMA,
     )

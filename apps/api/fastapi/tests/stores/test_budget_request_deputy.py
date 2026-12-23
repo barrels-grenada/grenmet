@@ -63,24 +63,96 @@ async def test_nobody_names_themselves_deputy(
     assert got.json()["user_id"] is None
 
 
-async def test_the_deputy_is_not_changed_while_the_changer_has_a_request_waiting(
+async def test_a_deputy_the_asker_named_does_not_count_for_the_askers_requests(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    first = await person(db_async, "dept_a", READ)
-    await name_deputy(db_async, async_client, first)
+    candidate = await person(db_async, "dept_a", READ)
     admin = await person(
         db_async, "dept_hq", READ, WRITE, GENERAL, DEPUTY_ADMIN, scope=ALL
     )
-    # Not at the last step yet: the change would be made one step too early.
-    created = await asked(async_client, admin, submit=True)
-    assert created["status"] == "waiting_manager"
-    second = await person(db_async, "dept_a", READ)
-    refused = await _put(async_client, admin, second)
+    assert (await _put(async_client, admin, candidate)).status_code == 200
+    draft = await asked(async_client, admin)
+    refused = await act(async_client, admin, draft["id"], "submit")
     assert refused.status_code == 409
-    assert "your own" in refused.json()["detail"]
+    assert "named this deputy yourself" in refused.json()["detail"]
 
-    assert (await act(async_client, admin, created["id"], "cancel")).status_code == 200
-    assert (await _put(async_client, admin, second)).status_code == 200
+    # Another administrator naming the same person again is the way out.
+    other = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
+    assert (await _put(async_client, other, candidate)).status_code == 200
+    assert len(await told(db_async, candidate, n.BUDGET_DEPUTY_NAMED)) == 2
+    sent = await act(async_client, admin, draft["id"], "submit")
+    assert sent.status_code == 200, sent.text
+
+
+async def test_a_request_reaching_the_last_step_skips_a_deputy_its_asker_named(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    candidate = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, candidate)
+    admin = await person(
+        db_async, "dept_hq", READ, WRITE, GENERAL, DEPUTY_ADMIN, scope=ALL
+    )
+    created = await asked(async_client, admin, submit=True)
+    # The asker names the same person again while the request is on its way.
+    assert (await _put(async_client, admin, candidate)).status_code == 200
+    await _through_first_two(async_client, db_async, created["id"])
+    detail = (await read(async_client, admin, created["id"])).json()
+    assert detail["waiting_for_deputy"] is True
+    assert (await read(async_client, candidate, created["id"])).status_code == 404
+
+    other = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
+    assert (await _put(async_client, other, candidate)).status_code == 200
+    done = await act(async_client, candidate, created["id"], "approve")
+    assert done.status_code == 200, done.text
+
+
+async def test_the_deputy_is_read_fresh_when_the_request_reaches_the_last_step(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    import asyncio
+
+    from sqlalchemy import select
+
+    from src.stores.models import BudgetDeputy
+
+    first = await person(db_async, "dept_a", READ)
+    second = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, first)
+    boss = await _boss(db_async)
+    created = await asked(async_client, boss, submit=True)
+    await act(
+        async_client, await manager(db_async, "dept_hq"), created["id"], "approve"
+    )
+
+    head = await director(db_async, "dept_hq")
+    # A second session is naming another deputy, not yet committed, while the
+    # director approves: the approval waits for the row, then reads the new deputy.
+    row = await db_async.scalar(
+        select(BudgetDeputy)
+        .where(BudgetDeputy.organisation_id == "gaa")
+        .with_for_update()
+    )
+    assert row is not None
+    row.user_id = second.id
+    await db_async.flush()
+    approval = asyncio.create_task(act(async_client, head, created["id"], "approve"))
+    await asyncio.sleep(1.5)
+    assert not approval.done()
+    await db_async.commit()
+    assert (await approval).status_code == 200
+    assert (await read(async_client, second, created["id"])).status_code == 200
+    assert (await read(async_client, first, created["id"])).status_code == 404
+
+
+async def test_an_account_that_is_not_active_cannot_be_named_deputy(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    candidate = await person(db_async, "dept_a", READ)
+    candidate.is_active = False
+    await db_async.commit()
+    admin = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
+    refused = await _put(async_client, admin, candidate)
+    assert refused.status_code == 422
 
 
 # --- A request keeps the deputy it reached the last step with -----------------------
@@ -170,6 +242,9 @@ async def test_a_deputy_who_lost_the_role_hands_the_request_to_the_next_one_name
         delete(UserRoleAssignment).where(UserRoleAssignment.user_id == first.id)
     )
     await db_async.commit()
+    assert (await read(async_client, boss, created["id"])).json()[
+        "waiting_for_deputy"
+    ] is True
     second = await person(db_async, "dept_a", READ)
     await name_deputy(db_async, async_client, second)
     assert (

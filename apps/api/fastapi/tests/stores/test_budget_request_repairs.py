@@ -285,7 +285,9 @@ def test_amounts_details_reasons_and_notes_are_marked_sensitive() -> None:
         "requested_amount_minor",
         "receipt_note",
     } <= registry.sensitive_fields("stores_budget_request")
-    assert "note" in registry.sensitive_fields("stores_budget_request_decision")
+    assert {"note", "requested_amount_minor"} <= registry.sensitive_fields(
+        "stores_budget_request_decision"
+    )
 
 
 # --- 7. The organisation is in the query that takes the lock ------------------------

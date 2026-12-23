@@ -134,10 +134,9 @@ async def create_user_role_assignment(
     ):
         raise AppException("Target must belong to the appointed department", 400)
     if (
-        employment is not None
-        and db_assignment.scope == RoleAssignmentScope.DEPARTMENT
+        db_assignment.scope == RoleAssignmentScope.DEPARTMENT
         and role.name in OTHER_DEPARTMENT_ROLES
-        and employment.organisation_id != organisation_id
+        and (employment is None or employment.organisation_id != organisation_id)
     ):
         raise AppException(
             "Target must be employed in the department's organisation", 400

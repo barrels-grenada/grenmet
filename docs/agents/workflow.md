@@ -224,15 +224,14 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
   `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
 **Agents act on GitHub as the App `barrels-factory`, not as the owner
-(ADR-0084, #3985).** On a machine that has the App key, run every PR, comment
-and issue command through `scripts/agents/gh-as-app` instead of bare `gh`:
-`scripts/agents/gh-as-app pr create ...`. `land.mjs` uses it for its merge command.
+(ADR-0084, #3985).** On a machine that has the App key, run PR, comment
+and issue commands through `scripts/agents/gh-as-app`; `land.mjs` does so for its
+merge. Post review records with the member's login: the gate counts only members.
 It mints a one-hour installation token (`scripts/agents/app-token.mjs`), caches
 it at `~/.cache/grenmet-factory/` (mode 0600, reused until 5 minutes before
 expiry) and runs `gh` with it. With no key it warns on stderr and runs plain
-`gh` with the owner's login. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
-also works, but the hook refuses a `GH_TOKEN=` prefix on some shapes, so prefer
-the wrapper. Once the owner applies the `dev` ruleset, GitHub requires the
+`gh` with the owner's login; with a key but no token it stops. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
+also works, but the hook refuses some shapes. Once the owner applies the `dev` ruleset, GitHub requires the
 owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
 an App-authored PR that touches one cannot merge until the owner does.
 
@@ -240,7 +239,7 @@ an App-authored PR that touches one cannot merge until the owner does.
   `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
   token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
   and every caller falls back to the owner's `gh` login. If the App is
-  suspended, agents fall back the same way with a warning.
+  suspended, calls stop until one of these is done.
 - **Key rotation:** in the App settings (organisation, Developer settings) the
   owner generates a new private key, writes it to
   `~/.config/grenmet-factory/barrels-factory.pem` (mode 0600, outside every repo,

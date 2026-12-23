@@ -38,6 +38,7 @@ import {
 } from "./land.mjs";
 import { verdictFor } from "./review-gate.mjs";
 
+const APP_STOPPED = /gh-as-app: stopped, gh was not run/u;
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
   "API Client Generation": "ci-api-client.yml",
@@ -1706,7 +1707,7 @@ test("an unreadable timeline does not invent an ejection", () => {
 });
 
 // A fake gh on PATH that says which token it got; no real key is read.
-function asApp(args, { key }) {
+function asApp(args, { key, token = true }) {
   const root = mkdtempSync(join(tmpdir(), "land-gh-"));
   const saved = { ...process.env };
   try {
@@ -1722,7 +1723,9 @@ function asApp(args, { key }) {
       writeFileSync(
         join(cache, "token-77.json"),
         JSON.stringify({
-          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+          expires_at: new Date(
+            Date.now() + (token ? 3_600_000 : -1)
+          ).toISOString(),
           token: "app-token-test",
         })
       );
@@ -1757,6 +1760,10 @@ test("only the pinned merge command runs as the App, and only where its key exis
     "token=\n",
     "an App token cannot answer reads such as gh api user"
   );
+  const stopped = asApp(pinned, { key: true, token: false });
+  assert.notEqual(stopped.status, 0);
+  assert.equal(stopped.stdout, "", "no merge with another login");
+  assert.match(stopped.stderr, APP_STOPPED, "the reason reaches the report");
   const fallback = asApp(pinned, { key: false });
   assert.equal(fallback.stdout, "token=\n");
   assert.equal(

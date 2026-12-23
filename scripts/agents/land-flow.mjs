@@ -240,8 +240,11 @@ function readCi(gh, number, repo) {
   return { checks: list, head: pull.headRefOid, state: pull.state };
 }
 
+const sameSha = (one, other) =>
+  String(one).toLowerCase() === other.toLowerCase();
+
 /**
- * Bounded foreground wait for CI. Returns pass, fail, timeout or unreadable.
+ * Bounded foreground wait for CI. Returns pass, fail, timeout, unreadable or other-head.
  * No checks yet counts as pending (they register a few seconds after a push).
  */
 export function waitForCi(gh, options, { wait, now }) {
@@ -250,6 +253,8 @@ export function waitForCi(gh, options, { wait, now }) {
     const ci = readCi(gh, options.number, options.repo);
     if (ci === null) return { state: "unreadable" };
     if (ci.state !== "OPEN") return { ...ci, state: "closed" };
+    if (options.head && !sameSha(ci.head, options.head))
+      return { ...ci, state: "other-head" };
     const summary = summariseChecks(ci.checks);
     if (summary.total > 0 && summary.pending.length === 0)
       return {
@@ -800,6 +805,14 @@ function ciWaitStop(ctx) {
   if (ci.state === "closed") {
     say("ci", `the PR is ${clean(ci.state)}, not open`);
     return finish(EXIT.BLOCKED, "not-open");
+  }
+  // Before any comment is written: a marker or override names the head it is for.
+  if (ci.state === "other-head") {
+    say(
+      "ci",
+      `the PR head is ${clean(String(ci.head))}, not the reviewed ${options.head}; nothing was posted, review the new head`
+    );
+    return finish(EXIT.BLOCKED, "head-changed");
   }
   if (ci.state === "timeout") {
     say(

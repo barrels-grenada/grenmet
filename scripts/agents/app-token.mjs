@@ -11,8 +11,8 @@
 // A token lasts one hour. It is cached in a 0600 file under
 // ~/.cache/grenmet-factory/ and reused until 5 minutes before it expires.
 //
-// Exit codes: 0 token printed; 2 no key or config (callers may fall back to the
-// owner's gh login); 3 the key exists but GitHub refused to mint a token.
+// Exit codes: 0 token printed; 2 no key or config (gh-as-app falls back to the
+// owner's gh login only without a key); 3 the key exists but GitHub refused to mint a token.
 // The key and the token are never written to stderr or any log.
 // Overrides for tests: GRENMET_FACTORY_CONFIG_DIR, GRENMET_FACTORY_CACHE_DIR.
 
@@ -62,7 +62,7 @@ export function loadConfig(configDir) {
   const configPath = join(configDir, CONFIG_FILE);
   if (!(existsSync(keyPath) && existsSync(configPath))) {
     throw new AppTokenError(
-      `no GitHub App key: expected ${keyPath} and ${configPath}. Fall back to the owner's gh login (ADR-0084).`,
+      `no GitHub App key: expected ${keyPath} and ${configPath}. See ADR-0084.`,
       2
     );
   }

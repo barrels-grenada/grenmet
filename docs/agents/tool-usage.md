@@ -10,7 +10,7 @@
 - For multi-file changes, trace impact across types, config, and related files first.
 - When delegating to a sub-agent, include the Blast-Radius Gate and the relevant
   nested `AGENTS.md` paths in its brief — it starts cold.
-- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--gate] [--merge]` (`--merge` runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand. The whole routine (CI wait, failure lines, merge, dev run, cleanup, run summary): `node scripts/agents/land-flow.mjs <pr> [--dry-run]`.
+- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> --gate`, then `--merge --head <full reviewed sha>` (runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Never retype that pipeline by hand. The whole routine (CI wait, failure lines, merge, dev run, cleanup, run summary): `node scripts/agents/land-flow.mjs <pr> --head <full reviewed sha>`.
 
 ## Browsers, MCP servers and plugins
 
@@ -54,7 +54,7 @@ claims and merges into `dev`, so GitHub sees the App, not the owner (ADR-0084).
 It runs `gh` with a cached one-hour installation token from
 `node scripts/agents/app-token.mjs` (key and ids in `~/.config/grenmet-factory/`,
 cache in `~/.cache/grenmet-factory/`, both mode 0600). With no key it warns and
-falls back to the owner's `gh` login. Rollback: `GRENMET_FACTORY_APP=off`, or
+uses the owner's `gh` login; with a key but no token it stops. Rollback: `GRENMET_FACTORY_APP=off`, or
 delete the cache or the key. Key rotation and the full rule:
 [workflow.md](workflow.md). Never print or copy the key or a token.
 

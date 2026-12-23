@@ -424,12 +424,35 @@ test("no file, bad content or a link means one slot", async () => {
     "2 3",
     "2\n3\n",
     "a[$(id)]",
+    `4${"\n".repeat(63)}trash`,
+    "2\r\n",
+    "2\0",
+    "2.",
+    "2x",
   ])
     await assertSlots(machine(bad), 1, UNSET, `content ${JSON.stringify(bad)}`);
   const linked = machine();
   writeFileSync(join(linked, "elsewhere"), "2\n");
   symlinkSync(join(linked, "elsewhere"), slotsPath(linked));
   await assertSlots(linked, 1, UNSET, "link");
+});
+
+test("a slots file that cannot be used is reported in one line", () => {
+  const said = (content) => {
+    const home = machine(content);
+    try {
+      const { stderr } = spawnSync(heavy, ["true"], {
+        encoding: "utf8",
+        env: env(home, UNSET),
+      });
+      return stderr.split("\n").filter((line) => line.includes("config/heavy"));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  };
+  assert.equal(said("two").length, 1);
+  assert.deepEqual(said("2\n"), []);
+  assert.deepEqual(said(), []);
 });
 
 test("HEAVY_SLOTS wins, but never above the machine's number when the file exists", async () => {

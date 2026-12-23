@@ -430,12 +430,31 @@ test("without the reviewed head a run stops before it reads or changes anything"
   assert.equal(landed, false);
 });
 
-test("the reviewed head is passed on to land, not the head read from the PR", () => {
+test("the reviewed head is passed on to land", () => {
   const h = harness();
-  h.code(["7", "--head", H1]);
+  h.code(["7", "--head", HEAD]);
   const args = h.landCalls[0];
   assert.ok(args.includes("--merge"));
-  assert.equal(args[args.indexOf("--head") + 1], H1);
+  assert.equal(args[args.indexOf("--head") + 1], HEAD);
+});
+
+test("when the PR has another head than the reviewed one nothing is posted", () => {
+  const cases = [
+    [{ checks: [RED] }, []],
+    [{ files: [ORDINARY] }, ["--no-ui-check", "looked at it"]],
+    [{ checks: [PENDING] }, []],
+  ];
+  for (const [state, flags] of cases) {
+    const h = harness(state);
+    assert.equal(h.code(["7", "--head", H1, ...flags]), EXIT.BLOCKED);
+    assert.ok(has(h.out, `the PR head is ${HEAD}, not the reviewed ${H1}`));
+    assert.deepEqual(h.posts, []);
+    assert.equal(
+      h.calls.some((call) => call[0] === "pr" && call[1] === "comment"),
+      false
+    );
+    assert.equal(h.landCalls.length, 0);
+  }
 });
 
 test("a full run merges through land, checks dev, cleans and summarises", () => {

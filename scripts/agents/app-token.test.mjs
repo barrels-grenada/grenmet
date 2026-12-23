@@ -22,6 +22,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const NO_KEY = /no GitHub App key/u;
 const WARNING = /WARNING no App token/u;
+const STOPPED = /gh-as-app: stopped, gh was not run/u;
 const REFUSED = /HTTP 401/u;
 const BEARER = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/u;
 const PLAIN_GH = /gh token=none args=pr list/u;
@@ -230,6 +231,33 @@ test("gh-as-app falls back to plain gh with a warning when no key exists", () =>
   assert.equal(result.status, 0);
   assert.match(result.stdout, PLAIN_GH);
   assert.match(result.stderr, WARNING);
+});
+
+test("gh-as-app stops when GitHub refuses a token for the key", () => {
+  const preload =
+    "data:text/javascript,globalThis.fetch=async()=>({ok:false,status:401})";
+  const result = runWrapper((root) => ({
+    GRENMET_FACTORY_CACHE_DIR: join(root, "cache"),
+    GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+    NODE_OPTIONS: `--import=${preload}`,
+  }));
+  assert.equal(result.status, 3);
+  assert.equal(result.stdout, "", "gh never ran");
+  assert.match(result.stderr, STOPPED);
+  assert.match(result.stderr, REFUSED);
+});
+
+test("gh-as-app stops when the key is there but its ids are not", () => {
+  const result = runWrapper((root) => {
+    rmSync(join(root, "config", "barrels-factory.json"));
+    return {
+      GRENMET_FACTORY_CACHE_DIR: join(root, "cache"),
+      GRENMET_FACTORY_CONFIG_DIR: join(root, "config"),
+    };
+  });
+  assert.equal(result.status, 3);
+  assert.equal(result.stdout, "", "gh never ran");
+  assert.match(result.stderr, STOPPED);
 });
 
 test("gh-as-app uses a cached App token when one is valid", () => {

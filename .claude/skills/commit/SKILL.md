@@ -14,7 +14,7 @@ Claude Code fills these in; in Codex, run the commands.
 
 ## Your task
 
-**A writing role** (`builder`, `designer`, `api-engineer`, `integrator`) does steps
+**A writing role** (`builder`, `api-engineer`, `integrator`) does steps
 1 to 3, the push and point 1 of step 4, and the recap of step 7, then stops.
 Reviews, the merge gate, landing and the alert belong to the lead.
 
@@ -62,11 +62,11 @@ Reviews, the merge gate, landing and the alert belong to the lead.
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
    3. Get the fresh-context reviews of that head (`team-roles` skill: `code-reviewer`
-      and `security-reviewer`), write each to a file and post it:
+      and `security-reviewer`), post each from a file:
       `gh pr comment <num> --body-file <file>`. One comment per reviewer, each
-      on its own line: `**Fresh-context review**`, `Reviewer: code-reviewer`,
-      `Head: <full head sha>`, the findings, then `Verdict: no blocking
-      findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
+      on its own line: `**Fresh-context review**`, `Reviewer: <its real role>`,
+      `Head: <full head sha>`, the findings, then `Verdict: <its
+      own words>` (`docs/agents/workflow.md` → Review layers). Fix or answer each
       finding. On a standard-risk PR the review also covers migration safety,
       money paths, authorisation, privacy and test gaps. A `risk:high` PR also
       needs a clean `security-reviewer` pass, named in the PR body, and

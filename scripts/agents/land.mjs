@@ -173,11 +173,11 @@ export function clean(text, limit = TEXT_LIMIT) {
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
 
-// The merge itself runs as the App barrels-factory (ADR-0084); without its key
-// the wrapper warns and uses the login of `gh`. Reads stay on plain `gh`: an App
+// The merge itself runs as the App barrels-factory (ADR-0084). Without its key
+// the wrapper warns and uses the login of `gh`; with a key but no token it stops. Reads stay on plain `gh`: an App
 // token cannot answer `gh api user`, which land-flow.mjs needs.
 const GH_AS_APP = fileURLToPath(new URL("./gh-as-app", import.meta.url));
-const APP_WARNING = /^gh-as-app: .*\n?/gmu;
+const APP_WARNING = /^gh-as-app: WARNING .*\n?/gmu;
 
 /** Runs `gh`; tests pass their own runner with the same shape. */
 export function defaultGh(args, { input } = {}) {

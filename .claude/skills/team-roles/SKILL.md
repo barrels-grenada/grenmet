@@ -47,7 +47,7 @@ Use `designer`, `api-engineer` and `integrator` together when a feature has a pa
 3. Until the client exists, the page keeps its pretend data in one clearly named file.
 4. A contract change goes through the `integrator`, who tells both.
 5. The `integrator` brings both branches into its own, API first, and opens the only PR.
-6. After the merge the lead removes each contributor's worktree with `node scripts/agents/worktree-clean.mjs --root ~/worktrees/grenmet --remove <path>`. The sweep keeps it: its branch has no PR.
+6. The integrator removes no contributor's worktree. It checks branch and head against the handoff and shows `node scripts/agents/worktree-clean.mjs --root ~/worktrees/grenmet`; the lead or owner removes.
 
 ## Who uses which skill
 

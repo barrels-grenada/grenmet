@@ -495,7 +495,8 @@ function useFollowLists(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `now` tries again at the next tick after a read that failed
   useEffect(() => {
     if (id === null) return;
-    client.prefetchQuery({
+    // prefetchQuery never rejects: `now` reads again at the next tick.
+    void client.prefetchQuery({
       ...aviationmetGetTafQueryOptions({
         headers: { ...BACKGROUND_READ, "X-Barrels-Organisation": organisation },
         path: { taf_id: id },

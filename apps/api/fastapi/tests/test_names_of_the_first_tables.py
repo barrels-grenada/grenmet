@@ -174,12 +174,21 @@ def _as_it_was(taken: Taken) -> Callable[[Config], None]:
     return lambda config: config.attributes["connection"].execute(text(taken.as_it_was))
 
 
+def _partly_as_it_was(taken: Taken) -> Callable[[Config], None]:
+    """Every second key has its old name, and the old indexes are gone."""
+    old = [line for line in taken.as_it_was.split(";") if "RENAME" in line][::2]
+    return lambda config: config.attributes["connection"].execute(text(";".join(old)))
+
+
+@pytest.mark.parametrize("state", [_as_it_was, _partly_as_it_was])
 @both
 def test_an_older_database_ends_with_the_names_of_a_new_one(
-    new_database: Callable[[], Engine], taken: Taken
+    new_database: Callable[[], Engine],
+    taken: Taken,
+    state: Callable[[Taken], Callable[[Config], None]],
 ) -> None:
     older, newer = new_database(), new_database()
-    before = _run(older, taken, _to(taken.before), _as_it_was(taken))
+    before = _run(older, taken, _to(taken.before), state(taken))
     assert before != _run(newer, taken, _to(taken.before))
     assert _run(older, taken, _to(taken.after)) == _run(newer, taken, _to(taken.after))
 

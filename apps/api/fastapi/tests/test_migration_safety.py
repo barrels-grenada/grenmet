@@ -45,14 +45,19 @@ WAIVER = re.compile(r"#\s*migration-safety:\s*\S")
 OPAQUE_WAIVER = re.compile(r"#\s*migration-safety:\s*no destructive ops\b")
 # Deletes, renames, truncates or retypes data: only in a contract step.
 DESTRUCTIVE_SQL = re.compile(
-    r"\b(DROP|TRUNCATE|RENAME(?!\s+CONSTRAINT\b)|SET\s+NOT\s+NULL)\b"
+    r"\b(DROP|TRUNCATE|RENAME|SET\s+NOT\s+NULL)\b"
     r"|\bALTER\s+(COLUMN\s+)?\S+\s+(SET\s+DATA\s+)?TYPE\b",
     re.IGNORECASE,
 )
 # Locks a live table or builds an index on it without deleting anything: waivable.
 LOCKING_SQL = re.compile(
-    r"\b(LOCK\s+TABLE|RENAME\s+CONSTRAINT"
-    r"|CREATE\s+(UNIQUE\s+)?INDEX(?!\s+CONCURRENTLY))\b",
+    r"\b(LOCK\s+TABLE|CREATE\s+(UNIQUE\s+)?INDEX(?!\s+CONCURRENTLY))\b",
+    re.IGNORECASE,
+)
+# The whole text gives one constraint another name: no data is touched, so it is
+# waivable like a lock. Anything beside it in the same text makes it destructive again.
+CONSTRAINT_NAME_SQL = re.compile(
+    r"\s*ALTER\s+TABLE\s+[^\s;]+\s+RENAME\s+CONSTRAINT\s+[^\s;]+\s+TO\s+[^\s;]+\s*;?\s*",
     re.IGNORECASE,
 )
 # SQLAlchemy Core builders cannot express DDL, so executing one is data work.
@@ -281,7 +286,11 @@ def _destructive(
             return "alter_column makes an existing column NOT NULL (fails on existing NULLs)"
     if method == "execute":
         text = sql.text(call.args[0] if call.args else None)
-        if text is not None and DESTRUCTIVE_SQL.search(text):
+        if (
+            text is not None
+            and DESTRUCTIVE_SQL.search(text)
+            and not CONSTRAINT_NAME_SQL.fullmatch(text)
+        ):
             return "raw SQL drops, renames, truncates, retypes or sets NOT NULL"
     return None
 
@@ -326,11 +335,10 @@ def _call_problem(
         return f"{method} on an existing table takes a lock and validates every row; add it NOT VALID and validate in a later release"
     if method == "execute":
         text = sql.text(call.args[0] if call.args else None)
+        if text is not None and CONSTRAINT_NAME_SQL.fullmatch(text):
+            return "raw SQL renames a constraint the running release may name"
         if text is not None and LOCKING_SQL.search(text):
-            return (
-                "raw SQL locks a table, renames a constraint or builds an index "
-                "without CONCURRENTLY"
-            )
+            return "raw SQL locks a table or builds an index without CONCURRENTLY"
     return None
 
 
@@ -638,6 +646,24 @@ def test_unsafe_operations_are_reported(body: str, expected: str) -> None:
 )
 def test_safe_or_waived_operations_pass(body: str) -> None:
     assert check_source(f"def upgrade():\n    {body}\n", "x.py") == []
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "ALTER TABLE users RENAME CONSTRAINT a TO b; DELETE FROM users",
+        "ALTER TABLE users RENAME CONSTRAINT a TO b;TRUNCATE users",
+        "ALTER TABLE users RENAME constraint$old TO age",
+        "ALTER TABLE users RENAME COLUMN age TO years",
+        "ALTER TABLE users RENAME TO people",
+    ],
+)
+def test_a_reason_for_the_name_of_a_constraint_covers_nothing_else(
+    statement: str,
+) -> None:
+    body = f'op.execute("{statement}")  # migration-safety: no code uses it'
+    [problem] = check_source(f"def upgrade():\n    {body}\n", "x.py")
+    assert "raw SQL drops, renames" in problem.message
 
 
 def test_tables_created_in_the_same_migration_are_free_to_shape() -> None:

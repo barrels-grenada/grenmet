@@ -11,7 +11,7 @@ from src.baseline.product_author import AuthorDep, ProductAuthor
 from src.exceptions import AuthorizationError, ProductValidationError
 from src.models import ApiError
 from src.utils.query_types import SqlText
-from src.wxwatch.dependencies import ImageSession
+from src.weather_archive import ImageSession
 
 from . import service as nhc_service
 from .schemas import (

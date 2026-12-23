@@ -2,14 +2,11 @@
 
 import base64
 
-from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+from src import weather_archive
 from src.guidance_schemas import ProductGuidance
 from src.nhc import service as nhc_service
-from src.wxwatch import database
-from src.wxwatch.assets import snapshot
-from src.wxwatch.config import wxwatch_settings
 
 from .exceptions import ProductValidationError, WeatherUnavailable
 
@@ -59,7 +56,7 @@ def compose(
 async def validate(guidance: ProductGuidance | None) -> ProductGuidance | None:
     if guidance is None or not guidance.sources:
         return guidance
-    session = database.create_session()
+    session = weather_archive.create_session()
     if session is None:
         raise WeatherUnavailable()
     async with session:
@@ -72,46 +69,29 @@ async def validate(guidance: ProductGuidance | None) -> ProductGuidance | None:
 async def images(guidance: ProductGuidance | None) -> dict[str, str]:
     if guidance is None or not guidance.graphics:
         return {}
-    session = database.create_session()
+    session = weather_archive.create_session()
     if session is None:
         raise WeatherUnavailable()
     result = {}
     async with session:
         for graphic in guidance.graphics:
-            rows = (
-                await session.execute(
-                    text("""SELECT r.backend_key,r.object_key,a.sha256,a.byte_size
-                FROM archive_edition_assets ea JOIN archive_assets a ON a.id=ea.asset_id
-                JOIN archive_replicas r ON r.asset_id=a.id WHERE ea.edition_id=:edition AND a.id=:asset
-                AND r.state='verified' AND r.verified_sha256=a.sha256"""),
-                    {"edition": graphic.edition_id, "asset": graphic.asset_id},
-                )
-            ).mappings()
-            found = False
-            for row in rows:
-                root = wxwatch_settings.LOCAL_ASSET_ROOTS.get(row["backend_key"])
-                if root is None:
-                    continue
-                stream, media = await run_in_threadpool(
-                    snapshot, root, row["object_key"], row["sha256"], row["byte_size"]
-                )
-                try:
-                    if not media.startswith("image/"):
-                        raise ProductValidationError(
-                            ["Selected graphic is not a verified image"]
-                        )
-                    result[str(graphic.asset_id)] = (
-                        "data:"
-                        + media
-                        + ";base64,"
-                        + base64.b64encode(
-                            await run_in_threadpool(stream.read)
-                        ).decode()
-                    )
-                    found = True
-                finally:
-                    stream.close()
-                break
-            if not found:
+            found = await weather_archive.open_graphic(
+                session, graphic.edition_id, graphic.asset_id
+            )
+            if found is None:
                 raise WeatherUnavailable()
+            stream, media = found
+            try:
+                if not media.startswith("image/"):
+                    raise ProductValidationError(
+                        ["Selected graphic is not a verified image"]
+                    )
+                result[str(graphic.asset_id)] = (
+                    "data:"
+                    + media
+                    + ";base64,"
+                    + base64.b64encode(await run_in_threadpool(stream.read)).decode()
+                )
+            finally:
+                stream.close()
     return result

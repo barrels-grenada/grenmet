@@ -42,6 +42,20 @@ TEXTS = [
 ]
 
 
+def test_an_empty_value_in_the_environment_means_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The deployment passes a variable nobody set as an empty text. With an empty topic
+    the file would lie where wis2box looks for nothing, and the look at the network
+    would find no report of ours."""
+    for name in ("WIS2BOX_TOPIC_HIERARCHY", "WIS2BOX_S3_BUCKET", "WIS2BOX_WIGOS_ID"):
+        monkeypatch.setenv(name, "")
+    config = Wis2boxConfig(_env_file=None)
+    assert config.WIS2BOX_TOPIC_HIERARCHY == FOLDER
+    assert config.WIS2BOX_S3_BUCKET == "wis2box-incoming"
+    assert config.WIS2BOX_WIGOS_ID == "0-20000-0-78958"
+
+
 def _writer_from_before(root: Path) -> Callable[[str, str], None]:
     """eRegister's own directory writer, as it was."""
 

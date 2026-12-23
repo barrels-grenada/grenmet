@@ -314,6 +314,7 @@ async def update_user(
             session,
             email=previous_email,
             change=account_notices.Change.PASSWORD_CHANGED,
+            kind="broadcast",
         )
     await session.commit()
     await session.refresh(db_user)
@@ -1125,7 +1126,8 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
-        kind="requested",
+        # Without an actor the person deleted their own account.
+        kind="requested" if actor is None else "broadcast",
         transactional=True,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(notice),

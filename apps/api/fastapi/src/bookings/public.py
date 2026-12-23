@@ -620,8 +620,9 @@ async def queue_customer_email(
     message: layout.EmailCard,
     dedupe_key: str,
     *,
-    kind: recipients.EmailKind = "broadcast",
+    kind: recipients.EmailKind,
 ) -> None:
+    """``kind`` is ``requested`` for the answer to what the customer did or asked for."""
     if not managed.contact.email:
         return
     sender = await business_identity(

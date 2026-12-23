@@ -685,6 +685,7 @@ async def _cancel(
         managed,
         email(public.build_mail(managed), booking.cancel_reason),
         dedupe_key,
+        kind="broadcast",
     )
     await session.flush()
     return await _detail(session, managed)
@@ -753,6 +754,7 @@ async def reschedule(
             public.build_mail(managed), confirmed=current is BookingStatus.CONFIRMED
         ),
         f"booking-rescheduled-by-studio:{booking.id}:{move}",
+        kind="broadcast",
     )
     await session.flush()
     return await _detail(session, managed)
@@ -910,6 +912,7 @@ async def create_booking(
                 public.build_mail(managed, issued.token), confirmed=True
             ),
             f"booking-confirmation:{booking.id}",
+            kind="broadcast",
         )
     await session.flush()
     detail = await _detail(session, managed)

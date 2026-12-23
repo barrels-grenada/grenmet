@@ -190,7 +190,8 @@ async def _deliver(
     if skip_reason:
         delivery.status = DeliveryStatus.SKIPPED.value
         delivery.last_error = skip_reason
-        delivery.next_retry_at = None
+        if skip_reason == recipients.HELD:
+            delivery.next_retry_at = None
         return
     assert notification is not None
     assert user is not None
@@ -450,6 +451,7 @@ async def send_outbound_row(
 async def _deliver_outbound(
     session: AsyncSession, row: OutboundEmail, sender: Sender
 ) -> None:
+    # A row from before the outbox does not say its kind: outside production it is held.
     row.attempts += 1
     skip_reason = await _outbound_skip_reason(session, row, None)
     if skip_reason:
@@ -465,6 +467,7 @@ async def _deliver_outbound(
         await email_module.run_send(
             sender,
             email_to=row.to_email,
+            kind=None,
             subject=subject,
             html_content=html,
             idempotency_key=outbound_idempotency_key(row),

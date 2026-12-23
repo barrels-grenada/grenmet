@@ -656,6 +656,64 @@ test("notification recipient policy rejects malformed domains without echoing th
     }
   }
 });
+
+const STAGING_SECRET_LINE =
+  /^\s+NON_PRODUCTION_RECIPIENTS: \$\{\{ inputs\.environment == 'staging' && secrets\.NON_PRODUCTION_RECIPIENTS \|\| '' \}\}$/u;
+
+test("staging gets the list of test recipients, and production never does", () => {
+  for (const [environment, configured, expected] of [
+    ["staging", undefined, ""],
+    ["staging", " , ", ""],
+    [
+      "staging",
+      " Tester@example.test, team.example.test,",
+      "Tester@example.test,team.example.test",
+    ],
+    ["production", "tester@example.test", ""],
+    // Not even read there, so a mistake cannot stop a production deploy.
+    ["production", "not an address", ""],
+  ]) {
+    const { output, result } = renderFor(environment, {
+      NON_PRODUCTION_RECIPIENTS: configured,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "NON_PRODUCTION_RECIPIENTS"),
+      `NON_PRODUCTION_RECIPIENTS=${JSON.stringify(expected)}`
+    );
+  }
+});
+
+test("a list of test recipients that is wrong or open to the public stops the deploy, unnamed", () => {
+  for (const configured of [
+    "*",
+    "*@example.test",
+    "tester@example",
+    "tester@example.test; other@example.test",
+    "Tester <tester@example.test>",
+    "tester@example.test\nDO_NOT_ECHO=1",
+    "gmail.com",
+    "tester@example.test, Outlook.com",
+  ]) {
+    const { result } = renderFor("staging", {
+      NON_PRODUCTION_RECIPIENTS: configured,
+    });
+    assert.notEqual(result.status, 0, configured);
+    assert.ok(result.stderr.includes("NON_PRODUCTION_RECIPIENTS"));
+    assert.equal(result.stderr.includes(configured), false);
+    assert.equal(result.stderr.includes("tester@"), false);
+  }
+});
+
+test("the deploy passes the test recipients as a secret, and to staging only", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const lines = workflow
+    .split("\n")
+    .filter((line) => line.trim().startsWith("NON_PRODUCTION_RECIPIENTS:"));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], STAGING_SECRET_LINE);
+});
+
 test("app single sign-on secrets must differ per app and are never echoed", () => {
   const directory = mkdtempSync(join(tmpdir(), "sso-secret-shared-"));
   try {

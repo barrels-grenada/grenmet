@@ -26,6 +26,7 @@ from enum import Enum
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
+from src import recipients
 from src.auth.config import auth_settings
 from src.notifications import service as notification_service
 
@@ -127,12 +128,21 @@ def password_change(*, was_pending: bool) -> Change:
     return Change.PASSWORD_SET if was_pending else Change.PASSWORD_CHANGED
 
 
-def notify(session: AsyncSession, *, email: str, change: Change) -> None:
-    """Queue the notice to ``email`` in the caller's transaction (it does not commit)."""
+def notify(
+    session: AsyncSession,
+    *,
+    email: str,
+    change: Change,
+    kind: recipients.EmailKind = "requested",
+) -> None:
+    """Queue the notice to ``email`` in the caller's transaction (it does not commit).
+
+    It answers a change the holder made. A change that somebody else made for them is
+    not asked for: pass ``kind="broadcast"``."""
     built = card(change)
     notification_service.enqueue_email(
         session=session,
-        kind="requested",
+        kind=kind,
         to_email=email,
         subject=built.subject,
         transactional=True,

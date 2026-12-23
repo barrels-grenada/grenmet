@@ -31,7 +31,7 @@ def _queue(
     card: layout.EmailCard,
     organisation_id: str | None = None,
     *,
-    kind: recipients.EmailKind = "broadcast",
+    kind: recipients.EmailKind,
 ) -> None:
     notification_service.enqueue_email(
         session=session,
@@ -75,6 +75,7 @@ async def submit_message(
                 subject=message.subject,
                 message=message.message,
             ),
+            kind="broadcast",
             # Only the site's own inbox belongs to the business; the deprecated
             # environment recipient is a platform address.
             organisation_id=(
@@ -133,7 +134,12 @@ async def store_data_request(
 
     recipient = contact_settings.GMS_DATA_REQUEST_RECIPIENT
     if recipient:
-        _queue(session, recipient, email_cards.data_request_for_staff(item))
+        _queue(
+            session,
+            recipient,
+            email_cards.data_request_for_staff(item),
+            kind="broadcast",
+        )
     else:
         logger.info(
             "Data request stored; recipient unset, not emailed",

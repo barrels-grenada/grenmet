@@ -44,6 +44,14 @@ REQUIRED_SECRETS += [f"{domain}_DB_PASSWORD" for domain in ["WXWATCH", "WXPRODUC
 # open anything there.
 STAGING_ONLY_SECRETS = ["ADMINER_BASIC_AUTH_USERS"]
 HTPASSWD_BCRYPT = re.compile(r"[^\s:,$]+:\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}")
+# As src/recipients.py reads them: a whole address, or a domain that stands for every mailbox on it.
+TEST_RECIPIENT = re.compile(r"([A-Za-z0-9._%+-]+@)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# As a domain, one of these would let a test environment write to the public.
+PUBLIC_MAIL = {
+    "aol.com", "gmail.com", "gmx.com", "googlemail.com", "hotmail.com", "icloud.com", "live.com",
+    "mail.com", "me.com", "msn.com", "outlook.com", "proton.me", "protonmail.com", "spiceisle.com",
+    "yahoo.com", "ymail.com",
+}
 
 
 def fernet_keys(environment, name):
@@ -320,6 +328,22 @@ def app_storage(environment, deployment_environment):
             values[key] = legacy
             used.append(old)
     return values, used
+
+
+def allowed_test_recipients(environment, deployment_environment):
+    """The people whom staging may write to unasked (docs/env.md, "Test recipients").
+
+    Production writes to everybody and never gets the list. An error names no entry: the
+    log of a deploy is public. Without a list staging writes to nobody unasked."""
+    if deployment_environment != "staging":
+        return ""
+    entries = [entry.strip() for entry in environment.get("NON_PRODUCTION_RECIPIENTS", "").split(",")]
+    entries = [entry for entry in entries if entry]
+    if not all(TEST_RECIPIENT.fullmatch(entry) for entry in entries):
+        raise ValueError("NON_PRODUCTION_RECIPIENTS must be comma-separated email addresses or domain names")
+    if any(entry.lower() in PUBLIC_MAIL for entry in entries):
+        raise ValueError("NON_PRODUCTION_RECIPIENTS names a public mail provider as a domain: list the addresses instead")
+    return ",".join(entries)
 
 
 def storage_notice(used):
@@ -645,6 +669,7 @@ def render(config, environment, notices=None):
     ):
         raise ValueError("NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS must contain comma-separated domain names")
     values["NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS"] = ",".join(domains)
+    values["NON_PRODUCTION_RECIPIENTS"] = allowed_test_recipients(environment, deployment_environment)
     # Cloudflare's published Turnstile test keys (1x/2x/3x, zeros, two capital
     # letters) pass or fail every token; staging runs on them, production never (#2635).
     # TURNSTILE_EMERGENCY_OFF does not waive this: a test key is always refused.

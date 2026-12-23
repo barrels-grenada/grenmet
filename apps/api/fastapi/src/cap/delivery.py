@@ -156,9 +156,9 @@ async def get_delivery(
     if live:
         _, key_now = await state_of(session=session, alert=alert, now=utc_now())
     for key, label, kind in JOB_CHANNELS:
-        job = latest.get(kind)
+        newest = latest.get(kind)
         held = 0
-        if key == "email" and job and recipients.uses_test_list():
+        if key == "email" and newest and recipients.uses_test_list():
             # The list may change between fan-out and the worker's final check.
             count = await session.scalar(
                 select(func.count(OutboundEmail.id)).where(
@@ -174,7 +174,7 @@ async def get_delivery(
             shown = shown_key([job for job in jobs if job.kind == kind])
             if shown not in (None, key_now):
                 label = f"{label} (out of date)"
-        channels.append(_from_job(key=key, label=label, job=job, held=held))
+        channels.append(_from_job(key=key, label=label, job=newest, held=held))
     if wis2box_enabled():
         key, label, kind = WIS2_CHANNEL
         channels.append(_from_job(key=key, label=label, job=latest.get(kind)))

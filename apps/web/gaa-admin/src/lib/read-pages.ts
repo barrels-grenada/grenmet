@@ -30,7 +30,11 @@ function isRefusal(error: unknown): boolean {
   return status === 401 || status === 403;
 }
 
-async function readWithRetry<T>(readPage: ReadPage<T>, page: number) {
+async function readWithRetry<T>(
+  readPage: ReadPage<T>,
+  page: number,
+  isRefused?: () => boolean
+) {
   try {
     return await readPage(page, PAGE_SIZE);
   } catch (error) {
@@ -39,6 +43,8 @@ async function readWithRetry<T>(readPage: ReadPage<T>, page: number) {
     await new Promise((resolve) => {
       setTimeout(resolve, RETRY_PAUSE_MS);
     });
+    // Another page was refused meanwhile: that answer is about this one too.
+    if (isRefused?.()) throw error;
     return readPage(page, PAGE_SIZE);
   }
 }
@@ -57,19 +63,24 @@ export async function readPages<T extends { id: string }>(
   let total = first.count;
   let changed = false;
   let failed = false;
+  let refused = false;
+  const isRefused = () => refused;
   let next = 2;
   async function worker(): Promise<void> {
     while (next <= last && !failed) {
       const page = next;
       next += 1;
       try {
-        const result = await readWithRetry(readPage, page);
+        const result = await readWithRetry(readPage, page, isRefused);
         pages[page - 1] = result.data;
         if (result.count !== first.count) changed = true;
         total = Math.max(total, result.count);
       } catch (error) {
         failed = true;
-        if (isRefusal(error)) throw error;
+        if (isRefusal(error)) {
+          refused = true;
+          throw error;
+        }
       }
     }
   }

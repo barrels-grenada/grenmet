@@ -157,7 +157,9 @@ export function CmsAccessControl({
           path: { user_id: user.id },
         }),
       });
-      toast.success("CMS access updated. The user must sign in to CMS again.");
+      toast.success(
+        `CMS access of ${user.username} updated. They must sign in to the CMS again.`
+      );
     } catch (error) {
       if (isStepUpRequired(error)) {
         if (isClosed() || session.current !== started) sayEnded();

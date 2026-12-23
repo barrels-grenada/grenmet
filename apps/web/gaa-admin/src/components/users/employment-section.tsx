@@ -369,9 +369,13 @@ export function EmploymentSection({
       return true;
     } catch (error) {
       const failure = employmentSaveFailure(error);
-      if (failure.unexpected) reportError(error, "hr-employment");
       if (isShown.current) setSaveError(failure.message);
       else toast.error(`${user.username}: ${failure.message}`);
+      if (failure.unexpected) {
+        reportError(error, "hr-employment");
+        // If it was stored after all, the form says that the record is a newer one.
+        await readAgain(saved?.departmentId, emp.department_id);
+      }
       return false;
     }
   }
@@ -439,20 +443,24 @@ export function EmploymentSection({
     await createRecord();
   }
 
-  async function refreshAfterSave(
-    previousDepartmentId: string,
-    nextDepartmentId: string
-  ) {
+  async function readAgain(...departmentIds: (string | undefined)[]) {
     // Refresh this user's employment, the users table, and the roster member
     // lists for both the old and new department (moving a person shows in both).
     await invalidateAfterEmploymentChange(queryClient, {
       userId: user.id,
-      departmentIds: [previousDepartmentId, nextDepartmentId],
+      departmentIds,
     });
     // A transfer, a status change or a last day ends roles, so the role list changes too.
     await queryClient.invalidateQueries({
       queryKey: authGetRoleAssignmentsQueryKey({}),
     });
+  }
+
+  async function refreshAfterSave(
+    previousDepartmentId: string,
+    nextDepartmentId: string
+  ) {
+    await readAgain(previousDepartmentId, nextDepartmentId);
     toast.success(`Updated employment for ${user.username}`);
   }
 

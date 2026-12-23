@@ -70,6 +70,23 @@ describe("readPages", () => {
     }
   });
 
+  it("does not try a page again when another one was refused meanwhile", async () => {
+    vi.useFakeTimers();
+    const seen: number[] = [];
+    const result = readPages((page) => {
+      seen.push(page);
+      if (page === 1) {
+        return Promise.resolve({ count: 301, data: rows(1, 100) });
+      }
+      // Page 4 fails after the refusal of page 3: that does not undo it.
+      const status = page === 3 ? 403 : 503;
+      return Promise.reject(Object.assign(new Error("x"), { status }));
+    });
+    await expect(result).rejects.toMatchObject({ status: 403 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(seen).toEqual([1, 2, 3, 4]);
+  });
+
   it("keeps what it has and says a later page failed", async () => {
     const { read, seen } = server(101, [2]);
     const result = await readPages(read);

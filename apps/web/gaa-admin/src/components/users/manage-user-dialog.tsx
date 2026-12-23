@@ -51,7 +51,9 @@ import { OneChangeAtATime, useOneChange } from "./one-change";
 import { RetryNotice } from "./pages-notice";
 import { SignInSetup } from "./sign-in-setup";
 import {
+  isRefusal,
   isStepUpRequired,
+  notKnownMessage,
   notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
@@ -140,16 +142,14 @@ function assignFailure(
   error: unknown,
   roleName: string
 ): { message: string; unexpected: boolean } {
-  const status = statusOf(error);
-  if (status !== undefined && status >= 400 && status < 500) {
+  if (isRefusal(error)) {
     return {
       message: `${roleName} was not assigned: ${hrApiErrorMessage(error)}`,
       unexpected: false,
     };
   }
   return {
-    // It can have been stored all the same: only the answer is missing.
-    message: `It is not known whether ${roleName} was assigned: something went wrong. Check the person's roles before you try again.`,
+    message: notKnownMessage(`${roleName} was assigned`, "the person's roles"),
     unexpected: true,
   };
 }
@@ -202,6 +202,11 @@ function givenLine(outcomes: RoleOutcome[], username: string): string | null {
     : null;
 }
 
+/** Two roles whose names were not loaded can stand side by side: the id tells them apart. */
+function roleNameOf(roleId: string, role: RolePublic | undefined): string {
+  return role?.name ?? `Unknown role ${roleId.slice(0, 8)}`;
+}
+
 /** Why a role that the list calls inactive is not among the roles to add. */
 function InactiveRoleNote({ assignments }: { assignments: Assignments }) {
   const waits = assignments.some(
@@ -221,6 +226,15 @@ function heldRolesState(query: {
   status: "error" | "pending" | "success";
 }) {
   return query.isFetching ? "pending" : query.status;
+}
+
+/** A retry without an earlier list is pending again: its notice and its button stay. */
+function couldNotRead(query: {
+  isError: boolean;
+  isFetched: boolean;
+  isPending: boolean;
+}): boolean {
+  return query.isError || (query.isPending && query.isFetched);
 }
 
 /** The expiry field is in UTC, and null is "no end": a value that is no date throws. */
@@ -705,15 +719,36 @@ function ManageUser({
         return;
       }
       reportError(error, "hr-role-revoke");
-      toast.error(`Could not revoke ${roleName}. Try again.`);
+      toast.error(
+        isRefusal(error)
+          ? `Could not revoke ${roleName} from ${user.username}. Try again.`
+          : notKnownMessage(
+              `${roleName} was revoked from ${user.username}`,
+              "the person's roles"
+            )
+      );
+      // The list on the screen can be older than what is stored, also after a refusal.
+      await refresh();
       return;
     }
     await refresh();
     toast.success(`Revoked ${roleName} from ${user.username}`);
   }
 
+  /** The table, the state of the account, and the roles: the account decides which count. */
+  async function readAccountAgain() {
+    await queryClient.invalidateQueries({
+      queryKey: authGetUsersQueryKey({}),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
+    });
+    await refresh();
+  }
+
   async function toggleActive(afterStepUp = false) {
     const session = sessionRef.current;
+    const done = user.is_active ? "deactivated" : "reactivated";
     try {
       await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
@@ -729,20 +764,16 @@ function ManageUser({
         return;
       }
       reportError(error, "hr-account-toggle");
-      toast.error("Could not change the account. Try again.");
+      toast.error(
+        isRefusal(error)
+          ? `Could not change the account of ${user.username}. Try again.`
+          : notKnownMessage(`${user.username} was ${done}`, "the account")
+      );
+      await readAccountAgain();
       return;
     }
-    await queryClient.invalidateQueries({
-      queryKey: authGetUsersQueryKey({}),
-    });
-    await queryClient.invalidateQueries({
-      queryKey: authGetOnboardingStatusQueryKey({ path: { user_id: user.id } }),
-    });
-    // The account decides which of the roles count.
-    await refresh();
-    toast.success(
-      `${user.username} ${user.is_active ? "deactivated" : "reactivated"}`
-    );
+    await readAccountAgain();
+    toast.success(`${user.username} ${done}`);
   }
 
   return (
@@ -810,7 +841,7 @@ function ManageUser({
                 your authority ends.
               </p>
             )}
-            {assignmentsQuery.isError ? (
+            {couldNotRead(assignmentsQuery) ? (
               <RetryNotice
                 busy={assignmentsQuery.isFetching}
                 message="The roles this person has could not be loaded."
@@ -826,8 +857,10 @@ function ManageUser({
             ) : null}
             <div className="flex flex-wrap gap-2">
               {assignments.map((assignment) => {
-                const name =
-                  rolesById.get(assignment.role_id)?.name ?? "Unknown role";
+                const name = roleNameOf(
+                  assignment.role_id,
+                  rolesById.get(assignment.role_id)
+                );
                 return (
                   <Badge
                     className="h-auto max-w-full min-w-0 text-left break-words whitespace-normal"

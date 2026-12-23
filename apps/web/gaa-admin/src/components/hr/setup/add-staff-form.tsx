@@ -8,6 +8,7 @@ import type {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { PagesNotice } from "@/components/users/pages-notice";
 import {
@@ -70,7 +71,11 @@ export function AddStaffForm({
   const grade = active.find((item) => item.id === gradeId);
   const stepUp = useStepUpRetry();
 
-  function fail(text: string) {
+  function fail(text: string, whom: string) {
+    if (stepUp.isGone()) {
+      toast.error(`${whom}: ${text}`);
+      return;
+    }
     setFailed(true);
     setMessage(text);
   }
@@ -87,7 +92,7 @@ export function AddStaffForm({
     const body = { ...input, role_ids: wanted.filter((id) => known.has(id)) };
     // In a whole list a missing role is gone. In a part of it, nobody knows.
     if (visible.current.incomplete && body.role_ids.length < wanted.length) {
-      fail(ROLE_NOT_LOADED);
+      fail(ROLE_NOT_LOADED, body.email);
       return;
     }
     setBusy(true);
@@ -98,9 +103,14 @@ export function AddStaffForm({
       setMessage(result.message);
       onDone?.(result);
     } catch (error) {
-      if (!isStepUpRequired(error)) fail(hrApiErrorMessage(error));
-      else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE);
-      else stepUp.ask(() => void send(body, true));
+      if (!isStepUpRequired(error)) {
+        fail(hrApiErrorMessage(error), body.email);
+      } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
+      else {
+        stepUp.ask(() => void send(body, true), {
+          notMade: `${body.email} was not added: it needs a fresh two-step check. Start again.`,
+        });
+      }
     } finally {
       setBusy(false);
     }

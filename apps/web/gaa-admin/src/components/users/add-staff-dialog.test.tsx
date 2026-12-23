@@ -17,7 +17,7 @@ import {
   STEP_UP_CANCELLED_MESSAGE,
 } from "./superuser-action-error";
 
-vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -284,6 +284,50 @@ it("says so, and stops, when Add staff is refused again after the code", async (
   expect(await screen.findByText(STEP_UP_AGAIN_MESSAGE)).toBeTruthy();
   expect(sent).toHaveLength(2);
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+});
+
+it("says who was not added when the dialog is closed while it waits for the code", async () => {
+  const sent = serveRoleNeedingCode(1);
+  await addPersonWithRole();
+  vi.mocked(toast.info).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+      "new@example.com was not added: it needs a fresh two-step check. Start again."
+    )
+  );
+  expect(sent).toHaveLength(1);
+});
+
+it("says in a toast who was not added when the dialog was closed before the answer", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+      asked();
+      await held;
+      return HttpResponse.json(
+        { detail: "This grade is not in use" },
+        { status: 409 }
+      );
+    })
+  );
+  await fillStaffForm();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  vi.mocked(toast.error).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  answer();
+  await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+  const [words] = vi.mocked(toast.error).mock.calls[0] ?? [];
+  expect(words).toContain("new@example.com: ");
+  expect(words).toContain("This grade is not in use");
 });
 
 it("adds nobody when the dialog is closed while the code is being checked", async () => {

@@ -17,12 +17,22 @@ import { ImageryPanel } from "./imagery-panel";
 const NOW = new Date("2026-12-23T12:00:00Z");
 const LATER = "2026-12-23T18:00:00Z";
 const EARLIER = "2026-12-23T06:00:00Z";
+const TOMORROW = "2026-12-24T12:00:00Z";
 const ALL_CLEAR = /all.clear/iu;
 const UNKNOWN = /unknown/iu;
 
-function part(severity: CapSeverity, headline: string, expires = LATER) {
-  return { expires, headline, severity } as CapInfo;
+function part(
+  severity: CapSeverity,
+  headline: string,
+  expires = LATER,
+  effective?: string
+) {
+  return { effective, expires, headline, severity } as CapInfo;
 }
+
+/** A part that starts in the afternoon, at 14:00 in Grenada unless said otherwise. */
+const coming = (severity: CapSeverity, headline: string, start = LATER) =>
+  part(severity, headline, TOMORROW, start);
 
 function warning(name: string, ...info: CapInfo[]) {
   return {
@@ -57,7 +67,7 @@ describe("AlertsPanel", () => {
     inEffect();
     const { container } = render(await AlertsPanel({}));
     expect(container).toHaveTextContent(
-      "No warning in effect. Green alerts are not in this list: open GMS alerts."
+      "No warning in effect at 12:00Z · 08:00 AST. Green alerts are not in this list: open GMS alerts."
     );
     expect(container).not.toHaveTextContent(ALL_CLEAR);
     expect(
@@ -121,6 +131,85 @@ describe("AlertsPanel", () => {
     expect(first).toHaveTextContent("Orange in the south");
     expect(first).toHaveTextContent("Severe");
     expect(first).not.toHaveTextContent("Red until six");
+  });
+
+  it("gives no line to a warning that is over, although the feed still has it", async () => {
+    const orange = ["w2", "w3", "w4", "w5"].map((name) =>
+      warning(name, part("Severe", `Flood ${name}`))
+    );
+    inEffect(
+      warning("w1", part("Extreme", "Red until six", EARLIER)),
+      ...orange
+    );
+    const { container } = render(await AlertsPanel({}));
+    expect(rows()).toHaveLength(4);
+    expect(container).not.toHaveTextContent("Red until six");
+    expect(container).not.toHaveTextContent("more");
+  });
+
+  it("says that no warning is in effect when all of them are over", async () => {
+    inEffect(warning("w1", part("Severe", "Flood until six", EARLIER)));
+    const { container } = render(await AlertsPanel({}));
+    expect(container).toHaveTextContent("No warning in effect at 12:00Z");
+    expect(container).not.toHaveTextContent("Flood until six");
+  });
+
+  it("puts a warning that starts later after those in effect, with its start", async () => {
+    inEffect(
+      warning("w1", coming("Extreme", "Hurricane")),
+      warning("w2", part("Minor", "Haze"))
+    );
+    render(await AlertsPanel({}));
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("Haze");
+    expect(first).not.toHaveTextContent("Starts");
+    expect(second).toHaveTextContent("HurricaneStarts Wed 14:00 AST");
+    expect(second).toHaveTextContent("Extreme");
+  });
+
+  it("does not hide the only warning because it starts later", async () => {
+    inEffect(warning("w1", coming("Severe", "Flood", TOMORROW)));
+    const { container } = render(await AlertsPanel({}));
+    expect(rows()[0]).toContain("FloodStarts Thu 08:00 AST");
+    expect(container).not.toHaveTextContent("No warning in effect");
+  });
+
+  it("shows the level in effect and says when a higher one starts", async () => {
+    inEffect(
+      warning(
+        "w1",
+        coming("Extreme", "Red from eight", "2026-12-24T00:00:00Z"),
+        coming("Extreme", "Red from two"),
+        coming("Severe", "Orange from two"),
+        part("Moderate", "Yellow now")
+      ),
+      warning("w2", part("Severe", "Swells"), coming("Minor", "Swells ease"))
+    );
+    render(await AlertsPanel({}));
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("Swells");
+    expect(first).not.toHaveTextContent("from");
+    expect(second).toHaveTextContent("Yellow nowExtreme from Wed 14:00 AST");
+    expect(second).toHaveTextContent("Moderate");
+  });
+
+  it("counts a level that is still to come among those not shown", async () => {
+    const shown = ["w1", "w2", "w3", "w4"].map((name) =>
+      warning(name, part("Severe", `Flood ${name}`))
+    );
+    inEffect(
+      ...shown,
+      warning("w5", part("Minor", "Haze"), coming("Extreme", "Red"))
+    );
+    render(await AlertsPanel({}));
+    expect(rows()[4]).toBe("And 1 morehighest level:Extreme");
+  });
+
+  it("takes a time that cannot be read neither as an end nor as a start", async () => {
+    inEffect(warning("w1", part("Severe", "Flood", "soon", "later")));
+    render(await AlertsPanel({}));
+    expect(rows()[0]).toContain("Flood");
+    expect(rows()[0]).not.toContain("Starts");
   });
 
   it("keeps a warning without a level in the list, last", async () => {

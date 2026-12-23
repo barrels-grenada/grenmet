@@ -83,8 +83,8 @@ const ATTEMPT_EXPIRED = "That attempt expired. Start a new one.";
 const GENERIC_FAILURE = "Something went wrong. Try again shortly.";
 /**
  * A rate limit (429) answers with no `detail` and can count by the minute or the hour,
- * so no waiting time is named; the daily upload limit (`UPLOAD_DAILY_LIMIT`) carries
- * its own "try again tomorrow" sentence instead.
+ * so no waiting time is named. The daily upload limit (`UPLOAD_DAILY_LIMIT`) and the
+ * limit on page address changes carry a sentence of their own, which is shown.
  */
 const TOO_MANY_TRIES = "Too many tries in a short time. Try again later.";
 

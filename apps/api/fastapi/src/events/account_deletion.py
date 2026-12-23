@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.account_deletion import AccountDeletion, AfterAccessEnds
 
+from . import member_names
 from .models import (
     Announcement,
     Block,
@@ -65,9 +66,15 @@ async def clear_member_data(session: AsyncSession, deletion: AccountDeletion) ->
         (GroupMember, GroupMember.user_id),
         (ThreadParticipant, ThreadParticipant.user_id),
         (Block, Block.blocker_id),
-        (MemberProfile, MemberProfile.user_id),
     ):
         await session.execute(delete(model).where(column == user_id))
+    handle = await session.scalar(
+        delete(MemberProfile)
+        .where(MemberProfile.user_id == user_id)
+        .returning(MemberProfile.handle)
+    )
+    if handle is not None:
+        await member_names.reserve_handle(session, handle)
     await session.execute(
         delete(Connection).where(
             or_(Connection.requester_id == user_id, Connection.addressee_id == user_id)

@@ -608,7 +608,7 @@ These have their own steps; follow them, then use the common verification.
 | `AUTH_TOTP_ENCRYPTION_KEYS` | [Encryption key rotation](privileged-mfa.md#encryption-key-rotation): new key first, dry run, reviewed `--apply` |
 | `ORG_SECRET_ENCRYPTION_KEYS` | `docs/env.md`, "Organisation secrets (PF1)": new key first, old kept until re-saved. Losing the keys makes stored organisation secrets unreadable |
 | `PAYSLIP_HMAC_KEYS` | `docs/env.md`, "Payslip signing keys": add the new key id first, keep old ones while their payslips are checked |
-| `EMAIL_HASH_PEPPER` | Rotating or losing it makes every stored suppression and unsubscribe hash unmatchable. Rotate only on exposure; keep a copy |
+| `EMAIL_HASH_PEPPER` | Rotating or losing it makes every stored suppression and unsubscribe hash unmatchable, and frees every reserved Events member page address. Rotate only on exposure; keep a copy |
 | `BILLING_STRIPE_*`, `PAYMENTS_STRIPE_*` | Roll the key in Stripe (it allows an overlap), update, redeploy. Production key must be `sk_live_` |
 | `PAYLOAD_SECRET`, `CMS_DISTRIBUTION_SECRET`, `WXWATCH_INGEST_TOKEN`, `MONITORING_PROBE_TOKEN` | `docs/env.md` schedule rows: generate, update, redeploy; for the last two, update the collector or probe in the same window |
 | `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD`, `ADMINER_BASIC_AUTH_USERS` | Change the account password; regenerate the Traefik line with the stdin form in `docs/deployment.md` ("Generating `HASHED_PASSWORD`") (`docs/env.md` schedule) |

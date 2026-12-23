@@ -3,15 +3,23 @@
 import secrets
 import uuid
 from collections.abc import Sequence
+from datetime import datetime, timedelta
+from math import ceil
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.utils import timezones
 from src.utils.datetime import utc_now
 
 from .. import member_names, schemas
-from ..exceptions import EventsConflict, EventsInvalid, EventsNotFound
+from ..exceptions import (
+    EventsConflict,
+    EventsInvalid,
+    EventsNotFound,
+    HandleChangeLimited,
+)
 from ..models import (
     Block,
     Connection,
@@ -23,33 +31,61 @@ from ..transitions import ConnectionStatus, GroupMemberStatus
 # --- Profiles and people ----------------------------------------------------------
 
 
-async def _unique_handle(db: AsyncSession, seed: str) -> str:
-    base = member_names.handle_base(seed)
-    candidate = base
+async def _claim_handle(db: AsyncSession, handle: str) -> bool:
+    # Profiles from before the reservation table still own their saved address.
+    taken = await db.scalar(
+        select(MemberProfile.user_id).where(MemberProfile.handle == handle)
+    )
+    return taken is None and await member_names.reserve_handle(db, handle)
+
+
+async def _unique_handle(db: AsyncSession, seed: str | None) -> str:
+    if seed:
+        base = member_names.handle_base(seed)
+        candidate = base
+        for _ in range(6):
+            if await _claim_handle(db, candidate):
+                return candidate
+            candidate = f"{base}-{secrets.token_hex(2)}"
     for _ in range(6):
-        if (
-            await db.scalar(
-                select(MemberProfile.user_id).where(MemberProfile.handle == candidate)
-            )
-            is None
-        ):
+        candidate = member_names.random_handle()
+        if await _claim_handle(db, candidate):
             return candidate
-        candidate = f"{base}-{secrets.token_hex(2)}"
-    return member_names.random_handle()
+    raise EventsConflict("Could not choose a free handle. Try again")
 
 
-async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
-    profile = await db.get(MemberProfile, user.id)
+async def _load_profile(
+    db: AsyncSession, user_id: uuid.UUID, *, for_update: bool
+) -> MemberProfile | None:
+    profile = await db.get(
+        MemberProfile, user_id, with_for_update=for_update, populate_existing=for_update
+    )
     if profile is not None:
         return profile
+    # No row to lock yet. Serialise first claims and recheck after the wait.
+    key = f"events:member-profile:{user_id}"
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+    return await db.get(MemberProfile, user_id, with_for_update=for_update)
+
+
+async def _new_profile(
+    db: AsyncSession, user: User, handle: str | None = None
+) -> MemberProfile:
     seed, name = member_names.new_names(user)
-    profile = MemberProfile(
+    return MemberProfile(
         user_id=user.id,
-        handle=await _unique_handle(db, seed) if seed else member_names.random_handle(),
+        handle=handle or await _unique_handle(db, seed),
         display_name=name,
         interests=[],
         intents=[],
     )
+
+
+async def get_or_create_profile(db: AsyncSession, user: User) -> MemberProfile:
+    profile = await _load_profile(db, user.id, for_update=False)
+    if profile is not None:
+        return profile
+    profile = await _new_profile(db, user)
     db.add(profile)
     await db.commit()
     return profile
@@ -146,18 +182,37 @@ async def _chips(
     return {user_id: member.chip for user_id, member in shown.items()}
 
 
+def _next_handle_changes(profile: MemberProfile, now: datetime) -> list[datetime]:
+    window = timedelta(days=30)
+    recent = [at for at in profile.handle_changes if at > now - window]
+    if len(recent) >= 3:
+        retry_at = min(recent) + window
+        local = timezones.utc_to_local(retry_at, timezones.GRENADA)
+        if local.second or local.microsecond:
+            local += timedelta(minutes=1)
+        raise HandleChangeLimited(
+            local.strftime("%d %B %Y at %I:%M %p").lstrip("0"),
+            ceil((retry_at - now).total_seconds()),
+        )
+    return [*recent, now]
+
+
 async def update_profile(
     db: AsyncSession, user: User, body: schemas.ProfileUpdate
 ) -> MemberProfile:
-    profile = await get_or_create_profile(db, user)
+    profile = await _load_profile(db, user.id, for_update=True)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
-    before = (await _chips(db, [user.id]))[user.id]
     if "display_name" in changes:
         changes["display_name"] = changes["display_name"].strip()
-    # A form sends back what it was shown; that is not a change.
-    for field in ("handle", "display_name"):
-        if changes.get(field) in {getattr(before, field), getattr(profile, field)}:
-            del changes[field]
+    before = None
+    if profile is None:
+        profile = await _new_profile(db, user, body.handle)
+    else:
+        before = (await _chips(db, [user.id]))[user.id]
+        # A form sends back what it was shown; that is not a change.
+        for field in ("handle", "display_name"):
+            if changes.get(field) in {getattr(before, field), getattr(profile, field)}:
+                del changes[field]
     after = member_names.shown_member(
         user.id,
         changes.get("handle", profile.handle),
@@ -171,18 +226,22 @@ async def update_profile(
             "Choose a name that starts with a capital letter and isn't part of your "
             "email address"
         )
+    now = utc_now()
     if "handle" in changes:
+        history = _next_handle_changes(profile, now) if before else []
         await _require_free_handle(db, changes["handle"], shown=after.handle)
-    elif "display_name" in changes and before.handle != profile.handle:
-        # The saved name says why the saved address isn't shown, so the two change
-        # together. Links to the old address stop working then, as the member asked.
+        if before is not None:
+            await member_names.reserve_handle(db, profile.handle)
+        profile.handle_changes = history
+    elif before and "display_name" in changes and before.handle != profile.handle:
+        # The saved name says why the saved address isn't shown.
         raise EventsInvalid(
-            "Choose a handle for your page as well. Links to your old one will stop "
-            "working"
+            "Choose a new handle as well. Your old address will stay reserved, "
+            "but links to it will no longer open your page."
         )
     for key, value in changes.items():
         setattr(profile, key, value)
-    profile.updated_at = utc_now()
+    profile.updated_at = now
     db.add(profile)
     await db.commit()
     return profile
@@ -191,15 +250,12 @@ async def update_profile(
 async def _require_free_handle(db: AsyncSession, handle: str, *, shown: str) -> None:
     if member_names.is_reserved_handle(handle):
         raise EventsInvalid("That handle is reserved. Choose another")
-    taken = await db.scalar(
-        select(MemberProfile.user_id).where(MemberProfile.handle == handle)
-    )
-    if taken is not None:
-        raise EventsConflict("That handle is taken")
     if shown != handle:
         raise EventsInvalid(
             "Choose a handle that isn't taken from your email address or sign-in name"
         )
+    if not await _claim_handle(db, handle):
+        raise EventsConflict("That handle is taken or no longer available")
 
 
 async def my_profile(db: AsyncSession, profile: MemberProfile) -> schemas.MyProfile:

@@ -8,8 +8,13 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { AlertsResult, HazardGroup, PublicAlert } from "@/lib/cap-alerts";
-import { severityLevel } from "@/lib/cap-alerts";
+import type {
+  AlertsResult,
+  HazardGroup,
+  LaterWarning,
+  PublicAlert,
+} from "@/lib/cap-alerts";
+import { laterWarnings, severityLevel } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import {
   formatWarningTime,
@@ -23,19 +28,20 @@ import {
 } from "@/lib/warning-level";
 
 /**
- * One warning: a level stripe, the level in words, then what, where and
- * until when — the same fields in the same order on every card. Colour comes
+ * One warning: a level stripe, the level in words, then what, where, when it starts
+ * if that is still to come, and until when — in the same order on every card. Colour comes
  * from `severityLevel`, so a card always matches the header pill.
  */
 function AlertCard({
   alert,
   icons,
 }: {
-  alert: PublicAlert;
+  alert: PublicAlert | LaterWarning;
   icons: EventIconCatalogue | null;
 }) {
   const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
+  const starts = "starts" in alert ? formatWarningTime(alert.starts) : null;
   const until = formatWarningTime(alert.expires);
   const linked = hasWarningPage(alert.status);
   const frame =
@@ -79,6 +85,14 @@ function AlertCard({
               ? alert.areas.join(", ")
               : "Grenada, Carriacou and Petite Martinique"}
           </span>
+          {starts ? (
+            <>
+              <span className="text-gm-text-secondary font-semibold">
+                Starts
+              </span>
+              <span>{starts}</span>
+            </>
+          ) : null}
           <span className="text-gm-text-secondary font-semibold">Until</span>
           <span>{until ?? "Until further notice"}</span>
         </span>
@@ -136,16 +150,22 @@ function GroupCard({
  */
 function OtherWarnings({
   alerts,
+  later,
 }: {
   readonly alerts: readonly PublicAlert[];
+  readonly later: readonly LaterWarning[];
 }) {
-  const events = [...new Set(alerts.map((alert) => alert.event))];
-  if (events.length === 0) return null;
+  const named = (words: string, list: readonly PublicAlert[]) =>
+    list.length > 0
+      ? `${words}: ${[...new Set(list.map((alert) => alert.event))].join(", ")}. `
+      : "";
+  if (alerts.length + later.length === 0) return null;
   return (
     <p className="text-body text-gm-text-primary leading-body font-semibold">
-      Other warnings in effect: {events.join(", ")}.{" "}
+      {named("Other warnings in effect", alerts)}
+      {named("Other warnings that start later", later)}
       <Link className="text-gm-blue-ink underline" href="/alerts">
-        See all warnings in effect
+        {alerts.length > 0 ? "See all warnings in effect" : "See all warnings"}
       </Link>
     </p>
   );
@@ -168,17 +188,19 @@ export const NO_SMALL_CRAFT_WARNING = (
 );
 
 /**
- * Said instead of `emptyLabel` while another real warning is in effect. A warning
- * stands in one group only ("Coastal flooding after a tsunami" under Tsunami), so an
+ * Said instead of `emptyLabel` while another real warning is in effect or to come. A
+ * warning stands in one group only ("Coastal flooding after a tsunami" under Tsunami), so an
  * empty group is no proof that its hazard is absent.
  */
 const NONE_IN_THIS_CATEGORY = "No warnings are listed under this category.";
+/** The same, while the list itself names a warning that starts later. */
+const NONE_YET = "Nothing listed here is in effect yet.";
 
 /**
  * Renders live CAP groups. When the feed is unavailable the wording matches
  * the masthead ribbon deliberately: an unreachable feed must never be presented as
  * "no alerts in effect". `emptyLabel` is said only while no real warning at all is in
- * effect.
+ * effect or to come.
  */
 export function AlertGroups({
   emptyLabel = "There are no alerts in effect for Grenada, Carriacou or Petite Martinique.",
@@ -212,30 +234,38 @@ export function AlertGroups({
     .filter((group) => !groups.includes(group))
     .flatMap((group) => group.alerts)
     .filter((alert) => alert.status === "Actual");
-  const others = <OtherWarnings alerts={otherAlerts} />;
-
-  if (total === 0) {
-    return (
-      <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
-        <p className="text-body text-gm-text-secondary leading-body">
-          {otherAlerts.length > 0 ? NONE_IN_THIS_CATEGORY : emptyLabel}
-        </p>
-        {others}
-      </div>
-    );
-  }
+  const later = (result.later ?? []).filter(
+    (alert) => !only || only.includes(alert.group)
+  );
+  const otherLater = laterWarnings(result).filter(
+    (alert) => !later.includes(alert)
+  );
+  const others = <OtherWarnings alerts={otherAlerts} later={otherLater} />;
+  const shown = [
+    ...groups,
+    { alerts: later, name: "Alerts that start later" },
+  ].filter((group) => group.alerts.length > 0);
+  let empty = emptyLabel;
+  if (otherAlerts.length + otherLater.length > 0) empty = NONE_IN_THIS_CATEGORY;
+  if (later.length > 0) empty = NONE_YET;
 
   return (
     <div className="flex flex-col gap-5">
-      {groups
-        .filter((group) => group.alerts.length > 0)
-        .map((group) => (
-          <GroupCard group={group} icons={icons} key={group.name} />
-        ))}
-      {others}
+      {total === 0 ? (
+        <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
+          <p className="text-body text-gm-text-secondary leading-body">
+            {empty}
+          </p>
+          {others}
+        </div>
+      ) : null}
+      {shown.map((group) => (
+        <GroupCard group={group} icons={icons} key={group.name} />
+      ))}
+      {total > 0 ? others : null}
       <EventIconsCredit
         catalogue={
-          groups.some((group) =>
+          shown.some((group) =>
             group.alerts.some((alert) => eventIconFor(icons, alert.event))
           )
             ? icons

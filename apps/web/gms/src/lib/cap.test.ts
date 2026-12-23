@@ -4,7 +4,7 @@
 // when it sees a `window`, so under jsdom `env.CAP_API_URL` throws before
 // fetchActiveAlerts reaches the network. That made the "unavailable" cases pass
 // for the wrong reason — they would have passed with the fetch logic removed.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicAlert } from "@/lib/cap";
 import {
   alertsLevel,
@@ -229,6 +229,27 @@ it("rejects malformed warning data rather than treating missing status as Actual
   }
 });
 
+it("hands on the warnings that start later", async () => {
+  const later = [
+    { ...alert({}), group: "Wind", starts: "2026-10-18T22:00:00Z" },
+  ];
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(
+      Response.json({
+        activeCount: 0,
+        as_of: "2026-10-18T12:00:00Z",
+        groups: [],
+        later,
+      })
+    )
+  );
+  try {
+    expect(await fetchActiveAlerts()).toMatchObject({ groups: [], later });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("uses backend groups without classifying the event again", async () => {
   const original = globalThis.fetch;
   const groups = [
@@ -250,6 +271,7 @@ it("uses backend groups without classifying the event again", async () => {
       status: "ok",
       activeCount: 1,
       groups,
+      later: [],
     });
   } finally {
     globalThis.fetch = original;

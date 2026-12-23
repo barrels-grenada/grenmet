@@ -62,3 +62,23 @@ export function ageText(minutes: number | null): string | null {
   const hours = Math.floor(minutes / 60);
   return `${hours} h ${minutes % 60} min ago`;
 }
+
+const readTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  hourCycle: "h12",
+  minute: "2-digit",
+  timeZone: "America/Grenada",
+});
+const readDayFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "America/Grenada",
+  weekday: "short",
+});
+
+/** Grenada time a page was read, "9:05 am", with the day once it is not today. */
+export function formatReadAt(readAt: number, now: number): string {
+  const time = readTimeFormat.format(readAt);
+  const day = readDayFormat.format(readAt);
+  return day === readDayFormat.format(now) ? time : `${time} on ${day}`;
+}

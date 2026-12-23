@@ -28,6 +28,8 @@ export interface LivePreviewProps {
   levelHeading?: string;
   /** Outlooks show in neutral blue, never a warning colour. */
   outlook?: boolean;
+  /** Where the public reads it: the weather site of this environment. */
+  publicHost?: string;
   senderName: string;
   severity: CapSeverity;
   urgency: CapUrgency;
@@ -83,6 +85,7 @@ export function LivePreview({
   colour,
   levelHeading,
   outlook,
+  publicHost,
 }: LivePreviewProps) {
   const catalogue = useGmsCatalogue();
   const band = bandStyle(catalogue, severity, colour, outlook);
@@ -94,7 +97,7 @@ export function LivePreview({
           Public preview
         </span>
         <span className="text-gm-text-muted text-micro leading-micro font-mono">
-          weather.gaa.gd
+          {publicHost}
         </span>
       </div>
       <motion.div

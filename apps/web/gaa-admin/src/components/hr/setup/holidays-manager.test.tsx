@@ -48,6 +48,21 @@ function renderManager({ canManage = true, canRemove = true } = {}) {
   );
 }
 
+/** The screen as a holder of these keys gets it: reading the list needs roster.view. */
+function renderHolding(...keys: string[]) {
+  if (!keys.includes("roster.view")) {
+    server.use(
+      http.get(`${BASE}/api/v1/hr/rosters/public-holidays`, () =>
+        HttpResponse.json({ detail: "Permission denied" }, { status: 403 })
+      )
+    );
+  }
+  return renderManager({
+    canManage: keys.includes("roster.holidays.manage"),
+    canRemove: keys.includes("roster.holidays.remove"),
+  });
+}
+
 describe("HolidaysManager", () => {
   it("flags provisional rows and edits a date", async () => {
     const puts: Record<string, unknown>[] = [];
@@ -186,7 +201,7 @@ describe("HolidaysManager", () => {
     expect(screen.queryByText(NEEDS_PERMISSION)).not.toBeInTheDocument();
   });
 
-  it("offers only deleting with the remove permission alone", async () => {
+  it("offers only deleting with roster.view and the remove permission", async () => {
     const removed: string[] = [];
     server.use(
       http.delete(
@@ -197,12 +212,22 @@ describe("HolidaysManager", () => {
         }
       )
     );
-    renderManager({ canManage: false });
+    renderHolding("roster.view", "roster.holidays.remove");
     await screen.findByText("Independence Day");
     for (const name of ["Edit", "Add holiday", LOAD_LABEL]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(removed).toEqual([HOLIDAY.id]));
+  });
+
+  it("says the list did not load, with nothing to delete, without roster.view", async () => {
+    renderHolding("roster.holidays.remove");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to load holidays"
+    );
+    expect(
+      screen.queryByRole("button", { name: "Delete" })
+    ).not.toBeInTheDocument();
   });
 });

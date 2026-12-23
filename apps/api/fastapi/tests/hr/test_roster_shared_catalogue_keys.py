@@ -29,10 +29,14 @@ from src.auth.permissions import (
 from src.exceptions import AuthorizationError
 from src.hr.roster import service
 from src.hr.roster.models import PublicHoliday, ShiftCatalog, ShiftCategory
+from tests.auth.test_sign_in_setup import ISSUE, mfa_headers
+from tests.auth.test_sign_in_setup import encryption_keys as encryption_keys
 from tests.factories import (
     assign_role,
     make_department,
+    make_permission,
     make_role_with_permission,
+    make_supervised_pair,
     make_user,
 )
 from tests.organisations.support import headers_for
@@ -227,6 +231,17 @@ async def test_an_assignment_with_a_scope_never_changes_the_shared_lists(
     assert await _catalogue(db_async) == before
 
 
+async def _default_role(db: AsyncSession, name: str) -> Role:
+    role = await db.scalar(
+        select(Role).where(Role.name == name).options(selectinload(Role.permissions))
+    )
+    if role is None:
+        role, _ = await make_role_with_permission(
+            db, *sorted(_bundle_keys()[name]), role_name=name
+        )
+    return role
+
+
 async def _may(db: AsyncSession, user: User, key: str) -> bool:
     try:
         await service.require_shared_catalogue(db, user, key)
@@ -242,21 +257,57 @@ async def test_every_default_role_may_do_exactly_what_it_could_before_the_split(
 ) -> None:
     """The check itself did not change, only the key it asks for, so asking it for the
     old key gives the answer from before the split."""
-    role = await db_async.scalar(
-        select(Role)
-        .where(Role.name == role_name)
-        .options(selectinload(Role.permissions))
-    )
-    if role is None:
-        role, _ = await make_role_with_permission(
-            db_async, *sorted(_bundle_keys()[role_name]), role_name=role_name
-        )
-    user = await _holding(db_async, role, scope)
+    user = await _holding(db_async, await _default_role(db_async, role_name), scope)
 
     before = await _may(db_async, user, BROAD)
     assert before is (role_name == "hr-admin" and scope is None)
     for key in ROSTER_SHARED_SPLIT_KEYS:
         assert await _may(db_async, user, key) is before, key
+
+
+@pytest.mark.usefixtures("encryption_keys")
+@pytest.mark.parametrize("manager_role", sorted(DEPARTMENT_AUTHORITY_ROLES))
+async def test_setting_up_sign_in_for_a_roster_administrator_now_needs_a_superuser(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, manager_role: str
+) -> None:
+    """The one action the split narrows. A custom role with ``roster.manage`` gets the
+    three keys, a department manager does not, and nobody sets up sign-in for someone
+    who holds a key they lack (``sign_in_setup._privilege_ceiling``)."""
+    manager, colleague, department, _ = await make_supervised_pair(db_async)
+    await assign_role(
+        db_async,
+        user=manager,
+        role=await _default_role(db_async, manager_role),
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
+    custom, _ = await make_role_with_permission(db_async, BROAD)
+    await assign_role(
+        db_async,
+        user=colleague,
+        role=custom,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
+    superuser = await make_user(db_async, superuser=True)
+    url = f"/api/v1/auth/onboarding/{colleague.id}/sign-in-setup"
+    as_manager = await mfa_headers(db_async, manager)
+    as_superuser = await mfa_headers(db_async, superuser)
+
+    before = await async_client.post(url, headers=as_manager, json=ISSUE)
+    assert before.status_code == 201, before.text
+
+    # What the migration does to the custom role.
+    await db_async.refresh(custom, attribute_names=["permissions"])
+    for key in ROSTER_SHARED_SPLIT_KEYS:
+        custom.permissions.append(await make_permission(db_async, key))
+    await db_async.commit()
+
+    after = await async_client.post(url, headers=as_manager, json=ISSUE)
+    assert after.status_code == 403, after.text
+    assert "Only a superuser" in after.text
+    allowed = await async_client.post(url, headers=as_superuser, json=ISSUE)
+    assert allowed.status_code == 201, allowed.text
 
 
 async def test_retired_shift_types_show_to_roster_makers_and_shift_type_keepers(

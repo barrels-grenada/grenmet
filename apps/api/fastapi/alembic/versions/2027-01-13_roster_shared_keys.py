@@ -2,12 +2,19 @@
 
 Both lists are shared by every organisation, and ``roster.manage`` (making rosters)
 guarded changing them. Each now has its own key, copied to every role that holds
-``roster.manage``, so nobody gains or loses an action on deploy. The two department
-authority roles are left out: their holders always need a department appointment and the
-shared lists refuse those, so they could not change them before either and the keys would
-promise something the API refuses. Role seeding never adds a key to an existing role,
-hence this data migration. One ``MIGRATION_GRANT`` audit row is written per role and key;
-the downgrade keeps those rows (audit is append-only). Additive; re-running is harmless.
+``roster.manage``, so whoever can change these lists today still can, and nobody else
+can. The two department authority roles are left out: their holders always need a
+department appointment and the shared lists refuse those, so they could not change them
+before either and the keys would promise something the API refuses.
+
+One action does narrow. A department manager can no longer set up sign-in for a
+colleague whose custom role holds ``roster.manage``: that colleague now holds keys the
+manager lacks. It is refused, and a superuser still can
+(``tests/hr/test_roster_shared_catalogue_keys.py``).
+
+Role seeding never adds a key to an existing role, hence this data migration. One
+``MIGRATION_GRANT`` audit row is written per role and key; the downgrade keeps those
+rows (audit is append-only). Additive; re-running is harmless.
 
 Revision ID: rostersharedkeys20270113
 Revises: hrprofilephotoremove20270112

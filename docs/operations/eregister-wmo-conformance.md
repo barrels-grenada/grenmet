@@ -172,7 +172,9 @@ through unchanged.
   draft nobody received is the first report of its hour and carries no label.
 - **No letter twice.** The next correction carries the letter after the highest one
   that readers got for that time, and at least the number of reports they got. A
-  repeat of a report carries the label of its first email.
+  repeat of the same report carries the label of its first email. An entry that was
+  opened again and edited after an email that only some addresses got is another
+  report, so it gets the next letter.
 - **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
   is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
   (`METAR COR TGPY ...`; `POST /observations/validate-synop` with

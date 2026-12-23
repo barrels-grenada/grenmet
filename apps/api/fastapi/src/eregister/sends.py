@@ -15,6 +15,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import and_, bindparam, func, or_, select, text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -344,7 +345,7 @@ async def _received(
 
 
 async def email_indicator(
-    session: AsyncSession, item: SendableObservation, observation_id: UUID
+    session: AsyncSession, item: SendableObservation, observation_id: UUID, report: str
 ) -> str | None:
     """The BBB indicator an email of this report carries; None when it corrects nothing.
 
@@ -352,7 +353,9 @@ async def email_indicator(
     by email or to WIS2 (#3041): one it replaces, however many entries nobody received
     lie between them, and also one that was rejected since. The letter is one more than
     the highest on those emails, and at least the number of those reports, so readers
-    never get one letter for two reports. A repeat carries the label of the first time.
+    never get one letter for two reports. A repeat of the same ``report`` (its coded
+    text) carries the label of the first time. An entry that was edited in place, after
+    an email that only some received, is another report.
 
     The holder of the hour, which the WIS2 path asks, cannot tell it: after an approval
     WIS2 goes first and the correction holds the hour itself, and an email alone never
@@ -376,9 +379,10 @@ async def email_indicator(
         for row in received
         if row.observation_id == observation_id and row.target == TARGET_EMAIL
     ]
-    if own:
+    # Rows from before #3041 hold no text: they count as the same report.
+    if own and own[-1].detail.get("report", report) == report:
         return cast("str | None", own[-1].detail.get("correction_indicator"))
-    others = [row for row in received if row.observation_id != observation_id]
+    others = [row for row in received if row.observation_id != observation_id] + own
     if not others:
         return None
     highest = max(
@@ -440,8 +444,9 @@ async def queue_email(
         {*SENDABLE_ACCEPTED_STATES, item.row["state"]},
     )
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
-    indicator = await email_indicator(session, item, observation_id)
-    subject, body = email_content(item, encode.synop_tac(item.workbook), indicator)
+    report = encode.synop_tac(item.workbook)
+    indicator = await email_indicator(session, item, observation_id, report)
+    subject, body = email_content(item, report, indicator)
     outbox: list[OutboundEmail] = [
         notification_service.enqueue_email(
             session=session,
@@ -464,6 +469,7 @@ async def queue_email(
             "email_ids": [str(mail.id) for mail in outbox],
             "correction": indicator is not None,
             "correction_indicator": indicator,
+            "report": report,
         },
         created_by=user.id,
     )
@@ -1036,6 +1042,12 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     return True
 
 
+HAND_OFF_STOPPED_MESSAGE = (
+    "The database did not answer in time. When nothing else is listed for this report, "
+    "send it by hand."
+)
+
+
 async def dispatch_after_acceptance(
     *,
     session: AsyncSession,
@@ -1048,7 +1060,9 @@ async def dispatch_after_acceptance(
     Best effort: a hand-off that is refused (hour owned by the automatic source,
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
-    An hour older than the 31-day window is never sent to WIS2 (refused by policy).
+    So is one that a database error stopped, such as a wait for the lock of the hour
+    past the limit of a query. An hour older than the 31-day window is never sent to
+    WIS2 (refused by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -1078,9 +1092,14 @@ async def dispatch_after_acceptance(
                     user=user,
                     resend=False,
                 )
-        except (HTTPException, AppException) as exc:
+        except (HTTPException, AppException, DBAPIError) as exc:
             await session.rollback()
             detail = str(getattr(exc, "detail", None) or getattr(exc, "message", ""))
+            if isinstance(exc, DBAPIError):
+                # Its own text holds the query. The transaction in the register can be
+                # broken too, and it holds the shared lock on the station.
+                await register.rollback()
+                detail = HAND_OFF_STOPPED_MESSAGE
             logger.info(
                 "eRegister %s hand-off skipped after acceptance: %s", target, detail
             )

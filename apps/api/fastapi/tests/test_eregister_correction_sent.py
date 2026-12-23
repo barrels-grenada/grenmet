@@ -10,13 +10,14 @@ import csv
 import io
 import re
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import httpx
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.browser import get_browser_or_token_user
@@ -430,6 +431,42 @@ async def test_a_new_entry_after_a_rejected_report_that_went_out_corrects_it(
     assert await _labels(client, db_async, new_entry) == ["COR CCA"]
 
 
+@pytest.mark.parametrize(
+    ("air_temp", "label"),
+    [("0290", "COR CCA"), (None, "plain")],
+    ids=["edited", "unchanged"],
+)
+@pytest.mark.usefixtures("recipients")
+async def test_a_second_email_of_an_entry_keeps_the_label_only_with_the_same_report(
+    send_client: Client, db_async: AsyncSession, air_temp: str | None, label: str
+) -> None:
+    """An email that one address refused counts as failed, so the entry can be opened
+    again, edited in place and approved. Whoever got the first one gets another report."""
+    client, user = send_client
+    report = await send_tests.save(client)
+    await _accept(client, report)
+    await _settle(db_async, report, ("sent", False, 1), ("failed", False, 1))
+    assert await _labels(client, db_async, report) == ["plain"]
+    await send_tests.as_staff(db_async)
+    opened = await client.post(
+        send_tests.qc_url(report, "reopen"), json={"reason": "Look again"}
+    )
+    assert opened.status_code == 200, opened.text
+    app.dependency_overrides[get_browser_or_token_user] = lambda: user
+    if air_temp:
+        body = {**send_tests.FULL_ROW, "air_temp": air_temp}
+        edited = await client.post(
+            send_tests.OBS_URL,
+            json=send_tests.record(body={**body, "source": "eregister-workbook"}),
+        )
+        assert (edited.status_code, edited.json().get("id")) == (200, report)
+    await _accept(client, report)
+    assert await _labels(client, db_async, report) == ["plain", label]
+
+    await _email_again(client, report)
+    assert await _labels(client, db_async, report) == ["plain", label, label]
+
+
 # --- what happens at the same moment ----------------------------------------------------
 
 
@@ -472,6 +509,41 @@ async def test_an_email_that_waited_looks_at_its_report_again(
     assert (await db_async.scalars(select(OutboundEmail))).all() == []
 
 
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_approval_that_waited_too_long_says_what_did_not_go_out(
+    send_client: Client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The approval is saved, so it answers as such and the history holds the rest."""
+    client, _ = send_client
+    report = await send_tests.save(client)
+    lock = sends.lock_wis2_hour
+
+    async def little_patience(
+        session: AsyncSession, station_id: str, observed_at: datetime
+    ) -> None:
+        await session.execute(text("SET LOCAL statement_timeout = '100ms'"))
+        await lock(session, station_id, observed_at)
+
+    # Somebody works on this hour for longer than a query may take.
+    await lock(db_async, "78958", send_tests.OBSERVED)
+    with monkeypatch.context() as busy:
+        busy.setattr(sends, "lock_wis2_hour", little_patience)
+        await _accept(client, report)
+    await db_async.commit()
+
+    listed = await client.get(send_tests.qc_url(report, "sends"))
+    history = {
+        sent["target"]: (sent["status"], sent["last_error"])
+        for sent in listed.json()["sends"]
+    }
+    stopped = ("failed", sends.HAND_OFF_STOPPED_MESSAGE)
+    assert history == {"wis2": stopped, "email": stopped}
+    assert (await send_tests._state_and_notes(report))["state"] == "accepted"
+    assert (await db_async.scalars(select(OutboundEmail))).all() == []
+    by_hand = await client.post(send_tests.qc_url(report, "email"))
+    assert by_hand.status_code == 202, by_hand.text
+
+
 @pytest.mark.usefixtures("incoming")
 async def test_a_file_that_was_delivered_meanwhile_counts(
     send_client: Client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
@@ -502,7 +574,7 @@ async def test_a_file_that_was_delivered_meanwhile_counts(
     register = await anext(app.dependency_overrides[get_session]())
     item = await sends.load_sendable(register, UUID(correction))
 
-    label = await sends.email_indicator(db_async, item, UUID(correction))
+    label = await sends.email_indicator(db_async, item, UUID(correction), "AAXX")
 
     assert label == "CCA"
 

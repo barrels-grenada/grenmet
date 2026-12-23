@@ -3359,9 +3359,10 @@ sent to WIS2 sends a correction (`ObservationSend.is_correction`, with the BBB i
 `ObservationSend.correction_indicator`). An email is one when another report of the
 station for the same time went out, by email or to WIS2: then the subject starts `COR` and
 the text carries the indicator, the letter after the highest one emailed for that time. A
-replacement of a draft nobody received is an ordinary report, and a repeat keeps the label
-of the first email. An email whose observation was replaced or changed while it waited is a
-`409`, as for WIS2. Each
+replacement of a draft nobody received is an ordinary report, and a repeat of the same
+report keeps the label of the first email. An email whose observation was replaced or
+changed while it waited is a `409`, as for WIS2. When the database stops the hand-off after
+an approval, the approval still answers as saved and the send history lists it as failed. Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the

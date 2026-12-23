@@ -920,6 +920,24 @@ export { organisationsUpdateMember } from "./clients/organisationsUpdateMember.j
 export { organisationsUpdateMemberAdmin } from "./clients/organisationsUpdateMemberAdmin.js";
 export { organisationsUpdateOne } from "./clients/organisationsUpdateOne.js";
 export { organisationsVerifyOne } from "./clients/organisationsVerifyOne.js";
+export { passesApprove } from "./clients/passesApprove.js";
+export { passesCheck } from "./clients/passesCheck.js";
+export { passesExportOwn } from "./clients/passesExportOwn.js";
+export { passesIssue } from "./clients/passesIssue.js";
+export { passesIssueVisitor } from "./clients/passesIssueVisitor.js";
+export { passesListLevels } from "./clients/passesListLevels.js";
+export { passesListVisitors } from "./clients/passesListVisitors.js";
+export { passesReadApplication } from "./clients/passesReadApplication.js";
+export { passesRefuse } from "./clients/passesRefuse.js";
+export { passesReportLoss } from "./clients/passesReportLoss.js";
+export { passesResubmit } from "./clients/passesResubmit.js";
+export { passesReturnApplication } from "./clients/passesReturnApplication.js";
+export { passesReturnCard } from "./clients/passesReturnCard.js";
+export { passesReturnVisitor } from "./clients/passesReturnVisitor.js";
+export { passesRevoke } from "./clients/passesRevoke.js";
+export { passesSaveLevel } from "./clients/passesSaveLevel.js";
+export { passesSearch } from "./clients/passesSearch.js";
+export { passesSubmit } from "./clients/passesSubmit.js";
 export { paymentsAdminCreatePayout } from "./clients/paymentsAdminCreatePayout.js";
 export { paymentsAdminGetReconciliation } from "./clients/paymentsAdminGetReconciliation.js";
 export { paymentsAdminGetReconciliationCsv } from "./clients/paymentsAdminGetReconciliationCsv.js";
@@ -6061,6 +6079,100 @@ export {
   useOrganisationsVerifyOne,
 } from "./hooks/useOrganisationsVerifyOne.js";
 export {
+  passesApproveMutationKey,
+  passesApproveMutationOptions,
+  usePassesApprove,
+} from "./hooks/usePassesApprove.js";
+export {
+  passesCheckMutationKey,
+  passesCheckMutationOptions,
+  usePassesCheck,
+} from "./hooks/usePassesCheck.js";
+export type { PassesExportOwnQueryKey } from "./hooks/usePassesExportOwn.js";
+export {
+  passesExportOwnQueryKey,
+  passesExportOwnQueryOptions,
+  usePassesExportOwn,
+} from "./hooks/usePassesExportOwn.js";
+export {
+  passesIssueMutationKey,
+  passesIssueMutationOptions,
+  usePassesIssue,
+} from "./hooks/usePassesIssue.js";
+export {
+  passesIssueVisitorMutationKey,
+  passesIssueVisitorMutationOptions,
+  usePassesIssueVisitor,
+} from "./hooks/usePassesIssueVisitor.js";
+export type { PassesListLevelsQueryKey } from "./hooks/usePassesListLevels.js";
+export {
+  passesListLevelsQueryKey,
+  passesListLevelsQueryOptions,
+  usePassesListLevels,
+} from "./hooks/usePassesListLevels.js";
+export type { PassesListVisitorsQueryKey } from "./hooks/usePassesListVisitors.js";
+export {
+  passesListVisitorsQueryKey,
+  passesListVisitorsQueryOptions,
+  usePassesListVisitors,
+} from "./hooks/usePassesListVisitors.js";
+export type { PassesReadApplicationQueryKey } from "./hooks/usePassesReadApplication.js";
+export {
+  passesReadApplicationQueryKey,
+  passesReadApplicationQueryOptions,
+  usePassesReadApplication,
+} from "./hooks/usePassesReadApplication.js";
+export {
+  passesRefuseMutationKey,
+  passesRefuseMutationOptions,
+  usePassesRefuse,
+} from "./hooks/usePassesRefuse.js";
+export {
+  passesReportLossMutationKey,
+  passesReportLossMutationOptions,
+  usePassesReportLoss,
+} from "./hooks/usePassesReportLoss.js";
+export {
+  passesResubmitMutationKey,
+  passesResubmitMutationOptions,
+  usePassesResubmit,
+} from "./hooks/usePassesResubmit.js";
+export {
+  passesReturnApplicationMutationKey,
+  passesReturnApplicationMutationOptions,
+  usePassesReturnApplication,
+} from "./hooks/usePassesReturnApplication.js";
+export {
+  passesReturnCardMutationKey,
+  passesReturnCardMutationOptions,
+  usePassesReturnCard,
+} from "./hooks/usePassesReturnCard.js";
+export {
+  passesReturnVisitorMutationKey,
+  passesReturnVisitorMutationOptions,
+  usePassesReturnVisitor,
+} from "./hooks/usePassesReturnVisitor.js";
+export {
+  passesRevokeMutationKey,
+  passesRevokeMutationOptions,
+  usePassesRevoke,
+} from "./hooks/usePassesRevoke.js";
+export {
+  passesSaveLevelMutationKey,
+  passesSaveLevelMutationOptions,
+  usePassesSaveLevel,
+} from "./hooks/usePassesSaveLevel.js";
+export {
+  passesSearchMutationKey,
+  passesSearchMutationOptions,
+  usePassesSearch,
+} from "./hooks/usePassesSearch.js";
+export {
+  passesSubmitMutationKey,
+  passesSubmitMutationOptions,
+  usePassesSubmit,
+} from "./hooks/usePassesSubmit.js";
+export {
   paymentsAdminCreatePayoutMutationKey,
   paymentsAdminCreatePayoutMutationOptions,
   usePaymentsAdminCreatePayout,
@@ -7313,6 +7425,8 @@ export type { AbsenteeReportPublic } from "./models/AbsenteeReportPublic.js";
 export type { AbsenteeReportSubmit } from "./models/AbsenteeReportSubmit.js";
 export type { AccessBlocker } from "./models/AccessBlocker.js";
 export { accessBlocker } from "./models/AccessBlocker.js";
+export type { AccessPassPage } from "./models/AccessPassPage.js";
+export type { AccessPassPublic } from "./models/AccessPassPublic.js";
 export type { AccessRequestCreate } from "./models/AccessRequestCreate.js";
 export type { AccessRequestDecide } from "./models/AccessRequestDecide.js";
 export type { AccessRequestPublic } from "./models/AccessRequestPublic.js";
@@ -8508,6 +8622,11 @@ export type { ParkingPermitIssue } from "./models/ParkingPermitIssue.js";
 export type { ParkingPermitListPublic } from "./models/ParkingPermitListPublic.js";
 export type { ParkingPermitPublic } from "./models/ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./models/ParkingPermitSubmit.js";
+export type { PassAction } from "./models/PassAction.js";
+export { passAction } from "./models/PassAction.js";
+export type { PassApplication } from "./models/PassApplication.js";
+export type { PassCheckPublic } from "./models/PassCheckPublic.js";
+export type { PassIssue } from "./models/PassIssue.js";
 export type { PasskeyCeremonyVerify } from "./models/PasskeyCeremonyVerify.js";
 export type { PasskeyEligibility } from "./models/PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./models/PasskeyOptionsPublic.js";
@@ -8516,8 +8635,14 @@ export type { PasskeyRegistered } from "./models/PasskeyRegistered.js";
 export type { PasskeyRegisterVerify } from "./models/PasskeyRegisterVerify.js";
 export type { PasskeyRename } from "./models/PasskeyRename.js";
 export type { PasskeySignInVerify } from "./models/PasskeySignInVerify.js";
+export type { PassLevelInput } from "./models/PassLevelInput.js";
+export type { PassNumber } from "./models/PassNumber.js";
 export type { PassportStopPublic } from "./models/PassportStopPublic.js";
 export type { PassportTrailPublic } from "./models/PassportTrailPublic.js";
+export type { PassReason } from "./models/PassReason.js";
+export type { PassSearch } from "./models/PassSearch.js";
+export type { PassStatus } from "./models/PassStatus.js";
+export { passStatus } from "./models/PassStatus.js";
 export type { PasswordResetSignIn } from "./models/PasswordResetSignIn.js";
 export type { PasswordResetSignInResponse } from "./models/PasswordResetSignInResponse.js";
 export type { PayBasis } from "./models/PayBasis.js";
@@ -9355,6 +9480,9 @@ export { verificationStatus } from "./models/VerificationStatus.js";
 export type { VerificationSummary } from "./models/VerificationSummary.js";
 export type { VisitOutcome } from "./models/VisitOutcome.js";
 export { visitOutcome } from "./models/VisitOutcome.js";
+export type { VisitorPassCreate } from "./models/VisitorPassCreate.js";
+export type { VisitorPassPage } from "./models/VisitorPassPage.js";
+export type { VisitorPassPublic } from "./models/VisitorPassPublic.js";
 export type { VisitStart } from "./models/VisitStart.js";
 export type { VolunteerInviteCreated } from "./models/VolunteerInviteCreated.js";
 export type { VolunteerInviteList } from "./models/VolunteerInviteList.js";
@@ -9426,6 +9554,8 @@ export { absenteeReportListPublicSchema } from "./zod/absenteeReportListPublicSc
 export { absenteeReportPublicSchema } from "./zod/absenteeReportPublicSchema.js";
 export { absenteeReportSubmitSchema } from "./zod/absenteeReportSubmitSchema.js";
 export { accessBlockerSchema } from "./zod/accessBlockerSchema.js";
+export { accessPassPageSchema } from "./zod/accessPassPageSchema.js";
+export { accessPassPublicSchema } from "./zod/accessPassPublicSchema.js";
 export { accessRequestCreateSchema } from "./zod/accessRequestCreateSchema.js";
 export { accessRequestDecideSchema } from "./zod/accessRequestDecideSchema.js";
 export { accessRequestPublicSchema } from "./zod/accessRequestPublicSchema.js";
@@ -21714,6 +21844,280 @@ export { parkingPermitIssueSchema } from "./zod/parkingPermitIssueSchema.js";
 export { parkingPermitListPublicSchema } from "./zod/parkingPermitListPublicSchema.js";
 export { parkingPermitPublicSchema } from "./zod/parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./zod/parkingPermitSubmitSchema.js";
+export { passActionSchema } from "./zod/passActionSchema.js";
+export { passApplicationSchema } from "./zod/passApplicationSchema.js";
+export { passCheckPublicSchema } from "./zod/passCheckPublicSchema.js";
+export {
+  passesApproveErrorSchema,
+  passesApproveHeadersSchema,
+  passesApproveHeaderXBarrelsOrganisationSchema,
+  passesApprovePathPassIdSchema,
+  passesApprovePathSchema,
+  passesApproveResponseSchema,
+  passesApproveStatus200Schema,
+  passesApproveStatus400Schema,
+  passesApproveStatus401Schema,
+  passesApproveStatus403Schema,
+  passesApproveStatus404Schema,
+  passesApproveStatus409Schema,
+  passesApproveStatus422Schema,
+} from "./zod/passesApproveSchema.js";
+export {
+  passesCheckBodySchema,
+  passesCheckErrorSchema,
+  passesCheckHeadersSchema,
+  passesCheckHeaderXBarrelsOrganisationSchema,
+  passesCheckResponseSchema,
+  passesCheckStatus200Schema,
+  passesCheckStatus400Schema,
+  passesCheckStatus401Schema,
+  passesCheckStatus403Schema,
+  passesCheckStatus404Schema,
+  passesCheckStatus422Schema,
+} from "./zod/passesCheckSchema.js";
+export {
+  passesExportOwnErrorSchema,
+  passesExportOwnHeadersSchema,
+  passesExportOwnHeaderXBarrelsOrganisationSchema,
+  passesExportOwnQueryPageSchema,
+  passesExportOwnQuerySchema,
+  passesExportOwnQuerySizeSchema,
+  passesExportOwnQueryWaitingSchema,
+  passesExportOwnResponseSchema,
+  passesExportOwnStatus200Schema,
+  passesExportOwnStatus400Schema,
+  passesExportOwnStatus401Schema,
+  passesExportOwnStatus403Schema,
+  passesExportOwnStatus404Schema,
+  passesExportOwnStatus422Schema,
+} from "./zod/passesExportOwnSchema.js";
+export {
+  passesIssueBodySchema,
+  passesIssueErrorSchema,
+  passesIssueHeadersSchema,
+  passesIssueHeaderXBarrelsOrganisationSchema,
+  passesIssuePathPassIdSchema,
+  passesIssuePathSchema,
+  passesIssueResponseSchema,
+  passesIssueStatus200Schema,
+  passesIssueStatus400Schema,
+  passesIssueStatus401Schema,
+  passesIssueStatus403Schema,
+  passesIssueStatus404Schema,
+  passesIssueStatus409Schema,
+  passesIssueStatus422Schema,
+} from "./zod/passesIssueSchema.js";
+export {
+  passesIssueVisitorBodySchema,
+  passesIssueVisitorErrorSchema,
+  passesIssueVisitorHeadersSchema,
+  passesIssueVisitorHeaderXBarrelsOrganisationSchema,
+  passesIssueVisitorResponseSchema,
+  passesIssueVisitorStatus201Schema,
+  passesIssueVisitorStatus400Schema,
+  passesIssueVisitorStatus401Schema,
+  passesIssueVisitorStatus403Schema,
+  passesIssueVisitorStatus404Schema,
+  passesIssueVisitorStatus409Schema,
+  passesIssueVisitorStatus422Schema,
+} from "./zod/passesIssueVisitorSchema.js";
+export {
+  passesListLevelsErrorSchema,
+  passesListLevelsHeadersSchema,
+  passesListLevelsHeaderXBarrelsOrganisationSchema,
+  passesListLevelsResponseSchema,
+  passesListLevelsStatus200Schema,
+  passesListLevelsStatus400Schema,
+  passesListLevelsStatus401Schema,
+  passesListLevelsStatus403Schema,
+  passesListLevelsStatus404Schema,
+  passesListLevelsStatus422Schema,
+} from "./zod/passesListLevelsSchema.js";
+export {
+  passesListVisitorsErrorSchema,
+  passesListVisitorsHeadersSchema,
+  passesListVisitorsHeaderXBarrelsOrganisationSchema,
+  passesListVisitorsQueryOverdueSchema,
+  passesListVisitorsQueryPageSchema,
+  passesListVisitorsQuerySchema,
+  passesListVisitorsQuerySizeSchema,
+  passesListVisitorsResponseSchema,
+  passesListVisitorsStatus200Schema,
+  passesListVisitorsStatus400Schema,
+  passesListVisitorsStatus401Schema,
+  passesListVisitorsStatus403Schema,
+  passesListVisitorsStatus404Schema,
+  passesListVisitorsStatus422Schema,
+} from "./zod/passesListVisitorsSchema.js";
+export {
+  passesReadApplicationErrorSchema,
+  passesReadApplicationHeadersSchema,
+  passesReadApplicationHeaderXBarrelsOrganisationSchema,
+  passesReadApplicationPathPassIdSchema,
+  passesReadApplicationPathSchema,
+  passesReadApplicationResponseSchema,
+  passesReadApplicationStatus200Schema,
+  passesReadApplicationStatus400Schema,
+  passesReadApplicationStatus401Schema,
+  passesReadApplicationStatus403Schema,
+  passesReadApplicationStatus404Schema,
+  passesReadApplicationStatus422Schema,
+} from "./zod/passesReadApplicationSchema.js";
+export {
+  passesRefuseBodySchema,
+  passesRefuseErrorSchema,
+  passesRefuseHeadersSchema,
+  passesRefuseHeaderXBarrelsOrganisationSchema,
+  passesRefusePathPassIdSchema,
+  passesRefusePathSchema,
+  passesRefuseResponseSchema,
+  passesRefuseStatus200Schema,
+  passesRefuseStatus400Schema,
+  passesRefuseStatus401Schema,
+  passesRefuseStatus403Schema,
+  passesRefuseStatus404Schema,
+  passesRefuseStatus409Schema,
+  passesRefuseStatus422Schema,
+} from "./zod/passesRefuseSchema.js";
+export {
+  passesReportLossBodySchema,
+  passesReportLossErrorSchema,
+  passesReportLossHeadersSchema,
+  passesReportLossHeaderXBarrelsOrganisationSchema,
+  passesReportLossPathPassIdSchema,
+  passesReportLossPathSchema,
+  passesReportLossResponseSchema,
+  passesReportLossStatus200Schema,
+  passesReportLossStatus400Schema,
+  passesReportLossStatus401Schema,
+  passesReportLossStatus403Schema,
+  passesReportLossStatus404Schema,
+  passesReportLossStatus409Schema,
+  passesReportLossStatus422Schema,
+} from "./zod/passesReportLossSchema.js";
+export {
+  passesResubmitBodySchema,
+  passesResubmitErrorSchema,
+  passesResubmitHeadersSchema,
+  passesResubmitHeaderXBarrelsOrganisationSchema,
+  passesResubmitPathPassIdSchema,
+  passesResubmitPathSchema,
+  passesResubmitResponseSchema,
+  passesResubmitStatus200Schema,
+  passesResubmitStatus400Schema,
+  passesResubmitStatus401Schema,
+  passesResubmitStatus403Schema,
+  passesResubmitStatus404Schema,
+  passesResubmitStatus409Schema,
+  passesResubmitStatus422Schema,
+} from "./zod/passesResubmitSchema.js";
+export {
+  passesReturnApplicationBodySchema,
+  passesReturnApplicationErrorSchema,
+  passesReturnApplicationHeadersSchema,
+  passesReturnApplicationHeaderXBarrelsOrganisationSchema,
+  passesReturnApplicationPathPassIdSchema,
+  passesReturnApplicationPathSchema,
+  passesReturnApplicationResponseSchema,
+  passesReturnApplicationStatus200Schema,
+  passesReturnApplicationStatus400Schema,
+  passesReturnApplicationStatus401Schema,
+  passesReturnApplicationStatus403Schema,
+  passesReturnApplicationStatus404Schema,
+  passesReturnApplicationStatus409Schema,
+  passesReturnApplicationStatus422Schema,
+} from "./zod/passesReturnApplicationSchema.js";
+export {
+  passesReturnCardErrorSchema,
+  passesReturnCardHeadersSchema,
+  passesReturnCardHeaderXBarrelsOrganisationSchema,
+  passesReturnCardPathPassIdSchema,
+  passesReturnCardPathSchema,
+  passesReturnCardResponseSchema,
+  passesReturnCardStatus200Schema,
+  passesReturnCardStatus400Schema,
+  passesReturnCardStatus401Schema,
+  passesReturnCardStatus403Schema,
+  passesReturnCardStatus404Schema,
+  passesReturnCardStatus409Schema,
+  passesReturnCardStatus422Schema,
+} from "./zod/passesReturnCardSchema.js";
+export {
+  passesReturnVisitorErrorSchema,
+  passesReturnVisitorHeadersSchema,
+  passesReturnVisitorHeaderXBarrelsOrganisationSchema,
+  passesReturnVisitorPathSchema,
+  passesReturnVisitorPathVisitorIdSchema,
+  passesReturnVisitorResponseSchema,
+  passesReturnVisitorStatus200Schema,
+  passesReturnVisitorStatus400Schema,
+  passesReturnVisitorStatus401Schema,
+  passesReturnVisitorStatus403Schema,
+  passesReturnVisitorStatus404Schema,
+  passesReturnVisitorStatus409Schema,
+  passesReturnVisitorStatus422Schema,
+} from "./zod/passesReturnVisitorSchema.js";
+export {
+  passesRevokeBodySchema,
+  passesRevokeErrorSchema,
+  passesRevokeHeadersSchema,
+  passesRevokeHeaderXBarrelsOrganisationSchema,
+  passesRevokePathPassIdSchema,
+  passesRevokePathSchema,
+  passesRevokeResponseSchema,
+  passesRevokeStatus200Schema,
+  passesRevokeStatus400Schema,
+  passesRevokeStatus401Schema,
+  passesRevokeStatus403Schema,
+  passesRevokeStatus404Schema,
+  passesRevokeStatus409Schema,
+  passesRevokeStatus422Schema,
+} from "./zod/passesRevokeSchema.js";
+export {
+  passesSaveLevelBodySchema,
+  passesSaveLevelErrorSchema,
+  passesSaveLevelHeadersSchema,
+  passesSaveLevelHeaderXBarrelsOrganisationSchema,
+  passesSaveLevelResponseSchema,
+  passesSaveLevelStatus200Schema,
+  passesSaveLevelStatus400Schema,
+  passesSaveLevelStatus401Schema,
+  passesSaveLevelStatus403Schema,
+  passesSaveLevelStatus404Schema,
+  passesSaveLevelStatus409Schema,
+  passesSaveLevelStatus422Schema,
+} from "./zod/passesSaveLevelSchema.js";
+export {
+  passesSearchBodySchema,
+  passesSearchErrorSchema,
+  passesSearchHeadersSchema,
+  passesSearchHeaderXBarrelsOrganisationSchema,
+  passesSearchQueryPageSchema,
+  passesSearchQuerySchema,
+  passesSearchQuerySizeSchema,
+  passesSearchResponseSchema,
+  passesSearchStatus200Schema,
+  passesSearchStatus400Schema,
+  passesSearchStatus401Schema,
+  passesSearchStatus403Schema,
+  passesSearchStatus404Schema,
+  passesSearchStatus422Schema,
+} from "./zod/passesSearchSchema.js";
+export {
+  passesSubmitBodySchema,
+  passesSubmitErrorSchema,
+  passesSubmitHeadersSchema,
+  passesSubmitHeaderXBarrelsOrganisationSchema,
+  passesSubmitResponseSchema,
+  passesSubmitStatus201Schema,
+  passesSubmitStatus400Schema,
+  passesSubmitStatus401Schema,
+  passesSubmitStatus403Schema,
+  passesSubmitStatus404Schema,
+  passesSubmitStatus409Schema,
+  passesSubmitStatus422Schema,
+} from "./zod/passesSubmitSchema.js";
+export { passIssueSchema } from "./zod/passIssueSchema.js";
 export { passkeyCeremonyVerifySchema } from "./zod/passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./zod/passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./zod/passkeyOptionsPublicSchema.js";
@@ -21722,8 +22126,13 @@ export { passkeyRegisteredSchema } from "./zod/passkeyRegisteredSchema.js";
 export { passkeyRegisterVerifySchema } from "./zod/passkeyRegisterVerifySchema.js";
 export { passkeyRenameSchema } from "./zod/passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./zod/passkeySignInVerifySchema.js";
+export { passLevelInputSchema } from "./zod/passLevelInputSchema.js";
+export { passNumberSchema } from "./zod/passNumberSchema.js";
 export { passportStopPublicSchema } from "./zod/passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./zod/passportTrailPublicSchema.js";
+export { passReasonSchema } from "./zod/passReasonSchema.js";
+export { passSearchSchema } from "./zod/passSearchSchema.js";
+export { passStatusSchema } from "./zod/passStatusSchema.js";
 export { passwordResetSignInResponseSchema } from "./zod/passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./zod/passwordResetSignInSchema.js";
 export { payBasisSchema } from "./zod/payBasisSchema.js";
@@ -24547,6 +24956,9 @@ export { verificationResendSchema } from "./zod/verificationResendSchema.js";
 export { verificationStatusSchema } from "./zod/verificationStatusSchema.js";
 export { verificationSummarySchema } from "./zod/verificationSummarySchema.js";
 export { visitOutcomeSchema } from "./zod/visitOutcomeSchema.js";
+export { visitorPassCreateSchema } from "./zod/visitorPassCreateSchema.js";
+export { visitorPassPageSchema } from "./zod/visitorPassPageSchema.js";
+export { visitorPassPublicSchema } from "./zod/visitorPassPublicSchema.js";
 export { visitStartSchema } from "./zod/visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./zod/volunteerInviteCreatedSchema.js";
 export { volunteerInviteListSchema } from "./zod/volunteerInviteListSchema.js";

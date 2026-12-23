@@ -118,6 +118,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "passes",
     "safety",
     "aviationmet",
 )
@@ -138,6 +139,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "passes": _tables("passes"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1245,6 +1247,74 @@ async def taf_issued(w: World) -> Params:
     return params
 
 
+PASS_FORM = {
+    "applicant_name": "Matrix applicant",
+    "company": "Matrix",
+    "phone": "5550000",
+    "action": "new",
+    "level_code": "landside",
+    "conditions_version": "v1",
+    "agreed": True,
+}
+PASS_BASE = "/passes/org/applications"
+PASS_PATH = PASS_BASE + "/{pass_id}"
+
+
+async def pass_submitted(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    applicant = await _member_with(w, w.a, "passes-applicant")
+    row = await _made(w, PASS_BASE, PASS_FORM, by=applicant)
+    return {"pass_id": row["id"]}
+
+
+async def pass_returned(w: World) -> Params:
+    manager = await _member_with(w, w.a, "passes-security-manager")
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-applicant")
+    row = await _made(w, PASS_BASE, PASS_FORM)
+    await _made(w, f"{PASS_BASE}/{row['id']}/return", REASON, by=manager)
+    return {"pass_id": row["id"]}
+
+
+async def pass_approved(w: World) -> Params:
+    params = await pass_submitted(w)
+    await _made(w, PASS_PATH.format(**params) + "/approve")
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-desk")
+    return params
+
+
+async def pass_issued(w: World) -> Params:
+    params = await pass_approved(w)
+    await _made(w, PASS_PATH.format(**params) + "/issue", PASS_ISSUE)
+    return params
+
+
+async def pass_revocable(w: World) -> Params:
+    params = await pass_issued(w)
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    return params
+
+
+async def visitor_out(w: World) -> Params:
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "passes-security-desk")
+    row = await _made(
+        w,
+        "/passes/org/visitors",
+        {
+            "visitor": "Visitor",
+            "company": "Company",
+            "host": "Host",
+            "escort": "Escort",
+            "hours": 2,
+        },
+    )
+    return {"visitor_id": row["id"]}
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1410,6 +1480,7 @@ OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+PASS_ISSUE = {"number": "MATRIX", "valid_from": "2026-01-01", "valid_to": DUE}
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
@@ -1761,6 +1832,17 @@ CASES: list[Case] = [
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
     ),
+    # passes
+    Case("GET", PASS_PATH, pass_submitted),
+    Case("POST", PASS_PATH + "/approve", pass_submitted),
+    Case("POST", PASS_PATH + "/reject", pass_submitted, REASON),
+    Case("POST", PASS_PATH + "/return", pass_submitted, REASON),
+    Case("POST", PASS_PATH + "/resubmit", pass_returned, PASS_FORM),
+    Case("POST", PASS_PATH + "/issue", pass_approved, PASS_ISSUE),
+    Case("POST", PASS_PATH + "/lost", pass_issued, REASON),
+    Case("POST", PASS_PATH + "/revoke", pass_revocable, REASON),
+    Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
+    Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
     # incidents
     Case(
         "PATCH",

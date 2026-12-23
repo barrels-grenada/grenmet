@@ -70,6 +70,7 @@ from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
 from src.opspicture.register import DOMAIN as OPSPICTURE
 from src.organisations.register import DOMAIN as ORGANISATIONS
+from src.passes.register import DOMAIN as PASSES
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.push.register import DOMAIN as PUSH
@@ -138,6 +139,7 @@ DOMAINS: tuple[Domain, ...] = (
     JANITORIAL,
     MODELS_GUIDANCE,
     NOTIFICATIONS,
+    PASSES,
     PAYMENTS,
     REWARDS,
     REWARDS_GAMIFICATION,
@@ -261,6 +263,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "opslog.org",
     "analytics.org",
     "incidents.org",
+    "passes.org",
     "cases.org",
     "commerce.org",
     "commerce.me",

@@ -4,6 +4,8 @@ export { absenteeReportListPublicSchema } from "./absenteeReportListPublicSchema
 export { absenteeReportPublicSchema } from "./absenteeReportPublicSchema.js";
 export { absenteeReportSubmitSchema } from "./absenteeReportSubmitSchema.js";
 export { accessBlockerSchema } from "./accessBlockerSchema.js";
+export { accessPassPageSchema } from "./accessPassPageSchema.js";
+export { accessPassPublicSchema } from "./accessPassPublicSchema.js";
 export { accessRequestCreateSchema } from "./accessRequestCreateSchema.js";
 export { accessRequestDecideSchema } from "./accessRequestDecideSchema.js";
 export { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
@@ -12292,6 +12294,280 @@ export { parkingPermitIssueSchema } from "./parkingPermitIssueSchema.js";
 export { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.js";
 export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
+export { passActionSchema } from "./passActionSchema.js";
+export { passApplicationSchema } from "./passApplicationSchema.js";
+export { passCheckPublicSchema } from "./passCheckPublicSchema.js";
+export {
+  passesApproveErrorSchema,
+  passesApproveHeadersSchema,
+  passesApproveHeaderXBarrelsOrganisationSchema,
+  passesApprovePathPassIdSchema,
+  passesApprovePathSchema,
+  passesApproveResponseSchema,
+  passesApproveStatus200Schema,
+  passesApproveStatus400Schema,
+  passesApproveStatus401Schema,
+  passesApproveStatus403Schema,
+  passesApproveStatus404Schema,
+  passesApproveStatus409Schema,
+  passesApproveStatus422Schema,
+} from "./passesApproveSchema.js";
+export {
+  passesCheckBodySchema,
+  passesCheckErrorSchema,
+  passesCheckHeadersSchema,
+  passesCheckHeaderXBarrelsOrganisationSchema,
+  passesCheckResponseSchema,
+  passesCheckStatus200Schema,
+  passesCheckStatus400Schema,
+  passesCheckStatus401Schema,
+  passesCheckStatus403Schema,
+  passesCheckStatus404Schema,
+  passesCheckStatus422Schema,
+} from "./passesCheckSchema.js";
+export {
+  passesExportOwnErrorSchema,
+  passesExportOwnHeadersSchema,
+  passesExportOwnHeaderXBarrelsOrganisationSchema,
+  passesExportOwnQueryPageSchema,
+  passesExportOwnQuerySchema,
+  passesExportOwnQuerySizeSchema,
+  passesExportOwnQueryWaitingSchema,
+  passesExportOwnResponseSchema,
+  passesExportOwnStatus200Schema,
+  passesExportOwnStatus400Schema,
+  passesExportOwnStatus401Schema,
+  passesExportOwnStatus403Schema,
+  passesExportOwnStatus404Schema,
+  passesExportOwnStatus422Schema,
+} from "./passesExportOwnSchema.js";
+export {
+  passesIssueBodySchema,
+  passesIssueErrorSchema,
+  passesIssueHeadersSchema,
+  passesIssueHeaderXBarrelsOrganisationSchema,
+  passesIssuePathPassIdSchema,
+  passesIssuePathSchema,
+  passesIssueResponseSchema,
+  passesIssueStatus200Schema,
+  passesIssueStatus400Schema,
+  passesIssueStatus401Schema,
+  passesIssueStatus403Schema,
+  passesIssueStatus404Schema,
+  passesIssueStatus409Schema,
+  passesIssueStatus422Schema,
+} from "./passesIssueSchema.js";
+export {
+  passesIssueVisitorBodySchema,
+  passesIssueVisitorErrorSchema,
+  passesIssueVisitorHeadersSchema,
+  passesIssueVisitorHeaderXBarrelsOrganisationSchema,
+  passesIssueVisitorResponseSchema,
+  passesIssueVisitorStatus201Schema,
+  passesIssueVisitorStatus400Schema,
+  passesIssueVisitorStatus401Schema,
+  passesIssueVisitorStatus403Schema,
+  passesIssueVisitorStatus404Schema,
+  passesIssueVisitorStatus409Schema,
+  passesIssueVisitorStatus422Schema,
+} from "./passesIssueVisitorSchema.js";
+export {
+  passesListLevelsErrorSchema,
+  passesListLevelsHeadersSchema,
+  passesListLevelsHeaderXBarrelsOrganisationSchema,
+  passesListLevelsResponseSchema,
+  passesListLevelsStatus200Schema,
+  passesListLevelsStatus400Schema,
+  passesListLevelsStatus401Schema,
+  passesListLevelsStatus403Schema,
+  passesListLevelsStatus404Schema,
+  passesListLevelsStatus422Schema,
+} from "./passesListLevelsSchema.js";
+export {
+  passesListVisitorsErrorSchema,
+  passesListVisitorsHeadersSchema,
+  passesListVisitorsHeaderXBarrelsOrganisationSchema,
+  passesListVisitorsQueryOverdueSchema,
+  passesListVisitorsQueryPageSchema,
+  passesListVisitorsQuerySchema,
+  passesListVisitorsQuerySizeSchema,
+  passesListVisitorsResponseSchema,
+  passesListVisitorsStatus200Schema,
+  passesListVisitorsStatus400Schema,
+  passesListVisitorsStatus401Schema,
+  passesListVisitorsStatus403Schema,
+  passesListVisitorsStatus404Schema,
+  passesListVisitorsStatus422Schema,
+} from "./passesListVisitorsSchema.js";
+export {
+  passesReadApplicationErrorSchema,
+  passesReadApplicationHeadersSchema,
+  passesReadApplicationHeaderXBarrelsOrganisationSchema,
+  passesReadApplicationPathPassIdSchema,
+  passesReadApplicationPathSchema,
+  passesReadApplicationResponseSchema,
+  passesReadApplicationStatus200Schema,
+  passesReadApplicationStatus400Schema,
+  passesReadApplicationStatus401Schema,
+  passesReadApplicationStatus403Schema,
+  passesReadApplicationStatus404Schema,
+  passesReadApplicationStatus422Schema,
+} from "./passesReadApplicationSchema.js";
+export {
+  passesRefuseBodySchema,
+  passesRefuseErrorSchema,
+  passesRefuseHeadersSchema,
+  passesRefuseHeaderXBarrelsOrganisationSchema,
+  passesRefusePathPassIdSchema,
+  passesRefusePathSchema,
+  passesRefuseResponseSchema,
+  passesRefuseStatus200Schema,
+  passesRefuseStatus400Schema,
+  passesRefuseStatus401Schema,
+  passesRefuseStatus403Schema,
+  passesRefuseStatus404Schema,
+  passesRefuseStatus409Schema,
+  passesRefuseStatus422Schema,
+} from "./passesRefuseSchema.js";
+export {
+  passesReportLossBodySchema,
+  passesReportLossErrorSchema,
+  passesReportLossHeadersSchema,
+  passesReportLossHeaderXBarrelsOrganisationSchema,
+  passesReportLossPathPassIdSchema,
+  passesReportLossPathSchema,
+  passesReportLossResponseSchema,
+  passesReportLossStatus200Schema,
+  passesReportLossStatus400Schema,
+  passesReportLossStatus401Schema,
+  passesReportLossStatus403Schema,
+  passesReportLossStatus404Schema,
+  passesReportLossStatus409Schema,
+  passesReportLossStatus422Schema,
+} from "./passesReportLossSchema.js";
+export {
+  passesResubmitBodySchema,
+  passesResubmitErrorSchema,
+  passesResubmitHeadersSchema,
+  passesResubmitHeaderXBarrelsOrganisationSchema,
+  passesResubmitPathPassIdSchema,
+  passesResubmitPathSchema,
+  passesResubmitResponseSchema,
+  passesResubmitStatus200Schema,
+  passesResubmitStatus400Schema,
+  passesResubmitStatus401Schema,
+  passesResubmitStatus403Schema,
+  passesResubmitStatus404Schema,
+  passesResubmitStatus409Schema,
+  passesResubmitStatus422Schema,
+} from "./passesResubmitSchema.js";
+export {
+  passesReturnApplicationBodySchema,
+  passesReturnApplicationErrorSchema,
+  passesReturnApplicationHeadersSchema,
+  passesReturnApplicationHeaderXBarrelsOrganisationSchema,
+  passesReturnApplicationPathPassIdSchema,
+  passesReturnApplicationPathSchema,
+  passesReturnApplicationResponseSchema,
+  passesReturnApplicationStatus200Schema,
+  passesReturnApplicationStatus400Schema,
+  passesReturnApplicationStatus401Schema,
+  passesReturnApplicationStatus403Schema,
+  passesReturnApplicationStatus404Schema,
+  passesReturnApplicationStatus409Schema,
+  passesReturnApplicationStatus422Schema,
+} from "./passesReturnApplicationSchema.js";
+export {
+  passesReturnCardErrorSchema,
+  passesReturnCardHeadersSchema,
+  passesReturnCardHeaderXBarrelsOrganisationSchema,
+  passesReturnCardPathPassIdSchema,
+  passesReturnCardPathSchema,
+  passesReturnCardResponseSchema,
+  passesReturnCardStatus200Schema,
+  passesReturnCardStatus400Schema,
+  passesReturnCardStatus401Schema,
+  passesReturnCardStatus403Schema,
+  passesReturnCardStatus404Schema,
+  passesReturnCardStatus409Schema,
+  passesReturnCardStatus422Schema,
+} from "./passesReturnCardSchema.js";
+export {
+  passesReturnVisitorErrorSchema,
+  passesReturnVisitorHeadersSchema,
+  passesReturnVisitorHeaderXBarrelsOrganisationSchema,
+  passesReturnVisitorPathSchema,
+  passesReturnVisitorPathVisitorIdSchema,
+  passesReturnVisitorResponseSchema,
+  passesReturnVisitorStatus200Schema,
+  passesReturnVisitorStatus400Schema,
+  passesReturnVisitorStatus401Schema,
+  passesReturnVisitorStatus403Schema,
+  passesReturnVisitorStatus404Schema,
+  passesReturnVisitorStatus409Schema,
+  passesReturnVisitorStatus422Schema,
+} from "./passesReturnVisitorSchema.js";
+export {
+  passesRevokeBodySchema,
+  passesRevokeErrorSchema,
+  passesRevokeHeadersSchema,
+  passesRevokeHeaderXBarrelsOrganisationSchema,
+  passesRevokePathPassIdSchema,
+  passesRevokePathSchema,
+  passesRevokeResponseSchema,
+  passesRevokeStatus200Schema,
+  passesRevokeStatus400Schema,
+  passesRevokeStatus401Schema,
+  passesRevokeStatus403Schema,
+  passesRevokeStatus404Schema,
+  passesRevokeStatus409Schema,
+  passesRevokeStatus422Schema,
+} from "./passesRevokeSchema.js";
+export {
+  passesSaveLevelBodySchema,
+  passesSaveLevelErrorSchema,
+  passesSaveLevelHeadersSchema,
+  passesSaveLevelHeaderXBarrelsOrganisationSchema,
+  passesSaveLevelResponseSchema,
+  passesSaveLevelStatus200Schema,
+  passesSaveLevelStatus400Schema,
+  passesSaveLevelStatus401Schema,
+  passesSaveLevelStatus403Schema,
+  passesSaveLevelStatus404Schema,
+  passesSaveLevelStatus409Schema,
+  passesSaveLevelStatus422Schema,
+} from "./passesSaveLevelSchema.js";
+export {
+  passesSearchBodySchema,
+  passesSearchErrorSchema,
+  passesSearchHeadersSchema,
+  passesSearchHeaderXBarrelsOrganisationSchema,
+  passesSearchQueryPageSchema,
+  passesSearchQuerySchema,
+  passesSearchQuerySizeSchema,
+  passesSearchResponseSchema,
+  passesSearchStatus200Schema,
+  passesSearchStatus400Schema,
+  passesSearchStatus401Schema,
+  passesSearchStatus403Schema,
+  passesSearchStatus404Schema,
+  passesSearchStatus422Schema,
+} from "./passesSearchSchema.js";
+export {
+  passesSubmitBodySchema,
+  passesSubmitErrorSchema,
+  passesSubmitHeadersSchema,
+  passesSubmitHeaderXBarrelsOrganisationSchema,
+  passesSubmitResponseSchema,
+  passesSubmitStatus201Schema,
+  passesSubmitStatus400Schema,
+  passesSubmitStatus401Schema,
+  passesSubmitStatus403Schema,
+  passesSubmitStatus404Schema,
+  passesSubmitStatus409Schema,
+  passesSubmitStatus422Schema,
+} from "./passesSubmitSchema.js";
+export { passIssueSchema } from "./passIssueSchema.js";
 export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
@@ -12300,8 +12576,13 @@ export { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";
 export { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
 export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
+export { passLevelInputSchema } from "./passLevelInputSchema.js";
+export { passNumberSchema } from "./passNumberSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
+export { passReasonSchema } from "./passReasonSchema.js";
+export { passSearchSchema } from "./passSearchSchema.js";
+export { passStatusSchema } from "./passStatusSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { payBasisSchema } from "./payBasisSchema.js";
@@ -15125,6 +15406,9 @@ export { verificationResendSchema } from "./verificationResendSchema.js";
 export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { verificationSummarySchema } from "./verificationSummarySchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
+export { visitorPassCreateSchema } from "./visitorPassCreateSchema.js";
+export { visitorPassPageSchema } from "./visitorPassPageSchema.js";
+export { visitorPassPublicSchema } from "./visitorPassPublicSchema.js";
 export { visitStartSchema } from "./visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./volunteerInviteCreatedSchema.js";
 export { volunteerInviteListSchema } from "./volunteerInviteListSchema.js";

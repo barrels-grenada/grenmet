@@ -6,9 +6,8 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins need explicit grants for grant-only keys (see
+``grants.effective_keys``).
 """
 
 from types import MappingProxyType
@@ -148,7 +147,40 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.settings.manage",
             }
         ),
-        # Incidents (ADR-0067). Responders report and work an incident; managers
+        # Pass operations require explicit grants, even for owners and admins.
+        "passes-applicant": frozenset(
+            {
+                "passes.levels.read",
+                "passes.applications.submit",
+                "passes.applications.resubmit",
+                "passes.applications.export",
+            }
+        ),
+        "passes-security-manager": frozenset(
+            {
+                "passes.levels.read",
+                "passes.levels.save",
+                "passes.applications.read",
+                "passes.applications.approve",
+                "passes.applications.return",
+                "passes.applications.refuse",
+                "passes.cards.revoke",
+            }
+        ),
+        "passes-security-desk": frozenset(
+            {
+                "passes.levels.read",
+                "passes.applications.read",
+                "passes.cards.issue",
+                "passes.cards.lost",
+                "passes.cards.check",
+                "passes.cards.return",
+                "passes.visitors.issue",
+                "passes.visitors.return",
+                "passes.visitors.read",
+            }
+        ),
+        # Incidents (ADR-0067). Responders report and work an incident. Managers
         # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
             {"incidents.incidents.read", "incidents.incidents.write"}
@@ -486,6 +518,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "opslog-supervisor": (
             "Log supervisor",
             "Keep the logs, see private entries and set up logs and categories.",
+        ),
+        "passes-applicant": (
+            "Pass applicant",
+            "Apply, correct and export your own applications.",
+        ),
+        "passes-security-manager": (
+            "Security manager",
+            "Review applications, manage levels and revoke passes.",
+        ),
+        "passes-security-desk": (
+            "Security desk",
+            "Issue, check and receive passes and record losses and visits.",
         ),
         "incidents-responder": (
             "Responder",

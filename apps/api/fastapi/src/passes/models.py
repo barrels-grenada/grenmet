@@ -1,0 +1,118 @@
+"""Main database. Dates are local, timestamps are naive UTC."""
+
+import uuid
+from datetime import date, datetime
+from enum import Enum
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.orm import Base
+from src.utils.datetime import utc_now
+
+
+class PassStatus(str, Enum):
+    SUBMITTED = "submitted"
+    CHANGES_REQUESTED = "changes_requested"
+    APPROVED = "approved"
+    REFUSED = "refused"
+    ISSUED = "issued"
+    EXPIRED = "expired"
+    LOST = "lost"
+    REVOKED = "revoked"
+    RETURNED = "returned"
+    REPLACED = "replaced"
+
+
+class PassAction(str, Enum):
+    NEW = "new"
+    RENEWAL = "renewal"
+    REPLACEMENT = "replacement"
+    CHANGE_DETAILS = "change_details"
+    OTHER = "other"
+
+
+class PassLevel(Base):
+    """Organisation additions and overrides of the five defaults."""
+
+    __tablename__ = "level"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "code"),
+        {"schema": "passes"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    code: Mapped[str] = mapped_column(sa.String(40))
+    label: Mapped[str] = mapped_column(sa.String(100))
+    enabled: Mapped[bool]
+
+
+class AccessPass(Base):
+    __tablename__ = "access_pass"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "number"),
+        sa.Index("ix_passes_holder", "applicant_id", "organisation_id"),
+        sa.Index("ix_passes_queue", "organisation_id", "status", "created_at"),
+        sa.Index("ix_passes_expiry", "status", "valid_to"),
+        sa.Index(
+            "uq_passes_successor",
+            "previous_id",
+            unique=True,
+            postgresql_where=sa.text("issued_at IS NOT NULL"),
+        ),
+        sa.CheckConstraint("valid_from <= valid_to", name="date_order"),
+        {"schema": "passes"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    applicant_id: Mapped[uuid.UUID | None]
+    applicant_name: Mapped[str | None] = mapped_column(sa.String(160))
+    company: Mapped[str | None] = mapped_column(sa.String(160))
+    phone: Mapped[str | None] = mapped_column(sa.String(30))
+    action: Mapped[str] = mapped_column(sa.String(24))
+    note: Mapped[str | None] = mapped_column(sa.String(500))
+    previous_id: Mapped[uuid.UUID | None] = mapped_column(
+        sa.ForeignKey("passes.access_pass.id")
+    )
+    level_code: Mapped[str] = mapped_column(sa.String(40))
+    level: Mapped[str] = mapped_column(sa.String(100))
+    conditions_version: Mapped[str | None] = mapped_column(sa.String(80))
+    agreed_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    status: Mapped[str] = mapped_column(
+        sa.String(24), default=PassStatus.SUBMITTED.value
+    )
+    reason: Mapped[str | None] = mapped_column(sa.String(500))
+    number: Mapped[str | None] = mapped_column(sa.String(40))
+    valid_from: Mapped[date | None]
+    valid_to: Mapped[date | None]
+    issued_by: Mapped[uuid.UUID | None]
+    issued_at: Mapped[datetime | None]
+    reminded_30: Mapped[bool] = mapped_column(default=False)
+    reminded_7: Mapped[bool] = mapped_column(default=False)
+
+
+class VisitorPass(Base):
+    __tablename__ = "visitor_pass"
+    __table_args__ = (
+        sa.Index("ix_passes_overdue", "organisation_id", "returned_at", "valid_until"),
+        {"schema": "passes"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    visitor: Mapped[str] = mapped_column(sa.String(160))
+    company: Mapped[str] = mapped_column(sa.String(160))
+    host: Mapped[str] = mapped_column(sa.String(160))
+    escort: Mapped[str] = mapped_column(sa.String(160))
+    issued_at: Mapped[datetime]
+    valid_until: Mapped[datetime]
+    returned_at: Mapped[datetime | None]

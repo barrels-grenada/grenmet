@@ -100,6 +100,7 @@ POST_VERBS: dict[str, str] = {
     "unvoid": "cancel",
     "voids": "cancel",
     "revoke": "cancel",
+    "lost": "cancel",  # loss immediately invalidates an issued pass
     "withdraw": "cancel",
     "expire": "cancel",
     "disable": "close",

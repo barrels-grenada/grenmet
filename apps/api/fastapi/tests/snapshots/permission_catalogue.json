@@ -2320,6 +2320,150 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "passes.applications.approve": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Approve an application"
+    },
+    "passes.applications.export": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Export my applications"
+    },
+    "passes.applications.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Search pass applications"
+    },
+    "passes.applications.refuse": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Refuse an application"
+    },
+    "passes.applications.resubmit": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Resubmit a corrected application"
+    },
+    "passes.applications.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Return an application for corrections"
+    },
+    "passes.applications.submit": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Apply for a pass"
+    },
+    "passes.cards.check": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Check a pass number"
+    },
+    "passes.cards.issue": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Issue an approved pass"
+    },
+    "passes.cards.lost": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Report a lost pass"
+    },
+    "passes.cards.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record a returned card"
+    },
+    "passes.cards.revoke": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Revoke an issued pass"
+    },
+    "passes.levels.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "List access levels"
+    },
+    "passes.levels.save": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Save an access level"
+    },
+    "passes.team.manage": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage explicit pass roles"
+    },
+    "passes.visitors.issue": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Issue a visitor pass"
+    },
+    "passes.visitors.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "List visitor passes that are out"
+    },
+    "passes.visitors.return": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Record a visitor pass return"
+    },
     "payments.admin.read": {
       "binding": "global",
       "entitlement": "payments",

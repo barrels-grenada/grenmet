@@ -155,6 +155,7 @@ INVENTORY: dict[str, Decision] = {
     "src/ticketing/models.py:TicketingScanExport.status": _table(
         "src/ticketing/transitions.py"
     ),
+    "src/passes/models.py:AccessPass.status": _table("src/passes/transitions.py"),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),

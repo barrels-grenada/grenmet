@@ -24,6 +24,7 @@ from src.janitorial.models import (
     Building,
     ChangeEvent,
     Problem,
+    ProofPhoto,
     ShiftAssignment,
     ShiftClockIn,
     ShiftPattern,
@@ -129,6 +130,15 @@ async def shift_overview(
         )
     }
 
+    visit_photos = await session.execute(
+        select(ProofPhoto.visit_id, func.count())
+        .where(
+            ProofPhoto.visit_id.in_([v.id for made in visits.values() for v in made])
+        )
+        .group_by(ProofPhoto.visit_id)
+    )
+    photos = dict(visit_photos.tuples().all())
+
     # Everything heard from anyone on this shift, and where each last scanned.
     heard: set[UUID] = set()
     last_scan: dict[UUID, tuple[str, datetime]] = {}
@@ -214,6 +224,18 @@ async def shift_overview(
                     (v.completed_at for v in made if v.completed_at), default=None
                 ),
                 sentLater=any(str(visit.id) in sent_later for visit in made),
+                visits=[
+                    schemas.JanitorialOverviewVisit(
+                        visitId=v.id,
+                        staffId=v.staff_id,
+                        name=people[v.staff_id].name,
+                        startedAt=v.started_at,
+                        completedAt=v.completed_at,
+                        scannedAt=sent_later.get(str(v.id)),
+                        photos=photos.get(v.id, 0),
+                    )
+                    for v in made
+                ],
                 openProblems=problems.get(area.id, 0),
             )
         )

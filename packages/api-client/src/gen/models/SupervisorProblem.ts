@@ -27,6 +27,8 @@ export type SupervisorProblem = {
   resolutionNote: string | null;
   handledBy?: string | null;
   handledSince?: string | null;
+  resolvedBy?: string | null;
+  scannedAt?: string | null;
   photos: ProofPhoto[];
   buildingId: number;
   source: SupervisorProblemPropertiesSourceEnum;

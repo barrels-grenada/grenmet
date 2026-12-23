@@ -905,6 +905,7 @@ export type { JanitorialOverviewAreaPropertiesStatusEnum } from "./JanitorialOve
 export { janitorialOverviewAreaPropertiesStatusEnum } from "./JanitorialOverviewAreaPropertiesStatusEnum.js";
 export type { JanitorialOverviewCounts } from "./JanitorialOverviewCounts.js";
 export type { JanitorialOverviewPerson } from "./JanitorialOverviewPerson.js";
+export type { JanitorialOverviewVisit } from "./JanitorialOverviewVisit.js";
 export type { JanitorialSection } from "./JanitorialSection.js";
 export type { JanitorialShiftAssignment } from "./JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";

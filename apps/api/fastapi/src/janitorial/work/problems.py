@@ -9,6 +9,7 @@ them. Times are written by the database clock.
 """
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -53,8 +54,6 @@ MAX_LIST = 200
 #: a sent text is stripped, so a lone space is never somebody's words.
 NO_TEXT = " "
 
-Handler = tuple[str | None, datetime]
-
 
 def _photo(photo: ProofPhoto) -> schemas.ProofPhoto:
     return schemas.ProofPhoto(
@@ -81,35 +80,56 @@ async def _photos(
     return found
 
 
-async def _handlers(
-    session: AsyncSession, main: AsyncSession, problem_ids: list[UUID]
-) -> dict[str, Handler]:
-    """Who last took each report on, and when (from its history)."""
-    if not problem_ids:
+@dataclass
+class Trail:
+    """What a report's row does not say: from its history and the accounts."""
+
+    handled_by: str | None = None
+    handled_since: datetime | None = None
+    resolved_by: str | None = None
+    scanned_at: datetime | None = None
+
+
+async def _trails(
+    session: AsyncSession, main: AsyncSession, listed: list[Problem]
+) -> dict[UUID, Trail]:
+    if not listed:
         return {}
-    taken = (
+    events = (
         await session.execute(
-            select(ChangeEvent.entity_id, ChangeEvent.actor_id, ChangeEvent.recorded_at)
+            select(
+                ChangeEvent.entity_id,
+                ChangeEvent.action,
+                ChangeEvent.actor_id,
+                ChangeEvent.recorded_at,
+                ChangeEvent.changes,
+            )
             .where(
                 ChangeEvent.entity == "problem",
-                ChangeEvent.action == "taken",
-                ChangeEvent.entity_id.in_([str(i) for i in problem_ids]),
+                ChangeEvent.entity_id.in_([str(p.id) for p in listed]),
             )
             .order_by(ChangeEvent.revision)
         )
     ).all()
-    users = await auth_service.get_users_by_ids(
-        session=main, user_ids=[actor for _, actor, _ in taken]
-    )
-    found: dict[str, Handler] = {}
-    for problem_id, actor, at in taken:
-        user = users.get(actor)
-        name = (
-            " ".join(part for part in (user.first_name, user.last_name) if part)
-            if user
-            else None
-        )
-        found[problem_id] = (name, at)
+    actors = [e.actor_id for e in events if e.action == "taken"] + [
+        p.resolved_by for p in listed if p.resolved_by is not None
+    ]
+    users = await auth_service.get_users_by_ids(session=main, user_ids=actors)
+
+    def name(user_id: UUID | None) -> str | None:
+        user = users.get(user_id) if user_id is not None else None
+        if user is None:
+            return None
+        return " ".join(part for part in (user.first_name, user.last_name) if part)
+
+    found = {p.id: Trail(resolved_by=name(p.resolved_by)) for p in listed}
+    for event in events:
+        trail = found[UUID(event.entity_id)]
+        if event.action == "taken":
+            trail.handled_by = name(event.actor_id)
+            trail.handled_since = event.recorded_at
+        elif event.action == "reported" and "scannedAt" in event.changes:
+            trail.scanned_at = datetime.fromisoformat(event.changes["scannedAt"][1])
     return found
 
 
@@ -122,9 +142,9 @@ def _cleaner_view(
     problem: Problem,
     area: Area,
     photos: list[schemas.ProofPhoto],
-    handler: Handler | None = None,
+    trail: Trail | None = None,
 ) -> schemas.CleanerProblem:
-    name, since = handler or (None, None)
+    trail = trail or Trail()
     return schemas.CleanerProblem(
         id=problem.id,
         areaId=area.id,
@@ -136,8 +156,10 @@ def _cleaner_view(
         reportedAt=problem.created_at,
         resolvedAt=problem.resolved_at,
         resolutionNote=problem.resolution_note,
-        handledBy=name,
-        handledSince=since,
+        handledBy=trail.handled_by,
+        handledSince=trail.handled_since,
+        resolvedBy=trail.resolved_by,
+        scannedAt=trail.scanned_at,
         photos=photos,
     )
 
@@ -146,10 +168,10 @@ def _supervisor_view(
     problem: Problem,
     area: Area,
     photos: list[schemas.ProofPhoto],
-    handler: Handler | None = None,
+    trail: Trail | None = None,
 ) -> schemas.SupervisorProblem:
     return schemas.SupervisorProblem(
-        **_cleaner_view(problem, area, photos, handler).model_dump(),
+        **_cleaner_view(problem, area, photos, trail).model_dump(),
         buildingId=area.building_id,
         source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
@@ -182,10 +204,8 @@ async def _replay(
     if area is None:
         return None
     shown = await _photos(session, [earlier.id])
-    handlers = await _handlers(session, main, [earlier.id])
-    return _cleaner_view(
-        earlier, area, shown.get(earlier.id, []), handlers.get(str(earlier.id))
-    )
+    trails = await _trails(session, main, [earlier])
+    return _cleaner_view(earlier, area, shown.get(earlier.id, []), trails[earlier.id])
 
 
 async def report_as_cleaner(
@@ -212,7 +232,12 @@ async def report_as_cleaner(
         # The same 403 as an area that exists but is off the shift, so a cleaner
         # cannot tell which area ids exist.
         raise AuthorizationError(service.NOT_ON_SHIFT)
-    assignment = await service.current_assignment(session, user, staff, area.id)
+    # The same rule as a visit: the time chooses among the cleaner's own shifts,
+    # so it never opens an area they are not rostered on.
+    scanned = service.scan_time(payload.scannedAt)
+    assignment = await service.current_assignment(
+        session, user, staff, area.id, scanned
+    )
     problem = Problem(
         area_id=area.id,
         category=payload.category,
@@ -241,11 +266,17 @@ async def report_as_cleaner(
         revision=1,
         action="reported",
         actor_id=user.id,
-        changes={"areaId": [None, area.id], "category": [None, payload.category]},
+        changes={"areaId": [None, area.id], "category": [None, payload.category]}
+        | (
+            {"scannedAt": [None, scanned.isoformat()]}
+            if payload.scannedAt is not None and scanned == payload.scannedAt
+            else {}
+        ),
     )
     await history.commit(session, "This problem was already reported")
     await session.refresh(problem)
-    return _cleaner_view(problem, area, [])
+    trails = await _trails(session, main, [problem])
+    return _cleaner_view(problem, area, [], trails[problem.id])
 
 
 def address_key(address: str) -> str:
@@ -337,11 +368,8 @@ async def my_problems(
         )
     ).all()
     photos = await _photos(session, [problem.id for problem, _ in rows])
-    handlers = await _handlers(session, main, [problem.id for problem, _ in rows])
-    return [
-        _cleaner_view(p, a, photos.get(p.id, []), handlers.get(str(p.id)))
-        for p, a in rows
-    ]
+    trails = await _trails(session, main, [problem for problem, _ in rows])
+    return [_cleaner_view(p, a, photos.get(p.id, []), trails[p.id]) for p, a in rows]
 
 
 async def list_problems(
@@ -371,11 +399,8 @@ async def list_problems(
         statement = statement.where(Area.building_id == building_id)
     rows = (await session.execute(statement)).all()
     photos = await _photos(session, [problem.id for problem, _ in rows])
-    handlers = await _handlers(session, main, [problem.id for problem, _ in rows])
-    return [
-        _supervisor_view(p, a, photos.get(p.id, []), handlers.get(str(p.id)))
-        for p, a in rows
-    ]
+    trails = await _trails(session, main, [problem for problem, _ in rows])
+    return [_supervisor_view(p, a, photos.get(p.id, []), trails[p.id]) for p, a in rows]
 
 
 async def _open_in_scope(
@@ -441,9 +466,9 @@ async def set_handler(
         await history.commit(session, "Someone else just took this problem")
         await session.refresh(problem)
     photos = await _photos(session, [problem.id])
-    handlers = await _handlers(session, main, [problem.id])
+    trails = await _trails(session, main, [problem])
     return _supervisor_view(
-        problem, area, photos.get(problem.id, []), handlers.get(str(problem.id))
+        problem, area, photos.get(problem.id, []), trails[problem.id]
     )
 
 
@@ -471,9 +496,9 @@ async def resolve(
     await history.commit(session, "This problem is already resolved")
     await session.refresh(problem)
     photos = await _photos(session, [problem.id])
-    handlers = await _handlers(session, main, [problem.id])
+    trails = await _trails(session, main, [problem])
     return _supervisor_view(
-        problem, area, photos.get(problem.id, []), handlers.get(str(problem.id))
+        problem, area, photos.get(problem.id, []), trails[problem.id]
     )
 
 

@@ -83,7 +83,7 @@ def _shift_is_on(
     return start - GRACE_BEFORE <= now <= end + GRACE_AFTER
 
 
-def _scan_time(scanned_at: datetime | None) -> datetime:
+def scan_time(scanned_at: datetime | None) -> datetime:
     """When the label was scanned, for choosing the shift.
 
     A phone without signal sends the scan later with its own time. A time within a
@@ -367,7 +367,7 @@ async def start_visit(
         replay = await _replay_visit(session, staff_id, area_id, key)
         if replay is not None:
             return replay
-    scanned = _scan_time(payload.scannedAt)
+    scanned = scan_time(payload.scannedAt)
     assignment = await current_assignment(session, user, staff, area.id, scanned)
     open_visit = await session.scalar(
         select(Visit.id).where(

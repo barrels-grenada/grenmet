@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { janitorialOverviewAreaPropertiesStatusEnumSchema } from "./janitorialOverviewAreaPropertiesStatusEnumSchema.js";
 import { janitorialOverviewPersonSchema } from "./janitorialOverviewPersonSchema.js";
+import { janitorialOverviewVisitSchema } from "./janitorialOverviewVisitSchema.js";
 
 /**
  * JanitorialOverviewArea
@@ -56,6 +57,10 @@ export const janitorialOverviewAreaSchema = z.object({
    * Sentlater
    */
   sentLater: z.boolean(),
+  /**
+   * Visits
+   */
+  visits: z.array(janitorialOverviewVisitSchema),
   /**
    * Openproblems
    */

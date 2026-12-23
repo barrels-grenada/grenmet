@@ -118,6 +118,17 @@ class JanitorialOverviewPerson(BaseModel):
     lastScanAt: UtcDateTime | None
 
 
+class JanitorialOverviewVisit(BaseModel):
+    visitId: UUID
+    staffId: UUID
+    name: str | None
+    startedAt: UtcDateTime
+    completedAt: UtcDateTime | None
+    # Set for a scan that waited for signal: when the label was read.
+    scannedAt: UtcDateTime | None
+    photos: int
+
+
 class JanitorialOverviewArea(BaseModel):
     areaId: int
     areaCode: str
@@ -136,6 +147,8 @@ class JanitorialOverviewArea(BaseModel):
     lastCompletedAt: UtcDateTime | None
     # A scan reached the server after it was made (no signal); claimed by the phone.
     sentLater: bool
+    # This shift's visits, oldest first.
+    visits: list[JanitorialOverviewVisit]
     # Open reports at the area, from any shift.
     openProblems: int
 

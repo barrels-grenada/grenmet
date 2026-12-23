@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from datetime import time
+from datetime import datetime, time
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -31,6 +31,11 @@ REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"
 PUBLIC = "/public/problems"
 VISIT_PHOTOS = "janitorial.visit_photos.open"
 VISIT_VIEWER = (*SUPERVISOR, VISIT_PHOTOS)
+
+
+@pytest.fixture(autouse=True)
+def supervisor_names(monkeypatch: pytest.MonkeyPatch, accounts: Accounts) -> None:
+    monkeypatch.setattr(problems, "auth_service", accounts)
 
 
 @pytest.fixture(autouse=True)
@@ -373,9 +378,7 @@ async def test_the_text_may_be_left_out_and_a_retry_still_matches(
 async def test_a_report_says_who_has_it_since_when_and_how_it_ended(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(problems, "auth_service", accounts)
     ids = await _roster(api, accounts)
     terminal, tower = await _two_reports(api, ids)
     sup = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
@@ -410,6 +413,40 @@ async def test_a_report_says_who_has_it_since_when_and_how_it_ended(
     assert late.status_code == 409
     assert sorted_["resolvedAt"] is not None
     assert sorted_["handledBy"] == "Sam Supervisor"
+    assert sorted_["resolvedBy"] == "Sam Supervisor"
+    assert waiting["resolvedBy"] is None
+
+
+async def test_a_report_sent_late_needs_the_cleaners_own_shift(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    clock: Callable[..., None],
+) -> None:
+    ids = await _roster(api, accounts)  # 06:00 to 14:00
+    clock(_at(TODAY, time(18, 0)))
+    made_at = _at(TODAY, time(13, 0)).isoformat()
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        unsaid = await client.post(f"{BASE}/me/problems", json=REPORT)
+        late = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "scannedAt": made_at}
+        )
+        elsewhere = await client.post(
+            f"{BASE}/me/problems",
+            json={**REPORT, "areaId": 20, "scannedAt": made_at},
+        )
+        stale = await client.post(
+            f"{BASE}/me/problems",
+            json={**REPORT, "scannedAt": _at(TODAY, time(5, 0)).isoformat()},
+        )
+        unzoned = await client.post(
+            f"{BASE}/me/problems",
+            json={**REPORT, "scannedAt": f"{TODAY}T13:00:00"},
+        )
+    assert unsaid.status_code == 403
+    assert late.status_code == 201, late.text
+    assert datetime.fromisoformat(late.json()["scannedAt"]) == _at(TODAY, time(13, 0))
+    assert elsewhere.status_code == 403
+    assert stale.status_code == unzoned.status_code == 422
 
 
 # --- public report through the QR label ----------------------------------------

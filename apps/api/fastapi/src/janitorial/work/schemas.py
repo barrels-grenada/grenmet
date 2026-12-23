@@ -8,6 +8,12 @@ from src.janitorial.ids import RowId
 from src.models import BaseModel, UtcDateTime
 
 
+def _zoned(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        raise ValueError("scannedAt needs a time zone offset")
+    return value
+
+
 class CleanerArea(BaseModel):
     id: int
     code: str
@@ -44,14 +50,7 @@ class VisitStart(BaseModel):
     ]
     # Send only for a scan that waited for signal: when the label was read. It
     # chooses the shift; the visit's times are still the server's.
-    scannedAt: UtcDateTime | None = None
-
-    @field_validator("scannedAt")
-    @classmethod
-    def _scanned_at_has_zone(cls, value: datetime | None) -> datetime | None:
-        if value is not None and value.tzinfo is None:
-            raise ValueError("scannedAt needs a time zone offset")
-        return value
+    scannedAt: Annotated[UtcDateTime | None, AfterValidator(_zoned)] = None
 
 
 class ProofPhoto(BaseModel):
@@ -157,6 +156,8 @@ class ProblemCreate(BaseModel):
     areaId: RowId
     category: ProblemCategory
     description: OptionalDescription = ""
+    # Send only for a report that waited for signal: when it was made, as for a visit.
+    scannedAt: Annotated[UtcDateTime | None, AfterValidator(_zoned)] = None
     # A retry with the same key answers with the original report (the phone's
     # outbox sends a report once, even when the reply is lost).
     idempotencyKey: Annotated[
@@ -210,14 +211,21 @@ class CleanerProblem(BaseModel):
     reportedAt: UtcDateTime
     resolvedAt: UtcDateTime | None
     # The supervisor's answer, set when resolved.
-    resolutionNote: str | None
+    resolutionNote: str | None = None
     # The supervisor who took the report on, and since when; both null until one does.
     handledBy: str | None = None
     handledSince: UtcDateTime | None = None
+    # Who sorted it (resolvedAt says when).
+    resolvedBy: str | None = None
+    # Set when the report waited for signal: when it was made. reportedAt is when
+    # the server got it.
+    scannedAt: UtcDateTime | None = None
     photos: list[ProofPhoto]
 
 
 class SupervisorProblem(CleanerProblem):
+    # Always sent here; optional only on the cleaner's view.
+    resolutionNote: str | None
     buildingId: int
     source: Literal["cleaner", "public"]
     reporterStaffId: UUID | None

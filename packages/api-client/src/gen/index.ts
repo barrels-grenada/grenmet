@@ -8225,6 +8225,7 @@ export type { JanitorialOverviewAreaPropertiesStatusEnum } from "./models/Janito
 export { janitorialOverviewAreaPropertiesStatusEnum } from "./models/JanitorialOverviewAreaPropertiesStatusEnum.js";
 export type { JanitorialOverviewCounts } from "./models/JanitorialOverviewCounts.js";
 export type { JanitorialOverviewPerson } from "./models/JanitorialOverviewPerson.js";
+export type { JanitorialOverviewVisit } from "./models/JanitorialOverviewVisit.js";
 export type { JanitorialSection } from "./models/JanitorialSection.js";
 export type { JanitorialShiftAssignment } from "./models/JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./models/JanitorialShiftAssignmentPropertiesStatusEnum.js";
@@ -20054,6 +20055,7 @@ export { janitorialOverviewAreaPropertiesStatusEnumSchema } from "./zod/janitori
 export { janitorialOverviewAreaSchema } from "./zod/janitorialOverviewAreaSchema.js";
 export { janitorialOverviewCountsSchema } from "./zod/janitorialOverviewCountsSchema.js";
 export { janitorialOverviewPersonSchema } from "./zod/janitorialOverviewPersonSchema.js";
+export { janitorialOverviewVisitSchema } from "./zod/janitorialOverviewVisitSchema.js";
 export {
   janitorialPhotoUploadSetupErrorSchema,
   janitorialPhotoUploadSetupResponseSchema,

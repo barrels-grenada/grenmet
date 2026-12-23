@@ -6,9 +6,11 @@
       "env": [
         "GAA_LAUNCHED",
         "GAA_SHOW_CAREERS",
+        "GAA_SHOW_NEWS",
         "GAA_SHOW_TENDERS",
         "GAA_SITE_URL"
       ],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "out/**"]
     }
   }

@@ -65567,7 +65567,7 @@
           "wxwatch"
         ],
         "summary": "Latest public satellite images",
-        "description": "The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
+        "description": "The newest ingested picture for each product (or one product): GOES satellite images and ECMWF model maps, each with its credit. For a model map, `observed_at` is the time the map is valid for. No authentication. An empty list means nothing has been ingested, never that the sky is clear.",
         "operationId": "wxwatchLatest",
         "parameters": [
           {
@@ -65619,7 +65619,7 @@
           "wxwatch"
         ],
         "summary": "Download a public satellite image",
-        "description": "Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
+        "description": "Image bytes for one picture listed by the latest endpoint: the archive file, or a 60-second signed redirect.",
         "operationId": "wxwatchImage",
         "parameters": [
           {
@@ -160714,7 +160714,7 @@
           "attribution"
         ],
         "title": "PublicSatelliteImage",
-        "description": "One ingested GOES image, with only fields that are safe to publish."
+        "description": "One ingested public picture, with only fields that are safe to publish."
       },
       "PublicSatelliteLatest": {
         "properties": {
@@ -160731,7 +160731,7 @@
           "images"
         ],
         "title": "PublicSatelliteLatest",
-        "description": "The newest image per GOES product; empty when nothing has been ingested."
+        "description": "The newest picture per public product; empty when nothing has been ingested."
       },
       "PublicSiteAdmin": {
         "properties": {
@@ -190825,7 +190825,8 @@
           "cimss",
           "trackthetropics",
           "uwyo",
-          "gnca"
+          "gnca",
+          "ecmwf_charts"
         ]
       },
       "ScanJobCreatedPropertiesStateEnum": {

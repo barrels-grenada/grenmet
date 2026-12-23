@@ -60,7 +60,8 @@ Create a separate scheduler entry for each spider so each source can have its ow
 
 | Source | Successful output | Freshness | Timeout |
 | --- | --- | --- | --- |
-| `goes19` | 8 products | 3 hours | 15 minutes |
+| `ecmwf_charts` | 2 maps | 9 hours | 5 minutes |
+| `goes19` | 12 pictures | 3 hours | 15 minutes |
 | `sfcana` | 1 product | 18 hours | 10 minutes |
 | `cimss` | 22 products | 24 hours | 20 minutes |
 | `trackthetropics` | Every eligible image on the live page | Fetched during the current run | 30 minutes |

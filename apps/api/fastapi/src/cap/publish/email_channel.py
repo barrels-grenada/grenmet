@@ -1,6 +1,6 @@
 """CAP email channel: one non-transactional email per confirmed subscriber.
 
-Runs as the ``publish.email`` job. Idempotent per (alert identifier, subscriber)
+Runs as the ``publish.email`` job. Idempotent per (alert, subscriber)
 through the outbox ``dedupe_key``, so a retried job never mails anyone twice.
 Suppressed addresses are skipped here and again when the outbox sends.
 """
@@ -70,7 +70,7 @@ async def publish_email(
             session=session,
             to_email=subscription.email,
             subject=subject,
-            dedupe_key=f"cap-alert:{content.identifier}:{subscription.id}",
+            dedupe_key=f"cap-mail:{alert.id}:{subscription.id}",
             template=TEMPLATE,
             props={
                 "projectName": email_settings.PROJECT_NAME,

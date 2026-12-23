@@ -581,16 +581,62 @@ export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }
 
-export type TafSection = "waiting" | "issued" | "recent";
+function started(taf: TafPublic, now: Date): boolean {
+  return new Date(taf.valid_from) <= now;
+}
 
-export function sectionOf(taf: TafPublic, now: Date): TafSection {
+function beganLater(a: TafPublic, b: TafPublic): boolean {
+  const byStart = Date.parse(a.valid_from) - Date.parse(b.valid_from);
+  if (byStart !== 0) return byStart > 0;
+  return Date.parse(a.issued_at ?? "") > Date.parse(b.issued_at ?? "");
+}
+
+/**
+ * Whether a later message has replaced this TAF. A TAF is made every six hours for
+ * 24 hours, so they overlap: at each aerodrome only the one that began last is in
+ * force. A cancellation in its place leaves none.
+ */
+export function isReplaced(
+  taf: TafPublic,
+  all: Iterable<TafPublic>,
+  now: Date
+): boolean {
+  if (!(open(taf, now) && started(taf, now))) return false;
+  for (const other of all) {
+    if (
+      other.id !== taf.id &&
+      other.aerodrome === taf.aerodrome &&
+      other.status === "issued" &&
+      started(other, now) &&
+      new Date(other.valid_to) > now &&
+      beganLater(other, taf)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
+
+export function sectionOf(
+  taf: TafPublic,
+  now: Date,
+  replaced = false
+): TafSection {
   if (taf.status === "draft" || taf.status === "checked") {
     return new Date(taf.valid_to) > now ? "waiting" : "recent";
   }
-  return open(taf, now) ? "issued" : "recent";
+  if (replaced || !open(taf, now)) return "recent";
+  return started(taf, now) ? "issued" : "upcoming";
 }
 
-export function statusLabel(taf: TafPublic, now: Date): string {
+export function statusLabel(
+  taf: TafPublic,
+  now: Date,
+  replaced = false
+): string {
+  if (replaced) return "Replaced by a later TAF";
   switch (taf.status) {
     case "draft":
       return "Draft, waiting for a check";
@@ -619,6 +665,31 @@ export function leadTimeText(minutes: number | null): string {
     return `issued ${hoursMinutes(minutes)} late, after its validity began`;
   }
   return `issued ${hoursMinutes(minutes)} before validity`;
+}
+
+/**
+ * The lead time of an issued TAF, in words. An amendment of a running TAF begins at
+ * the moment it is drafted, so it is always issued after that: it is not late.
+ */
+export function issuedLeadText(taf: TafPublic): string {
+  const minutes = taf.lead_time_minutes;
+  if (taf.message_type === "AMD" && minutes !== null && minutes < 0) return "";
+  return leadTimeText(minutes);
+}
+
+/** The parts of a TAF that an amendment can change, in the words of the form. */
+const PART_WORDS: Record<string, string> = {
+  base: "base forecast",
+  changes: "change groups",
+  valid_from: "start of validity",
+  valid_to: "end of validity",
+};
+
+export function changedText(delta: NonNullable<TafPublic["delta"]>): string {
+  const parts = Object.values(delta).flat();
+  if (parts.length === 0) return "Nothing";
+  const text = parts.map((part) => PART_WORDS[part] ?? part).join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The lead time an issue made right now would record. */

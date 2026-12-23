@@ -721,6 +721,25 @@ def test_next_window_arithmetic(now: str, issue_at: str, valid_from: str) -> Non
     assert window["valid_from"].replace(tzinfo=None).isoformat() == valid_from
 
 
+def test_next_window_reads_a_time_without_a_zone_as_utc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The routes give a naive UTC time, and the computer can stand in Grenada."""
+    import time
+
+    from src.aviationmet.taf_schedule import next_window
+
+    try:
+        monkeypatch.setenv("TZ", "America/Grenada")
+        time.tzset()
+        window = next_window(datetime.fromisoformat("2026-12-23T01:16:00"))
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert window["issue_at"].isoformat() == "2026-12-23T04:00:00+00:00"
+    assert window["valid_from"].isoformat() == "2026-12-23T06:00:00+00:00"
+
+
 # --- coding findings (#4102) ----------------------------------------------------------
 
 

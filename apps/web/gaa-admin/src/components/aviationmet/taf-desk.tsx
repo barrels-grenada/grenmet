@@ -12,8 +12,14 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import type { TafAccess, TafSection } from "@/lib/aviationmet/taf";
-import { sectionOf, statusLabel, tafAccess } from "@/lib/aviationmet/taf";
+import {
+  isReplaced,
+  sectionOf,
+  statusLabel,
+  tafAccess,
+} from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
+import { startOrganisation } from "@/lib/start-organisation";
 import { ReportCheckLine } from "./report-check";
 import { REPORT_REFRESH_MS, TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
@@ -35,10 +41,12 @@ function useTafList(organisationId: string, query: ListQuery) {
 function Row({
   now,
   onOpen,
+  replaced,
   taf,
 }: {
   now: Date;
   onOpen: () => void;
+  replaced: boolean;
   taf: TafPublic;
 }) {
   return (
@@ -51,7 +59,7 @@ function Row({
         <span className="font-medium">
           {taf.message_type} {taf.aerodrome}
         </span>{" "}
-        <span>{statusLabel(taf, now)}</span>
+        <span>{statusLabel(taf, now, replaced)}</span>
         <span className="text-muted-foreground block text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </span>
@@ -66,6 +74,7 @@ function Section({
   more,
   now,
   onOpen,
+  replaced,
   tafs,
   title,
 }: {
@@ -73,6 +82,7 @@ function Section({
   more: boolean;
   now: Date;
   onOpen: (id: string) => void;
+  replaced?: ReadonlySet<string>;
   tafs: TafPublic[];
   title: string;
 }) {
@@ -88,6 +98,7 @@ function Section({
               key={taf.id}
               now={now}
               onOpen={() => onOpen(taf.id)}
+              replaced={replaced?.has(taf.id) ?? false}
               taf={taf}
             />
           ))}
@@ -104,6 +115,15 @@ function Section({
 
 function more(list: { count: number; data: unknown[] } | undefined): boolean {
   return (list?.count ?? 0) > (list?.data.length ?? 0);
+}
+
+/** The newest come first, so older ones matter here only while the last one shown still runs. */
+function moreOpen(
+  list: { count: number; data: TafPublic[] } | undefined,
+  now: Date
+): boolean {
+  const last = list?.data.at(-1);
+  return more(list) && last !== undefined && new Date(last.valid_to) > now;
 }
 
 /** An AMD is edited against the TAF it amends, so its end is held fixed. */
@@ -277,9 +297,14 @@ function Desk({
   const sections: Record<TafSection, TafPublic[]> = {
     issued: [],
     recent: [],
+    upcoming: [],
     waiting: [],
   };
-  for (const taf of byId.values()) sections[sectionOf(taf, now)].push(taf);
+  const replaced = new Set<string>();
+  for (const taf of byId.values()) {
+    if (isReplaced(taf, byId.values(), now)) replaced.add(taf.id);
+    sections[sectionOf(taf, now, replaced.has(taf.id))].push(taf);
+  }
   sections.recent.sort((x, y) => y.created_at.localeCompare(x.created_at));
 
   return (
@@ -340,12 +365,22 @@ function Desk({
         <div className="space-y-6">
           <Section
             empty="No TAFs in force"
-            more={more(issued.data)}
+            more={moreOpen(issued.data, now)}
             now={now}
             onOpen={open}
             tafs={sections.issued}
             title="In force"
           />
+          {sections.upcoming.length > 0 ? (
+            <Section
+              empty=""
+              more={false}
+              now={now}
+              onOpen={open}
+              tafs={sections.upcoming}
+              title="Issued, not yet valid"
+            />
+          ) : null}
           <Section
             empty="No drafts waiting"
             more={more(drafts.data) || more(checked.data)}
@@ -359,6 +394,7 @@ function Desk({
             more={more(recent.data)}
             now={now}
             onOpen={open}
+            replaced={replaced}
             tafs={sections.recent}
             title="Recent"
           />
@@ -366,6 +402,7 @@ function Desk({
         {selected ? (
           <TafPanel
             access={access}
+            isReplaced={(taf) => isReplaced(taf, byId.values(), now)}
             key={selected}
             me={me}
             now={now}
@@ -400,7 +437,7 @@ export function TafDesk() {
   // The id the API stores in `drafted_by` and `checked_by` decides who may check and issue.
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  const organisationId = chosenOrg ?? startOrganisation(memberships);
   const effective = useAviationmetGetMyAccess(
     { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
     { query: { enabled: organisationId !== null, retry: false } }

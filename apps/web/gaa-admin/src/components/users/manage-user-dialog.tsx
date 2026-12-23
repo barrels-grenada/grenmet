@@ -171,6 +171,19 @@ function heldRoleIdsOf(assignments: Assignments): ReadonlySet<string> {
   return new Set(assignments.filter((a) => !hasEnded(a)).map((a) => a.role_id));
 }
 
+/**
+ * A tick goes with its role when the list shows that the person has it. Otherwise it
+ * would be back by itself after a revoke, and go out with the next role.
+ */
+function forgetHeldTicks(
+  ticked: string[],
+  held: ReadonlySet<string>,
+  setTicked: (next: string[]) => void
+) {
+  const left = ticked.filter((id) => !held.has(id));
+  if (left.length < ticked.length) setTicked(left);
+}
+
 /** Why a role that the list calls inactive is not among the roles to add. */
 function InactiveRoleNote({ assignments }: { assignments: Assignments }) {
   const waits = assignments.some(
@@ -404,6 +417,7 @@ function ManageUser({
   const hasNoEmployment = isMissingEmployment(employmentQuery);
 
   const heldRoleIds = heldRoleIdsOf(assignments);
+  forgetHeldTicks(selectedRoleIds, heldRoleIds, setSelectedRoleIds);
   const assignableRoles = roles.filter((r) => !heldRoleIds.has(r.id));
   // Read right before sending: a role can leave the list while a code is asked for.
   const offeredIds = useRef<readonly string[]>([]);

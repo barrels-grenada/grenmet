@@ -2040,6 +2040,34 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(posts).toEqual([expect.objectContaining({ role_id: "r-guide" })]);
   });
 
+  it("does not bring a tick back after a revoke, when it was set before the list was known", async () => {
+    const { held, answer } = holdResponse();
+    let given: unknown[] = [GIVEN];
+    server.use(
+      recordWith({}),
+      http.get(ASSIGN_URL, async () => {
+        await held;
+        return HttpResponse.json({ data: given, count: given.length });
+      }),
+      http.delete(`${ASSIGN_URL}/a-1`, () => {
+        given = [];
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderDialog(MANY_ROLES);
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
+    answer();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Revoke staff" })
+    );
+    expect(
+      await screen.findByRole("checkbox", { name: "staff" })
+    ).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "guide" })).toBeChecked();
+  });
+
   it("reads the roles again after the account was reactivated", async () => {
     let paused = true;
     server.use(

@@ -58,9 +58,11 @@ This guide names no person and no contact: your GMS lead gives you those.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
-   hour. A wind or temperature in the METAR that is not possible is an error, like one in the
-   coded groups. An hour saved earlier with such a METAR is refused when it is approved or
-   sent, until you correct it.
+   hour. A wind or temperature in the METAR that is not possible is an error, like one in the coded
+   groups. So is a group that no report can have, for example `BKN1100` or `28-21`: the message names
+   it. Correct it, or type it after `RMK`. An hour saved earlier with such a METAR is refused when it is approved or sent, until you
+   correct it. The form does not find every typing mistake, so read the METAR once more before you
+   save.
 4. The page checks as you go. A red **Error · fix before saving** list blocks the
    save: fix each line, then continue. Yellow notes are advice: read them, and
    confirm only if the value really is what you observed.

@@ -157,7 +157,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Deduction types follow the same gate as tax tables and schemes: created
   `PROVISIONAL`, confirmed by someone else with `hr.payroll.tables.confirm`, and
   an unconfirmed type blocks issue. `requires_authorisation` is not settable on
-  create (always true). Anyone who may confirm tables may read them. Creators
+  create (always true). Anyone who may confirm tables may read them, but not
+  each person's enrolments (`GET employee-deductions` needs
+  `hr.payroll.read.amounts` or `hr.payroll.rates.manage`). Creators
   and confirmers of any table or type a period uses cannot approve it for issue.
 - `POST periods/{period_id}/table-state-refresh` (organisation-wide
   `hr.payroll.approve` and `hr.payroll.read.amounts`, MFA, not the preparer or quantities approver) copies the
@@ -2192,7 +2194,8 @@ never blocks saving, publishing or swaps. It also reads neighbouring published
 periods so a run or rest gap that crosses a period boundary is seen. Weeks run
 Sunday to Saturday by shift start date. Publishing also runs the check and records any
 warnings on the `PUBLISHED` revision (summary and a `rule_warnings` snapshot entry,
-present only when there are warnings); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
+present only when there are warnings; the reason given for publishing despite them is
+read only in the override log, `rule-overrides`); a shift exchange can be checked with `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`,
 which reports only the breaches the exchange would introduce for the two employees
 (visible to them and to `roster.view` holders in the department) and never blocks
 approval; the approvals inbox shows it for shift exchanges. Changes
@@ -2490,6 +2493,8 @@ department; transfers and supervisors across organisations are rejected.
 `approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, in #3257 (the table is dropped later) (deprecated in #3244; no approval ever read it).
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
+
+`PATCH /api/v1/hr/employment/{user_id}` answers with the employment record (`EmploymentRecordPublic`), the same body as `GET` and `POST` on that path. Until 22 December 2026 it answered with `UserProfilePublic`; no client read it.
 
 Since #3424 the lists every organisation shares have their own keys instead of `roster.manage`: `roster.shift_types.manage` for `POST /api/v1/hr/rosters/shifts` and `PATCH /api/v1/hr/rosters/shifts/{code}`, `roster.holidays.manage` for adding, loading and editing public holidays, and `roster.holidays.remove` for removing one. As before, only a role held without a scope counts (`global_permission_keys` in effective access). `GET /api/v1/hr/rosters/shifts?include_inactive=true` accepts `roster.manage` or `roster.shift_types.manage`. Migration `rostersharedkeys20270113` copies the three keys to every role holding `roster.manage`, with one `MIGRATION_GRANT` audit row per role and key, except `department-manager` and `department-assistant-manager`, which could never change these lists. A role given `roster.manage` after this release does not get them with it.
 
@@ -3077,7 +3082,11 @@ an observation value). With `observed_at` the endpoint also compares the
 observation with the saved ones 1 and 3 hours earlier (hour-to-hour warnings).
 It returns `expected_metar`, the METAR the observation implies, and when the
 workbook carries a typed `metar_text` it warns (field `metar_text`, codes
-`metar_*`) on every element that disagrees; these never change `valid`. The
+`metar_*`) on every element that disagrees; these never change `valid`. A typed
+wind (also its direction) or temperature that is not possible (`out_of_range`), or a group before any
+trend or remark that is not one a report can have (`invalid_format`; its `message`
+names the group), is an error, also in a NIL report. A blank inside a group is
+removed first. The
 METAR dew point is the decoded one (so a `2 9UUU` humidity group works), and
 cloud is not compared when N is above 0 but no layer group is keyed. Group 908
 is a warning (`unused_supplementary`) until it is confirmed against Vol. I.1. The
@@ -3213,9 +3222,11 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   500 to 1100 hPa) and `visibility_km` is `^\d+(\.\d+)?$` (no sign or exponent).
 - _Reporting hours._ All 24 UTC hours are keyed by hand at station 78958, so no
   hour is "non-synoptic". Advice (warnings only): Tx and Tn every 6 hours (00, 06,
-  12, 18 UTC), 24 hour rainfall at 12 UTC, the pressure tendency group `5appp`
-  every 3 hours, the rainfall group `6RRRtR` at every main hour. The daily
-  sunshine group `55SSS` is not reported (a keyed value is decoded and warned).
+  12, 18 UTC), 24 hour rainfall at 12 UTC, the 24 hour pressure change (groups
+  `58` and `59`) every 3 hours at 78958 only, the rainfall group `6RRRtR` at every
+  main hour. The 3 hour tendency group `5appp` is checked when keyed and never asked
+  for. The daily sunshine group `55SSS` is not reported (a keyed value is decoded and
+  warned).
 - _Extra fields._ `s3_group_909`, precipitation timing and duration (909Rtdc:
   the Region IV group 9SpSpspsp with SpSp 09, reported with 6RRRtR; five digits
   starting 909, Rt and dc not decoded, passed through into
@@ -3519,7 +3530,10 @@ confirmation of all personnel entries and operational answers. This report does
 not create or approve the employee's attendance record.
 
 Staffing also returns the linked actual attendance ID, arrival/departure and
-workflow review status. M/E coverage references the same D attendance. These
+workflow review status, to readers of the department's attendance
+(`timesheet.read.department` over it) and to each person for their own shift;
+for anyone else who files the report these four fields are null and they write down
+what they observed. M/E coverage references the same D attendance. Where shown, the
 times prefill report observations in Grenada local time; the reporter still
 confirms personnel status. Report edits never change actual attendance. The
 staffing feed omits employee attendance notes and correction reasons.
@@ -3625,7 +3639,7 @@ as a new application. Issuance does not rewrite the original signed evidence.
 
 Roster writes and CSV/grid imports enforce the filing department scope and employee membership. They preserve assignment IDs and protect actual attendance and legacy recorded/submitted/approved timesheets. Catalogue and assignment locks serialize timing edits with first punches. Attendance history reads use the recorded filing department after transfers; unchanged terminal reviews reopen as a fresh cycle, retaining prior steps. Generic workflow submission cannot bypass the attendance submit route.
 
-Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner and named counterpart access remains available.
+Signed document history also uses the original filing department after an employee transfer. Department read/manage grants do not expose the former department's documents to the new department; SELF-only and expired grants cannot read another employee's history. Existing owner access remains available. The colleague of a shift exchange reads the signed copies that name them, whoever a later version names.
 
 ### Explicit CMS access
 

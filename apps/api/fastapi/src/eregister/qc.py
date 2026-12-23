@@ -247,7 +247,10 @@ async def transition(
             if row["kind"] != "SYNOP":
                 raise AppException("Only SYNOP observations go through QC", 409)
             entries.require_valid_synop(
-                row["body"] or {}, row["observed_at"], stored=True
+                row["body"] or {},
+                row["observed_at"],
+                station_id=row["station_id"],
+                stored=True,
             )
         else:
             transitions.guard(

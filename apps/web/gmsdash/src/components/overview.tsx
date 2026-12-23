@@ -41,6 +41,11 @@ function windText(kt: number | null, deg: number | null): string {
   return `${compass(deg)} ${kt} kt`;
 }
 
+/** Neither wind nor gust: an empty column would read as calm. */
+function isMissing(row: HourRow): boolean {
+  return row.windKt === null && row.gustKt === null;
+}
+
 /** Wind bars with the gust margin on top, one column per stored step. */
 export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
   const max = Math.max(
@@ -59,6 +64,11 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
           const extra = Math.max((h.gustKt ?? wind) - wind, 0);
           return (
             <div className="flex flex-1 flex-col justify-end" key={h.time}>
+              {isMissing(h) ? (
+                <span className="text-muted-foreground text-center text-xs">
+                  –
+                </span>
+              ) : null}
               <div
                 className="bg-chart-2/30 w-full rounded-t-sm"
                 style={{ height: `${(extra / max) * 100}%` }}
@@ -83,6 +93,9 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
       </div>
       <figcaption className="text-muted-foreground mt-2 text-xs">
         Wind, knots (solid) with gusts (light), by Grenada local hour.
+        {hours.some(isMissing)
+          ? " A dash marks an hour with no model value."
+          : ""}
       </figcaption>
       <table className="sr-only">
         <caption>Model wind and gusts in knots by Grenada local hour</caption>

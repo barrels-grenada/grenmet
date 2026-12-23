@@ -206,3 +206,26 @@ describe("WindBars table", () => {
     expect(missing).toHaveTextContent("00nonenone");
   });
 });
+
+describe("WindBars picture", () => {
+  const calm = { gustKt: 0, hour: "23", time: T0, windKt: 0 };
+  const missing = { gustKt: null, hour: "00", time: T0 + HOUR, windKt: null };
+
+  it("marks an hour with no value so it does not look calm", () => {
+    render(<WindBars hours={[calm, missing]} />);
+    const [calmColumn, missingColumn] =
+      screen.getByTestId("wind-bars").children;
+    expect(calmColumn?.textContent).toBe("");
+    expect(missingColumn).toHaveTextContent("–");
+    expect(
+      screen.getByText("A dash marks an hour with no model value.", {
+        exact: false,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("does not mention the dash when every hour has a value", () => {
+    render(<WindBars hours={[calm]} />);
+    expect(screen.queryByText("A dash marks", { exact: false })).toBeNull();
+  });
+});

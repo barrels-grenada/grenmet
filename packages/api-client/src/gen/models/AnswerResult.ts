@@ -7,6 +7,7 @@ export const answerResult = {
   pass: "pass",
   fail: "fail",
   not_applicable: "not_applicable",
+  not_checked: "not_checked",
 } as const;
 
 export type AnswerResult = (typeof answerResult)[keyof typeof answerResult];

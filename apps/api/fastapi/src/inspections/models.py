@@ -9,7 +9,7 @@ are naive UTC.
 
 import secrets
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -213,6 +213,7 @@ class Inspection(Base):
             "inspection_template_idx", "template_id", "organisation_id", "started_at"
         ),
         sa.Index("inspection_due_idx", "organisation_id", "due_at"),
+        sa.Index("inspection_subject_idx", "organisation_id", "subject_reference"),
         sa.Index("inspection_plan_idx", "plan_id", "organisation_id"),
         sa.Index("inspection_version_idx", "template_version_id", "organisation_id"),
         {"schema": SCHEMA},
@@ -273,7 +274,7 @@ class Answer(Base):
     criterion_key: Mapped[str] = mapped_column(String(40))
     client_key: Mapped[str] = mapped_column(String(100))
     request_hash: Mapped[str] = mapped_column(String(64))
-    #: ``pass``, ``fail`` or ``not_applicable``.
+    #: ``pass``, ``fail``, ``not_applicable`` or ``not_checked`` (note says why).
     result: Mapped[str] = mapped_column(String(16))
     number: Mapped[float | None]
     text: Mapped[str | None] = mapped_column(Text)
@@ -348,7 +349,11 @@ class Finding(Base):
     work_order_reason: Mapped[str | None] = mapped_column(Text)
     #: The highest ``version`` heard; an older message changes nothing.
     work_order_version: Mapped[int | None]
-    work_order_attempts: Mapped[int] = mapped_column(default=0)
+    #: The request the next answer must name.
+    work_order_request_id: Mapped[str | None] = mapped_column(String(40))
+    work_order_repaired_by: Mapped[uuid.UUID | None]
+    #: A person's choice; without one the severity decides.
+    solve_before: Mapped[date | None]
     #: The place for a later link to a safety case; nothing writes it yet.
     safety_case_id: Mapped[str | None] = mapped_column(String(100))
     safety_case_reference: Mapped[str | None] = mapped_column(String(40))

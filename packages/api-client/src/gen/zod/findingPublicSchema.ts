@@ -72,6 +72,10 @@ export const findingPublicSchema = z.object({
    */
   age_days: z.int(),
   /**
+   * Solve Before
+   */
+  solve_before: z.iso.date(),
+  /**
    * Work Order Id
    */
   work_order_id: z.union([z.string(), z.null().nullable()]),
@@ -87,6 +91,10 @@ export const findingPublicSchema = z.object({
    * Work Order Reason
    */
   work_order_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Work Order Repaired By
+   */
+  work_order_repaired_by: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Awaiting Check
    */

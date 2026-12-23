@@ -3,12 +3,15 @@
  * Do not edit manually.
  */
 
+import type { FindingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
 import type { Severity } from "./Severity.js";
 
 /**
  * @description Only the fields sent change; a solved or accepted finding takes none.
  */
 export type FindingUpdate = {
+  solve_before?: string | null;
+  solve_within_days?: FindingCreatePropertiesSolveWithinDaysAnyOfEnum | null;
   title?: string | null;
   description?: string | null;
   severity?: Severity | null;

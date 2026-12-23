@@ -3,9 +3,12 @@
  * Do not edit manually.
  */
 
+import type { FindingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
 import type { Severity } from "./Severity.js";
 
 export type FindingCreate = {
+  solve_before?: string | null;
+  solve_within_days?: FindingCreatePropertiesSolveWithinDaysAnyOfEnum | null;
   /**
    * @minLength 1
    * @maxLength 200

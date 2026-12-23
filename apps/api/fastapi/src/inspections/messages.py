@@ -2,9 +2,11 @@
 
 ``workorders.open`` is sent once per finding. ``workorders.changed`` comes back;
 it is sent at opening and at every change of status, updates what the finding
-shows and never closes it. ``refused`` means no work order exists.
+shows and never closes it. ``refused`` means no work order exists. Every request
+has its own ``request_id``; an answer to another one is ignored.
 """
 
+import uuid
 from typing import Self
 
 from pydantic import Field, model_validator
@@ -18,6 +20,8 @@ FINDING_KIND = "inspections.finding"
 DONE_STATUSES = frozenset({"done", "closed"})
 #: No work order was made: the product is off or would not take it.
 REFUSED_STATUS = "refused"
+#: The order was dropped: the finding is open again.
+CANCELLED_STATUS = "cancelled"
 #: Finding severity to work order priority.
 PRIORITIES = {"low": "low", "medium": "normal", "high": "high", "critical": "urgent"}
 
@@ -26,21 +30,27 @@ class WorkOrderOpen(BaseModel):
     organisation_id: str
     source_kind: str
     source_id: str
+    request_id: str
     title: str
     description: str
     place: str | None = None
     priority: str
+    #: ISO date, Grenada.
+    solve_before: str
 
 
 class WorkOrderChanged(BaseModel):
     organisation_id: str
     source_kind: str = Field(max_length=60)
     source_id: str = Field(max_length=100)
+    request_id: str = Field(min_length=1, max_length=100)
     order_id: str | None = Field(default=None, min_length=1, max_length=100)
     order_number: str | int | None = None
     status: str = Field(min_length=1, max_length=20)
     version: int | None = Field(default=None, ge=0)
     reason: str | None = Field(default=None, max_length=2000)
+    #: Who did the repair; that person cannot mark the finding solved.
+    repaired_by: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def names_the_order(self) -> Self:

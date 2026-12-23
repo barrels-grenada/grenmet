@@ -7295,6 +7295,7 @@ export { feedFreshnessSchema } from "./feedFreshnessSchema.js";
 export { feedStatusSchema } from "./feedStatusSchema.js";
 export { fileAccessSchema } from "./fileAccessSchema.js";
 export { findingAcceptSchema } from "./findingAcceptSchema.js";
+export { findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema } from "./findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema.js";
 export { findingCreateSchema } from "./findingCreateSchema.js";
 export { findingPageSchema } from "./findingPageSchema.js";
 export { findingPublicSchema } from "./findingPublicSchema.js";
@@ -10450,6 +10451,8 @@ export {
   inspectionsListInspectionsQuerySchema,
   inspectionsListInspectionsQuerySizeSchema,
   inspectionsListInspectionsQueryStatusSchema,
+  inspectionsListInspectionsQuerySubjectKindSchema,
+  inspectionsListInspectionsQuerySubjectReferenceSchema,
   inspectionsListInspectionsQueryTemplateIdSchema,
   inspectionsListInspectionsResponseSchema,
   inspectionsListInspectionsStatus200Schema,

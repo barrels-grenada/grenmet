@@ -28,10 +28,15 @@ export type FindingPublic = {
    */
   raised_at: string;
   age_days: number;
+  /**
+   * Format: `date`
+   */
+  solve_before: string;
   work_order_id: string | null;
   work_order_number: string | null;
   work_order_status: string | null;
   work_order_reason: string | null;
+  work_order_repaired_by: string | null;
   awaiting_check: boolean;
   safety_case_id: string | null;
   safety_case_reference: string | null;

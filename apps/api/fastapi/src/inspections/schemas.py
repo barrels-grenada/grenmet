@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime
 from enum import Enum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
@@ -64,6 +64,8 @@ class AnswerResult(str, Enum):
     PASS = "pass"
     FAIL = "fail"
     NOT_APPLICABLE = "not_applicable"
+    #: The inspector could not check the point; ``note`` says why.
+    NOT_CHECKED = "not_checked"
 
 
 class Choice(BaseModel):
@@ -288,7 +290,21 @@ class CorrectionPublic(BaseModel):
     created_at: UtcDateTime
 
 
-class FindingCreate(BaseModel):
+class SolveBefore(BaseModel):
+    """1, 7 or 30 days from the day it was raised, or a date. Neither keeps the
+    default of the severity."""
+
+    solve_before: date | None = None
+    solve_within_days: Literal[1, 7, 30] | None = None
+
+    @model_validator(mode="after")
+    def _one_way(self) -> Self:
+        if self.solve_before is not None and self.solve_within_days is not None:
+            raise ValueError("Send solve_before or solve_within_days, not both")
+        return self
+
+
+class FindingCreate(SolveBefore):
     title: Title
     description: LongText = ""
     severity: Severity
@@ -300,7 +316,7 @@ class FindingCreate(BaseModel):
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
 
 
-class FindingUpdate(BaseModel):
+class FindingUpdate(SolveBefore):
     """Only the fields sent change; a solved or accepted finding takes none."""
 
     title: Title | None = None
@@ -334,12 +350,15 @@ class FindingPublic(BaseModel):
     raised_by: uuid.UUID
     raised_at: UtcDateTime
     age_days: int
+    solve_before: date
     work_order_id: str | None
     work_order_number: str | None
     #: ``refused``: no work order exists; ``work_order_reason`` says why and it
     #: can be asked for again.
     work_order_status: str | None
     work_order_reason: str | None
+    #: Who did the repair, when work orders names them; they cannot solve it.
+    work_order_repaired_by: uuid.UUID | None
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
     safety_case_id: str | None

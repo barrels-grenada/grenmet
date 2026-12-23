@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { inspectionPageSchema } from "./inspectionPageSchema.js";
 import { inspectionStatusSchema } from "./inspectionStatusSchema.js";
+import { subjectKindSchema } from "./subjectKindSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -28,6 +29,20 @@ export const inspectionsListInspectionsQueryLocationSchema = z
  */
 export const inspectionsListInspectionsQueryStatusSchema = z
   .union([inspectionStatusSchema, z.null().nullable()])
+  .optional();
+
+/**
+ * Subject Kind
+ */
+export const inspectionsListInspectionsQuerySubjectKindSchema = z
+  .union([subjectKindSchema, z.null().nullable()])
+  .optional();
+
+/**
+ * Subject Reference
+ */
+export const inspectionsListInspectionsQuerySubjectReferenceSchema = z
+  .union([z.string().max(80), z.null().nullable()])
   .optional();
 
 /**
@@ -104,6 +119,8 @@ export const inspectionsListInspectionsQuerySchema = z.object({
   template_id: inspectionsListInspectionsQueryTemplateIdSchema,
   location: inspectionsListInspectionsQueryLocationSchema,
   status: inspectionsListInspectionsQueryStatusSchema,
+  subject_kind: inspectionsListInspectionsQuerySubjectKindSchema,
+  subject_reference: inspectionsListInspectionsQuerySubjectReferenceSchema,
   page: inspectionsListInspectionsQueryPageSchema,
   size: inspectionsListInspectionsQuerySizeSchema,
 });

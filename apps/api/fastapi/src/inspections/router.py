@@ -12,7 +12,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 
 from . import execution, findings, service, starter
-from .models import FindingStatus, InspectionStatus, Severity
+from .models import FindingStatus, InspectionStatus, Severity, SubjectKind
 from .schemas import (
     AnswerPublic,
     AnswerSend,
@@ -314,7 +314,7 @@ async def list_occurrences(
     response_model=InspectionPage,
     status_code=status.HTTP_200_OK,
     summary="Inspection history",
-    description="Newest first, by template, place or status.",
+    description="Newest first, by template, place, status or what was inspected.",
     responses=READ_ERRORS,
 )
 async def list_inspections(
@@ -325,6 +325,8 @@ async def list_inspections(
     template_id: Annotated[str | None, Query(max_length=40)] = None,
     location: Annotated[str | None, Query(max_length=200)] = None,
     status_filter: Annotated[InspectionStatus | None, Query(alias="status")] = None,
+    subject_kind: SubjectKind | None = None,
+    subject_reference: Annotated[str | None, Query(max_length=80)] = None,
 ) -> InspectionPage:
     data, count = await execution.history(
         session,
@@ -332,6 +334,8 @@ async def list_inspections(
         template_id=template_id,
         location=location,
         status=status_filter,
+        subject_kind=subject_kind,
+        subject_reference=subject_reference,
         viewer_id=context.user.id,
         sees_persons=await _can_view_persons(session, context),
         skip=page.skip,

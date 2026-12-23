@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.auth.models import User
 from src.inspections import execution, outbox_handlers, service
+from src.inspections.models import Finding
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, utc_to_local
@@ -396,7 +397,11 @@ async def test_work_order_message_once_and_answers(org: Org) -> None:
     assert rows[0].payload["priority"] == "normal"
 
     def changed(organisation_id: str, status: str) -> outbox.OutboxMessage:
-        return _work_order_message(organisation_id, finding, status, version=2)
+        return _work_order_message(
+            organisation_id, finding, status, request_id=request_id, version=2
+        )
+
+    request_id = rows[0].payload["request_id"]
 
     other = await Org(org.client, org.db).make()
     with pytest.raises(outbox.TerminalFailure):
@@ -419,8 +424,10 @@ def _work_order_message(
     finding: str,
     status: str,
     *,
+    request_id: str,
     version: int | None,
     reason: str | None = None,
+    repaired_by: uuid.UUID | None = None,
 ) -> outbox.OutboxMessage:
     refused = status == "refused"
     return outbox.OutboxMessage(
@@ -431,6 +438,8 @@ def _work_order_message(
             "organisation_id": organisation_id,
             "source_kind": "inspections.finding",
             "source_id": finding,
+            "request_id": request_id,
+            "repaired_by": None if repaired_by is None else str(repaired_by),
             "order_id": None if refused else "wo_1",
             "order_number": None if refused else "WO-1",
             "status": status,
@@ -449,12 +458,35 @@ async def _asked(org: Org) -> tuple[str, str]:
     return finding, path
 
 
+async def _request_id(org: Org, finding: str) -> str:
+    found = await org.db.scalar(
+        select(Finding.work_order_request_id).where(Finding.id == finding)
+    )
+    assert found
+    return found
+
+
 async def _hear(
-    org: Org, finding: str, status: str, version: int | None, reason: str | None = None
+    org: Org,
+    finding: str,
+    status: str,
+    version: int | None,
+    reason: str | None = None,
+    *,
+    request_id: str | None = None,
+    repaired_by: uuid.UUID | None = None,
 ) -> None:
     await outbox_handlers.work_order_changed(
         org.db,
-        _work_order_message(org.id, finding, status, version=version, reason=reason),
+        _work_order_message(
+            org.id,
+            finding,
+            status,
+            request_id=request_id or await _request_id(org, finding),
+            version=version,
+            reason=reason,
+            repaired_by=repaired_by,
+        ),
     )
     await org.db.commit()
 
@@ -497,6 +529,110 @@ async def test_a_refused_work_order_can_be_asked_for_again(org: Org) -> None:
         )
     )
     assert len(sent.all()) == 2
+
+
+async def test_an_answer_to_an_earlier_request_is_ignored(org: Org) -> None:
+    finding, path = await _asked(org)
+    first = await _request_id(org, finding)
+    await _hear(org, finding, "refused", None, "Work orders are off")
+    await org.call("POST", f"{path}/work-order")
+    assert await _request_id(org, finding) != first
+    await _hear(org, finding, "refused", None, "Old", request_id=first)
+    await _hear(org, finding, "done", 9, request_id=first)
+    told = await org.call("GET", path)
+    assert told["status"] == "work_ordered"
+    assert told["work_order_status"] is None
+
+
+async def test_a_cancelled_order_opens_the_finding_again(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "open", 1)
+    await _hear(org, finding, "cancelled", 2, "Raised twice")
+    told = await org.call("GET", path)
+    assert told["status"] == "open"
+    assert told["work_order_reason"] == "Raised twice"
+    again = await org.call("POST", f"{path}/work-order")
+    assert again["status"] == "work_ordered"
+    assert again["work_order_number"] is None
+    await _hear(org, finding, "open", 1)
+    assert (await org.call("GET", path))["work_order_number"] == "WO-1"
+
+
+async def test_the_person_who_repaired_it_cannot_solve_it(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 1, repaired_by=org.owner.id)
+    note = {"note": "Checked"}
+    await org.call("POST", f"{path}/solve", note, status=403)
+    await _hear(org, finding, "done", 2, repaired_by=uuid.uuid4())
+    assert (await org.call("POST", f"{path}/solve", note))["status"] == "solved"
+
+
+async def test_solve_before(org: Org) -> None:
+    body = {"title": "Light out", "severity": "medium"}
+    raised = await org.call("POST", "/findings", body, by=org.inspector, status=201)
+    today = utc_to_local(utc_now(), GRENADA).date()
+    assert raised["solve_before"] == (today + timedelta(days=7)).isoformat()
+    path = f"/findings/{raised['id']}"
+    changed = await org.call("PATCH", path, {"solve_within_days": 30})
+    assert changed["solve_before"] == (today + timedelta(days=30)).isoformat()
+    for wrong in (
+        {"solve_within_days": 2},
+        {"solve_before": (today - timedelta(days=1)).isoformat()},
+        {"solve_before": today.isoformat(), "solve_within_days": 1},
+    ):
+        await org.call("PATCH", path, wrong, status=422)
+    await org.call("POST", f"{path}/work-order")
+    sent = await org.db.scalar(
+        select(outbox.Outbox.payload).where(
+            outbox.Outbox.topic == "workorders.open",
+            outbox.Outbox.organisation_id == org.id,
+        )
+    )
+    assert sent is not None
+    assert sent["solve_before"] == changed["solve_before"]
+
+
+async def test_a_point_not_checked_needs_a_reason_and_is_no_pass(org: Org) -> None:
+    template = await org.template()
+    inspection = await org.start(template)
+    await org.answer(inspection, "surface", result="not_checked", status=422)
+    await org.answer(
+        inspection, "surface", result="not_checked", note="Aircraft on stand"
+    )
+    await org.answer(inspection, "depth", number=1)
+    done = await org.finish(inspection)
+    assert done["result"] is None
+    assert done["findings"] == []
+    today = utc_to_local(utc_now(), GRENADA).date()
+    results = await org.call(
+        "GET",
+        f"/results/by-criterion?template_id={template}"
+        f"&date_from={today - timedelta(days=1)}&date_to={today + timedelta(days=1)}",
+    )
+    assert [row["criterion_key"] for row in results["data"]] == ["depth"]
+
+
+async def test_history_by_what_was_inspected(org: Org) -> None:
+    template = await org.template()
+    van = {"kind": "vehicle", "reference": "V-1"}
+    person = {"kind": "person_work", "reference": "S-9", "name": "A. Cleaner"}
+    for subject in (van, person):
+        await org.call(
+            "POST",
+            "/inspections",
+            {
+                "client_key": uuid.uuid4().hex,
+                "template_id": template,
+                "subject": subject,
+            },
+            by=org.inspector,
+            status=201,
+        )
+    mine = await org.call("GET", "/inspections?subject_reference=V-1")
+    assert mine["count"] == 1
+    theirs = "/inspections?subject_reference=S-9"
+    assert (await org.call("GET", theirs, by=org.viewer))["count"] == 0
+    assert (await org.call("GET", theirs))["count"] == 1
 
 
 async def test_who_may_accept_and_open_list_by_severity(org: Org) -> None:

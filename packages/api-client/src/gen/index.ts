@@ -8216,6 +8216,8 @@ export { feedStatus } from "./models/FeedStatus.js";
 export type { FileAccess } from "./models/FileAccess.js";
 export type { FindingAccept } from "./models/FindingAccept.js";
 export type { FindingCreate } from "./models/FindingCreate.js";
+export type { FindingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./models/FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
+export { findingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./models/FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
 export type { FindingPage } from "./models/FindingPage.js";
 export type { FindingPublic } from "./models/FindingPublic.js";
 export type { FindingSolve } from "./models/FindingSolve.js";
@@ -16938,6 +16940,7 @@ export { feedFreshnessSchema } from "./zod/feedFreshnessSchema.js";
 export { feedStatusSchema } from "./zod/feedStatusSchema.js";
 export { fileAccessSchema } from "./zod/fileAccessSchema.js";
 export { findingAcceptSchema } from "./zod/findingAcceptSchema.js";
+export { findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema } from "./zod/findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema.js";
 export { findingCreateSchema } from "./zod/findingCreateSchema.js";
 export { findingPageSchema } from "./zod/findingPageSchema.js";
 export { findingPublicSchema } from "./zod/findingPublicSchema.js";
@@ -20093,6 +20096,8 @@ export {
   inspectionsListInspectionsQuerySchema,
   inspectionsListInspectionsQuerySizeSchema,
   inspectionsListInspectionsQueryStatusSchema,
+  inspectionsListInspectionsQuerySubjectKindSchema,
+  inspectionsListInspectionsQuerySubjectReferenceSchema,
   inspectionsListInspectionsQueryTemplateIdSchema,
   inspectionsListInspectionsResponseSchema,
   inspectionsListInspectionsStatus200Schema,

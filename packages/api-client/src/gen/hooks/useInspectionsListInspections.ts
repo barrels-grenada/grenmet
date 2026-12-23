@@ -16,6 +16,7 @@ import { inspectionsListInspections } from "../clients/inspectionsListInspection
 import type { ApiError } from "../models/ApiError.js";
 import type { InspectionPage } from "../models/InspectionPage.js";
 import type { InspectionStatus } from "../models/InspectionStatus.js";
+import type { SubjectKind } from "../models/SubjectKind.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type InspectionsListInspectionsOptions = {
@@ -25,6 +26,8 @@ type InspectionsListInspectionsOptions = {
     template_id?: string | null;
     location?: string | null;
     status?: InspectionStatus | null;
+    subject_kind?: SubjectKind | null;
+    subject_reference?: string | null;
     page?: number;
     size?: number;
   };
@@ -81,7 +84,7 @@ export function inspectionsListInspectionsQueryOptions(
 
 /**
  * `GET /api/v1/inspections/org/inspections`
- * @description Newest first, by template, place or status.
+ * @description Newest first, by template, place, status or what was inspected.
  * @summary Inspection history
  */
 export function useInspectionsListInspections<

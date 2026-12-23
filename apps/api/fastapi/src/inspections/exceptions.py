@@ -13,3 +13,13 @@ class InspectionConflictError(AppException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_409_CONFLICT)
+
+
+class InspectionRepairerError(AppException):
+    """The person who repaired it is not the person who checks it (403)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The person who did the repair cannot mark it solved",
+            status.HTTP_403_FORBIDDEN,
+        )

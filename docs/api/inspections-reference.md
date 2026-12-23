@@ -78,23 +78,39 @@ times already missed stay missed.
 
 `POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
 `workorders.open` once: `organisation_id`, `source_kind`
-`inspections.finding`, `source_id`, `title`, `description`, `place`, `priority`
-(`low`, `normal`, `high`, `urgent`). Until an answer comes,
+`inspections.finding`, `source_id`, `request_id` (new for every request),
+`title`, `description`, `place`, `priority` (`low`, `normal`, `high`, `urgent`)
+and `solve_before` (date). Until an answer comes,
 `work_order_number` is null: asked, not ordered.
 
 `workorders.changed` takes `organisation_id`, `source_kind`, `source_id`,
-`order_id`, `order_number`, `status`, `version` and an optional `reason`, at
+`request_id`, `order_id`, `order_number`, `status`, `version` and optional
+`reason` and `repaired_by` (user id), at
 opening and at each change of status.
 
-- A `version` not higher than the stored one is ignored.
+- Another `request_id` than the latest, or a `version` not higher than the
+  stored one, is ignored.
+- `cancelled` puts the finding back to `open` with the reason; ask again.
 - `refused` (no `order_id`, `order_number` or `version`): no work order exists.
   The finding goes back to `open` with `work_order_status` `refused` and
   `work_order_reason`, and can be asked for again.
-- `done` or `closed` sets `awaiting_check`; a person then solves the finding.
-  The message never closes it.
+- `done` or `closed` sets `awaiting_check`; a person with
+  `inspections.findings.verify` (the supervisor role) then solves the finding,
+  never the person in `repaired_by`. The message never closes it.
 
 Without a work order module the message waits in the outbox and the finding
 works alone.
+
+## Solving, points not checked, history
+
+- A finding is to be solved within 1 day (critical, high), 7 (medium) or 30
+  (low). `solve_within_days` (1, 7, 30) or `solve_before` (date) changes it.
+- An answer `not_checked` needs a `note` saying why. A finished inspection with
+  one and no failure has no `result`.
+- `/inspections?subject_kind&subject_reference` is the history of one thing.
+
+Later: fault wording per point; tower told and last heard; open findings sent
+with a section; a reason for a missed inspection; vehicles on a plan.
 
 ## The starter checklist
 

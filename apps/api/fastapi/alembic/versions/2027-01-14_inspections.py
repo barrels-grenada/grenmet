@@ -283,6 +283,12 @@ def upgrade() -> None:
         ["organisation_id", "due_at"],
         schema="inspections",
     )
+    op.create_index(
+        "inspection_subject_idx",
+        "inspection",
+        ["organisation_id", "subject_reference"],
+        schema="inspections",
+    )
     op.create_table(
         "answer",
         sa.Column("id", sa.String(40), nullable=False),
@@ -390,7 +396,9 @@ def upgrade() -> None:
         sa.Column("work_order_status", sa.String(20), nullable=True),
         sa.Column("work_order_reason", sa.Text(), nullable=True),
         sa.Column("work_order_version", sa.Integer(), nullable=True),
-        sa.Column("work_order_attempts", sa.Integer(), nullable=False),
+        sa.Column("work_order_request_id", sa.String(40), nullable=True),
+        sa.Column("work_order_repaired_by", sa.Uuid(), nullable=True),
+        sa.Column("solve_before", sa.Date(), nullable=True),
         sa.Column("safety_case_id", sa.String(100), nullable=True),
         sa.Column("safety_case_reference", sa.String(40), nullable=True),
         sa.Column("closed_by", sa.Uuid(), nullable=True),

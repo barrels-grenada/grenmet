@@ -743,6 +743,8 @@ export { feedStatus } from "./FeedStatus.js";
 export type { FileAccess } from "./FileAccess.js";
 export type { FindingAccept } from "./FindingAccept.js";
 export type { FindingCreate } from "./FindingCreate.js";
+export type { FindingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
+export { findingCreatePropertiesSolveWithinDaysAnyOfEnum } from "./FindingCreatePropertiesSolveWithinDaysAnyOfEnum.js";
 export type { FindingPage } from "./FindingPage.js";
 export type { FindingPublic } from "./FindingPublic.js";
 export type { FindingSolve } from "./FindingSolve.js";

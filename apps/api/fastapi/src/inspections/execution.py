@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import Date, Select, cast, func, select
+from sqlalchemy import Date, Select, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +54,8 @@ from .transitions import move_inspection
 
 #: How far ahead of its due time a planned inspection may be started.
 EARLY_START = timedelta(hours=12)
+#: Answers that judge nothing: no evidence is owed and results leave them out.
+_NOT_JUDGED = (AnswerResult.NOT_APPLICABLE.value, AnswerResult.NOT_CHECKED.value)
 
 
 async def get_inspection(
@@ -170,6 +172,10 @@ def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
         if any(value is not None for value in values):
             raise AppValidationError("Not applicable takes no value")
         return AnswerResult.NOT_APPLICABLE
+    if body.result is AnswerResult.NOT_CHECKED:
+        if any(value is not None for value in values) or not body.note:
+            raise AppValidationError("Not checked takes a note saying why, no value")
+        return AnswerResult.NOT_CHECKED
     wanted = {
         AnswerKind.PASS_FAIL: body.result,
         AnswerKind.NUMBER: body.number,
@@ -291,7 +297,7 @@ def _missing(criteria: dict[str, Criterion], given: dict[str, Answer]) -> list[s
             if criterion.required:
                 missing.append(f"{key} (answer)")
             continue
-        if row.result == AnswerResult.NOT_APPLICABLE.value:
+        if row.result in _NOT_JUDGED:
             continue
         for evidence, present, what in (
             (criterion.require_photo, bool(row.photo_ids), "photo"),
@@ -312,7 +318,9 @@ async def finish(
     user_id: uuid.UUID,
     signature_name: str,
 ) -> None:
-    """Sign and lock; each failed criterion becomes a finding. Again is a no-op."""
+    """Sign and lock; each failed criterion becomes a finding. Again is a no-op.
+
+    With no failure but a point not checked, the inspection has no result."""
     inspection = await get_inspection(
         session, organisation_id, inspection_id, lock=True
     )
@@ -331,7 +339,10 @@ async def finish(
     inspection.finished_by = user_id
     inspection.finished_at = utc_now()
     inspection.signature_name = signature_name
-    inspection.passed = not failed
+    unchecked = any(
+        row.result == AnswerResult.NOT_CHECKED.value for row in given.values()
+    )
+    inspection.passed = False if failed else None if unchecked else True
     for key in failed:
         session.add(
             Finding(
@@ -473,6 +484,8 @@ async def history(
     template_id: str | None,
     location: str | None,
     status: InspectionStatus | None,
+    subject_kind: SubjectKind | None,
+    subject_reference: str | None,
     viewer_id: uuid.UUID,
     sees_persons: bool,
     skip: int,
@@ -485,6 +498,18 @@ async def history(
         where.append(func.lower(Inspection.location) == location.strip().lower())
     if status is not None:
         where.append(Inspection.status == status.value)
+    if subject_kind is not None:
+        where.append(Inspection.subject_kind == subject_kind.value)
+    if subject_reference is not None:
+        where.append(Inspection.subject_reference == subject_reference.strip())
+    if not sees_persons and (subject_kind or subject_reference is not None):
+        # A filter must not tell who another person's inspection was about.
+        where.append(
+            or_(
+                Inspection.subject_kind != SubjectKind.PERSON_WORK.value,
+                Inspection.started_by == viewer_id,
+            )
+        )
     count = await session.scalar(
         select(func.count()).select_from(Inspection).where(*where)
     )
@@ -508,7 +533,8 @@ async def results_by_criterion(
     date_from: date,
     date_to: date,
 ) -> list[CriterionResult]:
-    """Failed of answered (not applicable left out) per Grenada month."""
+    """Failed of answered per Grenada month; not applicable and not checked are
+    left out."""
     await service.get_template(session, organisation_id, template_id)
     if not 0 <= (date_to - date_from).days <= 731:
         raise AppValidationError("Ask for at most two years")
@@ -556,7 +582,7 @@ async def results_by_criterion(
             .filter(current.c.result == AnswerResult.FAIL.value)
             .label("failed"),
         )
-        .where(current.c.result != AnswerResult.NOT_APPLICABLE.value)
+        .where(current.c.result.not_in(_NOT_JUDGED))
         .group_by(month, current.c.criterion_key)
         .order_by(month, current.c.criterion_key)
     )

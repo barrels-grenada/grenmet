@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
+from datetime import date, timedelta
 
 from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -11,8 +12,13 @@ from src import outbox
 from src.exceptions import AppValidationError
 from src.storage import uploads
 from src.utils.datetime import utc_now
+from src.utils.timezones import GRENADA, utc_to_local
 
-from .exceptions import InspectionConflictError, InspectionNotFoundError
+from .exceptions import (
+    InspectionConflictError,
+    InspectionNotFoundError,
+    InspectionRepairerError,
+)
 from .messages import (
     DONE_STATUSES,
     FINDING_KIND,
@@ -20,8 +26,14 @@ from .messages import (
     WORK_ORDER_OPEN_TOPIC,
     WorkOrderOpen,
 )
-from .models import Finding, FindingStatus, Inspection, Photo, Severity
-from .schemas import FindingCreate, FindingPublic, FindingUpdate, SeverityCounts
+from .models import Finding, FindingStatus, Inspection, Photo, Severity, new_id
+from .schemas import (
+    FindingCreate,
+    FindingPublic,
+    FindingUpdate,
+    SeverityCounts,
+    SolveBefore,
+)
 from .transitions import move_finding
 
 PHOTO_PURPOSE = "inspection-photo"
@@ -31,6 +43,32 @@ _RANK = case(
     {s.value: rank for rank, s in enumerate(reversed(Severity))},
     value=Finding.severity,
 )
+#: Days to solve by severity until the authority decides otherwise.
+SOLVE_DAYS = {
+    Severity.CRITICAL.value: 1,
+    Severity.HIGH.value: 1,
+    Severity.MEDIUM.value: 7,
+    Severity.LOW.value: 30,
+}
+
+
+def _raised_on(finding: Finding) -> date:
+    return utc_to_local(finding.raised_at, GRENADA).date()
+
+
+def due_date(finding: Finding) -> date:
+    return finding.solve_before or _raised_on(finding) + timedelta(
+        days=SOLVE_DAYS[finding.severity]
+    )
+
+
+def _choose_due_date(finding: Finding, body: SolveBefore, raised_on: date) -> None:
+    if body.solve_within_days is not None:
+        finding.solve_before = raised_on + timedelta(days=body.solve_within_days)
+    elif body.solve_before is not None:
+        if body.solve_before < raised_on:
+            raise AppValidationError("solve_before is before the finding was raised")
+        finding.solve_before = body.solve_before
 
 
 async def check_photos(
@@ -61,7 +99,7 @@ async def keep_photos(
 
 def public(finding: Finding) -> FindingPublic:
     until = finding.closed_at or utc_now()
-    computed = ("age_days", "awaiting_check")
+    computed = ("age_days", "awaiting_check", "solve_before")
     return FindingPublic.model_validate(
         {
             **{
@@ -70,6 +108,7 @@ def public(finding: Finding) -> FindingPublic:
                 if name not in computed
             },
             "age_days": max((until - finding.raised_at).days, 0),
+            "solve_before": due_date(finding),
             "awaiting_check": finding.status == FindingStatus.WORK_ORDERED.value
             and finding.work_order_status in DONE_STATUSES,
         }
@@ -112,8 +151,12 @@ async def create(
         photo_ids=await keep_photos(session, organisation_id, body.photo_ids),
         severity=body.severity.value,
         status=FindingStatus.OPEN.value,
-        **body.model_dump(exclude={"photo_ids", "severity"}),
+        raised_at=utc_now(),
+        **body.model_dump(
+            exclude={"photo_ids", "severity", "solve_before", "solve_within_days"}
+        ),
     )
+    _choose_due_date(finding, body, _raised_on(finding))
     session.add(finding)
     await session.flush()
     return finding
@@ -128,7 +171,13 @@ async def update(
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
     if finding.status not in UNSOLVED:
         raise InspectionConflictError(f"A {finding.status} finding cannot change")
-    for field, value in body.model_dump(exclude_unset=True, mode="json").items():
+    changes = body.model_dump(
+        exclude_unset=True,
+        exclude={"solve_before", "solve_within_days"},
+        mode="json",
+    )
+    _choose_due_date(finding, body, _raised_on(finding))
+    for field, value in changes.items():
         if value is not None:
             setattr(finding, field, value)
     await session.flush()
@@ -143,10 +192,15 @@ async def order_work(
     if finding.status == FindingStatus.WORK_ORDERED.value:
         return finding
     move_finding(finding, FindingStatus.WORK_ORDERED)
-    # Counted so that asking again after a refusal sends a new message.
-    finding.work_order_attempts += 1
+    # A new request: nothing said about an earlier one counts any more.
+    request_id = new_id("wor")
+    finding.work_order_request_id = request_id
+    finding.work_order_id = None
+    finding.work_order_number = None
     finding.work_order_status = None
     finding.work_order_reason = None
+    finding.work_order_version = None
+    finding.work_order_repaired_by = None
     description = "\n\n".join(
         part for part in (finding.description, finding.immediate_action) if part
     )
@@ -154,15 +208,17 @@ async def order_work(
         session,
         topic=WORK_ORDER_OPEN_TOPIC,
         organisation_id=organisation_id,
-        dedupe_key=f"{FINDING_KIND}:{finding.id}:{finding.work_order_attempts}",
+        dedupe_key=f"{FINDING_KIND}:{finding.id}:{request_id}",
         payload=WorkOrderOpen(
             organisation_id=organisation_id,
             source_kind=FINDING_KIND,
             source_id=finding.id,
+            request_id=request_id,
             title=finding.title,
             description=description,
             place=finding.location,
             priority=PRIORITIES[finding.severity],
+            solve_before=due_date(finding).isoformat(),
         ).model_dump(),
     )
     await session.flush()
@@ -178,6 +234,8 @@ async def close(
     note: str,
 ) -> Finding:
     finding = await get_finding(session, organisation_id, finding_id, lock=True)
+    if target is FindingStatus.SOLVED and user_id == finding.work_order_repaired_by:
+        raise InspectionRepairerError()
     move_finding(finding, target)
     finding.closed_by = user_id
     finding.closed_at = utc_now()

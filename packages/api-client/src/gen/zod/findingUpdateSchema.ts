@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema } from "./findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema.js";
 import { severitySchema } from "./severitySchema.js";
 
 /**
@@ -11,6 +12,19 @@ import { severitySchema } from "./severitySchema.js";
  * Only the fields sent change; a solved or accepted finding takes none.
  */
 export const findingUpdateSchema = z.object({
+  /**
+   * Solve Before
+   */
+  solve_before: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Solve Within Days
+   */
+  solve_within_days: z
+    .union([
+      findingCreatePropertiesSolveWithinDaysAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
   /**
    * Title
    */

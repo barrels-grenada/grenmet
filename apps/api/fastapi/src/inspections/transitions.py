@@ -37,7 +37,7 @@ FINDING_TRANSITIONS: dict[str, frozenset[str]] = {
             FindingStatus.ACCEPTED.value,
         }
     ),
-    # Back to open only when work orders refuses the request.
+    # Back to open only when work orders refuses or cancels.
     FindingStatus.WORK_ORDERED.value: frozenset(
         {
             FindingStatus.OPEN.value,

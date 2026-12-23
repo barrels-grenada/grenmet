@@ -8,4 +8,9 @@ import * as z from "zod";
 /**
  * AnswerResult
  */
-export const answerResultSchema = z.enum(["pass", "fail", "not_applicable"]);
+export const answerResultSchema = z.enum([
+  "pass",
+  "fail",
+  "not_applicable",
+  "not_checked",
+]);

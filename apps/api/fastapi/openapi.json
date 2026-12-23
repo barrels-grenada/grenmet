@@ -111588,7 +111588,7 @@
           "inspections"
         ],
         "summary": "Inspection history",
-        "description": "Newest first, by template, place or status.",
+        "description": "Newest first, by template, place, status or what was inspected.",
         "operationId": "inspectionsListInspections",
         "security": [
           {
@@ -111644,6 +111644,39 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "subject_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SubjectKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Kind"
+            }
+          },
+          {
+            "name": "subject_reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Reference"
             }
           },
           {
@@ -116212,7 +116245,8 @@
         "enum": [
           "pass",
           "fail",
-          "not_applicable"
+          "not_applicable",
+          "not_checked"
         ],
         "title": "AnswerResult"
       },
@@ -140476,6 +140510,29 @@
       },
       "FindingCreate": {
         "properties": {
+          "solve_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Before"
+          },
+          "solve_within_days": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingCreatePropertiesSolveWithinDaysAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Within Days"
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -140702,6 +140759,11 @@
             "type": "integer",
             "title": "Age Days"
           },
+          "solve_before": {
+            "type": "string",
+            "format": "date",
+            "title": "Solve Before"
+          },
           "work_order_id": {
             "anyOf": [
               {
@@ -140745,6 +140807,18 @@
               }
             ],
             "title": "Work Order Reason"
+          },
+          "work_order_repaired_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By"
           },
           "awaiting_check": {
             "type": "boolean",
@@ -140825,10 +140899,12 @@
           "raised_by",
           "raised_at",
           "age_days",
+          "solve_before",
           "work_order_id",
           "work_order_number",
           "work_order_status",
           "work_order_reason",
+          "work_order_repaired_by",
           "awaiting_check",
           "safety_case_id",
           "safety_case_reference",
@@ -140865,6 +140941,29 @@
       },
       "FindingUpdate": {
         "properties": {
+          "solve_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Before"
+          },
+          "solve_within_days": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingCreatePropertiesSolveWithinDaysAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve Within Days"
+          },
           "title": {
             "anyOf": [
               {
@@ -195021,6 +195120,14 @@
           "class",
           "attraction",
           "service"
+        ]
+      },
+      "FindingCreatePropertiesSolveWithinDaysAnyOfEnum": {
+        "type": "integer",
+        "enum": [
+          1,
+          7,
+          30
         ]
       },
       "FlightBoardResponsePropertiesBoardEnum": {

@@ -1,7 +1,8 @@
 """``workorders.changed``: keep what the finding shows of its work order.
 
-A version that is not higher than the stored one is ignored: messages can arrive
-late or twice. A refusal puts the finding back to open, so it can be asked again.
+An answer to another request is ignored. A version that is not higher than the stored one is ignored: messages can arrive
+late or twice. A refusal or a cancelled order puts the finding back to open, so it
+can be asked again.
 
 Imported by the worker through the manifest's ``worker_modules``. A message that
 names a finding the organisation does not have is dead-lettered.
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 
 from .messages import (
+    CANCELLED_STATUS,
     FINDING_KIND,
     REFUSED_STATUS,
     WORK_ORDER_CHANGED_TOPIC,
@@ -46,6 +48,8 @@ async def work_order_changed(
     )
     if finding is None:
         raise outbox.TerminalFailure("workorders.changed names no finding here")
+    if payload.request_id != finding.work_order_request_id:
+        return
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)
     else:
@@ -73,5 +77,10 @@ def _changed(finding: Finding, payload: WorkOrderChanged) -> None:
     finding.work_order_status = payload.status
     finding.work_order_version = payload.version
     finding.work_order_reason = payload.reason
-    if finding.status == FindingStatus.OPEN.value:
+    if payload.repaired_by is not None:
+        finding.work_order_repaired_by = payload.repaired_by
+    if payload.status == CANCELLED_STATUS:
+        if finding.status == FindingStatus.WORK_ORDERED.value:
+            move_finding(finding, FindingStatus.OPEN)
+    elif finding.status == FindingStatus.OPEN.value:
         move_finding(finding, FindingStatus.WORK_ORDERED)

@@ -12,8 +12,10 @@ open.
 ## Wall-screen mode
 
 Open `/<org>?wall=1` (or the "Wall screen" link on the Now view) on the screen
-fixed to the wall. It shows the warnings banner and the sections (the ops log as a count only: the server strips entry text before it reaches the wall browser) in type of 30
-px and up, with no forms, sign-out or menu, and no pointer needed. It re-reads
+fixed to the wall. On both screens the banner covers aviation warnings only
+and all times are Grenada time. The wall shows only a count for the ops log.
+The server strips entry text before it reaches the wall browser. The wall uses
+type of 30 px and up, with no forms, sign-out or menu, and no pointer needed. It re-reads
 the picture every 15 s, shows "Updated HH:MM" at all times, and says so when a
 refresh fails, hangs for 10 s, or no good answer has come for 60 s (the old
 picture stays, marked stale). It asks the browser to keep

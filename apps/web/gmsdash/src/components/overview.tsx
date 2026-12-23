@@ -1,4 +1,3 @@
-import { StatTile } from "@barrelsgd/admin-kit/components/stat-tile";
 import type {
   GmsProLatestMetar,
   GmsProTaf,
@@ -10,6 +9,7 @@ import { ModelGuidance } from "@/components/model-guidance";
 import { OfficialProduct } from "@/components/official-product";
 import { TAF_ISSUER } from "@/components/taf-list";
 import { WarningsPanel } from "@/components/warnings-panel";
+import { WeatherTile, WeatherTiles } from "@/components/weather-tiles";
 import { compass, formatLocal } from "@/lib/chart";
 import type { HourRow, OverviewSummary } from "@/lib/overview";
 
@@ -127,8 +127,8 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
 function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
   const { start, peak, rainMm } = summary;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-      <StatTile
+    <WeatherTiles>
+      <WeatherTile
         icon={<Wind />}
         label="Model wind"
         status={
@@ -138,7 +138,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
         }
         value={windText(start?.windKt ?? null, start?.directionDeg ?? null)}
       />
-      <StatTile
+      <WeatherTile
         icon={<Gauge />}
         label="Model gust, next 12 h"
         status={
@@ -146,12 +146,12 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
         }
         value={peak ? `${peak.kt} kt` : "No value"}
       />
-      <StatTile
+      <WeatherTile
         icon={<CloudRain />}
         label="Model rain, next 12 h"
         value={rainMm === null ? "No value" : `${rainMm} mm`}
       />
-      <StatTile
+      <WeatherTile
         icon={<Thermometer />}
         label="Model temperature"
         value={
@@ -160,7 +160,7 @@ function ModelTiles({ summary }: Readonly<{ summary: OverviewSummary }>) {
             : `${Math.round(start.temperatureC)} °C`
         }
       />
-    </div>
+    </WeatherTiles>
   );
 }
 

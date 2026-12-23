@@ -46,7 +46,7 @@ export async function LinkedAlert({
   const what = allClear ? "message" : "warning";
   // The box opens with one part. The others are named too: a warning to come must
   // never stand behind the words "All clear" alone.
-  const others = replaced ? [] : detail.others;
+  const others = replaced || detail.ended ? [] : detail.others;
   return (
     <aside
       aria-label={`Official ${what}: ${detail.event}`}

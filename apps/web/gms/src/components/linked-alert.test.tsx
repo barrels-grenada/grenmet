@@ -20,7 +20,8 @@ async function show(
   until: string,
   replacement?: string,
   part: object = {},
-  more: object[] = []
+  more: object[] = [],
+  message: object = {}
 ) {
   vi.mocked(fetchPublicAlert).mockResolvedValue({
     alert: {
@@ -45,6 +46,7 @@ async function show(
       replaced_by_identifier: replacement,
       sent: "2026-10-01T12:00:00Z",
       status: "Actual",
+      ...message,
     } as unknown as CapAlertPublicView,
     status: "ok",
   });
@@ -109,6 +111,21 @@ describe("an official warning in a post", () => {
       "Made-up flood"
     );
   });
+
+  it.each([
+    { msg_type: "Cancel" },
+    { lifecycle_state: "CANCELLED" },
+    { lifecycle_state: "EXPIRED" },
+  ])(
+    "names no part to come of a message that has ended (%o)",
+    async (ended) => {
+      await show("2026", "2099", undefined, {}, [flood], ended);
+      const box = screen.getByRole("complementary");
+      expect(screen.getByText("Ended")).toBeVisible();
+      expect(box).not.toHaveTextContent("Red");
+      expect(box).not.toHaveTextContent("Made-up flood");
+    }
+  );
 
   it.each(["2026", "2098"])(
     "says Replaced and no time when another one took its place (from %s)",

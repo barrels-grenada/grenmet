@@ -43,7 +43,7 @@ EXTRA_DENIED = (
     r"^/api/v1/eregister/observations/[^/]+/email",
     r"^/api/v1/hr/documents",
     r"^/api/v1/organisations/(invitations|[^/]+/invitations)",
-    r"^/api/v1/(billing|notifications|monitoring|utils|contact|contacts|profile-images)(/|$)",
+    r"^/api/v1/(billing|notifications|monitoring|utils|contact|contacts|profile-images|requests)(/|$)",
 )
 EXTRA_DENIED_RE = re.compile("|".join(EXTRA_DENIED))
 

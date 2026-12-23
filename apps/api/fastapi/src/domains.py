@@ -73,6 +73,7 @@ from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.push.register import DOMAIN as PUSH
+from src.requests.register import DOMAIN as REQUESTS
 from src.rewards.register import DOMAIN as REWARDS
 from src.rewards_gamification.register import DOMAIN as REWARDS_GAMIFICATION
 from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
@@ -147,6 +148,7 @@ DOMAINS: tuple[Domain, ...] = (
     APP_WAITLISTS,
     TRANSPORT,
     WXPRODUCTS,
+    REQUESTS,
 )
 
 if TYPE_CHECKING:
@@ -270,6 +272,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.briefing_org",
     "opspicture.org",
     "approvals.org",
+    "requests.requests",
 )
 
 

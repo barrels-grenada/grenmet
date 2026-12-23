@@ -1,0 +1,232 @@
+"""A sender's own data: export, erasure and removal after the retention period (#1892).
+
+``_remove`` is the one place that clears a request: name, email, phone, the typed
+answers, every history text and the name of whoever collected a matched item. The
+reference, kind, state and dates stay, so counts keep working.
+
+Functions flush and never commit, and log counts only.
+"""
+
+import logging
+import uuid
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit import service as audit_service
+from src.auth.account_deletion import AccountDeletion
+from src.auth.models import User
+from src.notifications import address_log
+from src.utils.datetime import utc_now
+from src.utils.email_hash import normalise_email
+
+from . import service
+from .models import (
+    DEFAULT_RETENTION_DAYS,
+    FoundItem,
+    RequestAction,
+    RequestEvent,
+    RequestSettings,
+    SenderRequest,
+)
+from .schemas import RequestPersonExport, RequestPersonRecord
+
+logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 200
+#: A request nobody ever closed does not keep its sender's details for ever.
+STALE_DAYS = 730
+AUDIT_SUBJECT = "platform_organisation"
+
+
+async def _remove(
+    session: AsyncSession, requests: Sequence[SenderRequest], now: datetime
+) -> int:
+    ids = [request.id for request in requests]
+    if not ids:
+        return 0
+    for request in requests:
+        request.name = None
+        request.email = None
+        request.phone = None
+        request.details = None
+        request.contact_removed_at = now
+    await session.execute(
+        update(RequestEvent).where(RequestEvent.request_id.in_(ids)).values(text=None)
+    )
+    await session.execute(
+        update(FoundItem)
+        .where(FoundItem.request_id.in_(ids))
+        .values(handed_over_to=None)
+    )
+    session.add_all(
+        RequestEvent(
+            request_id=request.id,
+            organisation_id=request.organisation_id,
+            action=RequestAction.CONTACT_REMOVED.value,
+        )
+        for request in requests
+    )
+    await session.flush()
+    return len(ids)
+
+
+async def export_person(
+    session: AsyncSession, organisation_id: str, email: str
+) -> RequestPersonExport:
+    rows = await session.scalars(
+        select(SenderRequest)
+        .where(
+            SenderRequest.organisation_id == organisation_id,
+            SenderRequest.email == normalise_email(email),
+        )
+        .order_by(SenderRequest.created_at, SenderRequest.id)
+    )
+    records = []
+    for request in rows.all():
+        items = await session.scalars(
+            select(FoundItem.description).where(
+                FoundItem.request_id == request.id,
+                FoundItem.organisation_id == organisation_id,
+                FoundItem.handed_over_to.is_not(None),
+            )
+        )
+        records.append(
+            RequestPersonRecord.model_validate(
+                {
+                    "reference": request.reference,
+                    "kind": request.kind,
+                    "state": request.state,
+                    "airport": request.airport,
+                    "name": request.name,
+                    "email": request.email,
+                    "phone": request.phone,
+                    "details": request.details,
+                    "created_at": request.created_at,
+                    "closed_at": request.closed_at,
+                    "texts": [
+                        event.text
+                        for event in await service.events_of(session, request.id)
+                        if event.text
+                    ],
+                    "collected_items": list(items),
+                }
+            )
+        )
+    return RequestPersonExport(requests=records)
+
+
+def record_privacy_action(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    actor_id: uuid.UUID,
+    action: str,
+    requests: int,
+) -> None:
+    """One audit row per export or erasure: who and how many, never whose."""
+    audit_service.stage_entry(
+        session,
+        entity_type=AUDIT_SUBJECT,
+        entity_id=organisation_id,
+        record_type="request_person",
+        record_id=organisation_id,
+        action=action,
+        organisation_id=organisation_id,
+        actor_user_id=actor_id,
+        changes=[
+            {"field": "requests", "old": None, "new": requests, "sensitive": False}
+        ],
+    )
+
+
+async def _requests_of(
+    session: AsyncSession, email: str, organisation_id: str | None = None
+) -> Sequence[SenderRequest]:
+    statement = select(SenderRequest).where(
+        SenderRequest.email == normalise_email(email)
+    )
+    if organisation_id is not None:
+        statement = statement.where(SenderRequest.organisation_id == organisation_id)
+    return (
+        await session.scalars(statement.order_by(SenderRequest.id).with_for_update())
+    ).all()
+
+
+async def erase_person(session: AsyncSession, organisation_id: str, email: str) -> int:
+    """Remove one person's details and this organisation's mail to the address."""
+    removed = await _remove(
+        session, await _requests_of(session, email, organisation_id), utc_now()
+    )
+    if removed:
+        await address_log.clear_contact_mail(
+            session, organisation_id=organisation_id, email=email
+        )
+    return removed
+
+
+async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -> None:
+    """Account deletion step: requests sent from the account's own address.
+
+    Only a verified address counts. Otherwise somebody could open an account with a
+    stranger's address and delete that person's requests. The delivery log is cleared
+    by account deletion itself."""
+    row = (
+        await session.execute(
+            select(User.email, User.email_verified_at).where(
+                User.id == deletion.user_id
+            )
+        )
+    ).one_or_none()
+    if row is None or row.email_verified_at is None:
+        return
+    await _remove(session, await _requests_of(session, row.email), deletion.now)
+
+
+async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
+    """One batch past its organisation's retention period; 0 when none is left."""
+    days = func.coalesce(RequestSettings.retention_days, DEFAULT_RETENTION_DAYS)
+    period = func.make_interval(0, 0, 0, days)
+    requests = (
+        await session.scalars(
+            select(SenderRequest)
+            .outerjoin(
+                RequestSettings,
+                RequestSettings.organisation_id == SenderRequest.organisation_id,
+            )
+            .where(
+                SenderRequest.contact_removed_at.is_(None),
+                or_(
+                    SenderRequest.closed_at + period < now,
+                    SenderRequest.updated_at < now - timedelta(days=STALE_DAYS),
+                ),
+            )
+            .order_by(SenderRequest.id)
+            .limit(BATCH_SIZE)
+            .with_for_update(of=SenderRequest, skip_locked=True)
+        )
+    ).all()
+    removed = await _remove(session, requests, now)
+    # Items handed over without a matched request keep a name of their own.
+    items = (
+        await session.scalars(
+            select(FoundItem)
+            .outerjoin(
+                RequestSettings,
+                RequestSettings.organisation_id == FoundItem.organisation_id,
+            )
+            .where(
+                FoundItem.handed_over_to.is_not(None),
+                FoundItem.released_at + period < now,
+            )
+            .order_by(FoundItem.id)
+            .limit(BATCH_SIZE)
+            .with_for_update(of=FoundItem, skip_locked=True)
+        )
+    ).all()
+    for item in items:
+        item.handed_over_to = None
+    await session.flush()
+    return removed + len(items)

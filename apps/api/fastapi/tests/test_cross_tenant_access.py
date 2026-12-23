@@ -72,6 +72,7 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
+from src.requests.models import SenderRequest
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.schemas import ProgramCreate
@@ -118,6 +119,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "requests",
     "safety",
     "aviationmet",
 )
@@ -138,6 +140,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "requests": _tables("requests"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1412,7 +1415,108 @@ SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
+
+async def _request_of_a(w: World, kind: str, details: dict[str, Any]) -> str:
+    """A request of A, stored as the public form stores it."""
+    row = SenderRequest(
+        organisation_id=w.a.org_id,
+        kind=kind,
+        name="Matrix",
+        email="matrix@example.com",
+        details={"kind": kind, **details},
+    )
+    w.db.add(row)
+    await w.db.commit()
+    return row.id
+
+
+async def requests_lost(w: World) -> Params:
+    details = {
+        "category": "bag",
+        "description": "Matrix bag",
+        "lost_on": "2026-12-01",
+        "lost_where": "Hall",
+    }
+    return {"request_id": await _request_of_a(w, "lost_property", details)}
+
+
+async def requests_filming(w: World) -> Params:
+    details = {
+        "project": "Matrix film",
+        "places": "Hall",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-02",
+        "people": 2,
+    }
+    return {"request_id": await _request_of_a(w, "filming", details)}
+
+
+async def requests_closed(w: World) -> Params:
+    params = await requests_lost(w)
+    await _made(
+        w, f"/requests/org/requests/{params['request_id']}/complete", {"answer": None}
+    )
+    return params
+
+
+async def requests_item(w: World) -> Params:
+    item = await _made(
+        w,
+        "/requests/org/found-items",
+        {
+            "category": "bag",
+            "description": "Matrix bag",
+            "found_on": "2026-12-01",
+            "place_found": "Hall",
+            "storage_place": "Shelf 1",
+        },
+    )
+    return {**await requests_lost(w), "item_id": item["id"]}
+
+
+async def requests_matched(w: World) -> Params:
+    params = await requests_item(w)
+    await _made(
+        w,
+        f"/requests/org/found-items/{params['item_id']}/match",
+        {"request_id": params["request_id"]},
+    )
+    return params
+
+
+RQ = "/requests/org/requests/{request_id}"
+RF = "/requests/org/found-items/{item_id}"
+ANSWER = {"answer": "Matrix probe"}
+
+
 CASES: list[Case] = [
+    # requests
+    Case("GET", RQ, requests_lost),
+    Case("POST", f"{RQ}/start", requests_lost),
+    Case("POST", f"{RQ}/wait", requests_lost, ANSWER),
+    Case("PUT", f"{RQ}/assignment", requests_lost, {}),
+    Case("POST", f"{RQ}/notes", requests_lost, {"text": "Matrix probe"}),
+    Case("POST", f"{RQ}/complete", requests_lost, ANSWER),
+    Case("POST", f"{RQ}/decline", requests_lost, ANSWER),
+    Case("POST", f"{RQ}/approve", requests_filming, ANSWER),
+    Case("POST", f"{RQ}/reject", requests_filming, ANSWER),
+    Case("POST", f"{RQ}/reopen", requests_closed, REASON),
+    Case("GET", RF, requests_item),
+    Case("PATCH", RF, requests_item, {"storage_place": "Taken over"}),
+    Case(
+        "POST",
+        f"{RF}/match",
+        requests_item,
+        lambda params: {"request_id": params["request_id"]},
+    ),
+    Case("POST", f"{RF}/unmatch", requests_matched),
+    Case(
+        "POST",
+        f"{RF}/hand-over",
+        requests_item,
+        {"handed_over_to": "Matrix", "identity_checked": True},
+    ),
+    Case("POST", f"{RF}/dispose", requests_item, {"note": "Matrix probe"}),
     # bookings
     Case("GET", B, bookings_booking),
     Case("POST", f"{B}/cancel", bookings_booking, REASON),

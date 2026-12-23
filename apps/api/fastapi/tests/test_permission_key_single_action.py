@@ -111,6 +111,8 @@ POST_VERBS: dict[str, str] = {
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "hand-over": "close",  # give a found item to its owner: final (#1892)
+    "dispose": "close",  # end the storage of a found item: final (#1892)
     "deliver": "close",  # mark a requisition delivered: a lifecycle step
     "submission": "publish",  # payroll submission
     "approval": "approve",
@@ -274,6 +276,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "assignment",
             "username",
             "weather",
         ),
@@ -314,6 +317,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "photos",
             "post-event-reviews",
             "prices",
+            "requests",
             "resources",
             "reviews",
             "risk-assessments",
@@ -349,6 +353,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "import",
             "manual-deposit",
             "manual-payments",
+            "match",
             "merge",
             "platform-fee",
             "postpone",
@@ -361,9 +366,11 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "table-state-refresh",
             "test",
             "till",
+            "unmatch",
             "unverify",
             "validate",
             "verify",
+            "wait",
         ),
         "verb outside the taxonomy, reviewed as a write of the item",
     ),

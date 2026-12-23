@@ -254,6 +254,10 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
+  `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
+  with the staff inbox under `/api/v1/requests/org/`. Routes, keys and states: [requests reference](./requests-reference.md).
+
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).
   Needs `app_waitlists.app_open.send` (every superuser holds it) and a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the

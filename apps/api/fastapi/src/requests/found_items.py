@@ -1,0 +1,155 @@
+"""Lost property that was found: storage, match, hand over, disposal (#1892)."""
+
+from datetime import date
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.exceptions import AppValidationError
+from src.organisations.dependencies import OrgContext
+from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
+
+from . import service
+from .exceptions import RequestConflictError, RequestNotFoundError
+from .models import FoundItem, FoundItemState, PropertyCategory, RequestKind
+from .schemas import FoundItemCreate, FoundItemPublic, FoundItemUpdate
+from .transitions import is_closed, move_found_item
+
+
+def to_public(item: FoundItem) -> FoundItemPublic:
+    return FoundItemPublic.model_validate(item, from_attributes=True)
+
+
+async def find(
+    session: AsyncSession, organisation_id: str, item_id: str, *, lock: bool = False
+) -> FoundItem:
+    statement = select(FoundItem).where(
+        FoundItem.id == item_id, FoundItem.organisation_id == organisation_id
+    )
+    if lock:
+        statement = statement.with_for_update()
+    item: FoundItem | None = await session.scalar(statement)
+    if item is None:
+        raise RequestNotFoundError("Found item")
+    return item
+
+
+async def list_items(
+    session: AsyncSession,
+    organisation_id: str,
+    *,
+    state: FoundItemState | None,
+    category: PropertyCategory | None,
+    found_from: date | None,
+    skip: int,
+    limit: int,
+) -> tuple[list[FoundItemPublic], int]:
+    where = [FoundItem.organisation_id == organisation_id]
+    if state is not None:
+        where.append(FoundItem.state == state.value)
+    if category is not None:
+        where.append(FoundItem.category == category.value)
+    if found_from is not None:
+        where.append(FoundItem.found_on >= found_from)
+    count = await session.scalar(
+        select(func.count()).select_from(FoundItem).where(*where)
+    )
+    rows = await session.scalars(
+        select(FoundItem)
+        .where(*where)
+        .order_by(FoundItem.found_on.desc(), FoundItem.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return [to_public(row) for row in rows], count or 0
+
+
+async def create(
+    session: AsyncSession, context: OrgContext, body: FoundItemCreate
+) -> FoundItem:
+    if body.found_on > local_today():
+        raise AppValidationError("The item cannot be found in the future")
+    if body.airport is not None:
+        settings = await service.get_settings(session, context.organisation_id)
+        if body.airport not in settings.airports:
+            raise AppValidationError("Choose one of the airports in the settings")
+    item = FoundItem(
+        organisation_id=context.organisation_id,
+        category=body.category.value,
+        description=body.description,
+        found_on=body.found_on,
+        place_found=body.place_found,
+        airport=body.airport,
+        storage_place=body.storage_place,
+        recorded_by=context.user.id,
+    )
+    session.add(item)
+    await session.flush()
+    return item
+
+
+def _require_held(item: FoundItem) -> None:
+    if item.state not in (FoundItemState.STORED.value, FoundItemState.MATCHED.value):
+        raise RequestConflictError("The item is no longer held")
+
+
+async def update(
+    session: AsyncSession, organisation_id: str, item_id: str, body: FoundItemUpdate
+) -> FoundItem:
+    item = await find(session, organisation_id, item_id, lock=True)
+    _require_held(item)
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(item, field, value)
+    await session.flush()
+    return item
+
+
+async def match(
+    session: AsyncSession, context: OrgContext, item_id: str, request_id: str
+) -> FoundItem:
+    # Request first, then item: the order privacy.py takes its locks in.
+    request = await service.find(session, context, request_id, lock=True)
+    item = await find(session, context.organisation_id, item_id, lock=True)
+    if request.kind != RequestKind.LOST_PROPERTY.value:
+        raise RequestConflictError("Only a lost property request can be matched")
+    if is_closed(request):
+        raise RequestConflictError("The request is closed")
+    move_found_item(item, FoundItemState.MATCHED)
+    item.request_id = request.id
+    await session.flush()
+    return item
+
+
+async def unmatch(
+    session: AsyncSession, organisation_id: str, item_id: str
+) -> FoundItem:
+    item = await find(session, organisation_id, item_id, lock=True)
+    move_found_item(item, FoundItemState.STORED)
+    item.request_id = None
+    await session.flush()
+    return item
+
+
+async def hand_over(
+    session: AsyncSession, context: OrgContext, item_id: str, to: str
+) -> FoundItem:
+    item = await find(session, context.organisation_id, item_id, lock=True)
+    move_found_item(item, FoundItemState.HANDED_OVER)
+    item.handed_over_to = to
+    item.released_at = utc_now()
+    item.released_by = context.user.id
+    await session.flush()
+    return item
+
+
+async def dispose(
+    session: AsyncSession, context: OrgContext, item_id: str, note: str
+) -> FoundItem:
+    item = await find(session, context.organisation_id, item_id, lock=True)
+    move_found_item(item, FoundItemState.DISPOSED)
+    item.disposal_note = note
+    item.released_at = utc_now()
+    item.released_by = context.user.id
+    await session.flush()
+    return item

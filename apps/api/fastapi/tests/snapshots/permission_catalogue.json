@@ -2472,6 +2472,158 @@
       "audit_reads": false,
       "description": "Read platform logs in the admin console"
     },
+    "requests.assistance.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: also see passenger assistance requests"
+    },
+    "requests.found_items.dispose": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: dispose of a found item"
+    },
+    "requests.found_items.match": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: match a found item to a request"
+    },
+    "requests.found_items.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read found items"
+    },
+    "requests.found_items.release": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: hand a found item over"
+    },
+    "requests.found_items.write": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: record and edit found items"
+    },
+    "requests.notes.write": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: write internal notes"
+    },
+    "requests.people.erase": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: erase one sender's details (irreversible)"
+    },
+    "requests.people.export": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: export what is held about one sender"
+    },
+    "requests.requests.approve": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: decide on requests that need approval"
+    },
+    "requests.requests.assign": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: assign a request to a person or team"
+    },
+    "requests.requests.complete": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: complete a request with an answer"
+    },
+    "requests.requests.decline": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: decline a request with a reason"
+    },
+    "requests.requests.progress": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: start a request or ask the sender"
+    },
+    "requests.requests.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read the inbox (not assistance requests)"
+    },
+    "requests.requests.reopen": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: reopen a closed request"
+    },
+    "requests.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: open forms, set teams and retention"
+    },
+    "requests.settings.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: read the forms, teams and retention period"
+    },
+    "requests.team.manage": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Requests: give members requests roles you hold yourself"
+    },
     "rewards.achievements.manage": {
       "binding": "organisation",
       "entitlement": "rewards",

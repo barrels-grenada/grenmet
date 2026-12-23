@@ -413,6 +413,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.domains import account_deletion_steps
     from src.events import account_deletion as events_deletion
     from src.hr import account_deletion as hr_deletion
+    from src.requests import privacy as requests_privacy
     from src.ticketing import account_deletion as ticketing_deletion
     from src.wxproducts import account_deletion as wxproducts_deletion
 
@@ -425,6 +426,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
         events_deletion.on_account_deleted,
         hr_deletion.on_account_deleted,
         wxproducts_deletion.on_account_deleted,
+        requests_privacy.on_account_deleted,
     ]
 
 

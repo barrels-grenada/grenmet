@@ -950,6 +950,32 @@ export { profileImagesShowMine } from "./clients/profileImagesShowMine.js";
 export { pushSubscribe } from "./clients/pushSubscribe.js";
 export { pushUnsubscribe } from "./clients/pushUnsubscribe.js";
 export { pushVapidPublicKey } from "./clients/pushVapidPublicKey.js";
+export { requestsApproveRequest } from "./clients/requestsApproveRequest.js";
+export { requestsAssignRequest } from "./clients/requestsAssignRequest.js";
+export { requestsCompleteRequest } from "./clients/requestsCompleteRequest.js";
+export { requestsCreateFoundItem } from "./clients/requestsCreateFoundItem.js";
+export { requestsCreateRequestNote } from "./clients/requestsCreateRequestNote.js";
+export { requestsDeclineRequest } from "./clients/requestsDeclineRequest.js";
+export { requestsDisposeFoundItem } from "./clients/requestsDisposeFoundItem.js";
+export { requestsEraseRequestPerson } from "./clients/requestsEraseRequestPerson.js";
+export { requestsExportRequestPerson } from "./clients/requestsExportRequestPerson.js";
+export { requestsGetFoundItem } from "./clients/requestsGetFoundItem.js";
+export { requestsGetRequest } from "./clients/requestsGetRequest.js";
+export { requestsGetRequestForms } from "./clients/requestsGetRequestForms.js";
+export { requestsGetRequestSettings } from "./clients/requestsGetRequestSettings.js";
+export { requestsHandOverFoundItem } from "./clients/requestsHandOverFoundItem.js";
+export { requestsListFoundItems } from "./clients/requestsListFoundItems.js";
+export { requestsListRequests } from "./clients/requestsListRequests.js";
+export { requestsLookUpRequestStatus } from "./clients/requestsLookUpRequestStatus.js";
+export { requestsMatchFoundItem } from "./clients/requestsMatchFoundItem.js";
+export { requestsRejectRequest } from "./clients/requestsRejectRequest.js";
+export { requestsReopenRequest } from "./clients/requestsReopenRequest.js";
+export { requestsSaveRequestSettings } from "./clients/requestsSaveRequestSettings.js";
+export { requestsSendRequest } from "./clients/requestsSendRequest.js";
+export { requestsStartRequest } from "./clients/requestsStartRequest.js";
+export { requestsUnmatchFoundItem } from "./clients/requestsUnmatchFoundItem.js";
+export { requestsUpdateFoundItem } from "./clients/requestsUpdateFoundItem.js";
+export { requestsWaitForRequestSender } from "./clients/requestsWaitForRequestSender.js";
 export { rewardsAdminAdjust } from "./clients/rewardsAdminAdjust.js";
 export { rewardsAdminListFlags } from "./clients/rewardsAdminListFlags.js";
 export { rewardsAdminListPrograms } from "./clients/rewardsAdminListPrograms.js";
@@ -6226,6 +6252,142 @@ export {
   usePushVapidPublicKey,
 } from "./hooks/usePushVapidPublicKey.js";
 export {
+  requestsApproveRequestMutationKey,
+  requestsApproveRequestMutationOptions,
+  useRequestsApproveRequest,
+} from "./hooks/useRequestsApproveRequest.js";
+export {
+  requestsAssignRequestMutationKey,
+  requestsAssignRequestMutationOptions,
+  useRequestsAssignRequest,
+} from "./hooks/useRequestsAssignRequest.js";
+export {
+  requestsCompleteRequestMutationKey,
+  requestsCompleteRequestMutationOptions,
+  useRequestsCompleteRequest,
+} from "./hooks/useRequestsCompleteRequest.js";
+export {
+  requestsCreateFoundItemMutationKey,
+  requestsCreateFoundItemMutationOptions,
+  useRequestsCreateFoundItem,
+} from "./hooks/useRequestsCreateFoundItem.js";
+export {
+  requestsCreateRequestNoteMutationKey,
+  requestsCreateRequestNoteMutationOptions,
+  useRequestsCreateRequestNote,
+} from "./hooks/useRequestsCreateRequestNote.js";
+export {
+  requestsDeclineRequestMutationKey,
+  requestsDeclineRequestMutationOptions,
+  useRequestsDeclineRequest,
+} from "./hooks/useRequestsDeclineRequest.js";
+export {
+  requestsDisposeFoundItemMutationKey,
+  requestsDisposeFoundItemMutationOptions,
+  useRequestsDisposeFoundItem,
+} from "./hooks/useRequestsDisposeFoundItem.js";
+export {
+  requestsEraseRequestPersonMutationKey,
+  requestsEraseRequestPersonMutationOptions,
+  useRequestsEraseRequestPerson,
+} from "./hooks/useRequestsEraseRequestPerson.js";
+export {
+  requestsExportRequestPersonMutationKey,
+  requestsExportRequestPersonMutationOptions,
+  useRequestsExportRequestPerson,
+} from "./hooks/useRequestsExportRequestPerson.js";
+export type { RequestsGetFoundItemQueryKey } from "./hooks/useRequestsGetFoundItem.js";
+export {
+  requestsGetFoundItemQueryKey,
+  requestsGetFoundItemQueryOptions,
+  useRequestsGetFoundItem,
+} from "./hooks/useRequestsGetFoundItem.js";
+export type { RequestsGetRequestQueryKey } from "./hooks/useRequestsGetRequest.js";
+export {
+  requestsGetRequestQueryKey,
+  requestsGetRequestQueryOptions,
+  useRequestsGetRequest,
+} from "./hooks/useRequestsGetRequest.js";
+export type { RequestsGetRequestFormsQueryKey } from "./hooks/useRequestsGetRequestForms.js";
+export {
+  requestsGetRequestFormsQueryKey,
+  requestsGetRequestFormsQueryOptions,
+  useRequestsGetRequestForms,
+} from "./hooks/useRequestsGetRequestForms.js";
+export type { RequestsGetRequestSettingsQueryKey } from "./hooks/useRequestsGetRequestSettings.js";
+export {
+  requestsGetRequestSettingsQueryKey,
+  requestsGetRequestSettingsQueryOptions,
+  useRequestsGetRequestSettings,
+} from "./hooks/useRequestsGetRequestSettings.js";
+export {
+  requestsHandOverFoundItemMutationKey,
+  requestsHandOverFoundItemMutationOptions,
+  useRequestsHandOverFoundItem,
+} from "./hooks/useRequestsHandOverFoundItem.js";
+export type { RequestsListFoundItemsQueryKey } from "./hooks/useRequestsListFoundItems.js";
+export {
+  requestsListFoundItemsQueryKey,
+  requestsListFoundItemsQueryOptions,
+  useRequestsListFoundItems,
+} from "./hooks/useRequestsListFoundItems.js";
+export type { RequestsListRequestsQueryKey } from "./hooks/useRequestsListRequests.js";
+export {
+  requestsListRequestsQueryKey,
+  requestsListRequestsQueryOptions,
+  useRequestsListRequests,
+} from "./hooks/useRequestsListRequests.js";
+export {
+  requestsLookUpRequestStatusMutationKey,
+  requestsLookUpRequestStatusMutationOptions,
+  useRequestsLookUpRequestStatus,
+} from "./hooks/useRequestsLookUpRequestStatus.js";
+export {
+  requestsMatchFoundItemMutationKey,
+  requestsMatchFoundItemMutationOptions,
+  useRequestsMatchFoundItem,
+} from "./hooks/useRequestsMatchFoundItem.js";
+export {
+  requestsRejectRequestMutationKey,
+  requestsRejectRequestMutationOptions,
+  useRequestsRejectRequest,
+} from "./hooks/useRequestsRejectRequest.js";
+export {
+  requestsReopenRequestMutationKey,
+  requestsReopenRequestMutationOptions,
+  useRequestsReopenRequest,
+} from "./hooks/useRequestsReopenRequest.js";
+export {
+  requestsSaveRequestSettingsMutationKey,
+  requestsSaveRequestSettingsMutationOptions,
+  useRequestsSaveRequestSettings,
+} from "./hooks/useRequestsSaveRequestSettings.js";
+export {
+  requestsSendRequestMutationKey,
+  requestsSendRequestMutationOptions,
+  useRequestsSendRequest,
+} from "./hooks/useRequestsSendRequest.js";
+export {
+  requestsStartRequestMutationKey,
+  requestsStartRequestMutationOptions,
+  useRequestsStartRequest,
+} from "./hooks/useRequestsStartRequest.js";
+export {
+  requestsUnmatchFoundItemMutationKey,
+  requestsUnmatchFoundItemMutationOptions,
+  useRequestsUnmatchFoundItem,
+} from "./hooks/useRequestsUnmatchFoundItem.js";
+export {
+  requestsUpdateFoundItemMutationKey,
+  requestsUpdateFoundItemMutationOptions,
+  useRequestsUpdateFoundItem,
+} from "./hooks/useRequestsUpdateFoundItem.js";
+export {
+  requestsWaitForRequestSenderMutationKey,
+  requestsWaitForRequestSenderMutationOptions,
+  useRequestsWaitForRequestSender,
+} from "./hooks/useRequestsWaitForRequestSender.js";
+export {
   rewardsAdminAdjustMutationKey,
   rewardsAdminAdjustMutationOptions,
   useRewardsAdminAdjust,
@@ -7434,6 +7596,9 @@ export { areaCreatePropertiesSpaceTypeAnyOfEnum } from "./models/AreaCreatePrope
 export type { AreaQr } from "./models/AreaQr.js";
 export type { AreaUpdate } from "./models/AreaUpdate.js";
 export type { AreaView } from "./models/AreaView.js";
+export type { AssistanceDetails } from "./models/AssistanceDetails.js";
+export type { AssistanceNeed } from "./models/AssistanceNeed.js";
+export { assistanceNeed } from "./models/AssistanceNeed.js";
 export type { AstronomyDay } from "./models/AstronomyDay.js";
 export type { AstronomyResponse } from "./models/AstronomyResponse.js";
 export type { AttemptStatus } from "./models/AttemptStatus.js";
@@ -7870,6 +8035,7 @@ export { cloudAmount } from "./models/CloudAmount.js";
 export type { CloudLayer } from "./models/CloudLayer.js";
 export type { CloudType } from "./models/CloudType.js";
 export { cloudType } from "./models/CloudType.js";
+export type { ColdStorageDetails } from "./models/ColdStorageDetails.js";
 export type { CommerceMyOrganisation } from "./models/CommerceMyOrganisation.js";
 export type { ConfirmIdentity } from "./models/ConfirmIdentity.js";
 export type { ConnectFeePublic } from "./models/ConnectFeePublic.js";
@@ -8029,10 +8195,14 @@ export type { FeatureFlagAudience } from "./models/FeatureFlagAudience.js";
 export type { FeatureFlagCreate } from "./models/FeatureFlagCreate.js";
 export type { FeatureFlagEvaluation } from "./models/FeatureFlagEvaluation.js";
 export type { FeatureFlagUpdate } from "./models/FeatureFlagUpdate.js";
+export type { FeedbackDetails } from "./models/FeedbackDetails.js";
+export type { FeedbackType } from "./models/FeedbackType.js";
+export { feedbackType } from "./models/FeedbackType.js";
 export type { FeedFreshness } from "./models/FeedFreshness.js";
 export type { FeedStatus } from "./models/FeedStatus.js";
 export { feedStatus } from "./models/FeedStatus.js";
 export type { FileAccess } from "./models/FileAccess.js";
+export type { FilmingDetails } from "./models/FilmingDetails.js";
 export type { FlagPublic } from "./models/FlagPublic.js";
 export type { FlagReason } from "./models/FlagReason.js";
 export { flagReason } from "./models/FlagReason.js";
@@ -8050,6 +8220,15 @@ export type { ForecastSource } from "./models/ForecastSource.js";
 export type { ForecastSourcePropertiesKindEnum } from "./models/ForecastSourcePropertiesKindEnum.js";
 export { forecastSourcePropertiesKindEnum } from "./models/ForecastSourcePropertiesKindEnum.js";
 export type { ForecastVerification } from "./models/ForecastVerification.js";
+export type { FoundItemCreate } from "./models/FoundItemCreate.js";
+export type { FoundItemDispose } from "./models/FoundItemDispose.js";
+export type { FoundItemHandOver } from "./models/FoundItemHandOver.js";
+export type { FoundItemMatch } from "./models/FoundItemMatch.js";
+export type { FoundItemPage } from "./models/FoundItemPage.js";
+export type { FoundItemPublic } from "./models/FoundItemPublic.js";
+export type { FoundItemState } from "./models/FoundItemState.js";
+export { foundItemState } from "./models/FoundItemState.js";
+export type { FoundItemUpdate } from "./models/FoundItemUpdate.js";
 export type { Frequency } from "./models/Frequency.js";
 export type { FreshnessReport } from "./models/FreshnessReport.js";
 export type { Gender } from "./models/Gender.js";
@@ -8224,6 +8403,7 @@ export type { JanitorialTask } from "./models/JanitorialTask.js";
 export type { JanitorialZone } from "./models/JanitorialZone.js";
 export type { JobFreshness } from "./models/JobFreshness.js";
 export type { JsonValue } from "./models/JsonValue.js";
+export type { LateOpeningDetails } from "./models/LateOpeningDetails.js";
 export type { LeavePublic } from "./models/LeavePublic.js";
 export type { LeaveRequestAction } from "./models/LeaveRequestAction.js";
 export type { LeaveRequestCreate } from "./models/LeaveRequestCreate.js";
@@ -8269,6 +8449,7 @@ export type { LocationListPublic } from "./models/LocationListPublic.js";
 export type { LocationOut } from "./models/LocationOut.js";
 export type { LocationPublic } from "./models/LocationPublic.js";
 export type { LocationUpdate } from "./models/LocationUpdate.js";
+export type { LostPropertyDetails } from "./models/LostPropertyDetails.js";
 export type { ManagedListing } from "./models/ManagedListing.js";
 export type { ManagedOrganiser } from "./models/ManagedOrganiser.js";
 export type { Manifest } from "./models/Manifest.js";
@@ -8659,6 +8840,8 @@ export type { ProgramStatus } from "./models/ProgramStatus.js";
 export { programStatus } from "./models/ProgramStatus.js";
 export type { ProgramUpdate } from "./models/ProgramUpdate.js";
 export type { ProofPhoto } from "./models/ProofPhoto.js";
+export type { PropertyCategory } from "./models/PropertyCategory.js";
+export { propertyCategory } from "./models/PropertyCategory.js";
 export type { Provenance } from "./models/Provenance.js";
 export type { ProviderKey } from "./models/ProviderKey.js";
 export { providerKey } from "./models/ProviderKey.js";
@@ -8761,8 +8944,29 @@ export { reportPublicPropertiesStatusEnum } from "./models/ReportPublicPropertie
 export type { ReportUpdate } from "./models/ReportUpdate.js";
 export type { ReportUpdatePropertiesStatusEnum } from "./models/ReportUpdatePropertiesStatusEnum.js";
 export { reportUpdatePropertiesStatusEnum } from "./models/ReportUpdatePropertiesStatusEnum.js";
+export type { RequestAction } from "./models/RequestAction.js";
+export { requestAction } from "./models/RequestAction.js";
+export type { RequestAnswer } from "./models/RequestAnswer.js";
+export type { RequestAnswerRequired } from "./models/RequestAnswerRequired.js";
+export type { RequestAssignment } from "./models/RequestAssignment.js";
+export type { RequestFormsPublic } from "./models/RequestFormsPublic.js";
+export type { RequestHistoryEntry } from "./models/RequestHistoryEntry.js";
+export type { RequestKind } from "./models/RequestKind.js";
+export { requestKind } from "./models/RequestKind.js";
+export type { RequestNoteCreate } from "./models/RequestNoteCreate.js";
+export type { RequestPersonErased } from "./models/RequestPersonErased.js";
+export type { RequestPersonExport } from "./models/RequestPersonExport.js";
+export type { RequestPersonLookup } from "./models/RequestPersonLookup.js";
+export type { RequestPersonRecord } from "./models/RequestPersonRecord.js";
+export type { RequestReopen } from "./models/RequestReopen.js";
+export type { RequestSettingsPublic } from "./models/RequestSettingsPublic.js";
+export type { RequestSettingsUpdate } from "./models/RequestSettingsUpdate.js";
+export type { RequestState } from "./models/RequestState.js";
+export { requestState } from "./models/RequestState.js";
 export type { RequestStatus } from "./models/RequestStatus.js";
 export { requestStatus } from "./models/RequestStatus.js";
+export type { RequestStatusLookup } from "./models/RequestStatusLookup.js";
+export type { RequestStatusPublic } from "./models/RequestStatusPublic.js";
 export type { RequisitionApprove } from "./models/RequisitionApprove.js";
 export type { RequisitionCreate } from "./models/RequisitionCreate.js";
 export type { RequisitionDeliver } from "./models/RequisitionDeliver.js";
@@ -8924,6 +9128,11 @@ export type { SectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlo
 export { sectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlookItemPropertiesSourceEnum.js";
 export type { SecurityProof } from "./models/SecurityProof.js";
 export type { SecuritySessionPublic } from "./models/SecuritySessionPublic.js";
+export type { SenderRequestCreate } from "./models/SenderRequestCreate.js";
+export type { SenderRequestDetail } from "./models/SenderRequestDetail.js";
+export type { SenderRequestPage } from "./models/SenderRequestPage.js";
+export type { SenderRequestReceived } from "./models/SenderRequestReceived.js";
+export type { SenderRequestSummary } from "./models/SenderRequestSummary.js";
 export type { SendObservationBody } from "./models/SendObservationBody.js";
 export type { SendObservationRequest } from "./models/SendObservationRequest.js";
 export type { ServiceCalendarView } from "./models/ServiceCalendarView.js";
@@ -9282,6 +9491,8 @@ export type { TransportTripStatus } from "./models/TransportTripStatus.js";
 export { transportTripStatus } from "./models/TransportTripStatus.js";
 export type { TransportWeekday } from "./models/TransportWeekday.js";
 export { transportWeekday } from "./models/TransportWeekday.js";
+export type { TravelDirection } from "./models/TravelDirection.js";
+export { travelDirection } from "./models/TravelDirection.js";
 export type { Trend } from "./models/Trend.js";
 export { trend } from "./models/Trend.js";
 export type { TripView } from "./models/TripView.js";
@@ -9608,6 +9819,8 @@ export { areaCreateSchema } from "./zod/areaCreateSchema.js";
 export { areaQrSchema } from "./zod/areaQrSchema.js";
 export { areaUpdateSchema } from "./zod/areaUpdateSchema.js";
 export { areaViewSchema } from "./zod/areaViewSchema.js";
+export { assistanceDetailsSchema } from "./zod/assistanceDetailsSchema.js";
+export { assistanceNeedSchema } from "./zod/assistanceNeedSchema.js";
 export { astronomyDaySchema } from "./zod/astronomyDaySchema.js";
 export { astronomyResponseSchema } from "./zod/astronomyResponseSchema.js";
 export { attemptStatusSchema } from "./zod/attemptStatusSchema.js";
@@ -14317,6 +14530,7 @@ export { clockSitesPublicSchema } from "./zod/clockSitesPublicSchema.js";
 export { cloudAmountSchema } from "./zod/cloudAmountSchema.js";
 export { cloudLayerSchema } from "./zod/cloudLayerSchema.js";
 export { cloudTypeSchema } from "./zod/cloudTypeSchema.js";
+export { coldStorageDetailsSchema } from "./zod/coldStorageDetailsSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -16693,6 +16907,7 @@ export {
   featureUpdateFlagStatus404Schema,
   featureUpdateFlagStatus422Schema,
 } from "./zod/featureUpdateFlagSchema.js";
+export { feedbackDetailsSchema } from "./zod/feedbackDetailsSchema.js";
 export {
   feedbackSendPageFeedbackBodySchema,
   feedbackSendPageFeedbackErrorSchema,
@@ -16701,9 +16916,11 @@ export {
   feedbackSendPageFeedbackStatus400Schema,
   feedbackSendPageFeedbackStatus422Schema,
 } from "./zod/feedbackSendPageFeedbackSchema.js";
+export { feedbackTypeSchema } from "./zod/feedbackTypeSchema.js";
 export { feedFreshnessSchema } from "./zod/feedFreshnessSchema.js";
 export { feedStatusSchema } from "./zod/feedStatusSchema.js";
 export { fileAccessSchema } from "./zod/fileAccessSchema.js";
+export { filmingDetailsSchema } from "./zod/filmingDetailsSchema.js";
 export { flagPublicSchema } from "./zod/flagPublicSchema.js";
 export { flagReasonSchema } from "./zod/flagReasonSchema.js";
 export { flagResolveSchema } from "./zod/flagResolveSchema.js";
@@ -16758,6 +16975,14 @@ export {
   forecastVerificationOrgTafsStatus503Schema,
 } from "./zod/forecastVerificationOrgTafsSchema.js";
 export { forecastVerificationSchema } from "./zod/forecastVerificationSchema.js";
+export { foundItemCreateSchema } from "./zod/foundItemCreateSchema.js";
+export { foundItemDisposeSchema } from "./zod/foundItemDisposeSchema.js";
+export { foundItemHandOverSchema } from "./zod/foundItemHandOverSchema.js";
+export { foundItemMatchSchema } from "./zod/foundItemMatchSchema.js";
+export { foundItemPageSchema } from "./zod/foundItemPageSchema.js";
+export { foundItemPublicSchema } from "./zod/foundItemPublicSchema.js";
+export { foundItemStateSchema } from "./zod/foundItemStateSchema.js";
+export { foundItemUpdateSchema } from "./zod/foundItemUpdateSchema.js";
 export { frequencySchema } from "./zod/frequencySchema.js";
 export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
 export { genderSchema } from "./zod/genderSchema.js";
@@ -20288,6 +20513,7 @@ export {
 export { janitorialZoneSchema } from "./zod/janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./zod/jobFreshnessSchema.js";
 export { jsonValueSchema } from "./zod/jsonValueSchema.js";
+export { lateOpeningDetailsSchema } from "./zod/lateOpeningDetailsSchema.js";
 export { leavePublicSchema } from "./zod/leavePublicSchema.js";
 export { leaveRequestActionSchema } from "./zod/leaveRequestActionSchema.js";
 export { leaveRequestCreateSchema } from "./zod/leaveRequestCreateSchema.js";
@@ -20320,6 +20546,7 @@ export { locationListPublicSchema } from "./zod/locationListPublicSchema.js";
 export { locationOutSchema } from "./zod/locationOutSchema.js";
 export { locationPublicSchema } from "./zod/locationPublicSchema.js";
 export { locationUpdateSchema } from "./zod/locationUpdateSchema.js";
+export { lostPropertyDetailsSchema } from "./zod/lostPropertyDetailsSchema.js";
 export { managedListingSchema } from "./zod/managedListingSchema.js";
 export { managedOrganiserSchema } from "./zod/managedOrganiserSchema.js";
 export { manifestRowPropertiesChannelEnumSchema } from "./zod/manifestRowPropertiesChannelEnumSchema.js";
@@ -22208,6 +22435,7 @@ export { programPublicSchema } from "./zod/programPublicSchema.js";
 export { programStatusSchema } from "./zod/programStatusSchema.js";
 export { programUpdateSchema } from "./zod/programUpdateSchema.js";
 export { proofPhotoSchema } from "./zod/proofPhotoSchema.js";
+export { propertyCategorySchema } from "./zod/propertyCategorySchema.js";
 export { provenanceSchema } from "./zod/provenanceSchema.js";
 export { providerKeySchema } from "./zod/providerKeySchema.js";
 export { provisionalHolidaysRequestSchema } from "./zod/provisionalHolidaysRequestSchema.js";
@@ -22317,7 +22545,400 @@ export { reportPublicPropertiesStatusEnumSchema } from "./zod/reportPublicProper
 export { reportPublicSchema } from "./zod/reportPublicSchema.js";
 export { reportUpdatePropertiesStatusEnumSchema } from "./zod/reportUpdatePropertiesStatusEnumSchema.js";
 export { reportUpdateSchema } from "./zod/reportUpdateSchema.js";
+export { requestActionSchema } from "./zod/requestActionSchema.js";
+export { requestAnswerRequiredSchema } from "./zod/requestAnswerRequiredSchema.js";
+export { requestAnswerSchema } from "./zod/requestAnswerSchema.js";
+export { requestAssignmentSchema } from "./zod/requestAssignmentSchema.js";
+export { requestFormsPublicSchema } from "./zod/requestFormsPublicSchema.js";
+export { requestHistoryEntrySchema } from "./zod/requestHistoryEntrySchema.js";
+export { requestKindSchema } from "./zod/requestKindSchema.js";
+export { requestNoteCreateSchema } from "./zod/requestNoteCreateSchema.js";
+export { requestPersonErasedSchema } from "./zod/requestPersonErasedSchema.js";
+export { requestPersonExportSchema } from "./zod/requestPersonExportSchema.js";
+export { requestPersonLookupSchema } from "./zod/requestPersonLookupSchema.js";
+export { requestPersonRecordSchema } from "./zod/requestPersonRecordSchema.js";
+export { requestReopenSchema } from "./zod/requestReopenSchema.js";
+export { requestSettingsPublicSchema } from "./zod/requestSettingsPublicSchema.js";
+export { requestSettingsUpdateSchema } from "./zod/requestSettingsUpdateSchema.js";
+export { requestStateSchema } from "./zod/requestStateSchema.js";
+export { requestStatusLookupSchema } from "./zod/requestStatusLookupSchema.js";
+export { requestStatusPublicSchema } from "./zod/requestStatusPublicSchema.js";
 export { requestStatusSchema } from "./zod/requestStatusSchema.js";
+export {
+  requestsApproveRequestBodySchema,
+  requestsApproveRequestErrorSchema,
+  requestsApproveRequestHeadersSchema,
+  requestsApproveRequestHeaderXBarrelsOrganisationSchema,
+  requestsApproveRequestPathRequestIdSchema,
+  requestsApproveRequestPathSchema,
+  requestsApproveRequestResponseSchema,
+  requestsApproveRequestStatus200Schema,
+  requestsApproveRequestStatus400Schema,
+  requestsApproveRequestStatus401Schema,
+  requestsApproveRequestStatus403Schema,
+  requestsApproveRequestStatus404Schema,
+  requestsApproveRequestStatus409Schema,
+  requestsApproveRequestStatus422Schema,
+} from "./zod/requestsApproveRequestSchema.js";
+export {
+  requestsAssignRequestBodySchema,
+  requestsAssignRequestErrorSchema,
+  requestsAssignRequestHeadersSchema,
+  requestsAssignRequestHeaderXBarrelsOrganisationSchema,
+  requestsAssignRequestPathRequestIdSchema,
+  requestsAssignRequestPathSchema,
+  requestsAssignRequestResponseSchema,
+  requestsAssignRequestStatus200Schema,
+  requestsAssignRequestStatus400Schema,
+  requestsAssignRequestStatus401Schema,
+  requestsAssignRequestStatus403Schema,
+  requestsAssignRequestStatus404Schema,
+  requestsAssignRequestStatus409Schema,
+  requestsAssignRequestStatus422Schema,
+} from "./zod/requestsAssignRequestSchema.js";
+export {
+  requestsCompleteRequestBodySchema,
+  requestsCompleteRequestErrorSchema,
+  requestsCompleteRequestHeadersSchema,
+  requestsCompleteRequestHeaderXBarrelsOrganisationSchema,
+  requestsCompleteRequestPathRequestIdSchema,
+  requestsCompleteRequestPathSchema,
+  requestsCompleteRequestResponseSchema,
+  requestsCompleteRequestStatus200Schema,
+  requestsCompleteRequestStatus400Schema,
+  requestsCompleteRequestStatus401Schema,
+  requestsCompleteRequestStatus403Schema,
+  requestsCompleteRequestStatus404Schema,
+  requestsCompleteRequestStatus409Schema,
+  requestsCompleteRequestStatus422Schema,
+} from "./zod/requestsCompleteRequestSchema.js";
+export {
+  requestsCreateFoundItemBodySchema,
+  requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeadersSchema,
+  requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsCreateFoundItemResponseSchema,
+  requestsCreateFoundItemStatus201Schema,
+  requestsCreateFoundItemStatus400Schema,
+  requestsCreateFoundItemStatus401Schema,
+  requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus422Schema,
+} from "./zod/requestsCreateFoundItemSchema.js";
+export {
+  requestsCreateRequestNoteBodySchema,
+  requestsCreateRequestNoteErrorSchema,
+  requestsCreateRequestNoteHeadersSchema,
+  requestsCreateRequestNoteHeaderXBarrelsOrganisationSchema,
+  requestsCreateRequestNotePathRequestIdSchema,
+  requestsCreateRequestNotePathSchema,
+  requestsCreateRequestNoteResponseSchema,
+  requestsCreateRequestNoteStatus201Schema,
+  requestsCreateRequestNoteStatus400Schema,
+  requestsCreateRequestNoteStatus401Schema,
+  requestsCreateRequestNoteStatus403Schema,
+  requestsCreateRequestNoteStatus404Schema,
+  requestsCreateRequestNoteStatus409Schema,
+  requestsCreateRequestNoteStatus422Schema,
+} from "./zod/requestsCreateRequestNoteSchema.js";
+export {
+  requestsDeclineRequestBodySchema,
+  requestsDeclineRequestErrorSchema,
+  requestsDeclineRequestHeadersSchema,
+  requestsDeclineRequestHeaderXBarrelsOrganisationSchema,
+  requestsDeclineRequestPathRequestIdSchema,
+  requestsDeclineRequestPathSchema,
+  requestsDeclineRequestResponseSchema,
+  requestsDeclineRequestStatus200Schema,
+  requestsDeclineRequestStatus400Schema,
+  requestsDeclineRequestStatus401Schema,
+  requestsDeclineRequestStatus403Schema,
+  requestsDeclineRequestStatus404Schema,
+  requestsDeclineRequestStatus409Schema,
+  requestsDeclineRequestStatus422Schema,
+} from "./zod/requestsDeclineRequestSchema.js";
+export {
+  requestsDisposeFoundItemBodySchema,
+  requestsDisposeFoundItemErrorSchema,
+  requestsDisposeFoundItemHeadersSchema,
+  requestsDisposeFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsDisposeFoundItemPathItemIdSchema,
+  requestsDisposeFoundItemPathSchema,
+  requestsDisposeFoundItemResponseSchema,
+  requestsDisposeFoundItemStatus200Schema,
+  requestsDisposeFoundItemStatus400Schema,
+  requestsDisposeFoundItemStatus401Schema,
+  requestsDisposeFoundItemStatus403Schema,
+  requestsDisposeFoundItemStatus404Schema,
+  requestsDisposeFoundItemStatus409Schema,
+  requestsDisposeFoundItemStatus422Schema,
+} from "./zod/requestsDisposeFoundItemSchema.js";
+export {
+  requestsEraseRequestPersonBodySchema,
+  requestsEraseRequestPersonErrorSchema,
+  requestsEraseRequestPersonHeadersSchema,
+  requestsEraseRequestPersonHeaderXBarrelsOrganisationSchema,
+  requestsEraseRequestPersonResponseSchema,
+  requestsEraseRequestPersonStatus200Schema,
+  requestsEraseRequestPersonStatus400Schema,
+  requestsEraseRequestPersonStatus401Schema,
+  requestsEraseRequestPersonStatus403Schema,
+  requestsEraseRequestPersonStatus422Schema,
+} from "./zod/requestsEraseRequestPersonSchema.js";
+export {
+  requestsExportRequestPersonBodySchema,
+  requestsExportRequestPersonErrorSchema,
+  requestsExportRequestPersonHeadersSchema,
+  requestsExportRequestPersonHeaderXBarrelsOrganisationSchema,
+  requestsExportRequestPersonResponseSchema,
+  requestsExportRequestPersonStatus200Schema,
+  requestsExportRequestPersonStatus400Schema,
+  requestsExportRequestPersonStatus401Schema,
+  requestsExportRequestPersonStatus403Schema,
+  requestsExportRequestPersonStatus422Schema,
+} from "./zod/requestsExportRequestPersonSchema.js";
+export {
+  requestsGetFoundItemErrorSchema,
+  requestsGetFoundItemHeadersSchema,
+  requestsGetFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsGetFoundItemPathItemIdSchema,
+  requestsGetFoundItemPathSchema,
+  requestsGetFoundItemResponseSchema,
+  requestsGetFoundItemStatus200Schema,
+  requestsGetFoundItemStatus400Schema,
+  requestsGetFoundItemStatus401Schema,
+  requestsGetFoundItemStatus403Schema,
+  requestsGetFoundItemStatus404Schema,
+  requestsGetFoundItemStatus422Schema,
+} from "./zod/requestsGetFoundItemSchema.js";
+export {
+  requestsGetRequestFormsErrorSchema,
+  requestsGetRequestFormsPathSchema,
+  requestsGetRequestFormsPathSiteKeySchema,
+  requestsGetRequestFormsResponseSchema,
+  requestsGetRequestFormsStatus200Schema,
+  requestsGetRequestFormsStatus404Schema,
+  requestsGetRequestFormsStatus422Schema,
+} from "./zod/requestsGetRequestFormsSchema.js";
+export {
+  requestsGetRequestErrorSchema,
+  requestsGetRequestHeadersSchema,
+  requestsGetRequestHeaderXBarrelsOrganisationSchema,
+  requestsGetRequestPathRequestIdSchema,
+  requestsGetRequestPathSchema,
+  requestsGetRequestResponseSchema,
+  requestsGetRequestStatus200Schema,
+  requestsGetRequestStatus400Schema,
+  requestsGetRequestStatus401Schema,
+  requestsGetRequestStatus403Schema,
+  requestsGetRequestStatus404Schema,
+  requestsGetRequestStatus422Schema,
+} from "./zod/requestsGetRequestSchema.js";
+export {
+  requestsGetRequestSettingsErrorSchema,
+  requestsGetRequestSettingsHeadersSchema,
+  requestsGetRequestSettingsHeaderXBarrelsOrganisationSchema,
+  requestsGetRequestSettingsResponseSchema,
+  requestsGetRequestSettingsStatus200Schema,
+  requestsGetRequestSettingsStatus400Schema,
+  requestsGetRequestSettingsStatus401Schema,
+  requestsGetRequestSettingsStatus403Schema,
+  requestsGetRequestSettingsStatus422Schema,
+} from "./zod/requestsGetRequestSettingsSchema.js";
+export {
+  requestsHandOverFoundItemBodySchema,
+  requestsHandOverFoundItemErrorSchema,
+  requestsHandOverFoundItemHeadersSchema,
+  requestsHandOverFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsHandOverFoundItemPathItemIdSchema,
+  requestsHandOverFoundItemPathSchema,
+  requestsHandOverFoundItemResponseSchema,
+  requestsHandOverFoundItemStatus200Schema,
+  requestsHandOverFoundItemStatus400Schema,
+  requestsHandOverFoundItemStatus401Schema,
+  requestsHandOverFoundItemStatus403Schema,
+  requestsHandOverFoundItemStatus404Schema,
+  requestsHandOverFoundItemStatus409Schema,
+  requestsHandOverFoundItemStatus422Schema,
+} from "./zod/requestsHandOverFoundItemSchema.js";
+export {
+  requestsListFoundItemsErrorSchema,
+  requestsListFoundItemsHeadersSchema,
+  requestsListFoundItemsHeaderXBarrelsOrganisationSchema,
+  requestsListFoundItemsQueryCategorySchema,
+  requestsListFoundItemsQueryFoundFromSchema,
+  requestsListFoundItemsQueryPageSchema,
+  requestsListFoundItemsQuerySchema,
+  requestsListFoundItemsQuerySizeSchema,
+  requestsListFoundItemsQueryStateSchema,
+  requestsListFoundItemsResponseSchema,
+  requestsListFoundItemsStatus200Schema,
+  requestsListFoundItemsStatus400Schema,
+  requestsListFoundItemsStatus401Schema,
+  requestsListFoundItemsStatus403Schema,
+  requestsListFoundItemsStatus422Schema,
+} from "./zod/requestsListFoundItemsSchema.js";
+export {
+  requestsListRequestsErrorSchema,
+  requestsListRequestsHeadersSchema,
+  requestsListRequestsHeaderXBarrelsOrganisationSchema,
+  requestsListRequestsQueryKindSchema,
+  requestsListRequestsQueryMineSchema,
+  requestsListRequestsQueryPageSchema,
+  requestsListRequestsQuerySchema,
+  requestsListRequestsQuerySizeSchema,
+  requestsListRequestsQueryStateSchema,
+  requestsListRequestsQueryTeamSchema,
+  requestsListRequestsResponseSchema,
+  requestsListRequestsStatus200Schema,
+  requestsListRequestsStatus400Schema,
+  requestsListRequestsStatus401Schema,
+  requestsListRequestsStatus403Schema,
+  requestsListRequestsStatus422Schema,
+} from "./zod/requestsListRequestsSchema.js";
+export {
+  requestsLookUpRequestStatusBodySchema,
+  requestsLookUpRequestStatusErrorSchema,
+  requestsLookUpRequestStatusPathSchema,
+  requestsLookUpRequestStatusPathSiteKeySchema,
+  requestsLookUpRequestStatusResponseSchema,
+  requestsLookUpRequestStatusStatus200Schema,
+  requestsLookUpRequestStatusStatus400Schema,
+  requestsLookUpRequestStatusStatus404Schema,
+  requestsLookUpRequestStatusStatus422Schema,
+} from "./zod/requestsLookUpRequestStatusSchema.js";
+export {
+  requestsMatchFoundItemBodySchema,
+  requestsMatchFoundItemErrorSchema,
+  requestsMatchFoundItemHeadersSchema,
+  requestsMatchFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsMatchFoundItemPathItemIdSchema,
+  requestsMatchFoundItemPathSchema,
+  requestsMatchFoundItemResponseSchema,
+  requestsMatchFoundItemStatus200Schema,
+  requestsMatchFoundItemStatus400Schema,
+  requestsMatchFoundItemStatus401Schema,
+  requestsMatchFoundItemStatus403Schema,
+  requestsMatchFoundItemStatus404Schema,
+  requestsMatchFoundItemStatus409Schema,
+  requestsMatchFoundItemStatus422Schema,
+} from "./zod/requestsMatchFoundItemSchema.js";
+export {
+  requestsRejectRequestBodySchema,
+  requestsRejectRequestErrorSchema,
+  requestsRejectRequestHeadersSchema,
+  requestsRejectRequestHeaderXBarrelsOrganisationSchema,
+  requestsRejectRequestPathRequestIdSchema,
+  requestsRejectRequestPathSchema,
+  requestsRejectRequestResponseSchema,
+  requestsRejectRequestStatus200Schema,
+  requestsRejectRequestStatus400Schema,
+  requestsRejectRequestStatus401Schema,
+  requestsRejectRequestStatus403Schema,
+  requestsRejectRequestStatus404Schema,
+  requestsRejectRequestStatus409Schema,
+  requestsRejectRequestStatus422Schema,
+} from "./zod/requestsRejectRequestSchema.js";
+export {
+  requestsReopenRequestBodySchema,
+  requestsReopenRequestErrorSchema,
+  requestsReopenRequestHeadersSchema,
+  requestsReopenRequestHeaderXBarrelsOrganisationSchema,
+  requestsReopenRequestPathRequestIdSchema,
+  requestsReopenRequestPathSchema,
+  requestsReopenRequestResponseSchema,
+  requestsReopenRequestStatus200Schema,
+  requestsReopenRequestStatus400Schema,
+  requestsReopenRequestStatus401Schema,
+  requestsReopenRequestStatus403Schema,
+  requestsReopenRequestStatus404Schema,
+  requestsReopenRequestStatus409Schema,
+  requestsReopenRequestStatus422Schema,
+} from "./zod/requestsReopenRequestSchema.js";
+export {
+  requestsSaveRequestSettingsBodySchema,
+  requestsSaveRequestSettingsErrorSchema,
+  requestsSaveRequestSettingsHeadersSchema,
+  requestsSaveRequestSettingsHeaderXBarrelsOrganisationSchema,
+  requestsSaveRequestSettingsResponseSchema,
+  requestsSaveRequestSettingsStatus200Schema,
+  requestsSaveRequestSettingsStatus400Schema,
+  requestsSaveRequestSettingsStatus401Schema,
+  requestsSaveRequestSettingsStatus403Schema,
+  requestsSaveRequestSettingsStatus422Schema,
+} from "./zod/requestsSaveRequestSettingsSchema.js";
+export {
+  requestsSendRequestBodySchema,
+  requestsSendRequestErrorSchema,
+  requestsSendRequestPathSchema,
+  requestsSendRequestPathSiteKeySchema,
+  requestsSendRequestResponseSchema,
+  requestsSendRequestStatus201Schema,
+  requestsSendRequestStatus400Schema,
+  requestsSendRequestStatus404Schema,
+  requestsSendRequestStatus422Schema,
+} from "./zod/requestsSendRequestSchema.js";
+export {
+  requestsStartRequestErrorSchema,
+  requestsStartRequestHeadersSchema,
+  requestsStartRequestHeaderXBarrelsOrganisationSchema,
+  requestsStartRequestPathRequestIdSchema,
+  requestsStartRequestPathSchema,
+  requestsStartRequestResponseSchema,
+  requestsStartRequestStatus200Schema,
+  requestsStartRequestStatus400Schema,
+  requestsStartRequestStatus401Schema,
+  requestsStartRequestStatus403Schema,
+  requestsStartRequestStatus404Schema,
+  requestsStartRequestStatus409Schema,
+  requestsStartRequestStatus422Schema,
+} from "./zod/requestsStartRequestSchema.js";
+export {
+  requestsUnmatchFoundItemErrorSchema,
+  requestsUnmatchFoundItemHeadersSchema,
+  requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsUnmatchFoundItemPathItemIdSchema,
+  requestsUnmatchFoundItemPathSchema,
+  requestsUnmatchFoundItemResponseSchema,
+  requestsUnmatchFoundItemStatus200Schema,
+  requestsUnmatchFoundItemStatus400Schema,
+  requestsUnmatchFoundItemStatus401Schema,
+  requestsUnmatchFoundItemStatus403Schema,
+  requestsUnmatchFoundItemStatus404Schema,
+  requestsUnmatchFoundItemStatus409Schema,
+  requestsUnmatchFoundItemStatus422Schema,
+} from "./zod/requestsUnmatchFoundItemSchema.js";
+export {
+  requestsUpdateFoundItemBodySchema,
+  requestsUpdateFoundItemErrorSchema,
+  requestsUpdateFoundItemHeadersSchema,
+  requestsUpdateFoundItemHeaderXBarrelsOrganisationSchema,
+  requestsUpdateFoundItemPathItemIdSchema,
+  requestsUpdateFoundItemPathSchema,
+  requestsUpdateFoundItemResponseSchema,
+  requestsUpdateFoundItemStatus200Schema,
+  requestsUpdateFoundItemStatus400Schema,
+  requestsUpdateFoundItemStatus401Schema,
+  requestsUpdateFoundItemStatus403Schema,
+  requestsUpdateFoundItemStatus404Schema,
+  requestsUpdateFoundItemStatus409Schema,
+  requestsUpdateFoundItemStatus422Schema,
+} from "./zod/requestsUpdateFoundItemSchema.js";
+export {
+  requestsWaitForRequestSenderBodySchema,
+  requestsWaitForRequestSenderErrorSchema,
+  requestsWaitForRequestSenderHeadersSchema,
+  requestsWaitForRequestSenderHeaderXBarrelsOrganisationSchema,
+  requestsWaitForRequestSenderPathRequestIdSchema,
+  requestsWaitForRequestSenderPathSchema,
+  requestsWaitForRequestSenderResponseSchema,
+  requestsWaitForRequestSenderStatus200Schema,
+  requestsWaitForRequestSenderStatus400Schema,
+  requestsWaitForRequestSenderStatus401Schema,
+  requestsWaitForRequestSenderStatus403Schema,
+  requestsWaitForRequestSenderStatus404Schema,
+  requestsWaitForRequestSenderStatus409Schema,
+  requestsWaitForRequestSenderStatus422Schema,
+} from "./zod/requestsWaitForRequestSenderSchema.js";
 export { requisitionApproveSchema } from "./zod/requisitionApproveSchema.js";
 export { requisitionCreateSchema } from "./zod/requisitionCreateSchema.js";
 export { requisitionDeliverSchema } from "./zod/requisitionDeliverSchema.js";
@@ -23036,6 +23657,11 @@ export { sectorOutlookItemSchema } from "./zod/sectorOutlookItemSchema.js";
 export { sectorOutlookSchema } from "./zod/sectorOutlookSchema.js";
 export { securityProofSchema } from "./zod/securityProofSchema.js";
 export { securitySessionPublicSchema } from "./zod/securitySessionPublicSchema.js";
+export { senderRequestCreateSchema } from "./zod/senderRequestCreateSchema.js";
+export { senderRequestDetailSchema } from "./zod/senderRequestDetailSchema.js";
+export { senderRequestPageSchema } from "./zod/senderRequestPageSchema.js";
+export { senderRequestReceivedSchema } from "./zod/senderRequestReceivedSchema.js";
+export { senderRequestSummarySchema } from "./zod/senderRequestSummarySchema.js";
 export { sendObservationBodySchema } from "./zod/sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./zod/sendObservationRequestSchema.js";
 export { serviceCalendarViewSchema } from "./zod/serviceCalendarViewSchema.js";
@@ -24459,6 +25085,7 @@ export {
   transportUpdateTimetableDraftStatus503Schema,
 } from "./zod/transportUpdateTimetableDraftSchema.js";
 export { transportWeekdaySchema } from "./zod/transportWeekdaySchema.js";
+export { travelDirectionSchema } from "./zod/travelDirectionSchema.js";
 export { trendSchema } from "./zod/trendSchema.js";
 export { tripViewSchema } from "./zod/tripViewSchema.js";
 export { tropicalSystemCreateSchema } from "./zod/tropicalSystemCreateSchema.js";

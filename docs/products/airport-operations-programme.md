@@ -73,7 +73,7 @@ airport authority is simply the first organisation switched on.
 | Training matrix by position, read-and-sign | `hr/training` | extend, phase 4 | GAA-11 |
 | Staff documents and announcements | `hr`, account app | extend, phase 4 | GAA-19 |
 | Persons-of-interest list | nothing | phase 4, owner privacy decision first | — |
-| Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `feedback` (page votes only) | `requests`, phase 5 | GAA-16, GAA-18 |
+| Lost and found, passenger feedback, noise complaints, assistance requests, camera footage requests, prior-permission requests, surveys | `requests` API: lost property with found items, assistance, feedback, filming, late opening and cold storage, with forms on the public site (#1892); no staff screens, noise, footage or survey forms yet | `requests`, phase 5 | GAA-16, GAA-18 |
 | Purchase orders | `stores` requisitions | extend, phase 5 | GAA-07, GAA-08 |
 | Tenant leases, insurance expiry | nothing | `tenancies`, phase 6 | GAA-16 |
 | NOTAM requests (notices to airmen) | nothing | phase 6 | — |

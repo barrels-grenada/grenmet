@@ -1,0 +1,694 @@
+"""Request routes (#1892, ADR-0025 zones ``public`` and ``org``).
+
+Routers commit; services flush. The public routes take the contact form's guards: the
+site key, a limit per visitor address and the site's Turnstile policy.
+"""
+
+from datetime import date
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Path, Query, Request, status
+
+from src.dependencies import SessionDep
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations.dependencies import OrgContext, require_org_permission
+from src.pagination import PaginationDep
+from src.rate_limit import limiter
+from src.turnstile import require_turnstile
+
+from . import found_items, privacy, public, service
+from .models import (
+    FoundItemState,
+    PropertyCategory,
+    RequestAction,
+    RequestKind,
+    RequestState,
+)
+from .schemas import (
+    FoundItemCreate,
+    FoundItemDispose,
+    FoundItemHandOver,
+    FoundItemMatch,
+    FoundItemPage,
+    FoundItemPublic,
+    FoundItemUpdate,
+    RequestAnswer,
+    RequestAnswerRequired,
+    RequestAssignment,
+    RequestFormsPublic,
+    RequestNoteCreate,
+    RequestPersonErased,
+    RequestPersonExport,
+    RequestPersonLookup,
+    RequestReopen,
+    RequestSettingsPublic,
+    RequestSettingsUpdate,
+    RequestStatusLookup,
+    RequestStatusPublic,
+    SenderRequestCreate,
+    SenderRequestDetail,
+    SenderRequestPage,
+    SenderRequestReceived,
+)
+
+router = APIRouter(prefix="/requests", tags=["requests"])
+
+Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
+Progresser = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.progress"))
+]
+Assigner = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.assign"))
+]
+Completer = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.complete"))
+]
+Decliner = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.decline"))
+]
+Approver = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.approve"))
+]
+Reopener = Annotated[
+    OrgContext, Depends(require_org_permission("requests.requests.reopen"))
+]
+NoteWriter = Annotated[
+    OrgContext, Depends(require_org_permission("requests.notes.write"))
+]
+ItemReader = Annotated[
+    OrgContext, Depends(require_org_permission("requests.found_items.read"))
+]
+ItemWriter = Annotated[
+    OrgContext, Depends(require_org_permission("requests.found_items.write"))
+]
+ItemMatcher = Annotated[
+    OrgContext, Depends(require_org_permission("requests.found_items.match"))
+]
+ItemReleaser = Annotated[
+    OrgContext, Depends(require_org_permission("requests.found_items.release"))
+]
+ItemDisposer = Annotated[
+    OrgContext, Depends(require_org_permission("requests.found_items.dispose"))
+]
+SettingsReader = Annotated[
+    OrgContext, Depends(require_org_permission("requests.settings.read"))
+]
+SettingsManager = Annotated[
+    OrgContext, Depends(require_org_permission("requests.settings.manage"))
+]
+PersonExporter = Annotated[
+    OrgContext, Depends(require_org_permission("requests.people.export"))
+]
+PersonEraser = Annotated[
+    OrgContext, Depends(require_org_permission("requests.people.erase"))
+]
+
+SiteKey = Annotated[str, Path(max_length=40)]
+RequestId = Annotated[str, Path(max_length=40, pattern=r"^req_[0-9a-f]{16}$")]
+ItemId = Annotated[str, Path(max_length=40, pattern=r"^fnd_[0-9a-f]{16}$")]
+
+READ_ERRORS: dict[int | str, dict[str, Any]] = {**AUTHENTICATED, **BAD_REQUEST}
+ITEM_ERRORS: dict[int | str, dict[str, Any]] = {**READ_ERRORS, **NOT_FOUND}
+WRITE_ERRORS: dict[int | str, dict[str, Any]] = {**ITEM_ERRORS, **CONFLICT}
+
+
+# The public site
+
+
+@router.get(
+    "/public/{site_key}/forms",
+    response_model=RequestFormsPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Which request forms a site offers",
+    description=(
+        "The kinds the organisation has opened, the airports to choose from and how "
+        "long details are kept. 404 when the site takes no requests."
+    ),
+    responses={**NOT_FOUND},
+)
+@limiter.limit("60/minute")
+async def read_request_forms(
+    *, request: Request, session: SessionDep, site_key: SiteKey
+) -> RequestFormsPublic:
+    del request  # slowapi reads it from the signature to key the limit
+    site = await public.require_site(session, site_key)
+    return await public.forms(session, site)
+
+
+@router.post(
+    "/public/{site_key}/requests",
+    response_model=SenderRequestReceived,
+    status_code=status.HTTP_201_CREATED,
+    summary="Send a request to a site",
+    description=(
+        "Stores the request, tells the site's inbox and mails the sender the "
+        "reference. Applies the site's Turnstile policy. 404 when the site takes no "
+        "requests or this kind is not open."
+    ),
+    responses={**BAD_REQUEST, **NOT_FOUND},
+)
+@limiter.limit("5/minute")
+async def send_request(
+    *,
+    request: Request,
+    session: SessionDep,
+    site_key: SiteKey,
+    body: SenderRequestCreate,
+) -> SenderRequestReceived:
+    site = await public.require_site(session, site_key)
+    await require_turnstile(
+        request, body.turnstile_token, site.turnstile, session=session
+    )
+    stored = await public.submit(session, site, body)
+    await session.commit()
+    return SenderRequestReceived(
+        reference=stored.reference,
+        kind=RequestKind(stored.kind),
+        state=RequestState(stored.state),
+        received_at=stored.created_at,
+    )
+
+
+@router.post(
+    "/public/{site_key}/status",
+    response_model=RequestStatusPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Look up the state of a request",
+    description=(
+        "Needs the reference and the email the request was sent with; both travel in "
+        "the body, never in the address. Answers the state and its date only. Every "
+        "mismatch is the same 404."
+    ),
+    responses={**BAD_REQUEST, **NOT_FOUND},
+)
+@limiter.limit("10/minute")
+async def look_up_request_status(
+    *,
+    request: Request,
+    session: SessionDep,
+    site_key: SiteKey,
+    body: RequestStatusLookup,
+) -> RequestStatusPublic:
+    site = await public.require_site(session, site_key)
+    await require_turnstile(
+        request, body.turnstile_token, site.turnstile, session=session
+    )
+    found = await public.look_up(
+        session, site, reference=body.reference, email=str(body.email)
+    )
+    return RequestStatusPublic(
+        state=RequestState(found.state), state_changed_at=found.state_changed_at
+    )
+
+
+# Settings
+
+
+@router.get(
+    "/org/settings",
+    response_model=RequestSettingsPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Read the request settings",
+    description="Open forms, airports, teams and the retention period.",
+    responses=READ_ERRORS,
+)
+async def read_request_settings(
+    *, session: SessionDep, context: SettingsReader
+) -> RequestSettingsPublic:
+    return await service.get_settings(session, context.organisation_id)
+
+
+@router.put(
+    "/org/settings",
+    response_model=RequestSettingsPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Save the request settings",
+    description="Replaces every setting. A form is public once its kind is open.",
+    responses=READ_ERRORS,
+)
+async def save_request_settings(
+    *, session: SessionDep, context: SettingsManager, body: RequestSettingsUpdate
+) -> RequestSettingsPublic:
+    await service.update_settings(session, context.organisation_id, body)
+    await session.commit()
+    return await service.get_settings(session, context.organisation_id)
+
+
+# The inbox
+
+
+@router.get(
+    "/org/requests",
+    response_model=SenderRequestPage,
+    status_code=status.HTTP_200_OK,
+    summary="List requests",
+    description=(
+        "Newest first. Assistance requests are left out for a reader without "
+        "`requests.assistance.read`."
+    ),
+    responses=READ_ERRORS,
+)
+async def list_requests(
+    *,
+    session: SessionDep,
+    context: Reader,
+    page: PaginationDep,
+    kind: RequestKind | None = None,
+    state: RequestState | None = None,
+    team: Annotated[str | None, Query(max_length=80)] = None,
+    mine: bool = False,
+) -> SenderRequestPage:
+    data, count = await service.inbox(
+        session,
+        context,
+        kind=kind,
+        state=state,
+        team=team,
+        mine=mine,
+        skip=page.skip,
+        limit=page.size,
+    )
+    return SenderRequestPage(data=data, count=count)
+
+
+@router.get(
+    "/org/requests/{request_id}",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Read a request",
+    description="The sender, the answers and the history.",
+    responses=ITEM_ERRORS,
+)
+async def read_request(
+    *, session: SessionDep, context: Reader, request_id: RequestId
+) -> SenderRequestDetail:
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/start",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Start work on a request",
+    description="Also used when the sender has answered a question.",
+    responses=WRITE_ERRORS,
+)
+async def start_request(
+    *, session: SessionDep, context: Progresser, request_id: RequestId
+) -> SenderRequestDetail:
+    await service.start(session, context, request_id)
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/wait",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Ask the sender a question",
+    description="Mails the question and waits for the sender.",
+    responses=WRITE_ERRORS,
+)
+async def wait_for_request_sender(
+    *,
+    session: SessionDep,
+    context: Progresser,
+    request_id: RequestId,
+    body: RequestAnswerRequired,
+) -> SenderRequestDetail:
+    await service.wait_for_sender(session, context, request_id, body.answer)
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.put(
+    "/org/requests/{request_id}/assignment",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Assign a request",
+    description=(
+        "To a member who may open it, to a team in the settings, or to neither. The "
+        "member is notified."
+    ),
+    responses=WRITE_ERRORS,
+)
+async def assign_request(
+    *,
+    session: SessionDep,
+    context: Assigner,
+    request_id: RequestId,
+    body: RequestAssignment,
+) -> SenderRequestDetail:
+    await service.assign(session, context, request_id, body)
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/notes",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="Write an internal note",
+    description="Staff only; it is never mailed to the sender.",
+    responses=WRITE_ERRORS,
+)
+async def create_request_note(
+    *,
+    session: SessionDep,
+    context: NoteWriter,
+    request_id: RequestId,
+    body: RequestNoteCreate,
+) -> SenderRequestDetail:
+    await service.write_note(session, context, request_id, body.text)
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/complete",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Complete a request",
+    description="Mails the answer. 409 for a kind that needs an approval decision.",
+    responses=WRITE_ERRORS,
+)
+async def complete_request(
+    *,
+    session: SessionDep,
+    context: Completer,
+    request_id: RequestId,
+    body: RequestAnswer,
+) -> SenderRequestDetail:
+    await service.finish(
+        session,
+        context,
+        request_id,
+        action=RequestAction.COMPLETED,
+        answer=body.answer,
+    )
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/decline",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Decline a request",
+    description="Mails the reason. 409 for a kind that needs an approval decision.",
+    responses=WRITE_ERRORS,
+)
+async def decline_request(
+    *,
+    session: SessionDep,
+    context: Decliner,
+    request_id: RequestId,
+    body: RequestAnswerRequired,
+) -> SenderRequestDetail:
+    await service.finish(
+        session, context, request_id, action=RequestAction.DECLINED, answer=body.answer
+    )
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/approve",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Approve a request",
+    description="Filming, late opening and cold storage only. Mails the answer.",
+    responses=WRITE_ERRORS,
+)
+async def approve_request(
+    *,
+    session: SessionDep,
+    context: Approver,
+    request_id: RequestId,
+    body: RequestAnswer,
+) -> SenderRequestDetail:
+    await service.finish(
+        session, context, request_id, action=RequestAction.APPROVED, answer=body.answer
+    )
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/reject",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Refuse a request that needs approval",
+    description="Filming, late opening and cold storage only. Mails the reason.",
+    responses=WRITE_ERRORS,
+)
+async def reject_request(
+    *,
+    session: SessionDep,
+    context: Approver,
+    request_id: RequestId,
+    body: RequestAnswerRequired,
+) -> SenderRequestDetail:
+    await service.finish(
+        session, context, request_id, action=RequestAction.REFUSED, answer=body.answer
+    )
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+@router.post(
+    "/org/requests/{request_id}/reopen",
+    response_model=SenderRequestDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Reopen a closed request",
+    description="Needs a reason. Not possible once the contact details are removed.",
+    responses=WRITE_ERRORS,
+)
+async def reopen_request(
+    *,
+    session: SessionDep,
+    context: Reopener,
+    request_id: RequestId,
+    body: RequestReopen,
+) -> SenderRequestDetail:
+    await service.reopen(session, context, request_id, body.reason)
+    await session.commit()
+    return await service.detail(session, context, request_id)
+
+
+# Found items
+
+
+@router.get(
+    "/org/found-items",
+    response_model=FoundItemPage,
+    status_code=status.HTTP_200_OK,
+    summary="List found items",
+    description="Latest found first.",
+    responses=READ_ERRORS,
+)
+async def list_found_items(
+    *,
+    session: SessionDep,
+    context: ItemReader,
+    page: PaginationDep,
+    state: FoundItemState | None = None,
+    category: PropertyCategory | None = None,
+    found_from: date | None = None,
+) -> FoundItemPage:
+    data, count = await found_items.list_items(
+        session,
+        context.organisation_id,
+        state=state,
+        category=category,
+        found_from=found_from,
+        skip=page.skip,
+        limit=page.size,
+    )
+    return FoundItemPage(data=data, count=count)
+
+
+@router.post(
+    "/org/found-items",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a found item",
+    description="Answers the reference to write on the item's label.",
+    responses=READ_ERRORS,
+)
+async def create_found_item(
+    *, session: SessionDep, context: ItemWriter, body: FoundItemCreate
+) -> FoundItemPublic:
+    item = await found_items.create(session, context, body)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+@router.get(
+    "/org/found-items/{item_id}",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Read a found item",
+    description="Where it was found, where it is kept and what became of it.",
+    responses=ITEM_ERRORS,
+)
+async def read_found_item(
+    *, session: SessionDep, context: ItemReader, item_id: ItemId
+) -> FoundItemPublic:
+    item = await found_items.find(session, context.organisation_id, item_id)
+    return found_items.to_public(item)
+
+
+@router.patch(
+    "/org/found-items/{item_id}",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Edit a found item",
+    description="Only while the item is still held.",
+    responses=WRITE_ERRORS,
+)
+async def update_found_item(
+    *,
+    session: SessionDep,
+    context: ItemWriter,
+    item_id: ItemId,
+    body: FoundItemUpdate,
+) -> FoundItemPublic:
+    item = await found_items.update(session, context.organisation_id, item_id, body)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+@router.post(
+    "/org/found-items/{item_id}/match",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Match a found item to a request",
+    description="The request must be an open lost property request.",
+    responses=WRITE_ERRORS,
+)
+async def match_found_item(
+    *,
+    session: SessionDep,
+    context: ItemMatcher,
+    item_id: ItemId,
+    body: FoundItemMatch,
+) -> FoundItemPublic:
+    item = await found_items.match(session, context, item_id, body.request_id)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+@router.post(
+    "/org/found-items/{item_id}/unmatch",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Undo a match",
+    description="The item goes back to storage.",
+    responses=WRITE_ERRORS,
+)
+async def unmatch_found_item(
+    *, session: SessionDep, context: ItemMatcher, item_id: ItemId
+) -> FoundItemPublic:
+    item = await found_items.unmatch(session, context.organisation_id, item_id)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+@router.post(
+    "/org/found-items/{item_id}/hand-over",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Hand a found item over",
+    description="Records who collected it, after their identity was checked. Final.",
+    responses=WRITE_ERRORS,
+)
+async def hand_over_found_item(
+    *,
+    session: SessionDep,
+    context: ItemReleaser,
+    item_id: ItemId,
+    body: FoundItemHandOver,
+) -> FoundItemPublic:
+    item = await found_items.hand_over(session, context, item_id, body.handed_over_to)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+@router.post(
+    "/org/found-items/{item_id}/dispose",
+    response_model=FoundItemPublic,
+    status_code=status.HTTP_200_OK,
+    summary="Dispose of a found item",
+    description="Records what was done with it. A matched item is refused. Final.",
+    responses=WRITE_ERRORS,
+)
+async def dispose_found_item(
+    *,
+    session: SessionDep,
+    context: ItemDisposer,
+    item_id: ItemId,
+    body: FoundItemDispose,
+) -> FoundItemPublic:
+    item = await found_items.dispose(session, context, item_id, body.note)
+    await session.commit()
+    return found_items.to_public(item)
+
+
+# One person's data
+
+
+@router.post(
+    "/org/people/export",
+    response_model=RequestPersonExport,
+    status_code=status.HTTP_200_OK,
+    summary="Export what is held about a sender",
+    description=(
+        "Every request sent with the email in the body, assistance included. Check "
+        "that the person asking owns the address first. The export is audited."
+    ),
+    responses=READ_ERRORS,
+)
+async def export_request_person(
+    *, session: SessionDep, context: PersonExporter, body: RequestPersonLookup
+) -> RequestPersonExport:
+    found = await privacy.export_person(
+        session, context.organisation_id, str(body.email)
+    )
+    privacy.record_privacy_action(
+        session,
+        organisation_id=context.organisation_id,
+        actor_id=context.user.id,
+        action="export",
+        requests=len(found.requests),
+    )
+    await session.commit()
+    return found
+
+
+@router.post(
+    "/org/people/erase",
+    response_model=RequestPersonErased,
+    status_code=status.HTTP_200_OK,
+    summary="Erase a sender's details",
+    description=(
+        "Removes the contact details, answers and texts of every request sent with "
+        "the email in the body, and the organisation's mail to it. Irreversible."
+    ),
+    responses=READ_ERRORS,
+)
+async def erase_request_person(
+    *, session: SessionDep, context: PersonEraser, body: RequestPersonLookup
+) -> RequestPersonErased:
+    count = await privacy.erase_person(
+        session, context.organisation_id, str(body.email)
+    )
+    privacy.record_privacy_action(
+        session,
+        organisation_id=context.organisation_id,
+        actor_id=context.user.id,
+        action="erase",
+        requests=count,
+    )
+    await session.commit()
+    return RequestPersonErased(requests=count)

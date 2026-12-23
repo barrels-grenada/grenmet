@@ -431,6 +431,15 @@ async def complete_upload(
     # writable through the presigned PUT until it expires, so a body read earlier
     # could differ from one read now; only this read is ever served.
     raw = await run_in_threadpool(storage.storage_service.get_object, original_key)
+    if raw is None:
+        # Gone between the HEAD and the GET: the other request may have finished and
+        # removed the original. A finished row is the answer.
+        if (
+            done := await _finished_row(session, organisation_id, upload_id)
+        ) is not None:
+            await end_transaction(session)
+            return done, None
+        raise UploadStateError("The file has not been uploaded yet")
     try:
         clean = await run_in_threadpool(
             functools.partial(

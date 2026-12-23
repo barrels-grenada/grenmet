@@ -334,3 +334,81 @@ async def test_bytes_put_on_the_original_after_the_check_are_never_served(
     assert other not in served
     assert served.startswith(b"\xff\xd8")  # the checked JPEG, re-encoded
     assert original_key not in byte_store.blobs
+
+
+def _remove_original_after_head(
+    store: ByteStore,
+    monkeypatch: pytest.MonkeyPatch,
+    original_key: str,
+    *,
+    also: object | None = None,
+) -> None:
+    """The original disappears right after the HEAD answered (another request finished
+    and removed it). ``also`` is called at that moment (a sync callable)."""
+    real = store.head_object
+
+    def head(key: str) -> object:
+        answer = real(key)
+        store.blobs.pop(original_key, None)
+        store.objects.pop(original_key, None)
+        if callable(also):
+            also()
+        return answer
+
+    monkeypatch.setattr(store, "head_object", head)
+
+
+async def test_an_original_gone_between_head_and_get_returns_the_finished_row(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    byte_store: ByteStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, org = await _bookings_owner(db_async, "Between Co")
+    headers = headers_for(owner, org.id)
+    upload_id, original_key = await _upload(
+        async_client, byte_store, headers, _jpeg_with_location()
+    )
+    loop = asyncio.get_running_loop()
+
+    def finish_elsewhere() -> None:
+        async def finish() -> None:
+            async with async_session_factory() as other:
+                row = await other.get(OrgUpload, uuid.UUID(upload_id))
+                assert row is not None
+                row.status = "complete"
+                row.object_key = f"{original_key}.served"
+                await other.commit()
+
+        asyncio.run_coroutine_threadsafe(finish(), loop).result(15)
+
+    _remove_original_after_head(
+        byte_store, monkeypatch, original_key, also=finish_elsewhere
+    )
+    response = await async_client.post(
+        f"{UPLOADS}/{upload_id}/complete", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "complete"
+
+
+async def test_an_original_gone_between_head_and_get_on_a_pending_row_is_not_uploaded(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    byte_store: ByteStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, org = await _bookings_owner(db_async, "Pending Co")
+    headers = headers_for(owner, org.id)
+    upload_id, original_key = await _upload(
+        async_client, byte_store, headers, _jpeg_with_location()
+    )
+    _remove_original_after_head(byte_store, monkeypatch, original_key)
+    response = await async_client.post(
+        f"{UPLOADS}/{upload_id}/complete", headers=headers
+    )
+    assert response.status_code == 409, response.text
+    assert "not been uploaded" in response.text
+    row = await _row(upload_id)
+    assert row is not None
+    assert row.status == "pending"

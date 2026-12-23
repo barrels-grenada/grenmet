@@ -45,7 +45,7 @@ import {
   useLegacyTable,
 } from "@tanstack/react-table/legacy";
 import { Search } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
@@ -63,6 +63,14 @@ import {
   toUserRows,
 } from "./users-row";
 import { UsersTable } from "./users-table";
+
+/** What this page needs to know of a list query. */
+interface ListQuery<T> {
+  data: T | undefined;
+  isError: boolean;
+  isFetching: boolean;
+  refetch: (options: { cancelRefetch: boolean }) => unknown;
+}
 
 // With part of the list missing, "no match" would not be known to be true.
 const notAllLoaded = (
@@ -137,6 +145,54 @@ function UsersLoadError({
 }
 
 /**
+ * Says what the lists of this page lack, with a retry. It stands on the page and, because
+ * nobody can reach the page behind an open Manage, in Manage too.
+ */
+function ListNotices({
+  assignments,
+  people,
+  roles,
+}: {
+  assignments: ListQuery<unknown>;
+  people: ListQuery<Pages<unknown>>;
+  roles: ListQuery<Pages<unknown>>;
+}) {
+  const outdated = [people, roles, assignments].filter(
+    (query) => query.isError && query.data
+  );
+  const peopleGap = people.data?.gap ?? null;
+  const rolesGap = roles.data?.gap ?? null;
+  return (
+    <>
+      {outdated.length > 0 ? (
+        <RetryNotice
+          busy={outdated.some((query) => query.isFetching)}
+          message="The list could not be loaded again, so it may be out of date."
+          onRetry={() => {
+            for (const query of outdated) {
+              query.refetch({ cancelRefetch: false });
+            }
+          }}
+        />
+      ) : null}
+      {peopleGap || rolesGap ? (
+        <PagesNotice
+          busy={people.isFetching || roles.isFetching}
+          gaps={[
+            ["staff", peopleGap],
+            ["roles", rolesGap],
+          ]}
+          onRetry={() => {
+            people.refetch({ cancelRefetch: false });
+            roles.refetch({ cancelRefetch: false });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
  * Manage for one person, started from a row. A row can leave the table meanwhile: by a
  * filter, by another page, or when the list is read again only in part. The dialog belongs
  * to the page, so it stays open, and what it says stays too. It closes when the whole list
@@ -144,10 +200,12 @@ function UsersLoadError({
  */
 function useManage({
   list,
+  notices,
   roles,
   rolesIncomplete,
 }: {
   list: Pages<UserPublic> | undefined;
+  notices: ReactNode;
   roles: RolePublic[];
   rolesIncomplete: boolean;
 }) {
@@ -169,6 +227,7 @@ function useManage({
     dialog: person && (
       <ManageUserDialog
         key={person.id}
+        notices={notices}
         onOpenChange={setOpen}
         open={open && !lost}
         roles={roles}
@@ -202,7 +261,19 @@ export function UsersManager() {
     [usersQuery.data, roles, assignmentsQuery.data]
   );
 
-  const manage = useManage({ list: usersQuery.data, roles, rolesIncomplete });
+  const notices = (
+    <ListNotices
+      assignments={assignmentsQuery}
+      people={usersQuery}
+      roles={rolesQuery}
+    />
+  );
+  const manage = useManage({
+    list: usersQuery.data,
+    notices,
+    roles,
+    rolesIncomplete,
+  });
 
   const [rowSelection, setRowSelection] = useState({});
   const [sorting, setSorting] = useState<SortingState>([
@@ -246,8 +317,6 @@ export function UsersManager() {
   // A refreshed list can be shorter than the page being shown.
   useLastPageLimit(table.getFilteredRowModel().rows.length, setPagination);
 
-  const peopleGap = usersQuery.data?.gap ?? null;
-  const incomplete = Boolean(peopleGap || rolesGap);
   const peopleCount = countLabel(rows.length, usersQuery.data?.total ?? 0);
 
   const roleOptions = roleFilterOptions(roles);
@@ -300,7 +369,10 @@ export function UsersManager() {
     (query) =>
       !query.data && (query.isError || (query.isPending && query.isFetched))
   );
-  const outdated = queries.filter((query) => query.isError && query.data);
+  // Then nobody can say that a person who is not shown does not exist.
+  const unsure =
+    queries.some((query) => query.isError) ||
+    Boolean(usersQuery.data?.gap || rolesGap);
   const loading = queries.some((query) => query.isPending);
 
   if (accessDenied || loadFailed) {
@@ -365,34 +437,7 @@ export function UsersManager() {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
-        {outdated.length > 0 && (
-          <div className="px-4">
-            <RetryNotice
-              busy={outdated.some((query) => query.isFetching)}
-              message="The list could not be loaded again, so it may be out of date."
-              onRetry={() => {
-                for (const query of outdated) {
-                  query.refetch({ cancelRefetch: false });
-                }
-              }}
-            />
-          </div>
-        )}
-        {incomplete && (
-          <div className="px-4">
-            <PagesNotice
-              busy={usersQuery.isFetching || rolesQuery.isFetching}
-              gaps={[
-                ["staff", peopleGap],
-                ["roles", rolesGap],
-              ]}
-              onRetry={() => {
-                usersQuery.refetch({ cancelRefetch: false });
-                rolesQuery.refetch({ cancelRefetch: false });
-              }}
-            />
-          </div>
-        )}
+        <div className="flex flex-col gap-4 px-4 empty:hidden">{notices}</div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -441,7 +486,7 @@ export function UsersManager() {
         </div>
 
         <UsersTable
-          emptyState={incomplete ? notAllLoaded : emptyState}
+          emptyState={unsure ? notAllLoaded : emptyState}
           table={table}
         />
         {manage.dialog}

@@ -18,12 +18,13 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
 
 interface WarningLine {
   alert: CapPublicAlert;
-  /** False when the whole warning starts later. */
-  inEffect: boolean;
-  /** The part that speaks: the most severe one in effect, or, before the start, of all. */
+  /** The most severe of the parts that are in effect at `moment`. */
   info: CapInfo | undefined;
-  /** What still has to start: when the first of it does, and how high it goes. */
+  /** What starts after `moment`: when the first of it does, and how high it goes. */
   later: { from: number; upTo: CapSeverity } | null;
+  /** Now, or the start of a warning that has not begun. */
+  moment: number;
+  started: boolean;
 }
 
 /** A missing or unreadable time neither ends a part nor delays it. */
@@ -31,8 +32,9 @@ function isOver(part: CapInfo, now: number): boolean {
   return Date.parse(part.expires ?? "") <= now;
 }
 
-function startsLater(part: CapInfo, now: number): boolean {
-  return Date.parse(part.effective ?? "") > now;
+function startOf(part: CapInfo): number {
+  const start = Date.parse(part.effective ?? "");
+  return Number.isNaN(start) ? Number.NEGATIVE_INFINITY : start;
 }
 
 /** An update can declare an area clear. That part keeps a severity, but warns of nothing. */
@@ -45,32 +47,32 @@ const levelOf = (parts: readonly CapInfo[]): CapSeverity =>
 
 /**
  * One line per warning, or null when it is over or declared clear in all its parts: the
- * feed can be half a minute old. A
- * warning that starts later is kept and marked. Without it the page would say that no
- * warning is in effect while one is on its way. The line does not retell the course of a
- * warning with several parts: it says when the next one starts and how high it can go.
+ * feed can be half a minute old. A warning that starts later is kept and marked. Without
+ * it the page would say that no warning is in effect while one is on its way.
+ *
+ * The line speaks of one moment, so its headline, level and start belong together: now, or
+ * the start of the warning. It does not retell what follows. It says when the next part
+ * starts and how high the warning can go from then on.
  */
 function lineOf(alert: CapPublicAlert, now: number): WarningLine | null {
   const parts = alert.info ?? [];
   const open = parts.filter((part) => !(isOver(part, now) || isCleared(part)));
   if (parts.length > 0 && open.length === 0) return null;
-  const later = open.filter((part) => startsLater(part, now));
-  const current = open.filter((part) => !startsLater(part, now));
-  const speaking = current.length > 0 ? current : later;
+  const first = Math.min(...open.map(startOf));
+  const started = open.length === 0 || first <= now;
+  const moment = started ? now : first;
+  const speaking = open.filter((part) => startOf(part) <= moment);
+  const later = open.filter((part) => startOf(part) > moment);
   const level = levelOf(speaking);
   return {
     alert,
-    inEffect: speaking === current || later.length === 0,
     info: speaking.find((part) => (part.severity ?? "Unknown") === level),
     later:
       later.length > 0
-        ? {
-            from: Math.min(
-              ...later.map((part) => Date.parse(part.effective ?? ""))
-            ),
-            upTo: levelOf(later),
-          }
+        ? { from: Math.min(...later.map(startOf)), upTo: levelOf(later) }
         : null,
+    moment,
+    started,
   };
 }
 
@@ -83,17 +85,24 @@ function linesOf(
     .flatMap((alert) => lineOf(alert, now) ?? [])
     .sort(
       (a, b) =>
-        Number(b.inEffect) - Number(a.inEffect) ||
+        Number(b.started) - Number(a.started) ||
         severityRank(b.info?.severity) - severityRank(a.info?.severity)
     );
 }
 
-/** "Starts Thu 06:00 AST, up to Severe", or the same for the next part of a warning. */
-function startText({ inEffect, later }: WarningLine): string | null {
-  if (!later) return null;
-  const at = new Date(later.from);
-  const starts = inEffect ? "Next part starts" : "Starts";
-  return `${starts} ${WEEKDAY.format(at)} ${astClock(at)}, up to ${later.upTo}`;
+function clock(time: number): string {
+  const at = new Date(time);
+  return `${WEEKDAY.format(at)} ${astClock(at)}`;
+}
+
+/** "Starts Thu 06:00 AST. Next part starts Thu 12:00 AST, up to Severe": what is to come. */
+function startText({ later, moment, started }: WarningLine): string {
+  const next = later
+    ? `Next part starts ${clock(later.from)}, up to ${later.upTo}`
+    : "";
+  return [started ? "" : `Starts ${clock(moment)}`, next]
+    .filter(Boolean)
+    .join(". ");
 }
 
 export async function AlertsPanel({ className }: { className?: string }) {

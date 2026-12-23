@@ -811,16 +811,14 @@ it("keeps the table and an open Manage when the list cannot be loaded again", as
   const table = await screen.findByRole("table");
   const manage = await openManageDialog(table);
   fireEvent.click(await manage.findByRole("button", { name: "Revoke staff" }));
-  expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  // The page says it too, but nobody can reach the page behind the dialog.
+  expect(await manage.findByText(OUT_OF_DATE)).toBeVisible();
   expect(await manage.findByRole("checkbox", { name: "staff" })).toBeVisible();
   expect(table).toBeInTheDocument();
   expect(within(table).getByText("Grove Example07")).toBeInTheDocument();
 
   broken = false;
-  // Behind the dialog, so hidden from the accessibility tree for now.
-  fireEvent.click(
-    screen.getByRole("button", { hidden: true, name: "Try again" })
-  );
+  fireEvent.click(manage.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.queryByText(OUT_OF_DATE)).toBeNull());
   expect(within(table).queryByText("staff")).toBeNull();
 });
@@ -845,13 +843,43 @@ it("keeps an open Manage and what it says when its person leaves the table", asy
   });
   fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
   expect(
-    await screen.findByText("Not all staff could be loaded.")
-  ).toBeInTheDocument();
+    await manage.findByText("Not all staff could be loaded.")
+  ).toBeVisible();
   expect(within(table).queryByText("Member Number101")).toBeNull();
   expect(
     manage.getByText("It is not known whether this was saved", { exact: false })
   ).toBeVisible();
   expect(manage.getByLabelText("Position")).toHaveValue("Forecaster");
+});
+
+it("does not say that nobody matches while the list may be out of date", async () => {
+  let broken = false;
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () =>
+      broken
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json(USERS)
+    ),
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () => {
+      broken = true;
+      return HttpResponse.json({});
+    })
+  );
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  fireEvent.change(await manage.findByLabelText("Position"), {
+    target: { value: "Forecaster" },
+  });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await manage.findByText(OUT_OF_DATE);
+  fireEvent.click(manage.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  search("Somebody new");
+  expect(
+    screen.getAllByText("Not everything is loaded").at(0)
+  ).toBeInTheDocument();
+  expect(screen.queryByText("No staff match these filters")).toBeNull();
+  expect(screen.getByText(OUT_OF_DATE)).toBeVisible();
 });
 
 it("gives the keyboard back to the row when Manage closes", async () => {
@@ -888,7 +916,7 @@ it("shows the new state of an account when the list cannot be read again", async
   fireEvent.click(
     await manage.findByRole("button", { name: "Deactivate account" })
   );
-  expect(await screen.findByText(OUT_OF_DATE)).toBeInTheDocument();
+  expect(await manage.findByText(OUT_OF_DATE)).toBeVisible();
   expect(
     manage.getByRole("button", { name: "Reactivate account" })
   ).toBeVisible();
@@ -950,7 +978,7 @@ it("shows the new state of an account that the list does not bring any more", as
     target: { value: "Forecaster" },
   });
   fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
-  await screen.findByText("Not all staff could be loaded.");
+  await manage.findByText("Not all staff could be loaded.");
   await waitFor(() =>
     expect(
       manage.getByRole("button", { name: "Deactivate account" })

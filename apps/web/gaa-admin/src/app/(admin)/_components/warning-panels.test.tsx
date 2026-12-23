@@ -171,9 +171,7 @@ describe("AlertsPanel", () => {
     const [first, second] = screen.getAllByRole("listitem");
     expect(first).toHaveTextContent("Haze");
     expect(first).not.toHaveTextContent("Starts");
-    expect(second).toHaveTextContent(
-      "HurricaneStarts Wed 14:00 AST, up to Extreme"
-    );
+    expect(second).toHaveTextContent("HurricaneStarts Wed 14:00 ASTCAP alert");
     expect(second).toHaveTextContent("Extreme");
   });
 
@@ -191,8 +189,17 @@ describe("AlertsPanel", () => {
         coming("Extreme", "Red from two"),
         coming("Moderate", "Yellow from ten", TEN),
       ],
-      "Red from twoStarts Wed 10:00 AST, up to Extreme",
-      "Extreme",
+      "Yellow from tenStarts Wed 10:00 AST. Next part starts Wed 14:00 AST, up to Extreme",
+      "Moderate",
+    ],
+    [
+      "with two parts that start together",
+      [
+        coming("Moderate", "Yellow in the north", TEN),
+        coming("Severe", "Orange in the south", TEN),
+      ],
+      "Orange in the southStarts Wed 10:00 ASTCAP alert",
+      "Severe",
     ],
     [
       "in effect",

@@ -36,7 +36,7 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldMinus, UserRoundCog, X } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
@@ -349,6 +349,8 @@ function useDialogSession(
 }
 
 interface ManageUserDialogProps {
+  /** What the page behind this dialog has to say while nobody can reach it. */
+  notices?: ReactNode;
   onOpenChange?: (open: boolean) => void;
   /** Controlled open state. When provided, the built-in trigger is hidden. */
   open?: boolean;
@@ -366,6 +368,7 @@ export function ManageUserDialog(props: ManageUserDialogProps) {
 }
 
 function ManageUser({
+  notices,
   user,
   roles,
   rolesIncomplete,
@@ -781,6 +784,7 @@ function ManageUser({
             @{user.username} — roles and account access.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex flex-col gap-4 empty:hidden">{notices}</div>
 
         {/* One column on phones; md and up, two columns in reading order
             (account | CMS, then employment | roles), so tab order matches.

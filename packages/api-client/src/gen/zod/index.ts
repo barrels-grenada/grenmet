@@ -12285,6 +12285,10 @@ export { paginatedResponseScanLogEntrySchema } from "./paginatedResponseScanLogE
 export { paginatedResponseStaffEventRowSchema } from "./paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseStaffOrganiserRowSchema.js";
 export { paginatedResponseUserPublicSchema } from "./paginatedResponseUserPublicSchema.js";
+export { paginatedResponseWorkOrderAssetPublicSchema } from "./paginatedResponseWorkOrderAssetPublicSchema.js";
+export { paginatedResponseWorkOrderPublicSchema } from "./paginatedResponseWorkOrderPublicSchema.js";
+export { paginatedResponseWorkOrderSchedulePublicSchema } from "./paginatedResponseWorkOrderSchedulePublicSchema.js";
+export { paginatedResponseWorkOrderTemplatePublicSchema } from "./paginatedResponseWorkOrderTemplatePublicSchema.js";
 export { parishSchema } from "./parishSchema.js";
 export { parkingActionSchema } from "./parkingActionSchema.js";
 export { parkingPermitCreateSchema } from "./parkingPermitCreateSchema.js";
@@ -15324,6 +15328,403 @@ export { workflowTypeSchema } from "./workflowTypeSchema.js";
 export { workingDayHolidaySchema } from "./workingDayHolidaySchema.js";
 export { workingDaysPublicPropertiesMethodEnumSchema } from "./workingDaysPublicPropertiesMethodEnumSchema.js";
 export { workingDaysPublicSchema } from "./workingDaysPublicSchema.js";
+export { workOrderAssetCreateSchema } from "./workOrderAssetCreateSchema.js";
+export { workOrderAssetPublicSchema } from "./workOrderAssetPublicSchema.js";
+export { workOrderAssetUpdateSchema } from "./workOrderAssetUpdateSchema.js";
+export { workOrderAssignmentSchema } from "./workOrderAssignmentSchema.js";
+export { workOrderCheckCreateSchema } from "./workOrderCheckCreateSchema.js";
+export { workOrderCheckPublicSchema } from "./workOrderCheckPublicSchema.js";
+export { workOrderCheckUpdateSchema } from "./workOrderCheckUpdateSchema.js";
+export { workOrderCommentCreateSchema } from "./workOrderCommentCreateSchema.js";
+export { workOrderCreateSchema } from "./workOrderCreateSchema.js";
+export { workOrderDetailSchema } from "./workOrderDetailSchema.js";
+export { workOrderLineCreateSchema } from "./workOrderLineCreateSchema.js";
+export { workOrderLinePublicSchema } from "./workOrderLinePublicSchema.js";
+export { workOrderPeriodSchema } from "./workOrderPeriodSchema.js";
+export { workOrderPhotoCreateSchema } from "./workOrderPhotoCreateSchema.js";
+export { workOrderPrioritySchema } from "./workOrderPrioritySchema.js";
+export { workOrderPublicSchema } from "./workOrderPublicSchema.js";
+export { workOrderScheduleCreateSchema } from "./workOrderScheduleCreateSchema.js";
+export { workOrderSchedulePublicSchema } from "./workOrderSchedulePublicSchema.js";
+export { workOrderScheduleUpdateSchema } from "./workOrderScheduleUpdateSchema.js";
+export { workOrderStatusSchema } from "./workOrderStatusSchema.js";
+export { workOrderTemplateCreateSchema } from "./workOrderTemplateCreateSchema.js";
+export { workOrderTemplatePublicSchema } from "./workOrderTemplatePublicSchema.js";
+export { workOrderVersionSchema } from "./workOrderVersionSchema.js";
+export {
+  workordersAssignOrderBodySchema,
+  workordersAssignOrderErrorSchema,
+  workordersAssignOrderHeadersSchema,
+  workordersAssignOrderHeaderXBarrelsOrganisationSchema,
+  workordersAssignOrderPathOrderIdSchema,
+  workordersAssignOrderPathSchema,
+  workordersAssignOrderResponseSchema,
+  workordersAssignOrderStatus200Schema,
+  workordersAssignOrderStatus400Schema,
+  workordersAssignOrderStatus401Schema,
+  workordersAssignOrderStatus403Schema,
+  workordersAssignOrderStatus404Schema,
+  workordersAssignOrderStatus409Schema,
+  workordersAssignOrderStatus422Schema,
+} from "./workordersAssignOrderSchema.js";
+export {
+  workordersCancelOrderBodySchema,
+  workordersCancelOrderErrorSchema,
+  workordersCancelOrderHeadersSchema,
+  workordersCancelOrderHeaderXBarrelsOrganisationSchema,
+  workordersCancelOrderPathOrderIdSchema,
+  workordersCancelOrderPathSchema,
+  workordersCancelOrderResponseSchema,
+  workordersCancelOrderStatus200Schema,
+  workordersCancelOrderStatus400Schema,
+  workordersCancelOrderStatus401Schema,
+  workordersCancelOrderStatus403Schema,
+  workordersCancelOrderStatus404Schema,
+  workordersCancelOrderStatus409Schema,
+  workordersCancelOrderStatus422Schema,
+} from "./workordersCancelOrderSchema.js";
+export {
+  workordersCloseOrderBodySchema,
+  workordersCloseOrderErrorSchema,
+  workordersCloseOrderHeadersSchema,
+  workordersCloseOrderHeaderXBarrelsOrganisationSchema,
+  workordersCloseOrderPathOrderIdSchema,
+  workordersCloseOrderPathSchema,
+  workordersCloseOrderResponseSchema,
+  workordersCloseOrderStatus200Schema,
+  workordersCloseOrderStatus400Schema,
+  workordersCloseOrderStatus401Schema,
+  workordersCloseOrderStatus403Schema,
+  workordersCloseOrderStatus404Schema,
+  workordersCloseOrderStatus409Schema,
+  workordersCloseOrderStatus422Schema,
+} from "./workordersCloseOrderSchema.js";
+export {
+  workordersCompleteOrderBodySchema,
+  workordersCompleteOrderErrorSchema,
+  workordersCompleteOrderHeadersSchema,
+  workordersCompleteOrderHeaderXBarrelsOrganisationSchema,
+  workordersCompleteOrderPathOrderIdSchema,
+  workordersCompleteOrderPathSchema,
+  workordersCompleteOrderResponseSchema,
+  workordersCompleteOrderStatus200Schema,
+  workordersCompleteOrderStatus400Schema,
+  workordersCompleteOrderStatus401Schema,
+  workordersCompleteOrderStatus403Schema,
+  workordersCompleteOrderStatus404Schema,
+  workordersCompleteOrderStatus409Schema,
+  workordersCompleteOrderStatus422Schema,
+} from "./workordersCompleteOrderSchema.js";
+export {
+  workordersCreateAssetBodySchema,
+  workordersCreateAssetErrorSchema,
+  workordersCreateAssetHeadersSchema,
+  workordersCreateAssetHeaderXBarrelsOrganisationSchema,
+  workordersCreateAssetResponseSchema,
+  workordersCreateAssetStatus201Schema,
+  workordersCreateAssetStatus400Schema,
+  workordersCreateAssetStatus401Schema,
+  workordersCreateAssetStatus403Schema,
+  workordersCreateAssetStatus404Schema,
+  workordersCreateAssetStatus409Schema,
+  workordersCreateAssetStatus422Schema,
+} from "./workordersCreateAssetSchema.js";
+export {
+  workordersCreateCommentBodySchema,
+  workordersCreateCommentErrorSchema,
+  workordersCreateCommentHeadersSchema,
+  workordersCreateCommentHeaderXBarrelsOrganisationSchema,
+  workordersCreateCommentPathOrderIdSchema,
+  workordersCreateCommentPathSchema,
+  workordersCreateCommentResponseSchema,
+  workordersCreateCommentStatus200Schema,
+  workordersCreateCommentStatus400Schema,
+  workordersCreateCommentStatus401Schema,
+  workordersCreateCommentStatus403Schema,
+  workordersCreateCommentStatus404Schema,
+  workordersCreateCommentStatus409Schema,
+  workordersCreateCommentStatus422Schema,
+} from "./workordersCreateCommentSchema.js";
+export {
+  workordersCreateLineBodySchema,
+  workordersCreateLineErrorSchema,
+  workordersCreateLineHeadersSchema,
+  workordersCreateLineHeaderXBarrelsOrganisationSchema,
+  workordersCreateLinePathOrderIdSchema,
+  workordersCreateLinePathSchema,
+  workordersCreateLineResponseSchema,
+  workordersCreateLineStatus200Schema,
+  workordersCreateLineStatus400Schema,
+  workordersCreateLineStatus401Schema,
+  workordersCreateLineStatus403Schema,
+  workordersCreateLineStatus404Schema,
+  workordersCreateLineStatus409Schema,
+  workordersCreateLineStatus422Schema,
+} from "./workordersCreateLineSchema.js";
+export {
+  workordersCreateOrderBodySchema,
+  workordersCreateOrderErrorSchema,
+  workordersCreateOrderHeadersSchema,
+  workordersCreateOrderHeaderXBarrelsOrganisationSchema,
+  workordersCreateOrderResponseSchema,
+  workordersCreateOrderStatus201Schema,
+  workordersCreateOrderStatus400Schema,
+  workordersCreateOrderStatus401Schema,
+  workordersCreateOrderStatus403Schema,
+  workordersCreateOrderStatus404Schema,
+  workordersCreateOrderStatus409Schema,
+  workordersCreateOrderStatus422Schema,
+} from "./workordersCreateOrderSchema.js";
+export {
+  workordersCreatePhotoBodySchema,
+  workordersCreatePhotoErrorSchema,
+  workordersCreatePhotoHeadersSchema,
+  workordersCreatePhotoHeaderXBarrelsOrganisationSchema,
+  workordersCreatePhotoPathOrderIdSchema,
+  workordersCreatePhotoPathSchema,
+  workordersCreatePhotoResponseSchema,
+  workordersCreatePhotoStatus200Schema,
+  workordersCreatePhotoStatus400Schema,
+  workordersCreatePhotoStatus401Schema,
+  workordersCreatePhotoStatus403Schema,
+  workordersCreatePhotoStatus404Schema,
+  workordersCreatePhotoStatus409Schema,
+  workordersCreatePhotoStatus422Schema,
+} from "./workordersCreatePhotoSchema.js";
+export {
+  workordersCreateScheduleBodySchema,
+  workordersCreateScheduleErrorSchema,
+  workordersCreateScheduleHeadersSchema,
+  workordersCreateScheduleHeaderXBarrelsOrganisationSchema,
+  workordersCreateScheduleResponseSchema,
+  workordersCreateScheduleStatus201Schema,
+  workordersCreateScheduleStatus400Schema,
+  workordersCreateScheduleStatus401Schema,
+  workordersCreateScheduleStatus403Schema,
+  workordersCreateScheduleStatus404Schema,
+  workordersCreateScheduleStatus409Schema,
+  workordersCreateScheduleStatus422Schema,
+} from "./workordersCreateScheduleSchema.js";
+export {
+  workordersCreateTemplateBodySchema,
+  workordersCreateTemplateErrorSchema,
+  workordersCreateTemplateHeadersSchema,
+  workordersCreateTemplateHeaderXBarrelsOrganisationSchema,
+  workordersCreateTemplateResponseSchema,
+  workordersCreateTemplateStatus201Schema,
+  workordersCreateTemplateStatus400Schema,
+  workordersCreateTemplateStatus401Schema,
+  workordersCreateTemplateStatus403Schema,
+  workordersCreateTemplateStatus404Schema,
+  workordersCreateTemplateStatus409Schema,
+  workordersCreateTemplateStatus422Schema,
+} from "./workordersCreateTemplateSchema.js";
+export {
+  workordersGetAssetByCodeErrorSchema,
+  workordersGetAssetByCodeHeadersSchema,
+  workordersGetAssetByCodeHeaderXBarrelsOrganisationSchema,
+  workordersGetAssetByCodePathCodeSchema,
+  workordersGetAssetByCodePathSchema,
+  workordersGetAssetByCodeResponseSchema,
+  workordersGetAssetByCodeStatus200Schema,
+  workordersGetAssetByCodeStatus400Schema,
+  workordersGetAssetByCodeStatus401Schema,
+  workordersGetAssetByCodeStatus403Schema,
+  workordersGetAssetByCodeStatus404Schema,
+  workordersGetAssetByCodeStatus422Schema,
+} from "./workordersGetAssetByCodeSchema.js";
+export {
+  workordersGetAssetErrorSchema,
+  workordersGetAssetHeadersSchema,
+  workordersGetAssetHeaderXBarrelsOrganisationSchema,
+  workordersGetAssetPathAssetIdSchema,
+  workordersGetAssetPathSchema,
+  workordersGetAssetResponseSchema,
+  workordersGetAssetStatus200Schema,
+  workordersGetAssetStatus400Schema,
+  workordersGetAssetStatus401Schema,
+  workordersGetAssetStatus403Schema,
+  workordersGetAssetStatus404Schema,
+  workordersGetAssetStatus422Schema,
+} from "./workordersGetAssetSchema.js";
+export {
+  workordersGetOrderErrorSchema,
+  workordersGetOrderHeadersSchema,
+  workordersGetOrderHeaderXBarrelsOrganisationSchema,
+  workordersGetOrderPathOrderIdSchema,
+  workordersGetOrderPathSchema,
+  workordersGetOrderResponseSchema,
+  workordersGetOrderStatus200Schema,
+  workordersGetOrderStatus400Schema,
+  workordersGetOrderStatus401Schema,
+  workordersGetOrderStatus403Schema,
+  workordersGetOrderStatus404Schema,
+  workordersGetOrderStatus422Schema,
+} from "./workordersGetOrderSchema.js";
+export {
+  workordersListAssetsErrorSchema,
+  workordersListAssetsHeadersSchema,
+  workordersListAssetsHeaderXBarrelsOrganisationSchema,
+  workordersListAssetsQueryPageSchema,
+  workordersListAssetsQueryQSchema,
+  workordersListAssetsQuerySchema,
+  workordersListAssetsQuerySizeSchema,
+  workordersListAssetsResponseSchema,
+  workordersListAssetsStatus200Schema,
+  workordersListAssetsStatus400Schema,
+  workordersListAssetsStatus401Schema,
+  workordersListAssetsStatus403Schema,
+  workordersListAssetsStatus404Schema,
+  workordersListAssetsStatus422Schema,
+} from "./workordersListAssetsSchema.js";
+export {
+  workordersListOrdersErrorSchema,
+  workordersListOrdersHeadersSchema,
+  workordersListOrdersHeaderXBarrelsOrganisationSchema,
+  workordersListOrdersQueryAssetIdSchema,
+  workordersListOrdersQueryLateSchema,
+  workordersListOrdersQueryMineSchema,
+  workordersListOrdersQueryNumberSchema,
+  workordersListOrdersQueryPageSchema,
+  workordersListOrdersQueryQSchema,
+  workordersListOrdersQuerySchema,
+  workordersListOrdersQuerySizeSchema,
+  workordersListOrdersQueryStatusSchema,
+  workordersListOrdersResponseSchema,
+  workordersListOrdersStatus200Schema,
+  workordersListOrdersStatus400Schema,
+  workordersListOrdersStatus401Schema,
+  workordersListOrdersStatus403Schema,
+  workordersListOrdersStatus404Schema,
+  workordersListOrdersStatus422Schema,
+} from "./workordersListOrdersSchema.js";
+export {
+  workordersListSchedulesErrorSchema,
+  workordersListSchedulesHeadersSchema,
+  workordersListSchedulesHeaderXBarrelsOrganisationSchema,
+  workordersListSchedulesQueryPageSchema,
+  workordersListSchedulesQuerySchema,
+  workordersListSchedulesQuerySizeSchema,
+  workordersListSchedulesResponseSchema,
+  workordersListSchedulesStatus200Schema,
+  workordersListSchedulesStatus400Schema,
+  workordersListSchedulesStatus401Schema,
+  workordersListSchedulesStatus403Schema,
+  workordersListSchedulesStatus404Schema,
+  workordersListSchedulesStatus422Schema,
+} from "./workordersListSchedulesSchema.js";
+export {
+  workordersListTemplatesErrorSchema,
+  workordersListTemplatesHeadersSchema,
+  workordersListTemplatesHeaderXBarrelsOrganisationSchema,
+  workordersListTemplatesQueryPageSchema,
+  workordersListTemplatesQuerySchema,
+  workordersListTemplatesQuerySizeSchema,
+  workordersListTemplatesResponseSchema,
+  workordersListTemplatesStatus200Schema,
+  workordersListTemplatesStatus400Schema,
+  workordersListTemplatesStatus401Schema,
+  workordersListTemplatesStatus403Schema,
+  workordersListTemplatesStatus404Schema,
+  workordersListTemplatesStatus422Schema,
+} from "./workordersListTemplatesSchema.js";
+export {
+  workordersPauseOrderBodySchema,
+  workordersPauseOrderErrorSchema,
+  workordersPauseOrderHeadersSchema,
+  workordersPauseOrderHeaderXBarrelsOrganisationSchema,
+  workordersPauseOrderPathOrderIdSchema,
+  workordersPauseOrderPathSchema,
+  workordersPauseOrderResponseSchema,
+  workordersPauseOrderStatus200Schema,
+  workordersPauseOrderStatus400Schema,
+  workordersPauseOrderStatus401Schema,
+  workordersPauseOrderStatus403Schema,
+  workordersPauseOrderStatus404Schema,
+  workordersPauseOrderStatus409Schema,
+  workordersPauseOrderStatus422Schema,
+} from "./workordersPauseOrderSchema.js";
+export {
+  workordersReopenOrderBodySchema,
+  workordersReopenOrderErrorSchema,
+  workordersReopenOrderHeadersSchema,
+  workordersReopenOrderHeaderXBarrelsOrganisationSchema,
+  workordersReopenOrderPathOrderIdSchema,
+  workordersReopenOrderPathSchema,
+  workordersReopenOrderResponseSchema,
+  workordersReopenOrderStatus200Schema,
+  workordersReopenOrderStatus400Schema,
+  workordersReopenOrderStatus401Schema,
+  workordersReopenOrderStatus403Schema,
+  workordersReopenOrderStatus404Schema,
+  workordersReopenOrderStatus409Schema,
+  workordersReopenOrderStatus422Schema,
+} from "./workordersReopenOrderSchema.js";
+export {
+  workordersStartOrderBodySchema,
+  workordersStartOrderErrorSchema,
+  workordersStartOrderHeadersSchema,
+  workordersStartOrderHeaderXBarrelsOrganisationSchema,
+  workordersStartOrderPathOrderIdSchema,
+  workordersStartOrderPathSchema,
+  workordersStartOrderResponseSchema,
+  workordersStartOrderStatus200Schema,
+  workordersStartOrderStatus400Schema,
+  workordersStartOrderStatus401Schema,
+  workordersStartOrderStatus403Schema,
+  workordersStartOrderStatus404Schema,
+  workordersStartOrderStatus409Schema,
+  workordersStartOrderStatus422Schema,
+} from "./workordersStartOrderSchema.js";
+export {
+  workordersUpdateAssetBodySchema,
+  workordersUpdateAssetErrorSchema,
+  workordersUpdateAssetHeadersSchema,
+  workordersUpdateAssetHeaderXBarrelsOrganisationSchema,
+  workordersUpdateAssetPathAssetIdSchema,
+  workordersUpdateAssetPathSchema,
+  workordersUpdateAssetResponseSchema,
+  workordersUpdateAssetStatus200Schema,
+  workordersUpdateAssetStatus400Schema,
+  workordersUpdateAssetStatus401Schema,
+  workordersUpdateAssetStatus403Schema,
+  workordersUpdateAssetStatus404Schema,
+  workordersUpdateAssetStatus409Schema,
+  workordersUpdateAssetStatus422Schema,
+} from "./workordersUpdateAssetSchema.js";
+export {
+  workordersUpdateCheckBodySchema,
+  workordersUpdateCheckErrorSchema,
+  workordersUpdateCheckHeadersSchema,
+  workordersUpdateCheckHeaderXBarrelsOrganisationSchema,
+  workordersUpdateCheckPathCheckIdSchema,
+  workordersUpdateCheckPathOrderIdSchema,
+  workordersUpdateCheckPathSchema,
+  workordersUpdateCheckResponseSchema,
+  workordersUpdateCheckStatus200Schema,
+  workordersUpdateCheckStatus400Schema,
+  workordersUpdateCheckStatus401Schema,
+  workordersUpdateCheckStatus403Schema,
+  workordersUpdateCheckStatus404Schema,
+  workordersUpdateCheckStatus409Schema,
+  workordersUpdateCheckStatus422Schema,
+} from "./workordersUpdateCheckSchema.js";
+export {
+  workordersUpdateScheduleBodySchema,
+  workordersUpdateScheduleErrorSchema,
+  workordersUpdateScheduleHeadersSchema,
+  workordersUpdateScheduleHeaderXBarrelsOrganisationSchema,
+  workordersUpdateSchedulePathScheduleIdSchema,
+  workordersUpdateSchedulePathSchema,
+  workordersUpdateScheduleResponseSchema,
+  workordersUpdateScheduleStatus200Schema,
+  workordersUpdateScheduleStatus400Schema,
+  workordersUpdateScheduleStatus401Schema,
+  workordersUpdateScheduleStatus403Schema,
+  workordersUpdateScheduleStatus404Schema,
+  workordersUpdateScheduleStatus409Schema,
+  workordersUpdateScheduleStatus422Schema,
+} from "./workordersUpdateScheduleSchema.js";
 export { workPatternSchema } from "./workPatternSchema.js";
 export {
   wxproductsCreateTropicalSystemBodySchema,

@@ -118,6 +118,7 @@ APPS = (
     "ticketing",
     "opslog",
     "incidents",
+    "workorders",
     "safety",
     "aviationmet",
 )
@@ -138,6 +139,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "workorders": _tables("workorders"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -1245,6 +1247,64 @@ async def taf_issued(w: World) -> Params:
     return params
 
 
+async def maintenance(w: World) -> Params:
+    from tests.incidents.test_attachments_and_links import _grant
+
+    for tenant in (w.a, w.b):
+        await _grant(w.db, tenant.org_id, tenant.owner, "workorders-manager")
+    asset = await _made(
+        w,
+        "/workorders/org/assets",
+        {"name": "Lamp", "code": "L1", "place": "Gate", "kind": "Light"},
+    )
+    template = await _made(
+        w,
+        "/workorders/org/templates",
+        {"title": "Inspect", "checks": [{"label": "Safe"}]},
+    )
+    schedule = await _made(
+        w,
+        "/workorders/org/schedules",
+        {
+            "template_id": template["id"],
+            "asset_id": asset["id"],
+            "first_due": "2030-01-01",
+            "unit": "days",
+            "every": 1,
+        },
+    )
+    order = await _made(
+        w,
+        "/workorders/org/orders",
+        {"title": "Inspect light", "place": "Gate", "template_id": template["id"]},
+    )
+    return {
+        "order_id": order["id"],
+        "check_id": order["checks"][0]["id"],
+        "code": asset["code"],
+        "asset_id": asset["id"],
+        "schedule_id": schedule["id"],
+        **await _photos(w, "workorders", "workorder-photo"),
+    }
+
+
+def work_at(*actions: str) -> Factory:
+    async def make(w: World) -> Params:
+        params = await maintenance(w)
+        path = f"/workorders/org/orders/{params['order_id']}"
+        response = await w.client.patch(
+            f"{API}{path}",
+            headers=_headers(w.a, "org"),
+            json={"version": 1, "team": "Maintenance"},
+        )
+        assert response.status_code == 200, response.text
+        for version, action in enumerate(actions, start=2):
+            await _made(w, f"{path}/{action}", {"version": version})
+        return params
+
+    return make
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1403,6 +1463,7 @@ CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
+WO = "/workorders/org/orders/{order_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 AW = "/aviationmet/org/warnings/{warning_id}"
 AT = "/aviationmet/org/tafs/{taf_id}"
@@ -1761,6 +1822,38 @@ CASES: list[Case] = [
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
     ),
+    # work orders
+    Case("GET", "/workorders/org/assets/{asset_id}", maintenance),
+    Case("GET", "/workorders/org/assets/by-code/{code}", maintenance),
+    Case(
+        "PATCH", "/workorders/org/assets/{asset_id}", maintenance, {"in_service": False}
+    ),
+    Case(
+        "PATCH",
+        "/workorders/org/schedules/{schedule_id}",
+        maintenance,
+        {"active": False},
+    ),
+    Case("GET", WO, maintenance),
+    Case("PATCH", WO, maintenance, {"version": 1, "team": "Maintenance"}),
+    Case(
+        "PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"version": 1, "done": True}
+    ),
+    Case("POST", f"{WO}/comments", maintenance, {"version": 1, "text": "Checked"}),
+    Case("POST", f"{WO}/lines", maintenance, {"version": 1, "minutes": 10}),
+    Case(
+        "POST",
+        f"{WO}/attachments",
+        maintenance,
+        lambda p: {"version": 1, "file_id": p["file_id"]},
+        other_body=lambda p: {"version": 1, "file_id": p["b_file_id"]},
+    ),
+    Case("POST", f"{WO}/cancel", maintenance, {"version": 1}),
+    Case("POST", f"{WO}/start", work_at(), {"version": 2}),
+    Case("POST", f"{WO}/pause", work_at("start"), {"version": 3}),
+    Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
+    Case("POST", f"{WO}/close", work_at("start", "complete"), {"version": 4}),
+    Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
     # incidents
     Case(
         "PATCH",

@@ -56,6 +56,7 @@
   "webhooks": "high",
   "webhooks_out": "high",
   "worker": "high",
+  "workorders": "high",
   "wxproducts": "high",
   "wxwatch": "high"
 }

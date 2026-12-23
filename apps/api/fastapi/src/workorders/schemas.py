@@ -1,0 +1,204 @@
+"""Work order request bodies and public views."""
+
+import uuid
+from datetime import UTC, date
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, ConfigDict, Field, field_validator, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+from .dates import WorkOrderPeriod
+from .models import WorkOrderPriority, WorkOrderStatus
+
+Reference = Annotated[str, Field(min_length=1, max_length=100)]
+Label = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+def storable(value: str) -> str:
+    """PostgreSQL text cannot hold NUL: refuse it here instead of failing later."""
+    if "\x00" in value:
+        raise ValueError("Text cannot contain a NUL character")
+    return value
+
+
+SearchText = Annotated[str, AfterValidator(storable)]
+
+
+class WorkOrderInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @field_validator("*")
+    @classmethod
+    def text_is_storable(cls, value: object) -> object:
+        return storable(value) if isinstance(value, str) else value
+
+
+class WorkOrderAssetCreate(WorkOrderInput):
+    name: Label
+    code: str = Field(
+        min_length=1, max_length=24, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    )
+    kind: Reference
+    place: Label
+    in_service: bool = True
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class WorkOrderAssetUpdate(WorkOrderInput):
+    name: Label | None = None
+    kind: Reference | None = None
+    place: Label | None = None
+    in_service: bool | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class WorkOrderAssetPublic(WorkOrderAssetCreate):
+    id: str
+    created_at: UtcDateTime
+
+
+class WorkOrderCheckCreate(WorkOrderInput):
+    label: Label
+    required: bool = False
+
+
+class WorkOrderTemplateCreate(WorkOrderInput):
+    title: Label
+    description: str = Field(default="", max_length=10000)
+    priority: WorkOrderPriority = WorkOrderPriority.NORMAL
+    category: Reference = "Maintenance"
+    checks: list[WorkOrderCheckCreate] = Field(default_factory=list, max_length=100)
+
+
+class WorkOrderTemplatePublic(WorkOrderTemplateCreate):
+    id: str
+    created_at: UtcDateTime
+
+
+class WorkOrderScheduleCreate(WorkOrderInput):
+    template_id: Reference
+    asset_id: Reference | None = None
+    place: Label | None = None
+    every: int = Field(ge=1, le=1000)
+    unit: WorkOrderPeriod
+    first_due: date = Field(le=date(9900, 12, 31))
+
+    @model_validator(mode="after")
+    def has_target(self) -> Self:
+        if not self.asset_id and not self.place:
+            raise ValueError("Choose an asset or a place")
+        return self
+
+
+class WorkOrderScheduleUpdate(WorkOrderInput):
+    active: bool
+
+
+class WorkOrderSchedulePublic(WorkOrderScheduleCreate):
+    id: str
+    next_due: date
+    active: bool
+    created_at: UtcDateTime
+
+
+class WorkOrderCreate(WorkOrderInput):
+    title: Label
+    description: str = Field(default="", max_length=10000)
+    priority: WorkOrderPriority = WorkOrderPriority.NORMAL
+    category: Reference = "Maintenance"
+    place: Label
+    place_kind: str | None = Field(default=None, min_length=1, max_length=60)
+    place_id: Reference | None = None
+    asset_id: Reference | None = None
+    template_id: Reference | None = None
+    due_at: UtcDateTime | None = None
+
+    @model_validator(mode="after")
+    def validate_details(self) -> Self:
+        if (self.place_kind is None) != (self.place_id is None):
+            raise ValueError("Supply both parts of a place reference")
+        if self.due_at is not None and self.due_at.tzinfo is not None:
+            try:
+                self.due_at = self.due_at.astimezone(UTC).replace(tzinfo=None)
+            except OverflowError as exc:
+                raise ValueError("Due time outside supported range") from exc
+        return self
+
+
+class WorkOrderVersion(WorkOrderInput):
+    version: int = Field(ge=1, le=2147483647)
+
+
+class WorkOrderAssignment(WorkOrderVersion):
+    assigned_to: uuid.UUID | None = None
+    team: Reference | None = None
+
+    @model_validator(mode="after")
+    def one_assignee(self) -> Self:
+        if (self.assigned_to is None) == (self.team is None):
+            raise ValueError("Choose one member or one team")
+        return self
+
+
+class WorkOrderCheckUpdate(WorkOrderVersion):
+    done: bool
+
+
+class WorkOrderCommentCreate(WorkOrderVersion):
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class WorkOrderPhotoCreate(WorkOrderVersion):
+    file_id: uuid.UUID
+
+
+class WorkOrderLineCreate(WorkOrderVersion):
+    minutes: int | None = Field(default=None, ge=1, le=1000000)
+    part: Label | None = None
+    quantity: int | None = Field(default=None, ge=1, le=1000000)
+
+    @model_validator(mode="after")
+    def time_or_parts(self) -> Self:
+        if (self.part is None) != (self.quantity is None) or (self.minutes is None) == (
+            self.part is None
+        ):
+            raise ValueError("Supply minutes or a part with its quantity")
+        return self
+
+
+class WorkOrderPublic(WorkOrderCreate):
+    id: str
+    created_at: UtcDateTime
+    number: str
+    requested_by: uuid.UUID | None
+    assigned_to: uuid.UUID | None
+    team: str | None
+    status: WorkOrderStatus
+    version: int
+    source_kind: str | None
+    source_id: str | None
+    schedule_id: str | None
+    scheduled_for: date | None
+
+
+class WorkOrderCheckPublic(WorkOrderCheckCreate):
+    id: str
+    position: int
+    done_by: uuid.UUID | None
+
+
+class WorkOrderLinePublic(BaseModel):
+    id: str
+    author_id: uuid.UUID
+    created_at: UtcDateTime
+    text: str | None
+    minutes: int | None
+    part: str | None
+    quantity: int | None
+    file_id: uuid.UUID | None
+
+
+class WorkOrderDetail(WorkOrderPublic):
+    checks: list[WorkOrderCheckPublic]
+    lines: list[WorkOrderLinePublic]

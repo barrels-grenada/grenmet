@@ -146,6 +146,14 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="opslog.entries.read",
     ),
+    "workorder-photo": Purpose(
+        app="workorders",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="workorders.orders.read",
+    ),
     "incident-photo": Purpose(
         app="incidents",
         max_bytes=10 * 1024 * 1024,

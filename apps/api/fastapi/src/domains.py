@@ -85,6 +85,7 @@ from src.transport.register import DOMAIN as TRANSPORT
 from src.tropical_systems.register import DOMAIN as TROPICAL_SYSTEMS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
+from src.workorders.register import DOMAIN as WORKORDERS
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
 from src.wxwatch.register import DOMAIN as WXWATCH
 
@@ -101,6 +102,7 @@ DOMAINS: tuple[Domain, ...] = (
     OPSLOG,
     ANALYTICS,
     INCIDENTS,
+    WORKORDERS,
     AVIATIONMET,
     AVIATION_REPORTS,
     CLIMATE_BULLETINS,
@@ -261,6 +263,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "opslog.org",
     "analytics.org",
     "incidents.org",
+    "workorders.org",
     "cases.org",
     "commerce.org",
     "commerce.me",

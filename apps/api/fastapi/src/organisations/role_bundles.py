@@ -6,14 +6,30 @@ organisation-bound permission keys, which each product declares in its manifest
 bundles below are the product's to edit. A registry test requires every key to
 exist with ``binding="organisation"``.
 
-``owner`` and ``admin`` need no grant: they hold every organisation key of every
-entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
-slice S4.
+Owners and admins implicitly hold each entitled product's ordinary keys.
+Grant-only keys require a live bundle even for them (``grants.effective_keys``).
 """
 
 from types import MappingProxyType
 
 from src.auth.permissions import ENTITLEMENT_OF_KEY
+
+_MAINTENANCE_OFFICER = frozenset(
+    {
+        "workorders.orders.report",
+        "workorders.orders.read",
+        "workorders.assets.read",
+        "workorders.templates.read",
+        "workorders.schedules.read",
+        "workorders.orders.start",
+        "workorders.orders.pause",
+        "workorders.orders.complete",
+        "workorders.checks.tick",
+        "workorders.comments.create",
+        "workorders.lines.create",
+        "workorders.photos.attach",
+    }
+)
 
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
@@ -146,6 +162,22 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.entries.edit",
                 "opslog.entries.private",
                 "opslog.settings.manage",
+            }
+        ),
+        "workorders-reporter": frozenset({"workorders.orders.report"}),
+        "workorders-officer": _MAINTENANCE_OFFICER,
+        "workorders-manager": _MAINTENANCE_OFFICER
+        | frozenset(
+            {
+                "workorders.orders.assign",
+                "workorders.orders.close",
+                "workorders.orders.reopen",
+                "workorders.orders.cancel",
+                "workorders.assets.create",
+                "workorders.assets.update",
+                "workorders.templates.create",
+                "workorders.schedules.create",
+                "workorders.schedules.update",
             }
         ),
         # Incidents (ADR-0067). Responders report and work an incident; managers
@@ -486,6 +518,15 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "opslog-supervisor": (
             "Log supervisor",
             "Keep the logs, see private entries and set up logs and categories.",
+        ),
+        "workorders-reporter": ("Maintenance reporter", "Report a maintenance need."),
+        "workorders-officer": (
+            "Maintenance officer",
+            "Read orders, perform work and record evidence.",
+        ),
+        "workorders-manager": (
+            "Maintenance manager",
+            "Assign, close, cancel and reopen work and maintain assets and schedules.",
         ),
         "incidents-responder": (
             "Responder",

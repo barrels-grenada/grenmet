@@ -2,9 +2,9 @@
 
 **Status:** Phase 1 in progress. The first API slices of `opslog`, `incidents`
 and `cases` are built (API only, no screens yet; in release tags since v1.11.0
-and v1.12.0); everything else below is planned  
+and v1.12.0). Phase 2 starts with the work orders API.
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-23
 
 Architecture: ADR-0067.
 
@@ -60,7 +60,7 @@ airport authority is simply the first organisation switched on.
 | Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
 | Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
 | Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
-| Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |
+| Work orders, assets, preventive maintenance | [Maintenance API](../api/workorders-reference.md) (#1880) | `workorders`, phase 2 | GAA-10 |
 | Inspections (quality, pre-operational, ad hoc) | janitorial plans only | `inspections`, phase 2 | GAA-10 |
 | QR codes for any record | janitorial area labels | shared helper, phase 2 | — |
 | Configurable forms and permits | HR `workflow` (named approvers) | extend, phase 2 | GAA-16 |

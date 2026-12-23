@@ -31,6 +31,7 @@ from src.storage.config import StorageConfig
 from src.storage.models import OrgUpload
 from src.storage.service import StorageService
 from src.utils.datetime import utc_now
+from src.workorders.models import WorkOrder, WorkOrderLine
 from tests.bookings.test_business_cover import _body
 from tests.bookings.test_public_bookings import API, _studio
 from tests.factories import make_user
@@ -225,6 +226,7 @@ async def test_an_old_upload_completed_just_now_is_not_swept(
         ("listing-image", "events"),
         ("incident-photo", "incidents"),
         ("opslog-photo", "opslog"),
+        ("workorder-photo", "workorders"),
     ],
 )
 async def test_an_upload_of_another_purpose_is_not_touched(
@@ -322,6 +324,27 @@ async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
     return attachment
 
 
+async def _work_order_photo(db: AsyncSession, org_id: str, file_id: uuid.UUID):
+    user = await make_user(db)
+    order = WorkOrder(
+        organisation_id=org_id,
+        number="WO-2026-0001",
+        title="Repair light",
+        description="",
+        place="Stand 7",
+        priority="normal",
+        category="Maintenance",
+    )
+    db.add(order)
+    await db.flush()
+    photo = WorkOrderLine(
+        organisation_id=org_id, order_id=order.id, author_id=user.id, file_id=file_id
+    )
+    db.add(photo)
+    await db.commit()
+    return photo
+
+
 @pytest.mark.parametrize(
     "column",
     [
@@ -332,6 +355,7 @@ async def _opslog_attachment(db: AsyncSession, org_id: str, file_id: uuid.UUID):
         "events.listings.image_file_id",
         "incidents.attachment.file_id",
         "opslog.entry_attachment.file_id",
+        "workorders.line.file_id",
     ],
 )
 async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goes(
@@ -374,6 +398,10 @@ async def test_a_file_referenced_by_each_column_is_kept_until_that_reference_goe
         elif column == "incidents.attachment.file_id":
             detach = _delete_row(
                 db_async, await _incident_attachment(db_async, org.id, row.id)
+            )
+        elif column == "workorders.line.file_id":
+            detach = _delete_row(
+                db_async, await _work_order_photo(db_async, org.id, row.id)
             )
         else:
             detach = _delete_row(

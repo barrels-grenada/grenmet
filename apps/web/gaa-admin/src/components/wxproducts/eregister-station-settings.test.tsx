@@ -20,7 +20,7 @@ describe("StationSettingsCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "could not be saved"
+      "not certain that the settings were saved"
     );
     expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled();
     expect(amount).toHaveValue("0.7");

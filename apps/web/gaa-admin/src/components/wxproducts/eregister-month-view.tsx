@@ -693,6 +693,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
           {day && isDay(day, month) && can("eregister.days.review") ? (
             <DayReview
               day={day}
+              key={day}
               onDone={refresh}
               seen={scoped.flatMap((row) =>
                 row.observation

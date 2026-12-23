@@ -236,6 +236,12 @@ export function DutyRoster() {
   async function createPeriod() {
     if (!activeDepartmentId) return;
     const range = monthRange(monthDate);
+    const readPeriodsAgain = () =>
+      queryClient.invalidateQueries({
+        queryKey: hrListPeriodsQueryKey({
+          query: { department_id: activeDepartmentId },
+        }),
+      });
     try {
       await createPeriodMutation.mutateAsync({
         body: {
@@ -247,15 +253,11 @@ export function DutyRoster() {
     } catch (error) {
       reportError(error, "roster-create-period");
       toast.error(hrApiErrorMessage(error));
+      // With no answer the period may have been made all the same.
+      await readPeriodsAgain();
       return;
     }
-    await queryClient.invalidateQueries({
-      queryKey: hrListPeriodsQueryKey({
-        query: {
-          department_id: activeDepartmentId,
-        },
-      }),
-    });
+    await readPeriodsAgain();
     toast.success(`Roster period created for ${monthLabel}`);
   }
 

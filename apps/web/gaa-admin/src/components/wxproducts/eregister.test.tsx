@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   settings: vi.fn(),
   putSending: vi.fn(),
+  putSettings: vi.fn(),
   validate: vi.fn(),
 }));
 
@@ -39,7 +40,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterReviewRegisterObservation: vi.fn(),
   eregisterCorrectRegisterObservation: mocks.correct,
   eregisterGetStationSettings: mocks.settings,
-  eregisterPutStationSettings: vi.fn(),
+  eregisterPutStationSettings: mocks.putSettings,
   eregisterPutStationSending: mocks.putSending,
   useAuthGetEffectiveAccess: () => mocks.access(),
 }));
@@ -74,6 +75,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
   mocks.list.mockReset();
   mocks.settings.mockReset();
+  mocks.putSettings.mockReset();
   mocks.validate.mockReset();
   mocks.create.mockReset();
   mocks.accept.mockReset();
@@ -2717,4 +2719,37 @@ describe("a new observation", () => {
     expect(boxValue(HOUR_BOX)).toBe("0813");
     expect(screen.queryByText(OTHER_HOUR)).toBeNull();
   });
+});
+
+const NOT_CERTAIN_SAVED = /not certain that the settings were saved/u;
+const AMOUNTS_NOW = /amounts the station has now/u;
+
+it("reads the station's amounts after a save with no answer, before writing again", async () => {
+  const amounts = (qfe: number) => ({
+    data: {
+      pending: [],
+      qfe_offset_hpa: qfe,
+      qnh_offset_hpa: 0.1,
+      sea_level_offset_hpa: 1,
+      station_id: "78958",
+      total_correction_hpa: 0,
+    },
+  });
+  mocks.settings.mockResolvedValue(amounts(0.3));
+  mocks.putSettings.mockRejectedValue(new TypeError("Failed"));
+  await openNewObservation();
+  const box = () => screen.getByLabelText<HTMLInputElement>("QFE amount (hPa)");
+  const save = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(box().value).toBe("0.3"));
+  fireEvent.change(box(), { target: { value: "0.4" } });
+  save();
+  expect(await screen.findByText(NOT_CERTAIN_SAVED)).toBeTruthy();
+
+  // A colleague's change reached the station in the meantime.
+  mocks.settings.mockResolvedValue(amounts(0.6));
+  save();
+  expect(await screen.findByText(AMOUNTS_NOW)).toBeTruthy();
+  expect(box().value).toBe("0.6");
+  expect(mocks.putSettings).toHaveBeenCalledTimes(1);
 });

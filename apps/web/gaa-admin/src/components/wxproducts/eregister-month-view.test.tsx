@@ -1,5 +1,11 @@
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -177,6 +183,31 @@ describe("MonthWorkbook", () => {
 
     expect(await screen.findByText(NO_REVIEW_ANSWER)).toBeTruthy();
     expect(note).toHaveValue("Checked against the book");
+    expect(
+      screen.getByRole("button", { name: "Review this day" })
+    ).toBeEnabled();
+  });
+
+  it("keeps the note and the late failure of one day off the next", async () => {
+    mocks.list.mockResolvedValue(listing([observation({})]));
+    const held = Promise.withResolvers<never>();
+    mocks.reviewDay.mockReturnValueOnce(held.promise);
+    const view = render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+    await screen.findByText("Historical");
+    fireEvent.change(screen.getByRole("textbox", { name: REVIEW_NOTE }), {
+      target: { value: "Checked against the book" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
+
+    view.rerender(
+      <MonthWorkbook day="2026-10-15" filters={NO_FILTERS} month="2026-10" />
+    );
+    await act(async () => held.reject(new TypeError("Failed")));
+
+    expect(screen.queryByText(NO_REVIEW_ANSWER)).toBeNull();
+    expect(screen.getByRole("textbox", { name: REVIEW_NOTE })).toHaveValue("");
     expect(
       screen.getByRole("button", { name: "Review this day" })
     ).toBeEnabled();

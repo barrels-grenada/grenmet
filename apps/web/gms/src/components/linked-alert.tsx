@@ -5,8 +5,7 @@ import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
 import { toWarningDetail, warningHref } from "@/lib/warning-detail";
 
-const FRAME =
-  "flex flex-col gap-2 rounded-gm-card border border-gm-border bg-gm-surface p-4";
+const FRAME = "ui-card flex flex-col gap-2 p-4";
 
 /**
  * An official warning attached to an editorial post. Its words come live from
@@ -52,7 +51,7 @@ export async function LinkedAlert({
       aria-label={`Official ${what}: ${detail.event}`}
       className={cn(FRAME, className)}
     >
-      <p className="text-gm-heading text-label leading-label flex flex-wrap items-center gap-2 font-bold tracking-wider uppercase">
+      <p className="ui-kicker text-gm-heading flex flex-wrap items-center gap-2">
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official {what}
         <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">

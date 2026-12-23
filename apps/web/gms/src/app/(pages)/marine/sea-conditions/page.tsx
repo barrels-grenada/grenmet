@@ -1,8 +1,12 @@
 import { Measure } from "@/components/measure";
+import { ModelMap } from "@/components/model-map";
 import { PageHeader } from "@/components/page-header";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
-import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
+import { UnavailableNotice } from "@/components/pages/unavailable-notice";
+import { fetchSatelliteLatest, modelMap } from "@/lib/satellite";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Sea conditions",
@@ -15,14 +19,22 @@ export const metadata = {
  */
 const HEIGHT = { places: 2, quantity: "height" } as const;
 
-export default function SeaConditionsPage() {
+export default async function SeaConditionsPage() {
+  const { images } = await fetchSatelliteLatest();
+  const waves = modelMap(images, "waves");
   return (
     <>
       <PageHeader
         description="Sea state around the tri-island state."
         title="Sea conditions"
       />
-      <PlaceholderNotice product="Sea state" />
+      {waves ? (
+        <PageSection heading="Wave heights around us">
+          <ModelMap image={waves} kind="waves" />
+        </PageSection>
+      ) : (
+        <UnavailableNotice product="The wave map" />
+      )}
       <PageSection heading="Sea state scale">
         <InfoTable
           headers={[

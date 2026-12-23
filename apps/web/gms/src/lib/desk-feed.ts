@@ -5,43 +5,31 @@ import {
   isCurrentProduct,
   isProductKind,
   LAND_FORECAST_KINDS,
-  nextClimateIssue,
   productTitle,
   withForecastSchedule,
 } from "@barrelsgd/gms/products";
+
 import { postedLabel } from "@/lib/clock";
-import type { CardPictures, PublishedContent } from "@/lib/cms";
-import { photoCredit } from "@/lib/photo-credit";
-import { STOCK_PICTURES } from "@/lib/stock-pictures";
+import type { PublishedContent } from "@/lib/cms";
 import type { WarningLevel } from "@/lib/warning-level";
 
 /**
- * A picture on an official card: the image of the pinned desk post that is
- * based on that product (owner, 5 Nov 2026), else the CMS "Card pictures"
- * picture for that kind of card (#1149), else the card type's standard photo
- * (owner, 10 Nov 2026), so no official card shows an empty picture.
+ * An issued GMS product as a small link under the desk posts. Its figures stand
+ * in the forecast tabs at the top of the page, so nothing is said twice (owner,
+ * 23 Dec 2026).
  */
-export interface CardPicture {
-  alt: string;
-  credit: string;
-  src: string;
-}
-
-/** An issued GMS product shown as an official card in From the Desk. */
 export interface OfficialCard {
   href: string;
   id: string;
+  /** When it was issued: "Today at 12:00 p.m." */
   issued: string;
-  kind: "briefing" | "outlook" | "marine" | "climate";
-  picture: CardPicture | null;
+  kind: "briefing" | "bulletin" | "climate" | "marine" | "outlook";
   /**
    * Set only when the product is no longer current (the API normally omits
    * those). An expired briefing reads "Expired <time> · next forecast due <time>".
    */
   staleNote: string | null;
-  summary: string;
   title: string;
-  valid: string;
 }
 
 export interface DeskFeed {
@@ -60,10 +48,19 @@ export interface DeskFeed {
   posts: PublishedContent[];
 }
 
-const MAX_POSTS = 8;
+const MAX_POSTS = 5;
+/** Products on the shelf; the rest stand on the issued products page. */
+const MAX_OFFICIAL = 4;
 /** Only the newest three pinned posts lead; any further pins sort by date. */
 const MAX_PINNED_POSTS = 3;
 const FORECAST_KINDS: readonly ProductKind[] = LAND_FORECAST_KINDS;
+/** Products with a fixed time of issue. Everything else is a special bulletin. */
+const REGULAR_KINDS: readonly string[] = [
+  ...FORECAST_KINDS,
+  "marine-forecast",
+  "outlook",
+  "climate-bulletin",
+];
 
 /** A product's local "YYYY-MM-DDTHH:mm" (Grenada) as a posted-style label. */
 function localLabel(value: string | undefined, now: Date): string | null {
@@ -174,59 +171,16 @@ function postTime(post: PublishedContent): number {
   return Date.parse(post.publishedAt ?? post.updatedAt);
 }
 
-/**
- * The picture for a product's official card: the newest pinned desk post based
- * on that product that has an image. Only desk updates count, not report
- * write-ups.
- */
-function pictureFor(
-  productId: string,
-  posts: PublishedContent[],
-  kind: OfficialCard["kind"],
-  cardPictures: CardPictures
-): CardPicture {
-  const post = posts
-    .filter(
-      (item) =>
-        item.collection === "desk-updates" &&
-        item.pinned === true &&
-        item.basedOn?.productId === productId &&
-        item.imageUrl
-    )
-    .sort((a, b) => postTime(b) - postTime(a))[0];
-  if (!post?.imageUrl) return cardPictures[kind] ?? STOCK_PICTURES[kind];
-  return {
-    alt: post.imageAlt ?? "",
-    credit: photoCredit(post.imageCredit),
-    src: post.imageUrl,
-  };
-}
-
 function officialCard(
   product: PublicPublishedProduct,
   kind: OfficialCard["kind"],
-  now: Date,
-  picture: CardPicture | null
+  now: Date
 ): OfficialCard | null {
   if (!isProductKind(product.kind)) return null;
   const values = withForecastSchedule(product.kind, product.values);
-  const current = isInForce(product, now);
   const validTo = localLabel(values.validTo, now);
-  const summary =
-    {
-      briefing: values.summary,
-      outlook: values.systems ?? values.formation,
-      marine: values.synopsis,
-      // The first of these that the issue has reads as the card's paragraph;
-      // `summary` is the first-version field of older Climate Bulletins.
-      climate:
-        values.precipOutlook ||
-        values.droughtOutlook ||
-        values.generalImplications ||
-        values.summary,
-    }[kind] ?? "";
   let staleNote: string | null = null;
-  if (!current) {
+  if (!isInForce(product, now)) {
     if (kind === "briefing") {
       staleNote = expiredBriefingNote(validTo, now);
     } else if (kind === "marine") {
@@ -239,44 +193,11 @@ function officialCard(
     staleNote,
     href: `/weather/issued/${product.id}`,
     id: product.id,
-    issued: `Issued ${localLabel(values.issuedAt, now) ?? postedLabel(product.publishedAt, now)}`,
+    issued:
+      localLabel(values.issuedAt, now) ?? postedLabel(product.publishedAt, now),
     kind,
-    picture,
-    summary: summary.trim(),
     title: productTitle(product.kind),
-    valid: cardValidity(kind, values, validTo),
   };
-}
-
-function cardValidity(
-  kind: OfficialCard["kind"],
-  values: Record<string, string>,
-  validTo: string | null
-) {
-  if (kind === "climate") return nextIssueLabel(values.issuedAt);
-  return validTo ? `Valid until ${validTo}` : (values.validity ?? "");
-}
-
-/** "Next issue 15 December" for a Climate Bulletin issued on `issuedAt` (Grenada local). */
-export function nextIssueLabel(issuedAt: string | undefined): string {
-  const day = (issuedAt ?? "").slice(0, 10);
-  // Only claim a next issue when this one followed the monthly schedule.
-  if (!day.endsWith("-15"))
-    return day ? "Issued outside the monthly schedule" : "";
-  const next = nextClimateIssue(
-    day
-      ? new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000)
-          .toISOString()
-          .slice(0, 10)
-      : ""
-  );
-  if (!next) return "";
-  const label = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(Date.parse(`${next}T12:00:00Z`));
-  return `Next issue ${label}`;
 }
 
 /**
@@ -289,7 +210,6 @@ export function nextIssueLabel(issuedAt: string | undefined): string {
  * ones stay in the row. With the issue time unknown, every desk post waits.
  */
 export function buildDeskFeed({
-  cardPictures = {},
   level,
   now = new Date(),
   posts,
@@ -297,8 +217,6 @@ export function buildDeskFeed({
   productsAvailable = true,
   warningIssuedAt = null,
 }: {
-  /** The CMS pictures by kind of card; none when the CMS cannot be read. */
-  cardPictures?: CardPictures;
   level: WarningLevel;
   now?: Date;
   posts: PublishedContent[];
@@ -315,36 +233,24 @@ export function buildDeskFeed({
   const marine = newest(products, ["marine-forecast"]);
   const outlook = newest(products, ["outlook"]);
   const climate = newest(products, ["climate-bulletin"]);
+  // A special bulletin or advisory in force comes before the daily products.
+  const bulletins = products
+    .filter(
+      (product) =>
+        !REGULAR_KINDS.includes(product.kind) && isInForce(product, now)
+    )
+    .sort((a, b) => issuedTime(b) - issuedTime(a))
+    // The forecasts of the day keep a place, however many bulletins there are.
+    .slice(0, MAX_OFFICIAL - 2);
   const official = [
-    briefing &&
-      officialCard(
-        briefing,
-        "briefing",
-        now,
-        pictureFor(briefing.id, posts, "briefing", cardPictures)
-      ),
-    marine &&
-      officialCard(
-        marine,
-        "marine",
-        now,
-        pictureFor(marine.id, posts, "marine", cardPictures)
-      ),
-    outlook &&
-      officialCard(
-        outlook,
-        "outlook",
-        now,
-        pictureFor(outlook.id, posts, "outlook", cardPictures)
-      ),
-    climate &&
-      officialCard(
-        climate,
-        "climate",
-        now,
-        pictureFor(climate.id, posts, "climate", cardPictures)
-      ),
-  ].filter((card): card is OfficialCard => Boolean(card));
+    ...bulletins.map((product) => officialCard(product, "bulletin", now)),
+    briefing && officialCard(briefing, "briefing", now),
+    marine && officialCard(marine, "marine", now),
+    outlook && officialCard(outlook, "outlook", now),
+    climate && officialCard(climate, "climate", now),
+  ]
+    .filter((card): card is OfficialCard => Boolean(card))
+    .slice(0, MAX_OFFICIAL);
   // Up to three pinned posts lead the desk posts (owner, 1 Nov 2026), newest
   // first; any further pinned posts sort with the rest by date.
   const newestFirst = [...posts].sort((a, b) => postTime(b) - postTime(a));

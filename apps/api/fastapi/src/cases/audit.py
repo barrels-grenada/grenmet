@@ -8,6 +8,15 @@ built yet; when it is, its text is marked sensitive here too.
 
 from src.audit import registry
 
+from .hazard_models import (
+    Hazard,
+    HazardAssessment,
+    HazardCaseLink,
+    HazardClass,
+    HazardClassSeed,
+    HazardControl,
+    HazardControlCheck,
+)
 from .models import (
     Case,
     CaseAction,
@@ -33,6 +42,13 @@ INVESTIGATION_SENSITIVE = (
 
 def register() -> None:
     for model, record_type, label in (
+        (Hazard, "hazard", "Hazard"),
+        (HazardAssessment, "hazard_assessment", "Hazard risk assessment"),
+        (HazardControl, "hazard_control", "Hazard control"),
+        (HazardControlCheck, "hazard_control_check", "Hazard control check"),
+        (HazardCaseLink, "hazard_case_link", "Hazard and case link"),
+        (HazardClass, "hazard_class", "Hazard class"),
+        (HazardClassSeed, "hazard_class_seed", "Hazard class list seed"),
         (Case, "case", "Case"),
         (CaseRiskAssessment, "case_risk_assessment", "Case risk assessment"),
         (CaseAction, "case_action", "Corrective action"),

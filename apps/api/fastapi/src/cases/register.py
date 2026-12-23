@@ -9,7 +9,7 @@ DOMAIN = Domain(
     name="cases",
     mounts=(Mount("cases.org", "src.cases.router:router"),),
     schemas=("cases",),
-    model_modules=("src.cases.models",),
+    model_modules=("src.cases.models", "src.cases.hazard_models"),
     registrations=(
         "src.cases.audit",
         "src.cases.record_links",

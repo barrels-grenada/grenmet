@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { passInvalidReasonSchema } from "./passInvalidReasonSchema.js";
 
 /**
  * PassCheckPublic
@@ -13,6 +14,7 @@ export const passCheckPublicSchema = z.object({
    * Valid
    */
   valid: z.boolean(),
+  reason: z.union([passInvalidReasonSchema, z.null().nullable()]).optional(),
   /**
    * Level
    */

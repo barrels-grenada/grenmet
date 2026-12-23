@@ -12298,8 +12298,10 @@ export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
 export { passActionSchema } from "./passActionSchema.js";
 export { passApplicationSchema } from "./passApplicationSchema.js";
+export { passApprovalSchema } from "./passApprovalSchema.js";
 export { passCheckPublicSchema } from "./passCheckPublicSchema.js";
 export {
+  passesApproveBodySchema,
   passesApproveErrorSchema,
   passesApproveHeadersSchema,
   passesApproveHeaderXBarrelsOrganisationSchema,
@@ -12569,6 +12571,7 @@ export {
   passesSubmitStatus409Schema,
   passesSubmitStatus422Schema,
 } from "./passesSubmitSchema.js";
+export { passInvalidReasonSchema } from "./passInvalidReasonSchema.js";
 export { passIssueSchema } from "./passIssueSchema.js";
 export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
@@ -12583,7 +12586,7 @@ export { passNumberSchema } from "./passNumberSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
 export { passReasonSchema } from "./passReasonSchema.js";
-export { passRefusalSchema } from "./passRefusalSchema.js";
+export { passReviewReasonSchema } from "./passReviewReasonSchema.js";
 export { passSearchSchema } from "./passSearchSchema.js";
 export { passStatusSchema } from "./passStatusSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";

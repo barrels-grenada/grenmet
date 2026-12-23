@@ -26,7 +26,7 @@ type PassesSearchResponses = {
 
 /**
  * `POST /api/v1/passes/org/search`
- * @description Filter by status, work waiting for you, expiry horizon or literal search text.
+ * @description Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.
  * @summary Search pass applications
  */
 export function passesSearch<ThrowOnError extends boolean = true>(

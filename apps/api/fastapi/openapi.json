@@ -100613,7 +100613,7 @@
           "passes"
         ],
         "summary": "Search pass applications",
-        "description": "Filter by status, work waiting for you, expiry horizon or literal search text.",
+        "description": "Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
         "operationId": "passesSearch",
         "security": [
           {
@@ -100982,7 +100982,7 @@
           "passes"
         ],
         "summary": "Approve an application",
-        "description": "Another member must approve the application.",
+        "description": "Another member approves, names the version they read and sets the last day, within the longest period of the level. `allow_second` permits a second valid pass for this person.",
         "operationId": "passesApprove",
         "security": [
           {
@@ -101019,6 +101019,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassApproval"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -101099,7 +101109,7 @@
           "passes"
         ],
         "summary": "Refuse an application",
-        "description": "Record the reason for a final refusal. Set `withdraw_approval` to refuse an application that was already approved and has no card yet; without it that is a 409.",
+        "description": "Record the reason for a final refusal of the version that was read. An approved application can still be refused until its card is issued.",
         "operationId": "passesRefuse",
         "security": [
           {
@@ -101141,7 +101151,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassRefusal"
+                "$ref": "#/components/schemas/PassReviewReason"
               }
             }
           }
@@ -101226,7 +101236,7 @@
           "passes"
         ],
         "summary": "Return an application for corrections",
-        "description": "Explain what the applicant must correct.",
+        "description": "Explain what the applicant must correct in the version that was read.",
         "operationId": "passesReturnApplication",
         "security": [
           {
@@ -101268,7 +101278,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassReason"
+                "$ref": "#/components/schemas/PassReviewReason"
               }
             }
           }
@@ -101724,7 +101734,7 @@
           "passes"
         ],
         "summary": "Issue an approved pass",
-        "description": "Both dates are inclusive in Grenada. Replacement ends the previous card immediately.",
+        "description": "The last day is the one that was approved. Both dates are inclusive in Grenada. A replacement or change of details ends the previous card immediately. Never your own pass.",
         "operationId": "passesIssue",
         "security": [
           {
@@ -101851,7 +101861,7 @@
           "passes"
         ],
         "summary": "Check a pass number",
-        "description": "Return validity, level and dates only. An unknown number is invalid.",
+        "description": "Return validity, one reason when a pass has ended, the level and the dates only. An unknown number is invalid without a reason.",
         "operationId": "passesCheck",
         "security": [
           {
@@ -113002,9 +113012,28 @@
             "format": "uuid",
             "title": "Id"
           },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
           "applicant_name": {
             "type": "string",
             "title": "Applicant Name"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
           },
           "company": {
             "type": "string",
@@ -113111,6 +113140,10 @@
             ],
             "title": "Valid To"
           },
+          "second_allowed": {
+            "type": "boolean",
+            "title": "Second Allowed"
+          },
           "issued_by": {
             "anyOf": [
               {
@@ -113139,7 +113172,10 @@
         "type": "object",
         "required": [
           "id",
+          "version",
           "applicant_name",
+          "account_name",
+          "mine",
           "company",
           "phone",
           "action",
@@ -113155,10 +113191,12 @@
           "number",
           "valid_from",
           "valid_to",
+          "second_allowed",
           "issued_by",
           "issued_at"
         ],
-        "title": "AccessPassPublic"
+        "title": "AccessPassPublic",
+        "description": "``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for."
       },
       "AccessRequestCreate": {
         "properties": {
@@ -156617,11 +156655,47 @@
         ],
         "title": "PassApplication"
       },
+      "PassApproval": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "allow_second": {
+            "type": "boolean",
+            "title": "Allow Second",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "last_day"
+        ],
+        "title": "PassApproval"
+      },
       "PassCheckPublic": {
         "properties": {
           "valid": {
             "type": "boolean",
             "title": "Valid"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassInvalidReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "level": {
             "anyOf": [
@@ -156665,6 +156739,19 @@
         ],
         "title": "PassCheckPublic"
       },
+      "PassInvalidReason": {
+        "type": "string",
+        "enum": [
+          "lost",
+          "revoked",
+          "ended",
+          "returned",
+          "replaced",
+          "left"
+        ],
+        "title": "PassInvalidReason",
+        "description": "All the desk learns about a pass that is not valid."
+      },
       "PassIssue": {
         "properties": {
           "number": {
@@ -156677,18 +156764,12 @@
             "type": "string",
             "format": "date",
             "title": "Valid From"
-          },
-          "valid_to": {
-            "type": "string",
-            "format": "date",
-            "title": "Valid To"
           }
         },
         "type": "object",
         "required": [
           "number",
-          "valid_from",
-          "valid_to"
+          "valid_from"
         ],
         "title": "PassIssue"
       },
@@ -156710,6 +156791,13 @@
             "type": "boolean",
             "title": "Enabled",
             "default": true
+          },
+          "max_months": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Max Months",
+            "default": 24
           }
         },
         "type": "object",
@@ -156749,7 +156837,7 @@
         ],
         "title": "PassReason"
       },
-      "PassRefusal": {
+      "PassReviewReason": {
         "properties": {
           "reason": {
             "type": "string",
@@ -156757,17 +156845,19 @@
             "minLength": 1,
             "title": "Reason"
           },
-          "withdraw_approval": {
-            "type": "boolean",
-            "title": "Withdraw Approval",
-            "default": false
+          "version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version"
           }
         },
         "type": "object",
         "required": [
-          "reason"
+          "reason",
+          "version"
         ],
-        "title": "PassRefusal"
+        "title": "PassReviewReason"
       },
       "PassSearch": {
         "properties": {
@@ -156784,6 +156874,11 @@
           "waiting": {
             "type": "boolean",
             "title": "Waiting",
+            "default": false
+          },
+          "to_collect": {
+            "type": "boolean",
+            "title": "To Collect",
             "default": false
           },
           "expiring_days": {

@@ -5,15 +5,17 @@
 **Last updated:** 2026-12-23
 
 Use an account session and `X-Barrels-Organisation` under `/api/v1/passes/org`.
-The organisation must have `passes` enabled. There are no API key scopes or
-default grants. An owner with two-step sign-in can grant and revoke roles for
-others through the [team routes](organisations-reference.md). Owners, admins
-and superusers need a named grant to use any operation below.
+The organisation must have `passes` enabled. There are no API key scopes.
+
+Applying is not confidential: its keys are ordinary, so owners and administrators can
+apply without a role. The desk's and the manager's keys are grant-only. An owner with
+two-step sign-in gives and ends those roles through the
+[team routes](organisations-reference.md) without holding them.
 
 ## Routes and roles
 
 Paths below are relative. Permission keys start with `passes.`. All roles
-can use `GET /levels` (`levels.read`). Paged responses contain `data`, `count`,
+can use `GET /levels` (`levels.read`, or `applications.read` for the team). Paged responses contain `data`, `count`,
 `page` and `size`. Counts apply the same filters as the page.
 
 | Role | Method and path | Key suffix |
@@ -26,6 +28,7 @@ can use `GET /levels` (`levels.read`). Paged responses contain `data`, `count`,
 | Manager | POST /applications/{pass_id}/return | applications.return |
 | Manager | POST /applications/{pass_id}/reject | applications.refuse |
 | Manager | POST /applications/{pass_id}/revoke | cards.revoke |
+| Manager | GET /api/v1/audit/passes/{organisation_id} | history.read |
 | `passes-security-desk` | POST /applications/{pass_id}/issue | cards.issue |
 | Desk | POST /applications/{pass_id}/lost | cards.lost |
 | Desk | POST /cards/{pass_id}/return | cards.return |
@@ -39,43 +42,61 @@ can use `GET /levels` (`levels.read`). Paged responses contain `data`, `count`,
 
 The initial level codes are `restricted` (whole restricted area),
 `ramp-terminal` (ramp and terminal), `ramp-operator` (vehicle operator on
-the ramp), `terminal` (terminal building) and `landside`. PUT a code, label
-and enabled flag to add or override an organisation choice. The application
+the ramp), `terminal` (terminal building) and `landside`. PUT a code, label,
+enabled flag and `max_months` (default 24) to add or override an organisation choice. The application
 keeps the label selected at submission. Disabling a level blocks new selections.
 
 Submit `applicant_name`, `company`, `phone`, `level_code`, `action`,
 `conditions_version` and `agreed: true`. The API records the signed-in account
 and acceptance time. Actions are `new`, `renewal`, `replacement`,
-`change_details` and `other` (requires `note`). Renewal and replacement
-require `previous_id` belonging to the same account and organisation.
+`change_details` and `other` (requires `note`). Renewal, replacement
+and change of details require `previous_id` belonging to the same account and
+organisation.
 
 | From | Allowed next states |
 | --- | --- |
 | submitted | approved, refused, changes_requested |
 | changes_requested | submitted, with a corrected application and fresh agreement |
-| approved | issued, or refused with `withdraw_approval: true` |
+| approved | issued, or refused while there is no card |
 | issued | returned, lost, revoked, replaced, expired |
+| replaced | returned, when the old card is handed in |
 
 All other states are final. A return for correction, refusal, loss or
-revocation requires a nonblank `reason`. Self-approval is forbidden (403).
+revocation requires a nonblank `reason`. Nobody decides on
+or issues their own pass, whatever roles they hold (403). Approve, return and reject
+carry the `version` that was read; when the application changed since, the answer is
+409. The approver sets `last_day`, at most `max_months` of the level from today, and
+may set `allow_second`. The applicant must be an active member at approval and at
+issue (409).
 Row locks serialise decisions. Issue
 takes the applicant's account lock first, as account deletion does. An incompatible move or duplicate issue
 returns 409. A foreign record ID and an unknown ID both return 404.
 
-Issue supplies `number`, `valid_from` and `valid_to`. The API records the
-issuer and time. Numbers are case-insensitive and unique within the
-organisation. Each pass can have one issued successor. Renewal leaves the
-prior card on its original dates. Replacement immediately ends an issued
-card in the same transaction. A lost predecessor remains lost.
+Issue supplies `number` and `valid_from`. The approved last day stands, and the level
+must still be in use (409). The API records the issuer and time. Numbers are
+case-insensitive and unique within the organisation. A replacement (also of a card
+already handed in) or a change of details ends an issued predecessor in the same
+transaction. A lost predecessor remains lost. A renewal leaves the prior card on its
+own dates, so its first day comes after them. One person has one valid pass on any
+day: an overlapping second one is refused at issue (409) unless the approver allowed
+it.
+
+The answer shows the name on the account that applied (`account_name`) beside the typed
+name, and `mine`. `note` and the reason of a refusal or return are for the manager and
+the applicant; the desk gets null. The applicant never sees who issued the card.
 
 ## Desk and privacy
 
-- POST a JSON body with `number` to check. The only fields returned are
-  `valid`, `level`, `valid_from` and `valid_to`. Foreign and unknown numbers
-  give the same false result with null details. Both dates are inclusive in
-  Grenada. The check enforces midnight independently of worker progress.
+- POST a JSON body with `number` to check. The answer holds `valid`, `reason`, `level`,
+  `valid_from` and `valid_to`, nothing about the person. `reason` is `lost`, `revoked`,
+  `ended`, `returned`, `replaced` or `left`, and null for a valid pass, one not yet
+  begun and an unknown number. Foreign and unknown numbers give the same answer. The
+  check applies midnight in Grenada itself.
+- A pass counts as not valid (`left`) as soon as the holder is no longer an active
+  member. `to_collect: true` in the search lists those cards until they are returned.
+  Membership is read live: somebody who joins again before that has a valid pass again.
 - Search accepts `status`, `q` (literal name, company or number),
-  `expiring_days` and `waiting`. Waiting selects other applicants' submissions
+  `expiring_days`, `to_collect` and `waiting`. Waiting selects other applicants' submissions
   for managers, approved applications for the desk and corrections for the
   applicant. Use `?waiting=true` on the applicant's paged JSON export.
 - Visitor passes record `visitor`, `company`, `host`, `escort` and `hours`
@@ -84,11 +105,12 @@ card in the same transaction. A lost predecessor remains lost.
 - The hourly worker records each 30-day and 7-day reminder with its
   notification. It catches up a missed threshold while the pass is still
   issued and unexpired. When both were missed, or a pass is issued for
-  seven days or less, one reminder is sent. The holder must still have
-  applicant access.
+  seven days or less, one reminder is sent. A renewed pass gets none. The
+  holder must still have applicant access.
 - Loss and revocation enqueue `opslog.entry_post` with a generic message,
-  time and opaque record reference. Audit excludes personal and free-text
-  values. Account deletion revokes issued passes, clears applicant details
+  time and opaque record reference. The change history is a
+  subject of its own (`passes`), read with `history.read`, and excludes personal and
+  free-text values. Account deletion revokes issued passes, clears applicant details
   and unlinks applications. The number remains reserved against reuse.
   Visitor, host and escort are free text without an account link. Account
   deletion and export never guess identity by name.

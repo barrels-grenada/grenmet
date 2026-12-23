@@ -20,8 +20,4 @@ export const passIssueSchema = z.object({
    * Valid From
    */
   valid_from: z.iso.date(),
-  /**
-   * Valid To
-   */
-  valid_to: z.iso.date(),
 });

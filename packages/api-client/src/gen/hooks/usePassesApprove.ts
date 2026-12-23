@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { passesApprove } from "../clients/passesApprove.js";
 import type { AccessPassPublic } from "../models/AccessPassPublic.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { PassApproval } from "../models/PassApproval.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesApproveOptions = {
-  body?: never;
+  body: PassApproval;
   path: {
     pass_id: string;
   };
@@ -52,10 +53,11 @@ export function passesApproveMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return passesApprove({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -65,7 +67,7 @@ export function passesApproveMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/approve`
- * @description Another member must approve the application.
+ * @description Another member approves, names the version they read and sets the last day, within the longest period of the level. `allow_second` permits a second valid pass for this person.
  * @summary Approve an application
  */
 export function usePassesApprove<TContext>(

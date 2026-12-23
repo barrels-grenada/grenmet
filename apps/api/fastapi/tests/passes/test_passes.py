@@ -23,6 +23,7 @@ from src.organisations.models import (
     Membership,
     MembershipGrant,
     MembershipRole,
+    MembershipStatus,
     new_grant_id,
 )
 from src.passes import expiry
@@ -78,13 +79,16 @@ async def _grant(db: AsyncSession, org: str, user: User, role: str) -> None:
     await db.commit()
 
 
-def _issue(number: str) -> dict[str, str]:
-    today = local_today()
-    return {
-        "number": number,
-        "valid_from": today.isoformat(),
-        "valid_to": (today + timedelta(days=40)).isoformat(),
-    }
+def _day(offset: int) -> str:
+    return (local_today() + timedelta(days=offset)).isoformat()
+
+
+def _issue(number: str, first: int = 0) -> dict[str, str]:
+    return {"number": number, "valid_from": _day(first)}
+
+
+def _reject(version: int = 1) -> dict[str, Any]:
+    return REASON | {"version": version}
 
 
 @dataclass
@@ -115,12 +119,25 @@ class World:
         assert row["status"] == "submitted"
         return f"/applications/{row['id']}"
 
-    async def issue(self, number: str, **changes: object) -> str:
+    async def approve(
+        self, path: str, *, code: int = 200, last: int = 40, **changes: object
+    ) -> dict[str, Any]:
+        body = {"version": 1, "last_day": _day(last)} | changes
+        return await self.post(self.manager, path + "/approve", body, code)
+
+    async def issue(
+        self, number: str, *, first: int = 0, last: int = 40, **changes: object
+    ) -> str:
         path = await self.submit(**changes)
-        await self.post(self.manager, path + "/approve")
-        row = await self.post(self.desk, path + "/issue", _issue(number))
+        await self.approve(path, last=last)
+        row = await self.post(self.desk, path + "/issue", _issue(number, first))
         assert row["issued_by"] == str(self.desk.id)
         return path
+
+    async def check(self, number: str) -> tuple[bool, str | None]:
+        answer = await self.post(self.desk, "/check", {"number": number})
+        assert set(answer) == {"valid", "reason", "level", "valid_from", "valid_to"}
+        return answer["valid"], answer["reason"]
 
 
 async def _world(client: httpx.AsyncClient, db: AsyncSession) -> World:
@@ -156,14 +173,21 @@ async def test_only_explicit_roles(
         ),
         apps=("passes", "events"),
     )
-    for user in (owner, admin, member):
-        response = await async_client.get(
-            API + "/levels", headers=headers_for(user, org.id)
+    # Applying is not confidential: an owner or administrator can, a member needs the
+    # role. The desk's and the manager's work is closed to all three.
+    for user, code in ((owner, 201), (admin, 201), (member, 403)):
+        applied = await async_client.post(
+            API + "/applications", headers=headers_for(user, org.id), json=FORM
         )
-        assert response.status_code == 403
+        assert applied.status_code == code
+        for path in ("/check", "/search", "/visitors"):
+            closed = await async_client.post(
+                API + path, headers=headers_for(user, org.id), json={"number": "P1"}
+            )
+            assert closed.status_code == 403
     target = await _membership(db_async, org.id, member)
     url = f"/api/v1/organisations/org/members/{target.id}/grants"
-    body = {"role_key": "passes-applicant"}
+    body = {"role_key": "passes-security-desk"}
     for user in (owner, admin):
         assert (
             await async_client.post(url, headers=headers_for(user, org.id), json=body)
@@ -172,7 +196,7 @@ async def test_only_explicit_roles(
     granted = await async_client.post(url, headers=headers, json=body)
     assert granted.status_code == 201, granted.text
     assert (
-        await async_client.get(API + "/levels", headers=headers_for(member, org.id))
+        await async_client.get(API + "/visitors", headers=headers_for(member, org.id))
     ).status_code == 200
     revoke = f"/api/v1/organisations/org/grants/{granted.json()['id']}/revoke"
     assert (
@@ -180,11 +204,11 @@ async def test_only_explicit_roles(
     ).status_code == 403
     assert (await async_client.post(revoke, headers=headers)).status_code == 200
     assert (
-        await async_client.get(API + "/levels", headers=headers_for(member, org.id))
+        await async_client.get(API + "/visitors", headers=headers_for(member, org.id))
     ).status_code == 403
     assert (await async_client.post(url, headers=headers, json=body)).status_code == 201
-    # The applicant also manages an independent team. Losing applicant
-    # access cannot break a grant supported by that role.
+    # The desk officer also manages an independent team. Losing the desk
+    # cannot break a grant supported by that role.
     for recipient, grantor in ((member, other_owner), (admin, member)):
         unrelated = MembershipGrant(
             id=new_grant_id(),
@@ -207,7 +231,7 @@ async def test_only_explicit_roles(
     await db_async.refresh(unrelated)
     assert unrelated.revoked_at is None
     assert (
-        await async_client.get(API + "/levels", headers=headers_for(member, org.id))
+        await async_client.get(API + "/visitors", headers=headers_for(member, org.id))
     ).status_code == 403
 
 
@@ -218,24 +242,41 @@ async def test_review_and_competing_decisions(
     for change in ({"action": "other"}, {"action": "renewal"}, {"agreed": False}):
         await w.post(w.applicant, "/applications", FORM | change, 422)
     path = await w.submit()
-    await w.post(w.desk, path + "/approve", code=403)
-    await _grant(db_async, w.org, w.applicant, "security-manager")
-    await w.post(w.applicant, path + "/approve", code=403)
+    approval = {"version": 1, "last_day": _day(40)}
+    await w.post(w.desk, path + "/approve", approval, 403)
+    # Nobody decides on or issues their own, whatever roles they hold.
+    for role in ("security-manager", "security-desk"):
+        await _grant(db_async, w.org, w.applicant, role)
+    await w.post(w.applicant, path + "/approve", approval, 403)
+    await w.post(w.applicant, path + "/return", _reject(), 403)
+    await w.post(w.applicant, path + "/reject", _reject(), 403)
     assert (await w.post(w.applicant, "/search", {"waiting": True}))["count"] == 0
-    await w.post(w.manager, path + "/return", {"reason": " "}, 422)
-    await w.post(w.manager, path + "/return", REASON)
-    await w.post(w.applicant, path + "/resubmit", FORM)
+    await w.post(w.manager, path + "/return", {"reason": " ", "version": 1}, 422)
+    await w.post(w.manager, path + "/return", _reject())
+    corrected = await w.post(w.applicant, path + "/resubmit", FORM)
+    assert corrected["version"] == 3
+    # A decision on what was read before the correction counts for nothing.
+    await w.approve(path, code=409)
+    await w.post(w.manager, path + "/reject", _reject(1), 409)
     await _grant(db_async, w.org, w.desk, "security-manager")
     results = await asyncio.gather(
         async_client.post(
-            API + path + "/approve", headers=headers_for(w.manager, w.org)
+            API + path + "/approve",
+            headers=headers_for(w.manager, w.org),
+            json=approval | {"version": 3},
         ),
         async_client.post(
-            API + path + "/reject", headers=headers_for(w.desk, w.org), json=REASON
+            API + path + "/reject",
+            headers=headers_for(w.desk, w.org),
+            json=_reject(3),
         ),
     )
     assert sorted(r.status_code for r in results) == [200, 409]
     await w.post(w.manager, path + "/issue", _issue("P1"), 403)
+    own = await w.submit()
+    await w.approve(own)
+    await w.post(w.applicant, own + "/issue", _issue("P1"), 403)
+    assert (await w.post(w.applicant, "/search", {"waiting": True}))["count"] == 0
 
 
 async def test_isolation_search_replacement_and_number_uniqueness(
@@ -264,12 +305,13 @@ async def test_isolation_search_replacement_and_number_uniqueness(
     before = await a.post(a.desk, "/check", {"number": "P1"})
     assert before == {
         "valid": True,
+        "reason": None,
         "level": "Landside",
-        "valid_from": _issue("P1")["valid_from"],
-        "valid_to": _issue("P1")["valid_to"],
+        "valid_from": _day(0),
+        "valid_to": _day(40),
     }
     new = await a.submit(**previous)
-    await a.post(a.manager, new + "/approve")
+    await a.approve(new)
     await a.post(a.desk, new + "/issue", _issue("p1"), 409)
     assert (await a.post(a.desk, "/check", {"number": "P1"}))["valid"]
     await a.post(a.desk, new + "/issue", _issue("P2"))
@@ -304,7 +346,9 @@ async def test_levels_are_local_and_renewal_keeps_the_previous_record(
     edit["enabled"] = True
     assert (await async_client.put(url, headers=editor, json=edit)).status_code == 200
     previous = old.split("/")[-1]
-    renewed = await w.issue("NEXT", action="renewal", previous_id=previous)
+    renewed = await w.issue(
+        "NEXT", first=41, last=400, action="renewal", previous_id=previous
+    )
     details = (await async_client.get(API + renewed, headers=editor)).json()
     assert details["previous_id"] == previous
     assert details["level"] == "Public concourse"
@@ -449,14 +493,13 @@ async def test_an_approval_can_be_withdrawn_and_never_revives_a_revoked_pass(
     old = await w.issue("P1")
     previous = old.split("/")[-1]
     new = await w.submit(action="renewal", previous_id=previous)
-    await w.post(w.manager, new + "/approve")
+    await w.approve(new)
     await w.post(w.manager, old + "/revoke", REASON)
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 1
-    # A plain refusal never overturns an approval the person has not seen.
-    await w.post(w.manager, new + "/reject", REASON, 409)
-    withdraw = REASON | {"withdraw_approval": True}
-    refused = await w.post(w.manager, new + "/reject", withdraw)
+    # Naming the approved version says the person has seen the approval.
+    await w.post(w.manager, new + "/reject", _reject(1), 409)
+    refused = await w.post(w.manager, new + "/reject", _reject(2))
     assert refused["status"] == "refused"
     assert (await w.post(w.desk, "/search", {"waiting": True}))["count"] == 0
     await w.post(w.desk, new + "/issue", _issue("P2"), 409)
@@ -472,7 +515,7 @@ async def test_loss_and_replacement_at_once_leave_the_old_pass_invalid(
     w = await _world(async_client, db_async)
     old = await w.issue("P1")
     new = await w.submit(action="replacement", previous_id=old.split("/")[-1])
-    await w.post(w.manager, new + "/approve")
+    await w.approve(new)
     headers = headers_for(w.desk, w.org)
     lost, issued = await asyncio.gather(
         async_client.post(API + old + "/lost", headers=headers, json=REASON),
@@ -492,7 +535,7 @@ async def test_issue_waits_for_an_account_deletion_in_progress(
     w = await _world(async_client, db_async)
     old = await w.issue("P1")
     new = await w.submit(action="replacement", previous_id=old.split("/")[-1])
-    await w.post(w.manager, new + "/approve")
+    await w.approve(new)
     async with async_session_factory() as other:
         person = await grants.lock_user(other, w.applicant.id)
         issuing = asyncio.create_task(
@@ -538,7 +581,7 @@ async def test_text_with_a_nul_character_is_refused(
     for field in ("applicant_name", "company", "phone", "note", "conditions_version"):
         await w.post(w.applicant, "/applications", FORM | {field: nul}, 422)
     path = await w.submit()
-    await w.post(w.manager, path + "/return", {"reason": nul}, 422)
+    await w.post(w.manager, path + "/return", {"reason": nul, "version": 1}, 422)
     await w.post(w.manager, "/search", {"q": nul}, 422)
     for field in ("visitor", "company", "host", "escort"):
         await w.post(w.desk, "/visitors", VISIT | {field: nul}, 422)
@@ -548,3 +591,171 @@ async def test_text_with_a_nul_character_is_refused(
         json={"code": "gate", "label": nul},
     )
     assert level.status_code == 422
+
+
+async def test_the_approver_sets_the_last_day_within_the_level_and_it_leaves_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    editor = headers_for(w.manager, w.org)
+    levels = (await async_client.get(API + "/levels", headers=editor)).json()
+    assert {level["max_months"] for level in levels} == {24}
+    level = {"code": "landside", "label": "Landside", "max_months": 1}
+    url = API + "/levels"
+    for body in (level, level | {"label": "Public side"}):
+        saved = await async_client.put(url, headers=editor, json=body)
+        assert saved.status_code == 200
+    path = await w.submit()
+    await w.approve(path, last=-1, code=422)
+    await w.approve(path, last=40, code=422)
+    await w.approve(path, last=20)
+    early = {"number": "P1", "valid_from": _day(-60)}
+    await w.post(w.desk, path + "/issue", early, 422)
+    await w.post(w.desk, path + "/issue", _issue("P1", first=21), 422)
+    off = level | {"enabled": False}
+    assert (await async_client.put(url, headers=editor, json=off)).status_code == 200
+    await w.post(w.desk, path + "/issue", _issue("P1"), 409)
+    assert (await async_client.put(url, headers=editor, json=level)).status_code == 200
+    issued = await w.post(w.desk, path + "/issue", _issue("P1"))
+    assert issued["valid_to"] == _day(20)
+
+    history = f"/api/v1/audit/passes/{w.org}"
+    seen = await async_client.get(history, headers=editor)
+    assert seen.status_code == 200, seen.text
+    assert "Public side" in seen.text
+    row = await _membership(db_async, w.org, w.desk)
+    row.role = MembershipRole.ADMIN.value
+    await db_async.commit()
+    for user in (w.desk, w.applicant):
+        closed = await async_client.get(history, headers=headers_for(user, w.org))
+        assert closed.status_code in (403, 404)
+    other = await _world(async_client, db_async)
+    foreign = await async_client.get(
+        history, headers=headers_for(other.manager, other.org)
+    )
+    assert foreign.status_code in (403, 404)
+    general = await async_client.get(
+        f"/api/v1/audit/platform_organisation/{w.org}",
+        headers=headers_for(w.desk, w.org),
+    )
+    assert general.status_code == 200
+    assert "access_pass" not in general.text
+
+
+async def test_a_pass_of_somebody_who_left_is_invalid_at_once_and_to_collect(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    card = await w.issue("P1")
+    waiting = await w.submit()
+    approved = await w.submit()
+    await w.approve(approved)
+    collect = {"to_collect": True}
+    assert (await w.post(w.desk, "/search", collect))["count"] == 0
+    row = await _membership(db_async, w.org, w.applicant)
+    row.status = MembershipStatus.REMOVED.value
+    await db_async.commit()
+    assert await w.check("P1") == (False, "left")
+    listed = await w.post(w.desk, "/search", collect)
+    assert [p["number"] for p in listed["data"]] == ["P1"]
+    await w.approve(waiting, code=409)
+    await w.post(w.desk, approved + "/issue", _issue("P2"), 409)
+    await w.post(w.desk, "/cards/" + card.split("/")[-1] + "/return")
+    assert await w.check("P1") == (False, "returned")
+    assert (await w.post(w.desk, "/search", collect))["count"] == 0
+
+
+async def test_one_valid_pass_for_one_person_unless_the_approver_allows_a_second(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    first = await w.issue("P1")
+    second = await w.submit()
+    await w.approve(second)
+    await w.post(w.desk, second + "/issue", _issue("P2"), 409)
+    third = await w.submit()
+    assert (await w.approve(third, allow_second=True))["second_allowed"]
+    await w.post(w.desk, third + "/issue", _issue("P3"))
+    assert await w.check("P1") == await w.check("P3") == (True, None)
+    await w.post(w.desk, "/cards/" + third.split("/")[-1] + "/return")
+
+    changed = {"action": "change_details"}
+    await w.post(w.applicant, "/applications", FORM | changed, 422)
+    previous = first.split("/")[-1]
+    await w.issue("P4", previous_id=previous, **changed)
+    assert await w.check("P1") == (False, "replaced")
+    assert await w.check("P4") == (True, None)
+    # The old card can still be handed in, and nothing revives it.
+    await w.post(w.desk, f"/cards/{previous}/return")
+    assert await w.check("P1") == (False, "returned")
+
+
+async def test_a_damaged_card_that_was_handed_in_can_be_replaced(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    previous = (await w.issue("P1")).split("/")[-1]
+    await w.post(w.desk, f"/cards/{previous}/return")
+    await w.issue("P2", action="replacement", previous_id=previous)
+    assert await w.check("P1") == (False, "returned")
+    assert await w.check("P2") == (True, None)
+
+
+@pytest.mark.parametrize(
+    ("action", "reason"), [("lost", "lost"), ("revoke", "revoked")]
+)
+async def test_the_check_names_one_reason(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, action: str, reason: str
+) -> None:
+    w = await _world(async_client, db_async)
+    path = await w.issue("P1")
+    actor = w.manager if action == "revoke" else w.desk
+    await w.post(actor, f"{path}/{action}", REASON)
+    assert await w.check("P1") == (False, reason)
+    assert await w.check("UNKNOWN") == (False, None)
+
+
+async def test_each_reader_sees_what_is_meant_for_them(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    w.applicant.first_name, w.applicant.last_name = "Ada", "Stone"
+    db_async.add(w.applicant)
+    await db_async.commit()
+    path = await w.submit(note="Private note")
+    await w.post(w.manager, path + "/reject", _reject())
+    await w.issue("P1")
+
+    desk = await w.post(w.desk, "/search", {})
+    assert {(p["note"], p["reason"]) for p in desk["data"]} == {(None, None)}
+    assert not any(p["mine"] for p in desk["data"])
+    one = await async_client.get(API + path, headers=headers_for(w.desk, w.org))
+    assert (one.json()["note"], one.json()["reason"]) == (None, None)
+    manager = await w.post(w.manager, "/search", {"status": "refused"})
+    [refused] = manager["data"]
+    assert (refused["note"], refused["reason"]) == ("Private note", "Private reason")
+    assert refused["account_name"] == "Ada Stone"
+    assert refused["applicant_name"] == FORM["applicant_name"]
+    mine = await async_client.get(
+        API + "/personal-data", headers=headers_for(w.applicant, w.org)
+    )
+    assert all(p["mine"] and p["issued_by"] is None for p in mine.json()["data"])
+    assert str(w.desk.id) not in mine.text
+    assert "Private reason" in mine.text
+
+
+async def test_no_reminder_for_a_pass_that_was_renewed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = (await w.issue("P1")).split("/")[-1]
+    await w.issue("P2", first=41, last=400, action="renewal", previous_id=old)
+    midnight = local_to_utc(local_today() + timedelta(days=41), time.min, GRENADA)
+    await expiry.process(db_async, now=midnight - timedelta(days=6))
+    await db_async.commit()
+    notices = await db_async.scalars(
+        select(Notification).where(Notification.recipient_user_id == w.applicant.id)
+    )
+    assert notices.all() == []
+    await expiry.process(db_async, now=midnight)
+    assert (await db_async.get_one(AccessPass, uuid.UUID(old))).status == "expired"

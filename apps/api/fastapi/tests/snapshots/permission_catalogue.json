@@ -2332,7 +2332,7 @@
       "binding": "organisation",
       "entitlement": "passes",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Export my applications"
     },
@@ -2356,7 +2356,7 @@
       "binding": "organisation",
       "entitlement": "passes",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Resubmit a corrected application"
     },
@@ -2372,7 +2372,7 @@
       "binding": "organisation",
       "entitlement": "passes",
       "risk": "standard",
-      "grant_only": true,
+      "grant_only": false,
       "audit_reads": false,
       "description": "Apply for a pass"
     },
@@ -2416,11 +2416,19 @@
       "audit_reads": false,
       "description": "Revoke an issued pass"
     },
-    "passes.levels.read": {
+    "passes.history.read": {
       "binding": "organisation",
       "entitlement": "passes",
       "risk": "standard",
       "grant_only": true,
+      "audit_reads": false,
+      "description": "Read the change history of passes"
+    },
+    "passes.levels.read": {
+      "binding": "organisation",
+      "entitlement": "passes",
+      "risk": "standard",
+      "grant_only": false,
       "audit_reads": false,
       "description": "List access levels"
     },

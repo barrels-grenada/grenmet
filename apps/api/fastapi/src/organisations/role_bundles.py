@@ -147,7 +147,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.settings.manage",
             }
         ),
-        # Pass operations require explicit grants, even for owners and admins.
+        # Passes (#1888). Applying is ordinary. The security team's roles are grant-only.
         "passes-applicant": frozenset(
             {
                 "passes.levels.read",
@@ -158,18 +158,17 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "passes-security-manager": frozenset(
             {
-                "passes.levels.read",
                 "passes.levels.save",
                 "passes.applications.read",
                 "passes.applications.approve",
                 "passes.applications.return",
                 "passes.applications.refuse",
                 "passes.cards.revoke",
+                "passes.history.read",
             }
         ),
         "passes-security-desk": frozenset(
             {
-                "passes.levels.read",
                 "passes.applications.read",
                 "passes.cards.issue",
                 "passes.cards.lost",

@@ -8627,7 +8627,10 @@ export type { ParkingPermitSubmit } from "./models/ParkingPermitSubmit.js";
 export type { PassAction } from "./models/PassAction.js";
 export { passAction } from "./models/PassAction.js";
 export type { PassApplication } from "./models/PassApplication.js";
+export type { PassApproval } from "./models/PassApproval.js";
 export type { PassCheckPublic } from "./models/PassCheckPublic.js";
+export type { PassInvalidReason } from "./models/PassInvalidReason.js";
+export { passInvalidReason } from "./models/PassInvalidReason.js";
 export type { PassIssue } from "./models/PassIssue.js";
 export type { PasskeyCeremonyVerify } from "./models/PasskeyCeremonyVerify.js";
 export type { PasskeyEligibility } from "./models/PasskeyEligibility.js";
@@ -8642,7 +8645,7 @@ export type { PassNumber } from "./models/PassNumber.js";
 export type { PassportStopPublic } from "./models/PassportStopPublic.js";
 export type { PassportTrailPublic } from "./models/PassportTrailPublic.js";
 export type { PassReason } from "./models/PassReason.js";
-export type { PassRefusal } from "./models/PassRefusal.js";
+export type { PassReviewReason } from "./models/PassReviewReason.js";
 export type { PassSearch } from "./models/PassSearch.js";
 export type { PassStatus } from "./models/PassStatus.js";
 export { passStatus } from "./models/PassStatus.js";
@@ -21858,8 +21861,10 @@ export { parkingPermitPublicSchema } from "./zod/parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./zod/parkingPermitSubmitSchema.js";
 export { passActionSchema } from "./zod/passActionSchema.js";
 export { passApplicationSchema } from "./zod/passApplicationSchema.js";
+export { passApprovalSchema } from "./zod/passApprovalSchema.js";
 export { passCheckPublicSchema } from "./zod/passCheckPublicSchema.js";
 export {
+  passesApproveBodySchema,
   passesApproveErrorSchema,
   passesApproveHeadersSchema,
   passesApproveHeaderXBarrelsOrganisationSchema,
@@ -22129,6 +22134,7 @@ export {
   passesSubmitStatus409Schema,
   passesSubmitStatus422Schema,
 } from "./zod/passesSubmitSchema.js";
+export { passInvalidReasonSchema } from "./zod/passInvalidReasonSchema.js";
 export { passIssueSchema } from "./zod/passIssueSchema.js";
 export { passkeyCeremonyVerifySchema } from "./zod/passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./zod/passkeyEligibilitySchema.js";
@@ -22143,7 +22149,7 @@ export { passNumberSchema } from "./zod/passNumberSchema.js";
 export { passportStopPublicSchema } from "./zod/passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./zod/passportTrailPublicSchema.js";
 export { passReasonSchema } from "./zod/passReasonSchema.js";
-export { passRefusalSchema } from "./zod/passRefusalSchema.js";
+export { passReviewReasonSchema } from "./zod/passReviewReasonSchema.js";
 export { passSearchSchema } from "./zod/passSearchSchema.js";
 export { passStatusSchema } from "./zod/passStatusSchema.js";
 export { passwordResetSignInResponseSchema } from "./zod/passwordResetSignInResponseSchema.js";

@@ -6,15 +6,15 @@
 import * as z from "zod";
 
 /**
- * PassRefusal
+ * PassReviewReason
  */
-export const passRefusalSchema = z.object({
+export const passReviewReasonSchema = z.object({
   /**
    * Reason
    */
   reason: z.string().min(1).max(500),
   /**
-   * Withdraw Approval
+   * Version
    */
-  withdraw_approval: z.boolean().optional().default(false),
+  version: z.int().min(1).max(2147483647),
 });

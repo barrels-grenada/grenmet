@@ -13,8 +13,4 @@ export type PassIssue = {
    * Format: `date`
    */
   valid_from: string;
-  /**
-   * Format: `date`
-   */
-  valid_to: string;
 };

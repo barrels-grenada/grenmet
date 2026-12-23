@@ -13,11 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { passesReturnApplication } from "../clients/passesReturnApplication.js";
 import type { AccessPassPublic } from "../models/AccessPassPublic.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PassReason } from "../models/PassReason.js";
+import type { PassReviewReason } from "../models/PassReviewReason.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesReturnApplicationOptions = {
-  body: PassReason;
+  body: PassReviewReason;
   path: {
     pass_id: string;
   };
@@ -67,7 +67,7 @@ export function passesReturnApplicationMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/return`
- * @description Explain what the applicant must correct.
+ * @description Explain what the applicant must correct in the version that was read.
  * @summary Return an application for corrections
  */
 export function usePassesReturnApplication<TContext>(

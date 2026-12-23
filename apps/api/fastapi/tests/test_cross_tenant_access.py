@@ -1273,13 +1273,13 @@ async def pass_returned(w: World) -> Params:
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-applicant")
     row = await _made(w, PASS_BASE, PASS_FORM)
-    await _made(w, f"{PASS_BASE}/{row['id']}/return", REASON, by=manager)
+    await _made(w, f"{PASS_BASE}/{row['id']}/return", PASS_REVIEW, by=manager)
     return {"pass_id": row["id"]}
 
 
 async def pass_approved(w: World) -> Params:
     params = await pass_submitted(w)
-    await _made(w, PASS_PATH.format(**params) + "/approve")
+    await _made(w, PASS_PATH.format(**params) + "/approve", PASS_APPROVAL)
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-security-desk")
     return params
@@ -1480,7 +1480,12 @@ OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
 DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
-PASS_ISSUE = {"number": "MATRIX", "valid_from": "2026-01-01", "valid_to": DUE}
+PASS_REVIEW = REASON | {"version": 1}
+PASS_APPROVAL = {"version": 1, "last_day": DUE}
+PASS_ISSUE = {
+    "number": "MATRIX",
+    "valid_from": datetime.now(UTC).date().isoformat(),
+}
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
@@ -1834,9 +1839,9 @@ CASES: list[Case] = [
     ),
     # passes
     Case("GET", PASS_PATH, pass_submitted),
-    Case("POST", PASS_PATH + "/approve", pass_submitted),
-    Case("POST", PASS_PATH + "/reject", pass_submitted, REASON),
-    Case("POST", PASS_PATH + "/return", pass_submitted, REASON),
+    Case("POST", PASS_PATH + "/approve", pass_submitted, PASS_APPROVAL),
+    Case("POST", PASS_PATH + "/reject", pass_submitted, PASS_REVIEW),
+    Case("POST", PASS_PATH + "/return", pass_submitted, PASS_REVIEW),
     Case("POST", PASS_PATH + "/resubmit", pass_returned, PASS_FORM),
     Case("POST", PASS_PATH + "/issue", pass_approved, PASS_ISSUE),
     Case("POST", PASS_PATH + "/lost", pass_issued, REASON),

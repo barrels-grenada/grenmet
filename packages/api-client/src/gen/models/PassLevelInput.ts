@@ -18,4 +18,10 @@ export type PassLevelInput = {
    * @default true
    */
   enabled?: boolean;
+  /**
+   * @minimum 1
+   * @maximum 120
+   * @default 24
+   */
+  max_months?: number;
 };

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.notifications import events
 from src.notifications import service as notifications
@@ -38,6 +39,12 @@ def register() -> None:
 
 async def process(session: AsyncSession, *, now: datetime) -> int:
     today = utc_to_local(now, GRENADA).date()
+    successor = aliased(AccessPass)
+    renewed = (
+        select(successor.id)
+        .where(successor.previous_id == AccessPass.id, successor.issued_at.is_not(None))
+        .exists()
+    )
     due = (
         select(AccessPass)
         .where(
@@ -46,10 +53,12 @@ async def process(session: AsyncSession, *, now: datetime) -> int:
             or_(
                 AccessPass.valid_to < today,
                 and_(
+                    ~renewed,
                     AccessPass.valid_to <= today + timedelta(days=30),
                     AccessPass.reminded_30.is_(False),
                 ),
                 and_(
+                    ~renewed,
                     AccessPass.valid_to <= today + timedelta(days=7),
                     AccessPass.reminded_7.is_(False),
                 ),

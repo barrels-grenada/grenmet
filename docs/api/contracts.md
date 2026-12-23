@@ -4018,7 +4018,8 @@ Adding an outcome code or an optional field is additive; removing one is breakin
 
 [Pass applications, security checks and visitors](passes-reference.md) use
 `/api/v1/passes/org/`, an account session, the organisation header and the
-`passes` entitlement. Each operation requires an explicit role grant.
+`passes` entitlement. Owners and administrators can apply; the work of the desk and the
+manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
 

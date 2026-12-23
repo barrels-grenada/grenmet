@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { accessPassPublicSchema } from "./accessPassPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { passReasonSchema } from "./passReasonSchema.js";
+import { passReviewReasonSchema } from "./passReviewReasonSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -24,6 +24,7 @@ export const passesReturnApplicationHeaderXBarrelsOrganisationSchema = z
 
 /**
  * AccessPassPublic
+ * ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
  */
 export const passesReturnApplicationStatus200Schema = accessPassPublicSchema;
 
@@ -77,9 +78,9 @@ export const passesReturnApplicationErrorSchema = z.union([
 ]);
 
 /**
- * PassReason
+ * PassReviewReason
  */
-export const passesReturnApplicationBodySchema = passReasonSchema;
+export const passesReturnApplicationBodySchema = passReviewReasonSchema;
 
 export const passesReturnApplicationPathSchema = z.object({
   pass_id: passesReturnApplicationPathPassIdSchema,

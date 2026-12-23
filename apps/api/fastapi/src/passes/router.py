@@ -7,15 +7,23 @@ from fastapi import APIRouter, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationDep
 
 from . import dependencies as deps
 from . import schemas, service
-from .models import PassStatus
+from .models import AccessPass, PassStatus
 
 router = APIRouter(prefix="/passes", tags=["passes"])
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
+
+
+async def _committed(session: SessionDep, org: OrgContext, row: AccessPass) -> Any:
+    """Commit, and answer with what this caller may see."""
+    [answer] = await service.present(session, org, [row])
+    await session.commit()
+    return answer
 
 
 @router.get(
@@ -60,9 +68,7 @@ async def save_level(
 async def submit(
     *, session: SessionDep, org: deps.Submit, payload: schemas.PassApplication
 ) -> Any:
-    row = await service.submit(session, org, payload)
-    await session.commit()
-    return row
+    return await _committed(session, org, await service.submit(session, org, payload))
 
 
 @router.get(
@@ -91,7 +97,7 @@ async def export_own(
     response_model=schemas.AccessPassPage,
     status_code=status.HTTP_200_OK,
     summary="Search pass applications",
-    description="Filter by status, work waiting for you, expiry horizon or literal search text.",
+    description="Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
     operation_id="passesSearch",
     responses=READ_ERRORS,
 )
@@ -117,7 +123,8 @@ async def search(
 async def read_application(
     *, session: SessionDep, org: deps.Reader, pass_id: uuid.UUID
 ) -> Any:
-    return await service.get_pass(session, org.organisation_id, pass_id)
+    row = await service.get_pass(session, org.organisation_id, pass_id)
+    return (await service.present(session, org, [row]))[0]
 
 
 @router.post(
@@ -137,8 +144,7 @@ async def resubmit(
     payload: schemas.PassApplication,
 ) -> Any:
     row = await service.submit(session, org, payload, pass_id)
-    await session.commit()
-    return row
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -146,14 +152,19 @@ async def resubmit(
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
     summary="Approve an application",
-    description="Another member must approve the application.",
+    description="Another member approves, names the version they read and sets the last day, within the longest period of the level. `allow_second` permits a second valid pass for this person.",
     operation_id="passesApprove",
     responses=WRITE_ERRORS,
 )
-async def approve(*, session: SessionDep, org: deps.Approve, pass_id: uuid.UUID) -> Any:
-    row = await service.decide(session, org, pass_id, PassStatus.APPROVED)
-    await session.commit()
-    return row
+async def approve(
+    *,
+    session: SessionDep,
+    org: deps.Approve,
+    pass_id: uuid.UUID,
+    payload: schemas.PassApproval,
+) -> Any:
+    row = await service.approve(session, org, pass_id, payload)
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -161,7 +172,7 @@ async def approve(*, session: SessionDep, org: deps.Approve, pass_id: uuid.UUID)
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
     summary="Refuse an application",
-    description="Record the reason for a final refusal. Set `withdraw_approval` to refuse an application that was already approved and has no card yet; without it that is a 409.",
+    description="Record the reason for a final refusal of the version that was read. An approved application can still be refused until its card is issued.",
     operation_id="passesRefuse",
     responses=WRITE_ERRORS,
 )
@@ -170,18 +181,10 @@ async def refuse(
     session: SessionDep,
     org: deps.Refuse,
     pass_id: uuid.UUID,
-    payload: schemas.PassRefusal,
+    payload: schemas.PassReviewReason,
 ) -> Any:
-    row = await service.decide(
-        session,
-        org,
-        pass_id,
-        PassStatus.REFUSED,
-        payload.reason,
-        withdraw_approval=payload.withdraw_approval,
-    )
-    await session.commit()
-    return row
+    row = await service.turn_down(session, org, pass_id, PassStatus.REFUSED, payload)
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -189,7 +192,7 @@ async def refuse(
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
     summary="Return an application for corrections",
-    description="Explain what the applicant must correct.",
+    description="Explain what the applicant must correct in the version that was read.",
     operation_id="passesReturnApplication",
     responses=WRITE_ERRORS,
 )
@@ -198,13 +201,12 @@ async def return_application(
     session: SessionDep,
     org: deps.ReturnApplication,
     pass_id: uuid.UUID,
-    payload: schemas.PassReason,
+    payload: schemas.PassReviewReason,
 ) -> Any:
-    row = await service.decide(
-        session, org, pass_id, PassStatus.CHANGES_REQUESTED, payload.reason
+    row = await service.turn_down(
+        session, org, pass_id, PassStatus.CHANGES_REQUESTED, payload
     )
-    await session.commit()
-    return row
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -223,9 +225,8 @@ async def report_loss(
     pass_id: uuid.UUID,
     payload: schemas.PassReason,
 ) -> Any:
-    row = await service.decide(session, org, pass_id, PassStatus.LOST, payload.reason)
-    await session.commit()
-    return row
+    row = await service.end(session, org, pass_id, PassStatus.LOST, payload.reason)
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -244,11 +245,8 @@ async def revoke(
     pass_id: uuid.UUID,
     payload: schemas.PassReason,
 ) -> Any:
-    row = await service.decide(
-        session, org, pass_id, PassStatus.REVOKED, payload.reason
-    )
-    await session.commit()
-    return row
+    row = await service.end(session, org, pass_id, PassStatus.REVOKED, payload.reason)
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -263,9 +261,8 @@ async def revoke(
 async def return_card(
     *, session: SessionDep, org: deps.ReturnCard, pass_id: uuid.UUID
 ) -> Any:
-    row = await service.decide(session, org, pass_id, PassStatus.RETURNED)
-    await session.commit()
-    return row
+    row = await service.end(session, org, pass_id, PassStatus.RETURNED)
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -273,7 +270,7 @@ async def return_card(
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
     summary="Issue an approved pass",
-    description="Both dates are inclusive in Grenada. Replacement ends the previous card immediately.",
+    description="The last day is the one that was approved. Both dates are inclusive in Grenada. A replacement or change of details ends the previous card immediately. Never your own pass.",
     operation_id="passesIssue",
     responses=WRITE_ERRORS,
 )
@@ -285,8 +282,7 @@ async def issue(
     payload: schemas.PassIssue,
 ) -> Any:
     row = await service.issue(session, org, pass_id, payload)
-    await session.commit()
-    return row
+    return await _committed(session, org, row)
 
 
 @router.post(
@@ -294,7 +290,7 @@ async def issue(
     response_model=schemas.PassCheckPublic,
     status_code=status.HTTP_200_OK,
     summary="Check a pass number",
-    description="Return validity, level and dates only. An unknown number is invalid.",
+    description="Return validity, one reason when a pass has ended, the level and the dates only. An unknown number is invalid without a reason.",
     operation_id="passesCheck",
     responses=READ_ERRORS,
 )

@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { AccessPassPublic } from "../models/AccessPassPublic.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { PassApproval } from "../models/PassApproval.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesApproveResponses = {
@@ -26,13 +27,13 @@ type PassesApproveResponses = {
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/approve`
- * @description Another member must approve the application.
+ * @description Another member approves, names the version they read and sets the last day, within the longest period of the level. `allow_second` permits a second valid pass for this person.
  * @summary Approve an application
  */
 export function passesApprove<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: never;
+      body: PassApproval;
       path: {
         pass_id: string;
       };
@@ -51,6 +52,7 @@ export function passesApprove<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/passes/org/applications/{pass_id}/approve",
       security: [securitySchemes.OAuth2PasswordBearer],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

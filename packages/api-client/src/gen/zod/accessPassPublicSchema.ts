@@ -9,6 +9,7 @@ import { passStatusSchema } from "./passStatusSchema.js";
 
 /**
  * AccessPassPublic
+ * ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
  */
 export const accessPassPublicSchema = z.object({
   /**
@@ -16,9 +17,21 @@ export const accessPassPublicSchema = z.object({
    */
   id: z.uuid(),
   /**
+   * Version
+   */
+  version: z.int(),
+  /**
    * Applicant Name
    */
   applicant_name: z.string(),
+  /**
+   * Account Name
+   */
+  account_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Mine
+   */
+  mine: z.boolean(),
   /**
    * Company
    */
@@ -79,6 +92,10 @@ export const accessPassPublicSchema = z.object({
    * Valid To
    */
   valid_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Second Allowed
+   */
+  second_allowed: z.boolean(),
   /**
    * Issued By
    */

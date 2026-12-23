@@ -3,8 +3,11 @@
  * Do not edit manually.
  */
 
+import type { PassInvalidReason } from "./PassInvalidReason.js";
+
 export type PassCheckPublic = {
   valid: boolean;
+  reason?: PassInvalidReason | null;
   level?: string | null;
   valid_from?: string | null;
   valid_to?: string | null;

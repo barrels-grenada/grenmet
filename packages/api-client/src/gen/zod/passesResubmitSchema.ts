@@ -24,6 +24,7 @@ export const passesResubmitHeaderXBarrelsOrganisationSchema = z
 
 /**
  * AccessPassPublic
+ * ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
  */
 export const passesResubmitStatus200Schema = accessPassPublicSchema;
 

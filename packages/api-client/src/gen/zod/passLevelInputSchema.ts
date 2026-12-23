@@ -24,4 +24,8 @@ export const passLevelInputSchema = z.object({
    * Enabled
    */
   enabled: z.boolean().optional().default(true),
+  /**
+   * Max Months
+   */
+  max_months: z.int().min(1).max(120).optional().default(24),
 });

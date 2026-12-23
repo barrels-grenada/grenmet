@@ -32,6 +32,21 @@ class PassAction(str, Enum):
     OTHER = "other"
 
 
+class PassInvalidReason(str, Enum):
+    """All the desk learns about a pass that is not valid."""
+
+    LOST = "lost"
+    REVOKED = "revoked"
+    ENDED = "ended"
+    RETURNED = "returned"
+    REPLACED = "replaced"
+    LEFT = "left"
+
+
+#: The longest period of a pass on a level nobody has changed.
+DEFAULT_MAX_MONTHS = 24
+
+
 class PassLevel(Base):
     """Organisation additions and overrides of the five defaults."""
 
@@ -48,6 +63,7 @@ class PassLevel(Base):
     code: Mapped[str] = mapped_column(sa.String(40))
     label: Mapped[str] = mapped_column(sa.String(100))
     enabled: Mapped[bool]
+    max_months: Mapped[int] = mapped_column(default=DEFAULT_MAX_MONTHS)
 
 
 class AccessPass(Base):
@@ -89,10 +105,14 @@ class AccessPass(Base):
     status: Mapped[str] = mapped_column(
         sa.String(24), default=PassStatus.SUBMITTED.value
     )
+    #: Counts every move. A reviewer names the version they read.
+    version: Mapped[int] = mapped_column(default=1)
     reason: Mapped[str | None] = mapped_column(sa.String(500))
     number: Mapped[str | None] = mapped_column(sa.String(40))
     valid_from: Mapped[date | None]
+    #: The last day, set by the approver.
     valid_to: Mapped[date | None]
+    second_allowed: Mapped[bool] = mapped_column(default=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_at: Mapped[datetime | None]
     reminded_30: Mapped[bool] = mapped_column(default=False)

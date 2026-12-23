@@ -23,6 +23,7 @@ export const passesReadApplicationHeaderXBarrelsOrganisationSchema = z
 
 /**
  * AccessPassPublic
+ * ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
  */
 export const passesReadApplicationStatus200Schema = accessPassPublicSchema;
 

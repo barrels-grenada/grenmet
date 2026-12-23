@@ -6,12 +6,18 @@
 import type { PassAction } from "./PassAction.js";
 import type { PassStatus } from "./PassStatus.js";
 
+/**
+ * @description ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
+ */
 export type AccessPassPublic = {
   /**
    * Format: `uuid`
    */
   id: string;
+  version: number;
   applicant_name: string;
+  account_name: string | null;
+  mine: boolean;
   company: string;
   phone: string;
   action: PassAction;
@@ -33,6 +39,7 @@ export type AccessPassPublic = {
   number: string | null;
   valid_from: string | null;
   valid_to: string | null;
+  second_allowed: boolean;
   issued_by: string | null;
   issued_at: string | null;
 };

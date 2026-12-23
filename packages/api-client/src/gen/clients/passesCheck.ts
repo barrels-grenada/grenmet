@@ -26,7 +26,7 @@ type PassesCheckResponses = {
 
 /**
  * `POST /api/v1/passes/org/check`
- * @description Return validity, level and dates only. An unknown number is invalid.
+ * @description Return validity, one reason when a pass has ended, the level and the dates only. An unknown number is invalid without a reason.
  * @summary Check a pass number
  */
 export function passesCheck<ThrowOnError extends boolean = true>(

@@ -27,7 +27,7 @@ type PassesIssueResponses = {
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/issue`
- * @description Both dates are inclusive in Grenada. Replacement ends the previous card immediately.
+ * @description The last day is the one that was approved. Both dates are inclusive in Grenada. A replacement or change of details ends the previous card immediately. Never your own pass.
  * @summary Issue an approved pass
  */
 export function passesIssue<ThrowOnError extends boolean = true>(

@@ -16,6 +16,10 @@ export const passSearchSchema = z.object({
    */
   waiting: z.boolean().optional().default(false),
   /**
+   * To Collect
+   */
+  to_collect: z.boolean().optional().default(false),
+  /**
    * Expiring Days
    */
   expiring_days: z

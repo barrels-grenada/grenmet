@@ -11,6 +11,10 @@ export type PassSearch = {
    * @default false
    */
   waiting?: boolean;
+  /**
+   * @default false
+   */
+  to_collect?: boolean;
   expiring_days?: number | null;
   q?: string | null;
 };

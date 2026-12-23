@@ -1,4 +1,8 @@
-"""Airport passes (ADR-0067). No API key or default member access."""
+"""Airport passes (ADR-0067). No API key or default member access.
+
+Applying is not confidential: its keys are ordinary, so owners and administrators hold
+them. The keys of the security team are grant-only.
+"""
 
 from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
@@ -16,7 +20,6 @@ DOMAIN = Domain(
             "List access levels",
             binding="organisation",
             entitlement="passes",
-            grant_only=True,
         ),
         PermissionDef(
             "passes.levels.save",
@@ -30,14 +33,12 @@ DOMAIN = Domain(
             "Apply for a pass",
             binding="organisation",
             entitlement="passes",
-            grant_only=True,
         ),
         PermissionDef(
             "passes.applications.export",
             "Export my applications",
             binding="organisation",
             entitlement="passes",
-            grant_only=True,
         ),
         PermissionDef(
             "passes.applications.read",
@@ -51,7 +52,6 @@ DOMAIN = Domain(
             "Resubmit a corrected application",
             binding="organisation",
             entitlement="passes",
-            grant_only=True,
         ),
         PermissionDef(
             "passes.applications.approve",
@@ -126,6 +126,13 @@ DOMAIN = Domain(
         PermissionDef(
             "passes.visitors.read",
             "List visitor passes that are out",
+            binding="organisation",
+            entitlement="passes",
+            grant_only=True,
+        ),
+        PermissionDef(
+            "passes.history.read",
+            "Read the change history of passes",
             binding="organisation",
             entitlement="passes",
             grant_only=True,

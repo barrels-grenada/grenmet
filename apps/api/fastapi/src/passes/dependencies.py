@@ -2,10 +2,18 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from src.organisations.dependencies import OrgContext, require_org_permission
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_any_permission,
+    require_org_permission,
+)
 
 ListLevels = Annotated[
-    OrgContext, Depends(require_org_permission("passes.levels.read"))
+    OrgContext,
+    # The team's roles hold only grant-only keys, so they read the levels with their own.
+    Depends(
+        require_org_any_permission(("passes.levels.read", "passes.applications.read"))
+    ),
 ]
 SaveLevel = Annotated[OrgContext, Depends(require_org_permission("passes.levels.save"))]
 Submit = Annotated[

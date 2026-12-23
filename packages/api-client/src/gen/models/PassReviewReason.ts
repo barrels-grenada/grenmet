@@ -3,14 +3,15 @@
  * Do not edit manually.
  */
 
-export type PassRefusal = {
+export type PassReviewReason = {
   /**
    * @minLength 1
    * @maxLength 500
    */
   reason: string;
   /**
-   * @default false
+   * @minimum 1
+   * @maximum 2147483647
    */
-  withdraw_approval?: boolean;
+  version: number;
 };

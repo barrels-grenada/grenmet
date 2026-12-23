@@ -5,10 +5,11 @@
 ``tests/test_schema_health.py`` checks what our migrations build. This command looks at
 the databases themselves, where the tables have their real size and use: which missing
 index matters, which rule does not hold, what differs from the migrations, which index
-nobody reads, which tables are large or read in full, and which statements take long.
+nobody reads, which tables are large or often searched without an index, and which
+statements take long.
 
-It changes nothing: every connection is read-only, a statement ends after 30 seconds and
-waits 2 seconds for a lock. It prints names, counts and sizes, never a row, a value or the
+It changes nothing: every connection is read-only and has to stand within 10 seconds, a
+statement ends after 30 seconds and waits 2 seconds for a lock. It prints names, counts and sizes, never a row, a value or the
 address of a database. The exit code is 1 when a database could not be read; a finding
 never changes it. The CMS keeps its own database, which this command does not know.
 """
@@ -35,18 +36,21 @@ from src.utils.datetime import utc_now
 
 Row = dict[str, Any]
 
+#: A server that takes the call and then says nothing must not hold up the others.
+CONNECT_SECONDS = 10
+
 #: What the database image itself brings (infra/docker), not our migrations.
 FROM_THE_IMAGE = frozenset({("extension_in_public", "postgis")})
 
-#: Checks for a rule the database does not hold up.
-WEAK_RULES = (
-    "constraint_not_enforced",
-    "constraint_not_validated",
-    "invalid_index",
-    "id_without_foreign_key",
-    "status_without_rule",
-    "no_primary_key",
-)
+#: Checks for a rule the database does not hold up, and what that means.
+WEAK_RULES = {
+    "constraint_not_enforced": "no row is checked",
+    "constraint_not_validated": "new rows are checked, the old ones never were",
+    "invalid_index": "its build failed, no query uses it",
+    "id_without_foreign_key": "an id may lead nowhere",
+    "status_without_rule": "any text is taken",
+    "no_primary_key": "two rows can be the same",
+}
 
 # The planner's estimate, or the count kept since the last analyse when that is higher.
 _ROWS = "greatest(c.reltuples, s.n_live_tup, 0)::bigint"
@@ -69,8 +73,9 @@ WHERE con.contype = 'f'
 ORDER BY rows DESC, name
 """
 
-# Not an index that guards a rule, and not one that serves a foreign key: a delete in the
-# other table needs it, and that may not have happened yet.
+# Not an index that guards a rule, and not one that can serve a foreign key because it
+# begins with one of its columns: a delete in the other table needs it, and that may not
+# have happened yet.
 UNUSED_INDEXES = """
 SELECT n.nspname || '.' || x.indexrelname AS name,
        n.nspname || '.' || c.relname AS on_table,
@@ -93,10 +98,7 @@ WHERE x.idx_scan = 0
       SELECT 1 FROM pg_constraint fk
       WHERE fk.conrelid = x.relid
         AND fk.contype = 'f'
-        AND NOT EXISTS (
-            SELECT 1 FROM unnest(fk.conkey) WITH ORDINALITY AS k(attnum, pos)
-            WHERE (i.indkey::int2[])[k.pos - 1] IS DISTINCT FROM k.attnum
-        )
+        AND (i.indkey::int2[])[0] = ANY (fk.conkey)
   )
 ORDER BY bytes DESC, name
 """
@@ -119,11 +121,12 @@ ORDER BY bytes DESC, name
 LIMIT :limit
 """
 
-READ_IN_FULL = """
+SEARCHED_WITHOUT_INDEX = """
 SELECT n.nspname || '.' || c.relname AS name,
        __ROWS__ AS rows,
-       s.seq_scan AS full_reads,
-       coalesce(s.idx_scan, 0) AS index_reads
+       s.seq_scan AS searches_without_an_index,
+       s.seq_tup_read AS rows_read_by_them,
+       coalesce(s.idx_scan, 0) AS searches_with_one
 FROM pg_stat_user_tables s
 JOIN pg_class c ON c.oid = s.relid
 JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -215,8 +218,13 @@ def _differences(connection: Connection, database: str) -> list[Row]:
 def _weak_rules(connection: Connection, database: str) -> Part:
     known, _ = schema_checks.load_known()
     found = [
-        {"name": item, "check": check, "reason": known.get((check, database, item))}
-        for check in WEAK_RULES
+        {
+            "name": item,
+            "check": check,
+            "means": means,
+            "reason": known.get((check, database, item)),
+        }
+        for check, means in WEAK_RULES.items()
         for item in schema_checks.run_check(connection, check)
     ]
     open_ones = [
@@ -226,8 +234,7 @@ def _weak_rules(connection: Connection, database: str) -> Part:
     ]
     return Part(
         "Rules the database does not hold up",
-        "The database takes what these should keep out. Check the rows, then repair the "
-        "rule in a migration.",
+        "Check the rows that are there, then repair the rule in a migration.",
         open_ones,
         len(found) - len(open_ones),
         "meant to be so",
@@ -236,6 +243,16 @@ def _weak_rules(connection: Connection, database: str) -> Part:
 
 def _slow_statements(connection: Connection, limit: int) -> Part:
     title = "Statements that took the most time"
+    try:
+        # An installed extension can still be one that the server never loaded, or that
+        # this account may not read. That must not cost the other parts.
+        with connection.begin_nested():
+            return _counted_statements(connection, title, limit)
+    except SQLAlchemyError as error:
+        return Part(title, f"Not counted here: {type(error).__name__}.")
+
+
+def _counted_statements(connection: Connection, title: str, limit: int) -> Part:
     schema = connection.execute(
         text(
             "SELECT extnamespace::regnamespace::text FROM pg_extension "
@@ -295,11 +312,20 @@ def examine(
             _weak_rules(connection, database),
             Part(
                 f"Indexes nobody has read, on tables of {min_rows:,} rows or more",
-                "Each one slows every write. Drop it when the counting covers a whole "
-                "month. Indexes that guard a rule or serve a foreign key are left out.",
+                "Each one slows every write. Drop it when it was counted for a whole "
+                "month; a new one counts from its own first day. Indexes that guard a "
+                "rule or can serve a foreign key are left out.",
                 idle,
                 len(unused) - len(idle),
                 "on smaller tables",
+            ),
+            Part(
+                "Two indexes for the same columns",
+                "Every write keeps both. Drop one in a migration.",
+                [
+                    {"name": item}
+                    for item in schema_checks.run_check(connection, "duplicate_index")
+                ],
             ),
             Part(
                 "Largest tables",
@@ -307,25 +333,43 @@ def examine(
                 _rows(connection, LARGEST_TABLES, limit=limit),
             ),
             Part(
-                f"Tables of {min_rows:,} rows or more that are read in full",
-                "Often, and with few index reads: a filter has no index.",
-                _rows(connection, READ_IN_FULL, limit=limit, min_rows=min_rows),
+                f"Tables of {min_rows:,} rows or more, searched without an index",
+                "Often, and many rows each time: a filter has no index.",
+                _rows(
+                    connection, SEARCHED_WITHOUT_INDEX, limit=limit, min_rows=min_rows
+                ),
             ),
             _slow_statements(connection, limit),
         ],
     )
 
 
-def configured() -> list[tuple[str, str]]:
-    """The databases of this installation, by name, with their addresses. The address is
-    empty when the environment has none, as for the migrations at the start."""
+def configured() -> list[tuple[str, str, str]]:
+    """The databases of this installation: name, the table with the state of its
+    migrations, address. The address is empty when the environment has none, as for the
+    migrations at the start."""
+    main = rollback_preflight.MAIN
     return [
-        ("main", str(settings.SQLALCHEMY_DATABASE_URI)),
+        (main.name, main.version_table, str(settings.SQLALCHEMY_DATABASE_URI)),
         *(
-            (history.name, os.environ.get(history.url_env or "", ""))
+            (
+                history.name,
+                history.version_table,
+                os.environ.get(history.url_env or "", ""),
+            )
             for history in rollback_preflight.OTHERS
         ),
     ]
+
+
+def is_ours(connection: Connection, version_table: str) -> bool:
+    """Whether our migrations ran here. An empty or a foreign database would pass every
+    question without a finding."""
+    return bool(
+        connection.execute(
+            text("SELECT to_regclass(:name) IS NOT NULL"), {"name": version_table}
+        ).scalar()
+    )
 
 
 @contextmanager
@@ -336,7 +380,10 @@ def read_only(address: str) -> Iterator[Connection]:
     engine = create_engine(
         url.set(drivername="postgresql+psycopg"),
         hide_parameters=True,
-        connect_args=db_timeouts.sync_connect_args("script"),
+        connect_args={
+            **db_timeouts.sync_connect_args("script"),
+            "connect_timeout": CONNECT_SECONDS,
+        },
         execution_options={"postgresql_readonly": True},
     )
     try:
@@ -380,7 +427,7 @@ def render(
         "nothing was changed."
     ]
     for database in databases:
-        since = database.use_counted_since or "the server's first start"
+        since = database.use_counted_since or "a day the server does not know"
         lines += [
             "",
             f"== {database.name}: {_size(database.bytes)}, use counted since {since}",
@@ -412,12 +459,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     databases: list[Database] = []
     failed: dict[str, str] = {}
     not_set_up: list[str] = []
-    for name, address in configured():
+    for name, version_table, address in configured():
         if not address:
             not_set_up.append(name)
             continue
         try:
             with read_only(address) as connection:
+                if not is_ours(connection, version_table):
+                    failed[name] = "our migrations never ran there"
+                    continue
                 databases.append(
                     examine(
                         connection, name, min_rows=options.min_rows, limit=options.limit

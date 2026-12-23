@@ -5,13 +5,14 @@ app database and what other tests leave in it play no part.
 """
 
 import json
+import socket
 from collections.abc import Generator
 from uuid import uuid4
 
 import psycopg
 import pytest
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.exc import DBAPIError
 
 from src.config import settings
@@ -20,7 +21,11 @@ from src.operations import rollback_preflight, schema_checks
 
 SECRET = "value-of-a-person"
 
+#: Where this database keeps the state of its migrations.
+STATE = "shop_version"
+
 TABLES = """
+CREATE TABLE shop_version (version_num text PRIMARY KEY);
 CREATE SCHEMA shop;
 CREATE TABLE shop.person (id int PRIMARY KEY, name text);
 CREATE TABLE shop.sale (
@@ -39,7 +44,18 @@ ALTER TABLE shop.parcel ADD CONSTRAINT parcel_note CHECK (id > 0) NOT VALID;
 CREATE INDEX sale_note ON shop.sale (note);
 CREATE UNIQUE INDEX sale_unique ON shop.sale (id, status);
 CREATE INDEX refund_sale ON shop.refund (sale_id);
+CREATE INDEX refund_sale_again ON shop.refund (sale_id);
 CREATE INDEX refund_id ON shop.refund ((id + 1));
+ALTER TABLE shop.sale ADD CONSTRAINT sale_note_when_open
+    CHECK (status <> 'open' OR note IS NOT NULL);
+CREATE TABLE shop.shelf (row_number int, place int, PRIMARY KEY (row_number, place));
+CREATE TABLE shop.item (
+    id int PRIMARY KEY,
+    row_number int,
+    place int,
+    FOREIGN KEY (row_number, place) REFERENCES shop.shelf
+);
+CREATE INDEX item_place ON shop.item (place);
 """.replace("__VALUE__", SECRET)
 
 
@@ -93,20 +109,26 @@ def test_a_key_without_an_index_counts_where_the_table_has_some_size(shop: str) 
             "rows_deleted_there": 0,
         }
     ]
-    assert part.more == 0
+    # The key of two columns on the empty table of items is only counted.
+    assert part.more == 1
     smaller = _named(_parts(shop, min_rows=5000), "Foreign keys without an index")
-    assert (smaller.rows, smaller.more) == ([], 1)
+    assert (smaller.rows, smaller.more) == ([], 2)
 
 
 def test_rules_that_do_not_hold_are_named_with_their_check(shop: str) -> None:
+    """The status has a rule that ties it to the note. That one says nothing about its words."""
     found = {
-        (row["check"], row["name"])
+        (row["check"], row["name"], row["means"])
         for row in _named(_parts(shop), "Rules the database").rows
     }
     assert found == {
-        ("constraint_not_validated", "shop.parcel:parcel_note"),
-        ("id_without_foreign_key", "shop.parcel.sale_id"),
-        ("status_without_rule", "shop.sale.status"),
+        (
+            "constraint_not_validated",
+            "shop.parcel:parcel_note",
+            "new rows are checked, the old ones never were",
+        ),
+        ("id_without_foreign_key", "shop.parcel.sale_id", "an id may lead nowhere"),
+        ("status_without_rule", "shop.sale.status", "any text is taken"),
     }
 
 
@@ -149,16 +171,20 @@ def test_what_our_migrations_do_not_build_is_listed_first(shop: str) -> None:
 
 
 def test_only_an_index_that_serves_nothing_is_called_unused(shop: str) -> None:
-    """Not the one that guards a rule, and not the one a foreign key needs."""
-    part = _named(_parts(shop), "Indexes nobody has read")
+    """Not the one that guards a rule, and not one that begins with a column of a foreign
+    key: a delete in the other table can use that one, also when the key has a second."""
+    parts = _parts(shop)
+    part = _named(parts, "Indexes nobody has read")
     assert [(row["name"], row["on_table"]) for row in part.rows] == [
         ("shop.sale_note", "shop.sale")
     ]
     # The one on the table of ten rows is only counted: no reader needs it there.
     assert (part.more, part.more_are) == (1, "on smaller tables")
+    twice = _named(parts, "Two indexes for the same columns")
+    assert twice.rows == [{"name": "shop.refund:refund_sale,refund_sale_again"}]
 
 
-def test_large_tables_and_full_reads_are_measured(shop: str) -> None:
+def test_large_tables_and_searches_without_an_index_are_measured(shop: str) -> None:
     # A table without a row is never among the largest.
     every = [row["name"] for row in _named(_parts(shop), "Largest tables").rows]
     assert sorted(every) == ["shop.person", "shop.refund", "shop.sale"]
@@ -168,13 +194,30 @@ def test_large_tables_and_full_reads_are_measured(shop: str) -> None:
     assert largest["bytes"] > largest["index_bytes"] > 0
     (read,) = _named(parts, "Tables of 1,000 rows").rows
     assert read["name"] == "shop.sale"
-    assert read["full_reads"] >= 3
+    assert read["searches_without_an_index"] >= 3
+    assert read["rows_read_by_them"] >= 3 * 1200
 
 
 def test_it_says_that_slow_statements_are_not_counted(shop: str) -> None:
     part = _named(_parts(shop), "Statements that took the most time")
     assert part.rows == []
     assert part.advice.startswith("Not counted here")
+
+
+def test_statements_that_cannot_be_read_do_not_cost_the_rest(
+    shop: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The extension can be installed and still not be loaded by the server."""
+
+    def refused(connection: Connection, *_: object) -> report.Part:
+        connection.execute(text("SELECT 1 FROM pg_stat_statements"))
+        raise AssertionError("it was read")
+
+    monkeypatch.setattr(report, "_counted_statements", refused)
+    parts = _parts(shop)
+    part = _named(parts, "Statements that took the most time")
+    assert (part.rows, part.advice) == ([], "Not counted here: ProgrammingError.")
+    assert _named(parts, "Foreign keys without an index").rows
 
 
 def test_nothing_can_be_changed_through_it(shop: str) -> None:
@@ -199,8 +242,8 @@ def test_the_command_shows_no_value_and_no_address(
         report,
         "configured",
         lambda: [
-            ("gone", gone.render_as_string(hide_password=False)),
-            ("shop", shop),
+            ("gone", STATE, gone.render_as_string(hide_password=False)),
+            ("shop", STATE, shop),
         ],
     )
     assert report.main(arguments) == 1
@@ -227,24 +270,52 @@ def test_an_address_that_is_wrong_does_not_stop_the_others(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(
-        report, "configured", lambda: [("wrong", address), ("shop", shop), ("bus", "")]
+        report,
+        "configured",
+        lambda: [
+            ("wrong", STATE, address),
+            ("strange", "another_version", shop),
+            ("shop", STATE, shop),
+            ("bus", STATE, ""),
+        ],
     )
     assert report.main([]) == 1
     printed = capsys.readouterr().out
     assert "wrong: could not be read (" in printed
+    # Nothing would be found in an empty database, or in one of somebody else.
+    assert "strange: could not be read (our migrations never ran there)" in printed
     assert "shop.sale:sale_person_id_fkey" in printed
     assert "hidden-word" not in printed
     assert "Not looked at, no address in the environment: bus" in printed
 
 
+def test_a_server_that_never_answers_does_not_hold_up_the_others(
+    shop: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(report, "CONNECT_SECONDS", 2)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        address = f"postgresql://app:word@127.0.0.1:{silent.getsockname()[1]}/main"
+        monkeypatch.setattr(
+            report,
+            "configured",
+            lambda: [("silent", STATE, address), ("shop", STATE, shop)],
+        )
+        assert report.main([]) == 1
+    printed = capsys.readouterr().out
+    assert "silent: could not be read (OperationalError)" in printed
+    assert "shop.sale:sale_person_id_fkey" in printed
+
+
 def test_a_finding_is_not_a_failure(
     shop: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(report, "configured", lambda: [("shop", shop)])
+    monkeypatch.setattr(report, "configured", lambda: [("shop", STATE, shop)])
     assert report.main(["--min-rows", "5000"]) == 0
     printed = capsys.readouterr().out
     assert "could not be read" not in printed
-    assert "1 more on smaller tables" in printed
+    assert "2 more on smaller tables" in printed
+    # This database was made a moment ago: nobody ever set its counters back.
+    assert "use counted since a day the server does not know" in printed
 
 
 def test_every_database_is_named_also_one_without_an_address(
@@ -254,8 +325,11 @@ def test_every_database_is_named_also_one_without_an_address(
         monkeypatch.delenv(str(history.url_env), raising=False)
     monkeypatch.setenv("WXWATCH_DATABASE_URL", "postgresql://a@example.invalid/wxwatch")
     known = report.configured()
-    assert [name for name, address in known if address] == ["main", "wxwatch"]
-    assert [name for name, address in known if not address] == [
+    assert [(name, state) for name, state, address in known if address] == [
+        ("main", rollback_preflight.MAIN.version_table),
+        ("wxwatch", "wxwatch_alembic_version"),
+    ]
+    assert [name for name, _, address in known if not address] == [
         "wxproducts",
         "eregister",
         "janitorial",

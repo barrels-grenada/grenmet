@@ -254,7 +254,8 @@ WHERE c.relkind IN ('r', 'p')
 ORDER BY 1
 """
 
-# A short text named ``status`` or ``state`` with no CHECK. Longer ones are remarks.
+# A short text named ``status`` or ``state`` with no CHECK of its own: one that ties it to
+# another column does not say which words there are. Longer ones are remarks.
 STATUS_WITHOUT_RULE = """
 SELECT n.nspname || '.' || c.relname || '.' || a.attname
 FROM pg_attribute a
@@ -272,7 +273,7 @@ WHERE c.relkind IN ('r', 'p')
   AND NOT EXISTS (
       SELECT 1 FROM pg_constraint con
       WHERE con.conrelid = c.oid AND con.contype = 'c'
-        AND a.attnum = ANY (con.conkey)
+        AND con.conkey = ARRAY[a.attnum]
   )
 ORDER BY 1
 """

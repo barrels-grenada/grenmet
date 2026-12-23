@@ -80,6 +80,18 @@ DOMAIN = Domain(
             entitlement="incidents",
         ),
         PermissionDef(
+            "incidents.department.comment",
+            "Incidents: write the department's comment on an incident",
+            binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
+            "incidents.safety.comment",
+            "Incidents: write the safety office's comment on an incident",
+            binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
             "incidents.settings.manage",
             "Incidents: set up categories, their managers and checklists",
             binding="organisation",

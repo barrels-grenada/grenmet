@@ -1896,6 +1896,14 @@
       "audit_reads": false,
       "description": "Read the approval workflow stages and assignees of the organisations you belong to"
     },
+    "incidents.department.comment": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: write the department's comment on an incident"
+    },
     "incidents.incidents.close": {
       "binding": "organisation",
       "entitlement": "incidents",
@@ -1951,6 +1959,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Incidents data"
+    },
+    "incidents.safety.comment": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: write the safety office's comment on an incident"
     },
     "incidents.settings.manage": {
       "binding": "organisation",

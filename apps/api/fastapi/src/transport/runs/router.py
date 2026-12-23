@@ -17,9 +17,10 @@ from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.transport.dependencies import TransportSession
+from src.transport.dependencies import BusUser, TransportSession
+from src.transport.models import TransportDirection
 
-from . import events, schemas, service
+from . import events, schemas, service, stops
 
 router = APIRouter(tags=["transport"])
 
@@ -47,6 +48,17 @@ def set_driver_dispatcher(user: BrowserUser) -> User:
 
 BoardReader = Annotated[User, Depends(require_board_reader)]
 DriverDispatcher = Annotated[User, Depends(set_driver_dispatcher)]
+StopId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
+
+@router.get(
+    "/me/access",
+    response_model=schemas.MyAccess,
+    summary="What I can do on the staff bus",
+    responses=READ,
+)
+async def get_my_access(*, user: BusUser) -> Any:
+    return service.get_my_access(user)
 
 
 @router.get(
@@ -56,11 +68,12 @@ DriverDispatcher = Annotated[User, Depends(set_driver_dispatcher)]
     description=(
         "The runs assigned to the signed-in driver today (Grenada), in order, "
         "with yesterday's runs that are still open past midnight."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses=READ,
 )
 async def list_my_runs(
-    *, user: BrowserUser, session: TransportSession, main: SessionDep
+    *, user: BusUser, session: TransportSession, main: SessionDep
 ) -> Any:
     return await service.list_my_runs(session, main, user)
 
@@ -94,17 +107,20 @@ async def _publish(
 @router.post(
     "/me/run-steps",
     response_model=schemas.RunStepResult,
-    summary="Start a run, mark a stop or end a run",
+    summary="Start a run, mark a stop, end a run or take a mark back",
     description=(
         "For the assigned driver. The server's time is the record. A mark made "
         "offline is applied once per Idempotency-Key; marks may arrive in any "
-        "order, and one the run has passed answers 200 with applied false."
+        "order, and one the run has passed answers 200 with applied false. undo "
+        "takes back the last stop mark and reopen opens an ended run, both only "
+        "for a short time (409 after it)."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses={**WRITE, **BAD_REQUEST},
 )
 async def add_run_step(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
     response: Response,
@@ -120,6 +136,57 @@ async def add_run_step(
 
 
 @router.get(
+    "/me/stops",
+    response_model=schemas.RiderStopList,
+    summary="List the bus stops",
+    responses=READ,
+)
+async def list_stops(*, user: BusUser, session: TransportSession) -> Any:
+    return await stops.list_stops(session, user)
+
+
+@router.get(
+    "/me/stops/{stop_id}/timetable",
+    response_model=schemas.StopTimetable,
+    summary="All times at a stop",
+    description="Planned times of the published timetable, by day type.",
+    responses={**READ, **NOT_FOUND},
+)
+async def get_stop_timetable(
+    *,
+    user: BusUser,
+    session: TransportSession,
+    stop_id: StopId,
+    direction: TransportDirection | None = None,
+) -> Any:
+    return await stops.get_stop_timetable(session, user, stop_id, direction)
+
+
+@router.get(
+    "/me/saved-stop",
+    response_model=schemas.SavedStop,
+    summary="My saved stop",
+    responses=READ,
+)
+async def get_saved_stop(*, user: BusUser, session: TransportSession) -> Any:
+    return await stops.get_saved_stop(session, user)
+
+
+@router.put(
+    "/me/saved-stop",
+    response_model=schemas.SavedStop,
+    summary="Save or forget my stop",
+    responses=WRITE,
+)
+async def set_saved_stop(
+    *, user: BusUser, session: TransportSession, payload: schemas.SavedStopInput
+) -> Any:
+    view = await stops.set_saved_stop(session, user, payload)
+    await session.commit()
+    return view
+
+
+@router.get(
     "/me/stops/{stop_id}/next-bus",
     response_model=schemas.NextBusBoard,
     summary="Next bus at a stop",
@@ -127,17 +194,19 @@ async def add_run_step(
         "Up to three buses still to call today, with planned times. basis says "
         "whether the driver has marked a stop; no arrival time is estimated. With "
         "none left, the first bus of tomorrow."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses={**READ, **NOT_FOUND},
 )
 async def list_next_buses(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
-    stop_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    stop_id: StopId,
+    direction: TransportDirection | None = None,
 ) -> Any:
-    return await service.list_next_buses(session, main, user, stop_id)
+    return await service.list_next_buses(session, main, user, stop_id, direction)
 
 
 @router.post(
@@ -147,17 +216,36 @@ async def list_next_buses(
     description=(
         "Records that the signed-in rider boarded. It reserves no seat. Sending "
         "it again returns the first check-in."
+        " Takes the account sign-in or the Bus app's."
     ),
     responses=WRITE,
 )
 async def add_check_in(
     *,
-    user: BrowserUser,
+    user: BusUser,
     session: TransportSession,
     main: SessionDep,
     payload: schemas.CheckInInput,
 ) -> Any:
     view = await service.add_check_in(session, main, user, payload)
+    await session.commit()
+    return view
+
+
+@router.post(
+    "/me/check-in-undos",
+    response_model=schemas.CheckInUndoView,
+    summary="Take back a check-in",
+    description="The rider's own check-in, for a short time after making it.",
+    responses=WRITE,
+)
+async def set_check_in_off(
+    *,
+    user: BusUser,
+    session: TransportSession,
+    payload: schemas.CheckInUndoInput,
+) -> Any:
+    view = await service.set_check_in_off(session, user, payload)
     await session.commit()
     return view
 
@@ -200,5 +288,76 @@ async def assign_run_driver(
     payload: schemas.RunDriverInput,
 ) -> Any:
     view = await service.assign_run_driver(session, main, user, payload)
+    await session.commit()
+    return view
+
+
+@router.put(
+    "/admin/run-cancellations",
+    response_model=schemas.OfficeRunView,
+    summary="Cancel a run",
+    description="With a reason that riders and the driver see. It cannot be undone.",
+    responses=WRITE,
+)
+async def set_cancellation(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunCancellationInput,
+) -> Any:
+    view = await service.set_cancellation(session, main, user, payload)
+    await session.commit()
+    return view
+
+
+@router.get(
+    "/admin/drivers",
+    response_model=schemas.DriverList,
+    summary="Drivers to choose from",
+    description="Active people with the transport-driver role.",
+    responses=READ,
+)
+async def list_drivers(*, _user: BoardReader, main: SessionDep) -> Any:
+    return await service.list_drivers(main)
+
+
+@router.put(
+    "/admin/run-driver-series",
+    response_model=schemas.RunDriverSeries,
+    summary="Assign a driver to a run on several days",
+    description=(
+        "The same trip from fromDate to toDate, optionally on some weekdays, "
+        "within today and the next 14 days. Days that cannot be given are listed."
+    ),
+    responses=WRITE,
+)
+async def set_driver_series(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunDriverSeriesInput,
+) -> Any:
+    result = await service.set_driver_series(session, main, user, payload)
+    await session.commit()
+    return result
+
+
+@router.put(
+    "/admin/run-handlers",
+    response_model=schemas.OfficeRunView,
+    summary="Say who is dealing with a run",
+    description="The signed-in person takes the run on, or takes their name off.",
+    responses=WRITE,
+)
+async def set_handler(
+    *,
+    user: DriverDispatcher,
+    session: TransportSession,
+    main: SessionDep,
+    payload: schemas.RunHandlerInput,
+) -> Any:
+    view = await service.set_handler(session, main, user, payload)
     await session.commit()
     return view

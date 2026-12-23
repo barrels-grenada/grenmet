@@ -71499,7 +71499,7 @@
           "transport"
         ],
         "summary": "Get the transport reference registry",
-        "description": "Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.",
+        "description": "Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it, with the account sign-in or the Bus app's.",
         "operationId": "transportGetCatalogue",
         "responses": {
           "200": {
@@ -71976,7 +71976,7 @@
           "transport"
         ],
         "summary": "Get the timetable in force",
-        "description": "Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.",
+        "description": "Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it, with the account sign-in or the Bus app's.",
         "operationId": "transportGetCurrentTimetable",
         "responses": {
           "200": {
@@ -72965,6 +72965,76 @@
         }
       }
     },
+    "/api/v1/transport/me/access": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "What I can do on the staff bus",
+        "operationId": "transportGetMyAccess",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transport/me/runs": {
       "get": {
         "tags": [
@@ -72972,7 +73042,7 @@
           "transport"
         ],
         "summary": "List my bus runs today",
-        "description": "The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight.",
+        "description": "The runs assigned to the signed-in driver today (Grenada), in order, with yesterday's runs that are still open past midnight. Takes the account sign-in or the Bus app's.",
         "operationId": "transportListMyRuns",
         "responses": {
           "200": {
@@ -73042,8 +73112,8 @@
           "transport",
           "transport"
         ],
-        "summary": "Start a run, mark a stop or end a run",
-        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false.",
+        "summary": "Start a run, mark a stop, end a run or take a mark back",
+        "description": "For the assigned driver. The server's time is the record. A mark made offline is applied once per Idempotency-Key; marks may arrive in any order, and one the run has passed answers 200 with applied false. undo takes back the last stop mark and reopen opens an ended run, both only for a short time (409 after it). Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddRunStep",
         "security": [
           {
@@ -73168,6 +73238,354 @@
         }
       }
     },
+    "/api/v1/transport/me/stops": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "List the bus stops",
+        "operationId": "transportListStops",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderStopList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/me/stops/{stop_id}/timetable": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "All times at a stop",
+        "description": "Planned times of the published timetable, by day type.",
+        "operationId": "transportGetStopTimetable",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Stop Id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransportDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopTimetable"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transport/me/saved-stop": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "My saved stop",
+        "operationId": "transportGetSavedStop",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStop"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Save or forget my stop",
+        "operationId": "transportSetSavedStop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedStopInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStop"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/transport/me/stops/{stop_id}/next-bus": {
       "get": {
         "tags": [
@@ -73175,7 +73593,7 @@
           "transport"
         ],
         "summary": "Next bus at a stop",
-        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow.",
+        "description": "Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow. Takes the account sign-in or the Bus app's.",
         "operationId": "transportListNextBuses",
         "security": [
           {
@@ -73195,6 +73613,22 @@
               "maximum": 2147483647,
               "minimum": 1,
               "title": "Stop Id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransportDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
             }
           }
         ],
@@ -73269,7 +73703,7 @@
           "transport"
         ],
         "summary": "Check in on boarding",
-        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in.",
+        "description": "Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.",
         "operationId": "transportAddCheckIn",
         "requestBody": {
           "content": {
@@ -73288,6 +73722,107 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CheckInView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/me/check-in-undos": {
+      "post": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Take back a check-in",
+        "description": "The rider's own check-in, for a short time after making it.",
+        "operationId": "transportSetCheckInOff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInUndoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInUndoView"
                 }
               }
             }
@@ -73467,6 +74002,380 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RunDriverInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeRunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-cancellations": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Cancel a run",
+        "description": "With a reason that riders and the driver see. It cannot be undone.",
+        "operationId": "transportSetCancellation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCancellationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeRunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/drivers": {
+      "get": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Drivers to choose from",
+        "description": "Active people with the transport-driver role.",
+        "operationId": "transportListDrivers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-driver-series": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Assign a driver to a run on several days",
+        "description": "The same trip from fromDate to toDate, optionally on some weekdays, within today and the next 14 days. Days that cannot be given are listed.",
+        "operationId": "transportSetDriverSeries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunDriverSeriesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDriverSeries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Transport database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transport/admin/run-handlers": {
+      "put": {
+        "tags": [
+          "transport",
+          "transport"
+        ],
+        "summary": "Say who is dealing with a run",
+        "description": "The signed-in person takes the run on, or takes their name off.",
+        "operationId": "transportSetHandler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunHandlerInput"
               }
             }
           },
@@ -124690,6 +125599,56 @@
         ],
         "title": "CancelResult"
       },
+      "CancelledBus": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "routeNumber": {
+            "type": "integer",
+            "title": "Routenumber"
+          },
+          "routeName": {
+            "type": "string",
+            "title": "Routename"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TransportDirection"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduledat",
+            "description": "The planned time at this stop."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "routeNumber",
+          "routeName",
+          "direction",
+          "shiftName",
+          "scheduledAt",
+          "reason"
+        ],
+        "title": "CancelledBus"
+      },
       "CapAlertAction": {
         "properties": {
           "note": {
@@ -130593,6 +131552,52 @@
         ],
         "title": "CheckInPublic"
       },
+      "CheckInUndoInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate"
+        ],
+        "title": "CheckInUndoInput"
+      },
+      "CheckInUndoView": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "description": "False when there was no check-in to remove."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "removed"
+        ],
+        "title": "CheckInUndoView"
+      },
       "CheckInView": {
         "properties": {
           "tripId": {
@@ -130612,6 +131617,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Checkedinat"
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Undountil"
           }
         },
         "type": "object",
@@ -130619,7 +131629,8 @@
           "tripId",
           "serviceDate",
           "stopId",
-          "checkedInAt"
+          "checkedInAt",
+          "undoUntil"
         ],
         "title": "CheckInView"
       },
@@ -134691,6 +135702,48 @@
           "RESTRICTED"
         ],
         "title": "DocumentSensitivity"
+      },
+      "DriverList": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverOption"
+            },
+            "type": "array",
+            "title": "Drivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drivers"
+        ],
+        "title": "DriverList"
+      },
+      "DriverOption": {
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Userid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "userId",
+          "name"
+        ],
+        "title": "DriverOption"
       },
       "DriverRuns": {
         "properties": {
@@ -147438,6 +148491,30 @@
         ],
         "title": "MovementKind"
       },
+      "MyAccess": {
+        "properties": {
+          "canDrive": {
+            "type": "boolean",
+            "title": "Candrive"
+          },
+          "canRide": {
+            "type": "boolean",
+            "title": "Canride"
+          },
+          "canUseOffice": {
+            "type": "boolean",
+            "title": "Canuseoffice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canDrive",
+          "canRide",
+          "canUseOffice"
+        ],
+        "title": "MyAccess",
+        "description": "What to show this person. Every route still checks its own key."
+      },
       "MyDeductionPublic": {
         "properties": {
           "id": {
@@ -148040,6 +149117,10 @@
             ],
             "title": "Laststopreachedat"
           },
+          "lastStopReportedLate": {
+            "type": "boolean",
+            "title": "Laststopreportedlate"
+          },
           "minutesLateAtLastStop": {
             "anyOf": [
               {
@@ -148076,6 +149157,7 @@
           "minutesLateToStart",
           "lastStopName",
           "lastStopReachedAt",
+          "lastStopReportedLate",
           "minutesLateAtLastStop",
           "stopsBefore"
         ],
@@ -148127,6 +149209,14 @@
             "type": "array",
             "title": "Buses"
           },
+          "cancelled": {
+            "items": {
+              "$ref": "#/components/schemas/CancelledBus"
+            },
+            "type": "array",
+            "title": "Cancelled",
+            "description": "Buses still due at this stop today that will not run."
+          },
           "firstBusTomorrow": {
             "anyOf": [
               {
@@ -148158,6 +149248,7 @@
           "publicHoliday",
           "officePhone",
           "buses",
+          "cancelled",
           "firstBusTomorrow",
           "message"
         ],
@@ -149881,6 +150972,54 @@
             ],
             "title": "Endedat"
           },
+          "cancelReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelreason"
+          },
+          "undoStopSequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopsequence",
+            "description": "The stop mark that step undo can still take back."
+          },
+          "undoStopUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopuntil"
+          },
+          "reopenUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenuntil",
+            "description": "Until when step reopen can open this ended run again."
+          },
           "stops": {
             "items": {
               "$ref": "#/components/schemas/RunStopView"
@@ -149921,6 +151060,42 @@
           "checkIns": {
             "type": "integer",
             "title": "Checkins"
+          },
+          "handlerUserId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handleruserid",
+            "description": "Who in the office is dealing with the run."
+          },
+          "handlerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handlername"
+          },
+          "handledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handledat"
           }
         },
         "type": "object",
@@ -149940,12 +151115,19 @@
           "status",
           "startedAt",
           "endedAt",
+          "cancelReason",
+          "undoStopSequence",
+          "undoStopUntil",
+          "reopenUntil",
           "stops",
           "standing",
           "startedLate",
           "driverUserId",
           "driverName",
-          "checkIns"
+          "checkIns",
+          "handlerUserId",
+          "handlerName",
+          "handledAt"
         ],
         "title": "OfficeRunView"
       },
@@ -166433,6 +167615,61 @@
         "title": "RewardsVenuePublic",
         "description": "A venue. The signing secret is never returned."
       },
+      "RiderStopList": {
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RiderStopOption"
+            },
+            "type": "array",
+            "title": "Stops",
+            "description": "Stops of the timetable published for today."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stops"
+        ],
+        "title": "RiderStopList"
+      },
+      "RiderStopOption": {
+        "properties": {
+          "stopId": {
+            "type": "integer",
+            "title": "Stopid"
+          },
+          "stopName": {
+            "type": "string",
+            "title": "Stopname"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/TransportDirection"
+            },
+            "type": "array",
+            "title": "Directions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "landmark",
+          "directions"
+        ],
+        "title": "RiderStopOption"
+      },
       "RoleAssignmentScope": {
         "type": "string",
         "enum": [
@@ -168451,6 +169688,11 @@
             "format": "date",
             "title": "Day"
           },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checkedat"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/OfficeRunView"
@@ -168462,9 +169704,39 @@
         "type": "object",
         "required": [
           "day",
+          "checkedAt",
           "runs"
         ],
         "title": "RunBoard"
+      },
+      "RunCancellationInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Shown to riders and the driver. No personal details."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "reason"
+        ],
+        "title": "RunCancellationInput"
       },
       "RunDriverInput": {
         "properties": {
@@ -168506,6 +169778,94 @@
         ],
         "title": "RunDriverInput"
       },
+      "RunDriverSeries": {
+        "properties": {
+          "assigned": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Assigned"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedDay"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assigned",
+          "skipped"
+        ],
+        "title": "RunDriverSeries"
+      },
+      "RunDriverSeriesInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Fromdate"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Todate"
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TransportWeekday"
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekdays",
+            "description": "Only these days of the week; every day without it."
+          },
+          "driverUserId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Driveruserid"
+          },
+          "busLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buslabel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "fromDate",
+          "toDate",
+          "driverUserId"
+        ],
+        "title": "RunDriverSeriesInput",
+        "description": "One driver for the same trip on several days."
+      },
       "RunFinish": {
         "properties": {
           "status": {
@@ -168517,6 +169877,33 @@
           "status"
         ],
         "title": "RunFinish"
+      },
+      "RunHandlerInput": {
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Tripid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "handling": {
+            "type": "boolean",
+            "title": "Handling",
+            "description": "True: I am dealing with it. False: I am not."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tripId",
+          "serviceDate",
+          "handling"
+        ],
+        "title": "RunHandlerInput"
       },
       "RunInput": {
         "properties": {
@@ -168551,7 +169938,8 @@
           "late",
           "under_way",
           "ended",
-          "missed"
+          "missed",
+          "cancelled"
         ],
         "title": "RunStanding",
         "description": "How the office reads a run now."
@@ -168561,7 +169949,8 @@
         "enum": [
           "scheduled",
           "under_way",
-          "ended"
+          "ended",
+          "cancelled"
         ],
         "title": "RunStatus"
       },
@@ -168588,7 +169977,7 @@
               }
             ],
             "title": "Stopsequence",
-            "description": "Required when step is stop."
+            "description": "Required when step is stop or undo."
           },
           "deviceTime": {
             "type": "string",
@@ -168610,7 +169999,9 @@
         "enum": [
           "start",
           "stop",
-          "end"
+          "end",
+          "undo",
+          "reopen"
         ],
         "title": "RunStepKind"
       },
@@ -168672,7 +170063,13 @@
                 "type": "null"
               }
             ],
-            "title": "Reachedat"
+            "title": "Reachedat",
+            "description": "When the driver pressed, or when the server got it."
+          },
+          "reachedLate": {
+            "type": "boolean",
+            "title": "Reachedlate",
+            "description": "The mark arrived well after it was pressed."
           }
         },
         "type": "object",
@@ -168682,7 +170079,8 @@
           "stopName",
           "scheduledAt",
           "timepoint",
-          "reachedAt"
+          "reachedAt",
+          "reachedLate"
         ],
         "title": "RunStopView"
       },
@@ -168785,6 +170183,54 @@
             ],
             "title": "Endedat"
           },
+          "cancelReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelreason"
+          },
+          "undoStopSequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopsequence",
+            "description": "The stop mark that step undo can still take back."
+          },
+          "undoStopUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undostopuntil"
+          },
+          "reopenUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopenuntil",
+            "description": "Until when step reopen can open this ended run again."
+          },
           "stops": {
             "items": {
               "$ref": "#/components/schemas/RunStopView"
@@ -168810,6 +170256,10 @@
           "status",
           "startedAt",
           "endedAt",
+          "cancelReason",
+          "undoStopSequence",
+          "undoStopUntil",
+          "reopenUntil",
           "stops"
         ],
         "title": "RunView"
@@ -169741,6 +171191,83 @@
           "created_at"
         ],
         "title": "SalesbusVisitPublic"
+      },
+      "SavedStop": {
+        "properties": {
+          "stopId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopid"
+          },
+          "stopName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopname"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransportDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "direction"
+        ],
+        "title": "SavedStop"
+      },
+      "SavedStopInput": {
+        "properties": {
+          "stopId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopid"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransportDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "direction"
+        ],
+        "title": "SavedStopInput",
+        "description": "Both set to save a stop, both null to forget it."
       },
       "ScanGrantRedeem": {
         "properties": {
@@ -172664,6 +174191,25 @@
         ],
         "title": "SiteSubscribeRequest",
         "description": "Subscribe to the list of the public site named in the path."
+      },
+      "SkippedDay": {
+        "properties": {
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Servicedate"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "serviceDate",
+          "reason"
+        ],
+        "title": "SkippedDay"
       },
       "SnoozeRefusalBody": {
         "properties": {
@@ -175991,6 +177537,119 @@
           "created_at"
         ],
         "title": "StockMovementPublic"
+      },
+      "StopDayType": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/TransportWeekday"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "publicHolidays": {
+            "type": "boolean",
+            "title": "Publicholidays"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/StopTime"
+            },
+            "type": "array",
+            "title": "Times"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "days",
+          "publicHolidays",
+          "times"
+        ],
+        "title": "StopDayType"
+      },
+      "StopTime": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "pattern": "^([0-3]\\d|4[0-7]):[0-5]\\d$",
+            "title": "Time",
+            "description": "HH:MM after service-day midnight; may exceed 24:00",
+            "examples": [
+              "05:30",
+              "24:15"
+            ]
+          },
+          "timeApproximate": {
+            "type": "boolean",
+            "title": "Timeapproximate"
+          },
+          "routeNumber": {
+            "type": "integer",
+            "title": "Routenumber"
+          },
+          "routeName": {
+            "type": "string",
+            "title": "Routename"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TransportDirection"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "towards": {
+            "type": "string",
+            "title": "Towards",
+            "description": "The run's last stop."
+          },
+          "timetableStatus": {
+            "$ref": "#/components/schemas/TransportTripStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "timeApproximate",
+          "routeNumber",
+          "routeName",
+          "direction",
+          "shiftName",
+          "towards",
+          "timetableStatus"
+        ],
+        "title": "StopTime"
+      },
+      "StopTimetable": {
+        "properties": {
+          "stopId": {
+            "type": "integer",
+            "title": "Stopid"
+          },
+          "stopName": {
+            "type": "string",
+            "title": "Stopname"
+          },
+          "dayTypes": {
+            "items": {
+              "$ref": "#/components/schemas/StopDayType"
+            },
+            "type": "array",
+            "title": "Daytypes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stopId",
+          "stopName",
+          "dayTypes"
+        ],
+        "title": "StopTimetable"
       },
       "StopView": {
         "properties": {

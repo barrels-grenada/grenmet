@@ -9,6 +9,7 @@ export const runStanding = {
   under_way: "under_way",
   ended: "ended",
   missed: "missed",
+  cancelled: "cancelled",
 } as const;
 
 export type RunStanding = (typeof runStanding)[keyof typeof runStanding];

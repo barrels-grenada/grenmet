@@ -10,5 +10,9 @@ export type RunBoard = {
    * Format: `date`
    */
   day: string;
+  /**
+   * Format: `date-time`
+   */
+  checkedAt: string;
   runs: OfficeRunView[];
 };

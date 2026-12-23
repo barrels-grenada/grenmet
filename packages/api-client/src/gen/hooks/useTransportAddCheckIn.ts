@@ -61,7 +61,7 @@ export function transportAddCheckInMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/transport/me/check-ins`
- * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in.
+ * @description Records that the signed-in rider boarded. It reserves no seat. Sending it again returns the first check-in. Takes the account sign-in or the Bus app's.
  * @summary Check in on boarding
  */
 export function useTransportAddCheckIn<TContext>(

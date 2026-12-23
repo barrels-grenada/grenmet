@@ -20,7 +20,7 @@ export const runStepInputSchema = z.object({
   step: runStepKindSchema,
   /**
    * Stopsequence
-   * Required when step is stop.
+   * Required when step is stop or undo.
    */
   stopSequence: z
     .union([z.int().min(1).max(500), z.null().nullable()])

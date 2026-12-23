@@ -12,6 +12,7 @@ import {
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { NextBusBoard } from "../models/NextBusBoard.js";
+import type { TransportDirection } from "../models/TransportDirection.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TransportListNextBusesResponses = {
@@ -25,7 +26,7 @@ type TransportListNextBusesResponses = {
 
 /**
  * `GET /api/v1/transport/me/stops/{stop_id}/next-bus`
- * @description Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow.
+ * @description Up to three buses still to call today, with planned times. basis says whether the driver has marked a stop; no arrival time is estimated. With none left, the first bus of tomorrow. Takes the account sign-in or the Bus app's.
  * @summary Next bus at a stop
  */
 export function transportListNextBuses<ThrowOnError extends boolean = true>(
@@ -35,7 +36,9 @@ export function transportListNextBuses<ThrowOnError extends boolean = true>(
       path: {
         stop_id: number;
       };
-      query?: never;
+      query?: {
+        direction?: TransportDirection | null;
+      };
       headers?: never;
     },
     ThrowOnError

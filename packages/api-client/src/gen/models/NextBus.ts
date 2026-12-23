@@ -43,6 +43,7 @@ export type NextBus = {
   minutesLateToStart: number | null;
   lastStopName: string | null;
   lastStopReachedAt: string | null;
+  lastStopReportedLate: boolean;
   /**
    * @description Negative when early.
    */

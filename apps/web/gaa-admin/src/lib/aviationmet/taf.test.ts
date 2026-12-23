@@ -509,6 +509,18 @@ describe("placesOf", () => {
     );
     expect(statusLabel(current, NOW, places.get("current"))).toBe("Issued");
   });
+  it("gives a TAF of another length a place too: it counts from 24 hours before its end", () => {
+    // The check asks for 24 hours; one stored before it did may differ.
+    const placed = (from: number, hours: number) =>
+      placesOf(
+        [issued("old", from, { valid_to: hour(from + hours) })],
+        NOW
+      ).get("old");
+    expect(placed(-5, 6)).toBe("in-force");
+    expect(placed(-5, 30)).toBe("next");
+    expect(placed(-7, 30)).toBe("in-force");
+    expect(placed(-7, 6)).toBeUndefined();
+  });
   it("offers nothing on a TAF whose own status has moved on since the lists were read", () => {
     const places = placesOf([issued("t1", -3)], NOW);
     const moved = issued("t1", -3, { status: "superseded" });

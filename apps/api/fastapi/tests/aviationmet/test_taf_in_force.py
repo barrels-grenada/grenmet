@@ -1,5 +1,6 @@
 """One rule for the TAF in force, for every place that shows one (#4102)."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,14 +9,17 @@ from typing import Any
 import httpx
 import pytest
 from pydantic import SecretStr
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
-from src.aviationmet import summary_store, taf_in_force
+from src.aviationmet import service_taf, summary_store, taf_in_force
 from src.aviationmet.config import aviationmet_settings
 from src.aviationmet.models import Taf
 from src.aviationmet.schemas_taf import TafForecast
+from src.database import async_session_factory
 from src.utils.datetime import utc_now
+from tests.auth.test_session_reuse import wait_until_blocked_by
 from tests.aviationmet.test_gmspro_tafs import _get
 from tests.aviationmet.test_taf import TAFS, _body, _check, _issue
 from tests.aviationmet.test_warning_routes import World, _world
@@ -171,3 +175,43 @@ async def test_a_cancelled_taf_can_be_amended_and_is_in_force_again(
         f"{TAFS}/{taf.id}/amend", headers=forecaster, json=reason
     )
     assert late.status_code == 409, late.text
+
+
+async def test_two_forecasters_amend_a_cancelled_taf_at_once_and_one_wins(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    taf = await _running(db_async, world)
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert cnl.status_code == 201, cnl.text
+    async with async_session_factory() as first:
+        made = await service_taf.amend_taf(
+            first,
+            organisation_id=world.org_id,
+            taf_id=taf.id,
+            actor=world.forecaster,
+            reason="Runway open",
+        )
+        pid = await first.scalar(select(func.pg_backend_pid()))
+        assert pid is not None
+        second = asyncio.create_task(
+            async_client.post(
+                f"{TAFS}/{taf.id}/amend",
+                headers=world.h(world.other_forecaster),
+                json={"reason": "Runway open"},
+            )
+        )
+        await asyncio.wait_for(wait_until_blocked_by(db_async, pid), timeout=15)
+        await first.commit()
+    refused = await asyncio.wait_for(second, timeout=15)
+    assert refused.status_code == 409, refused.text
+    # The words of the check behind the lock, not those of the unique index.
+    assert "already has an amendment in progress" in refused.text
+    drafts = await db_async.execute(
+        select(Taf.id, Taf.supersedes_id).where(Taf.message_type == "AMD")
+    )
+    assert drafts.all() == [(made.id, cnl.json()["id"])]

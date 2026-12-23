@@ -239,11 +239,10 @@ interface Hour {
   time_utc: string;
 }
 
-function hourNow(): Hour {
-  const now = new Date();
+function hourOf(at: Date): Hour {
   return {
-    day: String(now.getUTCDate()).padStart(2, "0"),
-    time_utc: String(now.getUTCHours()).padStart(2, "0"),
+    day: String(at.getUTCDate()).padStart(2, "0"),
+    time_utc: String(at.getUTCHours()).padStart(2, "0"),
   };
 }
 
@@ -282,18 +281,23 @@ export function ERegister() {
   const [liveObservations, setLiveObservations] = useState<
     RegisterObservationRead[]
   >([]);
+  // The clock when the day or the hour was typed, or the hour that an empty form starts
+  // with: it gives them their month and year.
+  const [typedAt, setTypedAt] = useState(() => new Date());
   const [structuredValues, setStructuredValues] = useState<
     Record<string, string>
-  >(() => emptyForm(sessionUser.full_name, hourNow()));
-  // The time of the last edit or press. The check, the question and the save of one
-  // press all take the date it gives, also when a new hour begins between them.
-  const [clock, setClock] = useState(() => new Date());
+  >(() => emptyForm(sessionUser.full_name, hourOf(typedAt)));
+  // The full date of the readings. Everything about them names this one, however long
+  // the form stays open.
   const observationDate = observationTime(
     structuredValues.day,
     structuredValues.time_utc,
-    clock
+    typedAt
   );
   const observedAt = hourText(observationDate);
+  const iso = observationDate.toISOString();
+  // The values shown and their date: what a save, an approval or a send is about.
+  const formKey = JSON.stringify([iso, structuredValues]);
   // The values the register holds from this form, and the hour its readings were
   // taken for: the hour they were saved for, or that of an entry taken up again.
   const [keptValues, setKeptValues] = useState<string | null>(null);
@@ -303,13 +307,10 @@ export function ERegister() {
   // And one for each edit: what was checked before it says nothing about these values.
   const editRef = useRef(0);
   const [saving, setSaving] = useState(false);
-  const unfinished =
-    holdsReadings(structuredValues) &&
-    keptValues !== JSON.stringify(structuredValues);
+  const unfinished = holdsReadings(structuredValues) && keptValues !== formKey;
   // The hour was changed under readings of another one.
-  const otherHour = (at: Date) =>
-    readingsHour && readingsHour !== hourText(at) ? readingsHour : null;
-  const earlierHour = otherHour(observationDate);
+  const earlierHour =
+    readingsHour && readingsHour !== observedAt ? readingsHour : null;
   const [validationIssues, setValidationIssues] = useState<
     SynopValidationIssue[]
   >([]);
@@ -457,23 +458,9 @@ export function ERegister() {
     return "error";
   }
 
-  // The date of what is keyed at this press; everything the press starts takes it.
-  function dateNow(): Date {
-    const now = new Date();
-    setClock(now);
-    return observationTime(
-      structuredValues.day,
-      structuredValues.time_utc,
-      now
-    );
-  }
-
   // `forSave`: the save goes on with the values that were checked, also when the
   // observer edits them meanwhile. A check that was only asked for is then dropped.
-  async function requestValidation(
-    at: Date,
-    forSave: boolean
-  ): Promise<{
+  async function requestValidation(forSave: boolean): Promise<{
     issues: SynopValidationIssue[];
     valid: boolean;
   } | null> {
@@ -483,8 +470,8 @@ export function ERegister() {
     const result = await eregisterValidateSynopObservation({
       body: {
         workbook: structuredValues,
-        observed_at: at.toISOString(),
-        is_correction: correctsApproved(at),
+        observed_at: iso,
+        is_correction: correctsApproved(),
       },
       signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
       throwOnError: false,
@@ -507,11 +494,11 @@ export function ERegister() {
   }
 
   // A call that throws (offline) must not leave the form on "checking".
-  async function checkObservation(at: Date, forSave = true) {
+  async function checkObservation(forSave = true) {
     const form = formRef.current;
     const edit = editRef.current;
     try {
-      return await requestValidation(at, forSave);
+      return await requestValidation(forSave);
     } catch {
       const same = forSave || edit === editRef.current;
       if (form === formRef.current && same) setValidationState("error");
@@ -519,7 +506,7 @@ export function ERegister() {
     }
   }
 
-  // The question is about an earlier check: a new check or save can have another date.
+  // The question is about the notes of an earlier check.
   function closeApprovalQuestion() {
     setApprovalStatus((current) =>
       current === "confirming" ? "idle" : current
@@ -528,7 +515,7 @@ export function ERegister() {
 
   async function validateDraft() {
     closeApprovalQuestion();
-    await checkObservation(dateNow(), false);
+    await checkObservation(false);
   }
 
   // The last saved copy of the workbook, so sending an unchanged reading
@@ -539,44 +526,36 @@ export function ERegister() {
     record: RegisterObservationRead;
   } | null>(null);
 
-  // Approved observations by the values keyed for them, an approval still waiting
-  // to be confirmed, and a guard against two approvals running at once.
+  // Approved observations by the values and the date keyed for them, an approval still
+  // waiting to be confirmed, and a guard against two approvals running at once.
   const approvedRef = useRef<Map<string, RegisterObservationRead>>(new Map());
   const unconfirmedRef = useRef<PendingApproval | null>(null);
   const approvingRef = useRef(false);
 
   // An approval without an answer holds up only its own hour. Any other hour is
   // looked up in the register before it is saved.
-  function pendingApproval(at: Date): PendingApproval | null {
+  function pendingApproval(): PendingApproval | null {
     const pending = unconfirmedRef.current;
-    return pending?.iso === at.toISOString() ? pending : null;
+    return pending?.iso === iso ? pending : null;
   }
 
-  // The id of the accepted observation for this hour holding exactly these
-  // values, if the register still has it accepted. Saving them again would only
-  // make a correction of what was already approved. The record approved in this
-  // visit is checked first, and only while it holds what was approved: another tab can
-  // reopen, change and approve it. After a reload the accepted list is checked by value.
-  function approvedAsKeyed(at: Date): string | null {
-    const key = JSON.stringify(structuredValues);
-    const known = approvedRef.current.get(key);
-    if (
-      known &&
-      liveObservations.some(
-        (item) =>
-          item.id === known.id &&
-          item.state === "accepted" &&
-          sameBody(item.body, known.body)
-      )
-    ) {
-      return known.id;
-    }
-    const hour = at.getTime();
-    const match = liveObservations.find(
+  /** The entries of the list for the hour shown. */
+  const ofHour = () =>
+    liveObservations.filter(
+      (item) => Date.parse(item.observed_at) === observationDate.getTime()
+    );
+
+  // The id of the accepted observation for this hour holding exactly these values.
+  // Saving them again would only make a correction of what was already approved. The
+  // record approved in this visit counts only while it holds what was approved: another
+  // tab can reopen, change and approve it.
+  function approvedAsKeyed(): string | null {
+    const known = approvedRef.current.get(formKey);
+    const match = ofHour().find(
       (item) =>
         item.state === "accepted" &&
-        new Date(item.observed_at).getTime() === hour &&
-        holdsValues(item.body, structuredValues, stationSettings)
+        ((item.id === known?.id && sameBody(item.body, known.body)) ||
+          holdsValues(item.body, structuredValues, stationSettings))
     );
     return match?.id ?? null;
   }
@@ -585,12 +564,10 @@ export function ERegister() {
   // COR. A draft that was only changed or replaced does not; `qc_at` is the approval of
   // an entry that was replaced after it. Only an hour that the register holds counts:
   // the date of any other one is checked in full.
-  function correctsApproved(at: Date): boolean {
-    const hour = liveObservations.filter(
-      (item) => Date.parse(item.observed_at) === at.getTime()
-    );
+  function correctsApproved(): boolean {
+    const hour = ofHour();
     const live = hour.find(holdsHour);
-    if (live?.state === "accepted" && !approvedAsKeyed(at)) return true;
+    if (live?.state === "accepted" && !approvedAsKeyed()) return true;
     const replaced = hour.filter((item) => item.state === "superseded");
     // An entry replaced long ago may be outside the list: better one COR too many.
     return (
@@ -601,9 +578,9 @@ export function ERegister() {
 
   // The register holds the values shown, for the hour shown. Saving does not change the
   // hour that the readings were taken for.
-  function markKept(at: Date) {
-    setKeptValues(JSON.stringify(structuredValues));
-    setReadingsHour((known) => known ?? hourText(at));
+  function markKept() {
+    setKeptValues(formKey);
+    setReadingsHour((known) => known ?? observedAt);
   }
 
   // The register no longer holds what this form saved: the readings are only here.
@@ -614,12 +591,12 @@ export function ERegister() {
 
   // Nothing holds the hour any more, and this page knew an entry for it: somebody
   // rejected that one. The next save makes a new entry, so the observer hears it first.
-  function rejectedSince(iso: string): SaveOutcome {
-    const hour = Date.parse(iso);
+  function rejectedSince(): SaveOutcome {
     forgetKept();
     setLiveObservations((current) =>
       current.map((item) =>
-        holdsHour(item) && Date.parse(item.observed_at) === hour
+        holdsHour(item) &&
+        Date.parse(item.observed_at) === observationDate.getTime()
           ? { ...item, state: "rejected" as const }
           : item
       )
@@ -629,16 +606,15 @@ export function ERegister() {
   }
 
   async function saveObservation(
-    at: Date,
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
     setSaveState("saving");
     // An unclear accept is settled before anything is saved: the register may
     // already hold this hour approved, and a save would correct it.
-    const pending = pendingApproval(at);
+    const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
-      const sameValues = pending.key === JSON.stringify(structuredValues);
+      const sameValues = pending.key === formKey;
       if (settled.kind === "unknown") {
         setApprovalStatus("error");
         setApprovalMessage(unconfirmedMessage(sameValues));
@@ -649,7 +625,7 @@ export function ERegister() {
         if (sameValues) {
           await announceApproved(settled.id);
           setSaveState("unchanged");
-          markKept(at);
+          markKept();
           return { kind: "approved", id: settled.id };
         }
         setApprovalStatus("approved");
@@ -659,13 +635,13 @@ export function ERegister() {
       }
     }
     // The list shows these values approved, but somebody may have replaced them since.
-    if (approvedAsKeyed(at)) {
-      const now = await checkHour(at, confirmed);
+    if (approvedAsKeyed()) {
+      const now = await checkHour(confirmed);
       if (now.kind === "stop") return now.outcome;
     }
     // Errors block saving and are listed; warnings only advise. Without an answer
     // nothing is listed, so the form has to say that nothing was saved.
-    const checked = await checkObservation(at);
+    const checked = await checkObservation();
     if (!checked?.valid) {
       setSaveState(checked ? "idle" : "unchecked");
       return null;
@@ -675,7 +651,7 @@ export function ERegister() {
       station_name: STATION.name,
       aerodrome_icao: STATION.icao,
       kind: "SYNOP" as const,
-      observed_at: at.toISOString(),
+      observed_at: iso,
       body: {
         ...structuredValues,
         source: "eregister-workbook",
@@ -685,7 +661,7 @@ export function ERegister() {
     };
     // Before anything is written: the register updates an observer's own draft in
     // place and answers 200, so an earlier entry would be gone without a question.
-    let hour = await checkHour(at, confirmed);
+    let hour = await checkHour(confirmed);
     if (hour.kind === "stop") return hour.outcome;
     // A yes only authorises a correction of the entry shown in the question.
     if (!confirmed) {
@@ -698,43 +674,35 @@ export function ERegister() {
             : { updated_at: hour.holder.updated_at },
         throwOnError: false,
       });
-      if (created.response?.status !== 409) return finishSave(created, at);
+      if (created.response?.status !== 409) return finishSave(created);
       // The hour changed since the look, or this draft was already sent.
       const looked = hour.kind === "replace" ? hour.holder : null;
-      hour = await checkHour(at);
+      hour = await checkHour();
       if (hour.kind === "stop") return hour.outcome;
-      if (hour.kind === "free" && looked) {
-        return rejectedSince(record.observed_at);
-      }
+      if (hour.kind === "free" && looked) return rejectedSince();
       // Another tab of this account saved these values: they are already the draft.
       if (
         hour.kind === "replace" &&
         hour.unchanged &&
         !(looked && sameEntry(looked, hour.holder))
       ) {
-        return finishSave({ data: hour.holder }, at);
+        return finishSave({ data: hour.holder });
       }
     }
     if (hour.kind === "free") {
       setSaveState("error");
       return null;
     }
-    return await saveCorrection(hour.holder, record.body, at);
+    return await saveCorrection(hour.holder, record.body);
   }
 
   async function checkHour(
-    at: Date,
     confirmed?: RegisterObservationRead
   ): Promise<HourCheck> {
-    const iso = at.toISOString();
     const holder = await hourHolder(iso);
     if (!holder) {
-      const known = liveObservations.some(
-        (item) =>
-          holdsHour(item) && Date.parse(item.observed_at) === at.getTime()
-      );
-      return known
-        ? { kind: "stop", outcome: rejectedSince(iso) }
+      return ofHour().some(holdsHour)
+        ? { kind: "stop", outcome: rejectedSince() }
         : { kind: "free" };
     }
     showHolder(holder);
@@ -745,9 +713,9 @@ export function ERegister() {
     );
     // The list may still be loading, or the hour is older than its 24 rows.
     if (holder.state === "accepted" && unchanged) {
-      markApproved(holder, JSON.stringify(structuredValues));
+      markApproved(holder, formKey);
       setSaveState("unchanged");
-      markKept(at);
+      markKept();
       return { kind: "stop", outcome: { kind: "approved", id: holder.id } };
     }
     // Only the draft that this form saved, as it saved it, is replaced without a yes, or
@@ -782,8 +750,7 @@ export function ERegister() {
 
   async function saveCorrection(
     holder: RegisterObservationRead,
-    body: Record<string, string>,
-    at: Date
+    body: Record<string, string>
   ): Promise<SaveOutcome> {
     const corrected = await eregisterCorrectRegisterObservation({
       // The version that was shown: a later one is refused, and the form asks again.
@@ -795,17 +762,13 @@ export function ERegister() {
     if (corrected.response?.status === 409) {
       // A correction or another save may have won the race since the lookup.
       const next = await hourHolder(holder.observed_at);
-      if (!next) return rejectedSince(holder.observed_at);
+      if (!next) return rejectedSince();
       if (!sameEntry(holder, next)) return { kind: "confirm", holder: next };
     }
-    return finishSave(corrected, at, holder.id);
+    return finishSave(corrected, holder.id);
   }
 
-  function finishSave(
-    result: SaveResult,
-    at: Date,
-    replacedId?: string
-  ): SaveOutcome {
+  function finishSave(result: SaveResult, replacedId?: string): SaveOutcome {
     if (result.error || !result.data) {
       if (result.response?.status === 422 && isSynopRefusal(result.error)) {
         setValidationIssues(result.error.detail.issues);
@@ -818,11 +781,8 @@ export function ERegister() {
     }
     const saved = result.data;
     setSaveState("saved");
-    markKept(at);
-    savedRef.current = {
-      key: JSON.stringify(structuredValues),
-      record: saved,
-    };
+    markKept();
+    savedRef.current = { key: formKey, record: saved };
     // An in-place update of the observer's own draft keeps its id.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
@@ -842,13 +802,12 @@ export function ERegister() {
   // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
-    at: Date,
     confirmed?: RegisterObservationRead
   ): Promise<SaveOutcome> {
     setSaving(true);
     if (action === "draft") closeApprovalQuestion();
     try {
-      const result = await saveObservation(at, confirmed);
+      const result = await saveObservation(confirmed);
       if (result?.kind === "confirm") {
         // Another entry holds the hour, or other values in the same one: the readings
         // are only here, and nothing of them can be sent.
@@ -877,16 +836,14 @@ export function ERegister() {
   async function saveDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (approvingRef.current || replacement) return;
-    await persistDraft("draft", dateNow());
+    await persistDraft("draft");
   }
 
   const sends = useObservationSends(async () => {
     if (replacement) return;
     const saved = savedRef.current;
-    if (saved && saved.key === JSON.stringify(structuredValues)) {
-      return saved.record.id;
-    }
-    const result = await persistDraft("draft", dateNow());
+    if (saved?.key === formKey) return saved.record.id;
+    const result = await persistDraft("draft");
     if (!result || result.kind === "rejected") return null;
     if (result.kind === "confirm") return;
     return result.kind === "saved" ? result.record.id : result.id;
@@ -965,14 +922,13 @@ export function ERegister() {
     return { kind: "unknown" };
   }
 
-  async function runApproval(at: Date, confirmed?: RegisterObservationRead) {
-    const key = JSON.stringify(structuredValues);
-    const pending = pendingApproval(at);
+  async function runApproval(confirmed?: RegisterObservationRead) {
+    const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
       if (settled.kind === "approved") {
-        if (pending.key === key) {
-          markKept(at);
+        if (pending.key === formKey) {
+          markKept();
           await announceApproved(settled.id);
         } else {
           setApprovalStatus("approved");
@@ -982,13 +938,13 @@ export function ERegister() {
       }
       if (settled.kind === "unknown") {
         setApprovalStatus("error");
-        setApprovalMessage(unconfirmedMessage(pending.key === key));
+        setApprovalMessage(unconfirmedMessage(pending.key === formKey));
         return;
       }
       // Held and not approved: the approval below goes on with the values shown, and
       // asks first when the entry was changed.
     }
-    const result = await persistDraft("approve", at, confirmed);
+    const result = await persistDraft("approve", confirmed);
     if (result?.kind === "rejected") {
       setApprovalStatus("error");
       setApprovalMessage("Not approved: the observation was not saved.");
@@ -1006,16 +962,12 @@ export function ERegister() {
       await announceApproved(result.id);
       return;
     }
-    await acceptSaved(result.record, key, at);
+    await acceptSaved(result.record);
   }
 
-  async function acceptSaved(
-    saved: RegisterObservationRead,
-    key: string,
-    at: Date
-  ) {
+  async function acceptSaved(saved: RegisterObservationRead) {
     const { id } = saved;
-    const pending = { body: saved.body, id, iso: at.toISOString(), key };
+    const pending = { body: saved.body, id, iso, key: formKey };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
     let decided: Awaited<
@@ -1031,7 +983,7 @@ export function ERegister() {
       decided = null;
     }
     if (decided?.data) {
-      markApproved(decided.data, key);
+      markApproved(decided.data, formKey);
       await announceApproved(id);
       return;
     }
@@ -1043,7 +995,7 @@ export function ERegister() {
         held.state === "accepted" &&
         holdsValues(held.body, structuredValues, stationSettings)
       ) {
-        markApproved(held, key);
+        markApproved(held, formKey);
         await announceApproved(id);
         return;
       }
@@ -1111,13 +1063,9 @@ export function ERegister() {
     }
   }
 
-  // The date of the check that the open question is about.
-  const askedAtRef = useRef<Date | null>(null);
-
   const startApproval = () =>
     guardedApproval(async () => {
-      const at = dateNow();
-      const checked = await checkObservation(at);
+      const checked = await checkObservation();
       if (!checked?.valid) {
         setApprovalStatus("error");
         setApprovalMessage(
@@ -1129,24 +1077,19 @@ export function ERegister() {
       }
       const notes =
         checked.issues.filter((issue) => issue.severity === "warning").length +
-        (otherHour(at) ? 1 : 0);
+        (earlierHour ? 1 : 0);
       if (notes > 0) {
         setApprovalNotes(notes);
-        askedAtRef.current = at;
         setApprovalStatus("confirming");
         return;
       }
-      await runApproval(at);
+      await runApproval();
     });
 
   const approval: ApprovalController = {
     busy: approvalBusy,
     cancel: () => setApprovalStatus("idle"),
-    // The date that was checked, wherever the clock is by now.
-    confirm: () => {
-      const at = askedAtRef.current;
-      if (at) guardedApproval(() => runApproval(at));
-    },
+    confirm: () => guardedApproval(runApproval),
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
@@ -1156,13 +1099,11 @@ export function ERegister() {
   async function confirmReplacement() {
     if (!replacement) return;
     const { action, holder } = replacement;
-    // The hour that the question named.
-    const at = new Date(holder.observed_at);
     setReplacement(null);
     if (action === "approve") {
-      await guardedApproval(() => runApproval(at, holder));
+      await guardedApproval(() => runApproval(holder));
     } else {
-      await persistDraft("draft", at, holder);
+      await persistDraft("draft", holder);
     }
   }
 
@@ -1171,12 +1112,12 @@ export function ERegister() {
 
   // Every observation starts empty: a reading of the last hour must never pass
   // for one of this hour.
-  function startEmpty(hour: Hour) {
+  function startEmpty(at: Date) {
     formRef.current += 1;
     savedRef.current = null;
     setReplacement(null);
-    setClock(new Date());
-    setStructuredValues(emptyForm(sessionUser.full_name, hour));
+    setTypedAt(at);
+    setStructuredValues(emptyForm(sessionUser.full_name, hourOf(at)));
     setKeptValues(null);
     setReadingsHour(null);
     setValidationIssues([]);
@@ -1215,16 +1156,13 @@ export function ERegister() {
       : {};
 
   if (view === "new") {
-    const iso = observationDate.toISOString();
     const metarPreview = metarFromCoded(
       iso,
       withDerived(structuredValues, stationSettings),
-      correctsApproved(observationDate)
+      correctsApproved()
     );
     // The register sends only accepted observations by email (the default).
-    const emailBlocked = approvedAsKeyed(observationDate)
-      ? null
-      : EMAIL_NEEDS_APPROVAL;
+    const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
 
     return (
       <ERegisterWorkbook
@@ -1244,15 +1182,7 @@ export function ERegister() {
         onSaveStationSettings={
           can("eregister.stations.manage") ? saveStationSettings : undefined
         }
-        onStartEmpty={
-          working
-            ? undefined
-            : () =>
-                startEmpty({
-                  day: observedAt.slice(8, 10),
-                  time_utc: observedAt.slice(11, 13),
-                })
-        }
+        onStartEmpty={working ? undefined : () => startEmpty(observationDate)}
         onSubmit={saveDraft}
         onValidate={validateDraft}
         onValidationIssuesChange={setValidationIssues}
@@ -1271,7 +1201,7 @@ export function ERegister() {
             current === "unchanged" || current === "saved" ? "idle" : current
           );
           setReplacement(null);
-          setClock(new Date());
+          if (key === "day" || key === "time_utc") setTypedAt(new Date());
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}
         replacement={
@@ -1316,7 +1246,7 @@ export function ERegister() {
           ) : (
             <Button
               disabled={working}
-              onClick={() => startEmpty(hourNow())}
+              onClick={() => startEmpty(new Date())}
               variant="outline"
             >
               New observation
@@ -1349,7 +1279,7 @@ export function ERegister() {
           </p>
           <Button
             disabled={working}
-            onClick={() => startEmpty(hourNow())}
+            onClick={() => startEmpty(new Date())}
             size="sm"
             variant="outline"
           >

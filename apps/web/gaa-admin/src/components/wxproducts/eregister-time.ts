@@ -1,10 +1,13 @@
-const HOUR_MS = 3_600_000;
+// How early an hour can be typed: half a day is longer than anybody keys ahead, and a
+// day typed for a missed hour of yesterday or last month stays in the past.
+const AHEAD_MS = 12 * 3_600_000;
 
 /**
  * The observation time is the Day (YY) and Hour (GG) keyed in Identification, in
- * the latest month that puts it at most an hour ahead of now. That is the next month
+ * the latest month that puts it at most 12 hours ahead of now. That is the next month
  * for the coming 00 UTC hour at the end of a month, and the previous one for a day
- * that is still ahead. Blank or invalid entries fall back to the current UTC hour.
+ * that is further ahead. The register takes an hour from one hour before it, and
+ * refuses it until then. Blank or invalid entries fall back to the current UTC hour.
  */
 export function observationTime(
   day: string | undefined,
@@ -20,7 +23,7 @@ export function observationTime(
   }
   const inMonth = (offset: number) =>
     new Date(Date.UTC(year, month + offset, d, h));
-  const latest = now.getTime() + HOUR_MS;
+  const latest = now.getTime() + AHEAD_MS;
   return (
     [inMonth(1), inMonth(0)].find((time) => time.getTime() <= latest) ??
     inMonth(-1)

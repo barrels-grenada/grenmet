@@ -121,7 +121,10 @@ class Hour:
     @property
     def code(self) -> str:
         """Day and hour, what is wrong, and the version; see ``_codes``."""
-        step = "n" if self.approved else "d"
+        # A failed send has its own letter: sent again and not seen is news.
+        step = "d"
+        if self.approved:
+            step = "f" if self.handover == "failed" else "n"
         hour = gate.valid_hour(self.observed_at)
         return f"{hour:%d%H}{step}{self.observation_id.hex[:6]}"
 
@@ -245,7 +248,7 @@ def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
     """
     try:
         ours = _expected(hour)
-    except (bufr.ConversionError, ValueError, KeyError, TypeError) as error:
+    except (bufr.ConversionError, ValueError, LookupError, TypeError) as error:
         logger.warning(
             "eRegister network check could not encode its own report",
             extra={"area": "eregister", "error_type": type(error).__name__},

@@ -35,7 +35,7 @@ from src.eregister import (
     wis2_replay,
 )
 from src.eregister.encoders import bufr, encode
-from src.eregister.models import STATUS_FAILED, TARGET_WIS2, ERegisterSend
+from src.eregister.models import STATUS_FAILED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.notifications import gms
@@ -761,6 +761,31 @@ async def test_two_failed_sends_of_one_sweep_are_both_told_here_once(
     assert "The send failed: 12 (08:00) and 13 (09:00)." in told.body
 
 
+async def test_a_failed_send_that_is_sent_again_and_not_seen_is_told_again(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    observation, content = await _sent(send_client[0], db_async)
+    await _send_failed(db_async, observation)
+    assert await _look(db_async, network, redis) >= 1
+
+    await _set_send(db_async, observation, status=STATUS_SENT)
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=10)) >= 1
+    assert await _look(db_async, network, redis, LATER + timedelta(minutes=20)) == 0
+    failed, sent = await _told(db_async, observer)
+    assert "The send failed: 12 (08:00)." in failed.body
+    assert "Sent, but not seen on the network: 12 (08:00)." in sent.body
+
+    # Both messages get one answer.
+    network.add(_bufr(content))
+    await _look(db_async, network, redis, LATER + timedelta(minutes=30))
+    kinds = [row.entity_type for row in await _told(db_async, observer)]
+    assert kinds == [network_seen.NOT_SEEN, network_seen.NOT_SEEN, network_seen.SEEN]
+
+
 async def test_an_hour_approved_again_after_a_failed_send_is_told(
     send_client: Client,
     db_async: AsyncSession,
@@ -1315,6 +1340,23 @@ async def test_a_bad_stored_body_does_not_hide_the_next_hour(
     missing, failure = await _told(db_async, observer)
     assert missing.title == "Not seen on WMO's network: 13 UTC"
     assert failure.entity_type == network_seen.LOOK
+    assert "could not be compared" in failure.body
+
+
+async def test_an_impossible_code_does_not_hide_the_next_hour(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    first, _ = await _two_hours(send_client[0], db_async)
+    body = {**send_tests.FULL_ROW, "cloud_base": "10"}
+    await send_tests.set_body(first, body)
+
+    await _look(db_async, network, redis, LATER + timedelta(hours=1))
+    missing, failure = await _told(db_async, observer)
+    assert missing.title == "Not seen on WMO's network: 13 UTC"
     assert "could not be compared" in failure.body
 
 

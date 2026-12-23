@@ -27,9 +27,10 @@ import {
   amendRule,
   cancelRule,
   canEditDraft,
+  changedText,
   checkRule,
+  issuedLeadText,
   issueRule,
-  leadTimeText,
   previewLeadMinutes,
   statusLabel,
   tafActionError,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { CodingFindings } from "./coding-findings";
+import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 import { who } from "./warning-detail";
 
@@ -62,7 +64,7 @@ export function timeline(
     });
   }
   if (taf.issued_at) {
-    const lead = leadTimeText(taf.lead_time_minutes);
+    const lead = issuedLeadText(taf);
     rows.push({
       at: taf.issued_at,
       text: `Issued by ${who(taf.issued_by, me)}${lead ? `, ${lead}` : ""}`,
@@ -74,10 +76,12 @@ export function timeline(
 function Summary({
   me,
   now,
+  replaced,
   taf,
 }: {
   me: string | null;
   now: Date;
+  replaced: boolean;
   taf: TafPublic;
 }) {
   // Once issued the text can no longer change, so its findings are no longer shown.
@@ -88,7 +92,7 @@ function Summary({
         <h2 className="text-base font-medium">
           {taf.message_type} {taf.aerodrome}
         </h2>
-        <p className="text-sm">{statusLabel(taf, now)}</p>
+        <p className="text-sm">{statusLabel(taf, now, replaced)}</p>
         <p className="text-muted-foreground text-xs">
           {formatDesk(taf.valid_from)} to {formatDesk(taf.valid_to)}
         </p>
@@ -122,13 +126,7 @@ function Summary({
           <h3 className="text-sm font-medium">
             Changed from the TAF it amends
           </h3>
-          <ul className="text-sm">
-            {Object.entries(taf.delta).map(([group, lines]) => (
-              <li key={group}>
-                {group}: {lines.join("; ")}
-              </li>
-            ))}
-          </ul>
+          <p className="text-sm">{changedText(taf.delta)}</p>
         </div>
       ) : null}
       <div>
@@ -389,6 +387,8 @@ function CancelControls({
 
 export interface TafPanelProps {
   access: TafAccess;
+  /** A replaced TAF is history: amending it would put it back in place of the later one. */
+  isReplaced: (taf: TafPublic) => boolean;
   me: string | null;
   now: Date;
   onChanged: () => void;
@@ -400,6 +400,7 @@ export interface TafPanelProps {
 
 export function TafPanel({
   access,
+  isReplaced,
   me,
   now,
   onChanged,
@@ -416,6 +417,7 @@ export function TafPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [editing, setEditing] = useState(false);
+  const panel = useInView(query.data !== undefined);
 
   if (query.isPending) return <p role="status">Loading TAF…</p>;
   if (query.isError || !query.data) {
@@ -429,6 +431,7 @@ export function TafPanel({
     );
   }
   const taf = query.data;
+  const replaced = isReplaced(taf);
 
   function reload() {
     setMessage(null);
@@ -446,8 +449,12 @@ export function TafPanel({
   };
 
   return (
-    <section aria-label="TAF detail" className="space-y-4">
-      <Summary me={me} now={now} taf={taf} />
+    <section
+      aria-label="TAF detail"
+      className="scroll-mt-20 space-y-4"
+      ref={panel}
+    >
+      <Summary me={me} now={now} replaced={replaced} taf={taf} />
       {taf.status === "draft" || taf.status === "checked" ? (
         <ReviewControls
           access={access}
@@ -460,7 +467,7 @@ export function TafPanel({
         />
       ) : null}
       {editing ? renderEditor(taf, reload) : null}
-      {access.canAmend && amendRule(taf, now) ? (
+      {access.canAmend && !replaced && amendRule(taf, now) ? (
         <AmendControls
           headers={headers}
           onAmended={(id) => {
@@ -471,7 +478,7 @@ export function TafPanel({
           taf={taf}
         />
       ) : null}
-      {access.canCancel && cancelRule(taf, now) ? (
+      {access.canCancel && !replaced && cancelRule(taf, now) ? (
         <CancelControls headers={headers} options={options} taf={taf} />
       ) : null}
       {message ? (

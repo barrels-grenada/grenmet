@@ -4,13 +4,17 @@ import type { TafFormValues } from "./taf";
 import {
   amendRule,
   cancelRule,
+  changedText,
   checkRule,
   EMPTY_TAF_FORM,
+  isReplaced,
+  issuedLeadText,
   issueRule,
   leadTimeText,
   parseClouds,
   routineWindowError,
   sectionOf,
+  statusLabel,
   tafAccess,
   tafActionError,
   validateTafForm,
@@ -424,10 +428,31 @@ describe("display", () => {
     expect(leadTimeText(-15)).toMatch(RE_LATE);
     expect(leadTimeText(null)).toBe("");
   });
+  it("does not call an amendment late: it begins when it is drafted", () => {
+    const late = { lead_time_minutes: -1 };
+    expect(issuedLeadText(taf({ ...late, message_type: "AMD" }))).toBe("");
+    expect(issuedLeadText(taf({ ...late, message_type: "TAF" }))).toMatch(
+      RE_LATE
+    );
+    expect(
+      issuedLeadText(taf({ lead_time_minutes: 90, message_type: "AMD" }))
+    ).toBe("issued 1 h 30 min before validity");
+  });
+  it("names what an amendment changed in the words of the form", () => {
+    expect(changedText({ changed: ["valid_from", "changes"] })).toBe(
+      "Start of validity, change groups"
+    );
+    expect(changedText({ changed: [] })).toBe("Nothing");
+  });
   it("sorts a TAF into one section", () => {
     expect(sectionOf(taf(), NOW)).toBe("waiting");
     expect(sectionOf(taf({ status: "checked" }), NOW)).toBe("waiting");
-    expect(sectionOf(taf({ status: "issued" }), NOW)).toBe("issued");
+    expect(
+      sectionOf(
+        taf({ status: "issued", valid_from: "2026-12-17T06:00:00Z" }),
+        NOW
+      )
+    ).toBe("issued");
     expect(
       sectionOf(
         taf({ status: "issued", valid_to: "2026-12-17T08:00:00Z" }),
@@ -435,6 +460,62 @@ describe("display", () => {
       )
     ).toBe("recent");
     expect(sectionOf(taf({ status: "superseded" }), NOW)).toBe("recent");
+  });
+  it("keeps an issued TAF that has not begun apart from those in force", () => {
+    const next = taf({
+      status: "issued",
+      valid_from: new Date(NOW.getTime() + 3_600_000).toISOString(),
+      valid_to: new Date(NOW.getTime() + 25 * 3_600_000).toISOString(),
+    });
+    expect(sectionOf(next, NOW)).toBe("upcoming");
+    expect(isReplaced(next, [next], NOW)).toBe(false);
+  });
+});
+
+describe("isReplaced", () => {
+  const hour = (h: number) =>
+    new Date(NOW.getTime() + h * 3_600_000).toISOString();
+  const issued = (id: string, from: number, over = {}) =>
+    taf({
+      id,
+      issued_at: hour(from - 2),
+      status: "issued",
+      valid_from: hour(from),
+      valid_to: hour(from + 24),
+      ...over,
+    });
+  it("leaves one TAF in force at each aerodrome: the one that began last", () => {
+    const older = issued("older", -9);
+    const current = issued("current", -3);
+    const ahead = issued("ahead", 3);
+    const elsewhere = issued("elsewhere", -9, { aerodrome: "TGPZ" });
+    const all = [ahead, older, current, elsewhere];
+    expect(all.filter((t) => isReplaced(t, all, NOW))).toEqual([older]);
+    expect(sectionOf(older, NOW, true)).toBe("recent");
+    expect(statusLabel(older, NOW, true)).toBe("Replaced by a later TAF");
+    expect(statusLabel(current, NOW)).toBe("Issued");
+  });
+  it("of two that began together the one issued last counts", () => {
+    const first = issued("first", -3, { issued_at: hour(-5) });
+    const second = issued("second", -3, { issued_at: hour(-1) });
+    expect(isReplaced(first, [first, second], NOW)).toBe(true);
+    expect(isReplaced(second, [first, second], NOW)).toBe(false);
+  });
+  it("a cancellation in its place does not bring an older TAF back", () => {
+    const older = issued("older", -9);
+    const cancelled = issued("gone", -3, { status: "cancelled" });
+    const cnl = issued("cnl", -3, { message_type: "CNL" });
+    expect(isReplaced(older, [older, cancelled, cnl], NOW)).toBe(true);
+  });
+  it("a draft, a cancelled or an ended TAF replaces nothing", () => {
+    const older = issued("older", -9);
+    for (const other of [
+      issued("a", -3, { status: "draft" }),
+      issued("b", -3, { status: "cancelled" }),
+      issued("c", -3, { valid_to: hour(-1) }),
+    ]) {
+      expect(isReplaced(older, [older, other], NOW)).toBe(false);
+    }
   });
 });
 

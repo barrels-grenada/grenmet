@@ -208,11 +208,16 @@ describe("useStepUpRetry prompt", () => {
     "says once that a waiting change was not made when its screen goes away (%o)",
     (options, words) => {
       const retry = vi.fn();
-      const { unmount } = render(<Host {...options} retry={retry} />);
+      const onCancel = vi.fn();
+      const { unmount } = render(
+        <Host {...options} onCancel={onCancel} retry={retry} />
+      );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(toast.info).not.toHaveBeenCalled();
       unmount();
       expect(toast.info).toHaveBeenCalledExactlyOnceWith(words);
+      // Leaving is a cancel, with all that belongs to one.
+      expect(onCancel).toHaveBeenCalledOnce();
       expect(retry).not.toHaveBeenCalled();
     }
   );

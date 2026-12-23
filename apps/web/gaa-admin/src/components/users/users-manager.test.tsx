@@ -13,6 +13,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import type { ReactElement } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -38,6 +39,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const BASE = "http://localhost";
+const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
 const NEW_USER_LABEL = /New user/u;
 const OPEN_ACTIONS = /^Open actions for /u;
 const ALL_101 = /^101 people/u;
@@ -409,8 +411,14 @@ describe("toUserRows", () => {
 });
 
 /** Fill New user completely and press Create user. */
-async function createTestPerson() {
-  renderUsers();
+async function createTestPerson({
+  page,
+  role = "staff",
+}: {
+  page?: ReactElement;
+  role?: string;
+} = {}) {
+  const view = page ? render(page) : renderUsers();
   await screen.findAllByText("Grove Example07");
   fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
   await screen.findByLabelText("First name");
@@ -423,10 +431,12 @@ async function createTestPerson() {
     ["Temporary password", "test-password-123"],
     ["Employee number", "MET-TEST"],
     ["Position", "Forecaster (Senior Supervisor)"],
+    ["System role", role],
   ] as const) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
   fireEvent.click(screen.getByRole("button", { name: "Create user" }));
+  return view;
 }
 
 it("closes creation after an account is saved but its role assignment fails", async () => {
@@ -536,6 +546,75 @@ it.each(["Cancel this change", "Cancel", "Close"])(
     info.mockRestore();
   }
 );
+
+/** "staff" needs no code, the other role does. Records what is sent. */
+function serveSecondRoleNeedingCode() {
+  serveRolesNeedingCode();
+  const sent: string[] = [];
+  let verified = false;
+  server.use(
+    http.post(ASSIGNMENTS, async ({ request }) => {
+      const { role_id: role } = (await request.json()) as { role_id: string };
+      sent.push(role);
+      return role === "r-staff" || verified
+        ? HttpResponse.json({ id: `new-${role}` }, { status: 201 })
+        : HttpResponse.json(
+            { detail: "Step-up required", code: "step_up_required" },
+            { status: 403 }
+          );
+    }),
+    http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () => {
+      verified = true;
+      return HttpResponse.json({ step_up_verified_at: "2026-12-23T10:00:00Z" });
+    })
+  );
+  return sent;
+}
+
+it("gives a new person no role twice when only the second one needs a code", async () => {
+  const sent = serveSecondRoleNeedingCode();
+  await createTestPerson({ role: "hr-supervisor" });
+  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // The second one is refused, and sent again after the code. "staff" is not.
+  expect(sent).toEqual(["r-staff", "r-sup", "r-sup"]);
+});
+
+it("says that not all roles were given when the page is left before the code", async () => {
+  const info = vi.spyOn(toast, "info");
+  info.mockClear();
+  serveSecondRoleNeedingCode();
+  const lists = vi.fn();
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, () => {
+      lists();
+      return HttpResponse.json(USERS);
+    })
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+  });
+  const page = (
+    <QueryClientProvider client={client}>
+      <UsersManager />
+    </QueryClientProvider>
+  );
+  const visit = await createTestPerson({ page, role: "hr-supervisor" });
+  await screen.findByLabelText("Authenticator code");
+  visit.unmount();
+  expect(info).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining(
+      "Account created, but not all of its roles were given."
+    )
+  );
+  // The next visit reads the list again, with the new account in it.
+  expect(lists).toHaveBeenCalledOnce();
+  render(page);
+  await waitFor(() => expect(lists).toHaveBeenCalledTimes(2));
+});
 
 it("says not to create the account again when its roles are refused after the code", async () => {
   const error = vi.spyOn(toast, "error");
@@ -800,7 +879,6 @@ it("offers every role, past the first hundred", async () => {
   expect((await screen.findAllByText("role-100")).at(0)).toBeInTheDocument();
 });
 
-const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
 const OUT_OF_DATE =
   "The list could not be loaded again, so it may be out of date.";
 
@@ -922,9 +1000,19 @@ it("asks once for the roles that people have when that is refused", async () => 
   expect(asked).toHaveBeenCalledOnce();
 });
 
-it.each(["users", "roles", "role-assignments"])(
-  "never shows the old rows again after the %s were refused, also on the next visit",
-  async (list) => {
+const NO_RIGHT = "You do not have permission to manage users.";
+const SIGNED_OUT = "Your sign-in has ended. Sign in again to manage users.";
+
+it.each([
+  ["users", 403, NO_RIGHT],
+  ["roles", 403, NO_RIGHT],
+  ["role-assignments", 403, NO_RIGHT],
+  ["users", 401, SIGNED_OUT],
+  ["roles", 401, SIGNED_OUT],
+  ["role-assignments", 401, SIGNED_OUT],
+])(
+  "never shows the old rows again after the %s were refused with %i, also on the next visit",
+  async (list, refusal, words) => {
     let status = 200;
     server.use(
       http.get(`${BASE}/api/v1/auth/${list}`, () => {
@@ -953,10 +1041,8 @@ it.each(["users", "roles", "role-assignments"])(
     }
     const visit = render(page);
     await screen.findAllByText("Grove Example07");
-    await readAgain(403);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "You do not have permission to manage users."
-    );
+    await readAgain(refusal);
+    expect(screen.getByRole("alert")).toHaveTextContent(words);
     await readAgain(503);
     expect(screen.queryByText("Grove Example07")).toBeNull();
     // A change that ends only now does not bring them back either.
@@ -972,6 +1058,41 @@ it.each(["users", "roles", "role-assignments"])(
     ).toBeInTheDocument();
   }
 );
+
+it("takes the table away too when the roles of the person in Manage are refused", async () => {
+  let answer: "all" | "refused" = "all";
+  server.use(
+    http.get(ASSIGNMENTS, ({ request }) => {
+      if (answer === "all") return HttpResponse.json(ROLE_ASSIGNMENTS);
+      // The table is asked in the same moment, and only fails.
+      const forOne = new URL(request.url).searchParams.has("user_id");
+      return HttpResponse.json(
+        { detail: "No" },
+        { status: forOne ? 403 : 503 }
+      );
+    }),
+    http.delete(`${ASSIGNMENTS}/a-1`, () => {
+      answer = "refused";
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  fireEvent.click(await manage.findByRole("button", { name: "Revoke staff" }));
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Unable to load user management."
+    )
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Grove Example07")).toBeNull();
+  answer = "all";
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(
+    (await screen.findAllByText("Grove Example07")).at(0)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
 
 it("does not open Manage again when a refused list comes back without its person", async () => {
   let working = true;

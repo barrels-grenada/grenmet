@@ -19,7 +19,7 @@ interface CancelOptions {
   cancelled?: string;
   /** Said when the screen goes away before the code: for whom, and what, was not made. */
   notMade?: string;
-  /** Clears what the refused change left on the screen. */
+  /** Clears what the refused change left on the screen, also when the screen goes away. */
   onCancel?: () => void;
 }
 
@@ -58,8 +58,10 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   // Each question gets a blank form, even if a retry asks again immediately.
   const current = useRef(0);
   const gone = useRef(false);
-  // What to say when the screen goes away now. Null while nothing waits.
-  const lastWords = useRef<string | null>(null);
+  // What to say and do when the screen goes away now. Null while nothing waits.
+  const farewell = useRef<{ onCancel?: () => void; words: string } | null>(
+    null
+  );
   const ask = useCallback(
     (retry: Retry, options?: CancelOptions) => {
       const words =
@@ -71,7 +73,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
       current.current += 1;
       release.current?.();
       release.current = hold?.();
-      lastWords.current = words;
+      farewell.current = { onCancel: options?.onCancel, words };
       setPending({ ...options, id: current.current, retry });
     },
     [hold]
@@ -80,13 +82,15 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
     current.current += 1;
     release.current?.();
     release.current = undefined;
-    lastWords.current = null;
+    farewell.current = null;
     setPending(null);
   }, []);
   const leave = useCallback(() => {
-    const words = lastWords.current;
+    const waiting = farewell.current;
     cancel();
-    if (words) toast.info(words);
+    if (!waiting) return;
+    toast.info(waiting.words);
+    waiting.onCancel?.();
   }, [cancel]);
   const focusPrompt = useCallback(
     (section: HTMLElement | null) => {

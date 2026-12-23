@@ -1,7 +1,11 @@
 "use client";
 "use no memo";
 
-import type { RolePublic, UserPublic } from "@barrelsgd/api-client";
+import type {
+  ResponseError,
+  RolePublic,
+  UserPublic,
+} from "@barrelsgd/api-client";
 import {
   authGetRoleAssignmentsQueryKey,
   useAuthGetRoleAssignments,
@@ -34,6 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@barrelsgd/ui/components/ui/select";
+import { useQueryClient } from "@tanstack/react-query";
 import type {
   ColumnFiltersState,
   ColumnVisibilityState,
@@ -49,7 +54,7 @@ import {
 } from "@tanstack/react-table/legacy";
 import { Search } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import type { Pages } from "@/lib/read-pages";
@@ -59,6 +64,7 @@ import { CreateUserDialog } from "./create-user-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
 import {
+  isShutOut,
   onceMoreUnlessRefused,
   useAllRoles,
   useAllUsers,
@@ -115,19 +121,23 @@ function useLastPageLimit(
 }
 
 function UsersLoadError({
-  accessDenied,
   queries,
 }: {
-  accessDenied: boolean;
   queries: {
+    error: ResponseError | null;
     isFetched: boolean;
     isFetching: boolean;
     refetch: (options: { cancelRefetch: boolean }) => unknown;
   }[];
 }) {
-  const message = accessDenied
-    ? "You do not have permission to manage users. Contact your administrator if you need access."
-    : "Unable to load user management. Please try again.";
+  const shutOut = queries.find((query) => isShutOut(query.error))?.error;
+  let message = "Unable to load user management. Please try again.";
+  if (shutOut?.status === 401) {
+    message = "Your sign-in has ended. Sign in again to manage users.";
+  } else if (shutOut) {
+    message =
+      "You do not have permission to manage users. Contact your administrator if you need access.";
+  }
   return (
     <Card>
       <CardHeader>
@@ -136,7 +146,7 @@ function UsersLoadError({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {accessDenied ? (
+        {shutOut ? (
           <p role="alert">{message}</p>
         ) : (
           <RetryNotice
@@ -228,6 +238,13 @@ function useManage({
     setPerson(null);
     setOpen(false);
   }
+  // Manage was refused first. The table shows the same roles, so it is read anew too.
+  const queryClient = useQueryClient();
+  const shutOut = useCallback(() => {
+    setPerson(null);
+    setOpen(false);
+    queryClient.resetQueries({ exact: true, queryKey: ALL_ASSIGNMENTS });
+  }, [queryClient]);
   // What the list says now, or what it said last.
   const listed = person && list?.items.find((user) => user.id === person.id);
   if (listed && listed !== person) setPerson(listed);
@@ -246,6 +263,7 @@ function useManage({
         key={person.id}
         notices={notices}
         onOpenChange={setOpen}
+        onShutOut={shutOut}
         open={open && !lost}
         roles={roles}
         rolesIncomplete={rolesIncomplete}
@@ -291,7 +309,7 @@ export function UsersManager() {
     />
   );
   const queries = [usersQuery, rolesQuery, assignmentsQuery];
-  const accessDenied = queries.some((query) => query.error?.status === 403);
+  const accessDenied = queries.some((query) => isShutOut(query.error));
   const manage = useManage({
     list: usersQuery.data,
     notices,
@@ -399,7 +417,7 @@ export function UsersManager() {
   const loading = queries.some((query) => query.isPending);
 
   if (accessDenied || loadFailed) {
-    return <UsersLoadError accessDenied={accessDenied} queries={queries} />;
+    return <UsersLoadError queries={queries} />;
   }
 
   if (loading) {

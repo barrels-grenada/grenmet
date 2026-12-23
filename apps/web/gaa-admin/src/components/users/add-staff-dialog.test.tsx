@@ -17,7 +17,9 @@ import {
   STEP_UP_CANCELLED_MESSAGE,
 } from "./superuser-action-error";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -328,6 +330,34 @@ it("says in a toast who was not added when the dialog was closed before the answ
   const [words] = vi.mocked(toast.error).mock.calls[0] ?? [];
   expect(words).toContain("new@example.com: ");
   expect(words).toContain("This grade is not in use");
+});
+
+it("says in a toast who was added when the dialog was closed before the answer", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+      asked();
+      await held;
+      return HttpResponse.json({ message: "Account created, approved." });
+    })
+  );
+  await fillStaffForm();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  vi.mocked(toast.success).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  answer();
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "new@example.com: Account created, approved."
+    )
+  );
 });
 
 it("adds nobody when the dialog is closed while the code is being checked", async () => {

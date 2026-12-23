@@ -37,7 +37,7 @@ import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldMinus, UserRoundCog, X } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
@@ -57,7 +57,12 @@ import {
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
-import { onceMoreUnlessRefused, rememberUser } from "./use-all-pages";
+import {
+  isShutOut,
+  onceMoreUnlessRefused,
+  rememberUser,
+  useForgetRefused,
+} from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
 
@@ -351,6 +356,8 @@ interface ManageUserDialogProps {
   /** What the page behind this dialog has to say while nobody can reach it. */
   notices?: ReactNode;
   onOpenChange?: (open: boolean) => void;
+  /** The roles of this person were refused: nobody may show what was read before. */
+  onShutOut?: () => void;
   /** Controlled open state. When provided, the built-in trigger is hidden. */
   open?: boolean;
   roles: RolePublic[];
@@ -373,6 +380,7 @@ function ManageUser({
   rolesIncomplete,
   open: controlledOpen,
   onOpenChange,
+  onShutOut,
 }: ManageUserDialogProps) {
   const actor = useSessionUser();
   const isSuperuser = actor?.is_superuser === true;
@@ -452,6 +460,16 @@ function ManageUser({
     { query: { enabled: open, retry: onceMoreUnlessRefused, staleTime: 0 } }
   );
   const assignments = assignmentsQuery.data?.data ?? [];
+  // The API leaves out what somebody may not manage. A refusal is about their right or their
+  // sign-in, so it ends Manage, and the table behind it with the same roles.
+  useForgetRefused(
+    authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } }),
+    assignmentsQuery.error
+  );
+  const shutOut = isShutOut(assignmentsQuery.error);
+  useEffect(() => {
+    if (shutOut) onShutOut?.();
+  }, [onShutOut, shutOut]);
   const rolesById = new Map(roles.map((r) => [r.id, r]));
 
   const assignMutation = useAuthCreateRoleAssignment();

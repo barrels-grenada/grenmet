@@ -176,7 +176,9 @@ describe("AlertsPanel", () => {
   });
 
   it("does not hide the only warning because it starts later", async () => {
-    inEffect(warning("w1", coming("Severe", "Flood", TOMORROW)));
+    inEffect(
+      warning("w1", part("Severe", "Flood", "2026-12-25T12:00:00Z", TOMORROW))
+    );
     const { container } = render(await AlertsPanel({}));
     expect(rows()[0]).toContain("FloodStarts Thu 08:00 AST");
     expect(container).not.toHaveTextContent("No warning in effect");

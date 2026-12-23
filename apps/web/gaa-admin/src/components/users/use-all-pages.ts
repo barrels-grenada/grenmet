@@ -10,7 +10,7 @@ import {
   authGetUsersQueryKey,
 } from "@barrelsgd/api-client";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { Pages } from "@/lib/read-pages";
 import { readPages } from "@/lib/read-pages";
@@ -18,12 +18,17 @@ import { readPages } from "@/lib/read-pages";
 // The keys start with the generated ones, so invalidating a list refreshes these.
 // readPages retries each page itself. Never replay a refused list.
 
+/** No right, or no sign-in any more. Then what was read before may not be shown either. */
+export function isShutOut(error: ResponseError | null): boolean {
+  return error?.status === 401 || error?.status === 403;
+}
+
 /** For a list that is not paged: once more after a failure, but never after a refusal. */
 export function onceMoreUnlessRefused(
   failures: number,
   error: ResponseError
 ): boolean {
-  return error.status !== 401 && error.status !== 403 && failures < 1;
+  return !isShutOut(error) && failures < 1;
 }
 
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
@@ -39,14 +44,16 @@ export function useForgetRefused(
   error: ResponseError | null
 ) {
   const queryClient = useQueryClient();
-  const refused = error?.status === 403;
+  const shutOut = isShutOut(error);
+  // By its hash, because a key can be a new array each time.
+  const hash = hashKey(queryKey);
   useEffect(() => {
-    if (!refused) return;
+    if (!shutOut) return;
     queryClient
       .getQueryCache()
-      .find({ exact: true, queryKey })
+      .get(hash)
       ?.setState({ data: undefined, dataUpdatedAt: 0 });
-  }, [queryClient, queryKey, refused]);
+  }, [queryClient, hash, shutOut]);
 }
 
 /**

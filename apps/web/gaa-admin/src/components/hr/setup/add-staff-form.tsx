@@ -100,7 +100,8 @@ export function AddStaffForm({
     setFailed(false);
     try {
       const result = await addStaff(body);
-      setMessage(result.message);
+      if (stepUp.isGone()) toast.success(`${body.email}: ${result.message}`);
+      else setMessage(result.message);
       onDone?.(result);
     } catch (error) {
       if (!isStepUpRequired(error)) {

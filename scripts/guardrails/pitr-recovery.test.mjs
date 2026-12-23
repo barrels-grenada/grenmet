@@ -1264,9 +1264,12 @@ test("runbook: its command finds the good ones in the journal", (t) => {
   const box = sandbox(t);
   const [, filter] = FROM_JOURNAL.exec(RUNBOOK);
   const { said, added } = baseBackup(t);
-  writeFileSync(join(box.root, "journal"), said);
+  const good = added.trimEnd().split("\n").at(-1);
+  // A line of the same form that does not say "good" has to stay out.
+  const other = good.replace(" good", " made");
+  writeFileSync(join(box.root, "journal"), `${other}\n${said}`);
   const found = box.run("/bin/sh", ["-c", `${filter} <journal`]);
-  assert.equal(found.stdout, `${added.trimEnd().split("\n").at(-1)}\n`);
+  assert.equal(found.stdout, `${good}\n`);
 });
 
 test("runbook: its check of an old generation looks into that one", (t) => {

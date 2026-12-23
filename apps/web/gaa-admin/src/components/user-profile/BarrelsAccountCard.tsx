@@ -27,7 +27,8 @@ export function BarrelsAccountCard({
         </div>
       </dl>
       <p className="text-muted-foreground text-sm">
-        Your name, photo, email and phone number belong to your Barrels account.
+        Your first and last name, photo, email and phone number belong to your
+        Barrels account.
       </p>
       {accountHref ? (
         <a className="text-sm font-medium underline" href={accountHref}>

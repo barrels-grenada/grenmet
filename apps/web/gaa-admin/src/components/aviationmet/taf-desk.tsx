@@ -59,7 +59,7 @@ function PlainTextLink({ forward = false }: { forward?: boolean }) {
   return (
     <Link
       className={`text-sm underline underline-offset-4 ${forward ? "text-primary" : "text-muted-foreground"}`}
-      href="/wxproducts/aviation"
+      href="/wxproducts/aviation?kind=TAF"
     >
       Write as plain text
     </Link>

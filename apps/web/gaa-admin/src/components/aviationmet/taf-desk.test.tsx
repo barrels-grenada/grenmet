@@ -265,7 +265,7 @@ describe("TafDesk states", () => {
     await screen.findByText("No TAFs in force");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("TAF");
     expect(screen.getByRole("link", { name: PLAIN }).getAttribute("href")).toBe(
-      "/wxproducts/aviation"
+      "/wxproducts/aviation?kind=TAF"
     );
   });
 

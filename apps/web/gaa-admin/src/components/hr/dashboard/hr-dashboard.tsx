@@ -19,7 +19,7 @@ import {
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { format, parseISO } from "date-fns";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Clock } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
@@ -159,6 +159,7 @@ function VacationLeave({ data }: { data: HrDashboardPublic }) {
           administrator to add it.
         </p>
       )}
+      <GlanceLink href="/hr/leave">Request leave</GlanceLink>
     </GlanceCard>
   );
 }
@@ -322,12 +323,12 @@ function OtherFormsItem({ item }: { item: NewRequestItem }) {
   );
 }
 
-/** Secondary launcher — leave is the one primary action on Home. */
+/** Secondary launcher: the timesheet, used every shift, has its own button. */
 function OtherFormsMenu() {
-  const requests = newRequestItems.filter(
-    (item) => item.group === "request" && item.id !== "leave"
+  const requests = newRequestItems.filter((item) => item.group === "request");
+  const records = newRequestItems.filter(
+    (item) => item.group === "record" && item.id !== "timesheet"
   );
-  const records = newRequestItems.filter((item) => item.group === "record");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -393,9 +394,12 @@ export function HrDashboard({ data }: { data: HrDashboardPublic }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <OtherFormsMenu />
-          <Link className={cn(buttonVariants({ size: "lg" }))} href="/hr/leave">
-            <Plus />
-            Request leave
+          <Link
+            className={cn(buttonVariants({ size: "lg" }))}
+            href="/hr/timesheet"
+          >
+            <Clock />
+            Timesheet
           </Link>
         </div>
       </div>

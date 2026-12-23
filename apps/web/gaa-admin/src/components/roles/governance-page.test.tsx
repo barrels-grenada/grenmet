@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { GovernancePage } from "./governance-page";
 
@@ -37,6 +37,9 @@ describe("GovernancePage", () => {
     expect(
       screen.getByRole("link", { name: "Staff accounts" })
     ).toHaveAttribute("href", "/users");
+    cleanup();
+    show(<GovernancePage />);
+    expect(screen.queryByRole("link", { name: "Staff accounts" })).toBeNull();
   });
 
   it("shows the notice without links off the deployed hosts", () => {

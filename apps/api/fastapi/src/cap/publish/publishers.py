@@ -49,6 +49,7 @@ from src.cap.pdf import render_alert_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import cancelled_warning
 from src.cap.publish.pictures import state_of
+from src.db_io import end_transaction
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
@@ -437,14 +438,18 @@ async def publish_pdf(
         for info in info_result.scalars().all()
     ]
 
+    # Everything read is in hand: end the transaction before the drawing and the
+    # storage write, which take as long as they take (#2842).
+    identifier, sent = alert.identifier, alert.sent
+    await end_transaction(session)
     pdf_bytes = await run_in_threadpool(
         render_alert_pdf,
-        identifier=alert.identifier,
-        sent=alert.sent,
+        identifier=identifier,
+        sent=sent,
         info_blocks=info_blocks,
     )
 
-    key = f"cap/{alert.identifier}.pdf"
+    key = f"cap/{identifier}.pdf"
     try:
         await run_in_threadpool(
             storage_service.put_object,
@@ -455,7 +460,7 @@ async def publish_pdf(
     except StorageNotConfiguredError:
         return {"skipped": True, "reason": "storage not configured", "kind": job.kind}
     return {
-        "pdf_url": attachments.public_url(alert.identifier, "pdf"),
+        "pdf_url": attachments.public_url(identifier, "pdf"),
         "bytes": len(pdf_bytes),
     }
 
@@ -519,6 +524,9 @@ async def _draw_and_store(
     stands, shown = await state_of(session=session, alert=alert, now=now)
     size = 0
     for _attempt in range(2):
+        # What was read is in hand; no transaction while drawing and storing (#2842).
+        # The check at the end of the round reads again, in a new one.
+        await end_transaction(session)
         png = await run_in_threadpool(draw, stands, now)
         if png is None:
             return await _not_drawn(session=session, job=job, reason="no area")

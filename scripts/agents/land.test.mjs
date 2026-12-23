@@ -164,6 +164,7 @@ const check = (name, bucket) => ({
   state: bucket.toUpperCase(),
   workflow: "CI",
 });
+const BASE_TIP = "e".repeat(40);
 const GREEN = [check("CI Success", "pass"), check("Build Web Apps", "pass")];
 
 function pull(overrides = {}) {
@@ -199,6 +200,7 @@ function fakeGh({
   pr = pull(),
   checks = GREEN,
   files = [ORDINARY],
+  policy = "/infra/ @team\n/infra/open/",
   comments = [],
   mergeFails = false,
   mergeIgnored = false,
@@ -331,6 +333,13 @@ function fakeGh({
         return { status: 1, stderr: "502", stdout: "" };
       return ok((liveRequired ?? requiredCheckNames()).join("\n"));
     }
+    if (group === "api" && action.endsWith("/branches/dev"))
+      return ok({ commit: { sha: BASE_TIP } });
+    if (
+      group === "api" &&
+      action.endsWith(`/contents/.github/CODEOWNERS?ref=${BASE_TIP}`)
+    )
+      return ok({ content: Buffer.from(policy).toString("base64") });
     if (group === "api" && action.includes("/check-runs")) {
       // The required checks by name on the head: all passing unless a test says.
       const runs =
@@ -615,6 +624,30 @@ test("a missing risk label on high-risk paths still asks for the line", () => {
   assert.equal(exitCode, EXIT.BLOCKED);
   assert.match(text, REVIEW_PATHS_ROW);
   assert.match(text, BLOCKED_LABEL);
+});
+
+test("base CODEOWNERS covers infra and both sides of renames", () => {
+  const owned = "infra/postgres/config.sql";
+  for (const file of [
+    owned,
+    { filename: ORDINARY, previous_filename: owned, status: "renamed" },
+    { filename: owned, previous_filename: ORDINARY, status: "renamed" },
+  ]) {
+    const result = land(["7", "--merge"], { files: [file] });
+    assert.equal(result.exitCode, EXIT.OWNER_MERGE);
+    assert.deepEqual(result.merges, []);
+  }
+});
+
+test("a later ownerless rule clears base ownership", () => {
+  const policy = `/${ORDINARY} @team\n/${ORDINARY}`;
+  assert.equal(land(["7"], { policy }).exitCode, EXIT.READY);
+});
+
+test("invalid base CODEOWNERS blocks land", () => {
+  const result = land(["7", "--merge"], { policy: "/infra/ invalid" });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.deepEqual(result.merges, []);
 });
 
 test("OWNER-MERGE: an owner-merge path is listed and never merged", () => {

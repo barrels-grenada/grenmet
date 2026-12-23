@@ -315,11 +315,53 @@ describe("employee documents", () => {
       expect(input).toHaveAccessibleDescription(
         expect.stringContaining("PDF or image (PNG, JPEG, WebP or TIFF)")
       );
+      expect(input).toHaveAccessibleDescription(
+        expect.stringContaining("Save a phone photo as JPEG")
+      );
     });
 
-    it("shows the API's refusal when an Office file is sent", async () => {
+    it.each(["contract.docx", "scan.pdf.exe", "photo.HEIC", "scan."])(
+      "refuses %s before upload and focuses the error on each attempt",
+      async (name) => {
+        const input = await openUpload();
+        fireEvent.change(screen.getByLabelText("Title"), {
+          target: { value: "Contract" },
+        });
+        fireEvent.change(input, {
+          target: { files: [new File(["data"], name)] },
+        });
+        const form = screen.getByRole("form", { name: "Upload document" });
+        fireEvent.submit(form);
+        const alert = await screen.findByRole("alert");
+        expect(alert.textContent).toBe(
+          "This type of file is not accepted. Upload a PDF or an image (PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first."
+        );
+        expect(alert).toHaveFocus();
+        input.focus();
+        fireEvent.submit(form);
+        expect(screen.getByRole("alert")).toHaveFocus();
+        expect(uploadDocument).not.toHaveBeenCalled();
+      }
+    );
+
+    it("sends a file whose name has no extension, as the API accepts it", async () => {
+      uploadDocument.mockReturnValue({ unwrap: async () => record });
+      const input = await openUpload();
+      fireEvent.change(screen.getByLabelText("Title"), {
+        target: { value: "Contract" },
+      });
+      fireEvent.change(input, {
+        target: {
+          files: [new File(["data"], "scan", { type: "application/pdf" })],
+        },
+      });
+      fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
+      await waitFor(() => expect(uploadDocument).toHaveBeenCalledTimes(1));
+    });
+
+    it("focuses the API's message when the bytes do not match", async () => {
       const refusal =
-        "This type of file is not accepted. Upload a PDF or an image (PNG, JPEG, WebP or TIFF). Save a Word or Excel document as PDF first.";
+        "We could not read this file as the type its name says. Save or export it again, then upload it.";
       uploadDocument.mockReturnValue({
         unwrap: () =>
           Promise.reject(
@@ -330,15 +372,17 @@ describe("employee documents", () => {
           ),
       });
       const input = await openUpload();
-      const file = new File(["office"], "contract.docx", {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      const file = new File(["office"], "contract.PDF", {
+        type: "application/pdf",
       });
       fireEvent.change(screen.getByLabelText("Title"), {
         target: { value: "Contract" },
       });
       fireEvent.change(input, { target: { files: [file] } });
       fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe(refusal);
+      expect(alert).toHaveFocus();
       expect(uploadDocument).toHaveBeenCalledTimes(1);
       // The form stays open with what was typed, so the person can try again.
       expect(screen.getByLabelText("Title")).toHaveValue("Contract");
@@ -371,6 +415,14 @@ describe("employee documents", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Upload document" }));
     }
 
+    it("refuses an empty file before upload", async () => {
+      await submitFile(fileOfSize(0));
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "The uploaded file is empty"
+      );
+      expect(uploadDocument).not.toHaveBeenCalled();
+    });
+
     it("sends a file exactly at the limit", async () => {
       uploadDocument.mockReturnValue({ unwrap: async () => record });
       await submitFile(fileOfSize(LIMIT));
@@ -384,7 +436,7 @@ describe("employee documents", () => {
       "does not send a file %s the limit, and names the limit",
       async (_label, size) => {
         await submitFile(fileOfSize(size));
-        expect(await screen.findByRole("alert")).toHaveTextContent(
+        expect((await screen.findByRole("alert")).textContent).toBe(
           "A document may be at most 25 MB"
         );
         expect(uploadDocument).not.toHaveBeenCalled();

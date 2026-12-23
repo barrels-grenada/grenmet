@@ -11,6 +11,11 @@ import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
 import type { ConfirmResult } from "@/lib/delete-account";
 
+/** The button that asked is locked now, so the focus goes to the box. */
+function focusBox(box: HTMLElement | null) {
+  box?.focus();
+}
+
 /**
  * "Confirm it's you" (#3083), on the page, with no sign-out. Shared by deleting the
  * account, changing the email or password, and the two-step changes. A password account
@@ -22,24 +27,33 @@ import type { ConfirmResult } from "@/lib/delete-account";
 export function ConfirmItsYou({
   hasPassword,
   message,
+  onAnswer,
+  onCheck,
   onConfirmed,
   twoStep,
 }: {
   readonly hasPassword: boolean;
   readonly message: string;
-  readonly onConfirmed: () => void;
+  /** Runs when a check has ended, whatever the answer. */
+  readonly onAnswer?: () => void;
+  /** Runs just before a check is sent; `false` stops it. */
+  readonly onCheck?: () => boolean;
+  readonly onConfirmed: () => void | Promise<void>;
   readonly twoStep: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  async function run(task: () => Promise<ConfirmResult>, onOk: () => void) {
+  async function run(
+    task: () => Promise<ConfirmResult>,
+    onOk: () => void | Promise<void>
+  ) {
     setBusy(true);
     setError("");
     try {
       const result = await task();
-      if (result.ok) onOk();
+      if (result.ok) await onOk();
       else setError(result.message);
     } catch {
       setError("We could not check that. Try again.");
@@ -51,7 +65,9 @@ export function ConfirmItsYou({
   return (
     <section
       aria-label="Confirm it's you"
-      className={`${noticeBoxClass} space-y-4`}
+      className={`${noticeBoxClass} space-y-4 outline-none`}
+      ref={focusBox}
+      tabIndex={-1}
     >
       <div className="space-y-1">
         <h2 className="text-foreground text-base font-semibold">
@@ -93,8 +109,15 @@ export function ConfirmItsYou({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          // This box can sit inside the form that asked for it: without this, that
+          // form would send its change too, before the check is accepted.
+          event.stopPropagation();
+          if (onCheck?.() === false) return;
           const data = new FormData(event.currentTarget);
-          run(() => confirmItsYouAction(data), onConfirmed);
+          // run catches failed checks and shows the error here.
+          void run(() => confirmItsYouAction(data), onConfirmed).finally(
+            onAnswer
+          );
         }}
       >
         {hasPassword ? (

@@ -48,6 +48,11 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
   without hiding the other. An unavailable feed says so. It never falls back to
   sample figures, and alert pages never render an empty list as "no alerts in
   effect".
+- `PublishedProducts` groups empty categories under `emptyHeading` on
+  `/weather/issued` and `/alerts/bulletins`; `emptyNote` follows them, on the
+  alerts page the link to the warnings. On `/climate/historical`, a rain or
+  temperature table needs at least one monthly or annual figure. The table and
+  its cells both use `metricValue`. A zero counts.
 - Static reference data remains in `src/lib/forecast-data.ts` (tests and the
   outage layout only) and `src/lib/events.ts`; neither may reach a public page
   as a measurement or forecast.
@@ -182,12 +187,13 @@ src/app/
   what the card does not: Now = humidity, dew point, pressure with its trend,
   visibility (with haze or dust words), cloud base, rain over the register's
   period; a day = sunrise, sunset, high and low tides (each time over its
-  height), seas, swell. A missing item is left out, never a dash. Homepage times
-  read a.m./p.m. (`lib/clock.ts`): hero card, moon card, live posts, desk
-  cards; the day tabs and the rest of the site keep the 24-hour clock. Times
-  use the body font, never the monospace one. No UV, air quality or warnings here (warnings have their
-  own section above). The almanac API exists (`/api/v1/almanac/public/astronomy`, moon phase on `/weather/sun-and-sky`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other
-  hero tabs (marine lives at `/marine`). The website has no bottom tab bar;
+  height), seas, swell. A missing item is left out, never a dash. The hero card,
+  moon card, live posts, desk cards and the seven-day table on
+  `/weather/sun-and-sky` use a.m./p.m. (`lib/clock.ts`). Day tabs keep the
+  24-hour clock. Times use the body font. No UV, air quality or warnings here.
+  The table and the homepage use `sunTimes` for Point Salines. The table starts
+  on today's Grenada date at request time. The almanac API exists (`/api/v1/almanac/public/astronomy`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other hero tabs
+  (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,
   metric until a visitor chooses (owner first chose imperial, then metric) (switch in the top corner of the home hero card, above the tabs, `components/units-toggle.tsx` placed by `components/home/sky-hero.tsx`; only the home page has the switch, and other pages show the saved choice; saved in `localStorage`
@@ -200,7 +206,9 @@ src/app/
   builds their cells as `Measure`; `InfoTable` and `StatTiles` take nodes).
   The heat page's sentence about 31°C is a `Measure` too (`Prose` takes nodes
   as well as text, for this). Still hand-typed metric text: the tropics-season
-  table. New numbers go through `Measure`, never a hand-built string.
+  table. New numbers go through `Measure`. The issued copy at
+  `/weather/issued/[id]` is an exception. `ForecastReading` preserves the
+  issued text and temperature precision regardless of the visitor’s unit choice.
   Plain-text consumers see both renderings: search snippets, link previews,
   copied text and `textContent` read the metric and the imperial figure side by
   side, because CSS hides one, not the markup (`components/measure.test.tsx`

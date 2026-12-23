@@ -45,7 +45,13 @@ This guide names no person and no contact: your GMS lead gives you those.
 1. Key the coded groups into the boxes as they are on the paper register. Each
    column has the paper name, WMO code and column number. Grey cells are fixed
    digits or are worked out for you (for example visibility code, dew point and
-   humidity): do not key them.
+   humidity): do not key them. The form starts without any reading: a yellow note names each
+   value of the hour that is still empty. Leave it empty only if you could not observe it. In a
+   sign box the first digit is already printed: key only the sign (for the 24-hour pressure
+   change 8 for a rise or no change, 9 for a fall).
+   For the next hour go back to **Observation archive** and press **New observation**: the form is
+   empty again. Do not just change the hour. If the button says **Continue** with an hour, that hour is
+   not saved yet.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
@@ -91,6 +97,9 @@ This guide names no person and no contact: your GMS lead gives you those.
 ## Correcting a wrong entry
 
 - Not yet approved: change the boxes and save again.
+- If you have left the form, key the whole hour again with its day and hour: a new form is empty.
+  The form asks before it replaces your earlier draft. If the readings are from another hour, press
+  **Go back** and correct the hour.
 - Already approved: change the boxes and press **Save and approve** again. The
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
@@ -103,7 +112,10 @@ This guide names no person and no contact: your GMS lead gives you those.
   find the mistake later, call your GMS lead at once, at night too:** they have the corrected report
   sent. Correct the same mistake in the paper register and the Excel sheet too.
 - If the hour was recorded by someone else, the same rule applies: your save is a
-  correction, the original stays listed.
+  correction, and the original stays listed. **The form asks first**, there and for every hour that
+  is already approved. Check the name, the hour in UTC and the state it shows. If your readings
+  belong to another hour, press **Go back**: it changes nothing. **Replace it with my values** saves
+  the correction.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
   works only on a draft or an entry awaiting QC, not on an approved one; to undo an
   approved entry, Reopen it first or correct it. Rejected entries are never sent or

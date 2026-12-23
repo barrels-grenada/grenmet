@@ -64,6 +64,8 @@ import { requiredContexts } from "./pr-queue.mjs";
 import {
   checkRiskTier,
   classifyPath,
+  readCodeowners,
+  resolveBase,
   riskLabel,
   runGate,
   stripComments,
@@ -299,8 +301,13 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     ],
     "reading the inline review comments"
   ).flat();
+  // The base branch's current CODEOWNERS, as the review gate reads it.
+  const api = (path) => ghJson(gh, ["api", path], "reading base CODEOWNERS");
+  const base = `repos/${repo}`;
+  const baseSha = resolveBase(api, base, pull.baseRefName);
   return {
     baseGuard,
+    ownersOf: readCodeowners(api, base, baseSha),
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -473,7 +480,7 @@ export function summariseComments(comments, head) {
 }
 
 /**
- * Changed paths the merge hook treats as owner-merge or agent rules. Paths
+ * Changed paths reserved by CODEOWNERS or the merge hook. Paths
  * are classified as GitHub gave them and returned cleaned, so a file name
  * can never add a line or hidden text to the report.
  */
@@ -621,7 +628,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files, baseGuard },
+  { pull, checks: rawChecks, comments, files, baseGuard, ownersOf },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -632,7 +639,7 @@ export function evaluate(
   let paths = { owner: [], refused: [], safety: [] };
   try {
     paths = classifyPaths(files ?? [], head, (path, sha) =>
-      classifyPath(path, sha, find)
+      classifyPath(path, sha, find, ownersOf)
     );
   } catch (error) {
     hookError = `the merge hook could not be asked about the paths (${clean(error instanceof Error ? error.message : error)}); a person must check this PR`;
@@ -645,6 +652,7 @@ export function evaluate(
     ...(files === null
       ? ["the changed-file list is unavailable or incomplete"]
       : []),
+    ...(ownersOf ? [] : ["base .github/CODEOWNERS unreadable or invalid"]),
     ...(hookError ? [hookError] : []),
     ...paths.refused.map((entry) => `the merge hook refuses ${entry}`),
     ...checkProblems(checks),
@@ -678,7 +686,7 @@ export function evaluate(
     mergeState: clean(pull.mergeStateStatus),
     number: pull.number,
     paths: {
-      known: files !== null && hookError === "",
+      known: files !== null && hookError === "" && Boolean(ownersOf),
       owner: paths.owner,
       safety: paths.safety,
     },
@@ -754,7 +762,7 @@ function commentLines(comments) {
 
 function pathLines(paths) {
   if (!paths.known)
-    return [row("Paths", "unknown (file list or hook answer unavailable)")];
+    return [row("Paths", "unknown (file list or policy unavailable)")];
   if (paths.owner.length + paths.safety.length === 0)
     return [row("Paths", "no owner-merge or agent-rules paths")];
   const lines = [];

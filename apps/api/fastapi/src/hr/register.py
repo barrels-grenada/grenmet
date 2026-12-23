@@ -104,6 +104,21 @@ DOMAIN = Domain(
             "roster.period.publish", "Publish a draft roster period to staff"
         ),
         PermissionDef("roster.period.close", "Close a published roster period"),
+        # Split from roster.manage (#3424). Shift types and public holidays are shared
+        # by every organisation, so these work only through a grant without a scope
+        # (roster/service.require_shared_catalogue).
+        PermissionDef(
+            "roster.shift_types.manage",
+            "Add, edit and retire the shift types every organisation shares (only as a platform-wide grant)",
+        ),
+        PermissionDef(
+            "roster.holidays.manage",
+            "Add and edit the public holidays every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)",
+        ),
+        PermissionDef(
+            "roster.holidays.remove",
+            "Remove a public holiday every organisation shares (only as a platform-wide grant; seeing the list needs roster.view)",
+        ),
         PermissionDef("roster.import", "Import rosters from CSV"),
         # Split from roster.manage (#3424); every holder gets them.
         PermissionDef(

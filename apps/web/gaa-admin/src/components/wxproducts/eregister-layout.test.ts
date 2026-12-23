@@ -7,6 +7,7 @@ import {
   REGISTER_FIELDS,
   REGISTER_KEYS,
   REGISTER_SECTIONS,
+  signDigit,
   TIME_MARKS,
 } from "./eregister-layout";
 
@@ -21,7 +22,7 @@ const stored = { air_temp: "0280", day: "30", time_utc: "12" };
 it("shows Date-Time as one YYGG cell over day and hour", () => {
   const dateTime = find("date_time");
   expect(cellValue(dateTime, stored)).toBe("3012");
-  expect(cellUpdates(dateTime, "0723", stored).updates).toEqual([
+  expect(cellUpdates(dateTime, "0723", stored)).toEqual([
     ["day", "07"],
     ["time_utc", "23"],
   ]);
@@ -32,28 +33,38 @@ it("splits a temperature into the paper's 1Sn cell and the TTT cell", () => {
   const digits = find("air_temp:digits");
   expect(cellValue(sign, stored)).toBe("10");
   expect(cellValue(digits, stored)).toBe("280");
-  expect(cellUpdates(sign, "11", stored)).toEqual({
-    lead: "1",
-    updates: [["air_temp", "1280"]],
-  });
-  expect(cellUpdates(digits, "345", stored).updates).toEqual([
-    ["air_temp", "0345"],
-  ]);
+  expect(cellUpdates(sign, "11", stored)).toEqual([["air_temp", "1280"]]);
+  expect(cellUpdates(digits, "345", stored)).toEqual([["air_temp", "0345"]]);
 });
 
-it("keeps the sign while the digits are still being keyed", () => {
+it("keeps a sign apart from its digits until they are complete", () => {
+  const sign = find("air_temp:sign");
   const digits = find("air_temp:digits");
-  const partial = { air_temp: "028" };
-  const leads = { air_temp: "0" };
-  expect(cellValue(digits, partial, leads)).toBe("28");
-  expect(cellUpdates(digits, "280", partial, leads).updates).toEqual([
-    ["air_temp", "0280"],
-  ]);
+  let values: Record<string, string> = {};
+  const key = (column: FieldColumn, text: string) => {
+    values = {
+      ...values,
+      ...Object.fromEntries(cellUpdates(column, text, values)),
+    };
+    return values.air_temp;
+  };
+  // Sign 1 with "05" must never read as 105, which is plus 10.5 degrees.
+  expect(key(sign, "1")).toBe("1 ");
+  expect(key(digits, "0")).toBe("1 0");
+  expect(key(digits, "05")).toBe("1 05");
+  expect(signDigit(sign, values)).toBe("1");
+  expect(cellValue(digits, values)).toBe("05");
+  expect(key(digits, "050")).toBe("1050");
+  // The same on the way back, and when the sign goes.
+  expect(key(digits, "05")).toBe("1 05");
+  expect(key(sign, "")).toBe("05");
+  // A space that somebody keys is no gap.
+  expect(key(digits, "2 8")).toBe("28");
 });
 
 it("leaves the sign open until it is keyed, storing plain TTT", () => {
   const digits = find("air_temp:digits");
-  expect(cellUpdates(digits, "280", {}).updates).toEqual([["air_temp", "280"]]);
+  expect(cellUpdates(digits, "280", {})).toEqual([["air_temp", "280"]]);
   expect(cellValue(find("air_temp:sign"), { air_temp: "280" })).toBe("");
 });
 
@@ -113,7 +124,18 @@ it("calculates dew point (both cells) and relative humidity, never keying them",
   expect(find("dew_point:digits").upper?.key).toBe("wet_bulb");
 });
 
-it("hints the 24 h pressure change j1 as 8 in the sign cell placeholder", () => {
-  expect(find("s3_baro_change_24h:sign").signed?.example).toBe("8");
+it("takes the sign digit alone, or after its indicator as on paper", () => {
+  const sign = find("s3_baro_change_24h:sign");
+  for (const text of ["8", "58"]) {
+    expect(cellUpdates(sign, text, { s3_baro_change_24h: "012" })).toEqual([
+      ["s3_baro_change_24h", "8012"],
+    ]);
+  }
+  expect(signDigit(sign, { s3_baro_change_24h: "8012" })).toBe("8");
+  expect(signDigit(sign, { s3_baro_change_24h: "012" })).toBe("");
+});
+
+it("hints both digits of the 24 h pressure change j1 in the sign cell", () => {
+  expect(find("s3_baro_change_24h:sign").signed?.example).toBe("8/9");
   expect(find("air_temp:sign").signed?.example).toBe("0");
 });

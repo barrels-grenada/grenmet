@@ -82,7 +82,8 @@ RULE_WARNINGS_RESPONSE = {
     summary="List shift catalog",
     description=(
         "Return the shift catalog for roster assignment. Pass "
-        "include_inactive=true (requires roster.manage) to include deactivated "
+        "include_inactive=true (requires roster.manage or "
+        "roster.shift_types.manage) to include deactivated "
         "shift types for management screens."
     ),
     responses={
@@ -117,7 +118,7 @@ async def list_shift_catalog(
     response_model=ShiftCatalogPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create shift type",
-    description="Create a shift catalog entry. Requires roster.manage permission.",
+    description="Create a shift catalog entry shared by every organisation. Requires roster.shift_types.manage without a scope.",
     responses={
         status.HTTP_201_CREATED: {"description": "Shift type created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -145,7 +146,8 @@ async def create_shift(
     summary="Update or deactivate shift type",
     description=(
         "Update a shift catalog entry; set is_active=false to deactivate it "
-        "(historical rosters are preserved). Requires roster.manage permission."
+        "(historical rosters are preserved). Shared by every organisation. "
+        "Requires roster.shift_types.manage without a scope."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Shift type updated"},
@@ -650,7 +652,7 @@ async def get_period_revisions(
     response_model=PublicHolidayPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create public holiday",
-    description="Add a public holiday. Requires roster.manage permission.",
+    description="Add a public holiday shared by every organisation. Requires roster.holidays.manage without a scope.",
     responses={
         status.HTTP_200_OK: {"description": "Public holiday created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -705,7 +707,7 @@ async def list_holidays(
     "/public-holidays/{holiday_id}",
     response_model=PublicHolidayPublic,
     summary="Update public holiday",
-    description="Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.",
+    description="Edit a public holiday's name, date, source or verification flag. Requires roster.holidays.manage without a scope.",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
@@ -741,7 +743,7 @@ async def update_holiday(
     response_model=PublicHolidaysPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Load provisional public holidays",
-    description="Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.",
+    description="Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires roster.holidays.manage without a scope.",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
@@ -774,7 +776,7 @@ async def load_provisional_holidays(
     "/public-holidays/{holiday_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete public holiday",
-    description="Remove a public holiday. Requires roster.manage permission.",
+    description="Remove a public holiday shared by every organisation. Requires roster.holidays.remove without a scope.",
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Public holiday deleted"},
         status.HTTP_404_NOT_FOUND: {

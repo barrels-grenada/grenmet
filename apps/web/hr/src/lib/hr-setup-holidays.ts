@@ -54,7 +54,7 @@ export interface HolidayFields {
   source?: string | null;
 }
 
-/** Add a public holiday (`POST /hr/rosters/public-holidays`, `roster.manage`). */
+/** Add a public holiday (`POST /hr/rosters/public-holidays`, `roster.holidays.manage`). */
 export function createHoliday(
   accessToken: string,
   fields: HolidayFields

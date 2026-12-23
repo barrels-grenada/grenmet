@@ -35,6 +35,7 @@ import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
+import { parseCodeowners } from "./codeowners.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
@@ -109,7 +110,7 @@ export function makeApi(exec = execFileSync) {
 }
 
 /** The base branch's current sha, read once so every policy file comes from it. */
-function resolveBase(api, base, ref) {
+export function resolveBase(api, base, ref) {
   try {
     const sha = api(`${base}/branches/${encodeURIComponent(ref)}`)?.commit?.sha;
     return FULL_SHA.test(sha ?? "") ? sha : null;
@@ -132,6 +133,18 @@ function readRequired(api, base, ref) {
   }
 }
 
+export function readCodeowners(api, base, sha) {
+  if (!FULL_SHA.test(sha ?? "")) return null;
+  try {
+    const file = api(`${base}/contents/.github/CODEOWNERS?ref=${sha}`);
+    const bytes = Buffer.from(atob(file.content), "latin1");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return parseCodeowners(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Everything the checks need, read once for one PR. */
 export function loadPull(number, api) {
   const base = `repos/${REPO}`;
@@ -145,6 +158,7 @@ export function loadPull(number, api) {
     checkRuns: list(`commits/${head}/check-runs`),
     commits: list(`pulls/${number}/commits`),
     baseSha,
+    ownersOf: readCodeowners(api, base, baseSha),
     /** Paths a commit changed, or null when GitHub can't say. */
     commitFiles(sha) {
       if (!touched.has(sha)) {
@@ -608,11 +622,16 @@ export function checkCommits(data) {
 }
 
 /**
- * Ask the safety hook itself how it would treat a merge of one path, so the
- * gate and the hook can never disagree about the owner-merge lists.
+ * Base CODEOWNERS can reserve paths beyond the safety hook's list.
  * "owner" | "agent-rules" | "ordinary", or the hook's own message.
  */
-export function classifyPath(path, head, find = findBlockedPattern) {
+export function classifyPath(
+  path,
+  head,
+  find = findBlockedPattern,
+  ownersOf = null
+) {
+  if (ownersOf?.(path).length) return "owner";
   const message = find(
     `gh pr merge 1 --repo ${REPO} --merge --match-head-commit ${head}`,
     {
@@ -630,11 +649,17 @@ export function classifyPath(path, head, find = findBlockedPattern) {
   return String(message);
 }
 
-// 8. Enforcement and agent-rules paths: the owner merges.
+// 8. Enforcement needs the owner. Agent rules need a security review.
 export function checkOwnerPaths(data, find = findBlockedPattern) {
+  if (!data.ownersOf)
+    return result(
+      "owner-paths",
+      "FAIL",
+      "base .github/CODEOWNERS unreadable or invalid"
+    );
   const groups = { "agent-rules": [], other: [], owner: [] };
   for (const path of filePaths(data.files)) {
-    const kind = classifyPath(path, data.head, find);
+    const kind = classifyPath(path, data.head, find, data.ownersOf);
     if (kind === "ordinary") continue;
     if (kind in groups) groups[kind].push(path);
     else groups.other.push(`${path}: ${kind}`);

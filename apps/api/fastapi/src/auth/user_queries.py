@@ -12,9 +12,14 @@ from src.auth.models import (
 )
 
 
-async def get_user_by_email(*, session: AsyncSession, email: str) -> User | None:
-    """Get user by email address."""
+async def get_user_by_email(
+    *, session: AsyncSession, email: str, lock: bool = False
+) -> User | None:
+    """Get user by email address. ``lock`` takes the account row lock."""
     statement = select(User).where(func.lower(User.email) == email.strip().lower())
+    if lock:
+        # NO KEY UPDATE: rows that only reference the account are not blocked.
+        statement = statement.with_for_update(key_share=True)
     result = await session.execute(statement)
     return result.scalars().first()
 

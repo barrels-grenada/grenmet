@@ -51,4 +51,9 @@ export const tafScoreSchema = z.object({
    * Weather
    */
   weather: z.array(tafWeatherScoreSchema),
+  /**
+   * TafEventScore
+   * Something that happens or does not: rain, a gust, light wind.
+   */
+  moderate_rain: tafEventScoreSchema,
 });

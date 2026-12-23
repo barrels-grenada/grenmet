@@ -1,5 +1,6 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
+from email.utils import format_datetime
 from functools import partial
 from typing import Annotated, Any
 from xml.etree import ElementTree as ET
@@ -1348,6 +1349,12 @@ def _absolute_link(path: str) -> str:
     return f"{base}{path}" if base else path
 
 
+def _rss_date(moment: datetime) -> str:
+    """The date format of RSS. A stored time has no zone and is UTC."""
+    in_utc = moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return format_datetime(in_utc, usegmt=True)
+
+
 def _rss_xml(alerts: list[CapAlertPublic]) -> str:
     rss = ET.Element("rss", version="2.0")
     channel = ET.SubElement(rss, "channel")
@@ -1373,7 +1380,7 @@ def _rss_xml(alerts: list[CapAlertPublic]) -> str:
         ET.SubElement(item, "link").text = _absolute_link(
             alert.xml_url or f"/api/cap/{alert.identifier}.xml"
         )
-        ET.SubElement(item, "pubDate").text = alert.sent.isoformat()
+        ET.SubElement(item, "pubDate").text = _rss_date(alert.sent)
         text = [first_info.description if first_info else alert.note or ""]
         if first_info and not has_started(first_info, now):
             text.insert(0, f"Starts {format_time(first_info.effective)}.")

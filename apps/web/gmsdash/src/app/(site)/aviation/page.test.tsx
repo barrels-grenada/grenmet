@@ -35,7 +35,7 @@ const ORG = {
   role: "admin",
 };
 const READ_AT = /^This page was read at /u;
-const NONE_ISSUED = /No TAF has been issued yet/u;
+const NONE_ISSUED = /No TAF is in force/u;
 const COULD_NOT_LOAD = /could not be loaded/u;
 const NOT_ENABLED = "Access is not enabled yet";
 const props = { searchParams: Promise.resolve({}) };

@@ -12,7 +12,7 @@ const T0 = Date.UTC(2026, 11, 19, 14);
 const TAF_TEXT = /TAF TGPY 190440Z/u;
 const GMS_ISSUER = /Grenada Meteorological Service/u;
 const NO_RUN = /No model run/u;
-const NO_TAF = /No TAF has been issued yet/u;
+const NO_TAF = /No TAF is in force/u;
 const NOT_OFFICIAL = "Model guidance, not an official forecast";
 
 const summary: OverviewSummary = {

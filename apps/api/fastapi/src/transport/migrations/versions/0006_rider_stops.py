@@ -13,7 +13,7 @@ def upgrade() -> None:
         CREATE TABLE rider_stops (
           rider_user_id UUID PRIMARY KEY,
           stop_id INTEGER NOT NULL REFERENCES stops(id),
-          direction transport_direction NOT NULL,
+          direction bus_direction NOT NULL,
           saved_at TIMESTAMPTZ NOT NULL
         )
     """)

@@ -255,6 +255,6 @@ class RiderStop(TransportModel):
     rider_user_id: Mapped[UUID] = mapped_column(primary_key=True)
     stop_id: Mapped[int] = mapped_column(ForeignKey("stops.id"))
     direction: Mapped[TransportDirection] = mapped_column(
-        _pg_enum(TransportDirection, "transport_direction")
+        _pg_enum(TransportDirection, "bus_direction")
     )
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

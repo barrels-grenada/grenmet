@@ -3,7 +3,7 @@
 **Owner:** Barrels platform (ADR-0009 core). Field-level change history for any domain.
 
 ## How it works
-- Domains opt models in with `src.audit.registry.track(...)` (see `src/hr/audit.py`). The flush listener (`listener.py`) writes one `AuditEntry` per changed row **in the same transaction** as the change.
+- Domains opt models in with `src.audit.registry.track(...)` (see `src/hr/audit.py`). The flush listener (`listener.py`) writes one `AuditEntry` per changed row **in the same transaction** as the change. The entry's organisation is the row's own `organisation_id`; for a row without one that still belongs to an organisation, pass `organisation_of` (a profile photo names the person's employer).
 - For changes outside the ORM flush, call `src.audit.service.record_change`.
 - `rls_bypass.record_bypass` writes the row for one row-level security bypass (ADR-0071), on the caller's session, once per job or successful public lookup. It moved here from the kernel `src/rls_audit.py` (#2873).
 - Administrator setup changes (staff setup, role permissions, product access, HR workflow settings, leave balances, catalogue and organisation imports) are written with `service.stage_setup_entry` as `audit_entry` rows: entity `setup`, entity id the person concerned (else `global`), record type the action, one sensitive `details` change (#3243). `organisation_id` is set where the change belongs to one organisation (staff, grade, policy, workflow, catalogue, leave balances) and NULL for cross-organisation ones (product access, organisation import). `SetupAudit` (`models.py`, table `baseline_audit`) is read-only: no writers remain; retiring the table needs owner approval.

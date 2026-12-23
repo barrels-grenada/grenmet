@@ -20,25 +20,37 @@ import {
  * fall back to the base body font.
  */
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
+});
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist",
+  fallback: ["system-ui", "sans-serif"],
+});
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
+  fallback: ["ui-monospace", "monospace"],
 });
 // display: swap — backs the --font-document token used by print documents.
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
+  fallback: ["ui-monospace", "monospace"],
 });
 const schibstedGrotesk = Schibsted_Grotesk({
   subsets: ["latin"],
   variable: "--font-schibsted-grotesk",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const fontRegistry = {

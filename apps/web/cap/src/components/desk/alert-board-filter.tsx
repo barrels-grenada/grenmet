@@ -153,6 +153,7 @@ export function AlertBoardFilter({
   const [query, setQuery] = useState("");
   const searchId = useId();
   const shown = visibleSections(sections, filter, query);
+  const unseen = (reviewPendingTotal ?? 0) - reviewPendingCount(sections);
   let filterLabel: string | null = null;
   if (filter === REVIEW_PENDING) filterLabel = "Review pending";
   else if (filter !== ALL_STATES) filterLabel = CHIP_LABEL[filter];
@@ -213,6 +214,9 @@ export function AlertBoardFilter({
       {filterLabel ? (
         <p className="text-body-sm text-muted-foreground" role="status">
           Showing {filterLabel} only.{" "}
+          {filter === REVIEW_PENDING && unseen > 0
+            ? `${unseen} more could not be shown on this board. `
+            : null}
           <button
             className="text-info inline-flex min-h-11 items-center underline"
             onClick={() => setFilter(ALL_STATES)}
@@ -236,13 +240,13 @@ export function AlertBoardFilter({
               >
                 <span>
                   {section.title}{" "}
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="text-foreground/80 tabular-nums">
                     ({section.alerts.length})
                   </span>
                 </span>
               </h2>
               {section.hint ? (
-                <p className="text-caption text-muted-foreground">
+                <p className="text-caption text-foreground/80">
                   {section.hint}
                 </p>
               ) : null}
@@ -253,7 +257,7 @@ export function AlertBoardFilter({
               ) : null}
             </div>
             {section.alerts.length === 0 ? (
-              <p className="text-body-sm text-muted-foreground px-1 py-2">
+              <p className="text-body-sm text-foreground/80 px-1 py-2">
                 {(countIn(sections, section.state) ?? 0) > 0
                   ? "No alerts in this stage match the search."
                   : section.empty}

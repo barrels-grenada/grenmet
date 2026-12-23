@@ -363,6 +363,13 @@ function newestMtime(dir) {
   return newest;
 }
 
+function managedRoots(root) {
+  return [
+    join(root, ".claude", "worktrees"),
+    join(homedir(), "worktrees", "grenmet"),
+  ];
+}
+
 // Why uncommitted or ignored data blocks removal, or null when only generated
 // directories remain.
 function dirtyReason(path) {
@@ -541,7 +548,12 @@ export function cleanupAfterMerge(number, options = {}) {
     const entry = worktrees(root).find((item) => branchName(item) === branch);
     if (!entry)
       return `worktree cleanup: kept, no local worktree for ${branch}`;
-    return `worktree cleanup: ${cleanOne(root, entry, { ...options, gh, repo }).line}`;
+    const roots = options.roots ?? managedRoots(root);
+    if (!roots.some((dir) => inside(dir, resolve(entry.path))))
+      return `worktree cleanup: kept, ${entry.path} is outside the managed worktree folders`;
+    // Another agent may be working on the merged branch: same 2 h as the sweep.
+    const cleanup = { minAgeMs: RECENT_MS, ...options, gh, repo };
+    return `worktree cleanup: ${cleanOne(root, entry, cleanup).line}`;
   } catch (error) {
     return `worktree cleanup: kept, ${String(error.message).split("\n")[0]}`;
   }
@@ -551,10 +563,7 @@ export function cleanupAfterMerge(number, options = {}) {
 export function sweepMerged(checkout, log, options = {}) {
   const root = mainRoot(checkout);
   refreshBase(root);
-  const roots = options.roots ?? [
-    join(root, ".claude", "worktrees"),
-    join(homedir(), "worktrees", "grenmet"),
-  ];
+  const roots = options.roots ?? managedRoots(root);
   for (const entry of worktrees(root))
     if (roots.some((dir) => inside(dir, resolve(entry.path))))
       log(cleanOne(root, entry, { minAgeMs: RECENT_MS, ...options }).line);

@@ -3,6 +3,49 @@ import { holdsValues } from "./eregister-held";
 
 describe("holdsValues", () => {
   const values = { air_temp: "0254", wind_dir: "07" };
+  const settings = {
+    qfeOffsetHpa: 0.3,
+    qnhOffsetHpa: 0.1,
+    seaLevelOffsetHpa: 1,
+    totalCorrectionHpa: 0,
+  };
+  const reloaded = {
+    ...values,
+    barometer_reading: "1012.8",
+    dew_point: "",
+    msl_pressure: "",
+    relative_humidity: "",
+    station_pressure: "",
+    visibility: "",
+    visibility_km: "10",
+    wet_bulb: "0254",
+  };
+  const stored = {
+    ...reloaded,
+    dew_point: "0254",
+    msl_pressure: "0138",
+    relative_humidity: "100",
+    station_pressure: "0128",
+    visibility: "60",
+  };
+
+  it("matches the calculated readings after a reload only with the station amounts", () => {
+    expect(holdsValues(stored, reloaded, null)).toBe(false);
+    expect(holdsValues(stored, reloaded, settings)).toBe(true);
+  });
+
+  it("distinguishes a changed reading from an empty calculated field", () => {
+    expect(holdsValues(stored, reloaded, settings)).toBe(true);
+    expect(
+      holdsValues(stored, { ...reloaded, visibility: "61" }, settings)
+    ).toBe(false);
+    expect(
+      holdsValues(stored, { ...reloaded, air_temp: "0255" }, settings)
+    ).toBe(false);
+    expect(
+      holdsValues({ ...stored, msl_pressure: "0139" }, reloaded, settings)
+    ).toBe(false);
+  });
 
   it("is true when the record holds exactly these values, whatever its bookkeeping keys", () => {
     expect(

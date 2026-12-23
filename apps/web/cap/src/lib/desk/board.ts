@@ -70,11 +70,15 @@ export function endedAlerts(
     .slice(0, ENDED_LIMIT);
 }
 
-/** The Cancel message naming this warning, if it was loaded. */
+/**
+ * The Cancel message that withdrew this warning, if it was loaded. A Cancel also names
+ * the earlier messages of the warning; those were replaced, not cancelled.
+ */
 function cancelOf(
   alert: CapAlertPublic,
   cancels: readonly CapAlertPublic[]
 ): CapAlertPublic | undefined {
+  if (alert.lifecycle_state !== "CANCELLED") return undefined;
   return cancels.find((message) =>
     (message.references ?? []).some(
       (reference) => reference.identifier === alert.identifier
@@ -107,16 +111,37 @@ function unpublished(alerts: readonly CapAlertPublic[], now: number) {
   };
 }
 
+function hasEnded(alert: CapAlertPublic): boolean {
+  return (
+    alert.lifecycle_state === "EXPIRED" || alert.lifecycle_state === "CANCELLED"
+  );
+}
+
+/** The list, plus the extra alerts it does not hold yet. */
+function withMissing(
+  list: readonly CapAlertPublic[],
+  extra: readonly CapAlertPublic[]
+): CapAlertPublic[] {
+  const held = new Set(list.map((alert) => alert.id));
+  return [...list, ...extra.filter((alert) => !held.has(alert.id))];
+}
+
 /**
  * The Ended stage. A Cancel message is shown on the warning it cancels; one
  * that matches no ended warning is listed here by itself, so it is not lost.
- * One that waits for its review also has its own card, outside the cap.
+ * Whatever waits for its review has its own card, outside the cap, also when it
+ * is older than the lists read for the stages.
  */
 function ended(
   lists: readonly (readonly CapAlertPublic[])[],
-  cancels: readonly CapAlertPublic[]
+  published: readonly CapAlertPublic[],
+  pending: readonly CapAlertPublic[]
 ) {
-  const warnings = lists.flat();
+  const cancels = withMissing(
+    published,
+    pending.filter((alert) => alert.msg_type === "Cancel")
+  );
+  const warnings = withMissing(lists.flat(), pending.filter(hasEnded));
   const matched = new Set(
     warnings.map((alert) => cancelOf(alert, cancels)?.id)
   );
@@ -132,9 +157,13 @@ function ended(
       };
     }
   }
-  for (const message of cancels.filter((item) => item.review_pending)) {
-    if (matched.has(message.id)) marks[message.id] = { awaitingReview: true };
-    if (!alerts.includes(message)) alerts.push(message);
+  for (const message of cancels) {
+    if (message.review_pending && matched.has(message.id)) {
+      marks[message.id] = { awaitingReview: true };
+    }
+  }
+  for (const alert of [...cancels, ...warnings]) {
+    if (alert.review_pending && !alerts.includes(alert)) alerts.push(alert);
   }
   return { alerts, marks };
 }
@@ -168,11 +197,13 @@ function inEffect(loaded: InForce, empty: string) {
  * `BOARD_STAGES`. A stage's key is the first state it reads. A Cancel message
  * is born published but is never a warning in effect. `inForce` fills the In
  * effect stage; without it the published list read for the stage does.
+ * `pending` are the alerts awaiting review, however old.
  */
 export function boardSections(
   lists: readonly (readonly (readonly CapAlertPublic[])[])[],
   now: number,
-  inForce?: InForce
+  inForce?: InForce,
+  pending: readonly CapAlertPublic[] = []
 ): BoardSection[] {
   const cancels = BOARD_STAGES.flatMap((stage, index) =>
     stage.reads[0] === "PUBLISHED"
@@ -186,7 +217,7 @@ export function boardSections(
       empty?: string;
     };
     if (stage.reads.length > 1) {
-      shown = ended(reads, cancels);
+      shown = ended(reads, cancels, pending);
     } else if (stage.reads[0] === "PUBLISHED") {
       shown = inEffect(
         inForce ?? { count: 0, data: first, size: Number.POSITIVE_INFINITY },

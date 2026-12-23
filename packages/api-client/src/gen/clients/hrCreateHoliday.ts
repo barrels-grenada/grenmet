@@ -26,7 +26,7 @@ type HrCreateHolidayResponses = {
 
 /**
  * `POST /api/v1/hr/rosters/public-holidays`
- * @description Add a public holiday. Requires roster.manage permission.
+ * @description Add a public holiday shared by every organisation. Requires roster.holidays.manage without a scope.
  * @summary Create public holiday
  */
 export function hrCreateHoliday<ThrowOnError extends boolean = true>(

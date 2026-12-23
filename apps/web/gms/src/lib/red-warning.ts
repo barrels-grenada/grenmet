@@ -9,8 +9,10 @@ import { severityLevel } from "@/lib/cap-alerts";
  * them cannot be read: the desk then keeps every post behind "Earlier posts".
  *
  * Known limit: for an updated warning, `sent` is the update's time, not the
- * first issue's. The public detail's `references` name only the previous
- * message, and following the chain would cost one extra read per update. So
+ * first issue's. The public detail's `references` name the previous
+ * message first and then earlier unexpired ones, but an expired one is left out,
+ * so the list never reliably reaches the first issue, and reading them would cost
+ * extra reads per update. So
  * posts written between the first issue and the latest update fold behind
  * "Earlier posts" rather than sitting above the warning. Nothing is hidden:
  * the fold is one click away and the posts still show there. Revisit if the

@@ -121,8 +121,21 @@ async def on_cap_alert(session: AsyncSession, event: IntegrationEvent) -> None:
         text += f" ({data['severity']})"
     if data.get("area_desc"):
         text += f", {data['area_desc']}"
-    if key != "cancel" and data.get("expires"):
-        text += f", until {_zulu(data['expires'])}"
+    if key != "cancel":
+        starts = data.get("effective")
+        # Both are UTC; only a hand-made event has no zone on its own time.
+        if starts and starts.replace(tzinfo=None) > event.occurred_at.replace(
+            tzinfo=None
+        ):
+            text += f", from {_zulu(starts)}"
+        if data.get("expires"):
+            text += f", until {_zulu(data['expires'])}"
+    if data.get("has_other_parts"):
+        text += (
+            ", and for its other areas"
+            if key == "cancel"
+            else " (other areas have their own level)"
+        )
     if key == "cancel" and data.get("note"):
         text += f". Reason: {data['note']}"
     await outbox.enqueue(

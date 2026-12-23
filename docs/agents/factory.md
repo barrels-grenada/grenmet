@@ -214,10 +214,8 @@ Not built yet; each needs its own change:
 - Connect the Claude cloud scheduled tasks from the prompts in
   [routines.md](routines.md) (nightly intake, daily signal sweep, red-`dev`
   trigger); until then no routine runs.
-- Connect the Codex GitHub app to this repository (today `@codex review` answers
-  "create a Codex account and connect to github", #1991) and confirm its review
-  comment names the head commit. Then the agent-rules lane can go back to two
-  reviewers.
+- The Codex GitHub app now posts reviews here (#1991); they are extra, not the opposing
+  review. Confirm that its comment names the full head commit before relying on it.
 - Find out why new pull requests are born as drafts (#1990): nothing in the
   repository passes `--draft`, so it looks like a repository or account default
   only the owner can see. `gh pr ready` is the workaround, and a cloud sandbox

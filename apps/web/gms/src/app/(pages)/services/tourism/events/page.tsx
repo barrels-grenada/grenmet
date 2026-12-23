@@ -18,7 +18,7 @@ export default function EventsPage() {
         description="Venue-specific forecasts for Grenada's outdoor calendar."
         title="Event forecasts"
       />
-      <PlaceholderNotice product="The event forecasts on this page" />
+      <PlaceholderNotice product="The event forecasts" />
       <PageSection heading="Events we forecast for">
         <LinkList
           links={EVENT_FORECASTS.map((event) => ({

@@ -101,14 +101,12 @@ function VerticalName({
  */
 export function RegisterTable({
   context,
-  leads,
   renderValue,
   section,
   values,
 }: {
   /** Station settings the QFE, QNH and corrections readings need. */
   context?: ReadingContext;
-  leads?: Record<string, string>;
   renderValue?: (
     column: FieldColumn,
     layer: "upper" | "lower"
@@ -277,7 +275,7 @@ export function RegisterTable({
                   >
                     {renderValue
                       ? renderValue(column, "lower")
-                      : cellValue(column, values, leads) || "—"}
+                      : cellValue(column, values) || "—"}
                   </TableCell>
                 );
               })}

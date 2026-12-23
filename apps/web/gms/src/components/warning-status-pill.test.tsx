@@ -108,3 +108,38 @@ it("shows the words from a breakpoint up and keeps phones to icon and colour", (
   const words = screen.getByText("No active alerts");
   expect(words).toHaveClass("sr-only", "xl:not-sr-only");
 });
+
+it.each([
+  ["Alert information may be incomplete", INCOMPLETE, true],
+  ["3 Green alerts in effect", COUNT_3, true],
+  ["Green alert in effect", COUNT_1, false],
+] as const)(
+  "keeps '%s' off the menu of the main bar",
+  (words, green, wraps) => {
+    render(
+      <WarningStatusPill alerts={NO_WARNINGS} green={green} wordsFrom="xl" />
+    );
+    const { classList } = screen.getByRole("link", { name: words });
+    expect(classList.contains("xl:max-w-60")).toBe(wraps);
+  }
+);
+
+it("shows the red level on two lines, at the size of the milder levels", () => {
+  const [group] = ACTIVE.status === "ok" ? ACTIVE.groups : [];
+  const [alert] = group?.alerts ?? [];
+  if (!(group && alert)) throw new Error("no alert to work with");
+  const red: AlertsResult = {
+    activeCount: 1,
+    groups: [{ ...group, alerts: [{ ...alert, severity: "Extreme" }] }],
+    status: "ok",
+  };
+  render(<WarningStatusPill alerts={red} wordsFrom="xl" />);
+  const { classList } = screen.getByRole("link", {
+    name: "Take action now · 1 active",
+  });
+  expect(classList.contains("xl:max-w-60")).toBe(true);
+  // No text size of its own: it keeps the size of the short words.
+  expect([...classList].filter((name) => name.startsWith("xl:text-"))).toEqual([
+    "xl:text-balance",
+  ]);
+});

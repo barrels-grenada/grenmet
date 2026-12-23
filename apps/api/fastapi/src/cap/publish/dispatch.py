@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.cap.models import (
     CapAlert,
@@ -32,8 +33,13 @@ from src.cap.publish import (
     push_channel,
     wis2_channel,
 )
-from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
-from src.cap.tasks import PICTURE_KINDS
+from src.cap.publish.publishers import (
+    PublishDeferred,
+    PublishError,
+    _prior_delivered,
+    _prior_next_hook,
+)
+from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -45,6 +51,8 @@ Handler = Callable[..., Awaitable[dict[str, Any]]]
 #: Client-level timeout for the shared job client (httpx's implicit default was 5 s).
 JOB_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 _RETRY_BASE_SECONDS = 10
+# A job that waits for another one looks again after this long.
+_DEFERRED_SECONDS = 60
 _RETRY_MAX_SECONDS = 3600
 DEFAULT_MAX_ATTEMPTS = 5
 
@@ -132,11 +140,14 @@ async def _no_longer_in_force(
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if (
-        job.kind in ALWAYS_RUN_KINDS
-        or job.kind in PICTURE_KINDS
-        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
-    ):
+    if job.kind in ALWAYS_RUN_KINDS or job.kind in PICTURE_KINDS:
+        return None
+    return await alert_not_in_force(session=session, alert=alert)
+
+
+async def alert_not_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
+    """Why an Alert message no longer stands, or None. Cancel and Update always do."""
+    if alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE):
         return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
@@ -245,6 +256,11 @@ async def dispatch_job(
             # and the exhausted-job check reports it. Every other error retries.
             job.attempts = max(job.attempts, max_attempts)
             job.next_retry_at = None
+        elif isinstance(exc, PublishDeferred):
+            # It waits for another job, which ends or counts as dead after
+            # _STALE_RUNNING: the attempts are for sending (#913).
+            job.attempts -= 1
+            job.next_retry_at = utc_now() + timedelta(seconds=_DEFERRED_SECONDS)
         elif _webhooks_moved_on(job, previous_result) and rounds < (
             WEBHOOK_PROGRESS_ROUNDS_MAX
         ):
@@ -307,6 +323,26 @@ def _due_clause(*, now: Any, max_attempts: int) -> Any:
         (CapJobEvent.status == CapJobStatus.RUNNING)
         & (CapJobEvent.attempts < max_attempts)
         & (CapJobEvent.updated_at <= now - _STALE_RUNNING),
+    )
+
+
+def _no_picture_drawing(*, now: Any) -> Any:
+    """True while no picture job is RUNNING and fresh, so a picture may be claimed.
+
+    One picture is drawn at a time: a storage outage then holds one place, not one
+    per run (#4738). A RUNNING job whose worker died is stale after ``_STALE_RUNNING``
+    and no longer counts. A failed picture is FAILED, not RUNNING, so its backoff
+    frees the place.
+    """
+    drawing = aliased(CapJobEvent)
+    return ~(
+        select(drawing.id)
+        .where(
+            drawing.kind.in_(PICTURE_KINDS),
+            drawing.status == CapJobStatus.RUNNING,
+            drawing.updated_at > now - _STALE_RUNNING,
+        )
+        .exists()
     )
 
 
@@ -400,10 +436,18 @@ async def process_due_jobs(
         while handled < limit and publishers.batch_open(deadline):
             result = await session.execute(
                 select(CapJobEvent)
-                .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
-                # Every picture waits for every message, of this warning or
-                # another, and a map for every card too.
+                .where(
+                    _due_clause(now=(now := utc_now()), max_attempts=max_attempts),
+                    # Pictures wait while one is being drawn; messages never do.
+                    or_(
+                        CapJobEvent.kind.not_in(PICTURE_KINDS),
+                        _no_picture_drawing(now=now),
+                    ),
+                )
+                # Across all due warnings, claim messages before storage,
+                # then pictures, with the maps last.
                 .order_by(
+                    CapJobEvent.kind.not_in(MESSAGE_KINDS),
                     CapJobEvent.kind.in_(PICTURE_KINDS),
                     CapJobEvent.kind == "publish.static_map",
                     CapJobEvent.created_at,

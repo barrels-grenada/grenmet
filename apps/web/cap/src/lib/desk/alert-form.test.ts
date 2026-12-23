@@ -1,3 +1,4 @@
+import type { CapSeverity } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import { gmsCatalogueFixture as catalogue } from "@/test/cap-gms-catalogue.fixture";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
@@ -91,6 +92,50 @@ describe("formFromAlert", () => {
         { value: "kept", value_name: "partner:extra" },
         { value: "GMS-BUL", value_name: "GMS:source-bulletin-kind" },
       ])
+    );
+  });
+
+  describe("over an All Clear, a mark that the form does not show", () => {
+    const saved = (severity: CapSeverity, importSource: string | null) => {
+      const clear = deskInfo({ response_types: ["AllClear", "Prepare"] });
+      const { carryOver, form } = formFromAlert(
+        deskAlert({
+          import_source: importSource,
+          info: [clear, { ...clear, id: "i2" }],
+        }),
+        catalogue
+      );
+      form.fields.severity = severity;
+      const { info } = buildUpdatePayload(form, catalogue, carryOver);
+      return info?.map((block) => block.response_types);
+    };
+
+    it.each(["Severe", "Minor"] as const)(
+      "an Update or a copy never keeps it (%s)",
+      (severity) => {
+        // The desk writes the first block only: the second still is an All Clear.
+        expect(saved(severity, null)).toEqual([
+          ["Prepare"],
+          ["AllClear", "Prepare"],
+        ]);
+      }
+    );
+
+    it.each(["Extreme", "Severe", "Moderate"] as const)(
+      "the draft of another service loses it when it warns (%s)",
+      (severity) => {
+        expect(saved(severity, "partner-feed")?.[0]).toEqual(["Prepare"]);
+      }
+    );
+
+    it.each(["Minor", "Unknown"] as const)(
+      "the draft of another service stays an All Clear (%s)",
+      (severity) => {
+        expect(saved(severity, "partner-feed")?.[0]).toEqual([
+          "AllClear",
+          "Prepare",
+        ]);
+      }
     );
   });
 });

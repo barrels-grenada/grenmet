@@ -107,9 +107,18 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     const page = await context.newPage();
     await page.goto("/wxproducts/hourly");
     await page.getByRole("button", { name: "New observation" }).click();
-    // Key two readings over the form's defaults.
-    await page.getByLabel("Air Temperature (TTT)", { exact: true }).fill("271");
-    await page.getByLabel("Wind Speed ((fmfm) ff)", { exact: true }).fill("14");
+    // The form starts empty, so key what every hour reports.
+    for (const [label, value] of [
+      ["Visibility (km) (km)", "10"],
+      ["Total Cloud (N)", "6"],
+      ["Wind Direction ((ddd) dd)", "07"],
+      ["Wind Speed ((fmfm) ff)", "14"],
+      ["Air Temperature (TTT)", "271"],
+      ["Wet Bulb (T'dT'd)", "0230"],
+      ["Barometer as Read (Bar.)", "1013.5"],
+    ] as const) {
+      await page.getByLabel(label, { exact: true }).fill(value);
+    }
     // The station's fixed pressure amounts load after the form; a confirmation
     // opened before they arrive is dropped by the form, so wait for them.
     await expect(page.getByLabel("QFE amount (hPa)")).toHaveValue("0.3");
@@ -149,9 +158,9 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     expect(Math.abs(Date.now() - observed)).toBeLessThan(2 * HOUR_MS);
 
     // The message: station 78958 (WIGOS 0-20000-0-78958), the observation's
-    // hour, and the two readings the observer keyed (27.1 C = 300.25 K; 14 kt =
-    // 7.2 m/s) with the form's defaults (wind from 070, barometer 1013.5 hPa
-    // with the station's fixed amounts).
+    // hour, and the readings the observer keyed (27.1 C = 300.25 K; 14 kt =
+    // 7.2 m/s; wind from 070; barometer 1013.5 hPa with the station's fixed
+    // amounts).
     const row = readRow(
       readFileSync(join(drop as string, TOPIC, name), "utf8")
     );

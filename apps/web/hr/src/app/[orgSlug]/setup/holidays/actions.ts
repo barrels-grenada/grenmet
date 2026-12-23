@@ -14,7 +14,7 @@ const NO_ACCESS = "You cannot change holidays in this organisation.";
  * Add a public holiday (`holidayId` empty) or edit one. Holidays belong to
  * the country, not an organisation: the slug is still checked so a person
  * only acts from an organisation they belong to, and the API decides with the
- * `roster.manage` key.
+ * `roster.holidays.manage` key.
  */
 export async function saveHolidayAction(
   orgSlug: string,

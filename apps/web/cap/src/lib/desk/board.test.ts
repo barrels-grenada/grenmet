@@ -95,6 +95,28 @@ describe("Cancel messages on the board", () => {
     });
   });
 
+  it("mark only the warning they withdrew, not the earlier messages they also name", () => {
+    const replaced = deskAlert({
+      id: "id-first",
+      identifier: "gms-first",
+      lifecycle_state: "EXPIRED",
+    });
+    const cancel = {
+      ...cancelOf("gms-rain"),
+      references: ["gms-rain", "gms-first"].map((identifier) => ({
+        identifier,
+        sender: "meteorology@gaa.gd",
+        sent: NOW_ISO,
+      })) as never,
+    };
+    const sections = boardSections(
+      [[[]], [[]], [[]], [[cancel]], [[replaced], [cancelled]]],
+      NOW
+    );
+    expect(sections[4]?.marks?.["id-warning"]).toHaveProperty("cancelled");
+    expect(sections[4]?.marks?.["id-first"]).toBeUndefined();
+  });
+
   it("go under Ended, marked as such, when no ended warning matches", () => {
     const orphan = cancelOf("not-here");
     const sections = boardSections(
@@ -104,6 +126,48 @@ describe("Cancel messages on the board", () => {
     expect(sections[3]?.alerts).toEqual([]);
     expect(sections[4]?.alerts).toEqual([orphan]);
     expect(sections[4]?.marks?.["id-cancel"]).toEqual({ loneCancel: true });
+  });
+});
+
+describe("alerts awaiting review that are older than the lists", () => {
+  const ended = deskAlert({
+    expired_at: "2026-10-01T00:00:00Z",
+    id: "id-old",
+    identifier: "gms-old",
+    lifecycle_state: "CANCELLED",
+    review_pending: true,
+  });
+  const cancel = { ...cancelOf("gms-old"), review_pending: true };
+
+  it("have a card outside the cap, once each", () => {
+    const newest = Array.from({ length: ENDED_LIMIT }, (_, n) =>
+      deskAlert({
+        expired_at: "2026-12-20T00:00:00Z",
+        id: `id-${n}`,
+        identifier: `gms-${n}`,
+        lifecycle_state: "EXPIRED",
+      })
+    );
+    for (const published of [[], [cancel]]) {
+      const section = boardSections(
+        [[[]], [[]], [[]], [published], [newest, []]],
+        NOW,
+        undefined,
+        [cancel, ended]
+      )[4];
+      expect(section?.alerts.map((a) => a.id)).toEqual([
+        ...newest.map((a) => a.id),
+        "id-cancel",
+        "id-old",
+      ]);
+      expect(section?.marks?.["id-cancel"]).toEqual({ awaitingReview: true });
+    }
+  });
+
+  it("leave the other stages alone", () => {
+    const draft = deskAlert({ id: "id-draft", review_pending: true });
+    const sections = boardSections([], NOW, undefined, [draft]);
+    expect(sections.flatMap((s) => s.alerts)).toEqual([]);
   });
 });
 

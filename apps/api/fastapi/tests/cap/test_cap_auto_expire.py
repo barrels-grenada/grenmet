@@ -108,12 +108,20 @@ async def audit_rows(db: AsyncSession, alert_id: UUID) -> list[CapAuditEvent]:
 async def test_expires_a_published_alert_whose_every_info_has_ended(
     db_async: AsyncSession, invalidated: list[tuple[str, ...]]
 ) -> None:
-    alert = await seed(db_async, expires=[-PAST, -PAST])
+    alert = await seed(db_async, expires=[-2 * PAST, -PAST])
+    ends = await db_async.scalars(
+        select(CapInfo.expires)
+        .where(CapInfo.alert_id == alert.id)
+        .order_by(CapInfo.sequence)
+    )
+    last_end = list(ends)[-1]
     assert await expiry.expire_due_alerts(session=db_async) >= 1
 
     stored = await reload(db_async, alert.id)
     assert stored.lifecycle_state == CapLifecycleState.EXPIRED
-    assert stored.expired_at is not None
+    # When the last block ended, not when the run noticed it.
+    assert stored.expired_at == last_end
+    assert stored.updated_at > last_end
 
     rows = await audit_rows(db_async, alert.id)
     assert len(rows) == 1

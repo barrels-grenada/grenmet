@@ -239,7 +239,10 @@ GRANT SELECT (status, target, next_retry_at, created_at, refused_by_policy)
   ON public.eregister_send TO grenmet_monitor;
 ```
 
-Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role when it exists, so a deploy applies it. If that grant is missing, the audit's send query falls back to counting every failed send (refusals included) instead of reporting the source unavailable.
+Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role
+when it exists. If that grant is missing, the daily receipt marks the source
+incomplete. Only the optional advisory audit retries the query and counts
+recent failures including policy refusals.
 
 `CONNECT` on the app database comes from PostgreSQL's default grant to
 `PUBLIC`, so there is no `GRANT CONNECT` line.
@@ -402,8 +405,26 @@ read from the `eregister_send` table in the app database (`POSTGRES_DB`:
 | Field           | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Inputs          | The read-only role (step 2); optional `MONITORING_DB_ROLE`.                                                                                                                                                                                                                                                                                                                                                                                |
-| What is counted | `failed` sends created in the last 7 days (refusals by design, `refused_by_policy`, are left out; a refusal for a missing configuration still counts, except on staging, where it is a refusal by design (#2788); the query reads only the five granted columns) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
+| What is counted | `failed` sends created in the last 7 days (refusals by design, `refused_by_policy`, are left out; a refusal for a missing configuration still counts, except on staging, where it is a refusal by design (#2788); the query reads only the five granted columns) plus `queued` sends over 15 minutes late, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md).  |
 | Alert to owner  | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app.                                                                                                                                                                                                                                                                                                                        |
+
+#### When a WIS2 or email delivery alert can be closed
+
+The daily run closes the "needs attention" issue automatically when a fresh,
+complete receipt shows zero for that target and environment. Both environments
+must report. A missing or incomplete receipt cannot close the issue.
+
+If the count stays above zero, check the target (`wis2` or `email`), status and
+age. The count is the sum of these two groups.
+
+- `failed` sends created in the last seven days count unless
+  `refused_by_policy` is true. A failure drops out on its own once it is more
+  than seven days old, even if its status never changes.
+- `queued` sends count when they are more than 15 minutes overdue. Measure
+  from `next_retry_at` if set, otherwise from `created_at`. There is no age
+  limit for an overdue send.
+
+Never inspect or share report contents, addresses or keys for this check.
 
 ### #646 worker-jobs
 

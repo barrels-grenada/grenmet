@@ -18,6 +18,7 @@ import {
   isComposedForecastField,
   isForecastKind,
   isMarineKind,
+  localDateTime,
   MARINE_FORECAST_AREA,
   PRODUCT_KINDS,
   parameterKey,
@@ -41,7 +42,7 @@ import {
 } from "@barrelsgd/ui/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@barrelsgd/ui/components/ui/tabs";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { format, isValid, parseISO } from "date-fns";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -124,6 +125,82 @@ const BULLETIN_COMPUTED_FIELDS = ["validity", "reference"];
 const WAVE_MIN = /^(day\d)?[Ww]aveHeightMin$/u;
 const WAVE_MAX = /^(day\d)?[Ww]aveHeightMax$/u;
 const WEATHER_TYPE = /^(day\d)?[Ww]eatherType$/u;
+/** Tides, sun, moon and the midday reading are true only of their own date. */
+const DATED_VALUE =
+  /^(day\d)?([Tt]ide\d(Type|Time|Height)|[Ss]unrise|[Ss]unset|sunsetToday|sunriseTomorrow|moonrise|moonset|moonPhase|moonPhaseDate|observedTemperature)$/u;
+const DAY_FIELD = /^day([1-4])(.*)$/u;
+/**
+ * Where an earlier issue holds this field for the same date: an outlook day is
+ * found by its date, not its number. Null when that issue did not cover it.
+ */
+function sourceKey(key: string, fresh: ProductValues, source: ProductValues) {
+  const [, day, name] = DAY_FIELD.exec(key) ?? [];
+  if (!day) return key;
+  const date = fresh[`day${day}Date`];
+  const match = [1, 2, 3, 4].find((n) => source[`day${n}Date`] === date);
+  return match ? `day${match}${name}` : null;
+}
+/**
+ * The forecast a new one may start from: the latest by issue time among those
+ * published as they stand, so an unfinished edit is never offered.
+ */
+function lastIssuedForecast(
+  products: readonly StoredProduct[],
+  kind: ProductKind
+) {
+  const issued = products.filter(
+    (product) =>
+      product.kind === kind && product.publishedRevision === product.revision
+  );
+  const issuedAt = (product: StoredProduct) => product.values.issuedAt ?? "";
+  issued.sort((a, b) => issuedAt(b).localeCompare(issuedAt(a)));
+  return issued[0] ?? null;
+}
+/** Names the date: it is not the latest while that one has an unfinished edit. */
+function startLabel(source: StoredProduct) {
+  const issued = formatComputedValue(
+    source.values.issuedAt?.slice(0, 10) ?? "",
+    "date"
+  );
+  return issued
+    ? `Start from issue of ${issued}`
+    : "Start from an earlier issue";
+}
+/** What a copied forecast left empty and how to fill it: three sentences at most. */
+function copyNote(
+  kind: ProductKind,
+  fresh: ProductValues,
+  source: ProductValues
+) {
+  const issuedOn = source.issuedAt?.slice(0, 10) ?? "";
+  const issued = formatComputedValue(issuedOn, "date");
+  const earlierNight =
+    kind === "evening" && issuedOn < (fresh.issuedAt?.slice(0, 10) ?? "");
+  const empty = [1, 2, 3, 4].filter(
+    (n) => sourceKey(`day${n}Weather`, fresh, source) === null
+  );
+  const days =
+    empty.length > 1
+      ? `Days ${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} are`
+      : `Day ${empty[0]} is`;
+  const leftOut = {
+    evening:
+      "Tide and sun times were left out: use Fill from tide table on Tonight and on each day, and type the sun times.",
+    midday:
+      "Tide and sun times and the midday temperature were left out: use Fill from tide table and Fill from register, and type the sun times.",
+    other:
+      "Tide, sun and moon times were left out: use Fill from tide table and Fill from almanac.",
+  };
+  return [
+    `Copied from the ${PRODUCT_KINDS[kind]}${issued ? ` issued ${issued}` : " issued earlier"}${earlierNight ? ", so Tonight's text was written for an earlier night" : ""}; check every section against current conditions.`,
+    kind === "evening" && empty.length
+      ? `${days} empty and must be written.`
+      : "",
+    leftOut[kind === "evening" || kind === "midday" ? kind : "other"],
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 /** Forecasts always cover the whole state and are issued by the signed-in forecaster; FastAPI enforces the same on save. */
 function withIssuer(
   kind: ProductKind,
@@ -253,8 +330,8 @@ function ProductEditor({
   issuedProducts,
   lastIssued,
 }: {
-  /** Loaded products, for proposing the next bulletin number. */
-  issuedProducts: readonly StoredProduct[];
+  /** The newest products, for proposing the next bulletin number; null until loaded. */
+  issuedProducts: readonly StoredProduct[] | null;
   lastIssued: StoredProduct | null;
   sourceEditionIds: string[];
   existingSystems: GuidanceSystem[];
@@ -301,6 +378,9 @@ function ProductEditor({
   const [changeSummary, setChangeSummary] = useState("");
   const [period, setPeriod] = useState("");
   const [message, setMessage] = useState("");
+  // A copy replaces the values, so panels that report on them start again.
+  const [copies, setCopies] = useState(0);
+  const latestCopy = useRef(0);
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -323,25 +403,44 @@ function ProductEditor({
     )
   );
   const form = useForm({ defaultValues });
-  // Alerts are numbered per event; propose the next number on a new alert
-  // once the archive has loaded (the forecaster can change it).
+  // Alerts are numbered per event. A new alert is offered the next number at its
+  // issue time, or at the time the form opened (in Grenada) while that is empty.
+  // One opened from the archive, or published, keeps the number it has.
+  const issuedAt = useStore(form.store, (state) => state.values.issuedAt ?? "");
+  const [openedAt] = useState(() =>
+    new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 16)
+  );
   const proposedNumber =
-    isBulletin(kind) && !initial
-      ? proposeBulletinNumber(kind, start.issuedAt ?? "", issuedProducts, id)
+    isBulletin(kind) && issuedProducts && !initial && publishedRevision === null
+      ? proposeBulletinNumber(
+          kind,
+          Number.isFinite(localDateTime(issuedAt)) ? issuedAt : openedAt,
+          issuedProducts,
+          id
+        )
       : "";
-  // Only an empty or previously proposed number is replaced, so a typed one
-  // survives the archive loading.
-  const lastProposal = useRef("");
+  const lastOffer = useRef({ number: "", issuedAt: "" });
   useEffect(() => {
+    const last = lastOffer.current;
+    if (!proposedNumber) return;
+    // Saving offers nothing new, so a number the forecaster cleared stays empty.
+    if (proposedNumber === last.number && issuedAt === last.issuedAt) return;
+    lastOffer.current = { number: proposedNumber, issuedAt };
     const current = form.getFieldValue("bulletinNumber") ?? "";
-    if (!proposedNumber || (current && current !== lastProposal.current))
+    // Only an empty or previously offered number is replaced, never a typed one.
+    if (current && current !== last.number) return;
+    if (current === proposedNumber) return;
+    // Only an untouched new form takes the number as its starting point. In any
+    // other the rest of the form stays and the number is an unsaved change.
+    if (revision > 0 || JSON.stringify(form.state.values) !== baseline) {
+      form.setFieldValue("bulletinNumber", proposedNumber);
       return;
-    lastProposal.current = proposedNumber;
+    }
     const next = { ...form.state.values, bulletinNumber: proposedNumber };
     setDefaultValues(next);
     form.reset(next);
     setBaseline(JSON.stringify(next));
-  }, [proposedNumber, form]);
+  }, [baseline, form, issuedAt, proposedNumber, revision]);
   // A level other than green only appears on an older alert; show it there so
   // it can be changed, otherwise it stays fixed at Green and hidden.
   const [showLevel] = useState(
@@ -376,6 +475,8 @@ function ProductEditor({
    * rows are shown as far as the fill reached.
    */
   function applyFill({ patch, prefix, rows }: AlmanacFillApply): string[] {
+    // A fill asked for before a copy belongs to the values the copy replaced.
+    if (copies !== latestCopy.current) return [];
     if (rows > 0)
       setTideRows((current) => ({
         ...current,
@@ -387,28 +488,39 @@ function ProductEditor({
   }
   /**
    * Forecast wording usually changes little between issues, so a new forecast
-   * can start from the last published one. Issue time, validity, area and
-   * forecaster are never carried over, and the usual review still gates
-   * publication. Hazard bulletins and outlooks are not offered this: each
-   * must be assessed afresh.
+   * can start from the last published one. Issue time, validity, area,
+   * forecaster and the tide, sun, moon and midday readings are never carried
+   * over. An evening outlook day takes the earlier wording for the same date
+   * only, and stays empty when there is none. The usual review still gates
+   * publication. Hazard bulletins and outlooks are not offered this: each must
+   * be assessed afresh.
    */
   function startFromLastIssued(last: StoredProduct) {
+    // The date at the click: the desk may have stayed open past midnight.
     const fresh = withIssuer(
       kind,
-      emptyProduct(kind, issueDate),
+      emptyProduct(kind, grenadaDate()),
       sessionUser.full_name ?? sessionUser.email
     );
+    // Only what the form shows: a hidden value would still be printed.
     const carried = Object.fromEntries(
-      Object.entries(last.values).filter(
-        ([key]) => key in fresh && !isComputedField(kind, key)
-      )
+      visibleProductFields(kind)
+        .map((field) => field.key)
+        .filter((key) => !(isComputedField(kind, key) || DATED_VALUE.test(key)))
+        .flatMap((key) => {
+          const from = sourceKey(key, fresh, last.values);
+          const value = from === null ? undefined : last.values[from];
+          return value === undefined ? [] : [[key, value]];
+        })
     );
     replaceValues({ ...fresh, ...carried });
+    // A fill cited values that the copy has just replaced.
+    setGuidance(null);
+    latestCopy.current += 1;
+    setCopies(latestCopy.current);
     setReviewed(false);
     setPreview(null);
-    setMessage(
-      `Copied from the last issued ${PRODUCT_KINDS[kind]} (saved ${format(parseISO(last.updatedAt), "d MMM yyyy, HH:mm")}). Issue time, validity, area and forecaster are set for today. Check every section against current conditions before publishing.`
-    );
+    setMessage(copyNote(kind, fresh, last.values));
   }
   const fields = visibleProductFields(kind).filter(
     (f) =>
@@ -467,7 +579,8 @@ function ProductEditor({
       reviewed,
     });
     if (!result.ok) {
-      failWithMessages([result.error]);
+      // FastAPI joins every problem of one refusal into a line each.
+      failWithMessages(result.error.split("\n"));
       return null;
     }
     setProblems([]);
@@ -718,7 +831,7 @@ function ProductEditor({
                           type="button"
                           variant="outline"
                         >
-                          Start from last issued
+                          {startLabel(lastIssued)}
                         </Button>
                       ) : null}
                       {isBulletin(kind) && revision === 0 ? (
@@ -739,6 +852,8 @@ function ProductEditor({
                         <CapForecastPicker
                           disabled={pending || disabled}
                           onInsert={(target, text) => {
+                            // Asked for before a copy: the values have gone.
+                            if (copies !== latestCopy.current) return;
                             const appended = [values[target], text]
                               .filter(Boolean)
                               .join("\n\n");
@@ -806,6 +921,7 @@ function ProductEditor({
                         <NhcMarineGuidancePanel
                           disabled={pending || disabled}
                           guidance={guidance}
+                          key={copies}
                           kind={kind}
                           onChange={(next, proposedValues) => {
                             setGuidance(next);
@@ -955,6 +1071,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "almanac"
                                     )}
+                                    key={`almanac-${copies}`}
                                     marine={isMarineKind(kind)}
                                     onFill={applyFill}
                                     prefix={prefix}
@@ -970,6 +1087,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "register"
                                     )}
+                                    key={`register-${copies}`}
                                     onFill={applyFill}
                                   />
                                 ) : null}
@@ -981,6 +1099,7 @@ function ProductEditor({
                                     fields={sectionFields.filter(
                                       (f) => f.fillFrom === "tides"
                                     )}
+                                    key={`tides-${copies}`}
                                     marine={isMarineKind(kind)}
                                     onFill={applyFill}
                                     prefix={prefix}
@@ -1301,6 +1420,9 @@ export function ProductDesk({
   const [kind, setKind] = useState(initialKind ?? kinds[0]);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const [products, setProducts] = useState<StoredProduct[]>([]);
+  // The newest page, kept while older pages are browsed or a reload fails: the
+  // next alert number and the forecast to copy must not change with those.
+  const [newest, setNewest] = useState<StoredProduct[] | null>(null);
   const [selected, setSelected] = useState<StoredProduct | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -1319,8 +1441,10 @@ export function ProductDesk({
     loadProductsAction(undefined, undefined, archivePage * 50)
       .then((result) => {
         if (!active) return;
-        if (result.ok) setProducts(result.products);
-        else {
+        if (result.ok) {
+          setProducts(result.products);
+          if (archivePage === 0) setNewest(result.products);
+        } else {
           setProducts([]);
           setLoadError(result.error);
         }
@@ -1431,17 +1555,15 @@ export function ProductDesk({
         ]}
         initial={selected}
         issueDate={grenadaDate()}
-        issuedProducts={products}
+        issuedProducts={newest}
         key={`${kind}-${editorKey}`}
         kind={kind}
-        lastIssued={
-          products.find(
-            (product) => product.kind === kind && product.publishedRevision
-          ) ?? null
-        }
+        lastIssued={lastIssuedForecast(newest ?? [], kind)}
         onBusy={setSaving}
         onDirty={setDirty}
         onSaved={() => {
+          // Out of date until the reload answers, and unknown if it fails.
+          setNewest(null);
           setArchivePage(0);
           setReload((value) => value + 1);
         }}

@@ -171,6 +171,9 @@ async def _verify_code(
     session: AsyncSession, *, purpose: str, target: str, code: str, consume: bool = True
 ) -> AuthChallenge:
     """Single-use, expiring, and locked after MAX_CODE_ATTEMPTS wrong guesses."""
+    await modern_service.lock_challenge_account(
+        session, _challenge_key(purpose, target)
+    )
     challenge = (
         await session.execute(
             select(AuthChallenge)
@@ -1657,6 +1660,9 @@ async def account_email_code_link_verify(
     if link is None or link.expires_at < utc_now():
         raise invalid
     email = str(link.data.get("email", ""))
+    await modern_service.lock_challenge_account(
+        session, str(link.data.get("code_key", ""))
+    )
     challenge = await session.scalar(
         select(AuthChallenge)
         .where(

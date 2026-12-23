@@ -18,7 +18,7 @@ Periods (docs/security.md, Data retention):
   or failed with no retry left) and were queued over 90 days ago: deleted (owner
   decision, 29 Nov 2026, #1629). Unsent mail is never deleted here. Deleting a row
   frees its ``dedupe_key``; every key in use is bound to one event, day or job
-  (``cap-alert:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
+  (``cap-mail:<alert>:<sub>``, ``newsletter:<day>:<sub>``,
   ``cap-job-failed:<job>:<address>``), none of which is queued again 90 days on.
 * ``deleted_username_hold`` and ``held_username`` rows past ``held_until`` (90 days
   after an account deletion or a username change, #2685): deleted. They stopped

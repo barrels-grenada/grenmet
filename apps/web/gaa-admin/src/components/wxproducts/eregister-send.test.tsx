@@ -291,6 +291,30 @@ describe("send history polling", () => {
     });
   });
 
+  it("does not show an older answer over a newer one", async () => {
+    const answers: ((value: object) => void)[] = [];
+    mocks.list.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve))
+    );
+    const { result } = renderHook(() =>
+      useObservationSends(() => Promise.resolve(OBSERVATION))
+    );
+    await act(async () => {
+      result.current.track(OBSERVATION).catch(() => undefined);
+      result.current.track(OBSERVATION).catch(() => undefined);
+      await Promise.resolve();
+    });
+    await act(async () =>
+      answers[1]?.({ data: { sends: [send({ status: "sent" })] } })
+    );
+    await act(async () =>
+      answers[0]?.({ data: { sends: [send({ status: "queued" })] } })
+    );
+    expect(result.current.history.map(({ status }) => status)).toEqual([
+      "sent",
+    ]);
+  });
+
   it("marks its own timer polls as background and nothing else", async () => {
     vi.useFakeTimers();
     try {

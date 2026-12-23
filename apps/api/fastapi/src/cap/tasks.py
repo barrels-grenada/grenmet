@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.config import wis2box_cap_config
 from src.cap.models import CapAlert, CapJobEvent, CapMessageType, CapScope, CapStatus
+from src.cap.picture import Standing
 from src.storage.wis2box_incoming import wis2box_incoming_config
 
 # Channels without a publisher are not queued. A queued row would finish like a
@@ -10,32 +11,31 @@ from src.storage.wis2box_incoming import wis2box_incoming_config
 # (``wis2box_enabled``) and never for an imported alert; it is not in
 # ``PUBLISH_JOB_KINDS``. The integrations view reports the channels that are not
 # configured from ``not_configured_channels()``.
-PUBLISH_JOB_KINDS = (
-    "publish.webhooks",
-    "publish.pdf",
-    "publish.social_image",
-    "publish.last_known_good",
-    "publish.email",
-    "publish.push",
-    # Last, so that drawing never holds back a warning that is being sent.
-    "publish.static_map",
-)
+MESSAGE_KINDS = ("publish.email", "publish.push", "publish.webhooks")
+FILE_KINDS = ("publish.pdf", "publish.last_known_good")
 
 #: Kinds that draw a warning from its state at the time they run.
 PICTURE_KINDS = ("publish.social_image", "publish.static_map")
+PUBLISH_JOB_KINDS = (*MESSAGE_KINDS, *FILE_KINDS, *PICTURE_KINDS)
 
 
-def enqueue_picture_redraws(*, session: AsyncSession, alert: CapAlert) -> None:
-    """Draw a cancelled or replaced warning's pictures again.
+def enqueue_picture_redraws(
+    *, session: AsyncSession, alert: CapAlert, standing: Standing
+) -> None:
+    """Draw a cancelled, replaced or ended warning's pictures again.
 
     Nothing else is sent for it: the Cancel or Update message has its own jobs.
+    ``standing`` is the key ``pictures.state_of`` gives for that change, kept in the
+    payload so that a redraw which gave up is not queued again for the same state.
     """
     if alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC:
         return
     for kind in PICTURE_KINDS:
         session.add(
             CapJobEvent(
-                alert_id=alert.id, kind=kind, payload={"alert_id": str(alert.id)}
+                alert_id=alert.id,
+                kind=kind,
+                payload={"alert_id": str(alert.id), "standing": standing},
             )
         )
 
@@ -81,9 +81,7 @@ def not_configured_channels() -> list[dict[str, object]]:
 def _job_kinds(*, imported: bool, msg_type: CapMessageType) -> tuple[str, ...]:
     if imported or msg_type not in WIS2_MSG_TYPES or not wis2box_enabled():
         return PUBLISH_JOB_KINDS
-    # Before the map, so that drawing stays last.
-    *rest, last = PUBLISH_JOB_KINDS
-    return (*rest, WIS2_KIND, last)
+    return (*MESSAGE_KINDS, *FILE_KINDS, WIS2_KIND, *PICTURE_KINDS)
 
 
 async def enqueue_publish_side_effects(

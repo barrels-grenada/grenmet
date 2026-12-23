@@ -14,7 +14,7 @@ if ! [[ $limit =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 # Worst case: both phases use both attempts, 4 x (limit + 10s to kill) plus 70s of
-# package repair. That must end before the calling step's timeout-minutes, or the
+# package repair and up to 9s of probes. That must end before the step timeout, or the
 # step is cut off without the message below (shared-caches.test.mjs checks it).
 
 # install-deps runs apt as root. timeout has to be root too: an unprivileged one
@@ -47,7 +47,42 @@ bounded() {
   return 1
 }
 
+dependencies_ready() {
+  local cache=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}
+  local binary libraries fonts
+  # Playwright launches the separate shell by default in headless jobs.
+  # Don't guess which build is current if the cache contains several.
+  local browsers=("$cache"/chromium-*/chrome-linux64/chrome)
+  local shells=("$cache"/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell)
+  if (( ${#browsers[@]} != 1 || ${#shells[@]} != 1 )); then
+    echo "Chromium binary selection ambiguous; running install-deps."
+    return 1
+  fi
+  for binary in "${browsers[@]}" "${shells[@]}"; do
+    if [[ ! -f $binary || ! -x $binary ]]; then
+      echo "Chromium binary missing or not executable; running install-deps."
+      return 1
+    fi
+    if ! libraries=$(LC_ALL=C timeout -s KILL 3s ldd "$binary") || [[ $libraries != *"=>"* ]]; then
+      echo "Chromium ldd failed or inconclusive for ${binary##*/}; running install-deps."
+      return 1
+    fi
+    if [[ $libraries == *"not found"* ]]; then
+      echo "Chromium library not found for ${binary##*/}; running install-deps."
+      return 1
+    fi
+  done
+  # UI smoke saves text screenshots. Check Playwright's Arial-compatible
+  # fallback by family, since fc-match can silently substitute another font.
+  if ! fonts=$(timeout -s KILL 3s fc-list 'Liberation Sans:lang=en' family) || [[ -z $fonts ]]; then
+    echo "Chromium text font unavailable or unverified; running install-deps."
+    return 1
+  fi
+  echo "Chromium libraries and text font available; skipping install-deps."
+}
+
 bounded "Chromium download" repair_browser \
   timeout --kill-after=10s "${limit}s" "$playwright" install chromium
+if dependencies_ready; then exit 0; fi
 bounded "Chromium system libraries" repair_packages \
   "${root[@]}" timeout --kill-after=10s "${limit}s" "$playwright" install-deps chromium

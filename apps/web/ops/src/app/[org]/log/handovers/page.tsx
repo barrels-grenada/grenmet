@@ -5,11 +5,11 @@ import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import type { Draft } from "@/lib/draft";
-import { draftFor } from "@/lib/draft";
+import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -239,12 +239,17 @@ export default async function HandoverListPage({
   const { log, page } = await searchParams;
   const here = `/${org}/log/handovers`;
   const jar = await cookies();
-  const flash = jar.get(FLASH_COOKIE)?.value;
+  const flash = flashOn(jar, here);
   const session = await requireSession(here);
+  const read = (name: string) => jar.get(name)?.value;
+  const returningLog =
+    flash === SIGNED_OUT_FLASH
+      ? draftLogAfterSignIn(read, session.userId)
+      : undefined;
   const result = await loadHandoverList(
     session.accessToken,
     org,
-    log,
+    log ?? returningLog,
     Number(page ?? "1")
   );
   if (result.kind === "signed-out")
@@ -253,10 +258,7 @@ export default async function HandoverListPage({
   const base = `/${encodeURIComponent(org)}`;
   const draft =
     result.kind === "ok" && result.logId
-      ? draftFor((name) => jar.get(name)?.value, {
-          about: result.logId,
-          by: session.userId,
-        })
+      ? draftFor(read, { about: result.logId, by: session.userId })
       : null;
   const said = noticeFromFlash(flash, {
     entry: {
@@ -265,8 +267,11 @@ export default async function HandoverListPage({
     },
   });
   // The kept fields last five minutes; the refusal is announced only once.
-  // A post too large to read keeps nothing new, so an older draft's reason is stale.
-  const own = draft?.reason && !flash?.startsWith("too-large");
+  // An older draft's reason must not hide a lost or oversized post.
+  const own =
+    draft?.reason &&
+    flash !== SIGNED_OUT_FLASH &&
+    !flash?.startsWith("too-large");
   const notice =
     own && said && !said.good
       ? { good: false, text: `Not handed over. ${draft.reason}` }

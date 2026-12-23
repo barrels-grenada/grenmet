@@ -1,11 +1,18 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayrollStepUpForm } from "../hr/payroll/payroll-step-up";
-import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
+import { runToTheEnd, useHoldOneChange } from "./one-change";
+import {
+  STEP_UP_CANCELLED_MESSAGE,
+  STEP_UP_NOT_MADE_MESSAGE,
+} from "./superuser-action-error";
+
+/** Sends the refused change again. Return its promise: the change ends with it. */
+type Retry = () => unknown;
 
 interface CancelOptions {
   /** Said instead of the usual line when cancelling means more than that. */
@@ -24,31 +31,70 @@ interface CancelOptions {
  * The person can also cancel: `retry` never runs and the form keeps its values.
  * What is shown must be what is sent: lock the fields while `waiting`, or read them
  * when `retry` runs, and give the form a `key` for whom or where the change is.
+ * A refusal can arrive after the screen was closed, where nobody can answer: `ask` then
+ * only says that the change was not made. Look at `isGone()` first to say it for whom,
+ * and to say it for a second refusal too.
  */
-export function useStepUpRetry(): {
-  ask: (retry: () => void, options?: CancelOptions) => void;
+export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
+  ask: (retry: Retry, options?: CancelOptions) => void;
   cancel: () => void;
   /** What the Cancel button does, for a dialog that closes with the prompt open. */
   dismiss: () => void;
+  /** The screen was closed: what is written on it now, nobody reads. */
+  isGone: () => boolean;
   prompt: ReactNode;
   waiting: boolean;
 } {
   const [pending, setPending] = useState<
-    (CancelOptions & { retry: () => void }) | null
+    (CancelOptions & { id: number; retry: Retry }) | null
   >(null);
-  // The change this prompt is for. A code still being checked when it is closed or
-  // replaced must not run it.
-  const current = useRef<(() => void) | null>(null);
-  const ask = useCallback((retry: () => void, options?: CancelOptions) => {
-    current.current = retry;
-    setPending({ ...options, retry });
-  }, []);
+  // In a dialog that makes one change at a time, a waiting change is still under way.
+  const hold = useHoldOneChange();
+  const release = useRef<(() => void) | undefined>(undefined);
+  // Each question gets a blank form, even if a retry asks again immediately.
+  const current = useRef(0);
+  const gone = useRef(false);
+  const ask = useCallback(
+    (retry: Retry, options?: CancelOptions) => {
+      if (gone.current) {
+        toast.info(STEP_UP_NOT_MADE_MESSAGE);
+        return;
+      }
+      current.current += 1;
+      release.current?.();
+      release.current = hold?.();
+      setPending({ ...options, id: current.current, retry });
+    },
+    [hold]
+  );
   const cancel = useCallback(() => {
-    current.current = null;
+    current.current += 1;
+    release.current?.();
+    release.current = undefined;
     setPending(null);
   }, []);
+  const focusPrompt = useCallback(
+    (section: HTMLElement | null) => {
+      if (!(section && focusAfter)) return;
+      section.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
+      return () => {
+        const active = document.activeElement;
+        if (active === document.body || section.contains(active)) {
+          focusAfter.current?.focus();
+        }
+      };
+    },
+    [focusAfter]
+  );
+  const isGone = useCallback(() => gone.current, []);
   // The change ends with the screen that asked for it.
-  useEffect(() => cancel, [cancel]);
+  useLayoutEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      cancel();
+    };
+  }, [cancel]);
   function dismiss() {
     if (!pending) return;
     cancel();
@@ -56,7 +102,12 @@ export function useStepUpRetry(): {
     pending.onCancel?.();
   }
   const prompt = pending ? (
-    <section aria-label="Confirm it's you" className="grid gap-2">
+    <section
+      aria-label="Confirm it's you"
+      className="grid gap-2"
+      key={pending.id}
+      ref={focusPrompt}
+    >
       <p className="text-sm" role="status">
         This change needs a fresh two-step check. Enter the code from your
         authenticator app and it will go ahead. Using your passkey leaves this
@@ -65,9 +116,11 @@ export function useStepUpRetry(): {
       <PayrollStepUpForm
         action="other_admin"
         onVerified={() => {
-          if (current.current !== pending.retry) return;
+          if (current.current !== pending.id) return;
+          // Held before the prompt lets go, so nothing else can start in between.
+          const done = hold?.();
           cancel();
-          pending.retry();
+          runToTheEnd(pending.retry, done);
         }}
       />
       <Button
@@ -81,5 +134,5 @@ export function useStepUpRetry(): {
       </Button>
     </section>
   ) : null;
-  return { ask, cancel, dismiss, prompt, waiting: pending !== null };
+  return { ask, cancel, dismiss, isGone, prompt, waiting: pending !== null };
 }

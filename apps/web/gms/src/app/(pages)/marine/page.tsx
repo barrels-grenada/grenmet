@@ -16,15 +16,7 @@ export default function MarinePage() {
         description="Sea state and swell for fishers, sailors and ports."
         title="Marine"
       />
-      <PageSection heading="Who this is for">
-        <Prose
-          paragraphs={[
-            "Grenada's marine users span artisanal fishers working from open pirogues, the Carriacou and Petite Martinique ferry services, yacht charter and marina operators, dive operators, and cargo handling at Port Louis and the Grenada Ports Authority.",
-            "Each needs a different threshold from the same forecast. A 2-metre sea is routine for a ferry and a stop-work condition for a day's fishing.",
-          ]}
-        />
-      </PageSection>
-      <PageSection heading="Products for this sector">
+      <PageSection heading="Forecasts and safety">
         <LinkList
           links={[
             {
@@ -43,9 +35,9 @@ export default function MarinePage() {
               description: "Significant height, period and direction",
             },
             {
-              name: "Small craft advisories",
+              name: "Small craft alerts and warnings",
               href: "/marine/small-craft",
-              description: "Advisories in effect for small vessels",
+              description: "Marine alerts and warnings for small vessels",
             },
             {
               name: "Tide information",
@@ -57,6 +49,14 @@ export default function MarinePage() {
               href: "/marine/safety",
               description: "Staying safe on the water",
             },
+          ]}
+        />
+      </PageSection>
+      <PageSection heading="Who this is for">
+        <Prose
+          paragraphs={[
+            "Grenada's marine users span artisanal fishers working from open pirogues, the Carriacou and Petite Martinique ferry services, yacht charter and marina operators, dive operators, and cargo handling at Port Louis and the Grenada Ports Authority.",
+            "Each needs a different threshold from the same forecast. A 2-metre sea is routine for a ferry and a stop-work condition for a day's fishing.",
           ]}
         />
       </PageSection>

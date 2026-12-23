@@ -1,21 +1,21 @@
 ---
 title: One press to publish a warning, checks on airport forecasts and approved observations
-summary: Version 1.28.2 lets forecasters approve and publish a warning in one step when policy allows. It keeps exercises marked as practice, checks airport forecasts before issue and compares them with later reports. It also changes when observations go public and makes it easier to correct a shift handover.
-date: 2026-12-27
+summary: Version 1.28.2 lets forecasters approve and publish a warning in one step when policy allows. Only the version that was read goes out, and a press without signal is not sent later. It keeps exercises marked as practice, checks airport forecasts before issue and compares them with later reports. It also changes when observations go public and makes it easier to correct a shift handover.
+date: 2026-12-23
 release: 1.28.2
-apps: [admin, api, events, gms]
+apps: [account, admin, api, events, gms]
 highlights:
   - "When policy allows, a forecaster can check the warning and its audience, then approve and publish with one press."
-  - "A copy of an Exercise or Test keeps that status. The warning desk offers Outlook, Watch and Warning."
+  - "A warning goes out only as the forecaster read it, and a press without signal is never sent later."
+  - "Warning times are Grenada time on every computer. The desk offers Outlook, Watch and Warning."
   - "Forecasters can see coding advice before issuing an airport forecast and use the API to compare it with later reports."
   - "An observation entered by hand goes public after approval. The approved reading stays visible while a correction waits."
   - "The Operations desk can keep a refused handover for five minutes so the outgoing shift can correct it."
-  - "HR can give someone permission to edit employment details separately from permission to remove a staff photo."
 ---
 
-Version 1.28.2 carries the work merged after v1.28.1 in 329 commits, including
-108 merges. It includes two additive migrations for the main database and one
-for eRegister.
+Version 1.28.2 carries the work merged after v1.28.1 in 768 commits, including
+133 pull requests. It includes three additive migrations for the main database and
+one for eRegister.
 
 <New>
 <Entry app="gms">Added “Approve and publish” to submit, approve and publish a warning with one confirmation when permissions and policy allow, with a colleague's review afterwards. #4748</Entry>
@@ -28,6 +28,12 @@ for eRegister.
 <Entry app="admin">Added a Devices screen for making pairing codes, checking when an on-site device last made contact and revoking its access. #4631</Entry>
 <Entry app="api">Added an optional way to send the weather service's own public alerts, updates and cancellations to WIS2. Delivery order still needs care because a cancellation can arrive ahead of an update being retried. #4703</Entry>
 <Entry app="api">Added a manual check that reads a real backup with the owner's key and reports table and row counts. #4729</Entry>
+<Entry app="gms">Added a Send a notice screen with the number of people it will reach and a confirmation step. #4791 #4837</Entry>
+<Entry app="gms">Added a warning in the preview when a GMS alert's number does not follow the last one, without stopping the alert. #4797</Entry>
+<Entry app="gms">Added accuracy against the ICAO ranges, a score for moderate or heavier rain and a comparison with the last report to TAF scoring. #4768</Entry>
+<Entry app="gms">Added a check that tells the observer when an hour is not on WMO's network. It stays off until switched on. #4849 #4853 #4859</Entry>
+<Entry app="api">Gave shift types and public holidays their own permissions and granted them to the roles that could already change them. #4812</Entry>
+<Entry>Added the checklist, notes and reopening to the incident page in Operations. #4790</Entry>
 </New>
 
 <Improved>
@@ -50,6 +56,24 @@ for eRegister.
 <Entry app="api">Added an internal estimate of the airport's daily high and low from three-hourly temperatures in the previous day's ECMWF IFS forecast. #4786</Entry>
 <Entry app="api">Applied the same connection wait, recycling and idle transaction limits across all six database pools. #4787</Entry>
 <Entry>Grouped the core deployment and nine Cloudflare Workers in one release run so they could share one production approval. #4731</Entry>
+<Entry app="gms">Published only the version of a warning that the forecaster read, and named warnings that start later. #4805</Entry>
+<Entry app="gms">Named every earlier message that an Update or Cancel replaces. #4807</Entry>
+<Entry app="gms">Showed every warning in effect on the page of its hazard and gave cancellations with their own text a page. #4818</Entry>
+<Entry app="gms">Labelled a warning's note as public and kept it apart from the audit note and cancellation reason. #4817 #4844</Entry>
+<Entry app="gms">Sent warning email ahead of newsletters and other queued mail. #4836</Entry>
+<Entry app="gms">Kept one TAF in force at an aerodrome, refreshed the open desk and checked change group times and weather codes more strictly. #4768</Entry>
+<Entry app="gms">Opened each new observation hour empty and accepted changes only to the version on the screen. #4811 #4711</Entry>
+<Entry app="gms">Refused typed METAR groups that no report can have and listed fractions in the Excel comparison. #4809 #4830</Entry>
+<Entry app="gms">Made the page of an issued forecast readable and named forecast days by date. #4845 #4862</Entry>
+<Entry app="gms">Explained warnings in one way across the weather site and offered every year on record. #4813 #4789</Entry>
+<Entry>Showed which warnings Operations and GMS Pro list, in Grenada time, and when an open page is old. #4877</Entry>
+<Entry>Showed who is on duty, true staff status and leave days in HR. #4876</Entry>
+<Entry>Listed everybody on the staff page, kept one change at a time and removed the New user button. #4810 #4834 #4838 #4856</Entry>
+<Entry>Accepted only PDF and images as new HR documents, with a clearer refusal. #4808 #4835</Entry>
+<Entry>Made what people see about colleagues follow their permissions and current employment. #4827 #4829</Entry>
+<Entry app="admin">Let console staff who may read organisations open the list. #4792</Entry>
+<Entry app="account">Kept sign-in history when a password changes. #4801</Entry>
+<Entry app="api">Limited how long a database migration waits for a lock, and stopped automatic rollback when a database other than the main one has moved ahead. #4839 #4806</Entry>
 </Improved>
 
 <Fixed>
@@ -63,4 +87,18 @@ for eRegister.
 <Entry app="events">Used a neutral name and page address when account details were unsuitable for display and kept existing profile links working. #4695</Entry>
 <Entry app="gms">Kept the weather site's menu clear of the logo and stopped the footer jumping into view as short pages loaded. #4796</Entry>
 <Entry app="api">Saved the result of each browser notification separately so a retry could skip deliveries already recorded. #4778</Entry>
+<Entry app="gms">Made warning times Grenada time on every computer. #4861</Entry>
+<Entry app="gms">Stopped a save or approval pressed without signal from going out later. #4863</Entry>
+<Entry app="gms">Stopped a TAF cancellation or amendment pressed without signal from going out later. #4882</Entry>
+<Entry app="gms">Showed today's highest and lowest only once they are today's. #4860</Entry>
+<Entry app="gms">Dated an observation correctly when the coming hour is typed early. #4857</Entry>
+<Entry app="gms">Kept old tide, sun and moon times out of a copied forecast. #4847</Entry>
+<Entry app="gms">Opened the sign-up page with the result from the weather email confirmation link. #4820</Entry>
+<Entry>Told people on sign-in screens when a call failed. #4833</Entry>
+<Entry app="events">Added rate limits to member pages and profile changes. #4841</Entry>
 </Fixed>
+
+<Breaking>
+<Notice app="gms" action="Reload any warning or TAF page that was open before the release, once.">A page left open keeps the older rules until it is loaded again. #4768 #4805</Notice>
+<Notice app="gms" action="Check the times of older warning drafts before publishing them.">A draft saved from a computer in another time zone keeps the hours saved then. The form now shows them in Grenada time. #4861</Notice>
+</Breaking>

@@ -24,16 +24,60 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import email_layout, outbox
+from src.auth import account_notices, email_cards, email_change
+from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 from src.utils.datetime import utc_now
 
 from . import dispatch, service
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
+
+# Sign-in codes and password reset links go directly through run_send. The
+# queued security notices share the card template with unrelated mail.
+_ACCOUNT_SUBJECTS = (
+    *account_notices.SUBJECTS.values(),
+    email_cards.ISSUED_SUBJECT,
+    email_cards.COMPLETED_SUBJECT,
+)
+_ACCOUNT_TEMPLATES = (CONFIRMATION_TEMPLATE, "reset-password")
+
+
+def _delivery_priority() -> sa.ColumnElement[int]:
+    # Probe outbound_email_pkey for each due email.deliver. Guard the cast so
+    # one malformed payload fails in its handler, never in the whole drain.
+    key = outbox.Outbox.payload["outbound_email_id"].astext
+    email_id = sa.case(
+        (
+            key.regexp_match("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"),
+            sa.cast(key, sa.Uuid),
+        )
+    )
+    account = (
+        OutboundEmail.template.in_(_ACCOUNT_TEMPLATES)
+        | (
+            (OutboundEmail.template == email_layout.CARD_TEMPLATE)
+            & OutboundEmail.transactional
+            & OutboundEmail.subject.in_(_ACCOUNT_SUBJECTS)
+        )
+        | (
+            # The notice to the address an account has just left.
+            (OutboundEmail.template == email_change.NOTICE_TEMPLATE)
+            & (OutboundEmail.subject == email_change.NOTICE_SUBJECT)
+        )
+    )
+    rank = sa.case(
+        (OutboundEmail.template == "cap-alert", outbox.WARNING),
+        (account, outbox.ACCOUNT),
+        else_=outbox.ORDINARY,
+    )
+    lookup = select(rank).where(OutboundEmail.id == email_id).scalar_subquery()
+    return sa.func.coalesce(lookup, outbox.ORDINARY)
 
 
 async def enqueue_email(
@@ -132,7 +176,20 @@ async def _email_send_dead(
             outbox.erase_payload(queued, utc_now())
 
 
-@outbox.handler(EMAIL_SEND, on_dead=_email_send_dead)
+@outbox.handler(
+    EMAIL_SEND,
+    on_dead=_email_send_dead,
+    priority=sa.case(
+        (outbox.Outbox.payload["template"].astext == "cap-alert", outbox.WARNING),
+        (
+            outbox.Outbox.payload["template"].astext.in_(_ACCOUNT_TEMPLATES)
+            | outbox.Outbox.dedupe_key.startswith("booking-email-code:")
+            | outbox.Outbox.dedupe_key.startswith("account-deleted:"),
+            outbox.ACCOUNT,
+        ),
+        else_=outbox.ORDINARY,
+    ),
+)
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = _log_row(message)
     await dispatch.send_outbound_row(
@@ -175,7 +232,9 @@ async def _email_deliver_dead(
     row.html = None
 
 
-@outbox.handler(service.EMAIL_DELIVER, on_dead=_email_deliver_dead)
+@outbox.handler(
+    service.EMAIL_DELIVER, on_dead=_email_deliver_dead, priority=_delivery_priority()
+)
 async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = await _locked_row(session, message)
     # A row that is no longer pending was already settled (for example by an

@@ -39,7 +39,7 @@ from src.cap.publish.publishers import (
     _prior_delivered,
     _prior_next_hook,
 )
-from src.cap.tasks import PICTURE_KINDS
+from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
 
@@ -140,11 +140,14 @@ async def _no_longer_in_force(
     once ``expiry.py`` has marked it EXPIRED (its publish already expires the alert it
     replaces). So only an Alert message is ever skipped.
     """
-    if (
-        job.kind in ALWAYS_RUN_KINDS
-        or job.kind in PICTURE_KINDS
-        or alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE)
-    ):
+    if job.kind in ALWAYS_RUN_KINDS or job.kind in PICTURE_KINDS:
+        return None
+    return await alert_not_in_force(session=session, alert=alert)
+
+
+async def alert_not_in_force(*, session: AsyncSession, alert: CapAlert) -> str | None:
+    """Why an Alert message no longer stands, or None. Cancel and Update always do."""
+    if alert.msg_type in (CapMessageType.CANCEL, CapMessageType.UPDATE):
         return None
     if alert.lifecycle_state in (
         CapLifecycleState.CANCELLED,
@@ -441,9 +444,10 @@ async def process_due_jobs(
                         _no_picture_drawing(now=now),
                     ),
                 )
-                # Every picture waits for every message, of this warning or
-                # another, and a map for every card too.
+                # Across all due warnings, claim messages before storage,
+                # then pictures, with the maps last.
                 .order_by(
+                    CapJobEvent.kind.not_in(MESSAGE_KINDS),
                     CapJobEvent.kind.in_(PICTURE_KINDS),
                     CapJobEvent.kind == "publish.static_map",
                     CapJobEvent.created_at,

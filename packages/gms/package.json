@@ -20,7 +20,8 @@
     "./sectors": "./src/sectors.ts",
     "./card-pictures": "./src/card-pictures.ts",
     "./weather-types": "./src/weather-types.ts",
-    "./warning-levels": "./src/warning-levels.ts"
+    "./warning-levels": "./src/warning-levels.ts",
+    "./warning-parts": "./src/warning-parts.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",

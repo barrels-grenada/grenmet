@@ -174,7 +174,19 @@ src/app/
 - **Words for alerts:** the green-level products GMS issues
   are **GMS alerts**; yellow, orange and red notices are **warnings** (CAP).
   Each hazard page (`/alerts/bulletins/<hazard>`) shows both, with a
-  how-to-prepare link from `src/lib/hazard-pages.ts`. A page that leaves the
+  how-to-prepare link from `src/lib/hazard-pages.ts`. A page about one hazard
+  also names the real warnings that it does not list ("Other warnings in effect",
+  `AlertGroups` with `only`), with or without a list of its own. While another real
+  warning is in effect an empty list says only "No warnings are listed under this
+  category", never that there is no warning for the hazard. A Cancel message with a
+  text of its own has a page: grey, "Cancelled", its own instructions, the reason and
+  a link to the warning; without a text its address opens the warning it cancels
+  (`cancelledWarning`: the first it names, since it also names replaced messages). The text of a warning is chosen as the feed chooses it
+  (`partOnPage` of `packages/gms/src/warning-parts.ts`): the most severe part in effect,
+  else the one to come, with its start. Every other part that is not over has its own
+  level, times and advice under "Other areas". An ended warning gives its times and never
+  says "In effect now"; the advice of a Cancel message counts from the start to the end of its text. An All
+  Clear says "All clear", whatever its severity. A page that leaves the
   menu but still redirects goes into `RETIRED_MENU_PAGES` in
   `packages/gms/src/link-recognition.ts`, so a stored CMS link stays a page and
   not a warning identifier.

@@ -2752,6 +2752,30 @@
       "audit_reads": false,
       "description": "Safety: set up the places and the settings for reports without sign-in, and replace a place's code"
     },
+    "safety.reports.contact": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Safety: see the name and contact a person left on a report; each reading is recorded"
+    },
+    "safety.reports.read": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: read the reports sent without sign-in and their photos (not the name or contact)"
+    },
+    "safety.reports.sort": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: sort a report sent without sign-in: make it a case, link an incident, or close it"
+    },
     "safety.risk.accept": {
       "binding": "organisation",
       "entitlement": "safety",

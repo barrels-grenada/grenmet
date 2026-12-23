@@ -262,6 +262,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "analytics.org",
     "incidents.org",
     "cases.org",
+    "cases.public",
     "commerce.org",
     "commerce.me",
     "salesbus.org",
@@ -466,10 +467,17 @@ def upload_reference_columns(
     columns: list[InstrumentedAttribute[Any]] = []
     for domain in declared_domains() if domains is None else domains:
         for path in domain.upload_references:
-            if not path.startswith(f"src.{domain.name}.models:"):
+            module = path.partition(":")[0]
+            own = module == f"src.{domain.name}.models" or (
+                module.startswith(f"src.{domain.name}.")
+                and module.count(".") == 2
+                and module.endswith("_models")
+            )
+            if not own:
                 raise ValueError(
                     f"{domain.name} declares upload reference {path!r}; it must "
-                    f"name a column in src.{domain.name}.models"
+                    f"name a column in src.{domain.name}.models (or a *_models "
+                    f"module beside it)"
                 )
             column = resolve_attribute(path)
             if not (

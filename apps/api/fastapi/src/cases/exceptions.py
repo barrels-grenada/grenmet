@@ -23,3 +23,19 @@ class CaseConflictError(AppException):
 class CaseForbiddenError(AppException):
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_403_FORBIDDEN)
+
+
+class PublicNotAvailableError(AppException):
+    """The one answer the public report form gives for every reason it cannot be used:
+    an unknown code, a place switched off, reports without sign-in off, a suspended
+    organisation, a programme the organisation does not hold. Nobody can tell which."""
+
+    def __init__(self) -> None:
+        super().__init__("Not found", status.HTTP_404_NOT_FOUND)
+
+
+class PublicBodyError(AppException):
+    """The request body is refused before it is read (no length, or too long)."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message, status_code)

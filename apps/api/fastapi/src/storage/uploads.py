@@ -154,6 +154,17 @@ PURPOSES: dict[str, Purpose] = {
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="incidents.incidents.read",
     ),
+    # A photo sent with a report without sign-in (ADR-0069 decision 9, #1878): stored by
+    # the server after the form passed its checks, owned by the organisation, private
+    # and read only by holders of the report-reading key. Metadata is stripped.
+    "safety-report-photo": Purpose(
+        app="safety",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="safety.reports.read",
+    ),
     # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
     # organisation, which must hold the janitorial product. Private, metadata stripped.
     "janitorial-photo": Purpose(

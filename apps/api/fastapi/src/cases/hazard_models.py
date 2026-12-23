@@ -536,7 +536,7 @@ class PublicReport(Base):
         ),
         sa.Index("public_report_place_idx", "place_id"),
         sa.Index("public_report_case_idx", "case_id"),
-        sa.Index("public_report_photo_idx", "photo_upload_id"),
+        sa.Index("public_report_photo_idx", "photo_file_id"),
         {"schema": SCHEMA},
     )
 
@@ -554,7 +554,7 @@ class PublicReport(Base):
     reporter_name: Mapped[str | None] = mapped_column(String(120))
     reporter_contact: Mapped[str | None] = mapped_column(String(200))
     #: The stored photo, an ``org.upload`` row of the report's organisation.
-    photo_upload_id: Mapped[uuid.UUID | None] = mapped_column(
+    photo_file_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("org.upload.id", ondelete="SET NULL")
     )
     status: Mapped[str] = mapped_column(String(15), default=ReportStatus.TO_SORT.value)

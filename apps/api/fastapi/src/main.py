@@ -43,6 +43,7 @@ from src.iwxxm.document import preload_schema_in_background
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
+from src.cases.report_schemas import PublicReportForm
 from src.monitoring.schemas import ClientErrorReport
 from src.openapi_responses import declare_shared_errors
 from src.organisations.dependencies import ORGANISATION_HEADER
@@ -682,6 +683,12 @@ def _custom_openapi() -> dict[str, Any]:
     )
     components.update(report.pop("$defs", {}))
     components["ClientErrorReport"] = report
+    # The report form without sign-in is read by hand as well (cases' public router).
+    form = PublicReportForm.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(form.pop("$defs", {}))
+    components["PublicReportForm"] = form
     app.openapi_schema = schema
     return schema
 

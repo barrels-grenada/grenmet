@@ -7,9 +7,13 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="cases",
-    mounts=(Mount("cases.org", "src.cases.router:router"),),
+    mounts=(
+        Mount("cases.org", "src.cases.router:router"),
+        Mount("cases.public", "src.cases.report_public_router:router"),
+    ),
     schemas=("cases",),
     model_modules=("src.cases.models", "src.cases.hazard_models"),
+    upload_references=("src.cases.hazard_models:PublicReport.photo_file_id",),
     registrations=(
         "src.cases.audit",
         "src.cases.record_links",
@@ -109,6 +113,25 @@ DOMAIN = Domain(
             "Safety: set up the places and the settings for reports without sign-in, and replace a place's code",
             binding="organisation",
             entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.read",
+            "Safety: read the reports sent without sign-in and their photos (not the name or contact)",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.sort",
+            "Safety: sort a report sent without sign-in: make it a case, link an incident, or close it",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.reports.contact",
+            "Safety: see the name and contact a person left on a report; each reading is recorded",
+            binding="organisation",
+            entitlement="safety",
+            grant_only=True,
         ),
         PermissionDef(
             "safety.team.manage",

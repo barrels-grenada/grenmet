@@ -1,0 +1,236 @@
+"""Reports without sign-in (ADR-0069 decisions 3 and 9, ADR-0025 zone ``public``).
+
+``/cases/public/report-places/{code}``: anyone who holds a place's code (from its
+printed label) may read what the form needs and send a report. No account is asked
+for and none is looked at: nothing here depends on who is signed in.
+
+Every reason the form cannot be used (unknown code, place off, reports off, suspended
+organisation, programme not held) is the same 404. Order of work for a report: size of
+the body, the hidden honeypot field, the fields, the limits, the place, Turnstile (no
+transaction open), the photo stored, then one short transaction that reads the place
+again and writes the report.
+"""
+
+import hashlib
+import logging
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Path, Request, status
+from fastapi.responses import JSONResponse
+from starlette.datastructures import UploadFile
+from starlette.requests import ClientDisconnect
+
+from src.db_io import end_transaction
+from src.dependencies import SessionDep
+from src.exceptions import AppValidationError
+from src.models import ApiError
+from src.openapi_responses import BAD_REQUEST, NOT_FOUND, RateLimitedBody
+from src.rate_limit import limiter, visitor_address
+from src.storage import service as storage
+from src.turnstile import require_turnstile
+
+from . import report_public
+from .exceptions import PublicBodyError
+from .report_schemas import PublicReportAccepted, PublicReportPlaceInfo
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/cases/public/report-places", tags=["cases"])
+
+CodePath = Annotated[
+    str, Path(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+]
+
+#: Hidden form field: a person never fills it, a simple bot does.
+HONEYPOT = "website"
+#: The form's other parts, besides the fields of the report.
+_PART_NAMES = {*report_public._FIELDS, "photo", "turnstile_token", HONEYPOT}
+_MAX_FIELDS = len(_PART_NAMES) + 2
+
+READ_LIMIT = "60/minute"
+MINUTE_LIMIT = "5/minute"
+HOUR_LIMIT = "30/hour"
+PLACE_VISITOR_LIMIT = "2/hour"
+PLACE_LIMIT = "10/hour"
+
+
+def _code_hash(request: Request) -> str:
+    code = str(request.path_params.get("code", ""))
+    return hashlib.sha256(code.encode()).hexdigest()[:32]
+
+
+def place_visitor_key(request: Request) -> str:
+    """One visitor at one place; the code itself is never stored in the limit store."""
+    return f"{visitor_address(request)}:{_code_hash(request)}"
+
+
+def place_key(request: Request) -> str:
+    return _code_hash(request)
+
+
+async def bounded_body(request: Request) -> None:
+    """Refuse an upload of unknown or too large size before any of it is read."""
+    declared = request.headers.get("content-length")
+    if declared is None:
+        raise PublicBodyError(
+            status.HTTP_411_LENGTH_REQUIRED, "The length of the request is required"
+        )
+    try:
+        size = int(declared)
+    except ValueError:
+        raise PublicBodyError(
+            status.HTTP_400_BAD_REQUEST, "Malformed request"
+        ) from None
+    if size < 0:
+        raise PublicBodyError(status.HTTP_400_BAD_REQUEST, "Malformed request")
+    if size > report_public.MAX_BODY_BYTES:
+        raise PublicBodyError(
+            status.HTTP_413_CONTENT_TOO_LARGE, "The request is too large"
+        )
+
+
+_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **BAD_REQUEST,
+    **NOT_FOUND,
+    411: {"model": ApiError, "description": "The length of the request is required"},
+    413: {"model": ApiError, "description": "The request is too large"},
+    429: {"model": RateLimitedBody, "description": "Too many reports"},
+}
+
+_FORM_BODY: dict[str, Any] = {
+    # The named component is registered in src/main.py (the route reads the form
+    # itself, so FastAPI has no body parameter to document).
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {"$ref": "#/components/schemas/PublicReportForm"}
+            }
+        },
+    }
+}
+
+
+@router.get(
+    "/{code}",
+    operation_id="casesPublicReportPlaceInfo",
+    response_model=PublicReportPlaceInfo,
+    summary="Read what the report form needs",
+    description=(
+        "Public, no sign-in. Returns the organisation's and place's names, whether a "
+        "name and contact are required, and whether a photo is taken. An unknown "
+        "code, a place switched off, reports switched off, a suspended organisation "
+        "and an organisation without the programme all give the same 404. At most 60 "
+        "a minute per visitor."
+    ),
+    responses={**NOT_FOUND, 429: _RESPONSES[429]},
+)
+@limiter.limit(READ_LIMIT, scope="cases-public-report-read")
+async def place_info(
+    *, request: Request, session: SessionDep, code: CodePath
+) -> PublicReportPlaceInfo:
+    _ = request
+    place = await report_public.find_place(session, code)
+    return PublicReportPlaceInfo(
+        organisation_name=place.organisation_name,
+        place_name=place.place_name,
+        name_required=place.name_required,
+        photo_accepted=storage.storage_service.is_configured,
+    )
+
+
+@router.post(
+    "/{code}/reports",
+    operation_id="casesPublicReportSend",
+    response_model=PublicReportAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Send a report without signing in",
+    description=(
+        "Public, no sign-in, multipart form: words (required, up to 5000 characters, "
+        "plain text), where, when, anonymous, name, contact, photo (one picture) and "
+        "turnstile_token. The words are a stranger's text: HTML is refused. A person "
+        "who chose anonymous keeps no name or contact. The answer is only "
+        "{received: true}. Turnstile is checked; each visitor may send 5 a minute and "
+        "30 an hour, 2 an hour to one place, and one place takes 10 an hour (429). "
+        "The same 404 as the form's page for every unavailable place."
+    ),
+    openapi_extra=_FORM_BODY,
+    responses=_RESPONSES,
+    dependencies=[Depends(bounded_body)],
+)
+@limiter.limit(MINUTE_LIMIT, scope="cases-public-report-minute")
+@limiter.limit(HOUR_LIMIT, scope="cases-public-report-hour")
+@limiter.limit(
+    PLACE_VISITOR_LIMIT,
+    key_func=place_visitor_key,
+    scope="cases-public-report-place-visitor",
+)
+@limiter.limit(PLACE_LIMIT, key_func=place_key, scope="cases-public-report-place")
+async def send_report(*, request: Request, session: SessionDep, code: CodePath) -> Any:
+    try:
+        form = await request.form(
+            max_files=1,
+            max_fields=_MAX_FIELDS,
+            max_part_size=report_public.MAX_FIELD_BYTES,
+        )
+    except ClientDisconnect:
+        raise
+    except Exception:
+        raise AppValidationError("The form could not be read") from None
+    try:
+        # A filled honeypot gets the same answer and stores nothing.
+        if str(form.get(HONEYPOT) or "").strip():
+            return JSONResponse(
+                PublicReportAccepted(received=True).model_dump(),
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+        text = {
+            key: value
+            for key, value in form.items()
+            if isinstance(value, str) and key in report_public._FIELDS
+        }
+        submission = report_public.parse(text)
+        token = form.get("turnstile_token")
+        token = token if isinstance(token, str) else None
+        upload = form.get("photo")
+        raw: bytes | None = None
+        if isinstance(upload, UploadFile):
+            raw = await upload.read(report_public.MAX_PHOTO_BYTES + 1)
+            if len(raw) > report_public.MAX_PHOTO_BYTES:
+                raise PublicBodyError(
+                    status.HTTP_413_CONTENT_TOO_LARGE, "The photo is too large"
+                )
+            raw = raw or None
+        # Decide everything from one place row, then check what the visitor claims.
+        place = await report_public.find_place(session, code)
+        report_public.identity(submission, name_required=place.name_required)
+        # No transaction is open while Cloudflare is asked.
+        await end_transaction(session)
+        await require_turnstile(request, token, session=session)
+        stored = None
+        if raw is not None:
+            stored = await report_public.store_photo(place.organisation_id, raw)
+        try:
+            # One short transaction. The place and settings are read again: a code
+            # switched off meanwhile gives the same 404 and the photo goes.
+            fresh = await report_public.find_place(session, code)
+            name, contact = report_public.identity(
+                submission, name_required=fresh.name_required
+            )
+            await report_public.save_report(
+                session,
+                place=fresh,
+                submission=submission,
+                name=name,
+                contact=contact,
+                photo=stored,
+            )
+            await session.commit()
+        except BaseException:
+            await session.rollback()
+            if stored is not None:
+                await report_public.discard_photo(stored)
+            raise
+    finally:
+        await form.close()
+    return PublicReportAccepted(received=True)

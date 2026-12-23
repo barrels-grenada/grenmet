@@ -16,6 +16,7 @@ from .hazard_models import (
     HazardClassSeed,
     HazardControl,
     HazardControlCheck,
+    PublicReport,
     ReportPlace,
     ReportSettings,
 )
@@ -87,6 +88,25 @@ def register() -> None:
         entity_id_attr="organisation_id",
         sensitive=("code",),
         label="Report place",
+    )
+    # A report's content (words, place, time, name, contact, photo) is a stranger's text
+    # and personal data: it is not copied into the trail. Only the staff's later changes
+    # (sorted, made a case, linked, closed) are recorded, never the creation.
+    registry.track(
+        PublicReport,
+        record_type="public_report",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        exclude=(
+            "words",
+            "where_detail",
+            "occurred_at",
+            "reporter_name",
+            "reporter_contact",
+            "photo_file_id",
+        ),
+        record_create=False,
+        label="Report without sign-in",
     )
     registry.track(
         CaseRiskGrid,

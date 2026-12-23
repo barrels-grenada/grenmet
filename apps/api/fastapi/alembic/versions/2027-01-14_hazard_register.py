@@ -470,7 +470,7 @@ def upgrade() -> None:
         sa.Column("occurred_at", sa.DateTime(), nullable=True),
         sa.Column("reporter_name", sa.String(120), nullable=True),
         sa.Column("reporter_contact", sa.String(200), nullable=True),
-        sa.Column("photo_upload_id", sa.Uuid(), nullable=True),
+        sa.Column("photo_file_id", sa.Uuid(), nullable=True),
         sa.Column("status", sa.String(15), nullable=False),
         sa.Column("case_id", sa.String(100), nullable=True),
         sa.Column("incident_id", sa.String(100), nullable=True),
@@ -499,9 +499,9 @@ def upgrade() -> None:
             name="public_report_case_fkey",
         ),
         sa.ForeignKeyConstraint(
-            ["photo_upload_id"],
+            ["photo_file_id"],
             ["org.upload.id"],
-            name=op.f("public_report_photo_upload_id_fkey"),
+            name=op.f("public_report_photo_file_id_fkey"),
             ondelete="SET NULL",
         ),
         sa.CheckConstraint(_PROGRAMME, name=op.f("public_report_programme_check")),
@@ -558,7 +558,7 @@ def upgrade() -> None:
         "public_report_case_idx", "public_report", ["case_id"], schema=SCHEMA
     )
     op.create_index(
-        "public_report_photo_idx", "public_report", ["photo_upload_id"], schema=SCHEMA
+        "public_report_photo_idx", "public_report", ["photo_file_id"], schema=SCHEMA
     )
 
 

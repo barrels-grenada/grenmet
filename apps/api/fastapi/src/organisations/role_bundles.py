@@ -203,6 +203,12 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "safety-hazard-reader": frozenset({"safety.hazards.read"}),
         # Reports without sign-in (ADR-0069 decisions 3 and 9).
         "safety-report-places": frozenset({"safety.report_places.manage"}),
+        "safety-report-sorter": frozenset(
+            {"safety.reports.read", "safety.reports.sort"}
+        ),
+        "safety-report-contacts": frozenset(
+            {"safety.reports.read", "safety.reports.contact"}
+        ),
         "safety-hazard-officer": frozenset(
             {"safety.hazards.read", "safety.hazards.write"}
         ),
@@ -528,6 +534,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "safety-report-places": (
             "Report places",
             "Set up the places and settings for reports without sign-in and replace a place's code.",
+        ),
+        "safety-report-sorter": (
+            "Report sorter",
+            "Read the reports sent without sign-in and sort them: make a case, link an incident, or close.",
+        ),
+        "safety-report-contacts": (
+            "Report contacts",
+            "Read reports sent without sign-in with the name and contact left on them; each reading is recorded.",
         ),
         "safety-hazard-reader": (
             "Hazard register reader",

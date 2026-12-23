@@ -6,7 +6,7 @@ import { env } from "@/env";
  * key is not usable until the API has the `account` secret set: sign-in stays
  * off while ACCOUNT_SSO_CLIENT_SECRET is empty.
  */
-export const APP_NAME = "account";
+const APP_NAME = "account";
 
 function trimTrailingSlash(value: string): string {
   return value.endsWith("/") ? value.slice(0, -1) : value;

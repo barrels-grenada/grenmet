@@ -1,5 +1,5 @@
 /** Steps of the superuser invitation: send a code, enter it, then done (ADR-0059). */
-export type InviteStep = "send" | "code" | "done";
+type InviteStep = "send" | "code" | "done";
 
 export interface InviteState {
   error: string | null;

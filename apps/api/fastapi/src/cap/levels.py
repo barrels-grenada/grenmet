@@ -19,7 +19,7 @@ carries ``awareness_level``. Every other product must, and the CAP
 (Google Public Alerts, the WMO Alert Hub) see the same level.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 
 from src.cap.models import CapCertainty, CapUrgency
 from src.cap.schemas import CapNameValue
@@ -57,18 +57,6 @@ def level_parameters(
             CapNameValue(value_name=AWARENESS_PARAMETER, value=awareness_value(colour))
         )
     return parameters
-
-
-def with_level_parameters(
-    existing: Iterable[CapNameValue], product: GmsProduct, colour: GmsColour | None
-) -> list[CapNameValue]:
-    """Replace any level parameters in ``existing``; keep everything else."""
-    kept = [
-        parameter
-        for parameter in existing
-        if parameter.value_name not in {AWARENESS_PARAMETER, PRODUCT_PARAMETER}
-    ]
-    return [*kept, *level_parameters(product, colour)]
 
 
 def read_level(

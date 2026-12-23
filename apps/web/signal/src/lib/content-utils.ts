@@ -15,14 +15,14 @@ export interface BriefLike {
   date: string;
 }
 
-export function sortByPublishedDesc<T extends ArticleLike>(articles: T[]): T[] {
+function sortByPublishedDesc<T extends ArticleLike>(articles: T[]): T[] {
   return [...articles].sort(
     (a, b) =>
       new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
   );
 }
 
-export function filterPublished<T extends ArticleLike>(articles: T[]): T[] {
+function filterPublished<T extends ArticleLike>(articles: T[]): T[] {
   return articles.filter((article) => !article.draft);
 }
 

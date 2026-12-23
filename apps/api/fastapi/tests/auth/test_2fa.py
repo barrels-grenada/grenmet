@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service, totp
 from src.auth.config import auth_settings
-from src.auth.totp import generate_secret, verify_code
+from src.auth.totp import generate_secret, matching_step
 from tests.factories import make_user
 from tests.totp_codes import wrong_authenticator_code
 
@@ -22,12 +22,12 @@ def encryption_key(monkeypatch):
     )
 
 
-def test_verify_code_accepts_valid_and_rejects_invalid() -> None:
+def test_matching_step_accepts_valid_and_rejects_invalid() -> None:
     secret = generate_secret()
-    assert verify_code(secret=secret, code=pyotp.TOTP(secret).now()) is True
-    assert verify_code(secret=secret, code=wrong_authenticator_code(secret)) is False
-    assert verify_code(secret=secret, code="") is False
-    assert verify_code(secret="", code="123456") is False
+    assert matching_step(secret=secret, code=pyotp.TOTP(secret).now()) is not None
+    assert matching_step(secret=secret, code=wrong_authenticator_code(secret)) is None
+    assert matching_step(secret=secret, code="") is None
+    assert matching_step(secret="", code="123456") is None
 
 
 def test_a_secret_pyotp_refuses_fails_closed_and_is_logged(
@@ -37,7 +37,7 @@ def test_a_secret_pyotp_refuses_fails_closed_and_is_logged(
     check and say so in the log (without the secret), never fail silently."""
     short = "JBSWY3DPEHPK3PXP"  # 80 bits: the classic example secret
     with caplog.at_level("ERROR", logger="src.auth.totp"):
-        assert verify_code(secret=short, code="123456") is False
+        assert matching_step(secret=short, code="123456") is None
     assert "re-enrolment needed" in caplog.text
     assert short not in caplog.text
 
@@ -54,7 +54,7 @@ def test_a_short_secret_is_refused_before_pyotp_is_called(
 
     monkeypatch.setattr(totp.pyotp, "TOTP", _fail)
     with caplog.at_level("ERROR", logger="src.auth.totp"):
-        assert verify_code(secret=short, code="123456") is False
+        assert matching_step(secret=short, code="123456") is None
     assert "re-enrolment needed" in caplog.text
     assert short not in caplog.text
 
@@ -62,7 +62,7 @@ def test_a_short_secret_is_refused_before_pyotp_is_called(
 def test_a_secret_of_exactly_112_bits_is_accepted() -> None:
     secret = base64.b32encode(b"\x01" * 14).decode()
     code = pyotp.TOTP(secret).now()
-    assert verify_code(secret=secret, code=code) is True
+    assert matching_step(secret=secret, code=code) is not None
 
 
 def test_generated_secrets_are_long_enough_for_pyotp() -> None:

@@ -117,7 +117,7 @@ export function AuditProblems({ problems }: { problems: string[] }) {
  * One change. A masked change shows only that it is masked: its values are not
  * rendered even if the API sent them, so nothing sensitive reaches the page.
  */
-export function AuditChangeLine({ change }: { change: AuditChangePublic }) {
+function AuditChangeLine({ change }: { change: AuditChangePublic }) {
   return (
     <li className="break-words">
       <span className="font-mono">{change.field}</span>:{" "}

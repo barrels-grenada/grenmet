@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.hr.leave.schemas import LeaveRequestCreate
-from src.hr.leave.service import create_leave_request, list_leave_requests
+from src.hr.leave.service import create_leave_request, list_my_leave_requests
 from tests.factories import (
     assign_role,
     make_department,
@@ -42,7 +42,7 @@ async def _seed_leave_requests(db: AsyncSession, n: int):
 async def test_count_is_true_total_not_page_length(db_async: AsyncSession) -> None:
     user = await _seed_leave_requests(db_async, 5)
 
-    rows, total = await list_leave_requests(
+    rows, total = await list_my_leave_requests(
         session=db_async, current_user=user, skip=0, limit=2
     )
 
@@ -53,18 +53,18 @@ async def test_count_is_true_total_not_page_length(db_async: AsyncSession) -> No
 async def test_offset_windows_the_result(db_async: AsyncSession) -> None:
     user = await _seed_leave_requests(db_async, 5)
 
-    page1, total1 = await list_leave_requests(
+    page1, total1 = await list_my_leave_requests(
         session=db_async, current_user=user, skip=0, limit=2
     )
-    page2, total2 = await list_leave_requests(
+    page2, total2 = await list_my_leave_requests(
         session=db_async, current_user=user, skip=2, limit=2
     )
-    tail, _ = await list_leave_requests(
+    tail, _ = await list_my_leave_requests(
         session=db_async, current_user=user, skip=4, limit=2
     )
 
     assert total1 == total2 == 5
-    ids = {r.id for r in page1} | {r.id for r in page2} | {r.id for r in tail}
+    ids = {request.id for request, _, _ in [*page1, *page2, *tail]}
     assert len(ids) == 5  # non-overlapping pages cover the whole set
     assert len(tail) == 1  # last page has the remainder
 

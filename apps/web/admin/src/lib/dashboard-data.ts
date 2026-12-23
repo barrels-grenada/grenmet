@@ -39,7 +39,7 @@ export type Section<T> =
 const HIDDEN = { kind: "hidden" } as const;
 const AUDIT_WINDOW_MS = 3_600_000;
 const AUDIT_LIMIT = 10;
-export const DECISIONS_SHOWN = 8;
+const DECISIONS_SHOWN = 8;
 
 export interface DecisionsData {
   /**

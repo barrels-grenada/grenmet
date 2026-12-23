@@ -627,16 +627,6 @@ async def resolve_add_ons(
     return chosen
 
 
-async def booking_add_on_minutes(session: AsyncSession, booking_id: uuid.UUID) -> int:
-    """Total length of a booking's stored add-on lines (SQL sum)."""
-    total = await session.scalar(
-        select(func.coalesce(func.sum(BookingAddOn.duration_min), 0)).where(
-            BookingAddOn.booking_id == booking_id
-        )
-    )
-    return int(total or 0)
-
-
 async def booking_add_on_lines(
     session: AsyncSession, booking_ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, list[BookingAddOn]]:

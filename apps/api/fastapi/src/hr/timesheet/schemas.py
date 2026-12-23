@@ -12,12 +12,6 @@ from src.models import BaseModel, UtcDateTime
 from .models import SubmissionMode, TimesheetStatus
 
 
-class DepartmentPolicyPublic(BaseModel):
-    department_id: str
-    allow_employee_self_submit: bool
-    allow_supervisor_proxy_submit: bool
-
-
 class TimesheetEntryInput(BaseModel):
     entry_date: date
     shift_code: str | None = Field(default=None, max_length=10)

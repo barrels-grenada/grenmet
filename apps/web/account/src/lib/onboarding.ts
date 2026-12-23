@@ -22,7 +22,7 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
  * device only ever asks while the profile is still new.
  */
 export const ONBOARDING_COOKIE = "account_onboarding_done";
-export const ONBOARDING_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+const ONBOARDING_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /**
  * Attributes of the cookie: host-only, HttpOnly, Secure in production. The

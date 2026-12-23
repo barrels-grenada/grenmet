@@ -94,7 +94,7 @@ export function noticeCodeFor(status: number, detail: string): string {
 }
 
 /** Fixed notices for the role and people pages. Nothing typed is reflected. */
-export const ROLE_NOTICES: Record<string, string> = {
+const ROLE_NOTICES: Record<string, string> = {
   "role-created": "Role created.",
   "role-saved": "Role saved.",
   "role-deleted": "Role deleted.",
@@ -129,7 +129,7 @@ export interface RoleFormState {
   values: RoleFormValues;
 }
 
-export const EMPTY_ROLE_VALUES: RoleFormValues = { description: "", name: "" };
+const EMPTY_ROLE_VALUES: RoleFormValues = { description: "", name: "" };
 
 export function emptyRoleState(
   values: RoleFormValues = EMPTY_ROLE_VALUES

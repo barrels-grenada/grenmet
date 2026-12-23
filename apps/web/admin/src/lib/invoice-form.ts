@@ -11,8 +11,8 @@ import type { InvoiceStatus } from "@barrelsgd/api-client";
 import { invoiceStatus } from "@barrelsgd/api-client";
 
 export const LINE_SLOTS = 8;
-export const PAYMENT_METHODS = ["bank_transfer", "cash", "cheque"] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+const PAYMENT_METHODS = ["bank_transfer", "cash", "cheque"] as const;
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 /** Every invoice status the API can return, from the generated client. */
 export const INVOICE_STATUSES: readonly InvoiceStatus[] =
   Object.values(invoiceStatus);
@@ -72,7 +72,7 @@ export function formatMinor(minor: number): string {
   return `${sign}${whole}.${cents}`;
 }
 
-export interface LineBody {
+interface LineBody {
   description: string;
   quantity: number;
   tax_rate?: number;

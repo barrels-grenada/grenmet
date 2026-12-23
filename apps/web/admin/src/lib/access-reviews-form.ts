@@ -1,8 +1,8 @@
 // Access reviews (ADR-0070): retain or revoke one role assignment with a reason.
 // Fixed notice codes only; nothing typed is reflected in an address.
 
-export const REVIEW_DECISIONS = ["RETAIN", "REVOKE"] as const;
-export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
+const REVIEW_DECISIONS = ["RETAIN", "REVOKE"] as const;
+type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
 
 export const REASON_MIN = 5;
 export const REASON_MAX = 1000;
@@ -13,7 +13,7 @@ export function isReviewUuid(value: string): boolean {
   return UUID.test(value);
 }
 
-export function parseDecision(value: string): ReviewDecision | undefined {
+function parseDecision(value: string): ReviewDecision | undefined {
   return REVIEW_DECISIONS.find((decision) => decision === value);
 }
 
@@ -36,7 +36,7 @@ export function parseReviewFields(formData: FormData): ReviewFields {
   return { ok: true, decision, reason };
 }
 
-export const REVIEW_NOTICES: Record<string, string> = {
+const REVIEW_NOTICES: Record<string, string> = {
   retained: "Access retained. The review is recorded.",
   revoked: "Access revoked. The review is recorded.",
   "reason-invalid": `Give a reason of ${REASON_MIN} to ${REASON_MAX} characters. Nothing was changed.`,

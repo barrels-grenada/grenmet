@@ -718,17 +718,6 @@ async def action_leave_request(
     return leave_request
 
 
-async def list_leave_requests(
-    *, session: AsyncSession, current_user: User, skip: int = 0, limit: int = 100
-) -> tuple[list[LeaveRequest], int]:
-    base = select(LeaveRequest).where(LeaveRequest.user_id == current_user.id)
-    total = await session.scalar(select(func.count()).select_from(base.subquery()))
-    result = await session.execute(
-        base.order_by(LeaveRequest.created_at.desc()).offset(skip).limit(limit)
-    )
-    return list(result.scalars().all()), total or 0
-
-
 async def list_my_leave_requests(
     *,
     session: AsyncSession,

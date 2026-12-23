@@ -153,11 +153,6 @@ def allowed_by_kind(*reports: str) -> Kinds:
     return kinds
 
 
-def allowed_numbers(*reports: str) -> set[Decimal]:
-    """Every absolute number the reports allow, whatever it measures."""
-    return {abs(v) for values in allowed_by_kind(*reports).values() for v in values}
-
-
 #: Unit words after a number, mapped to the kind of number they promise.
 _UNITS: tuple[tuple[str, str], ...] = (
     (r"knots?|kts?|kt", "speed"),

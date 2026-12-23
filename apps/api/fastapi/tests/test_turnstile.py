@@ -41,7 +41,7 @@ def _rejected(_: httpx.Request) -> httpx.Response:
     )
 
 
-async def test_verify_success_posts_secret_token_and_ip(
+async def test_siteverify_posts_secret_token_and_ip(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[httpx.Request] = []
@@ -52,7 +52,8 @@ async def test_verify_success_posts_secret_token_and_ip(
 
     _enable(monkeypatch)
     _use(monkeypatch, handler)
-    assert await turnstile.verify_turnstile("tok", "203.0.113.9") is True
+    outcome = await turnstile._siteverify("tok", "203.0.113.9", "s3cret")
+    assert outcome is turnstile.TurnstileOutcome.PASSED
     [request] = seen
     assert str(request.url) == turnstile.SITEVERIFY_URL
     assert parse_qs(request.content.decode()) == {
@@ -60,31 +61,6 @@ async def test_verify_success_posts_secret_token_and_ip(
         "response": ["tok"],
         "remoteip": ["203.0.113.9"],
     }
-
-
-async def test_verify_rejected_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    _enable(monkeypatch)
-    _use(monkeypatch, _rejected)
-    assert await turnstile.verify_turnstile("tok", None) is False
-
-
-async def test_verify_timeout_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("slow", request=request)
-
-    _enable(monkeypatch)
-    _use(monkeypatch, handler)
-    assert await turnstile.verify_turnstile("tok", None) is False
-
-
-async def test_verify_server_error_and_bad_body_fail_closed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _enable(monkeypatch)
-    _use(monkeypatch, lambda _: httpx.Response(500))
-    assert await turnstile.verify_turnstile("tok", None) is False
-    _use(monkeypatch, lambda _: httpx.Response(200, text="not json"))
-    assert await turnstile.verify_turnstile("tok", None) is False
 
 
 async def test_disabled_skips_the_check(monkeypatch: pytest.MonkeyPatch) -> None:

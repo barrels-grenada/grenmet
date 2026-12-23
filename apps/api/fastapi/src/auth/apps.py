@@ -227,12 +227,6 @@ _NO_JOIN_PROMPT = frozenset({"account"})
 RETIRED_APP_KEYS: dict[str, str] = {"printix": "ticketing"}
 
 
-def _canonical_app(key: str | None) -> str | None:
-    if key is None:
-        return None
-    return RETIRED_APP_KEYS.get(key, key)
-
-
 def _lookup(key: str | None) -> AppDefinition | None:
     if key is None:
         return None

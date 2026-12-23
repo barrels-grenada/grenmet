@@ -7,7 +7,7 @@ import { SECTIONS } from "@/lib/nav";
 import { PREVIEW_NOTICE } from "@/lib/preview";
 
 /** Daily editions listed; older ones stay reachable from the archive page. */
-export const LLMS_BRIEF_LIMIT = 30;
+const LLMS_BRIEF_LIMIT = 30;
 
 type ReviewStatus = "sample" | "editorial-preview";
 

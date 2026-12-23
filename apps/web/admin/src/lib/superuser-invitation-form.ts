@@ -24,7 +24,7 @@ function read(formData: FormData, key: string): string {
 }
 
 /** Trimmed values, as typed, for keeping the form intact after a refusal. */
-export function collectInviteValues(formData: FormData): InviteFormValues {
+function collectInviteValues(formData: FormData): InviteFormValues {
   return {
     email: read(formData, "email").trim(),
     reason: read(formData, "reason").trim(),
@@ -80,7 +80,7 @@ export const FORBIDDEN_MESSAGES: Record<ForbiddenKind, string> = {
 };
 
 /** Fixed notice codes from the redirect. Nothing typed is ever reflected from a URL. */
-export const SUPERUSER_NOTICES: Record<string, string> = {
+const SUPERUSER_NOTICES: Record<string, string> = {
   revoked: "Invitation revoked. It can no longer be accepted.",
   "revoke-failed":
     "The invitation could not be revoked. Nothing changed. Try again.",

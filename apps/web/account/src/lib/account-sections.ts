@@ -98,7 +98,7 @@ export const PROFILE_PHOTO_ANCHOR = "profile-photo";
 export const PROFILE_PHOTO_HREF = `${PERSONAL_INFO_HREF}#${PROFILE_PHOTO_ANCHOR}`;
 
 /** The theme choice. It sits with the other preferences, beside notifications. */
-export const APPEARANCE_HREF = "/appearance";
+const APPEARANCE_HREF = "/appearance";
 
 /**
  * Places that used to be on the home page, by their old `/#…` fragment. The

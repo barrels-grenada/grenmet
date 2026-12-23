@@ -13,7 +13,7 @@ import type {
 import { formatMinor } from "@/lib/invoice-form";
 import type { StatusCardData, StatusTone } from "@/lib/status";
 
-export const STATUS_WORD: Record<StatusTone, "OK" | "Problem" | "Unknown"> = {
+const STATUS_WORD: Record<StatusTone, "OK" | "Problem" | "Unknown"> = {
   ok: "OK",
   down: "Problem",
   unknown: "Unknown",

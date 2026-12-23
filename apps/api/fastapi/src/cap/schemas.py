@@ -767,14 +767,6 @@ class CapPredefinedAreaPublic(CapPredefinedAreaCreate):
     updated_at: UtcDateTime
 
 
-class CapIntegrationPublic(BaseModel):
-    id: uuid.UUID
-    name: str
-    status: CapIntegrationStatus
-    created_at: UtcDateTime
-    updated_at: UtcDateTime
-
-
 class CapWebhookCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     url: str = Field(min_length=1, max_length=1000)

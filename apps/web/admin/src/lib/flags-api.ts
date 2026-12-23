@@ -13,7 +13,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 // Superuser plus `feature_flags.manage` (apps/api/fastapi/src/feature_flags).
 // FastAPI owns the success-metric rule and the cache; this only proxies.
 
-export const FLAGS_PAGE_SIZE = 100;
+const FLAGS_PAGE_SIZE = 100;
 
 function flagPath(flagId: string): string {
   return `/feature-flags/admin/${encodeURIComponent(flagId)}`;

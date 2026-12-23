@@ -1,13 +1,6 @@
 // Display helpers for the sign-in pages (the account app shows the profile).
 
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
-export function formatDate(value: string): string {
+function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "long",
   }).format(new Date(value));

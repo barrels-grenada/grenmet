@@ -3,9 +3,9 @@
 // the default instead of reaching the API.
 
 export const PEOPLE_PAGE_SIZE = 25;
-export const PEOPLE_SEARCH_MAX = 100;
-export const PERSON_STATUSES = ["active", "inactive", "pending"] as const;
-export type PersonStatusFilter = (typeof PERSON_STATUSES)[number];
+const PEOPLE_SEARCH_MAX = 100;
+const PERSON_STATUSES = ["active", "inactive", "pending"] as const;
+type PersonStatusFilter = (typeof PERSON_STATUSES)[number];
 
 export interface PeopleQuery {
   page: number;

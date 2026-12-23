@@ -12,7 +12,7 @@ export const MAX_CLAIM = 100;
 /** The API's stable code for an unverified email address (403). */
 export const EMAIL_VERIFICATION_REQUIRED_CODE = "email_verification_required";
 
-export interface ClaimResultRow {
+interface ClaimResultRow {
   readonly bookingId: string;
   readonly outcome: BookingClaimOutcome;
 }

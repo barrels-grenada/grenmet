@@ -167,7 +167,7 @@ export function AchievementsSection({
   );
 }
 
-export const CHECK_IN_NOTICES: Record<
+const CHECK_IN_NOTICES: Record<
   string,
   { readonly text: string; readonly error: boolean }
 > = {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const subscribeSchema = z.object({
+const subscribeSchema = z.object({
   email: z.email("Please enter a valid email address."),
   whatsapp: z
     .string()
@@ -10,8 +10,6 @@ export const subscribeSchema = z.object({
   // Cloudflare Turnstile token; FastAPI verifies it.
   turnstileToken: z.string().max(2048).optional(),
 });
-
-export type SubscribePayload = z.infer<typeof subscribeSchema>;
 
 export function parseSubscription(input: unknown) {
   return subscribeSchema.safeParse(input);

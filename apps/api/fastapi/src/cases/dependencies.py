@@ -45,11 +45,6 @@ class CaseContext:
         return f"{self.programme.value}.{suffix}"
 
 
-def available_programmes() -> list[Programme]:
-    """Programmes that are products today (the others answer 404)."""
-    return [p for p in Programme if p.value in entitlements.PRODUCTS]
-
-
 async def has_key(session: SessionDep, context: CaseContext, suffix: str) -> bool:
     return await grants.has_org_permission(
         session, membership=context.org.membership, permission_key=context.key(suffix)

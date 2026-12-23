@@ -86,7 +86,7 @@ interface Notice {
   tone: "ok" | "problem";
 }
 
-export const LISTING_NOTICES: Record<ListingNoticeCode, Notice> = {
+const LISTING_NOTICES: Record<ListingNoticeCode, Notice> = {
   approved: {
     tone: "ok",
     text: "Approved. This business now appears on the Bookings home page. Its booking page works by its link either way.",

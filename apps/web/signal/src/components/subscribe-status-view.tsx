@@ -21,11 +21,11 @@ const RESULTS = {
 
 type Result = keyof typeof RESULTS;
 
-export function isResult(value: string | null | undefined): value is Result {
+function isResult(value: string | null | undefined): value is Result {
   return typeof value === "string" && Object.hasOwn(RESULTS, value);
 }
 
-export function statusCopy(result: string | null | undefined) {
+function statusCopy(result: string | null | undefined) {
   return RESULTS[isResult(result) ? result : "invalid"];
 }
 

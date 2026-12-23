@@ -7,7 +7,7 @@
 import { dollarsToMinor, formatMinor } from "@/lib/invoice-form";
 import type { Parsed } from "@/lib/organisation-form";
 
-export const CURRENCY = "XCD";
+const CURRENCY = "XCD";
 export const LEDGER_KINDS = [
   "charge",
   "refund",

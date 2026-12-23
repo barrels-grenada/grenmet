@@ -138,7 +138,8 @@ def test_every_fixture_report_yields_numbers_of_its_own() -> None:
     cases = json.loads(FIXTURES.read_text())
     assert len(cases) >= 10
     for case in cases:
-        numbers = summary_check.allowed_numbers(case["taf"], case["metar"])
+        kinds = summary_check.allowed_by_kind(case["taf"], case["metar"])
+        numbers = {abs(v) for values in kinds.values() for v in values}
         assert len(numbers) > 3, case["name"]
 
 

@@ -19,7 +19,7 @@ export const FLAG_ENVIRONMENTS = [
   "production",
 ] as const satisfies readonly Environment[];
 
-export const FLAG_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const FLAG_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 export const MAX_FLAG_KEY = 80;
 const FLAG_ID = /^[A-Za-z0-9_-]{1,100}$/u;
 const ORG_ID = /^[A-Za-z0-9_-]{1,100}$/u;

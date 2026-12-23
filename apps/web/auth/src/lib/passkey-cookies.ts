@@ -11,7 +11,7 @@ import { env } from "./env";
  */
 export const PASSKEY_SIGN_IN_COOKIE = "__Host-passkey_sign_in";
 export const PASSKEY_REGISTER_COOKIE = "__Host-passkey_register";
-export const PASSKEY_OFFER_COOKIE = "passkey_offer";
+const PASSKEY_OFFER_COOKIE = "passkey_offer";
 
 const CEREMONY_SECONDS = 5 * 60;
 const OFFER_SECONDS = 90 * 24 * 60 * 60;

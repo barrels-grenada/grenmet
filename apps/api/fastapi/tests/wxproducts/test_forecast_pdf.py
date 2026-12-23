@@ -109,11 +109,9 @@ def test_renders_forecast_sheet(kind, pages):
         advisories=json.dumps({"complete": True, "items": [ITEM, ITEM]}),
     )
     options = {"status": "DRAFT PREVIEW — NOT FOR ISSUE", "revision": "preview"}
-    document = forecast_pdf.render_forecast_document(kind, values, **options)
+    document = forecast_pdf.render_document(kind, values, **options)
     assert len(document.pages) == pages
-    assert forecast_pdf.render_forecast_pdf(kind, values, **options).startswith(
-        b"%PDF-"
-    )
+    assert forecast_pdf.render_sheet_pdf(kind, values, **options).startswith(b"%PDF-")
 
 
 def test_midday_sheet_prints_the_airport_reading_first():

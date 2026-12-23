@@ -74,7 +74,7 @@ export const CLOSE_CLASS = cn(
 );
 
 /** Where a tile's details are shown without script, on the same page. */
-export function appDetailsHref(key: string): string {
+function appDetailsHref(key: string): string {
   return `/apps?app=${encodeURIComponent(key)}#app-details`;
 }
 
@@ -97,7 +97,7 @@ const BADGE_TONES = {
  * header launcher and the store. An app the launcher has no tile for gets a
  * neutral square with its first letter.
  */
-export function AppIcon({
+function AppIcon({
   meta,
   name,
 }: {

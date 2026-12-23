@@ -8,7 +8,7 @@
  * - `/notifications`, `/security`: staff whose session lacks the authenticator
  *   check (#2366). Ending every session makes the next sign-in ask for it.
  */
-export const REAUTH_RETURN_PATHS = [
+const REAUTH_RETURN_PATHS = [
   "/delete-account",
   "/notifications",
   "/security",

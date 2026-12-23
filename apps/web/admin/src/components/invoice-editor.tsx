@@ -7,7 +7,7 @@ export interface CustomerChoice {
   name: string;
 }
 
-export interface EditorLine {
+interface EditorLine {
   description: string;
   quantity: number;
   tax_rate: number;

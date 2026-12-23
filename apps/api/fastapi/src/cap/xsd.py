@@ -81,36 +81,6 @@ def strip_illegal_xml_chars(text: str) -> str:
     return "".join(char for char in text if ord(char) not in _ILLEGAL)
 
 
-def ensure_cap_schema(
-    xml: str | bytes,
-    *,
-    action: str,
-    identifier: str | None = None,
-    alert_id: Any = None,
-) -> None:
-    """Raise ``CapSchemaValidationError`` (422) when ``xml`` does not conform; log the refusal.
-
-    A document that is not well-formed is refused the same way, with a readable reason.
-    """
-    try:
-        errors = cap_schema_errors(xml)
-    except etree.XMLSyntaxError as exc:
-        errors = [f"not well-formed XML: {exc.msg}"[:_MAX_ERROR_CHARS]]
-    if not errors:
-        return
-    logger.warning(
-        "CAP XML refused by the CAP 1.2 schema",
-        extra={
-            "action": action,
-            "identifier": identifier,
-            "alert_id": str(alert_id) if alert_id is not None else None,
-            "error_count": len(errors),
-            "errors": errors,
-        },
-    )
-    raise CapSchemaValidationError(errors)
-
-
 async def gate_cap_xml(
     xml: str,
     *,

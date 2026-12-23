@@ -395,33 +395,6 @@ class StaffMePublic(UserPublic):
     console_keys: list[str]
 
 
-class UsersPublic(BaseModel):
-    data: list[UserPublic]
-    count: int
-
-
-# User Image schemas
-class UserImageBase(BaseModel):
-    alt_text: str | None = None
-    object_key: str
-
-
-class UserImageCreate(UserImageBase):
-    pass
-
-
-class UserImageUpdate(BaseModel):
-    alt_text: str | None = None
-    object_key: str | None = None
-
-
-class UserImagePublic(UserImageBase):
-    id: uuid.UUID
-    created_at: UtcDateTime
-    updated_at: UtcDateTime
-    user_id: uuid.UUID
-
-
 # Role schemas
 class RoleBase(BaseModel):
     name: str
@@ -489,11 +462,6 @@ class PermissionPublic(PermissionBase):
     id: uuid.UUID
     created_at: UtcDateTime
     updated_at: UtcDateTime
-
-
-class PermissionsPublic(BaseModel):
-    data: list[PermissionPublic]
-    count: int
 
 
 # Session schemas

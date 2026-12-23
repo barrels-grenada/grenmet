@@ -2,7 +2,7 @@ import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 
-export type ChecklistKey =
+type ChecklistKey =
   | "address"
   | "email"
   | "name"

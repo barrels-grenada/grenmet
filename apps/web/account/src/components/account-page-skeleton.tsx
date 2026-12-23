@@ -96,11 +96,8 @@ export function SkeletonGroup({
 
 const ROW_KEYS = ["first", "second", "third", "fourth", "fifth"] as const;
 
-/** The most rows `SkeletonSection` draws; a larger `rows` is capped to this. */
-export const MAX_SKELETON_ROWS = ROW_KEYS.length;
-
 /**
- * A titled group with `rows` placeholder rows (at most `MAX_SKELETON_ROWS`, five). Each row is as tall
+ * A titled group with `rows` placeholder rows (at most five). Each row is as tall
  * as a `SettingsRow` with a title and one line of description (`py-5` around two
  * `text-sm` lines).
  */

@@ -432,18 +432,6 @@ def marine_forecast_context(
     }
 
 
-def render_forecast_document(
-    kind: str, values: dict[str, str], *, status: str, revision: str
-) -> Document:
-    return render_document(kind, values, status=status, revision=revision)
-
-
-def render_forecast_pdf(
-    kind: str, values: dict[str, str], *, status: str, revision: str
-) -> bytes:
-    return render_sheet_pdf(kind, values, status=status, revision=revision)
-
-
 BULLETIN_NAMES = {
     "cyclone": "Tropical Cyclone",
     "marine": "Marine / Small Craft",

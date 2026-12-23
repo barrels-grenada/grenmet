@@ -11,7 +11,7 @@ import { getAuthConfig } from "@/lib/auth-config";
  * no photo (the common case, not an error). Any other failure throws; the
  * caller decides what to show, and the page reports it.
  */
-export async function getMyProfilePhoto(
+async function getMyProfilePhoto(
   accessToken: string
 ): Promise<ProfileImagePublic | null> {
   try {

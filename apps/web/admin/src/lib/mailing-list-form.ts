@@ -3,11 +3,7 @@
 // default instead of reaching the API.
 
 export const SUBSCRIBER_PAGE_SIZE = 50;
-export const SUBSCRIBER_STATUSES = [
-  "pending",
-  "confirmed",
-  "unsubscribed",
-] as const;
+const SUBSCRIBER_STATUSES = ["pending", "confirmed", "unsubscribed"] as const;
 export type SubscriberStatusFilter = (typeof SUBSCRIBER_STATUSES)[number];
 
 const LIST_KEY = /^[a-z0-9-]{1,40}$/u;

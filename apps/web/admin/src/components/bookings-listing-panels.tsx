@@ -64,7 +64,7 @@ export function QueueTabs({ current }: { current: BookingListingQueue }) {
 }
 
 /** Written state for one business: approved, waiting, or not asked for the list. */
-export function listingState(row: BookingListingReview): {
+function listingState(row: BookingListingReview): {
   detail: string;
   label: string;
   variant: "light-success" | "light-warning" | "light-light";
@@ -105,7 +105,7 @@ const NOT_SHOWN_REASON: Record<BookingListingNotShownReason, string> = {
  * Whether the business is on the Bookings home page right now, which approval
  * alone does not decide. Null when the API did not say (an older API).
  */
-export function homePageState(
+function homePageState(
   row: BookingListingReview
 ): { shown: boolean; text: string } | null {
   if (row.on_home_page === undefined) return null;
@@ -125,7 +125,7 @@ export function homePageState(
 }
 
 /** Flags staff review, written out; empty when there are none. */
-export function listingFlags(row: BookingListingReview): string[] {
+function listingFlags(row: BookingListingReview): string[] {
   const flags: string[] = [];
   if (row.self_created) flags.push("Self-created");
   if (row.owner_left_at) flags.push("Owner left");

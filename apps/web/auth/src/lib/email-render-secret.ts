@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** The shortest shared secret the email render route accepts. */
-export const EMAIL_RENDER_SECRET_MIN_LENGTH = 32;
+const EMAIL_RENDER_SECRET_MIN_LENGTH = 32;
 
 /**
  * `EMAIL_RENDER_SECRET` in the env schema. A missing, empty or short value

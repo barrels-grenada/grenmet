@@ -39,7 +39,7 @@ def test_unicode_long_text_and_legacy_fields():
     assert "source bulletin ABC." in html
     result = pdf.render_product_pdf(source)
     assert result.startswith(b"%PDF-")
-    pages = forecast_pdf.render_forecast_document(
+    pages = forecast_pdf.render_document(
         "morning",
         dict(source.values),
         status=pdf.publication_label(source),

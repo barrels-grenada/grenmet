@@ -37,7 +37,6 @@ from src.cap.schemas import (
 from src.cap.xml import alert_to_cap_xml
 from src.cap.xsd import (
     cap_schema_errors,
-    ensure_cap_schema,
     strip_illegal_xml_chars,
 )
 from tests.factories import make_user
@@ -185,7 +184,7 @@ def test_a_document_in_another_namespace_is_refused() -> None:
     assert cap_schema_errors(other)
 
 
-def test_refusal_raises_422_with_a_clear_message_and_logs_it(
+async def test_refusal_raises_422_with_a_clear_message_and_logs_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     alert_id = uuid.uuid4()
@@ -193,11 +192,12 @@ def test_refusal_raises_422_with_a_clear_message_and_logs_it(
         caplog.at_level(logging.WARNING, logger="src.cap.xsd"),
         pytest.raises(CapSchemaValidationError) as raised,
     ):
-        ensure_cap_schema(
-            _mutated("unknown severity"),
+        await xsd.gate_cap_xml(
+            _mutated("unknown severity").decode(),
             action="publish",
             identifier="gms-test",
             alert_id=alert_id,
+            allow_mismatch=False,
         )
 
     assert raised.value.status_code == 422
@@ -209,11 +209,18 @@ def test_refusal_raises_422_with_a_clear_message_and_logs_it(
     assert getattr(refusals[0], "alert_id", None) == str(alert_id)
 
 
-def test_a_conforming_document_passes_the_check_without_logging(
+async def test_a_conforming_document_passes_the_check_without_logging(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING, logger="src.cap.xsd"):
-        ensure_cap_schema(_base_xml(), action="publish")
+        sent = _base_xml().decode()
+        assert await xsd.gate_cap_xml(
+            sent,
+            action="publish",
+            identifier="gms-test",
+            alert_id=uuid.uuid4(),
+            allow_mismatch=False,
+        ) == (sent, None)
 
     assert not [r for r in caplog.records if r.getMessage() == REFUSAL_LOG]
 
@@ -564,13 +571,6 @@ def test_a_non_finite_coordinate_is_refused_on_save() -> None:
 
     with pytest.raises(ValidationError, match="finite numbers"):
         CapAreaCreate(area_desc="Here", polygons=[[[float("nan"), 12.0]]])
-
-
-def test_a_syntax_error_at_publish_is_a_422_not_a_crash() -> None:
-    with pytest.raises(CapSchemaValidationError) as raised:
-        ensure_cap_schema(b"<alert>\x1b</alert>", action="publish")
-    assert raised.value.status_code == 422
-    assert "not well-formed XML" in raised.value.message
 
 
 def test_illegal_characters_are_stripped_before_a_publish_that_gets_past_save() -> None:

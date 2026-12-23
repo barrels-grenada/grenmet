@@ -3,7 +3,7 @@ import { z } from "zod";
 /** Site key stored with every answer from this app. */
 export const FEEDBACK_SITE = "docs";
 
-export const feedbackSchema = z.object({
+const feedbackSchema = z.object({
   // A path on this site: leading slash, no query string or fragment.
   pagePath: z
     .string()

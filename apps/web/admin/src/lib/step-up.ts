@@ -6,7 +6,7 @@ import { isAuthApiError } from "@barrelsgd/auth";
 // notice code, the form state and the wording. The server-only verify call is in
 // `step-up-api.ts`. Nothing here retries an action; the user submits again.
 
-export const STEP_UP_REQUIRED_CODE = "step_up_required";
+const STEP_UP_REQUIRED_CODE = "step_up_required";
 const FORBIDDEN = 403;
 
 /** The typed result a server action returns when FastAPI asks for a step-up. */
@@ -66,7 +66,7 @@ export interface StepUpFormState {
 export const STEP_UP_IDLE: StepUpFormState = { outcome: "idle" };
 
 /** Fixed wording per refusal. The API's detail text is never shown. */
-export const STEP_UP_MESSAGES: Record<
+const STEP_UP_MESSAGES: Record<
   Exclude<StepUpOutcome, "idle" | "verified">,
   string
 > = {
@@ -85,7 +85,7 @@ export const STEP_UP_MESSAGES: Record<
  * Shown after a successful step-up, before the user tries the action again. It
  * names the window the API granted, never an assumed one.
  */
-export function stepUpVerifiedText(minutes: number | undefined): string {
+function stepUpVerifiedText(minutes: number | undefined): string {
   if (minutes === undefined) return "Verified. Try again.";
   return `Verified for ${minutes} ${minutes === 1 ? "minute" : "minutes"}. Try again.`;
 }

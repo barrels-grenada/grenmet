@@ -5,7 +5,6 @@ from src.cap.levels import (
     PRODUCT_PARAMETER,
     level_parameters,
     validate_level,
-    with_level_parameters,
 )
 from src.cap.schemas import CapNameValue
 from src.hazard_library.cap_codes import CapSeverity
@@ -57,20 +56,6 @@ def test_malformed_awareness_values_are_rejected(value: str) -> None:
 def test_an_outlook_carries_a_product_but_no_colour() -> None:
     assert level_parameters(GmsProduct.OUTLOOK, None) == [
         CapNameValue(value_name=PRODUCT_PARAMETER, value="Outlook")
-    ]
-
-
-def test_level_parameters_replace_old_ones_and_keep_the_rest() -> None:
-    existing = [
-        CapNameValue(value_name="GMS:hazard-profile", value="heat:v2"),
-        CapNameValue(value_name=PRODUCT_PARAMETER, value="Watch"),
-        CapNameValue(value_name=AWARENESS_PARAMETER, value="2; yellow; Moderate"),
-    ]
-    result = with_level_parameters(existing, GmsProduct.WARNING, GmsColour.RED)
-    assert [(p.value_name, p.value) for p in result] == [
-        ("GMS:hazard-profile", "heat:v2"),
-        (PRODUCT_PARAMETER, "Warning"),
-        (AWARENESS_PARAMETER, "4; red; Extreme"),
     ]
 
 

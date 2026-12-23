@@ -44,7 +44,7 @@ export const EMAIL_MISMATCH_DETAIL =
   "Google email does not match this account. Verify the current email first.";
 
 /** The page the callback sends the browser to. The query value is a fixed enum. */
-export const GOOGLE_FAILURES = [
+const GOOGLE_FAILURES = [
   "no-account",
   "cancelled",
   "expired",

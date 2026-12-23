@@ -341,18 +341,6 @@ async def _siteverify(
     return TurnstileOutcome.PASSED if passed else TurnstileOutcome.REJECTED
 
 
-async def verify_turnstile(
-    token: str | None, remote_ip: str | None, secret: str | None = None
-) -> bool:
-    """Return True when Cloudflare accepts the token. Never raises on network errors.
-
-    ``secret`` defaults to the global ``TURNSTILE_SECRET_KEY``."""
-    secret = secret or turnstile_settings.TURNSTILE_SECRET_KEY
-    if not secret:
-        return False
-    return await _siteverify(token, remote_ip, secret) is TurnstileOutcome.PASSED
-
-
 def _secret_for(policy: SitePolicy | None) -> str | None:
     """The secret to verify with, or None when the check is off.
 

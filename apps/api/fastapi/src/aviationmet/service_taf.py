@@ -29,7 +29,7 @@ from .config import aviationmet_settings
 from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
 from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
-from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
+from .schemas_taf import MIN_VALIDITY, TafCreate, TafUpdate
 from .service import naive_utc, second_person_required
 from .taf_schedule import require_amendment_validity, require_routine_validity
 
@@ -446,10 +446,6 @@ async def cancel_taf(
     cnl.issued_text = rendering_taf.render_taf(cnl, now=utc_now())
     await session.flush()
     return cnl
-
-
-def forecast_of(taf: Taf) -> TafForecast | None:
-    return TafForecast.model_validate(taf.forecast) if taf.forecast else None
 
 
 async def in_force_for_gmspro(

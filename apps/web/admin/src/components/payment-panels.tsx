@@ -54,7 +54,7 @@ export function TestModeBanner() {
   );
 }
 
-export function PaymentsHeading({ id, title }: { id: string; title: string }) {
+function PaymentsHeading({ id, title }: { id: string; title: string }) {
   return (
     <h2 className="font-medium" id={id}>
       {title}
@@ -238,7 +238,7 @@ export function ledgerReference(row: {
   return "None";
 }
 
-export function ReconciliationForm({
+function ReconciliationForm({
   organisationId,
   period,
 }: {

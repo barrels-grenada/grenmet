@@ -103,12 +103,6 @@ def matching_step(*, secret: str, code: str, now: datetime | None = None) -> int
     return None
 
 
-def verify_code(*, secret: str, code: str) -> bool:
-    """Whether ``code`` is valid now (one step of skew either side). It does not
-    consume the code: sign-in and step-up use ``accept_code``."""
-    return matching_step(secret=secret, code=code) is not None
-
-
 async def accept_code(session: AsyncSession, user: User, code: str) -> bool:
     """Check ``user``'s authenticator code and use it up (#2917).
 

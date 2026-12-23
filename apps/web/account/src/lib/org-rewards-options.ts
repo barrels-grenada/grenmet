@@ -73,7 +73,7 @@ export interface AchievementFields {
   readonly trailId: string;
 }
 
-export type AchievementParameters =
+type AchievementParameters =
   | { readonly n: number }
   | { readonly trail_id: string }
   | { readonly days: number };

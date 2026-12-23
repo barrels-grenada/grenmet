@@ -63,8 +63,8 @@ export function getOrganisation(accessToken: string, organisationId: string) {
   );
 }
 
-export const MEMBERS_PAGE_SIZE = 50;
-export const HISTORY_PAGE_SIZE = 20;
+const MEMBERS_PAGE_SIZE = 50;
+const HISTORY_PAGE_SIZE = 20;
 
 /** Superuser-only roster of any organisation. */
 export function listOrganisationMembers(
@@ -169,7 +169,7 @@ export function listOrganisationSites(
   );
 }
 
-export const API_KEYS_PAGE_SIZE = 100;
+const API_KEYS_PAGE_SIZE = 100;
 
 /** Superuser-only `GET /organisations/admin/api-keys?organisation_id=`; never has secrets. */
 export function listOrganisationApiKeys(

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.organisation_scope import holds_organisation_wide, permitted_departments
 from src.auth.policy import has_permission
-from src.staff.models import Department, EmploymentRecord, EmploymentStatus
+from src.staff.models import EmploymentRecord, EmploymentStatus
 
 from .exceptions import StoresPermissionError
 
@@ -49,13 +49,6 @@ async def scoped_departments(session: AsyncSession, ctx: Context, key: str) -> s
     if not has_permission(current_user=ctx.user, permission_key=key):
         return set()
     return await permitted_departments(session, ctx.user, ctx.organisation_id, key)
-
-
-async def organisation_departments(session: AsyncSession, ctx: Context) -> set[str]:
-    rows = await session.execute(
-        select(Department.id).where(Department.organisation_id == ctx.organisation_id)
-    )
-    return set(rows.scalars().all())
 
 
 async def has_organisation_wide_manage(session: AsyncSession, ctx: Context) -> bool:

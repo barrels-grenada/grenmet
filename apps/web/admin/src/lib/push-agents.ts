@@ -2,7 +2,6 @@
 // and pure; the server-only calls are in `push-agents-api.ts`.
 
 /** The console keys (`apps/api/fastapi/src/auth/register.py`); FastAPI re-checks each. */
-export const DEVICES_READ_KEY = "organisations.push_agents.read";
 export const DEVICES_PAIR_KEY = "organisations.push_agents.pair";
 export const DEVICES_REVOKE_KEY = "organisations.push_agents.revoke";
 
@@ -22,7 +21,7 @@ export const EXPIRY_CHOICES = [
 
 const MINUTE_MS = 60_000;
 /** A device reports every five minutes; three missed reports is lost contact. */
-export const LOST_CONTACT_MS = 15 * MINUTE_MS;
+const LOST_CONTACT_MS = 15 * MINUTE_MS;
 
 export type DeviceState = "online" | "lost" | "waiting" | "expired" | "revoked";
 
@@ -155,7 +154,7 @@ export const DEVICE_NOTICES = {
     "Problem: we couldn't confirm it. Check the list, then try again.",
 } as const;
 
-export type DeviceNoticeCode = keyof typeof DEVICE_NOTICES;
+type DeviceNoticeCode = keyof typeof DEVICE_NOTICES;
 
 /** What a revoke ended with, shown at the device's own row. */
 export interface RevokeResult {

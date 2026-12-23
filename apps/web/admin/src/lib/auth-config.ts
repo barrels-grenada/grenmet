@@ -2,7 +2,7 @@ import type { AuthConfig } from "@barrelsgd/auth";
 import { env } from "@/lib/env";
 
 /** Registry key in apps/api/fastapi/src/auth/apps.py (ADR-0017). */
-export const APP_NAME = "barrels-admin";
+const APP_NAME = "barrels-admin";
 
 function trimTrailingSlash(value: string): string {
   return value.endsWith("/") ? value.slice(0, -1) : value;

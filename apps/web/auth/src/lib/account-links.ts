@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
  * Account pages that moved to account.barrels.gd (ADR-0057). Only these fixed
  * paths can be built, so a link or redirect made here is never an open redirect.
  */
-export const ACCOUNT_PAGE_PATHS = [
+const ACCOUNT_PAGE_PATHS = [
   "/",
   "/access",
   "/apps",

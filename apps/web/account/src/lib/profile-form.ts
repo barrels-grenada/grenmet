@@ -2,7 +2,7 @@ import type { GrenadaAddress } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 
 /** What a profile form shows after a save was refused. */
-export interface ProfileFormState<Field extends string> {
+interface ProfileFormState<Field extends string> {
   /** One sentence beside the field it is about. */
   fieldErrors: Partial<Record<Field, string>>;
   /** A sentence about the whole form (the save failed, sign in again). */
@@ -118,7 +118,7 @@ export function formatAddress(address: GrenadaAddress): string {
 export const ADDRESS_PURPOSE =
   "Optional. Used for deliveries and for businesses you book or buy from, only when you ask them to. Never shared without your say-so. Only Grenada addresses are accepted.";
 
-export const USERNAME_FIELDS = ["username"] as const;
+const USERNAME_FIELDS = ["username"] as const;
 export type UsernameFormState = ProfileFormState<
   (typeof USERNAME_FIELDS)[number]
 >;

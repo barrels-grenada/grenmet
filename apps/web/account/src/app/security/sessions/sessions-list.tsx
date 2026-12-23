@@ -15,7 +15,7 @@ const outlineButton =
  * leave them out; reading Date.now() during render made the server HTML and
  * the browser disagree (React error 418).
  */
-export function useMountedNow(): number | null {
+function useMountedNow(): number | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());

@@ -1,6 +1,6 @@
 export const MIN_PASSWORD_LENGTH = 12;
 
-export type StrengthLabel = "Too short" | "Weak" | "Fair" | "Good" | "Strong";
+type StrengthLabel = "Too short" | "Weak" | "Fair" | "Good" | "Strong";
 
 export interface PasswordStrength {
   readonly label: StrengthLabel;

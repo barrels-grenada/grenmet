@@ -3,10 +3,8 @@ export type {
   MessageResponse,
   SessionAccessTokenResponse,
   SessionLoginResponse,
-  Token,
-  UserPublic,
 } from "@barrelsgd/auth";
-export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
+export { isAuthApiError } from "@barrelsgd/auth";
 
 import type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
 import { passwordResetSignInResponseSchema } from "@barrelsgd/api-client";
@@ -14,19 +12,15 @@ import type {
   MessageResponse,
   SessionAccessTokenResponse,
   SessionLoginResponse,
-  Token,
 } from "@barrelsgd/auth";
 import {
   clearSessionCookie as _clearSessionCookie,
   createSession as _createSession,
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
-  loginWithPassword as _loginWithPassword,
   logoutAllSessions as _logoutAllSessions,
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
-  refreshSession as _refreshSession,
   requestPasswordRecovery as _requestPasswordRecovery,
-  resetPassword as _resetPassword,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
 } from "@barrelsgd/auth/server";
@@ -50,12 +44,6 @@ export function exchangeSessionForAccessToken(
   sessionToken: string
 ): Promise<SessionAccessTokenResponse> {
   return _exchangeSessionForAccessToken(getAuthConfig(), sessionToken);
-}
-
-export function refreshSession(
-  sessionToken: string
-): Promise<SessionLoginResponse> {
-  return _refreshSession(getAuthConfig(), sessionToken);
 }
 
 export function logoutSession(sessionToken: string): Promise<void> {
@@ -117,23 +105,4 @@ export async function resetPasswordAndSignIn(input: {
       method: "POST",
     }
   );
-}
-
-export function resetPassword(input: {
-  token: string;
-  newPassword: string;
-}): Promise<MessageResponse> {
-  return _resetPassword(getAuthConfig(), input);
-}
-
-// ---------------------------------------------------------------------------
-// OAuth2 bearer token (machine / API consumers)
-// ---------------------------------------------------------------------------
-
-export function loginWithPassword(input: {
-  username: string;
-  password: string;
-  totpCode?: string;
-}): Promise<Token> {
-  return _loginWithPassword(getAuthConfig(), input);
 }

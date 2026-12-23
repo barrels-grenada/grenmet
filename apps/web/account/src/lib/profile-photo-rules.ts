@@ -2,11 +2,7 @@
 export const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 /** Formats the API accepts (415 otherwise). The bytes are read again on the server. */
-export const PROFILE_PHOTO_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-] as const;
+const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export type ProfilePhotoType = (typeof PROFILE_PHOTO_TYPES)[number];
 

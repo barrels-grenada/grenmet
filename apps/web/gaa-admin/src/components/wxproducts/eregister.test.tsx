@@ -68,6 +68,8 @@ const QUEUED = {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
   mocks.list.mockReset();
   mocks.settings.mockReset();
   mocks.validate.mockReset();
@@ -82,6 +84,9 @@ beforeEach(() => {
   mocks.access.mockReturnValue({
     data: { is_superuser: true, permission_keys: [] },
   });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 it("shows loading placeholders and no sample rows while the read is pending", () => {
@@ -1169,6 +1174,7 @@ it("reports a changed entry on accept without leaving an approval pending", asyn
   const reads = mocks.list.mock.calls.length;
   approve();
   await screen.findByText(CHANGED_ENTRY);
+  registerHoldsAsSaved({ ...SAVED, actor_id: "user-me" });
   mocks.accept.mockResolvedValue({ data: ACCEPTED });
   approve();
   await screen.findByText(APPROVED_TEXT);
@@ -1176,6 +1182,40 @@ it("reports a changed entry on accept without leaving an approval pending", asyn
   expect(mocks.list).toHaveBeenCalledTimes(reads + 3);
   expect(mocks.create).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ["the same values", {}],
+  ["other values", { air_temp: "0290" }],
+])(
+  "asks before a colleague's draft with %s is replaced after a refused approval",
+  async (_what, other) => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockImplementation(() => {
+      registerHolds({
+        ...SAVED,
+        actor_id: "user-colleague",
+        actor_name: "Duty observer",
+        body: { ...checkedValues(), ...other },
+        id: "obs-2",
+        updated_at: "2026-11-08T12:09:00Z",
+      });
+      return Promise.resolve(CONFLICT);
+    });
+    await openEntryForm();
+    approve();
+    await screen.findByText(CHANGED_ENTRY);
+    approve();
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toContain(
+      "The entry for 2026-11-08 12:00 UTC by Duty observer is a draft."
+    );
+    // Nothing is saved, replaced or approved without the answer.
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.correct).not.toHaveBeenCalled();
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  }
+);
 
 const CONTINUE_ENTRY = /^Continue \d\d:00 UTC$/u;
 const EARLIER_APPROVED =
@@ -1481,6 +1521,10 @@ const NOT_CHECKED =
   "Not saved: the checks could not run. What you typed is still here. Try again.";
 const REJECTED_SINCE =
   /The entry for this hour was rejected in the meantime, so nothing was saved/u;
+const ANY_OTHER_HOUR = /These readings are from/u;
+const WHICH_MONTH =
+  /typed for 2026-12-01 00:00 UTC\. By the clock they are now 2027-01-01 00:00 UTC/u;
+const FIRST_OF_MONTH_HELD = /The entry for 2026-12-01 00:00 UTC/u;
 
 const boxValue = (label: string) =>
   (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -1491,13 +1535,8 @@ const isDisabled = (name: string) =>
 
 describe("a new observation", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-08T12:10:00Z"));
     checked([]);
     mocks.create.mockResolvedValue({ data: SAVED });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   async function keyAir(value = "284") {
@@ -2308,11 +2347,30 @@ describe("a new observation", () => {
     }
   );
 
-  describe("when 00 UTC comes within the hour between two steps", () => {
+  describe("when the clock gives another month after the hour was typed", () => {
+    const EARLIER = "2026-12-01T00:00:00.000Z";
+    const LATER = "2027-01-01T00:00:00.000Z";
+    const KEEP = "Keep 2026-12-01 00:00 UTC";
+    const TAKE = "Use 2027-01-01 00:00 UTC";
+
     const dates = () => [
       ...mocks.validate.mock.calls.map(([call]) => call.body.observed_at),
       ...mocks.create.mock.calls.map(([call]) => call.body.observed_at),
     ];
+    const passMonth = () => vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
+
+    beforeEach(() => {
+      mocks.create.mockImplementation(({ body }) =>
+        Promise.resolve({
+          data: { ...SAVED, body: body.body, observed_at: body.observed_at },
+        })
+      );
+      mocks.accept.mockImplementation(() => {
+        const [saved] = mocks.create.mock.calls.at(-1) ?? [];
+        const { body, observed_at } = saved.body;
+        return Promise.resolve({ data: { ...ACCEPTED, body, observed_at } });
+      });
+    });
 
     async function keyFirstOfTheMonth() {
       vi.setSystemTime(new Date("2026-12-31T22:59:00Z"));
@@ -2322,85 +2380,166 @@ describe("a new observation", () => {
       });
     }
 
-    it("saves the date that was checked and confirmed", async () => {
-      const iso = "2026-12-01T00:00:00.000Z";
-      const draft = { ...SAVED, observed_at: iso };
-      mocks.create.mockResolvedValue({ data: draft });
-      mocks.accept.mockResolvedValue({ data: { ...draft, state: "accepted" } });
-      mocks.validate.mockImplementation(() => {
-        vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
-        const note = { code: "c", field: "day", message: "A note" };
-        return Promise.resolve({
-          data: { issues: [{ ...note, severity: "warning" }], valid: true },
+    it.each(["Validate observation", "Save draft", "Save and approve"])(
+      "asks for the month at %s before anything starts",
+      async (button) => {
+        await keyFirstOfTheMonth();
+        passMonth();
+        press(button);
+        expect(await screen.findByText(WHICH_MONTH)).toBeTruthy();
+        press("Go back");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        // Without an answer the next press asks again.
+        press(button);
+        expect(await screen.findByText(WHICH_MONTH)).toBeTruthy();
+        expect(dates()).toEqual([]);
+      }
+    );
+
+    it("asks for the month before a send that has to save first", async () => {
+      await keyFirstOfTheMonth();
+      passMonth();
+      press("Send last obs");
+      press("Confirm");
+      expect(await screen.findByText(WHICH_MONTH)).toBeTruthy();
+      expect(dates()).toEqual([]);
+      expect(mocks.publish).not.toHaveBeenCalled();
+    });
+
+    it("saves under the month by the clock once the observer takes it", async () => {
+      await keyFirstOfTheMonth();
+      passMonth();
+      press("Save draft");
+      press(TAKE);
+      expect(boxValue(AIR)).toBe("284");
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      expect(dates()).toEqual([LATER, LATER]);
+    });
+
+    it("keeps the month that was typed, and asks only once", async () => {
+      await keyFirstOfTheMonth();
+      passMonth();
+      press("Save draft");
+      press(KEEP);
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      registerHoldsAsSaved({ ...SAVED, observed_at: EARLIER });
+      approve();
+      await screen.findByText(APPROVED_TEXT);
+      expect(new Set(dates())).toEqual(new Set([EARLIER]));
+    });
+
+    it("takes the month by the clock when the hour is typed again", async () => {
+      await keyFirstOfTheMonth();
+      passMonth();
+      for (const value of ["0101", "0100"]) {
+        fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+          target: { value },
         });
-      });
+      }
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      expect(dates()).toEqual([LATER, LATER]);
+    });
+
+    it("does not say that readings taken up again are of another hour", async () => {
+      await keyFirstOfTheMonth();
+      press("Observation archive");
+      press("Continue 00:00 UTC");
+      passMonth();
+      press("Save draft");
+      press(TAKE);
+      expect(screen.queryByText(ANY_OTHER_HOUR)).toBeNull();
+    });
+
+    it("counts an approval only for the month it was made for", async () => {
+      await keyFirstOfTheMonth();
+      approve();
+      await screen.findByText(APPROVED_TEXT);
+      expect(isDisabled("Email observation")).toBe(false);
+      passMonth();
+      press("Validate observation");
+      press(TAKE);
+      expect(isDisabled("Email observation")).toBe(true);
+      // The other send saves the hour of the new month first.
+      press("Send last obs");
+      press("Confirm");
+      await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1));
+      expect(mocks.create.mock.calls.at(-1)?.[0].body.observed_at).toBe(LATER);
+    });
+
+    it("saves the date that the question about notes names", async () => {
+      const note = { code: "c", field: "day", message: "A note" };
+      checked([{ ...note, severity: "warning" }]);
       await keyFirstOfTheMonth();
       approve();
       await screen.findByText(ONE_NOTE);
+      expect(screen.getByRole("alertdialog").textContent).toContain(
+        "The observation of 2026-12-01 00:00 UTC has 1 note"
+      );
+      passMonth();
       press("Approve anyway");
       await screen.findByText(APPROVED_TEXT);
-      expect(dates()).toEqual([iso, iso, iso]);
+      expect(new Set(dates())).toEqual(new Set([EARLIER]));
     });
 
-    describe("while the question of an approval is open", () => {
-      const EARLIER = "2026-12-01T00:00:00.000Z";
-      const LATER = "2027-01-01T00:00:00.000Z";
-
-      async function askAtTheEndOfTheMonth() {
-        const note = { code: "c", field: "day", message: "A note" };
-        checked([{ ...note, severity: "warning" }]);
-        mocks.create.mockImplementation(({ body }) =>
-          Promise.resolve({ data: { ...SAVED, observed_at: body.observed_at } })
-        );
-        mocks.accept.mockResolvedValue({ data: ACCEPTED });
-        await keyFirstOfTheMonth();
-        approve();
-        await screen.findByText(ONE_NOTE);
-        expect(dates()).toEqual([EARLIER]);
-        vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
-      }
-
-      it("closes it at a new check, and the next one is about the new date", async () => {
-        await askAtTheEndOfTheMonth();
-        press("Validate observation");
-        await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(2));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
-        approve();
-        await screen.findByText(ONE_NOTE);
-        press("Approve anyway");
-        await screen.findByText(APPROVED_TEXT);
-        expect(dates()).toEqual([EARLIER, LATER, LATER, LATER, LATER]);
-      });
-
-      it("closes it at a new save, also when that one fails", async () => {
-        await askAtTheEndOfTheMonth();
-        mocks.create.mockResolvedValueOnce({ error: { detail: "down" } });
-        press("Save draft");
-        await screen.findByText(NOT_STORED);
-        expect(screen.queryByText(ONE_NOTE)).toBeNull();
-        expect(
-          screen.queryByRole("button", { name: "Approve anyway" })
-        ).toBeNull();
-        approve();
-        await screen.findByText(ONE_NOTE);
-        press("Approve anyway");
-        await screen.findByText(APPROVED_TEXT);
-        const saved = mocks.create.mock.calls.map(
-          ([call]) => call.body.observed_at
-        );
-        expect(saved).toEqual([LATER, LATER]);
-      });
-    });
-
-    it("takes the date at the press, not at the last key", async () => {
-      const iso = "2027-01-01T00:00:00.000Z";
-      mocks.create.mockResolvedValue({ data: { ...SAVED, observed_at: iso } });
+    it("closes an open question about notes, and the next one names the new date", async () => {
+      const note = { code: "c", field: "day", message: "A note" };
+      checked([{ ...note, severity: "warning" }]);
       await keyFirstOfTheMonth();
-      vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
+      approve();
+      await screen.findByText(ONE_NOTE);
+      passMonth();
       press("Save draft");
-      await screen.findByText(DRAFT_SAVED);
-      expect(dates()).toEqual([iso, iso]);
+      await screen.findByText(WHICH_MONTH);
+      expect(screen.queryByText(ONE_NOTE)).toBeNull();
+      press(TAKE);
+      approve();
+      await screen.findByText(ONE_NOTE);
+      expect(screen.getByRole("alertdialog").textContent).toContain(
+        "The observation of 2027-01-01 00:00 UTC has 1 note"
+      );
     });
+
+    it("closes an open question about a replacement, and asks it for the date that is kept", async () => {
+      const theirs = {
+        ...SAVED,
+        actor_name: "Duty observer",
+        observed_at: EARLIER,
+      };
+      mocks.correct.mockResolvedValue({
+        data: { ...CORRECTION, observed_at: EARLIER },
+      });
+      await keyFirstOfTheMonth();
+      registerHolds(theirs);
+      press("Save draft");
+      await screen.findByText(FIRST_OF_MONTH_HELD);
+      passMonth();
+      press("Validate observation");
+      await screen.findByText(WHICH_MONTH);
+      expect(screen.queryByText(REPLACE)).toBeNull();
+      press(KEEP);
+      press("Save draft");
+      await screen.findByText(FIRST_OF_MONTH_HELD);
+      press(REPLACE);
+      await screen.findByText(DRAFT_SAVED);
+      expect(mocks.correct).toHaveBeenCalledTimes(1);
+      expect(new Set(dates())).toEqual(new Set([EARLIER]));
+    });
+  });
+
+  it("closes the question about notes at a new save, also when that one fails", async () => {
+    const note = { code: "c", field: "day", message: "A note" };
+    checked([{ ...note, severity: "warning" }]);
+    mocks.create.mockResolvedValueOnce({ error: { detail: "down" } });
+    await keyAir();
+    approve();
+    await screen.findByText(ONE_NOTE);
+    press("Save draft");
+    await screen.findByText(NOT_STORED);
+    expect(screen.queryByText(ONE_NOTE)).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("says so when the hour changes under saved readings, and asks before approving", async () => {

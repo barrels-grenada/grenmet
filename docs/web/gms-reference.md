@@ -365,7 +365,7 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 ## Special conventions
 
 - Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
-- A forecast without chosen Conditions takes its sky from known words (`conditionFor`); with none it shows no condition word and no picture.
+- A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.
 - Interactive components use Base UI primitives (`@base-ui/react`, via `@barrelsgd/ui` where wrapped): the mega menu, drawer accordion.

@@ -153,11 +153,13 @@ describe("Now", () => {
   });
 
   it.each([
-    ["clear", "Tonight: Clear, low"],
-    [null, "Tonight: low"],
+    ["clear", "Tonight: Clear, low", "moon"],
+    ["fair", "Tonight: Fair, low", "moon"],
+    ["cloudy", "Tonight: Cloudy, low", "other"],
+    [null, "Tonight: low", "none"],
   ] as const)(
     "says tonight's sky only when the forecast names it: %s",
-    (condition, words) => {
+    (condition, words, picture) => {
       const evening = { ...issued(), condition, high: null, low: 24 };
       render(
         <SkyHero
@@ -170,10 +172,11 @@ describe("Now", () => {
       const link = within(card()).getByRole("link", { name: TONIGHT_LINK });
       expect(link).toHaveTextContent(words);
       const tab = tabs()[1];
-      expect(tab).not.toHaveTextContent("Cloudy");
       // The line through the icons stays; only the picture on it goes.
-      expect(tab?.querySelectorAll("svg.size-7")).toHaveLength(
-        condition ? 1 : 0
+      const pictures = tab?.querySelectorAll("svg.size-7") ?? [];
+      expect(pictures).toHaveLength(picture === "none" ? 0 : 1);
+      expect(tab?.querySelectorAll("svg.lucide-moon")).toHaveLength(
+        picture === "moon" ? 1 : 0
       );
     }
   );

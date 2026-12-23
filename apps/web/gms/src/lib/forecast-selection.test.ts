@@ -198,15 +198,48 @@ describe("conditionFor", () => {
     expect(conditionFor("Mostly cloudy.", "Unknown")).toBe("cloudy");
   });
 
-  it("knows a clear sky, and never makes one from other words", () => {
-    expect(conditionFor("Clear, dry and bright. No showers expected.")).toBe(
-      "clear"
-    );
+  it.each([
+    "Clear, dry and bright. No showers expected.",
+    "Clear at first with no rain. Thunderstorms after midnight.",
+    "Dust haze will clear by midday.",
+    "Not clear.",
+    "No longer clear.",
+    "High surf. Keep clear of the beach.",
+  ])("takes no sky from the word clear in the text: %s", (text) => {
+    expect(conditionFor(text)).toBeNull();
+    expect(conditionFor(text, undefined, "", true)).toBeNull();
+  });
+
+  it("still knows the other words beside clear", () => {
     expect(conditionFor("Cloudy at first, clear later.")).toBe("cloudy");
     expect(conditionFor("Clear at first. Showers after midnight.")).toBe(
       "showers"
     );
-    expect(conditionFor("High surf. Keep clear of the beach.")).toBeNull();
+  });
+
+  it("calls a chosen Clear or Fair by its name at night, never sunny", () => {
+    const at = (sky: string, night: boolean, types = "") =>
+      conditionFor("A pleasant night.", sky, types, night);
+    expect(at("Clear", true)).toBe("clear");
+    expect(at("Fair", true)).toBe("fair");
+    expect(at("Overcast", true)).toBe("cloudy");
+    expect(at("Clear", true, "Showers")).toBe("showers");
+    expect(at("Clear", false)).toBe("sunny");
+  });
+
+  it("uses the night only for the evening issue's own period", () => {
+    const data = selection();
+    for (const period of data.periods) {
+      period.details = { ...period.details, condition: "Clear" };
+    }
+    const skies = () =>
+      weatherFromForecast(data).days.map((day) => day.condition);
+    // The outlook days of an evening issue are days.
+    expect(skies()).toEqual(["clear", "sunny", "sunny", "sunny", "sunny"]);
+    const [today] = data.periods;
+    if (!today?.source) throw new Error("expected a forecast source");
+    today.source.kind = "morning";
+    expect(skies()[0]).toBe("sunny");
   });
 
   it("names no sky when neither a choice nor a known word does", () => {

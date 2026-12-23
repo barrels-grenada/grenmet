@@ -3,12 +3,13 @@ import { Cloud, CloudRain, CloudSun, Sun } from "lucide-react";
 
 export type WeatherCondition = "cloudy" | "partly-cloudy" | "showers" | "sunny";
 
-/** A forecast's sky: "clear" comes from its words and holds by day and night. */
-export type ForecastCondition = WeatherCondition | "clear";
+/** A forecast's sky; "clear" and "fair" are a night, which is never sunny. */
+export type ForecastCondition = WeatherCondition | "clear" | "fair";
 
 export const WEATHER_CONDITION_LABEL: Record<ForecastCondition, string> = {
   clear: "Clear",
   cloudy: "Cloudy",
+  fair: "Fair",
   "partly-cloudy": "Sunny intervals",
   showers: "Showers",
   sunny: "Sunny",

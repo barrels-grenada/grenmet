@@ -86,14 +86,12 @@ function IconRow({
   after,
   before,
   hidden,
-  night,
   sky,
   y,
 }: {
   after: number | null;
   before: number | null;
   hidden?: boolean;
-  night?: boolean;
   /** Null when the forecast names no sky: the line without a picture. */
   sky: ForecastCondition | null;
   y: number | null;
@@ -118,11 +116,7 @@ function IconRow({
         style={{ top: `${((y ?? ICON_ROW / 2) / ICON_ROW) * 100}%` }}
       >
         {sky && (
-          <SkyGlyph
-            className={cn("size-7", hidden && "invisible")}
-            night={night}
-            sky={sky}
-          />
+          <SkyGlyph className={cn("size-7", hidden && "invisible")} sky={sky} />
         )}
       </span>
     </span>
@@ -219,7 +213,6 @@ export function SkyDayStrip({
                   after={ys[column + 1] ?? null}
                   before={ys[column - 1] ?? null}
                   hidden={missing}
-                  night={day.tonight}
                   sky={day.condition}
                   y={ys[column] ?? null}
                 />

@@ -27,33 +27,39 @@ const SKY_CHOICES: Record<string, WeatherCondition> = {
   cloudy: "cloudy",
   overcast: "cloudy",
 };
+/** The same choices for the evening issue's own night. */
+const NIGHT_CHOICES: Record<string, ForecastCondition> = {
+  ...SKY_CHOICES,
+  clear: "clear",
+  fair: "fair",
+};
 const RAIN_WORDS = ["shower", "rain", "thunder", "drizzle"];
 const NO_RAIN = /\b(?:no|without|little chance of) (?:rain|showers?)\b/u;
-/** "Clear" as a sky, not "keep clear of the beach". */
-const CLEAR_SKY = /\bclear\b(?! of\b)/u;
 
 /**
  * A period's icon. Rain in the chosen weather types wins, because Conditions
  * is cloud cover only; then the forecaster's Conditions choice; only issues
  * saved without one fall back to the words, where "no rain" never reads as
- * rain. Null when neither a choice nor a known word names the sky.
+ * rain. "Clear" in the words names no sky ("not clear", "will clear by noon").
+ * Null when neither a choice nor a known word names the sky.
  */
 export function conditionFor(
   summary: string,
   sky?: string,
-  weatherTypes = ""
+  weatherTypes = "",
+  night = false
 ): ForecastCondition | null {
   const rainy = (text: string) =>
     RAIN_WORDS.some((word) => text.includes(word)) && !NO_RAIN.test(text);
   if (rainy(weatherTypes.toLowerCase())) return "showers";
-  const chosen = sky ? SKY_CHOICES[sky.trim().toLowerCase()] : undefined;
+  const choices = night ? NIGHT_CHOICES : SKY_CHOICES;
+  const chosen = sky ? choices[sky.trim().toLowerCase()] : undefined;
   if (chosen) return chosen;
   const text = summary.toLowerCase();
   if (rainy(text)) return "showers";
   if (text.includes("partly")) return "partly-cloudy";
   if (text.includes("sunny") || text.includes("fair")) return "sunny";
   if (text.includes("cloudy") || text.includes("overcast")) return "cloudy";
-  if (CLEAR_SKY.test(text)) return "clear";
   return text.includes("cloud") ? "cloudy" : null;
 }
 /**
@@ -164,7 +170,8 @@ function periodData(period: ForecastPeriod, index: number): ForecastDayData {
     condition: conditionFor(
       summary,
       period.details?.condition,
-      period.conditions?.find((tile) => tile.label === "Weather type")?.value
+      period.conditions?.find((tile) => tile.label === "Weather type")?.value,
+      !period.period_key && period.source.kind === "evening"
     ),
     summary,
     source: "",

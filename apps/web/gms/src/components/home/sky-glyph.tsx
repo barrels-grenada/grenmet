@@ -9,20 +9,18 @@ const RAYS =
 
 /**
  * A filled, picture-like sky icon for the hero's day tabs: a white cloud,
- * a cloud with blue rain, the sun behind a cloud, or the sun; a clear night is
- * the moon of the "Tonight" tile. Decorative:
- * the tab says the sky in words for screen readers.
+ * a cloud with blue rain, the sun behind a cloud, or the sun; a clear or
+ * fair night is the moon of the "Tonight" tile. Decorative: the tab says the
+ * sky in words for screen readers.
  */
 export function SkyGlyph({
   className,
-  night = false,
   sky,
 }: {
   className?: string;
-  night?: boolean;
   sky: ForecastCondition;
 }) {
-  if (sky === "clear" && night) {
+  if (sky === "clear" || sky === "fair") {
     return (
       <MoonIcon
         aria-hidden="true"
@@ -62,7 +60,7 @@ export function SkyGlyph({
           />
         </>
       )}
-      {(sky === "sunny" || sky === "clear") && (
+      {sky === "sunny" && (
         <>
           <circle cx="12" cy="12" fill="var(--gm-risk-yellow)" r="5" />
           <path

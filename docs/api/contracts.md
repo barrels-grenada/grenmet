@@ -3220,6 +3220,9 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   section 3) and the instrument chart time marks `time_mark_anemograph`,
   `time_mark_barograph`, `time_mark_rain_recorder` and
   `time_mark_thermohygrograph` (free text, not observation values).
+- _Empty values._ At every hour an empty visibility, total cloud, wind, air
+  temperature, wet bulb or pressure gets a note (`missing_value`, a warning). A slash
+  means not observed and gets none.
 
 #### eRegister send actions
 

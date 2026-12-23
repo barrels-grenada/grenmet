@@ -155,9 +155,12 @@ ORDER BY total_exec_time DESC
 LIMIT :limit
 """
 
+# Blanks and comments, then the first word. A comment fits in one way only, so a text
+# full of stars and slashes costs one pass and not every way to cut it.
 _KIND = re.compile(
-    r"(?:\s|/\*.*?\*/|--[^\n]*\n)*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH)\b",
-    re.I | re.S,
+    r"(?:\s|/\*[^*]*\*+(?:[^/*][^*]*\*+)*/|--[^\n]*\n)*"
+    r"(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH)\b",
+    re.I,
 )
 _TABLE_NAMED = re.compile(
     r"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:ONLY\s+)?\"?(\w+)\"?(?:\s*\.\s*\"?(\w+)\"?)?",

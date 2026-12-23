@@ -6,6 +6,7 @@ app database and what other tests leave in it play no part.
 
 import json
 import socket
+import time
 from collections.abc import Generator
 from uuid import uuid4
 
@@ -363,3 +364,11 @@ TABLES_WE_HAVE = frozenset({"public.user", "public.session", "hr.leave_request"}
 )
 def test_a_statement_is_told_in_our_words_only(query: str, subject: str) -> None:
     assert report.statement_subject(query, TABLES_WE_HAVE) == subject
+
+
+def test_a_text_full_of_comments_is_read_in_one_pass() -> None:
+    """Trying every way to cut the comments would take longer than anybody lives."""
+    started = time.monotonic()
+    subject = report.statement_subject("/*" + "*//*" * 50_000, TABLES_WE_HAVE)
+    assert subject == "Other statement on no table of ours"
+    assert time.monotonic() - started < 5

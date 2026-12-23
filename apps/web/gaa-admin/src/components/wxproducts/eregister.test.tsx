@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   correct: vi.fn(),
   create: vi.fn(),
+  email: vi.fn(),
+  publish: vi.fn(),
   sends: vi.fn(),
   list: vi.fn(),
   settings: vi.fn(),
@@ -26,8 +28,8 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterListRegisterObservations: mocks.list,
   eregisterCreateRegisterObservation: mocks.create,
   eregisterValidateSynopObservation: mocks.validate,
-  eregisterEmailRegisterObservation: vi.fn(),
-  eregisterPublishRegisterObservation: vi.fn(),
+  eregisterEmailRegisterObservation: mocks.email,
+  eregisterPublishRegisterObservation: mocks.publish,
   eregisterListObservationSends: mocks.sends,
   eregisterAcceptRegisterObservation: mocks.accept,
   eregisterRejectRegisterObservation: vi.fn(),
@@ -72,6 +74,8 @@ beforeEach(() => {
   mocks.create.mockReset();
   mocks.accept.mockReset();
   mocks.correct.mockReset();
+  mocks.email.mockReset();
+  mocks.publish.mockReset();
   mocks.sends.mockReset();
   mocks.sends.mockResolvedValue({ data: { sends: [QUEUED] } });
   mocks.settings.mockReturnValue(new Promise(() => undefined));
@@ -510,6 +514,7 @@ const SAVED = {
   kind: "SYNOP",
   observed_at: "2026-11-08T12:00:00Z",
   state: "draft",
+  updated_at: "2026-11-08T12:01:00Z",
 };
 const ACCEPTED = { ...SAVED, state: "accepted" };
 const APPROVED_TEXT = /Approved\. Queued for WIS2/u;
@@ -551,7 +556,10 @@ it("saves and approves in one step when there are no notes", async () => {
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.accept).toHaveBeenCalledWith(
-    expect.objectContaining({ path: { observation_id: "obs-1" } })
+    expect.objectContaining({
+      body: { reason: null },
+      path: { observation_id: "obs-1" },
+    })
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
@@ -684,10 +692,7 @@ it("a second click in the same moment makes one approval", async () => {
 it("treats an unclear accept as approved when the register says so, and never saves a correction on retry", async () => {
   checked([]);
   mocks.create.mockResolvedValue({ data: SAVED });
-  mocks.accept.mockResolvedValue({
-    error: { detail: "Cannot accept an observation that is accepted" },
-    response: { status: 409 },
-  });
+  mocks.accept.mockRejectedValue(new Error("network"));
   await openEntryForm([ACCEPTED]);
 
   approve();
@@ -779,26 +784,290 @@ it("saving the draft again after approving does not touch the approved observati
   expect(mocks.correct).not.toHaveBeenCalled();
 });
 
-it("approves the correction when the hour already has an observation", async () => {
+const CONFLICT = { error: { detail: "exists" }, response: { status: 409 } };
+const CORRECTION = {
+  ...SAVED,
+  id: "obs-2",
+  updated_at: "2026-11-08T12:04:00Z",
+};
+const REPLACE = "Replace it with my values";
+const DRAFT_SAVED = /Draft saved\./u;
+const ALREADY_APPROVED = /already approved with these values/u;
+const CHANGED_ENTRY =
+  "Not approved: the entry was changed after you saved it. Look at the observation list, then try again.";
+
+function clickButton(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+async function openHeldHour(holder: object) {
   checked([]);
-  mocks.create.mockResolvedValue({
-    error: { detail: "exists" },
-    response: { status: 409 },
+  mocks.create.mockResolvedValue(CONFLICT);
+  mocks.correct.mockResolvedValue({ data: CORRECTION });
+  await openEntryForm([holder]);
+}
+
+it("asks before replacing another observer's draft and keeps the entries on Go back", async () => {
+  await openHeldHour({ ...SAVED, actor_name: "Duty observer" });
+  editAirTemperature();
+  clickButton("Save draft");
+
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain("a draft");
+  expect(question.textContent).toContain("Duty observer");
+  expect(question.textContent).toContain("12:00 UTC");
+  expect(question.textContent).toContain(
+    "Your values replace it as a correction. The earlier entry stays listed, struck out. The hour counts again once your correction is approved."
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Go back" })
+  );
+  expect(mocks.correct).not.toHaveBeenCalled();
+  clickButton("Go back");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByLabelText("Air Temperature (TTT)")).toHaveProperty(
+    "value",
+    "5"
+  );
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("saves one correction as a draft only after confirmation", async () => {
+  await openHeldHour({ ...SAVED, actor_name: null, state: "qc_pending" });
+  clickButton("Save draft");
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain("another observer");
+  expect(question.textContent).toContain("waiting for a check");
+  expect(mocks.correct).not.toHaveBeenCalled();
+  clickButton(REPLACE);
+  await screen.findByText(DRAFT_SAVED);
+  expect(mocks.correct).toHaveBeenCalledTimes(1);
+  expect(mocks.correct.mock.calls[0]?.[0]).toMatchObject({
+    path: { observation_id: SAVED.id },
+    body: { body: mocks.create.mock.calls[0]?.[0].body.body },
   });
-  const correction = { ...SAVED, id: "obs-2" };
-  mocks.correct.mockResolvedValue({ data: correction });
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("approves the correction only after confirming the approved entry it replaces", async () => {
+  await openHeldHour(ACCEPTED);
   mocks.accept.mockResolvedValue({
-    data: { ...correction, state: "accepted" },
+    data: { ...CORRECTION, state: "accepted" },
   });
-  await openEntryForm([ACCEPTED]);
 
   approve();
-
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain("is approved.");
+  expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+  clickButton(REPLACE);
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(mocks.correct).toHaveBeenCalledTimes(1);
   expect(mocks.accept).toHaveBeenCalledWith(
-    expect.objectContaining({ path: { observation_id: "obs-2" } })
+    expect.objectContaining({
+      body: { reason: null },
+      path: { observation_id: CORRECTION.id },
+    })
   );
+});
+
+it("asks again when a different entry holds the hour at confirmation", async () => {
+  await openHeldHour(ACCEPTED);
+  clickButton("Save draft");
+  await screen.findByRole("alertdialog");
+  const next = { ...SAVED, id: "obs-3", actor_name: "Next observer" };
+  mocks.list.mockResolvedValue({ data: { observations: [next] } });
+  clickButton(REPLACE);
+  await waitFor(() =>
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "Next observer"
+    )
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Go back" })
+  );
+  expect(mocks.correct).not.toHaveBeenCalled();
+  clickButton(REPLACE);
+  await screen.findByText(DRAFT_SAVED);
+  expect(mocks.correct).toHaveBeenCalledTimes(1);
+  expect(mocks.correct.mock.calls[0]?.[0].path.observation_id).toBe(next.id);
+});
+
+it("asks again if a correction takes the hour after the last lookup", async () => {
+  await openHeldHour(ACCEPTED);
+  clickButton("Save draft");
+  await screen.findByRole("alertdialog");
+  mocks.correct.mockImplementationOnce(() => {
+    const next = { ...CORRECTION, actor_name: "Next observer" };
+    mocks.list.mockResolvedValue({ data: { observations: [next] } });
+    return Promise.resolve(CONFLICT);
+  });
+  clickButton(REPLACE);
+  await waitFor(() =>
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "Next observer"
+    )
+  );
+  expect(mocks.correct).toHaveBeenCalledTimes(1);
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("closes the replacement question on Escape or an edit", async () => {
+  await openHeldHour(ACCEPTED);
+  approve();
+  await screen.findByRole("alertdialog");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  approve();
+  await screen.findByRole("alertdialog");
+  editAirTemperature();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+// The list of the start does not show these values; the look at who holds the hour does.
+async function openApprovedWithTheSameValues() {
+  await openHeldHour(ACCEPTED);
+  mocks.list.mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        observations: [
+          { ...ACCEPTED, body: mocks.create.mock.calls[0]?.[0].body.body },
+        ],
+      },
+    })
+  );
+}
+
+it("changes nothing and does not ask when the approved entry already has these values", async () => {
+  await openApprovedWithTheSameValues();
+  clickButton("Save draft");
+  await screen.findByText(ALREADY_APPROVED);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  editAirTemperature();
+  expect(screen.queryByText(ALREADY_APPROVED)).toBeNull();
+});
+
+it("says approved without approving again when the approved entry already has these values", async () => {
+  await openApprovedWithTheSameValues();
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).not.toHaveBeenCalled();
+});
+
+it("stops a hand send when saving needs a replacement decision", async () => {
+  await openHeldHour(ACCEPTED);
+  clickButton("Send last obs");
+  clickButton("Confirm");
+  await screen.findByRole("alertdialog");
+  expect(isEnabled("Send last obs")).toBe(false);
+  expect(isEnabled("Email observation")).toBe(false);
+  expect(mocks.correct).not.toHaveBeenCalled();
+  clickButton(REPLACE);
+  await screen.findByText(DRAFT_SAVED);
+  expect(mocks.publish).not.toHaveBeenCalled();
+  expect(mocks.email).not.toHaveBeenCalled();
+});
+
+it("asks before it replaces an hour that was approved in this visit", async () => {
+  await openHeldHour(ACCEPTED);
+  mocks.create.mockResolvedValueOnce({ data: SAVED });
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  // The page stays open, and the next readings are keyed over the approved ones.
+  editAirTemperature();
+  approve();
+  const question = await screen.findByRole("alertdialog");
+  expect(question.textContent).toContain("12:00 UTC");
+  expect(question.textContent).toContain("is approved.");
+  expect(mocks.correct).not.toHaveBeenCalled();
+  expect(mocks.accept).toHaveBeenCalledTimes(1);
+});
+
+it("corrects a draft saved in this visit without asking and approves the new version", async () => {
+  await openHeldHour(SAVED);
+  mocks.create.mockResolvedValueOnce({ data: SAVED });
+  mocks.accept.mockResolvedValue({
+    data: { ...CORRECTION, state: "accepted" },
+  });
+  clickButton("Save draft");
+  await screen.findByText(DRAFT_SAVED);
+  editAirTemperature();
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(mocks.correct).toHaveBeenCalledTimes(1);
+  expect(mocks.accept.mock.calls[0]?.[0].path.observation_id).toBe(
+    CORRECTION.id
+  );
+});
+
+it("says approved when another person approved exactly these values first", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue(CONFLICT);
+  await openEntryForm();
+  mocks.list.mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        observations: [
+          { ...ACCEPTED, body: mocks.create.mock.calls[0]?.[0].body.body },
+        ],
+      },
+    })
+  );
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  expect(mocks.correct).not.toHaveBeenCalled();
+});
+
+it("does not say approved when the entry was approved with other values", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue(CONFLICT);
+  await openEntryForm();
+  mocks.list.mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        observations: [
+          {
+            ...ACCEPTED,
+            body: {
+              ...mocks.create.mock.calls[0]?.[0].body.body,
+              air_temp: "0290",
+            },
+          },
+        ],
+      },
+    })
+  );
+  approve();
+  await screen.findByText(CHANGED_ENTRY);
+  expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
+});
+
+it("reports a changed entry on accept without leaving an approval pending", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue({ data: SAVED });
+  mocks.accept.mockResolvedValue(CONFLICT);
+  await openEntryForm();
+  const reads = mocks.list.mock.calls.length;
+  approve();
+  await screen.findByText(CHANGED_ENTRY);
+  mocks.accept.mockResolvedValue({ data: ACCEPTED });
+  approve();
+  await screen.findByText(APPROVED_TEXT);
+  // One look at who holds the hour; nothing is left to settle on the second try.
+  expect(mocks.list).toHaveBeenCalledTimes(reads + 1);
+  expect(mocks.create).toHaveBeenCalledTimes(2);
 });
 
 const EARLIER_APPROVED =
@@ -1072,6 +1341,16 @@ describe("a new observation", () => {
     expect(sent.observed_at).toBe("2026-11-08T13:00:00.000Z");
   });
 
+  it("takes the hour when it is pressed, not when the page was opened", async () => {
+    mocks.list.mockResolvedValue({ data: { observations: [] } });
+    render(<ERegister />);
+    await screen.findByText("No saved observations yet");
+
+    vi.setSystemTime(new Date("2026-11-08T13:05:00Z"));
+    press("New observation");
+    expect(boxValue(HOUR_BOX)).toBe("0813");
+  });
+
   it("offers to go on with readings nobody saved and names their hour", async () => {
     await keyAir();
     press("Observation archive");
@@ -1110,6 +1389,32 @@ describe("a new observation", () => {
     expect(screen.queryByText(NOT_SAVED_YET)).toBeNull();
   });
 
+  it("drops the answer of a check that was asked for the last form", async () => {
+    let answer: (value: object) => void = () => undefined;
+    mocks.validate.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await keyAir();
+    press("Validate observation");
+    await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(1));
+
+    press("Observation archive");
+    press("Remove it and start empty");
+    const issue = {
+      code: "missing_value",
+      field: "wind_dir",
+      message: "The wind direction is missing.",
+      severity: "warning",
+    };
+    await act(async () => answer({ data: { issues: [issue], valid: true } }));
+    expect(screen.queryByText(issue.message, { exact: false })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Validate observation" })
+    ).toBeTruthy();
+  });
+
   it("says so when the hour changes under saved readings, and asks before approving", async () => {
     await keyAir();
     press("Save draft");
@@ -1123,6 +1428,12 @@ describe("a new observation", () => {
     approve();
     expect(await screen.findByText(ONE_NOTE)).toBeTruthy();
     expect(mocks.accept).not.toHaveBeenCalled();
+
+    // The note stays when the entry is left and taken up again.
+    press("Go back");
+    press("Observation archive");
+    press("Continue 13:00 UTC");
+    expect(screen.getByText(OTHER_HOUR)).toBeTruthy();
 
     press("Start 13:00 UTC empty");
     expect(boxValue(AIR)).toBe("");

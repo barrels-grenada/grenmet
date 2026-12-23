@@ -110,7 +110,10 @@ This guide names no person and no contact: your GMS lead gives you those.
   find the mistake later, call your GMS lead at once, at night too:** they have the corrected report
   sent. Correct the same mistake in the paper register and the Excel sheet too.
 - If the hour was recorded by someone else, the same rule applies: your save is a
-  correction, the original stays listed.
+  correction, and the original stays listed. **The form asks first**, there and for every hour that
+  is already approved. Check the name, the hour in UTC and the state it shows. If your readings
+  belong to another hour, press **Go back**: it changes nothing. **Replace it with my values** saves
+  the correction.
 - Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
   works only on a draft or an entry awaiting QC, not on an approved one; to undo an
   approved entry, Reopen it first or correct it. Rejected entries are never sent or

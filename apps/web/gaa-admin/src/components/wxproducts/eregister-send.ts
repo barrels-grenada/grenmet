@@ -96,10 +96,11 @@ function errorDetail(error: unknown, status: number | undefined): string {
 /**
  * Email and WIS2 actions for the observation being keyed. `ensureSaved`
  * validates and saves the workbook (when it changed) and resolves its id, or
- * null when it cannot be saved.
+ * null when saving failed, or undefined while the observer decides whether
+ * to replace an entry. A replacement needs a new send request.
  */
 export function useObservationSends(
-  ensureSaved: () => Promise<string | null>
+  ensureSaved: () => Promise<string | null | undefined>
 ): SendController & {
   observationId: string | null;
   /** Forget the observation followed so far: a new one is being keyed. */
@@ -176,6 +177,7 @@ export function useObservationSends(
         const id = await ensureSaved();
         if (!id) {
           setConfirming(null);
+          if (id === undefined) return;
           setError(
             "Fix the errors above, or check the approval above, then try again. Nothing was sent: the observation is not saved."
           );

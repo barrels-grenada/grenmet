@@ -10,6 +10,7 @@ import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -155,7 +156,12 @@ export function CmsAccessControl({
   async function sayFailed(error: unknown, person: UserPublic | null) {
     const refused = isRefusal(error);
     const text = refused
-      ? cmsNotChangedMessage(user.username, "the server refused it")
+      ? cmsNotChangedMessage(
+          user.username,
+          error instanceof NotSentError
+            ? "you are offline"
+            : "the server refused it"
+        )
       : notKnownMessage(
           `the CMS access of ${user.username} was changed`,
           "the account",

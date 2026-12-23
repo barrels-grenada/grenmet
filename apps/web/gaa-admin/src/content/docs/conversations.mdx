@@ -31,9 +31,11 @@ If a step fails, the desk stops, names the step and says what state the warning 
 After publication, verify the message identifier, status, area, validity and text in the intended feed. Public website display and external dissemination are separate checks.
 
 ## Updates and cancellations
-To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. Let an Update start at once: leave **Effective** empty or set it to now, because publishing the Update ends the warning it replaces and the weather site lists the new one only from its **Effective** time. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
+To change a published warning, open it, choose **Issue update**, then approve and publish the new draft. An Update keeps the **Status** of the original. Let an Update start at once: leave **Effective** empty or set it to now. Publishing it ends the warning it replaces, and until its own start neither of them counts as in effect. The desk tells you so before you publish. To withdraw it, enter a **Cancellation reason**, choose **Cancel alert** and confirm. Cancelling is public at once: the desk issues a public CAP Cancel message, and it cannot be undone. Agree the correct action with the responsible reviewer before you confirm.
 
 An expired warning cannot be cancelled.
+
+A copy is a new warning that names no earlier one. A copy of an Update or a Cancel that was made before this rule (December 2026) keeps its old type and still names the earlier warning. Before you approve or publish an older draft that begins with **Copy of**, read the line **Message** in the summary: if it says that the draft replaces or withdraws a warning and you do not want that, do not publish it. Start a new warning instead.
 
 ## National scope and weather presentation
 GMS's CAP focal-point role covers a national all-hazards platform. It does not automatically authorise every user to originate every hazard. The public weather website is one presentation channel and may select a subset of national alerts.

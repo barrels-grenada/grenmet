@@ -1,3 +1,4 @@
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { hrApiErrorMessage } from "../hr/api-error";
 
 export interface SuperuserActionFailure {
@@ -70,8 +71,12 @@ export function linkNotShownMessage(email: string): string {
   return `A link was made for ${email}, but it is not shown any more. Make a new one when you need it.`;
 }
 
-/** True when the API said no: nothing was stored. Without such an answer nobody knows. */
+/**
+ * True when nothing was stored: the API said no, or the press never left for want of
+ * signal. Without such an answer nobody knows.
+ */
 export function isRefusal(error: unknown): boolean {
+  if (error instanceof NotSentError) return true;
   const status = statusOf(error);
   return status !== undefined && status >= 400 && status < 500;
 }
@@ -94,6 +99,7 @@ export function isStepUpRequired(error: unknown): boolean {
 export function describeSuperuserFailure(
   error: unknown
 ): SuperuserActionFailure {
+  if (error instanceof NotSentError) return expected(error.message);
   const status = statusOf(error);
   const detail = hrApiErrorMessage(error);
   if (status === 403 && detail.includes(MFA_CODE)) {

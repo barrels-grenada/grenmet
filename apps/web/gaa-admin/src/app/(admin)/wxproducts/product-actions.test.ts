@@ -150,10 +150,96 @@ it("previews through FastAPI and preserves normalized values and errors", async 
       expectedRevision: 0,
       changeSummary: "",
     })
-  ).toEqual({ ok: true, preview });
+  ).toEqual({ ok: true, preview: { ...preview, warnings: [] } });
   expect(fetcher.mock.calls[1]?.[0]).toBe("/_backend/weather/products/preview");
   expect(fetcher.mock.calls[1]?.[1]?.headers["X-CSRF-Token"]).toBe("proof");
 });
+it("sends the alert id and keeps number warnings", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "Updated",
+  };
+  const preview = {
+    kind: request.kind,
+    values: request.values,
+    errors: [],
+    warnings: ["Check the number of this one."],
+    checked_at: "2026-11-09T16:00:00Z",
+  };
+  fetcher
+    .mockResolvedValueOnce(Response.json({ userId: id, csrfToken: "proof" }))
+    .mockResolvedValueOnce(Response.json(preview));
+  expect(await previewProductAction(request)).toEqual({ ok: true, preview });
+  expect(JSON.parse(fetcher.mock.calls[1]?.[1]?.body)).toEqual(request);
+});
+it("previews without the alert id when the API refuses it", async () => {
+  const request = {
+    id,
+    kind: "flood",
+    values: { bulletinNumber: "3" },
+    expectedRevision: 1,
+    changeSummary: "",
+  };
+  const { id: _id, ...withoutId } = request;
+  // An API from before the number check: `id` is an unknown field.
+  fetcher.mockImplementation((path: string, init?: RequestInit) => {
+    if (path.endsWith("browser-session"))
+      return Promise.resolve(Response.json({ userId: id, csrfToken: "proof" }));
+    const body = JSON.parse(String(init?.body));
+    return Promise.resolve(
+      "id" in body
+        ? Response.json(
+            {
+              detail: "Request validation failed",
+              errors: [
+                {
+                  type: "extra_forbidden",
+                  loc: ["body", "flood", "id"],
+                  msg: "Extra inputs are not permitted",
+                },
+              ],
+            },
+            { status: 422 }
+          )
+        : Response.json({
+            kind: body.kind,
+            values: body.values,
+            errors: [],
+            checked_at: "2026-11-09T16:00:00Z",
+          })
+    );
+  });
+  expect(await previewProductAction(request)).toMatchObject({
+    ok: true,
+    preview: { values: { bulletinNumber: "3" }, warnings: [] },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(fetcher.mock.calls[2]?.[1]?.body)).toEqual(withoutId);
+});
+it.each([422, 503])(
+  "asks once when a preview is refused with %i for another reason",
+  async (status) => {
+    fetcher.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith("browser-session")
+          ? Response.json({ userId: id, csrfToken: "proof" })
+          : Response.json({ detail: "No" }, { status })
+      )
+    );
+    const result = await previewProductAction({
+      id,
+      kind: "flood",
+      values: {},
+      expectedRevision: 0,
+      changeSummary: "",
+    });
+    expect(result.ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  }
+);
 it("does not provide a valid preview during an outage", async () => {
   fetcher.mockRejectedValue(new Error("offline"));
   expect(

@@ -31,6 +31,7 @@ from src.cap.schemas import (
     CapAlertAction,
     CapAlertCreate,
     CapAlertPublic,
+    CapAlertUpdate,
     CapPublishAction,
     CapReferenceCreate,
 )
@@ -614,3 +615,79 @@ async def test_status_and_scope_in_generated_xml_are_cap_1_2_values(
     assert document.find("cap:scope", NS).text == scope
     assert document.find("cap:msgType", NS).text == "Alert"
     assert message.identifier == document.find("cap:identifier", NS).text
+
+
+# ---- A copy is a new warning ---------------------------------------------------
+
+
+async def publish_copy_of(
+    db: AsyncSession, user: Any, alert_id: Any, status: CapStatus
+) -> CapAlertPublic:
+    """Copy a message, make it real or keep it practice, and publish it."""
+    copy = await cap_service.duplicate_alert(
+        session=db, current_user=user, alert_id=alert_id
+    )
+    await cap_service.update_alert(
+        session=db,
+        current_user=user,
+        alert_id=copy.id,
+        payload=CapAlertUpdate(status=status),
+    )
+    published, _ = await _publish_approved(
+        session=db, current_user=user, alert_id=copy.id, payload=CapPublishAction()
+    )
+    return published
+
+
+@pytest.mark.parametrize("status", [CapStatus.ACTUAL, CapStatus.EXERCISE])
+@pytest.mark.parametrize("kind", [CapMessageType.UPDATE, CapMessageType.CANCEL])
+async def test_a_copy_of_a_message_in_preparation_leaves_the_warning_in_force(
+    db_async: AsyncSession, kind: CapMessageType, status: CapStatus
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    warning, _ = await publish_new(db_async, user, status=status)
+    draft = await cap_service.create_alert(
+        session=db_async,
+        current_user=user,
+        payload=payload(
+            status=status,
+            msg_type=kind,
+            references=[await reference_of(db_async, warning)],
+            note="Made-up reason.",
+        ),
+    )
+    copy = await publish_copy_of(db_async, user, draft.id, status)
+    assert await state_of(db_async, warning) == CapLifecycleState.PUBLISHED
+    assert (copy.msg_type, copy.references) == (CapMessageType.ALERT, [])
+    assert copy.note == (None if kind == CapMessageType.CANCEL else "Made-up reason.")
+
+
+@pytest.mark.parametrize("status", [CapStatus.ACTUAL, CapStatus.EXERCISE])
+async def test_a_copy_of_a_published_update_or_cancel_can_go_out(
+    db_async: AsyncSession, status: CapStatus
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    warning, _ = await publish_new(db_async, user, status=status)
+    update, _ = await publish_update_of(db_async, user, warning.id)
+    copy = await publish_copy_of(db_async, user, update.id, status)
+    assert (copy.msg_type, copy.references) == (CapMessageType.ALERT, [])
+    assert await state_of(db_async, update) == CapLifecycleState.PUBLISHED
+
+    await cap_service.cancel_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=update.id,
+        payload=CapAlertAction(note="Made-up reason."),
+    )
+    # That Cancel has no text, so its copy is an empty new warning to write.
+    cancel = await cancel_message_for(db_async, update.identifier)
+    again = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=cancel.id
+    )
+    assert (again.msg_type, again.references, again.note, again.info) == (
+        CapMessageType.ALERT,
+        [],
+        None,
+        [],
+    )
+    assert await state_of(db_async, copy) == CapLifecycleState.PUBLISHED

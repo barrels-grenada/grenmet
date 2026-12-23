@@ -733,14 +733,13 @@ async def duplicate_alert(
             status=public.status
             if public.status in DRILL_STATUSES
             else CapStatus.DRAFT,
-            msg_type=public.msg_type,
-            references=[
-                CapReferenceCreate(
-                    sender=item.sender, identifier=item.identifier, sent=item.sent
-                )
-                for item in public.references
-            ],
-            note=public.note,
+            # A copy is a new warning. The desk cannot change the type or the
+            # references, so a copied Update or Cancel would withdraw the warning
+            # it names, or could never go out when that one has ended.
+            msg_type=CapMessageType.ALERT,
+            references=[],
+            # The note of a Cancel is the reason for that cancellation.
+            note=None if public.msg_type == CapMessageType.CANCEL else public.note,
             headline_prefix="Copy of ",
         ),
     )

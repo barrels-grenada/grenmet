@@ -4,10 +4,6 @@
  */
 
 export type WorkOrderCheckUpdate = {
-  /**
-   * @minimum 1
-   * @maximum 2147483647
-   */
-  version: number;
+  occurred_at?: string | null;
   done: boolean;
 };

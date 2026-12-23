@@ -1,6 +1,7 @@
 """The outbox contract with the modules that open work orders (ADR-0067).
 
-They send ``workorders.open`` and hear ``workorders.changed``: once when the order
+They send the outbox message ``workorders.open``, read here only, and hear the
+integration event ``workorders.order_changed`` (ADR-0078, ADR-0079): once when the order
 opens and at every later status. ``version`` only rises, so a reader ignores a
 message whose version is not higher than the one it has. ``refused`` means no order
 was made; the order fields and the version are then null and ``reason`` says why.
@@ -13,10 +14,14 @@ source, ever.
 
 import uuid
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import integration_events
 from src.models import BaseModel
 
+from .register import ORDER_CHANGED, PUBLISHER
+
 OPEN_TOPIC = "workorders.open"
-CHANGED_TOPIC = "workorders.changed"
 REFUSED = "refused"
 #: The organisation does not have work orders switched on.
 PRODUCT_OFF = "product_off"
@@ -35,3 +40,16 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = None
     #: Account id of the person who completed the work, and nothing else of them.
     repaired_by: uuid.UUID | None = None
+
+
+async def publish(session: AsyncSession, change: WorkOrderChanged, *, key: str) -> None:
+    """Tell every module that listens, in the caller's transaction. ``key`` names this
+    one occurrence: the same key again adds nothing."""
+    await integration_events.publish(
+        session,
+        publisher=PUBLISHER,
+        event=ORDER_CHANGED,
+        data=change,
+        key=key,
+        organisation_id=change.organisation_id,
+    )

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, date, datetime
+from enum import Enum
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, ConfigDict, Field, field_validator, model_validator
@@ -9,7 +10,7 @@ from pydantic import AfterValidator, ConfigDict, Field, field_validator, model_v
 from src.models import ApiError, BaseModel, UtcDateTime
 
 from .dates import WorkOrderPeriod
-from .models import WorkOrderPriority, WorkOrderStatus
+from .models import WorkOrderPriority, WorkOrderStatus, WorkOrderStep
 
 Reference = Annotated[str, Field(min_length=1, max_length=100)]
 Label = Annotated[str, Field(min_length=1, max_length=200)]
@@ -138,7 +139,23 @@ class WorkOrderVersion(WorkOrderInput):
     version: int = Field(ge=1, le=2147483647)
 
 
-class WorkOrderPause(WorkOrderVersion):
+class PhoneTime(WorkOrderInput):
+    """When it happened by the phone, for work done without signal. It counts unless it
+    is in the future or before the step before it; then the server's time counts."""
+
+    occurred_at: UtcDateTime | None = None
+
+    @field_validator("occurred_at")
+    @classmethod
+    def as_utc(cls, value: datetime | None) -> datetime | None:
+        return None if value is None else as_stored(value)
+
+
+class WorkOrderMove(PhoneTime, WorkOrderVersion):
+    """Start, resume or complete."""
+
+
+class WorkOrderPause(PhoneTime, WorkOrderVersion):
     reason: Reason
     waiting_until: date | None = None
 
@@ -152,9 +169,19 @@ class WorkOrderLineHide(WorkOrderInput):
 
 
 class WorkOrderEdit(WorkOrderVersion):
-    """A field left out stays as it is. Only the due time can be cleared."""
+    """A field left out stays as it is. Only the due time and the asset can be cleared.
+
+    A new ``place`` clears the reference to a place record. ``checks``, or the checks of
+    ``template_id``, are added after the ones the order has."""
 
     title: Label | None = None
+    description: str | None = Field(default=None, max_length=10000)
+    place: Label | None = None
+    asset_id: Reference | None = None
+    template_id: Reference | None = None
+    checks: list[WorkOrderCheckCreate] | None = Field(
+        default=None, min_length=1, max_length=100
+    )
     priority: WorkOrderPriority | None = None
     due_at: UtcDateTime | None = None
 
@@ -162,9 +189,11 @@ class WorkOrderEdit(WorkOrderVersion):
     def something_to_change(self) -> Self:
         fields = self.model_fields_set - {"version"}
         if not fields:
-            raise ValueError("Give a title, a priority or a due time")
-        if any(getattr(self, name) is None for name in fields - {"due_at"}):
-            raise ValueError("Only the due time can be cleared")
+            raise ValueError("Give at least one field to change")
+        if any(getattr(self, name) is None for name in fields - {"due_at", "asset_id"}):
+            raise ValueError("Only the due time and the asset can be cleared")
+        if self.checks and self.template_id:
+            raise ValueError("Give checks or a template, not both")
         if self.due_at is not None:
             self.due_at = as_stored(self.due_at)
         return self
@@ -181,7 +210,8 @@ class WorkOrderAssignment(WorkOrderVersion):
         return self
 
 
-class WorkOrderCheckUpdate(WorkOrderVersion):
+# A tick needs no version either: setting what is set already changes nothing.
+class WorkOrderCheckUpdate(PhoneTime):
     done: bool
 
 
@@ -219,6 +249,10 @@ class WorkOrderPublic(WorkOrderCreate):
     team: str | None
     waiting_reason: str | None
     waiting_until: date | None
+    waiting_since: UtcDateTime | None
+    started_at: UtcDateTime | None
+    latitude: float | None
+    longitude: float | None
     completed_by: uuid.UUID | None
     completed_by_name: str | None = None
     completed_at: UtcDateTime | None
@@ -240,11 +274,16 @@ class WorkOrderCheckPublic(WorkOrderCheckCreate):
     done_by: uuid.UUID | None
     done_by_name: str | None = None
     done_at: UtcDateTime | None
+    done_recorded_at: UtcDateTime | None = Field(
+        description="When the server wrote the tick down"
+    )
 
 
 class WorkOrderLinePublic(BaseModel):
     id: str
-    author_id: uuid.UUID
+    author_id: uuid.UUID | None = Field(
+        description="Null for a photo that came with the request"
+    )
     author_name: str | None = None
     created_at: UtcDateTime
     text: str | None
@@ -252,6 +291,12 @@ class WorkOrderLinePublic(BaseModel):
     part: str | None
     quantity: int | None
     file_id: uuid.UUID | None
+    from_source: bool = Field(
+        default=False,
+        description="A photo of the fault, copied from the module that asked. Without "
+        "`file_id` it is on its way, or missing when `photo_missing` is true",
+    )
+    photo_missing: bool
     returned: bool = Field(description="The reason done work was sent back")
     hidden_by: uuid.UUID | None
     hidden_by_name: str | None = None
@@ -272,6 +317,56 @@ class WorkOrderCloseRefusal(ApiError):
     code: Literal["completed_by_you"] | None = None
 
 
+class WorkOrderSort(str, Enum):
+    CREATED = "created"
+    DUE = "due"
+    PRIORITY = "priority"
+
+
+class WorkOrderEventPublic(BaseModel):
+    at: UtcDateTime = Field(description="The time that counts")
+    recorded_at: UtcDateTime = Field(description="When the server wrote it down")
+    occurred_at: UtcDateTime | None = Field(
+        description="What the phone said, if it did"
+    )
+    by: uuid.UUID | None
+    by_name: str | None
+    what: WorkOrderStep
+    reason: str | None
+
+
+class WorkOrderStatusCounts(BaseModel):
+    open: int = 0
+    assigned: int = 0
+    in_progress: int = 0
+    waiting: int = 0
+    done: int = 0
+    closed: int = 0
+    cancelled: int = 0
+
+
+class WorkOrderAgeCounts(BaseModel):
+    """Outstanding orders by whole days since they were opened."""
+
+    days_0_to_7: int
+    days_8_to_30: int
+    over_30_days: int
+
+
+class WorkOrderSummary(BaseModel):
+    by_status: WorkOrderStatusCounts
+    late: int
+    unassigned: int = Field(description="Outstanding, with no person and no team")
+    to_check: int = Field(description="Done, waiting to be closed")
+    age: WorkOrderAgeCounts
+
+
+class WorkOrderMe(BaseModel):
+    user_id: uuid.UUID
+    can: list[str] = Field(description="The permission keys of this product you hold")
+
+
 class WorkOrderDetail(WorkOrderPublic):
     checks: list[WorkOrderCheckPublic]
     lines: list[WorkOrderLinePublic]
+    history: list[WorkOrderEventPublic]

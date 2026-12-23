@@ -7,7 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workOrderDetailSchema } from "./workOrderDetailSchema.js";
-import { workOrderVersionSchema } from "./workOrderVersionSchema.js";
+import { workOrderMoveSchema } from "./workOrderMoveSchema.js";
 
 /**
  * Order Id
@@ -85,9 +85,10 @@ export const workordersCompleteOrderErrorSchema = z.union([
 ]);
 
 /**
- * WorkOrderVersion
+ * WorkOrderMove
+ * Start, resume or complete.
  */
-export const workordersCompleteOrderBodySchema = workOrderVersionSchema;
+export const workordersCompleteOrderBodySchema = workOrderMoveSchema;
 
 export const workordersCompleteOrderPathSchema = z.object({
   order_id: workordersCompleteOrderPathOrderIdSchema,

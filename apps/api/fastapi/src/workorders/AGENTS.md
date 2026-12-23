@@ -10,7 +10,11 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
   commit. Use transitions.move_order for every status change. Service functions
   flush. The router, job or outbox drain commits.
 - Every order POST runs once per person, order and Idempotency-Key (router._once).
-  Store only the order id for a replay, never content. Lines take no version.
+  Store only the order id for a replay, never content. Lines and ticks take no version.
+- history.record writes every step in the same transaction. The reason for sending
+  work back lives in its line only, so hiding the line hides it.
+- Copy a photo of another module through photos.request_copies. Never let an order
+  wait for it or fail with it.
 - Whoever completed the work never closes it. Going back from done needs the close
   key and a reason.
 - Take service.lock_source before an order row lock. One unfinished order per source;
@@ -21,6 +25,6 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
   order history on retirement. Store private upload ids only.
 - Anchor preventive work to the first Grenada date. Advance the schedule in the
   same transaction as its single catch-up order. Other products communicate
-  through workorders.open and workorders.changed only.
+  through workorders.open and the event workorders.order_changed only.
 - Check tests/workorders, the workorders cases in tests/test_cross_tenant_access.py,
   the permission snapshot, state machine inventory and main migration drift.

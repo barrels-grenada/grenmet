@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { workOrderCheckPublicSchema } from "./workOrderCheckPublicSchema.js";
+import { workOrderEventPublicSchema } from "./workOrderEventPublicSchema.js";
 import { workOrderLinePublicSchema } from "./workOrderLinePublicSchema.js";
 import { workOrderPrioritySchema } from "./workOrderPrioritySchema.js";
 import { workOrderStatusSchema } from "./workOrderStatusSchema.js";
@@ -102,6 +103,22 @@ export const workOrderDetailSchema = z.strictObject({
    */
   waiting_until: z.union([z.iso.date(), z.null().nullable()]),
   /**
+   * Waiting Since
+   */
+  waiting_since: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Started At
+   */
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Latitude
+   */
+  latitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Longitude
+   */
+  longitude: z.union([z.number(), z.null().nullable()]),
+  /**
    * Completed By
    */
   completed_by: z.union([z.uuid(), z.null().nullable()]),
@@ -161,4 +178,8 @@ export const workOrderDetailSchema = z.strictObject({
    * Lines
    */
   lines: z.array(workOrderLinePublicSchema),
+  /**
+   * History
+   */
+  history: z.array(workOrderEventPublicSchema),
 });

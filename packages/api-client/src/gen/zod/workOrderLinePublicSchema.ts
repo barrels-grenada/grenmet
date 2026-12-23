@@ -15,8 +15,9 @@ export const workOrderLinePublicSchema = z.object({
   id: z.string(),
   /**
    * Author Id
+   * Null for a photo that came with the request
    */
-  author_id: z.uuid(),
+  author_id: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Author Name
    */
@@ -45,6 +46,15 @@ export const workOrderLinePublicSchema = z.object({
    * File Id
    */
   file_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * From Source
+   * A photo of the fault, copied from the module that asked. Without `file_id` it is on its way, or missing when `photo_missing` is true
+   */
+  from_source: z.boolean().optional().default(false),
+  /**
+   * Photo Missing
+   */
+  photo_missing: z.boolean(),
   /**
    * Returned
    * The reason done work was sent back

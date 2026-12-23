@@ -3,14 +3,14 @@
 import logging
 import uuid
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
 from src.auth import shown_names
 from src.exceptions import AppValidationError, NotFoundError
 from src.organisations import members
@@ -20,17 +20,20 @@ from src.storage import uploads
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import messages, schemas, transitions
+from . import history, messages, schemas, transitions
 from .exceptions import CompletedByYouError, WorkOrderConflictError
 from .models import (
     WorkOrder,
     WorkOrderAsset,
     WorkOrderCheck,
     WorkOrderCounter,
+    WorkOrderEvent,
     WorkOrderLine,
+    WorkOrderPriority,
     WorkOrderRow,
     WorkOrderSchedule,
     WorkOrderStatus,
+    WorkOrderStep,
     WorkOrderTemplate,
 )
 
@@ -66,14 +69,79 @@ async def page[T: WorkOrderRow](
     query: Select[tuple[T]],
     model: type[T],
     pagination: PaginationParams,
+    first: Sequence[ColumnElement[Any]] = (),
 ) -> tuple[Sequence[T], int]:
     count = await session.scalar(select(func.count()).select_from(query.subquery()))
     rows = await session.scalars(
-        query.order_by(model.created_at.desc(), model.id.desc())
+        query.order_by(*first, model.created_at.desc(), model.id.desc())
         .offset(pagination.skip)
         .limit(pagination.limit)
     )
     return rows.all(), count or 0
+
+
+ENDED = ("done", "closed", "cancelled")
+#: Checks one order can hold.
+MAX_CHECKS = 200
+
+
+def _outstanding() -> ColumnElement[bool]:
+    return WorkOrder.status.not_in(ENDED)
+
+
+def _late(now: datetime) -> ColumnElement[bool]:
+    return and_(_outstanding(), WorkOrder.due_at < now)
+
+
+def _unassigned() -> ColumnElement[bool]:
+    return and_(
+        _outstanding(), WorkOrder.assigned_to.is_(None), WorkOrder.team.is_(None)
+    )
+
+
+def _sorting(sort: schemas.WorkOrderSort) -> tuple[ColumnElement[Any], ...]:
+    """What comes before newest first. Work that is over never hides a late order."""
+    over = case((_outstanding(), 0), else_=1)
+    due = WorkOrder.due_at.asc().nulls_last()
+    if sort == schemas.WorkOrderSort.DUE:
+        return over, due
+    if sort == schemas.WorkOrderSort.PRIORITY:
+        rank = {level.value: place for place, level in enumerate(WorkOrderPriority)}
+        return over, case(rank, value=WorkOrder.priority), due
+    return ()
+
+
+async def summary(session: AsyncSession, org: str) -> schemas.WorkOrderSummary:
+    now = utc_now()
+    by_status = await session.execute(
+        select(WorkOrder.status, func.count())
+        .where(WorkOrder.organisation_id == org)
+        .group_by(WorkOrder.status)
+    )
+    counts = dict(by_status.tuples().all())
+    week, month = now - timedelta(days=8), now - timedelta(days=31)
+    row = (
+        await session.execute(
+            select(
+                func.count().filter(_late(now)),
+                func.count().filter(_unassigned()),
+                func.count().filter(WorkOrder.created_at > week),
+                func.count().filter(
+                    WorkOrder.created_at <= week, WorkOrder.created_at > month
+                ),
+                func.count().filter(WorkOrder.created_at <= month),
+            ).where(WorkOrder.organisation_id == org, _outstanding())
+        )
+    ).one()
+    return schemas.WorkOrderSummary(
+        by_status=schemas.WorkOrderStatusCounts(**counts),
+        late=row[0],
+        unassigned=row[1],
+        to_check=counts.get("done", 0),
+        age=schemas.WorkOrderAgeCounts(
+            days_0_to_7=row[2], days_8_to_30=row[3], over_30_days=row[4]
+        ),
+    )
 
 
 async def list_orders(
@@ -88,6 +156,9 @@ async def list_orders(
     exact: Mapping[str, str | None],
     place: str | None,
     q: str | None,
+    priorities: Sequence[WorkOrderPriority] = (),
+    unassigned: bool = False,
+    sort: schemas.WorkOrderSort = schemas.WorkOrderSort.CREATED,
 ) -> tuple[Sequence[WorkOrder], int]:
     query = select(WorkOrder).where(WorkOrder.organisation_id == org)
     if status:
@@ -97,10 +168,11 @@ async def list_orders(
     if reporter is not None:
         query = query.where(WorkOrder.requested_by == reporter)
     if late:
-        query = query.where(
-            WorkOrder.due_at < utc_now(),
-            WorkOrder.status.not_in(("done", "closed", "cancelled")),
-        )
+        query = query.where(_late(utc_now()))
+    if unassigned:
+        query = query.where(_unassigned())
+    if priorities:
+        query = query.where(WorkOrder.priority.in_([p.value for p in priorities]))
     for column, value in exact.items():
         if value is not None:
             query = query.where(getattr(WorkOrder, column) == value)
@@ -113,7 +185,7 @@ async def list_orders(
             | WorkOrder.description.icontains(q, autoescape=True)
             | WorkOrder.place.icontains(q, autoescape=True)
         )
-    return await page(session, query, WorkOrder, pagination)
+    return await page(session, query, WorkOrder, pagination, _sorting(sort))
 
 
 async def list_assets(
@@ -230,6 +302,8 @@ async def open_order(
     request_id: str | None = None,
     schedule_id: str | None = None,
     scheduled_for: date | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> WorkOrder:
     order = WorkOrder(
         organisation_id=org,
@@ -250,9 +324,12 @@ async def open_order(
         request_id=request_id,
         schedule_id=schedule_id,
         scheduled_for=scheduled_for,
+        latitude=latitude,
+        longitude=longitude,
     )
     session.add(order)
     await session.flush()
+    history.record(session, order, WorkOrderStep.OPENED, requested_by)
     if template:
         for position, item in enumerate(template.checks):
             session.add(
@@ -290,7 +367,7 @@ async def report(
 
 async def details(
     session: AsyncSession, order: WorkOrder
-) -> tuple[Sequence[WorkOrderCheck], Sequence[WorkOrderLine]]:
+) -> tuple[Sequence[WorkOrderCheck], Sequence[WorkOrderLine], Sequence[WorkOrderEvent]]:
     checks = await session.scalars(
         select(WorkOrderCheck)
         .where(
@@ -307,19 +384,22 @@ async def details(
         )
         .order_by(WorkOrderLine.created_at, WorkOrderLine.id)
     )
-    return checks.all(), lines.all()
+    return checks.all(), lines.all(), await history.of(session, order)
 
 
-async def _announce(session: AsyncSession, order: WorkOrder) -> None:
-    """Tell the module that asked for this order where it stands."""
+async def _announce(
+    session: AsyncSession, order: WorkOrder, *, answering: str | None = None
+) -> None:
+    """Tell the module that asked for this order where it stands.
+
+    ``answering`` is a further request at a version that was announced before; without
+    it in the key that answer would count as a repeat and be dropped."""
     if order.source_kind is None or order.source_id is None:
         return
-    await outbox.enqueue(
+    key = f"{order.id}:{order.version}"
+    await messages.publish(
         session,
-        topic=messages.CHANGED_TOPIC,
-        organisation_id=order.organisation_id,
-        dedupe_key=f"{order.id}:{order.version}:{order.request_id or ''}",
-        payload=messages.WorkOrderChanged(
+        messages.WorkOrderChanged(
             organisation_id=order.organisation_id,
             source_kind=order.source_kind,
             source_id=order.source_id,
@@ -330,7 +410,8 @@ async def _announce(session: AsyncSession, order: WorkOrder) -> None:
             version=order.version,
             reason=order.cancel_reason,
             repaired_by=order.completed_by,
-        ).model_dump(mode="json"),
+        ),
+        key=key if answering is None else f"{key}:{answering}",
     )
 
 
@@ -383,7 +464,7 @@ async def answer_again(
 ) -> None:
     """A newer request for a source whose order is unfinished gets that order."""
     order.request_id = request_id
-    await _announce(session, order)
+    await _announce(session, order, answering=request_id)
     await session.flush()
 
 
@@ -400,6 +481,20 @@ async def _checks(
     return rows.all()
 
 
+_STEP_TO = {
+    WorkOrderStatus.OPEN: WorkOrderStep.REOPENED,
+    WorkOrderStatus.IN_PROGRESS: WorkOrderStep.STARTED,
+    WorkOrderStatus.WAITING: WorkOrderStep.PAUSED,
+    WorkOrderStatus.DONE: WorkOrderStep.COMPLETED,
+    WorkOrderStatus.CLOSED: WorkOrderStep.CLOSED,
+    WorkOrderStatus.CANCELLED: WorkOrderStep.CANCELLED,
+}
+_STEP_OF = {
+    ("waiting", "in_progress"): WorkOrderStep.RESUMED,
+    ("done", "in_progress"): WorkOrderStep.SENT_BACK,
+}
+
+
 async def change_status(
     session: AsyncSession,
     org: str,
@@ -410,6 +505,8 @@ async def change_status(
     actor_id: uuid.UUID,
     only_from: tuple[WorkOrderStatus, ...] = (),
     reason: str | None = None,
+    occurred_at: datetime | None = None,
+    line_id: str | None = None,
 ) -> WorkOrder:
     """Move the order. ``only_from`` narrows the table to what the caller's key covers."""
     reopen = target == WorkOrderStatus.OPEN
@@ -438,7 +535,21 @@ async def change_status(
         WorkOrderCheck.done_by.is_(None),
     ):
         raise WorkOrderConflictError("Complete the required checklist items first")
-    transitions.move_order(order, target, actor_id=actor_id)
+    at = await history.moment(
+        session, order, occurred_at, after_ticks=target == WorkOrderStatus.DONE
+    )
+    what = _STEP_OF.get((order.status, target.value)) or _STEP_TO[target]
+    transitions.move_order(order, target, actor_id=actor_id, at=at)
+    history.record(
+        session,
+        order,
+        what,
+        actor_id,
+        at=at,
+        occurred_at=occurred_at,
+        reason=reason,
+        line_id=line_id,
+    )
     if target == WorkOrderStatus.CANCELLED:
         order.cancel_reason = reason
     if reopen:
@@ -446,6 +557,7 @@ async def change_status(
         for check in await _checks(session, order, WorkOrderCheck.done_by.is_not(None)):
             check.done_by = None
             check.done_at = None
+            check.done_recorded_at = None
     order.version += 1
     await _announce(session, order)
     await session.flush()
@@ -453,17 +565,22 @@ async def change_status(
 
 
 async def start(
-    session: AsyncSession, org: str, order_id: str, version: int, actor_id: uuid.UUID
+    session: AsyncSession,
+    org: str,
+    order_id: str,
+    actor_id: uuid.UUID,
+    body: schemas.WorkOrderMove,
 ) -> WorkOrder:
     """Start or resume. Done work goes back only through ``send_back``."""
     return await change_status(
         session,
         org,
         order_id,
-        version,
+        body.version,
         WorkOrderStatus.IN_PROGRESS,
         actor_id=actor_id,
         only_from=(WorkOrderStatus.ASSIGNED, WorkOrderStatus.WAITING),
+        occurred_at=body.occurred_at,
     )
 
 
@@ -475,7 +592,14 @@ async def pause(
     body: schemas.WorkOrderPause,
 ) -> WorkOrder:
     order = await change_status(
-        session, org, order_id, body.version, WorkOrderStatus.WAITING, actor_id=actor_id
+        session,
+        org,
+        order_id,
+        body.version,
+        WorkOrderStatus.WAITING,
+        actor_id=actor_id,
+        reason=body.reason,
+        occurred_at=body.occurred_at,
     )
     order.waiting_reason = body.reason
     order.waiting_until = body.waiting_until
@@ -491,7 +615,17 @@ async def send_back(
     body: schemas.WorkOrderReason,
 ) -> WorkOrder:
     """Done work that is not right goes back in progress; the reason joins its lines."""
-    order = await change_status(
+    line = WorkOrderLine(
+        organisation_id=org,
+        order_id=order_id,
+        author_id=actor_id,
+        text=body.reason,
+        returned=True,
+    )
+    # A refused move rolls the line back with it.
+    session.add(line)
+    await session.flush()
+    return await change_status(
         session,
         org,
         order_id,
@@ -499,18 +633,8 @@ async def send_back(
         WorkOrderStatus.IN_PROGRESS,
         actor_id=actor_id,
         only_from=(WorkOrderStatus.DONE,),
+        line_id=line.id,
     )
-    session.add(
-        WorkOrderLine(
-            organisation_id=org,
-            order_id=order.id,
-            author_id=actor_id,
-            text=body.reason,
-            returned=True,
-        )
-    )
-    await session.flush()
-    return order
 
 
 async def assign(
@@ -532,7 +656,15 @@ async def assign(
     order.team = body.team
     was_open = order.status == WorkOrderStatus.OPEN.value
     if was_open:
-        transitions.move_order(order, WorkOrderStatus.ASSIGNED, actor_id=actor_id)
+        transitions.move_order(
+            order, WorkOrderStatus.ASSIGNED, actor_id=actor_id, at=utc_now()
+        )
+    history.record(
+        session,
+        order,
+        WorkOrderStep.ASSIGNED if was_open else WorkOrderStep.REASSIGNED,
+        actor_id,
+    )
     order.version += 1
     if was_open:
         await _announce(session, order)
@@ -540,17 +672,64 @@ async def assign(
     return order
 
 
+async def _add_checks(
+    session: AsyncSession, order: WorkOrder, body: schemas.WorkOrderEdit
+) -> None:
+    if order.status == WorkOrderStatus.DONE.value:
+        raise WorkOrderConflictError("Checklist is locked after completion")
+    if body.template_id:
+        template = await by_id(
+            session, WorkOrderTemplate, order.organisation_id, body.template_id
+        )
+        items: list[dict[str, Any]] = list(template.checks)
+        order.template_id = order.template_id or template.id
+    else:
+        items = [check.model_dump() for check in body.checks or ()]
+    present = await _checks(session, order)
+    if len(present) + len(items) > MAX_CHECKS:
+        raise WorkOrderConflictError(f"An order holds at most {MAX_CHECKS} checks")
+    begin = max((check.position for check in present), default=-1) + 1
+    for position, item in enumerate(items, start=begin):
+        session.add(
+            WorkOrderCheck(
+                organisation_id=order.organisation_id,
+                order_id=order.id,
+                position=position,
+                **item,
+            )
+        )
+
+
 async def edit(
-    session: AsyncSession, org: str, order_id: str, body: schemas.WorkOrderEdit
+    session: AsyncSession,
+    org: str,
+    order_id: str,
+    actor_id: uuid.UUID,
+    body: schemas.WorkOrderEdit,
 ) -> WorkOrder:
     order = await _locked(session, org, order_id, body.version)
-    changes = body.model_dump(exclude_unset=True, exclude={"version"}, mode="python")
+    changes = body.model_dump(
+        include={"title", "due_at", "asset_id"}, exclude_unset=True
+    )
     if "title" in changes:
         order.title = changes["title"]
     if body.priority is not None:
         order.priority = body.priority.value
     if "due_at" in changes:
         order.due_at = changes["due_at"]
+    if body.description is not None:
+        order.description = body.description
+    if body.place is not None:
+        order.place = body.place
+        order.place_kind = None
+        order.place_id = None
+    if "asset_id" in changes:
+        if body.asset_id is not None and body.asset_id != order.asset_id:
+            await active_asset(session, org, body.asset_id)
+        order.asset_id = body.asset_id
+    if body.template_id or body.checks:
+        await _add_checks(session, order, body)
+    history.record(session, order, WorkOrderStep.EDITED, actor_id)
     order.version += 1
     await session.flush()
     return order
@@ -564,15 +743,19 @@ async def tick(
     user_id: uuid.UUID,
     body: schemas.WorkOrderCheckUpdate,
 ) -> WorkOrder:
-    order = await _locked(session, org, order_id, body.version)
-    if order.status == "done":
-        raise WorkOrderConflictError("Checklist is locked after completion")
+    """Set one item. Like a line it needs no version and does not raise it."""
+    order = await _locked(session, org, order_id, None)
     check = await by_id(session, WorkOrderCheck, org, check_id)
     if check.order_id != order.id:
         raise NotFoundError()
+    if (check.done_by is not None) == body.done:
+        return order
+    if order.status == WorkOrderStatus.DONE.value:
+        raise WorkOrderConflictError("Checklist is locked after completion")
+    at = await history.moment(session, order, body.occurred_at)
     check.done_by = user_id if body.done else None
-    check.done_at = utc_now() if body.done else None
-    order.version += 1
+    check.done_at = at if body.done else None
+    check.done_recorded_at = utc_now() if body.done else None
     await session.flush()
     return order
 

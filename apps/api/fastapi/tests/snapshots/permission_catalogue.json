@@ -3326,7 +3326,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Change the title, priority or due time"
+      "description": "Correct a work order and add checks"
     },
     "workorders.orders.pause": {
       "binding": "organisation",

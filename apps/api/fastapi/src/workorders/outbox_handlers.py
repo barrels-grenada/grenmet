@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.organisations import service as organisations
 
-from . import messages, service
+from . import messages, photos, service
 from .dates import end_of_day
 from .models import WorkOrder, WorkOrderPriority, WorkOrderRequest
 from .schemas import Label, Reference, WorkOrderInput
@@ -35,6 +35,10 @@ class WorkOrderOpenPayload(WorkOrderInput):
     description: str = Field(max_length=10000)
     place: str | None = Field(default=None, max_length=200)
     priority: WorkOrderPriority
+    #: Finished photos of the module that asks; the order gets its own copies.
+    photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     #: A Grenada day; the order is due at its end.
     solve_before: date | None = Field(default=None, lt=date(2200, 1, 1))
 
@@ -77,7 +81,10 @@ async def open_order(session: AsyncSession, message: outbox.OutboxMessage) -> No
         place=body.place or PLACE_NOT_GIVEN,
         priority=body.priority.value,
         due_at=end_of_day(body.solve_before) if body.solve_before else None,
+        latitude=body.latitude,
+        longitude=body.longitude,
     )
+    await photos.request_copies(session, order, body.photo_ids)
     _remember(session, body, order)
 
 
@@ -123,12 +130,11 @@ async def _refuse(
         "Refused a work order: product switched off",
         extra={"organisation_id": body.organisation_id},
     )
-    await outbox.enqueue(
+    # A request id is only unique for the module that made it, so the source goes along.
+    asked = f"{body.organisation_id}:{body.source_kind}:{body.source_id}"
+    await messages.publish(
         session,
-        topic=messages.CHANGED_TOPIC,
-        organisation_id=body.organisation_id,
-        dedupe_key=f"refused:{message_id}",
-        payload=messages.WorkOrderChanged(
+        messages.WorkOrderChanged(
             organisation_id=body.organisation_id,
             source_kind=body.source_kind,
             source_id=body.source_id,
@@ -138,5 +144,6 @@ async def _refuse(
             status=messages.REFUSED,
             version=None,
             reason=messages.PRODUCT_OFF,
-        ).model_dump(mode="json"),
+        ),
+        key=f"{asked}:{body.request_id or message_id}:refused",
     )

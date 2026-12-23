@@ -3,10 +3,13 @@
  * Do not edit manually.
  */
 
+import type { WorkOrderCheckCreate } from "./WorkOrderCheckCreate.js";
 import type { WorkOrderPriority } from "./WorkOrderPriority.js";
 
 /**
- * @description A field left out stays as it is. Only the due time can be cleared.
+ * @description A field left out stays as it is. Only the due time and the asset can be cleared.
+ * A new ``place`` clears the reference to a place record. ``checks``, or the checks of
+ * ``template_id``, are added after the ones the order has.
  */
 export type WorkOrderEdit = {
   /**
@@ -15,6 +18,11 @@ export type WorkOrderEdit = {
    */
   version: number;
   title?: string | null;
+  description?: string | null;
+  place?: string | null;
+  asset_id?: string | null;
+  template_id?: string | null;
+  checks?: WorkOrderCheckCreate[] | null;
   priority?: WorkOrderPriority | null;
   due_at?: string | null;
 };

@@ -34,10 +34,13 @@ each organisation and Grenada calendar year.
 
 Use `GET /orders` with `status` for a board column (repeat it for several),
 `mine=true` for a personal assignment, `reported_by_me=true` for own reports,
+`unassigned=true` for outstanding work nobody has, `priority` (repeatable),
 `late=true` for overdue outstanding work, `asset_id` for history, `number`,
 `team`, `source_kind`, `source_id`, `place_kind` or `place_id` for an exact match,
 `place` for the exact place text in any case, or `q` for a literal
-case-insensitive search of the number, title, description and place. Lists accept `page` and `size` and return
+case-insensitive search of the number, title, description and place.
+`sort` is `created` (newest first), `due` (late first, no due time last) or
+`priority`; the last two put work that is over at the end. Lists accept `page` and `size` and return
 `data`, the filtered `count`, `page`, `size` and `total_pages`.
 
 `GET /orders/{order_id}` includes checks, lines and a version starting at 1.
@@ -45,7 +48,15 @@ Every order change requires that `version` in the body and returns the updated
 detail. Reload on a stale version (409). Invalid moves also return 409. Orders,
 checks and lines carry the name beside each account id.
 
-Every POST on an order needs an `Idempotency-Key` header (400 without it). The
+`history` is every step with `what`, `by`, `reason` and three times: `at` counts,
+`recorded_at` is the server's and `occurred_at` is what the phone said. Start,
+pause, complete and a tick take `occurred_at` for work done without signal. It
+counts unless it is in the future or before the step before it.
+
+`GET /orders/summary` counts by status, late, unassigned, to check, and by age of
+outstanding work. `GET /me` gives the account id and the keys held (`can`).
+
+Every POST on an order and a tick need an `Idempotency-Key` header (400 without it). The
 key belongs to one person and one order and is looked at before `version`, so a
 repeated press gets the order as it is now with `Idempotency-Replayed: true`. A
 repeated report gets its first answer. The same key with other content is a 409.
@@ -70,10 +81,13 @@ a line with `returned` true. The audit keeps who had ticked each check.
 Closed and cancelled orders are locked. Only a manager can reopen a closed order.
 The organisation audit retains actor ids and status changes, excluding free text.
 
-- PATCH `/details` with `title`, `priority` or `due_at`. A null `due_at` clears it.
+- PATCH `/details` with `title`, `description`, `place`, `priority`, `asset_id` or
+  `due_at`. A null `asset_id` or `due_at` clears it. A new place clears the place
+  reference. `checks` or `template_id` adds checks before the work is done.
 - `GET /assignees` (not under an order) lists active members, id and name only,
   for who holds the assign key.
-- PATCH `/checks/{check_id}` with `done` before completion.
+- PATCH `/checks/{check_id}` with `done` before completion. It needs no `version`
+  and does not raise it. Setting what is set already changes nothing.
 - POST `/comments` with `text`, or `/lines` with positive `minutes` or a `part`
   and positive `quantity`. Comments, lines and photos need no `version` and do
   not raise it.
@@ -106,19 +120,26 @@ The organisation audit retains actor ids and status changes, excluding free text
   and return to the original day when possible. The row lock and unique
   schedule/date pair protect retries.
 
-## Outbox
+## Messages
 
-Enqueue `workorders.open` with the organisation id on the envelope and
+Enqueue the outbox message `workorders.open`, which only this module reads, with the organisation id on the envelope and
 `organisation_id`, `source_kind`, `source_id`, `request_id`, `title`,
 `description`, `place`, `priority` and optional `solve_before` (a Grenada day; the
-order is due at its end) in the payload. `place` may be empty or null (the order then says
+order is due at its end), `latitude`, `longitude` and `photo_ids` in the payload. `place` may be empty or null (the order then says
 "Not given"). Unknown fields are ignored. A mismatched organisation or invalid payload is
 dead-lettered. Repeat deliveries use the
 same organisation, kind and id as a single source. Automatic orders have no
-human requester. Attach photos separately through storage.
+human requester.
+
+`photo_ids` are finished private photos of the sending module (`inspections` for
+`inspections.finding`) in the same organisation. The worker copies each into the
+order as a line with `from_source`; who may read the order may read the copy. The
+original keeps its own rule. A line without `file_id` is on its way, or could not
+be copied when `photo_missing` is true. The order opens either way.
 
 Opening an order that came from another module, and each later status change,
-enqueues `workorders.changed` in the same transaction with this payload:
+publishes the [integration event](integration-events.md) `workorders.order_changed`
+in the same transaction. Any number of modules can consume it. Its data:
 
 | Field | Value |
 | --- | --- |
@@ -145,3 +166,8 @@ not higher than the last one. When the organisation has no `workorders` entitlem
 the source hears `refused` and no order exists. A closed order cannot be reopened
 (409) while a newer one for the same source is unfinished. The source module owns the
 consumer.
+
+`event_handlers.finding_solved` reads the event `inspections.finding_solved`
+(`organisation_id`, `finding_id`, `solved_by`). It closes the order of that finding when
+the work is done, in the name of the person who solved it. An order that is not done, or
+that this person completed, only gets a `finding_solved` step in its history.

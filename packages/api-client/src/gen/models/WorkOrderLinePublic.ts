@@ -6,9 +6,9 @@
 export type WorkOrderLinePublic = {
   id: string;
   /**
-   * Format: `uuid`
+   * @description Null for a photo that came with the request
    */
-  author_id: string;
+  author_id: string | null;
   author_name?: string | null;
   /**
    * Format: `date-time`
@@ -19,6 +19,12 @@ export type WorkOrderLinePublic = {
   part: string | null;
   quantity: number | null;
   file_id: string | null;
+  /**
+   * @description A photo of the fault, copied from the module that asked. Without `file_id` it is on its way, or missing when `photo_missing` is true
+   * @default false
+   */
+  from_source?: boolean;
+  photo_missing: boolean;
   /**
    * @description The reason done work was sent back
    */

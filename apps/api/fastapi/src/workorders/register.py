@@ -1,6 +1,9 @@
 """Organisation maintenance (ADR-0067). Keep imports safe for the worker probe."""
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "workorders"
+ORDER_CHANGED = f"{PUBLISHER}.order_changed"
 
 
 def _key(action: str, description: str) -> PermissionDef:
@@ -15,11 +18,15 @@ def _key(action: str, description: str) -> PermissionDef:
 DOMAIN = Domain(
     name="workorders",
     mounts=(Mount("workorders.org", "src.workorders.router:router"),),
+    events=(EventDef(ORDER_CHANGED, "src.workorders.messages:WorkOrderChanged"),),
     schemas=("workorders",),
     model_modules=("src.workorders.models",),
     registrations=("src.workorders.audit",),
-    upload_references=("src.workorders.models:WorkOrderLine.file_id",),
-    worker_modules=("src.workorders.outbox_handlers",),
+    upload_references=(
+        "src.workorders.models:WorkOrderLine.file_id",
+        "src.workorders.models:WorkOrderLine.source_file_id",
+    ),
+    worker_modules=("src.workorders.outbox_handlers", "src.workorders.photos"),
     jobs=(WorkerJob("src.workorders.jobs:generate_work_orders", cron={"minute": {5}}),),
     permissions=(
         PermissionDef(
@@ -31,7 +38,7 @@ DOMAIN = Domain(
         _key("orders.report", "Report a maintenance need"),
         _key("orders.read", "Read work orders"),
         _key("orders.assign", "Assign a work order"),
-        _key("orders.edit", "Change the title, priority or due time"),
+        _key("orders.edit", "Correct a work order and add checks"),
         _key("orders.start", "Start or resume work"),
         _key("orders.pause", "Put work on hold"),
         _key("orders.complete", "Mark work done"),

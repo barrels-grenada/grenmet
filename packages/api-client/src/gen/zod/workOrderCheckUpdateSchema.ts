@@ -10,9 +10,9 @@ import * as z from "zod";
  */
 export const workOrderCheckUpdateSchema = z.strictObject({
   /**
-   * Version
+   * Occurred At
    */
-  version: z.int().min(1).max(2147483647),
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Done
    */

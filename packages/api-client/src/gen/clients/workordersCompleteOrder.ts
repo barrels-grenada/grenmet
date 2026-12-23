@@ -13,7 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 import type { WorkOrderDetail } from "../models/WorkOrderDetail.js";
-import type { WorkOrderVersion } from "../models/WorkOrderVersion.js";
+import type { WorkOrderMove } from "../models/WorkOrderMove.js";
 
 type WorkordersCompleteOrderResponses = {
   "200": WorkOrderDetail;
@@ -33,7 +33,7 @@ type WorkordersCompleteOrderResponses = {
 export function workordersCompleteOrder<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: WorkOrderVersion;
+      body: WorkOrderMove;
       path: {
         order_id: string;
       };

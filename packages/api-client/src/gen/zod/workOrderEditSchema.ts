@@ -4,11 +4,14 @@
  */
 
 import * as z from "zod";
+import { workOrderCheckCreateSchema } from "./workOrderCheckCreateSchema.js";
 import { workOrderPrioritySchema } from "./workOrderPrioritySchema.js";
 
 /**
  * WorkOrderEdit
- * A field left out stays as it is. Only the due time can be cleared.
+ * A field left out stays as it is. Only the due time and the asset can be cleared.
+ * A new ``place`` clears the reference to a place record. ``checks``, or the checks of
+ * ``template_id``, are added after the ones the order has.
  */
 export const workOrderEditSchema = z.strictObject({
   /**
@@ -19,6 +22,35 @@ export const workOrderEditSchema = z.strictObject({
    * Title
    */
   title: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Place
+   */
+  place: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Asset Id
+   */
+  asset_id: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Template Id
+   */
+  template_id: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Checks
+   */
+  checks: z
+    .union([
+      z.array(workOrderCheckCreateSchema).min(1).max(100),
+      z.null().nullable(),
+    ])
+    .optional(),
   priority: z.union([workOrderPrioritySchema, z.null().nullable()]).optional(),
   /**
    * Due At

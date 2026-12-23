@@ -4,7 +4,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from src.organisations.dependencies import OrgContext, require_org_permission
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_any_permission,
+    require_org_permission,
+)
+
+from .register import DOMAIN
 
 OrderReader = Annotated[
     OrgContext, Depends(require_org_permission("workorders.orders.read"))
@@ -74,4 +80,9 @@ ScheduleCreator = Annotated[
 ]
 ScheduleEditor = Annotated[
     OrgContext, Depends(require_org_permission("workorders.schedules.update"))
+]
+#: Anyone who holds at least one key of this product.
+Holder = Annotated[
+    OrgContext,
+    Depends(require_org_any_permission(tuple(p.key for p in DOMAIN.permissions))),
 ]

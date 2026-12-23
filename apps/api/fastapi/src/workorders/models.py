@@ -32,6 +32,24 @@ class WorkOrderPriority(str, Enum):
     LOW = "low"
 
 
+class WorkOrderStep(str, Enum):
+    """What happened to an order, in its history."""
+
+    OPENED = "opened"
+    ASSIGNED = "assigned"
+    REASSIGNED = "reassigned"
+    STARTED = "started"
+    PAUSED = "paused"
+    RESUMED = "resumed"
+    COMPLETED = "completed"
+    SENT_BACK = "sent_back"
+    CLOSED = "closed"
+    REOPENED = "reopened"
+    CANCELLED = "cancelled"
+    EDITED = "edited"
+    FINDING_SOLVED = "finding_solved"
+
+
 class WorkOrderRow:
     id: Mapped[str] = mapped_column(
         sa.String(100), primary_key=True, default=lambda: f"wo_{secrets.token_hex(12)}"
@@ -139,6 +157,8 @@ class WorkOrder(WorkOrderRow, Base):
     place: Mapped[str] = mapped_column(sa.String(200))
     place_kind: Mapped[str | None] = mapped_column(sa.String(60))
     place_id: Mapped[str | None] = mapped_column(sa.String(100))
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
     priority: Mapped[str] = mapped_column(sa.String(10))
     category: Mapped[str] = mapped_column(sa.String(100))
     asset_id: Mapped[str | None] = mapped_column(sa.ForeignKey("workorders.asset.id"))
@@ -155,6 +175,8 @@ class WorkOrder(WorkOrderRow, Base):
     version: Mapped[int] = mapped_column(default=1)
     waiting_reason: Mapped[str | None] = mapped_column(sa.String(500))
     waiting_until: Mapped[date | None]
+    waiting_since: Mapped[datetime | None]
+    started_at: Mapped[datetime | None]
     completed_by: Mapped[uuid.UUID | None]
     completed_at: Mapped[datetime | None]
     closed_by: Mapped[uuid.UUID | None]
@@ -208,6 +230,7 @@ class WorkOrderCheck(WorkOrderRow, Base):
     required: Mapped[bool]
     done_by: Mapped[uuid.UUID | None]
     done_at: Mapped[datetime | None]
+    done_recorded_at: Mapped[datetime | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):
@@ -215,6 +238,9 @@ class WorkOrderLine(WorkOrderRow, Base):
 
     A manager can hide one: its content is no longer shown and its photo is
     detached. ``returned`` marks the reason done work was sent back.
+
+    A photo of the fault that came with the request has ``source_file_id`` and no
+    author. The worker copies it into ``file_id``; ``photo_missing`` says it could not.
     """
 
     __tablename__ = "line"
@@ -222,16 +248,42 @@ class WorkOrderLine(WorkOrderRow, Base):
         sa.UniqueConstraint("order_id", "file_id"),
         sa.Index("wo_line_org_idx", "organisation_id"),
         sa.Index("wo_line_file_idx", "file_id"),
+        sa.Index("wo_line_source_file_idx", "source_file_id"),
         {"schema": SCHEMA},
     )
     order_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.work_order.id"))
-    author_id: Mapped[uuid.UUID]
+    author_id: Mapped[uuid.UUID | None]
     text: Mapped[str | None] = mapped_column(sa.Text)
     minutes: Mapped[int | None]
     part: Mapped[str | None] = mapped_column(sa.String(200))
     quantity: Mapped[int | None]
     file_id: Mapped[uuid.UUID | None]
+    source_file_id: Mapped[uuid.UUID | None]
+    photo_missing: Mapped[bool] = mapped_column(default=False)
     returned: Mapped[bool] = mapped_column(default=False)
     hidden_by: Mapped[uuid.UUID | None]
     hidden_at: Mapped[datetime | None]
     hidden_reason: Mapped[str | None] = mapped_column(sa.String(500))
+
+
+class WorkOrderEvent(WorkOrderRow, Base):
+    """One step of an order: who, what, when and why. Append-only.
+
+    ``at`` is the time that counts, ``created_at`` when the server wrote it down and
+    ``occurred_at`` what the phone said. The reason for sending work back stays in its
+    line, so that hiding the line hides it here too."""
+
+    __tablename__ = "order_event"
+    __table_args__ = (
+        sa.Index("wo_event_order_idx", "order_id", "created_at"),
+        sa.Index("wo_event_org_idx", "organisation_id"),
+        sa.Index("wo_event_line_idx", "line_id"),
+        {"schema": SCHEMA},
+    )
+    order_id: Mapped[str] = mapped_column(sa.ForeignKey("workorders.work_order.id"))
+    what: Mapped[str] = mapped_column(sa.String(20))
+    by: Mapped[uuid.UUID | None]
+    at: Mapped[datetime]
+    occurred_at: Mapped[datetime | None]
+    reason: Mapped[str | None] = mapped_column(sa.String(500))
+    line_id: Mapped[str | None] = mapped_column(sa.ForeignKey("workorders.line.id"))

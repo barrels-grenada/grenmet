@@ -37,4 +37,9 @@ export const workOrderCheckPublicSchema = z.strictObject({
    * Done At
    */
   done_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Done Recorded At
+   * When the server wrote the tick down
+   */
+  done_recorded_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

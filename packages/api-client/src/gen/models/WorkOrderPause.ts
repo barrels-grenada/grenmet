@@ -9,6 +9,7 @@ export type WorkOrderPause = {
    * @maximum 2147483647
    */
   version: number;
+  occurred_at?: string | null;
   /**
    * @minLength 1
    * @maxLength 500

@@ -45,6 +45,18 @@ async def post(
     return await client.post(url, headers=key | headers, json=json)
 
 
+async def tick(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    headers: dict[str, str],
+    done: bool = True,
+    **more: Any,
+) -> httpx.Response:
+    key = {"Idempotency-Key": uuid.uuid4().hex}
+    return await client.patch(url, headers=key | headers, json={"done": done, **more})
+
+
 async def world(db: AsyncSession, client: httpx.AsyncClient) -> World:
     owner, manager, officer, reporter = [await make_user(db) for _ in range(4)]
     org = await make_org(
@@ -218,11 +230,7 @@ async def test_lifecycle_lock_audit_and_board(
         )
     ).status_code == 409
     check = f"{url}/checks/{order['checks'][0]['id']}"
-    assert (
-        await async_client.patch(
-            check, headers=officer, json={"version": 3, "done": True}
-        )
-    ).status_code == 200
+    assert (await tick(async_client, check, headers=officer)).status_code == 200
     for path, payload in (
         ("comments", {"text": "Private detail"}),
         ("lines", {"minutes": 20}),
@@ -232,14 +240,14 @@ async def test_lifecycle_lock_audit_and_board(
         assert res.status_code == 200, res.text
     assert (
         await post(
-            async_client, f"{url}/complete", headers=officer, json={"version": 4}
+            async_client, f"{url}/complete", headers=officer, json={"version": 3}
         )
     ).status_code == 200
     assert (
-        await post(async_client, f"{url}/close", headers=officer, json={"version": 5})
+        await post(async_client, f"{url}/close", headers=officer, json={"version": 4})
     ).status_code == 403
     closed = await post(
-        async_client, f"{url}/close", headers=w.headers(), json={"version": 5}
+        async_client, f"{url}/close", headers=w.headers(), json={"version": 4}
     )
     assert closed.json()["status"] == "closed"
     assert len(closed.json()["lines"]) == 3
@@ -249,15 +257,13 @@ async def test_lifecycle_lock_audit_and_board(
         )
     ).status_code == 409
     assert (
-        await async_client.patch(
-            check, headers=officer, json={"version": 6, "done": False}
-        )
+        await tick(async_client, check, headers=officer, done=False)
     ).status_code == 409
     assert (
-        await post(async_client, f"{url}/reopen", headers=officer, json={"version": 6})
+        await post(async_client, f"{url}/reopen", headers=officer, json={"version": 5})
     ).status_code == 403
     reopened = await post(
-        async_client, f"{url}/reopen", headers=w.headers(), json={"version": 6}
+        async_client, f"{url}/reopen", headers=w.headers(), json={"version": 5}
     )
     assert reopened.json()["status"] == "open"
     entries = (

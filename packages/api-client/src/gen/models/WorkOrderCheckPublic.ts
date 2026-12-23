@@ -18,4 +18,8 @@ export type WorkOrderCheckPublic = {
   done_by: string | null;
   done_by_name?: string | null;
   done_at: string | null;
+  /**
+   * @description When the server wrote the tick down
+   */
+  done_recorded_at: string | null;
 };

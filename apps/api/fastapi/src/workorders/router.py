@@ -21,9 +21,12 @@ from .models import (
     WorkOrder,
     WorkOrderAsset,
     WorkOrderCheck,
+    WorkOrderEvent,
     WorkOrderLine,
+    WorkOrderPriority,
     WorkOrderSchedule,
     WorkOrderStatus,
+    WorkOrderStep,
     WorkOrderTemplate,
 )
 
@@ -66,6 +69,7 @@ def _line(line: WorkOrderLine, names: Names) -> schemas.WorkOrderLinePublic:
     view = schemas.WorkOrderLinePublic.model_validate(line, from_attributes=True)
     view.author_name = _name(names, line.author_id)
     view.hidden_by_name = _name(names, line.hidden_by)
+    view.from_source = line.source_file_id is not None
     if line.hidden_at is not None:
         view.text = view.part = None
         view.minutes = view.quantity = None
@@ -73,8 +77,26 @@ def _line(line: WorkOrderLine, names: Names) -> schemas.WorkOrderLinePublic:
     return view
 
 
+def _event(
+    event: WorkOrderEvent, lines: dict[str, WorkOrderLine], names: Names
+) -> schemas.WorkOrderEventPublic:
+    reason = event.reason
+    if event.line_id is not None:
+        line = lines.get(event.line_id)
+        reason = line.text if line is not None and line.hidden_at is None else None
+    return schemas.WorkOrderEventPublic(
+        at=event.at,
+        recorded_at=event.created_at,
+        occurred_at=event.occurred_at,
+        by=event.by,
+        by_name=_name(names, event.by),
+        what=WorkOrderStep(event.what),
+        reason=reason,
+    )
+
+
 async def _detail(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDetail:
-    checks, lines = await service.details(session, order)
+    checks, lines, events = await service.details(session, order)
     names = await _names(
         session,
         (
@@ -82,13 +104,28 @@ async def _detail(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDet
             *(c.done_by for c in checks),
             *(line.author_id for line in lines),
             *(line.hidden_by for line in lines),
+            *(event.by for event in events),
         ),
     )
     return schemas.WorkOrderDetail(
         **_order(order, names).model_dump(),
         checks=[_check(c, names) for c in checks],
         lines=[_line(line, names) for line in lines],
+        history=[_event(e, {line.id: line for line in lines}, names) for e in events],
     )
+
+
+async def _may_name(
+    session: SessionDep, org: OrgContext, template_id: str | None, asset_id: str | None
+) -> None:
+    """Naming a template or an asset shows part of it, so it needs its read key."""
+    if not template_id and not asset_id:
+        return
+    keys = await grants.effective_keys(session, membership=org.membership)
+    if (template_id and "workorders.templates.read" not in keys) or (
+        asset_id and "workorders.assets.read" not in keys
+    ):
+        raise AuthorizationError()
 
 
 async def _saved(session: SessionDep, order: WorkOrder) -> schemas.WorkOrderDetail:
@@ -132,6 +169,39 @@ async def _once(
 
 
 @router.get(
+    "/org/me",
+    response_model=schemas.WorkOrderMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The account id and the work order keys held now. Needs at least one key.",
+    operation_id="workordersGetMe",
+    responses=READ_ERRORS,
+)
+async def me(*, session: SessionDep, org: deps.Holder) -> Any:
+    keys = await grants.effective_keys(session, membership=org.membership)
+    return schemas.WorkOrderMe(
+        user_id=org.user.id,
+        can=sorted(key for key in keys if key.startswith("workorders.")),
+    )
+
+
+@router.get(
+    "/org/orders/summary",
+    response_model=schemas.WorkOrderSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Count the work orders",
+    description=(
+        "By status, late, without anybody, waiting to be checked, and the age of what "
+        "is outstanding."
+    ),
+    operation_id="workordersGetSummary",
+    responses=READ_ERRORS,
+)
+async def summary(*, session: SessionDep, org: deps.OrderReader) -> Any:
+    return await service.summary(session, org.organisation_id)
+
+
+@router.get(
     "/org/orders",
     response_model=PaginatedResponse[schemas.WorkOrderPublic],
     status_code=status.HTTP_200_OK,
@@ -139,7 +209,9 @@ async def _once(
     operation_id="workordersListOrders",
     description=(
         "Filter by status (repeat it for several), own assignments, own reports, "
-        "lateness, asset, place, team, source, number or search text."
+        "lateness, priority, nobody assigned, asset, place, team, source, number or "
+        "search text. `sort`: `created` (newest first), `due` (late first, no due "
+        "time last) or `priority`. Work that is over comes last in the last two."
     ),
     responses=READ_ERRORS,
 )
@@ -154,6 +226,9 @@ async def list_orders(
     mine: bool = False,
     reported_by_me: bool = False,
     late: bool = False,
+    unassigned: bool = False,
+    priority: Annotated[list[WorkOrderPriority] | None, Query(max_length=4)] = None,
+    sort: schemas.WorkOrderSort = schemas.WorkOrderSort.CREATED,
     asset_id: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
     number: Annotated[schemas.SearchText | None, Query(max_length=30)] = None,
     team: Annotated[schemas.SearchText | None, Query(max_length=100)] = None,
@@ -183,6 +258,9 @@ async def list_orders(
         },
         place=place,
         q=q,
+        priorities=priority or (),
+        unassigned=unassigned,
+        sort=sort,
     )
     names = await _names(session, (i for row in rows for i in _people(row)))
     return PaginatedResponse(
@@ -210,13 +288,7 @@ async def report(
     key: idempotency.RequiredIdempotencyKey,
     body: schemas.WorkOrderCreate,
 ) -> Any:
-    # A report-only grant must not turn the response into a template or asset lookup.
-    if body.template_id or body.asset_id:
-        keys = await grants.effective_keys(session, membership=org.membership)
-        if (body.template_id and "workorders.templates.read" not in keys) or (
-            body.asset_id and "workorders.assets.read" not in keys
-        ):
-            raise AuthorizationError()
+    await _may_name(session, org, body.template_id, body.asset_id)
 
     async def handler() -> idempotency.HandlerResult:
         order = await service.report(session, org.organisation_id, org.user.id, body)
@@ -285,8 +357,11 @@ async def assign(
     "/org/orders/{order_id}/details",
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
-    summary="Change the title, priority or due time",
-    description="A field left out stays as it is. A null `due_at` clears the due time.",
+    summary="Correct an order or add checks to it",
+    description=(
+        "A field left out stays as it is. A null `due_at` or `asset_id` clears it. "
+        "Checks, or those of a template, are added until the work is done."
+    ),
     operation_id="workordersEditOrder",
     responses=WRITE_ERRORS,
 )
@@ -297,7 +372,10 @@ async def edit_order(
     order_id: str,
     body: schemas.WorkOrderEdit,
 ) -> Any:
-    order = await service.edit(session, org.organisation_id, order_id, body)
+    await _may_name(session, org, body.template_id, body.asset_id)
+    order = await service.edit(
+        session, org.organisation_id, order_id, org.user.id, body
+    )
     return await _saved(session, order)
 
 
@@ -341,11 +419,11 @@ async def start(
     org: deps.Starter,
     key: idempotency.RequiredIdempotencyKey,
     order_id: str,
-    body: schemas.WorkOrderVersion,
+    body: schemas.WorkOrderMove,
 ) -> Any:
     async def work() -> WorkOrder:
         return await service.start(
-            session, org.organisation_id, order_id, body.version, org.user.id
+            session, org.organisation_id, order_id, org.user.id, body
         )
 
     return await _once(session, response, org, key, order_id, body, "start", work)
@@ -393,7 +471,7 @@ async def complete(
     org: deps.Finisher,
     key: idempotency.RequiredIdempotencyKey,
     order_id: str,
-    body: schemas.WorkOrderVersion,
+    body: schemas.WorkOrderMove,
 ) -> Any:
     async def work() -> WorkOrder:
         return await service.change_status(
@@ -403,6 +481,7 @@ async def complete(
             body.version,
             WorkOrderStatus.DONE,
             actor_id=org.user.id,
+            occurred_at=body.occurred_at,
         )
 
     return await _once(session, response, org, key, order_id, body, "complete", work)
@@ -542,22 +621,31 @@ async def cancel(
     response_model=schemas.WorkOrderDetail,
     status_code=status.HTTP_200_OK,
     summary="Tick or clear a checklist item",
-    description="Record the member completing the check before work is done.",
+    description=(
+        "Before the work is done. Needs no version and does not raise it. Setting "
+        "what is set already changes nothing."
+    ),
     operation_id="workordersUpdateCheck",
     responses=WRITE_ERRORS,
 )
 async def tick(
     *,
     session: SessionDep,
+    response: Response,
     org: deps.Checker,
+    key: idempotency.RequiredIdempotencyKey,
     order_id: str,
     check_id: str,
     body: schemas.WorkOrderCheckUpdate,
 ) -> Any:
-    order = await service.tick(
-        session, org.organisation_id, order_id, check_id, org.user.id, body
+    async def work() -> WorkOrder:
+        return await service.tick(
+            session, org.organisation_id, order_id, check_id, org.user.id, body
+        )
+
+    return await _once(
+        session, response, org, key, order_id, body, f"tick:{check_id}", work
     )
-    return await _saved(session, order)
 
 
 @router.post(

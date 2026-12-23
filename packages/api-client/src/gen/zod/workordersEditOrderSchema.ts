@@ -77,7 +77,9 @@ export const workordersEditOrderErrorSchema = z.union([
 
 /**
  * WorkOrderEdit
- * A field left out stays as it is. Only the due time can be cleared.
+ * A field left out stays as it is. Only the due time and the asset can be cleared.
+ * A new ``place`` clears the reference to a place record. ``checks``, or the checks of
+ * ``template_id``, are added after the ones the order has.
  */
 export const workordersEditOrderBodySchema = workOrderEditSchema;
 

@@ -7,6 +7,8 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseWorkOrderPublicSchema } from "./paginatedResponseWorkOrderPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
+import { workOrderPrioritySchema } from "./workOrderPrioritySchema.js";
+import { workOrderSortSchema } from "./workOrderSortSchema.js";
 import { workOrderStatusSchema } from "./workOrderStatusSchema.js";
 
 /**
@@ -39,6 +41,25 @@ export const workordersListOrdersQueryLateSchema = z
   .boolean()
   .optional()
   .default(false);
+
+/**
+ * Unassigned
+ */
+export const workordersListOrdersQueryUnassignedSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
+ * Priority
+ */
+export const workordersListOrdersQueryPrioritySchema = z
+  .union([z.array(workOrderPrioritySchema).max(4), z.null().nullable()])
+  .optional();
+
+export const workordersListOrdersQuerySortSchema = workOrderSortSchema
+  .optional()
+  .default("created");
 
 /**
  * Asset Id
@@ -186,6 +207,9 @@ export const workordersListOrdersQuerySchema = z.object({
   mine: workordersListOrdersQueryMineSchema,
   reported_by_me: workordersListOrdersQueryReportedByMeSchema,
   late: workordersListOrdersQueryLateSchema,
+  unassigned: workordersListOrdersQueryUnassignedSchema,
+  priority: workordersListOrdersQueryPrioritySchema,
+  sort: workordersListOrdersQuerySortSchema,
   asset_id: workordersListOrdersQueryAssetIdSchema,
   number: workordersListOrdersQueryNumberSchema,
   team: workordersListOrdersQueryTeamSchema,

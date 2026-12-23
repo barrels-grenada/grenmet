@@ -14,6 +14,7 @@ from src import outbox
 from src.database import async_session_factory
 from src.workorders import schedules
 from src.workorders.models import WorkOrder
+from tests.workorders.conftest import TOPIC
 from tests.workorders.test_routes import (
     API,
     ASSET,
@@ -191,12 +192,14 @@ async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
     assert second.json()["team"] is None
     assert second.json()["assigned_to"] == str(w.officer.id)
     sent = await db_async.scalars(
-        select(outbox.Outbox).where(
+        select(outbox.Outbox)
+        .where(
             outbox.Outbox.organisation_id == w.org,
-            outbox.Outbox.topic == "workorders.changed",
+            outbox.Outbox.topic == TOPIC,
         )
+        .order_by(outbox.Outbox.payload["data"]["version"].as_integer())
     )
-    assert [m.payload["status"] for m in sent] == ["open", "assigned"]
+    assert [m.payload["data"]["status"] for m in sent] == ["open", "assigned"]
 
 
 async def test_a_closed_order_refuses_every_write_but_reopening(

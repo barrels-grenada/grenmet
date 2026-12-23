@@ -13,6 +13,8 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { PaginatedResponseWorkOrderPublic } from "../models/PaginatedResponseWorkOrderPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkOrderPriority } from "../models/WorkOrderPriority.js";
+import type { WorkOrderSort } from "../models/WorkOrderSort.js";
 import type { WorkOrderStatus } from "../models/WorkOrderStatus.js";
 
 type WorkordersListOrdersResponses = {
@@ -26,7 +28,7 @@ type WorkordersListOrdersResponses = {
 
 /**
  * `GET /api/v1/workorders/org/orders`
- * @description Filter by status (repeat it for several), own assignments, own reports, lateness, asset, place, team, source, number or search text.
+ * @description Filter by status (repeat it for several), own assignments, own reports, lateness, priority, nobody assigned, asset, place, team, source, number or search text. `sort`: `created` (newest first), `due` (late first, no due time last) or `priority`. Work that is over comes last in the last two.
  * @summary List work orders
  */
 export function workordersListOrders<ThrowOnError extends boolean = true>(
@@ -39,6 +41,9 @@ export function workordersListOrders<ThrowOnError extends boolean = true>(
         mine?: boolean;
         reported_by_me?: boolean;
         late?: boolean;
+        unassigned?: boolean;
+        priority?: WorkOrderPriority[] | null;
+        sort?: WorkOrderSort;
         asset_id?: string | null;
         number?: string | null;
         team?: string | null;

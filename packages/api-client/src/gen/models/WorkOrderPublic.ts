@@ -50,6 +50,10 @@ export type WorkOrderPublic = {
   team: string | null;
   waiting_reason: string | null;
   waiting_until: string | null;
+  waiting_since: string | null;
+  started_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
   completed_by: string | null;
   completed_by_name?: string | null;
   completed_at: string | null;

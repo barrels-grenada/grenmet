@@ -17,6 +17,7 @@ from src.audit.models import AuditEntry
 from src.idempotency import IdempotencyKey
 from src.organisations import service as organisations
 from src.workorders.models import WorkOrder
+from tests.workorders.conftest import SECOND_TOPIC, TOPIC
 from tests.workorders.test_routes import (
     API,
     ASSET,
@@ -25,6 +26,7 @@ from tests.workorders.test_routes import (
     World,
     create,
     post,
+    tick,
     world,
 )
 
@@ -58,11 +60,7 @@ async def _done(
     )
     for check in row["checks"]:
         row = await _ok(
-            await client.patch(
-                f"{url}/checks/{check['id']}",
-                headers=officer,
-                json={"version": row["version"], "done": True},
-            )
+            await tick(client, f"{url}/checks/{check['id']}", headers=officer)
         )
     row = await _ok(
         await post(
@@ -498,11 +496,11 @@ async def test_the_source_hears_a_refusal_when_the_product_is_off(
             select(outbox.Outbox)
             .where(
                 outbox.Outbox.organisation_id == w.org,
-                outbox.Outbox.topic == "workorders.changed",
+                outbox.Outbox.topic == TOPIC,
             )
             .order_by(outbox.Outbox.created_at)
         )
-        return [row.payload for row in rows]
+        return [row.payload["data"] for row in rows]
 
     for enabled in (False, True):
         await organisations.set_app_enabled(
@@ -550,10 +548,10 @@ async def _heard(db: AsyncSession, org: str) -> dict[uuid.UUID, dict[str, Any]]:
     rows = await db.scalars(
         select(outbox.Outbox).where(
             outbox.Outbox.organisation_id == org,
-            outbox.Outbox.topic == "workorders.changed",
+            outbox.Outbox.topic == TOPIC,
         )
     )
-    return {row.id: row.payload for row in rows}
+    return {row.id: row.payload["data"] for row in rows}
 
 
 async def _request(
@@ -649,8 +647,22 @@ async def test_the_messages_of_inspections_and_ours_stay_the_same(
     if importlib.util.find_spec("src.inspections") is not None:
         theirs = importlib.import_module("src.inspections.messages")
         assert set(theirs.WorkOrderOpen.model_fields) == set(EXAMPLES["open"])
-        for message in said.values():
-            theirs.WorkOrderChanged.model_validate(message)
+
+
+async def test_every_reader_hears_each_change_and_a_shared_request_id_hides_none(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Two organisations may choose the same request id: both hear their refusal."""
+    for w in [await world(db_async, async_client) for _ in range(2)]:
+        await _switch(db_async, w, False)
+        assert await _request(db_async, w, "finding-1", "same-id") is not None
+        readers = await db_async.scalars(
+            select(outbox.Outbox.topic).where(
+                outbox.Outbox.organisation_id == w.org,
+                outbox.Outbox.topic.in_((TOPIC, SECOND_TOPIC)),
+            )
+        )
+        assert set(readers) == {TOPIC, SECOND_TOPIC}
 
 
 async def test_a_new_request_opens_a_new_order_only_when_the_last_one_ended(

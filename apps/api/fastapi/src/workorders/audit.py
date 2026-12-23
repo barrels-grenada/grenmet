@@ -21,6 +21,8 @@ def register() -> None:
                 "source_kind",
                 "waiting_reason",
                 "cancel_reason",
+                "latitude",
+                "longitude",
             ),
         ),
         (

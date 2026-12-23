@@ -123,6 +123,10 @@ def upgrade() -> None:
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("waiting_reason", sa.String(length=500), nullable=True),
         sa.Column("waiting_until", sa.Date(), nullable=True),
+        sa.Column("waiting_since", sa.DateTime(), nullable=True),
+        sa.Column("started_at", sa.DateTime(), nullable=True),
+        sa.Column("latitude", sa.Float(), nullable=True),
+        sa.Column("longitude", sa.Float(), nullable=True),
         sa.Column("completed_by", sa.Uuid(), nullable=True),
         sa.Column("completed_at", sa.DateTime(), nullable=True),
         sa.Column("closed_by", sa.Uuid(), nullable=True),
@@ -184,6 +188,7 @@ def upgrade() -> None:
         sa.Column("required", sa.Boolean(), nullable=False),
         sa.Column("done_by", sa.Uuid(), nullable=True),
         sa.Column("done_at", sa.DateTime(), nullable=True),
+        sa.Column("done_recorded_at", sa.DateTime(), nullable=True),
         sa.Column("id", sa.String(length=100), nullable=False),
         sa.Column("organisation_id", sa.String(length=100), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
@@ -207,12 +212,14 @@ def upgrade() -> None:
     op.create_table(
         "line",
         sa.Column("order_id", sa.String(length=100), nullable=False),
-        sa.Column("author_id", sa.Uuid(), nullable=False),
+        sa.Column("author_id", sa.Uuid(), nullable=True),
         sa.Column("text", sa.Text(), nullable=True),
         sa.Column("minutes", sa.Integer(), nullable=True),
         sa.Column("part", sa.String(length=200), nullable=True),
         sa.Column("quantity", sa.Integer(), nullable=True),
         sa.Column("file_id", sa.Uuid(), nullable=True),
+        sa.Column("source_file_id", sa.Uuid(), nullable=True),
+        sa.Column("photo_missing", sa.Boolean(), nullable=False),
         sa.Column("returned", sa.Boolean(), nullable=False),
         sa.Column("hidden_by", sa.Uuid(), nullable=True),
         sa.Column("hidden_at", sa.DateTime(), nullable=True),
@@ -362,6 +369,65 @@ def upgrade() -> None:
         unique=False,
         schema="workorders",
     )
+    op.create_table(
+        "order_event",
+        sa.Column("order_id", sa.String(length=100), nullable=False),
+        sa.Column("what", sa.String(length=20), nullable=False),
+        sa.Column("by", sa.Uuid(), nullable=True),
+        sa.Column("at", sa.DateTime(), nullable=False),
+        sa.Column("occurred_at", sa.DateTime(), nullable=True),
+        sa.Column("reason", sa.String(length=500), nullable=True),
+        sa.Column("line_id", sa.String(length=100), nullable=True),
+        sa.Column("id", sa.String(length=100), nullable=False),
+        sa.Column("organisation_id", sa.String(length=100), nullable=False),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["line_id"],
+            ["workorders.line.id"],
+            name=op.f("order_event_line_id_fkey"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["order_id"],
+            ["workorders.work_order.id"],
+            name=op.f("order_event_order_id_fkey"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["organisation_id"],
+            ["org.organisation.id"],
+            name=op.f("order_event_organisation_id_fkey"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("order_event_pkey")),
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_line_source_file_idx",
+        "line",
+        ["source_file_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_event_order_idx",
+        "order_event",
+        ["order_id", "created_at"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_event_org_idx",
+        "order_event",
+        ["organisation_id"],
+        unique=False,
+        schema="workorders",
+    )
+    op.create_index(
+        "wo_event_line_idx",
+        "order_event",
+        ["line_id"],
+        unique=False,
+        schema="workorders",
+    )
 
 
 def downgrade() -> None:
@@ -378,6 +444,7 @@ def downgrade() -> None:
     op.drop_index("wo_asset_idx", table_name="work_order", schema="workorders")
     op.drop_index("wo_schedule_due_idx", table_name="schedule", schema="workorders")
     op.drop_index("wo_template_org_idx", table_name="template", schema="workorders")
+    op.drop_table("order_event", schema="workorders")
     op.drop_table("source_request", schema="workorders")
     op.drop_table("line", schema="workorders")
     op.drop_table("order_check", schema="workorders")

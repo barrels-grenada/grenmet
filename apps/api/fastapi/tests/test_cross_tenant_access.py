@@ -1840,9 +1840,7 @@ CASES: list[Case] = [
     ),
     Case("GET", WO, maintenance),
     Case("PATCH", WO, maintenance, {"version": 1, "team": "Maintenance"}),
-    Case(
-        "PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"version": 1, "done": True}
-    ),
+    Case("PATCH", f"{WO}/checks/{{check_id}}", maintenance, {"done": True}),
     Case("POST", f"{WO}/comments", maintenance, {"text": "Checked"}),
     Case("POST", f"{WO}/lines", maintenance, {"minutes": 10}),
     Case("POST", f"{WO}/lines/{{line_id}}/hide", maintenance, {"reason": "A name"}),

@@ -1,8 +1,7 @@
 """All status writes. The caller holds the work order row lock."""
 
 import uuid
-
-from src.utils.datetime import utc_now
+from datetime import datetime
 
 from .exceptions import WorkOrderConflictError
 from .models import WorkOrder, WorkOrderStatus
@@ -20,19 +19,22 @@ TRANSITIONS: dict[str, frozenset[str]] = {
 
 
 def move_order(
-    order: WorkOrder, target: WorkOrderStatus, *, actor_id: uuid.UUID
+    order: WorkOrder, target: WorkOrderStatus, *, actor_id: uuid.UUID, at: datetime
 ) -> None:
-    """Move ``order`` and stamp what the move implies."""
+    """Move ``order`` and stamp what the move implies, at the time that counts."""
     if target.value not in TRANSITIONS[order.status]:
         raise WorkOrderConflictError("The work order cannot make that change")
     order.waiting_reason = None
     order.waiting_until = None
+    order.waiting_since = at if target == WorkOrderStatus.WAITING else None
+    if target == WorkOrderStatus.IN_PROGRESS and order.started_at is None:
+        order.started_at = at
     if target == WorkOrderStatus.DONE:
         order.completed_by = actor_id
-        order.completed_at = utc_now()
+        order.completed_at = at
     elif target == WorkOrderStatus.CLOSED:
         order.closed_by = actor_id
-        order.closed_at = utc_now()
+        order.closed_at = at
     else:
         order.completed_by = None
         order.completed_at = None
@@ -41,4 +43,5 @@ def move_order(
     if target == WorkOrderStatus.OPEN:
         order.assigned_to = None
         order.team = None
+        order.started_at = None
     order.status = target.value

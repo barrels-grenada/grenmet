@@ -67,8 +67,8 @@ export function workordersEditOrderMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/workorders/org/orders/{order_id}/details`
- * @description A field left out stays as it is. A null `due_at` clears the due time.
- * @summary Change the title, priority or due time
+ * @description A field left out stays as it is. A null `due_at` or `asset_id` clears it. Checks, or those of a template, are added until the work is done.
+ * @summary Correct an order or add checks to it
  */
 export function useWorkordersEditOrder<TContext>(
   options: {

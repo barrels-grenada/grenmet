@@ -1,0 +1,592 @@
+"""What the screens need: order, history, phone times, photos of the fault, counts."""
+
+import io
+import uuid
+from datetime import timedelta
+from typing import Any
+
+import httpx
+import pytest
+from PIL import Image
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import integration_events, outbox
+from src.domain_manifest import Domain, EventConsumer, EventDef
+from src.integration_events import EventCatalogue
+from src.models import BaseModel
+from src.storage import service as storage
+from src.storage import uploads
+from src.storage.models import OrgUpload
+from src.utils.datetime import utc_now
+from src.workorders.models import WorkOrder, WorkOrderEvent
+from src.workorders.register import DOMAIN
+from tests.incidents.test_attachments_and_links import _upload
+from tests.organisations.support import headers_for
+from tests.storage.test_uploads import FakeStore
+from tests.workorders.test_routes import (
+    API,
+    ASSET,
+    ORDER,
+    TEMPLATE,
+    World,
+    create,
+    post,
+    tick,
+    world,
+)
+
+pytestmark = pytest.mark.asyncio
+SOLVED = "inspections.finding_solved"
+COPY = "workorders.copy_photo"
+
+
+async def _ok(res: httpx.Response) -> dict[str, Any]:
+    assert res.status_code in (200, 201), res.text
+    data: dict[str, Any] = res.json()
+    return data
+
+
+async def _get(client: httpx.AsyncClient, w: World, path: str, **params: Any) -> Any:
+    return await _ok(
+        await client.get(f"{API}/{path}", headers=w.headers(), params=params)
+    )
+
+
+async def _assigned(client: httpx.AsyncClient, w: World, order_id: str) -> str:
+    url = f"{API}/orders/{order_id}"
+    await _ok(
+        await client.patch(
+            url,
+            headers=w.headers(),
+            json={"version": 1, "assigned_to": str(w.officer.id)},
+        )
+    )
+    return url
+
+
+async def _from_finding(
+    db: AsyncSession, w: World, finding: str, **more: Any
+) -> WorkOrder:
+    await outbox.enqueue(
+        db,
+        topic="workorders.open",
+        organisation_id=w.org,
+        dedupe_key=uuid.uuid4().hex,
+        payload={
+            "organisation_id": w.org,
+            "source_kind": "inspections.finding",
+            "source_id": finding,
+            "request_id": uuid.uuid4().hex,
+            "title": "Cracked sign",
+            "description": "",
+            "place": None,
+            "priority": "high",
+            **more,
+        },
+    )
+    await db.commit()
+    await outbox.drain(db, only_topics=["workorders.open"])
+    order = await db.scalar(select(WorkOrder).where(WorkOrder.source_id == finding))
+    assert order is not None
+    return order
+
+
+# --- W1, W8, W10: the list and the counts ----------------------------------------------
+
+
+async def test_sorting_filters_and_the_summary(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    other = await world(db_async, async_client)
+    await create(async_client, other, "orders", **ORDER)
+    now = utc_now()
+    ids = {}
+    for name, priority, due, age in (
+        ("over", "urgent", -9, 0),
+        ("none", "low", None, 40),
+        ("soon", "low", 3, 20),
+        ("late", "normal", -2, 8),
+        ("fresh", "high", 5, 7),
+    ):
+        body = {**ORDER, "title": name, "priority": priority}
+        body["due_at"] = (
+            None if due is None else (now + timedelta(days=due)).isoformat()
+        )
+        row = await create(async_client, w, "orders", **body)
+        ids[name] = row["id"]
+        await db_async.execute(
+            update(WorkOrder)
+            .where(WorkOrder.id == row["id"])
+            .values(created_at=now - timedelta(days=age, minutes=1))
+        )
+    await db_async.commit()
+    await _ok(
+        await post(
+            async_client,
+            f"{API}/orders/{ids['over']}/cancel",
+            headers=w.headers(),
+            json={"version": 1, "reason": "Twice"},
+        )
+    )
+    await _assigned(async_client, w, ids["soon"])
+
+    async def titles(**params: Any) -> list[str]:
+        page = await _get(async_client, w, "orders", **params)
+        return [row["title"] for row in page["data"]]
+
+    assert await titles(sort="due") == ["late", "soon", "fresh", "none", "over"]
+    assert await titles(sort="priority") == ["fresh", "late", "soon", "none", "over"]
+    assert await titles() == ["over", "fresh", "late", "soon", "none"]
+    assert set(await titles(unassigned="true")) == {"none", "late", "fresh"}
+    assert set(await titles(priority=["high", "normal"])) == {"fresh", "late"}
+    counts = await _get(async_client, w, "orders/summary")
+    assert counts["by_status"] == {
+        "open": 3,
+        "assigned": 1,
+        "in_progress": 0,
+        "waiting": 0,
+        "done": 0,
+        "closed": 0,
+        "cancelled": 1,
+    }
+    assert (counts["late"], counts["unassigned"], counts["to_check"]) == (1, 3, 0)
+    assert counts["age"] == {"days_0_to_7": 1, "days_8_to_30": 2, "over_30_days": 1}
+    refused = await async_client.get(
+        f"{API}/orders/summary", headers=w.headers(w.reporter)
+    )
+    assert refused.status_code == 403
+
+
+# --- W9: what may I do -------------------------------------------------------------------
+
+
+async def test_me_names_the_keys_held(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    url = f"{API}/me"
+    mine = await _ok(await async_client.get(url, headers=w.headers(w.reporter)))
+    assert mine == {"user_id": str(w.reporter.id), "can": ["workorders.orders.report"]}
+    officer = await _ok(await async_client.get(url, headers=w.headers(w.officer)))
+    assert "workorders.orders.start" in officer["can"]
+    assert "workorders.orders.close" not in officer["can"]
+    stranger = await world(db_async, async_client)
+    res = await async_client.get(url, headers=headers_for(stranger.owner, w.org))
+    assert res.status_code == 404
+
+
+# --- W2, W4, W11: ticks, history, the phone's time -----------------------------------------
+
+
+async def test_ticks_made_without_signal_all_arrive(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    checks = [{"label": "Safe", "required": True}, {"label": "Clean"}]
+    template = await create(
+        async_client, w, "templates", **{**TEMPLATE, "checks": checks}
+    )
+    order = await create(async_client, w, "orders", **ORDER, template_id=template["id"])
+    url = await _assigned(async_client, w, order["id"])
+    officer = w.headers(w.officer)
+    await _ok(
+        await post(async_client, f"{url}/start", headers=officer, json={"version": 2})
+    )
+    bare = await async_client.patch(
+        f"{url}/checks/{order['checks'][0]['id']}", headers=officer, json={"done": True}
+    )
+    assert bare.status_code == 400
+    for check in order["checks"]:
+        row = await _ok(
+            await tick(async_client, f"{url}/checks/{check['id']}", headers=officer)
+        )
+    assert row["version"] == 3
+    first = row["checks"][0]
+    # Somebody else setting what is set already changes neither the name nor the time.
+    again = await _ok(
+        await tick(async_client, f"{url}/checks/{first['id']}", headers=w.headers())
+    )
+    assert again["checks"][0] == first
+    done = await _ok(
+        await post(
+            async_client, f"{url}/complete", headers=officer, json={"version": 3}
+        )
+    )
+    # The late repeat of a tick is no error after completion either.
+    late = await tick(async_client, f"{url}/checks/{first['id']}", headers=officer)
+    assert (done["status"], late.status_code) == ("done", 200)
+
+
+async def test_the_history_keeps_reasons_names_and_both_times(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    order = await create(async_client, w, "orders", **ORDER)
+    url = await _assigned(async_client, w, order["id"])
+    # The order was given out three hours ago; the phone had no signal since.
+    now = utc_now().replace(microsecond=0)
+    await db_async.execute(
+        update(WorkOrderEvent)
+        .where(WorkOrderEvent.order_id == order["id"])
+        .values(at=now - timedelta(hours=3))
+    )
+    await db_async.commit()
+    officer = w.headers(w.officer)
+
+    def ago(minutes: int) -> str:
+        return (now - timedelta(minutes=minutes)).isoformat() + "Z"
+
+    async def step(action: str, version: int, minutes: int, **more: Any) -> Any:
+        return await _ok(
+            await post(
+                async_client,
+                f"{url}/{action}",
+                headers=officer,
+                json={"version": version, "occurred_at": ago(minutes), **more},
+            )
+        )
+
+    row = await step("start", 2, 120)
+    assert row["started_at"] == ago(120)
+    # A correction from the office in between does not make the phone's time wrong.
+    await _ok(
+        await async_client.patch(
+            f"{url}/details", headers=w.headers(), json={"version": 3, "title": "Lamp"}
+        )
+    )
+    row = await step("pause", 4, 90, reason="No lamp")
+    assert (row["waiting_since"], row["waiting_reason"]) == (ago(90), "No lamp")
+    row = await step("start", 5, 60)
+    assert (row["waiting_since"], row["started_at"]) == (None, ago(120))
+    # Before the last step, and in the future: the server's time counts instead.
+    row = await step("pause", 6, 100, reason="Rain")
+    assert row["waiting_since"] not in (ago(100), None)
+    row = await step("start", 7, -30)
+    history = row["history"]
+    assert [entry["what"] for entry in history] == [
+        "opened",
+        "assigned",
+        "started",
+        "edited",
+        "paused",
+        "resumed",
+        "paused",
+        "resumed",
+    ]
+    assert [entry["reason"] for entry in history if entry["reason"]] == [
+        "No lamp",
+        "Rain",
+    ]
+    assert history[2]["at"] == history[2]["occurred_at"] == ago(120)
+    assert history[2]["recorded_at"] >= ago(0)
+    assert history[2]["by"] == str(w.officer.id)
+    assert history[2]["by_name"] == "Test User"
+    assert history[-1]["occurred_at"] == ago(-30)
+    assert history[-1]["at"] == history[-1]["recorded_at"]
+
+
+async def test_hiding_the_reason_for_sending_back_hides_it_in_the_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    order = await create(async_client, w, "orders", **ORDER)
+    url = await _assigned(async_client, w, order["id"])
+    for version, action in ((2, "start"), (3, "complete")):
+        await _ok(
+            await post(
+                async_client,
+                f"{url}/{action}",
+                headers=w.headers(w.officer),
+                json={"version": version},
+            )
+        )
+    back = await _ok(
+        await post(
+            async_client,
+            f"{url}/resume",
+            headers=w.headers(),
+            json={"version": 4, "reason": "Mr Visitor fell"},
+        )
+    )
+    assert back["history"][-1]["what"] == "sent_back"
+    assert back["history"][-1]["reason"] == "Mr Visitor fell"
+    hidden = await post(
+        async_client,
+        f"{url}/lines/{back['lines'][0]['id']}/hide",
+        headers=w.headers(),
+        json={"reason": "A name"},
+    )
+    assert hidden.status_code == 200
+    assert "Visitor" not in hidden.text
+
+
+# --- W5, W6: correcting an order and giving it a checklist -----------------------------------
+
+
+async def test_an_order_without_a_place_or_checks_can_be_put_right(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w, other = (
+        await world(db_async, async_client),
+        await world(db_async, async_client),
+    )
+    order = await _from_finding(db_async, w, uuid.uuid4().hex)
+    assert order.place == "Not given"
+    url = f"{API}/orders/{order.id}/details"
+    asset = await create(async_client, w, "assets", **ASSET)
+    foreign = await create(async_client, other, "assets", **ASSET)
+    template = await create(async_client, w, "templates", **TEMPLATE)
+
+    async def change(version: int, **body: Any) -> httpx.Response:
+        return await async_client.patch(
+            url, headers=w.headers(), json={"version": version, **body}
+        )
+
+    row = await _ok(
+        await change(1, place="Stand 3", description="Left side", asset_id=asset["id"])
+    )
+    assert (row["place"], row["description"], row["asset_id"]) == (
+        "Stand 3",
+        "Left side",
+        asset["id"],
+    )
+    assert (await change(2, asset_id=foreign["id"])).status_code == 404
+    row = await _ok(await change(2, template_id=template["id"], asset_id=None))
+    assert row["asset_id"] is None
+    first = len(TEMPLATE["checks"])
+    assert len(row["checks"]) == first
+    row = await _ok(await change(3, checks=[{"label": "Lamp lit", "required": True}]))
+    assert row["checks"][-1]["label"] == "Lamp lit"
+    assert [check["position"] for check in row["checks"]] == list(range(first + 1))
+    for body in (
+        {"checks": [{"label": "A"}], "template_id": template["id"]},
+        {"checks": []},
+        {"place": None},
+    ):
+        assert (await change(4, **body)).status_code == 422, body
+    # The new required check holds the work back; after completion none can be added.
+    await _ok(
+        await async_client.patch(
+            f"{API}/orders/{order.id}",
+            headers=w.headers(),
+            json={"version": 4, "team": "Electrical"},
+        )
+    )
+    path = f"{API}/orders/{order.id}"
+    await _ok(
+        await post(
+            async_client, f"{path}/start", headers=w.headers(), json={"version": 5}
+        )
+    )
+    early = await post(
+        async_client, f"{path}/complete", headers=w.headers(), json={"version": 6}
+    )
+    assert early.status_code == 409
+    for check in row["checks"]:
+        await _ok(
+            await tick(
+                async_client, f"{path}/checks/{check['id']}", headers=w.headers()
+            )
+        )
+    await _ok(
+        await post(
+            async_client, f"{path}/complete", headers=w.headers(), json={"version": 6}
+        )
+    )
+    assert (await change(7, checks=[{"label": "More"}])).status_code == 409
+
+
+# --- W3: the photos of the fault ----------------------------------------------------------
+
+
+@pytest.fixture
+def store(monkeypatch: pytest.MonkeyPatch) -> FakeStore:
+    """The fake store with real JPEG bytes, and the photo purpose of inspections until
+    that module is in the same tree."""
+    fake = FakeStore()
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), (10, 20, 30)).save(buffer, "JPEG")
+    monkeypatch.setattr(fake, "get_object", lambda _key: buffer.getvalue())
+    monkeypatch.setattr(storage, "storage_service", fake)
+    if "inspection-photo" not in uploads.PURPOSES:
+        monkeypatch.setitem(
+            uploads.PURPOSES,
+            "inspection-photo",
+            uploads.Purpose(
+                app="inspections",
+                max_bytes=10 * 1024 * 1024,
+                public=False,
+                strip_metadata=True,
+                read_key="inspections.findings.read",
+            ),
+        )
+    return fake
+
+
+async def test_photos_of_the_fault_are_copied_and_only_the_senders_own(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, store: FakeStore
+) -> None:
+    w, other = (
+        await world(db_async, async_client),
+        await world(db_async, async_client),
+    )
+    photo = "inspection-photo"
+    good = await _upload(db_async, w.org, w.owner, app="inspections", purpose=photo)
+    foreign = await _upload(
+        db_async, other.org, other.owner, app="inspections", purpose=photo
+    )
+    private = await _upload(
+        db_async, w.org, w.owner, app="incidents", purpose="incident-photo"
+    )
+    unfinished = await _upload(
+        db_async, w.org, w.owner, app="inspections", purpose=photo, complete=False
+    )
+    order = await _from_finding(
+        db_async,
+        w,
+        uuid.uuid4().hex,
+        photo_ids=[str(i) for i in (good, foreign, private, unfinished)],
+        latitude=12.0042,
+        longitude=-61.7862,
+    )
+    row = await _get(async_client, w, f"orders/{order.id}")
+    assert (row["latitude"], row["longitude"]) == (12.0042, -61.7862)
+    assert len(row["lines"]) == 4
+    assert all(line["from_source"] and not line["file_id"] for line in row["lines"])
+    await outbox.drain(db_async, only_topics=[COPY])
+    row = await _get(async_client, w, f"orders/{order.id}")
+    copied = [line for line in row["lines"] if line["file_id"]]
+    assert len(copied) == 1
+    assert [line["photo_missing"] for line in row["lines"]].count(True) == 3
+    copy = await db_async.get(OrgUpload, uuid.UUID(copied[0]["file_id"]))
+    assert copy is not None
+    assert copy.id != good
+    assert (copy.organisation_id, copy.purpose) == (w.org, "workorder-photo")
+    assert set(store.objects) == {copy.object_key}
+    assert store.deleted == []
+    read = f"/api/v1/storage/files/{copy.id}"
+    officer = await async_client.get(read, headers=w.headers(w.officer))
+    reporter = await async_client.get(read, headers=w.headers(w.reporter))
+    assert (officer.status_code, reporter.status_code) == (200, 404)
+    original = f"/api/v1/storage/files/{good}"
+    assert (
+        await async_client.get(original, headers=w.headers(w.officer))
+    ).status_code == 404
+
+
+async def test_a_failing_store_leaves_the_order_with_photo_missing(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    good = await _upload(
+        db_async, w.org, w.owner, app="inspections", purpose="inspection-photo"
+    )
+
+    def broken(*_args: Any, **_kwargs: Any) -> bytes:
+        raise RuntimeError("storage is down")
+
+    monkeypatch.setattr(store, "get_object", broken)
+    order = await _from_finding(db_async, w, uuid.uuid4().hex, photo_ids=[str(good)])
+    # A failed delivery rolls back, which expires every loaded row.
+    path, headers = f"{API}/orders/{order.id}", w.headers()
+    later = utc_now()
+    for attempt in range(outbox.MAX_ATTEMPTS):
+        row = await _ok(await async_client.get(path, headers=headers))
+        assert row["lines"][0]["photo_missing"] is False, attempt
+        later += timedelta(hours=2)
+        await outbox.drain(db_async, only_topics=[COPY], now=later)
+    row = await _ok(await async_client.get(path, headers=headers))
+    assert row["status"] == "open"
+    assert row["lines"][0]["photo_missing"] is True
+    assert row["lines"][0]["file_id"] is None
+
+
+# --- W7: a solved finding closes its order ----------------------------------------------------
+
+
+class Solved(BaseModel):
+    organisation_id: str
+    finding_id: str
+    solved_by: uuid.UUID
+
+
+@pytest.fixture
+def solved_event(monkeypatch: pytest.MonkeyPatch) -> str:
+    """A stand-in for the event until the inspections module is in the same tree."""
+    reader = "solvedspy"
+    found = EventCatalogue.from_domains(
+        (
+            Domain(
+                name=DOMAIN.name,
+                events=DOMAIN.events,
+            ),
+            Domain(
+                name="inspections",
+                events=(EventDef(SOLVED, f"{__name__}:Solved"),),
+            ),
+            Domain(
+                name=reader,
+                consumes=(
+                    EventConsumer(
+                        SOLVED, "src.workorders.event_handlers:finding_solved"
+                    ),
+                ),
+            ),
+        )
+    )
+    monkeypatch.setattr(integration_events, "catalogue", lambda: found)
+    integration_events.install(found)
+    return f"event:{reader}:{SOLVED}"
+
+
+async def test_a_solved_finding_closes_done_work_by_the_same_rule(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, solved_event: str
+) -> None:
+    w = await world(db_async, async_client)
+
+    async def solve(finding: str, person: uuid.UUID) -> None:
+        await integration_events.publish(
+            db_async,
+            publisher="inspections",
+            event=SOLVED,
+            data=Solved(organisation_id=w.org, finding_id=finding, solved_by=person),
+            key=uuid.uuid4().hex,
+            organisation_id=w.org,
+        )
+        await db_async.commit()
+        await outbox.drain(db_async, only_topics=[solved_event])
+
+    finding = uuid.uuid4().hex
+    order = await _from_finding(db_async, w, finding)
+    # Not begun yet: only a note.
+    await solve(finding, w.manager.id)
+    row = await _get(async_client, w, f"orders/{order.id}")
+    assert (row["status"], row["history"][-1]["what"]) == ("open", "finding_solved")
+    url = await _assigned(async_client, w, order.id)
+    for version, action in ((2, "start"), (3, "complete")):
+        await _ok(
+            await post(
+                async_client,
+                f"{url}/{action}",
+                headers=w.headers(w.officer),
+                json={"version": version},
+            )
+        )
+    # Whoever repaired it does not close it this way either.
+    await solve(finding, w.officer.id)
+    row = await _get(async_client, w, f"orders/{order.id}")
+    assert row["status"] == "done"
+    await solve(finding, w.manager.id)
+    row = await _get(async_client, w, f"orders/{order.id}")
+    assert (row["status"], row["closed_by"]) == ("closed", str(w.manager.id))
+    assert [entry["what"] for entry in row["history"]][-2:] == [
+        "finding_solved",
+        "closed",
+    ]
+    # A finding nobody made an order for changes nothing.
+    await solve(uuid.uuid4().hex, w.manager.id)

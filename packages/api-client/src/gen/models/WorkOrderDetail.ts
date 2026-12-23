@@ -4,6 +4,7 @@
  */
 
 import type { WorkOrderCheckPublic } from "./WorkOrderCheckPublic.js";
+import type { WorkOrderEventPublic } from "./WorkOrderEventPublic.js";
 import type { WorkOrderLinePublic } from "./WorkOrderLinePublic.js";
 import type { WorkOrderPriority } from "./WorkOrderPriority.js";
 import type { WorkOrderStatus } from "./WorkOrderStatus.js";
@@ -52,6 +53,10 @@ export type WorkOrderDetail = {
   team: string | null;
   waiting_reason: string | null;
   waiting_until: string | null;
+  waiting_since: string | null;
+  started_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
   completed_by: string | null;
   completed_by_name?: string | null;
   completed_at: string | null;
@@ -67,4 +72,5 @@ export type WorkOrderDetail = {
   scheduled_for: string | null;
   checks: WorkOrderCheckPublic[];
   lines: WorkOrderLinePublic[];
+  history: WorkOrderEventPublic[];
 };

@@ -100139,13 +100139,207 @@
         }
       }
     },
+    "/api/v1/workorders/org/me": {
+      "get": {
+        "tags": [
+          "workorders"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the work order keys held now. Needs at least one key.",
+        "operationId": "workordersGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workorders/org/orders/summary": {
+      "get": {
+        "tags": [
+          "workorders"
+        ],
+        "summary": "Count the work orders",
+        "description": "By status, late, without anybody, waiting to be checked, and the age of what is outstanding.",
+        "operationId": "workordersGetSummary",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workorders/org/orders": {
       "get": {
         "tags": [
           "workorders"
         ],
         "summary": "List work orders",
-        "description": "Filter by status (repeat it for several), own assignments, own reports, lateness, asset, place, team, source, number or search text.",
+        "description": "Filter by status (repeat it for several), own assignments, own reports, lateness, priority, nobody assigned, asset, place, team, source, number or search text. `sort`: `created` (newest first), `due` (late first, no due time last) or `priority`. Work that is over comes last in the last two.",
         "operationId": "workordersListOrders",
         "security": [
           {
@@ -100201,6 +100395,45 @@
               "type": "boolean",
               "default": false,
               "title": "Late"
+            }
+          },
+          {
+            "name": "unassigned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unassigned"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkOrderPriority"
+                  },
+                  "maxItems": 4
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderSort",
+              "default": "created"
             }
           },
           {
@@ -100836,8 +101069,8 @@
         "tags": [
           "workorders"
         ],
-        "summary": "Change the title, priority or due time",
-        "description": "A field left out stays as it is. A null `due_at` clears the due time.",
+        "summary": "Correct an order or add checks to it",
+        "description": "A field left out stays as it is. A null `due_at` or `asset_id` clears it. Checks, or those of a template, are added until the work is done.",
         "operationId": "workordersEditOrder",
         "security": [
           {
@@ -101148,7 +101381,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkOrderVersion"
+                "$ref": "#/components/schemas/WorkOrderMove"
               }
             }
           }
@@ -101438,7 +101671,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkOrderVersion"
+                "$ref": "#/components/schemas/WorkOrderMove"
               }
             }
           }
@@ -102103,7 +102336,7 @@
           "workorders"
         ],
         "summary": "Tick or clear a checklist item",
-        "description": "Record the member completing the check before work is done.",
+        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing.",
         "operationId": "workordersUpdateCheck",
         "security": [
           {
@@ -102146,6 +102379,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -192228,6 +192480,30 @@
         "title": "WmoDeliveryDay",
         "description": "One UTC day of SYNOP deliveries recorded by eRegister for a station."
       },
+      "WorkOrderAgeCounts": {
+        "properties": {
+          "days_0_to_7": {
+            "type": "integer",
+            "title": "Days 0 To 7"
+          },
+          "days_8_to_30": {
+            "type": "integer",
+            "title": "Days 8 To 30"
+          },
+          "over_30_days": {
+            "type": "integer",
+            "title": "Over 30 Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days_0_to_7",
+          "days_8_to_30",
+          "over_30_days"
+        ],
+        "title": "WorkOrderAgeCounts",
+        "description": "Outstanding orders by whole days since they were opened."
+      },
       "WorkOrderAssetCreate": {
         "properties": {
           "name": {
@@ -192561,6 +192837,19 @@
               }
             ],
             "title": "Done At"
+          },
+          "done_recorded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done Recorded At",
+            "description": "When the server wrote the tick down"
           }
         },
         "additionalProperties": false,
@@ -192570,17 +192859,24 @@
           "id",
           "position",
           "done_by",
-          "done_at"
+          "done_at",
+          "done_recorded_at"
         ],
         "title": "WorkOrderCheckPublic"
       },
       "WorkOrderCheckUpdate": {
         "properties": {
-          "version": {
-            "type": "integer",
-            "maximum": 2147483647.0,
-            "minimum": 1.0,
-            "title": "Version"
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
           },
           "done": {
             "type": "boolean",
@@ -192590,7 +192886,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "version",
           "done"
         ],
         "title": "WorkOrderCheckUpdate"
@@ -192929,6 +193224,52 @@
             ],
             "title": "Waiting Until"
           },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
           "completed_by": {
             "anyOf": [
               {
@@ -193075,6 +193416,13 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderEventPublic"
+            },
+            "type": "array",
+            "title": "History"
           }
         },
         "additionalProperties": false,
@@ -193090,6 +193438,10 @@
           "team",
           "waiting_reason",
           "waiting_until",
+          "waiting_since",
+          "started_at",
+          "latitude",
+          "longitude",
           "completed_by",
           "completed_at",
           "closed_by",
@@ -193102,7 +193454,8 @@
           "schedule_id",
           "scheduled_for",
           "checks",
-          "lines"
+          "lines",
+          "history"
         ],
         "title": "WorkOrderDetail"
       },
@@ -193126,6 +193479,73 @@
               }
             ],
             "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkOrderCheckCreate"
+                },
+                "type": "array",
+                "maxItems": 100,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
           },
           "priority": {
             "anyOf": [
@@ -193156,7 +193576,84 @@
           "version"
         ],
         "title": "WorkOrderEdit",
-        "description": "A field left out stays as it is. Only the due time can be cleared."
+        "description": "A field left out stays as it is. Only the due time and the asset can be cleared.\n\nA new ``place`` clears the reference to a place record. ``checks``, or the checks of\n``template_id``, are added after the ones the order has."
+      },
+      "WorkOrderEventPublic": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "The time that counts"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At",
+            "description": "When the server wrote it down"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "What the phone said, if it did"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "what": {
+            "$ref": "#/components/schemas/WorkOrderStep"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "recorded_at",
+          "occurred_at",
+          "by",
+          "by_name",
+          "what",
+          "reason"
+        ],
+        "title": "WorkOrderEventPublic"
       },
       "WorkOrderLineCreate": {
         "properties": {
@@ -193227,9 +193724,17 @@
             "title": "Id"
           },
           "author_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Author Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id",
+            "description": "Null for a photo that came with the request"
           },
           "author_name": {
             "anyOf": [
@@ -193303,6 +193808,16 @@
             ],
             "title": "File Id"
           },
+          "from_source": {
+            "type": "boolean",
+            "title": "From Source",
+            "description": "A photo of the fault, copied from the module that asked. Without `file_id` it is on its way, or missing when `photo_missing` is true",
+            "default": false
+          },
+          "photo_missing": {
+            "type": "boolean",
+            "title": "Photo Missing"
+          },
           "returned": {
             "type": "boolean",
             "title": "Returned",
@@ -193366,12 +193881,65 @@
           "part",
           "quantity",
           "file_id",
+          "photo_missing",
           "returned",
           "hidden_by",
           "hidden_at",
           "hidden_reason"
         ],
         "title": "WorkOrderLinePublic"
+      },
+      "WorkOrderMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can",
+            "description": "The permission keys of this product you hold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "WorkOrderMe"
+      },
+      "WorkOrderMove": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "WorkOrderMove",
+        "description": "Start, resume or complete."
       },
       "WorkOrderPause": {
         "properties": {
@@ -193380,6 +193948,18 @@
             "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
           },
           "reason": {
             "type": "string",
@@ -193630,6 +194210,52 @@
             ],
             "title": "Waiting Until"
           },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
           "completed_by": {
             "anyOf": [
               {
@@ -193777,6 +194403,10 @@
           "team",
           "waiting_reason",
           "waiting_until",
+          "waiting_since",
+          "started_at",
+          "latitude",
+          "longitude",
           "completed_by",
           "completed_at",
           "closed_by",
@@ -193968,6 +194598,15 @@
         ],
         "title": "WorkOrderScheduleUpdate"
       },
+      "WorkOrderSort": {
+        "type": "string",
+        "enum": [
+          "created",
+          "due",
+          "priority"
+        ],
+        "title": "WorkOrderSort"
+      },
       "WorkOrderStatus": {
         "type": "string",
         "enum": [
@@ -193980,6 +194619,100 @@
           "cancelled"
         ],
         "title": "WorkOrderStatus"
+      },
+      "WorkOrderStatusCounts": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open",
+            "default": 0
+          },
+          "assigned": {
+            "type": "integer",
+            "title": "Assigned",
+            "default": 0
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress",
+            "default": 0
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "default": 0
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done",
+            "default": 0
+          },
+          "closed": {
+            "type": "integer",
+            "title": "Closed",
+            "default": 0
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "WorkOrderStatusCounts"
+      },
+      "WorkOrderStep": {
+        "type": "string",
+        "enum": [
+          "opened",
+          "assigned",
+          "reassigned",
+          "started",
+          "paused",
+          "resumed",
+          "completed",
+          "sent_back",
+          "closed",
+          "reopened",
+          "cancelled",
+          "edited",
+          "finding_solved"
+        ],
+        "title": "WorkOrderStep",
+        "description": "What happened to an order, in its history."
+      },
+      "WorkOrderSummary": {
+        "properties": {
+          "by_status": {
+            "$ref": "#/components/schemas/WorkOrderStatusCounts"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "unassigned": {
+            "type": "integer",
+            "title": "Unassigned",
+            "description": "Outstanding, with no person and no team"
+          },
+          "to_check": {
+            "type": "integer",
+            "title": "To Check",
+            "description": "Done, waiting to be closed"
+          },
+          "age": {
+            "$ref": "#/components/schemas/WorkOrderAgeCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "by_status",
+          "late",
+          "unassigned",
+          "to_check",
+          "age"
+        ],
+        "title": "WorkOrderSummary"
       },
       "WorkOrderTemplateCreate": {
         "properties": {

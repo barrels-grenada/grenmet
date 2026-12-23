@@ -14,6 +14,10 @@ export const workOrderPauseSchema = z.strictObject({
    */
   version: z.int().min(1).max(2147483647),
   /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Reason
    */
   reason: z.string().min(1).max(500),

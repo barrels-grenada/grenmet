@@ -27,7 +27,7 @@ type WorkordersUpdateCheckResponses = {
 
 /**
  * `PATCH /api/v1/workorders/org/orders/{order_id}/checks/{check_id}`
- * @description Record the member completing the check before work is done.
+ * @description Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing.
  * @summary Tick or clear a checklist item
  */
 export function workordersUpdateCheck<ThrowOnError extends boolean = true>(
@@ -41,6 +41,7 @@ export function workordersUpdateCheck<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

@@ -10,6 +10,7 @@ from src import outbox
 from src.organisations import service as organisations
 from src.workorders import outbox_handlers, schedules
 from src.workorders.models import WorkOrder, WorkOrderSchedule
+from tests.workorders.conftest import TOPIC
 from tests.workorders.test_routes import API, ASSET, ORDER, TEMPLATE, create, world
 
 pytestmark = pytest.mark.asyncio
@@ -89,9 +90,9 @@ async def test_open_delivery_and_status_feedback(
             select(outbox.Outbox)
             .where(
                 outbox.Outbox.organisation_id == w.org,
-                outbox.Outbox.topic == "workorders.changed",
+                outbox.Outbox.topic == TOPIC,
             )
-            .order_by(outbox.Outbox.payload["version"].as_integer())
+            .order_by(outbox.Outbox.payload["data"]["version"].as_integer())
         )
     ).all()
     shared = {
@@ -104,8 +105,8 @@ async def test_open_delivery_and_status_feedback(
         "reason": None,
         "repaired_by": None,
     }
-    assert opened.payload == {**shared, "status": "open", "version": 1}
-    assert event.payload == {**shared, "status": "assigned", "version": 2}
+    assert opened.payload["data"] == {**shared, "status": "open", "version": 1}
+    assert event.payload["data"] == {**shared, "status": "assigned", "version": 2}
 
 
 async def test_wrong_tenant_or_disabled_module_creates_nothing(

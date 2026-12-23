@@ -100,6 +100,22 @@ export const workOrderPublicSchema = z.strictObject({
    */
   waiting_until: z.union([z.iso.date(), z.null().nullable()]),
   /**
+   * Waiting Since
+   */
+  waiting_since: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Started At
+   */
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Latitude
+   */
+  latitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Longitude
+   */
+  longitude: z.union([z.number(), z.null().nullable()]),
+  /**
    * Completed By
    */
   completed_by: z.union([z.uuid(), z.null().nullable()]),

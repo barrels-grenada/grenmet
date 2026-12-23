@@ -4148,7 +4148,7 @@ is no longer checked by any route, bundles still hold it).
   the reporter (422 otherwise) and is returned with `title` and `available`.
   Filter the list by `source_kind` and `source_id` together. List and detail
   include `investigation_status`, `overdue_actions` (open and due before today
-  in UTC), `next_due_date` (earliest open date, including overdue),
+  in Grenada), `next_due_date` (earliest open date, including overdue),
   `current_risk` (`band` and `index` of the newest assessment of either kind) and
   `reopened_at` (closing needs a residual assessment made since). Missing values are
   null and an empty count is zero. The list is newest first; `order=urgent` puts late
@@ -4158,7 +4158,8 @@ is no longer checked by any route, bundles still hold it).
 - Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
   assessing, investigating, actions, monitoring, closed. Closing and reopening need
   `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
-  risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
+  risk is acceptable, or tolerable and accepted, and no initial assessment above
+  acceptable is newer than it; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
   `likelihood`, `severity`, optional `expected_band`: 409 with `current_band` when
@@ -4172,7 +4173,7 @@ is no longer checked by any route, bundles still hold it).
   open it again first). `done_by` says who marked it done and `can_verify` whether the
   caller may verify it. An action done before that was recorded has no `done_by` and is
   opened and marked done again before anybody verifies it (409). The owner is notified
-  (`cases.action_assigned`). `overdue` is true for an open action past its due date.
+  (`cases.action_assigned`). `overdue` is true for an open action past its due date (the date in Grenada).
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
   never writes: until the organisation first writes a factor or an investigation, the

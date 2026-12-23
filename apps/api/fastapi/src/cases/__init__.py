@@ -22,7 +22,8 @@ superuser bypass.
   check).
 - Closing (``service._check_may_close``): every action verified, and the latest
   residual risk acceptable, or tolerable and accepted; or ``no_risk`` with a
-  reason, refused once any risk above acceptable was assessed. After a reopening
+  reason, refused once any risk above acceptable was assessed. An initial
+  assessment above acceptable, newer than that residual, asks for a new residual first. After a reopening
   (``reopened_at``) the residual risk must be assessed again. Closing and reopening need ``<programme>.cases.close``; verifying an action needs ``<programme>.actions.verify``; closed cases are locked.
 - Status moves go through ``transitions.py`` (case, action and investigation tables).
 - Corrective actions: an owner (active member), a due date, open to done to

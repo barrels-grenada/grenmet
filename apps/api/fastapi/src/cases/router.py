@@ -18,7 +18,7 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import grants, record_links
 from src.pagination import PaginationDep
-from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from . import register, service, work
 from .dependencies import CaseContext, has_key, require_case_permission
@@ -160,7 +160,7 @@ def _action(row: CaseAction, names: Names, viewer: service.Viewer) -> CaseAction
         owner_user_id=row.owner_user_id,
         owner_name=names.get(row.owner_user_id),
         due_date=row.due_date,
-        overdue=service.is_overdue(row, utc_now().date()),
+        overdue=service.is_overdue(row, local_today()),
         status=CaseActionStatus(row.status),
         progress_note=row.progress_note,
         done_at=row.done_at,

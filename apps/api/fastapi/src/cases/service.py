@@ -29,6 +29,7 @@ from src.organisations import grants, record_links
 from src.organisations.models import Membership, MembershipStatus, PlatformOrganisation
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from . import notifications as case_notifications
 from . import risk, transitions
@@ -311,7 +312,7 @@ class CaseDetailView:
 
     def summary(self) -> CaseSummary:
         current = self.assessments[-1] if self.assessments else None
-        today = utc_now().date()
+        today = local_today()
         return CaseSummary(
             current.band if current else None,
             f"{current.likelihood}{current.severity}" if current else None,
@@ -405,10 +406,10 @@ def newest_assessment() -> FromClause:
 
 
 def is_late() -> ColumnElement[bool]:
-    """``is_overdue`` as a condition."""
+    """``is_overdue`` as a condition, by the date in Grenada."""
     return and_(
         CaseAction.status == CaseActionStatus.OPEN.value,
-        CaseAction.due_date < utc_now().date(),
+        CaseAction.due_date < local_today(),
     )
 
 
@@ -639,6 +640,23 @@ async def _check_may_close(session: AsyncSession, case: Case, *, no_risk: bool) 
     if residual is None:
         raise CaseConflictError(
             "Assess the residual risk first, or close the case as no risk found"
+        )
+    # The risk now is the newest assessment of either kind (``current_risk``). An
+    # initial one above acceptable, newer than the residual, was accepted by nobody.
+    newest = await session.scalar(
+        select(CaseRiskAssessment)
+        .where(CaseRiskAssessment.case_id == case.id)
+        .order_by(CaseRiskAssessment.created_at.desc(), CaseRiskAssessment.id.desc())
+        .limit(1)
+    )
+    if (
+        newest is not None
+        and newest.id != residual.id
+        and newest.band != CaseRiskBand.ACCEPTABLE.value
+    ):
+        raise CaseConflictError(
+            "The risk was assessed again since: assess the residual risk again "
+            "before closing"
         )
     if residual.band == CaseRiskBand.INTOLERABLE.value:
         raise CaseConflictError(

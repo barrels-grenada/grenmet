@@ -27,6 +27,8 @@ from src.exceptions import MissingDatabaseError
 logger = logging.getLogger(__name__)
 
 MAX_ROWS = 50
+# One notice per item makes this the longest sweep: it must not delay the rest.
+_RUNS_LAST = "src.wxwatch.gms_sweeps"
 
 Step = Callable[[], Awaitable[int]]
 Sweep = Callable[[AsyncSession, datetime | None], Awaitable[int]]
@@ -83,7 +85,9 @@ async def run(
     Other module and step errors remain isolated and logged."""
     total = 0
     missing: MissingDatabaseError | None = None
-    for sweep in sweeps:
+    for sweep in sorted(
+        sweeps, key=lambda s: getattr(s, "__module__", "") == _RUNS_LAST
+    ):
         module = getattr(sweep, "__module__", "")
         try:
             total += await sweep(session, now)

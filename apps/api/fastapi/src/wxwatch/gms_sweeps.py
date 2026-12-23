@@ -17,9 +17,9 @@ from src.notifications import gms, gms_sweeps
 from src.notifications import service as notification_service
 from src.worker import cron_monitor
 
-NHC_LOOKBACK = timedelta(hours=1)
-# The collector's own cap for one run. A smaller limit would fill up with
-# downloads already announced and leave the later ones out.
+# Long enough that a slow or failed run still finds the download.
+NHC_LOOKBACK = timedelta(hours=3)
+# New products in one run: the collector's own cap for one collection.
 NHC_MAX_ROWS = 500
 
 
@@ -35,13 +35,9 @@ async def nhc_products(
                     "SELECT id, product_key FROM archive_nhc_events"
                     " WHERE outcome = 'downloaded'"
                     " AND retrieved_at BETWEEN :since AND :now"
-                    " ORDER BY retrieved_at LIMIT :limit"
+                    " ORDER BY retrieved_at"
                 ),
-                {
-                    "since": moment - NHC_LOOKBACK,
-                    "now": moment,
-                    "limit": NHC_MAX_ROWS,
-                },
+                {"since": moment - NHC_LOOKBACK, "now": moment},
             )
         )
         .mappings()
@@ -50,6 +46,15 @@ async def nhc_products(
     if not rows:
         return 0
     staff = await gms.gms_staff(session)
+    # One query leaves out what an earlier run announced, before the limit.
+    keys = {
+        f"{gms.NHC_PRODUCT}:{row['id']}:{user_id}": row["id"]
+        for row in rows
+        for user_id in staff
+    }
+    counted = await notification_service.counted_keys(session, list(keys))
+    announced = {keys[key] for key in counted}
+    rows = [row for row in rows if row["id"] not in announced][:NHC_MAX_ROWS]
     batch = notification_service.NotificationBatch(variable="product")
     told = 0
     for row in rows:

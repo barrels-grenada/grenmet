@@ -886,10 +886,62 @@ async def test_announced_nhc_products_do_not_hide_later_ones(
     assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
 
 
+async def test_announced_nhc_products_cost_one_query_not_one_each(
+    sources: AsyncSession,
+) -> None:
+    await _staff(sources)
+    now = datetime.now(UTC)
+    download = text(
+        "INSERT INTO archive_nhc_events VALUES (:id, :id, 'downloaded', :at)"
+    )
+    earlier = now - timedelta(hours=2)
+    await sources.execute(
+        download, [{"id": f"old-{n:03}", "at": earlier} for n in range(490)]
+    )
+    await sources.commit()
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 490
+    await sources.commit()
+    await sources.execute(download, [{"id": f"new-{n}", "at": now} for n in range(10)])
+    await sources.commit()
+
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    engine = (await sources.connection()).sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 10
+        await sources.commit()
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    # A few for each of the ten new products; 490 old ones would add thousands.
+    assert len(statements) < 150
+
+
+async def test_the_nhc_sweep_runs_after_the_others(sources: AsyncSession) -> None:
+    ran: list[str] = []
+
+    def sweep(module: str) -> gms_sweeps.Sweep:
+        async def run(_session: AsyncSession, _now: datetime | None) -> int:
+            ran.append(module)
+            return 0
+
+        run.__module__ = module
+        return run
+
+    modules = ["src.wxwatch.gms_sweeps", "src.cap.gms_sweeps", "src.wxproducts.x"]
+    await gms_sweeps.run(sources, [sweep(module) for module in modules])
+
+    assert ran == [modules[1], modules[2], modules[0]]
+
+
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 
-async def test_first_weather_sweep_only_notifies_for_today_and_the_last_hour(
+async def test_first_weather_sweep_only_notifies_for_today_and_three_hours(
     sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from src.database import async_session_factory
@@ -898,7 +950,7 @@ async def test_first_weather_sweep_only_notifies_for_today_and_the_last_hour(
     # Already tomorrow in UTC, still 21:00 on the 23rd in Grenada.
     now = datetime(2026, 10, 24, 1, tzinfo=UTC)
     await _publish(sources, "evening", "2026-10-22T18:00")
-    since = now - timedelta(hours=1)
+    since = now - timedelta(hours=3)
     await sources.execute(
         text(
             "INSERT INTO archive_nhc_events VALUES"

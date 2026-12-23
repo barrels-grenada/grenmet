@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import String, any_, exists, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -312,6 +313,17 @@ class NotificationBatch:
         # Name whole items only and count the rest; never cut one in half.
         listed = listed[:_BATCH_LIST_MAX].rsplit(", ", 1)[0]
         return f"{listed} and {len(values) - listed.count(', ') - 1} more"
+
+
+async def counted_keys(session: AsyncSession, keys: list[str]) -> set[str]:
+    """Which of a grouped event's ``dedupe_key:user_id`` keys are already counted,
+    in one query with one array parameter however many keys there are."""
+    rows = await session.scalars(
+        select(NotificationOccurrence.dedupe_key).where(
+            NotificationOccurrence.dedupe_key == any_(literal(keys, ARRAY(String)))
+        )
+    )
+    return set(rows)
 
 
 async def notify(

@@ -335,6 +335,22 @@ def test_icons_carry_their_colour_for_weasyprint():
     assert 'stroke="#ffffff"' in red
 
 
+@pytest.mark.parametrize(
+    ("kind", "condition", "icon"),
+    [
+        ("evening", "Fair", "moon"),
+        ("evening", "Partly cloudy", "cloud-moon"),
+        ("evening", "", "cloud-moon"),
+        ("evening", "Overcast", "cloud"),
+        ("morning", "Fair", "sun"),
+        ("midday", "Partly cloudy", "cloud-sun"),
+    ],
+)
+def test_the_evening_forecast_shows_a_moon_and_never_a_sun(kind, condition, icon):
+    assert forecast_pdf._condition_icon(kind, condition) == icon
+    assert "<svg" in forecast_pdf.icon(icon, "lead-icon", "sky-ink")
+
+
 def test_saved_revisions_are_archival_pdf_a():
     values = validation.normalize("morning", STRUCTURED)
     options = {"status": "PUBLISHED ISSUE", "revision": "r1"}

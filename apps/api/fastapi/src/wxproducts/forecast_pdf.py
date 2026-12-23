@@ -120,6 +120,14 @@ CONDITION_ICONS = {
     "Sunny intervals": "cloud-sun",
     "Showers": "cloud-rain",
 }
+# The evening forecast speaks of tonight: no sun on it.
+NIGHT_ICONS = {"sun": "moon", "cloud-sun": "cloud-moon"}
+
+
+def _condition_icon(kind: str, condition: str) -> str:
+    name = CONDITION_ICONS.get(condition, "cloud-sun")
+    return NIGHT_ICONS.get(name, name) if kind == "evening" else name
+
 
 # Contact block from the GMS forecast sheet design (GrenMet v1).
 CONTACT = {
@@ -544,7 +552,7 @@ def forecast_context(
         "summary": summary or weather,
         # The weather wording, only when it says something the summary does not.
         "weather_note": weather if summary and weather != summary else "",
-        "condition_icon": CONDITION_ICONS.get(values.get("condition", ""), "cloud-sun"),
+        "condition_icon": _condition_icon(kind, values.get("condition", "")),
         "tiles": tiles,
         "figures": _figures(kind, tiles),
         "outlook": outlook,

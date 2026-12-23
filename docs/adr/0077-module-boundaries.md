@@ -94,8 +94,12 @@ else should operate properly."
 - Deleting any product module, meaning its package and its one registration
   line, leaves the app starting and every other module's tests passing.
 - A platform module is a foundation. It can be deleted once no product uses it.
-- A later slice of #2873 runs this deletion check for every product in CI.
-  Until then, the import ratchet below is the guard.
+- `tests/test_product_removal.py` starts the app and loads the worker without
+  each product in turn; the products that cannot go yet are listed, with the
+  reason, in `tests/snapshots/product_removal_blocked.json`. A missing product
+  package is passed over at start-up; a missing platform module still fails.
+- Running every other module's tests without the product is a later slice of
+  #2873. Until then, the import ratchet below is the other guard.
 
 **Enforcement:** `tests/test_module_boundaries.py` reads every file with `ast`,
 so nothing is imported, and fails when:

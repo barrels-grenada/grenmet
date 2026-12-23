@@ -29,7 +29,7 @@ export interface OverviewProps {
   now: number;
   run: OverviewRun | null;
   summary: OverviewSummary | null;
-  /** Latest issued TAF per aerodrome; null when the call failed. */
+  /** TAF in force per aerodrome; null when the call failed. */
   tafs: readonly GmsProTaf[] | null;
   /** GMS warnings in effect; null when the call failed. */
   warnings: readonly GmsProWarning[] | null;
@@ -37,8 +37,14 @@ export interface OverviewProps {
 
 function windText(kt: number | null, deg: number | null): string {
   if (kt === null) return "No value";
+  if (kt === 0) return "Calm";
   if (deg === null) return `${kt} kt`;
   return `${compass(deg)} ${kt} kt`;
+}
+
+/** No wind, with or without a gust: the column would read as calm. */
+function isMissing(row: HourRow): boolean {
+  return row.windKt === null;
 }
 
 /** Wind bars with the gust margin on top, one column per stored step. */
@@ -58,7 +64,15 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
           const wind = h.windKt ?? 0;
           const extra = Math.max((h.gustKt ?? wind) - wind, 0);
           return (
-            <div className="flex flex-1 flex-col justify-end" key={h.time}>
+            <div
+              className="relative flex flex-1 flex-col justify-end"
+              key={h.time}
+            >
+              {isMissing(h) ? (
+                <span className="text-muted-foreground absolute inset-x-0 bottom-0 text-center text-xs">
+                  –
+                </span>
+              ) : null}
               <div
                 className="bg-chart-2/30 w-full rounded-t-sm"
                 style={{ height: `${(extra / max) * 100}%` }}
@@ -83,6 +97,9 @@ export function WindBars({ hours }: Readonly<{ hours: readonly HourRow[] }>) {
       </div>
       <figcaption className="text-muted-foreground mt-2 text-xs">
         Wind, knots (solid) with gusts (light), by Grenada local hour.
+        {hours.some(isMissing)
+          ? " A dash marks an hour with no model wind."
+          : ""}
       </figcaption>
       <table className="sr-only">
         <caption>Model wind and gusts in knots by Grenada local hour</caption>
@@ -164,7 +181,7 @@ function TafPanel({ tafs }: Readonly<{ tafs: readonly GmsProTaf[] | null }>) {
   if (!taf) {
     return (
       <p className="text-muted-foreground text-sm" role="status">
-        No TAF has been issued yet. Only issued TAFs appear here.
+        No TAF is in force. One that was issued ahead appears when it begins.
       </p>
     );
   }
@@ -230,7 +247,7 @@ export function Overview({
           <TafPanel tafs={tafs} />
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <Plane aria-hidden="true" className="size-3.5" />
-            The latest issued TAF, shown as GMS issued it.
+            The TAF in force, shown as GMS issued it.
           </p>
         </div>
       </div>

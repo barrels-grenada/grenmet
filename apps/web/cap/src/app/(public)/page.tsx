@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AlertCard } from "@/components/alert-card";
 import { FeedStatus } from "@/components/feed-status";
 import {
-  overallLevel,
+  bannerLevel,
   splitActive,
   statusLine,
   WARNING_LEVEL_SURFACE,
@@ -33,7 +33,10 @@ export default async function HomePage() {
   const result = await fetchActive();
   const icons = await iconsRequest;
   const hasData = result.status === "ok" || result.status === "stale";
-  const { actual } = hasData ? splitActive(result.data, now) : { actual: [] };
+  const split = hasData
+    ? splitActive(result.data, now)
+    : { actual: [], later: [] };
+  const { actual, later } = split;
 
   return (
     <div className="space-y-6">
@@ -57,15 +60,16 @@ export default async function HomePage() {
             Current status
           </h2>
           <p
-            className={`rounded-gm-card text-heading-sm p-4 font-bold ${WARNING_LEVEL_SURFACE[overallLevel(actual)]}`}
+            className={`rounded-gm-card text-heading-sm p-4 font-bold ${WARNING_LEVEL_SURFACE[bannerLevel(split)]}`}
           >
-            {statusLine(actual)}
+            {statusLine(split)}
           </p>
 
           {actual.length === 0 ? (
             <p className="text-body text-gm-text-secondary">
-              There are no weather alerts in effect for Grenada, Carriacou and
-              Petite Martinique at the time shown above.
+              {later.length === 0
+                ? "There are no weather alerts in effect for Grenada, Carriacou and Petite Martinique at the time shown above."
+                : "No alert is in effect yet at the time shown above. Read now where and when it starts."}
             </p>
           ) : (
             <ul className="space-y-4">
@@ -76,6 +80,24 @@ export default async function HomePage() {
               ))}
             </ul>
           )}
+        </section>
+      ) : null}
+
+      {later.length > 0 ? (
+        <section aria-labelledby="later-heading" className="space-y-4">
+          <h2
+            className="text-gm-heading text-heading-sm font-semibold"
+            id="later-heading"
+          >
+            Alerts that start later
+          </h2>
+          <ul className="space-y-4">
+            {later.map((view) => (
+              <li key={view.identifier}>
+                <AlertCard icons={icons} now={now} view={view} />
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

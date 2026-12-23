@@ -1,3 +1,8 @@
+import type {
+  OrganisationAdminListPublic,
+  OrganisationAdminPublic,
+} from "@barrelsgd/api-client";
+import { isAuthApiError } from "@barrelsgd/auth";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -15,67 +20,151 @@ import {
   TableHeader,
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
+import type { Route } from "next";
 import Link from "next/link";
+import { ConsolePager } from "@/components/console-pager";
+import type { OrganisationFilters } from "@/lib/api";
+import { listOrganisations, ORGANISATIONS_PAGE_SIZE } from "@/lib/api";
 
-export interface OrganisationRow {
-  active_member_count: number;
-  id: string;
-  kind: string;
-  name: string;
-  slug: string;
-  status: string;
-  verified_at?: string | null;
+const ENROLMENT_REQUIRED = /mfa_enrolment_required/u;
+const SIGN_IN_AGAIN = /^Sign in again/u;
+
+/** Fixed words for a 403; the API's own sentence is never shown. */
+function refusalWords(detail: string): string {
+  if (ENROLMENT_REQUIRED.test(detail)) {
+    return "Set up two-step verification in account security to see organisations.";
+  }
+  if (SIGN_IN_AGAIN.test(detail)) {
+    return "Sign in again with your authenticator or recovery code to see organisations.";
+  }
+  return "Your account cannot list organisations.";
 }
 
-/**
- * An empty list is explained, never shown as bare text. With filters on it says
- * nothing matches and offers "Clear filters"; with none on it says there are no
- * organisations yet. Both offer "New organisation".
- */
-export function OrganisationTable({
-  filtered = false,
-  rows,
+export async function OrganisationResults({
+  accessToken,
+  filters,
+  isSuperuser,
 }: {
-  filtered?: boolean;
-  rows: OrganisationRow[];
+  accessToken: string;
+  filters: OrganisationFilters;
+  isSuperuser: boolean;
 }) {
-  if (rows.length === 0) {
+  let list: OrganisationAdminListPublic;
+  try {
+    list = await listOrganisations(accessToken, filters);
+  } catch (error) {
+    if (!isAuthApiError(error) || error.status !== 403) throw error;
     return (
-      <Empty role="status">
-        <EmptyHeader>
-          <EmptyTitle>
-            {filtered ? "No organisations match" : "No organisations yet"}
-          </EmptyTitle>
+      <p className="text-muted-foreground text-sm" role="alert">
+        {refusalWords(error.detail)}
+      </p>
+    );
+  }
+
+  const { page, q, status, kind } = filters;
+  const lastPage = Math.max(1, Math.ceil(list.count / ORGANISATIONS_PAGE_SIZE));
+  const linkTo = (target: number) => {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (status) next.set("status", status);
+    if (kind) next.set("kind", kind);
+    next.set("page", String(target));
+    return `/organisations?${next}`;
+  };
+
+  if (list.count > 0 && page > lastPage) {
+    return (
+      <p role="status">
+        This page is empty.{" "}
+        <Link className="underline" href={linkTo(1) as Route}>
+          Return to the first page
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <OrganisationTable
+        filtered={Boolean(q || status || kind)}
+        isSuperuser={isSuperuser}
+        rows={list.data}
+      />
+      {list.count > 0 ? (
+        <ConsolePager
+          count={list.count}
+          label="Organisation pages"
+          lastPage={lastPage}
+          nextHref={page < lastPage ? linkTo(page + 1) : undefined}
+          page={page}
+          previousHref={page > 1 ? linkTo(page - 1) : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function EmptyOrganisations({
+  filtered,
+  isSuperuser,
+}: {
+  filtered: boolean;
+  isSuperuser: boolean;
+}) {
+  const hasActions = filtered || isSuperuser;
+  return (
+    <Empty role="status">
+      <EmptyHeader>
+        <EmptyTitle>
+          {filtered ? "No organisations match" : "No organisations yet"}
+        </EmptyTitle>
+        {hasActions ? (
           <EmptyDescription>
             {filtered
-              ? "Nothing matches the search or filters. Clear them to see every organisation."
+              ? "Clear the search and filters to see every organisation."
               : "Create the first organisation to add members and apps."}
           </EmptyDescription>
-        </EmptyHeader>
+        ) : null}
+      </EmptyHeader>
+      {hasActions ? (
         <EmptyContent className="flex-row flex-wrap justify-center">
           {filtered ? (
             <Button
               nativeButton={false}
               render={<Link href="/organisations" />}
-              size="default"
               variant="outline"
             >
               Clear filters
             </Button>
           ) : null}
-          <Button
-            nativeButton={false}
-            render={<Link href="/organisations/new" />}
-            size="default"
-          >
-            New organisation
-          </Button>
+          {isSuperuser ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/organisations/new" />}
+            >
+              New organisation
+            </Button>
+          ) : null}
         </EmptyContent>
-      </Empty>
-    );
+      ) : null}
+    </Empty>
+  );
+}
+
+export function OrganisationTable({
+  filtered = false,
+  isSuperuser,
+  rows,
+}: {
+  filtered?: boolean;
+  isSuperuser: boolean;
+  rows: OrganisationAdminPublic[];
+}) {
+  if (rows.length === 0) {
+    return <EmptyOrganisations filtered={filtered} isSuperuser={isSuperuser} />;
   }
   return (
-    <Table>
+    <Table aria-label="Organisations">
       <TableHeader>
         <TableRow>
           <TableHead>Name</TableHead>
@@ -88,13 +177,17 @@ export function OrganisationTable({
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
-            <TableCell>
-              <Link
-                className="font-medium underline-offset-4 hover:underline"
-                href={`/organisations/${encodeURIComponent(row.id)}`}
-              >
-                {row.name}
-              </Link>
+            <TableCell className="max-w-xs min-w-36 wrap-anywhere whitespace-normal">
+              {isSuperuser ? (
+                <Link
+                  className="font-medium underline-offset-4 hover:underline"
+                  href={`/organisations/${encodeURIComponent(row.id)}`}
+                >
+                  {row.name}
+                </Link>
+              ) : (
+                <span className="font-medium">{row.name}</span>
+              )}
               <div className="text-muted-foreground font-mono text-xs">
                 {row.slug}
               </div>

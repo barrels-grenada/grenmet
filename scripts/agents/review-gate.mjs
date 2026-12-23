@@ -8,7 +8,8 @@
 // This is the only rule for whether an agent may merge: no prose exception
 // overrides it. --json prints {exitCode, head, number, results, verdict} on
 // one line (verdict: merge-ok | owner-merge | wait | blocked); land.mjs reads
-// that, never the text. A cross-family review is reported but never gates.
+// that, never the text. The cross-family review is listed but not checked here:
+// the lead checks it by hand.
 //
 // Exit 0: every check passed, merge with --match-head-commit <head>.
 // Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
@@ -34,6 +35,7 @@ import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
+import { parseCodeowners } from "./codeowners.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
@@ -108,7 +110,7 @@ export function makeApi(exec = execFileSync) {
 }
 
 /** The base branch's current sha, read once so every policy file comes from it. */
-function resolveBase(api, base, ref) {
+export function resolveBase(api, base, ref) {
   try {
     const sha = api(`${base}/branches/${encodeURIComponent(ref)}`)?.commit?.sha;
     return FULL_SHA.test(sha ?? "") ? sha : null;
@@ -131,6 +133,18 @@ function readRequired(api, base, ref) {
   }
 }
 
+export function readCodeowners(api, base, sha) {
+  if (!FULL_SHA.test(sha ?? "")) return null;
+  try {
+    const file = api(`${base}/contents/.github/CODEOWNERS?ref=${sha}`);
+    const bytes = Buffer.from(atob(file.content), "latin1");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return parseCodeowners(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Everything the checks need, read once for one PR. */
 export function loadPull(number, api) {
   const base = `repos/${REPO}`;
@@ -144,6 +158,7 @@ export function loadPull(number, api) {
     checkRuns: list(`commits/${head}/check-runs`),
     commits: list(`pulls/${number}/commits`),
     baseSha,
+    ownersOf: readCodeowners(api, base, baseSha),
     /** Paths a commit changed, or null when GitHub can't say. */
     commitFiles(sha) {
       if (!touched.has(sha)) {
@@ -532,8 +547,8 @@ export function securityReviewerMissing(body, head) {
 }
 
 // 5. risk:high: the Security review line names the head and the security
-// reviewer. A cross-family review is advisory (owner decision, 3 Dec 2026):
-// it is listed as INFO and never fails the gate.
+// reviewer. The cross-family review is listed as INFO and not checked here:
+// the lead checks it by hand (docs/agents/workflow.md, Review layers).
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
@@ -548,16 +563,15 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  let advisoryNote =
-    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  const byHand = "not checked here; the lead checks it by hand";
+  let crossNote = `INFO cross-family review has findings; ${byHand}`;
   if (crossFamily.length === 0)
-    advisoryNote =
-      "INFO no cross-family review; it is advisory and never gates the merge";
+    crossNote = `INFO no cross-family review; ${byHand}`;
   else if (
     crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
   )
-    advisoryNote = "INFO cross-family review is advisory and came back clean";
-  const details = [advisoryNote];
+    crossNote = `INFO cross-family review came back clean; ${byHand}`;
+  const details = [crossNote];
   if (security)
     return result(
       "high-risk",
@@ -604,11 +618,16 @@ export function checkCommits(data) {
 }
 
 /**
- * Ask the safety hook itself how it would treat a merge of one path, so the
- * gate and the hook can never disagree about the owner-merge lists.
+ * Base CODEOWNERS can reserve paths beyond the safety hook's list.
  * "owner" | "agent-rules" | "ordinary", or the hook's own message.
  */
-export function classifyPath(path, head, find = findBlockedPattern) {
+export function classifyPath(
+  path,
+  head,
+  find = findBlockedPattern,
+  ownersOf = null
+) {
+  if (ownersOf?.(path).length) return "owner";
   const message = find(
     `gh pr merge 1 --repo ${REPO} --merge --match-head-commit ${head}`,
     {
@@ -626,11 +645,17 @@ export function classifyPath(path, head, find = findBlockedPattern) {
   return String(message);
 }
 
-// 8. Enforcement and agent-rules paths: the owner merges.
+// 8. Enforcement needs the owner. Agent rules need a security review.
 export function checkOwnerPaths(data, find = findBlockedPattern) {
+  if (!data.ownersOf)
+    return result(
+      "owner-paths",
+      "FAIL",
+      "base .github/CODEOWNERS unreadable or invalid"
+    );
   const groups = { "agent-rules": [], other: [], owner: [] };
   for (const path of filePaths(data.files)) {
-    const kind = classifyPath(path, data.head, find);
+    const kind = classifyPath(path, data.head, find, data.ownersOf);
     if (kind === "ordinary") continue;
     if (kind in groups) groups[kind].push(path);
     else groups.other.push(`${path}: ${kind}`);

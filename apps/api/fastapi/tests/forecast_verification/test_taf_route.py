@@ -1,6 +1,7 @@
 """The TAF verification route and the two sources it reads (#4102)."""
 
 import asyncio
+import dataclasses
 import threading
 from collections.abc import AsyncGenerator
 from datetime import UTC, date, datetime, timedelta
@@ -540,6 +541,20 @@ async def test_one_start_hour_needs_enough_tafs_of_every_start_hour(
     assert scored.status_code == 200, scored.text
     assert scored.json()["coverage"]["tafs_scored"] == 2
 
+    def hours(answer: httpx.Response) -> dict[str, float]:
+        return {row["element"]: row["hours"] for row in answer.json()["icao_accuracy"]}
+
+    assert hours(scored)["visibility"] == hours(scored)["wind_speed"] == 48
+    # Without visibility from hour 42 on, the second TAF of 18Z has none behind it.
+    sources.reports = [
+        dataclasses.replace(r, text=r.text.replace("9999", "////"))
+        if r.observed_at >= DAY + timedelta(hours=42)
+        else r
+        for r in sources.reports
+    ]
+    partly = hours(await ask(8))
+    assert (partly["visibility"], partly["wind_speed"]) == (0, 48)
+
 
 async def test_the_first_taf_of_a_period_is_scored_like_any_other(
     db_async: AsyncSession, sources: Sources, monkeypatch: pytest.MonkeyPatch
@@ -605,7 +620,9 @@ async def test_a_cancelled_request_keeps_its_place_until_the_work_is_done(
     # A second time too: a client that hangs up, then a server that stops.
     for _ in range(3):
         request.cancel()
-        await asyncio.sleep(0.05)
+        # Turns of the loop, not time: a released place would show within a few.
+        for _ in range(50):
+            await asyncio.sleep(0)
         assert "one" in taf_service._UNDER_WAY
         assert taf_service._SCORING.locked()
     go_on.set()

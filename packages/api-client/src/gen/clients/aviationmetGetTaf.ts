@@ -11,11 +11,11 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TafPublic } from "../models/TafPublic.js";
+import type { TafDetail } from "../models/TafDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AviationmetGetTafResponses = {
-  "200": TafPublic;
+  "200": TafDetail;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;

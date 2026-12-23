@@ -448,6 +448,7 @@ def _month(
     reports: dict[int, str] | None = None,
     *,
     hours: dict[tuple[int, int], str] | None = None,
+    use_groups: bool = True,
 ) -> score.Result:
     """TAFs of one day each (``{day}`` in the text), from ``START`` on, against hourly
     reports: fair, or the text ``reports`` gives for a day or ``hours`` for an hour."""
@@ -466,7 +467,9 @@ def _month(
             at = begin + timedelta(hours=hour)
             seen = (hours or {}).get((day, hour)) or (reports or {}).get(day, FAIR)
             sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
-    return taf_service.score_texts(issued, sent, until=START + timedelta(days=30))
+    return taf_service.score_texts(
+        issued, sent, until=START + timedelta(days=30), use_groups=use_groups
+    )
 
 
 def test_a_measure_of_too_few_tafs_is_withheld() -> None:
@@ -527,6 +530,138 @@ def test_a_rate_over_part_of_the_hours_needs_enough_tafs_for_that_part(
         prob.verified_with_weather_rate,
     ]
     assert [rate is None for rate in narrow] == [least == 10] * 4
+
+
+def test_the_least_number_holds_for_each_element_and_start_hour() -> None:
+    """Ten TAFs from 00Z and ten from 12Z, but nine of the latter saw no visibility."""
+    issued, sent = [], []
+    for day in range(10):
+        for hour in (0, 12):
+            begin = START + timedelta(days=day, hours=hour)
+            at = begin - timedelta(hours=2)
+            end = begin + timedelta(hours=24)
+            period = f"{begin:%d%H}/{end:%d%H}"
+            issued.append(IssuedTaf(at, f"TAF TGPY {at:%d%H%M}Z {period} {FAIR}"))
+    # The TAF from 12Z on the last day alone is seen for longer than the one before it.
+    blind = FAIR.replace("9999", "////")
+    for hour in range(24 * 10 + 12):
+        at = START + timedelta(hours=hour)
+        seen = FAIR if at.hour < 12 or hour >= 24 * 9 else blind
+        sent.append(ReportText(at, f"METAR TGPY {at:%d%H%M}Z {seen}", issued_at=at))
+
+    def visibility(start_hour: int | None, *, each_start: bool) -> int:
+        found = taf_service.score_texts(
+            issued, sent, until=START + timedelta(days=30), start_hour=start_hour
+        )
+        assert dict(found.tafs_by_start) == {0: 10, 12: 10}
+        found.withhold(10, each_start=each_start)
+        first = found.projections[(0, 3)]
+        assert first.ceiling.total() == found.tafs_scored * 3 * 12
+        return first.visibility.total()
+
+    assert visibility(None, each_start=False) == 11 * 3 * 12
+    # From 00Z ten TAFs stand behind it, from 12Z one: neither is given alone.
+    assert visibility(0, each_start=False) == 10 * 3 * 12
+    assert visibility(0, each_start=True) == 0
+    assert visibility(12, each_start=True) == 0
+
+
+@pytest.mark.parametrize(
+    ("group", "with_it", "held"),
+    [
+        # What speaks for rain and visibility says nothing of ceiling and wind.
+        ("PROB30 {day}12/{day}14 4000 SHRA", 1, {"visibility", "flight", "weather"}),
+        ("PROB30 {day}12/{day}14 4000 SHRA", 9, {"visibility", "flight", "weather"}),
+        ("PROB30 {day}12/{day}14 4000 SHRA", 10, set()),
+        # Mist is scored as weather or not by the visibility beside it.
+        ("TEMPO {day}12/{day}14 4000", 1, {"visibility", "flight", "weather"}),
+        ("TEMPO {day}12/{day}14 BKN008", 1, {"ceiling", "flight"}),
+        (
+            "TEMPO {day}12/{day}14 12025G40KT",
+            1,
+            {"direction", "speed", "wind", "gust_speed"},
+        ),
+        # A BECMG is part of the forecast with and without the groups.
+        ("BECMG {day}12/{day}14 4000 SHRA", 1, set()),
+    ],
+)
+def test_a_score_without_groups_holds_back_what_few_groups_changed(
+    group: str, with_it: int, held: set[str]
+) -> None:
+    gust = FAIR.replace("KT", "G25KT")
+    tafs = [*[f"{gust} {group}"] * with_it, *[gust] * (12 - with_it)]
+    hours = {(0, 12): gust.replace("9999", "4000 SHRA")}
+    # The afternoon alone has groups; the hours before 12 are no secret.
+    before, during = (6, 12), (12, 18)
+    everything = set(score.Tally().compared())
+
+    def shown(result: score.Result, span: tuple[int, int]) -> set[str]:
+        return {n for n, slots in result.projections[span].compared().items() if slots}
+
+    seen = dict.fromkeys(range(12), gust)
+    plain = _month(tafs, seen, hours=hours, use_groups=False)
+    assert shown(plain, during) == everything
+    plain.withhold(10)
+    assert shown(plain, before) == everything
+    assert everything - shown(plain, during) == held
+    names = {"flight_category" if name == "flight" else name for name in held}
+    assert {n for n, both in plain.skill.items() if not both.slots} == names & {
+        *plain.skill
+    }
+    accuracy = {e for e, within in plain.accuracy.elements.items() if not within.slots}
+    assert (AccuracyElement.VISIBILITY in accuracy) == ("visibility" in held)
+    rain = "weather" in held and "SHRA" in group
+    assert (AccuracyElement.PRECIPITATION in accuracy) == rain
+    assert (AccuracyElement.WIND_SPEED in accuracy) == ("wind" in held)
+    if "weather" in held:
+        assert plain.moderate_rain[during] == score.Events()
+    # The score with the groups is what it was.
+    full = _month(tafs, seen, hours=hours)
+    full.withhold(10)
+    assert shown(full, during) == everything
+
+
+def test_few_groups_of_one_start_hour_are_held_back_for_every_start_hour() -> None:
+    result = score.Result()
+    key = ("accuracy", AccuracyElement.VISIBILITY)
+    for hour, groups in ((0, 12), (12, 3)):
+        result.tafs_by_start[hour] = 15
+        result.contributors[hour][key] = 15
+        result.groups_left_out[hour][key] = groups
+
+    def visibility(*, each_start: bool) -> int:
+        result.accuracy.elements[AccuracyElement.VISIBILITY].slots = 100
+        result.withhold(10, each_start=each_start)
+        return result.accuracy.elements[AccuracyElement.VISIBILITY].slots
+
+    assert visibility(each_start=False) == 100
+    assert visibility(each_start=True) == 0
+
+
+def test_a_duplicate_that_says_nothing_does_not_replace_a_report() -> None:
+    def scored(*blank: str) -> score.Result:
+        taf = IssuedTaf(
+            START - timedelta(hours=1), f"TAF TGPY 172300Z 1800/1824 {FAIR}"
+        )
+        reports = []
+        for hour in range(-2, 24):
+            at = START + timedelta(hours=hour)
+            later = at + timedelta(minutes=5)
+            whole = f"METAR TGPY {at:%d%H%M}Z {FAIR}"
+            reports.append(ReportText(at, whole, issued_at=at))
+            # Sent after it, so it stands behind it in the list.
+            reports += [ReportText(at, text, issued_at=later) for text in blank]
+        return taf_service.score_texts([taf], reports, until=START + timedelta(days=2))
+
+    alone = scored()
+    assert alone.slots_observed == 24 * 12
+    assert alone.skill["visibility"].slots == 24 * 12
+    nothing = "METAR TGPY 180000Z AUTO /////KT //// // ////// //// Q////"
+    for blank in ("", "METAR TGPY 180000Z NIL", nothing):
+        found = scored(blank)
+        assert found.slots_observed == alone.slots_observed
+        assert found.skill == alone.skill
+        assert found.reports_unreadable == 26
 
 
 def test_enough_tafs_are_shown_as_they_are() -> None:

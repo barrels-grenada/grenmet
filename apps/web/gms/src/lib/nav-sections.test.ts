@@ -313,9 +313,11 @@ describe("visibleNavSections", () => {
       "/weather/conditions",
       "/weather/observations",
       "/weather/synopsis",
+      "/weather/sun-and-sky",
       "/marine/tides",
       "/marine/small-craft",
       "/climate/monthly",
+      "/climate/historical",
     ]) {
       expect(hrefs).toContain(href);
     }

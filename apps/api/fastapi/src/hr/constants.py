@@ -87,6 +87,13 @@ ERROR_TIMESHEET_READ_NOT_ALLOWED = "Not allowed to read this timesheet"
 ERROR_LEAVE_REQUEST_NOT_FOUND = "Leave request not found"
 ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED = "Not allowed to action this leave request"
 ERROR_LEAVE_REQUEST_NOT_DRAFT = "Only a draft leave request can be submitted"
+ERROR_LEAVE_REQUEST_NOT_SUBMITTED = "This leave request has not been submitted"
+ERROR_LEAVE_REQUEST_DECISION = (
+    "A leave request can only be approved, rejected or cancelled"
+)
+ERROR_LEAVE_REQUEST_IN_WORKFLOW = (
+    "This leave request was sent for approval; decide it in the approvals inbox"
+)
 ERROR_SHIFT_SWAP_NOT_FOUND = "Shift swap request not found"
 ERROR_SHIFT_SWAP_ACTION_NOT_ALLOWED = "Not allowed to action this shift swap"
 ERROR_SHIFT_SWAP_NOT_DRAFT = "Only a draft shift swap request can be submitted"
@@ -122,7 +129,7 @@ ERROR_CALENDAR_EVENT_NO_DEPARTMENT = (
 
 # --- Employee documents (hr/documents/service.py) ---
 ERROR_DOCUMENT_NOT_FOUND = "Document not found"
-# Ends every refusal of a file's format, so the person knows what to send instead.
+# Help for unsupported types and mismatched extensions.
 DOCUMENT_FORMATS_HELP = (
     "Upload a PDF or an image (PNG, JPEG, WebP or TIFF). "
     "Save a Word or Excel document as PDF first."
@@ -131,8 +138,8 @@ ERROR_DOCUMENT_TYPE_NOT_ALLOWED = (
     f"This type of file is not accepted. {DOCUMENT_FORMATS_HELP}"
 )
 ERROR_DOCUMENT_CONTENT_MISMATCH = (
-    "The file's contents do not match its type; renaming a file does not change "
-    f"what it is. {DOCUMENT_FORMATS_HELP}"
+    "We could not read this file as the type its name says. "
+    "Save or export it again, then upload it."
 )
 ERROR_DOCUMENT_EXTENSION_MISMATCH = (
     f"The file name's extension does not match its type. {DOCUMENT_FORMATS_HELP}"

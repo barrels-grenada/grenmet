@@ -16,7 +16,7 @@ export default function CamerasPage() {
         description="Live views of sky and sea conditions."
         title="Weather cameras"
       />
-      <PlaceholderNotice product="The camera views on this page" />
+      <PlaceholderNotice product="The camera views" />
       <PageSection heading="What a camera adds">
         <Prose
           paragraphs={[

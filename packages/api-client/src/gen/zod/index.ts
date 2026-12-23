@@ -5689,6 +5689,8 @@ export {
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
   eregisterCorrectRegisterObservationPathSchema,
+  eregisterCorrectRegisterObservationQuerySchema,
+  eregisterCorrectRegisterObservationQueryUpdatedAtSchema,
   eregisterCorrectRegisterObservationResponseSchema,
   eregisterCorrectRegisterObservationStatus201Schema,
   eregisterCorrectRegisterObservationStatus401Schema,
@@ -5700,6 +5702,9 @@ export {
 export {
   eregisterCreateRegisterObservationBodySchema,
   eregisterCreateRegisterObservationErrorSchema,
+  eregisterCreateRegisterObservationQueryExpectEmptySchema,
+  eregisterCreateRegisterObservationQuerySchema,
+  eregisterCreateRegisterObservationQueryUpdatedAtSchema,
   eregisterCreateRegisterObservationResponseSchema,
   eregisterCreateRegisterObservationStatus200Schema,
   eregisterCreateRegisterObservationStatus201Schema,
@@ -7386,6 +7391,7 @@ export {
   hrActionLeaveRequestPathSchema,
   hrActionLeaveRequestResponseSchema,
   hrActionLeaveRequestStatus200Schema,
+  hrActionLeaveRequestStatus400Schema,
   hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,
@@ -14190,6 +14196,7 @@ export { tafChangeSchema } from "./tafChangeSchema.js";
 export { tafCheckSchema } from "./tafCheckSchema.js";
 export { tafCoverageSchema } from "./tafCoverageSchema.js";
 export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafDetailSchema } from "./tafDetailSchema.js";
 export { tafDifferencePropertiesElementEnumSchema } from "./tafDifferencePropertiesElementEnumSchema.js";
 export { tafDifferenceSchema } from "./tafDifferenceSchema.js";
 export { tafEventScoreSchema } from "./tafEventScoreSchema.js";

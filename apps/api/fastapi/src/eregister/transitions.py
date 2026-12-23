@@ -19,6 +19,7 @@ This module is a leaf: ``qc``, ``entries`` and ``sends`` import it, and it impor
 none of them, so the table can be read without importing any database code.
 """
 
+from datetime import datetime
 from typing import Literal, NamedTuple
 
 from src.exceptions import AppException
@@ -140,6 +141,37 @@ def guard(
     """Raise ``refusal`` as a 409 unless the state and the sends allow ``action``."""
     if not can_transition(state, action, wis2_sent=wis2_sent, any_sent=any_sent):
         raise AppException(refusal, 409)
+
+
+def changed_since(
+    updated_at: datetime, seen: datetime | None, *, older_page: bool = False
+) -> bool:
+    """Whether the row was saved after ``seen``; ``None`` says nothing was compared.
+
+    The API gives the time exactly. ``older_page`` is for the reviews, which took a
+    version before it did: a page from then sends back whole seconds, so such a value is
+    compared to the second, and with it the rare exact time that ends in .000000.
+    Without such pages it can go.
+    """
+    if seen is None:
+        return False
+    if older_page and seen.microsecond == 0:
+        updated_at = updated_at.replace(microsecond=0)
+    return updated_at != seen
+
+
+def check_version(
+    updated_at: datetime, seen: datetime | None, *, older_page: bool = False
+) -> None:
+    """Refuse with 409 when the row changed after ``seen``, the version on the screen.
+
+    Call it with the row locked. ``None`` is a caller that does not say what it saw.
+    """
+    if changed_since(updated_at, seen, older_page=older_page):
+        raise AppException(
+            "The observation was saved or decided since you opened it; open it again",
+            409,
+        )
 
 
 def allowed_actions(

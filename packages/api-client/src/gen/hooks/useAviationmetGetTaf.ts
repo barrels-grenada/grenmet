@@ -14,7 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { aviationmetGetTaf } from "../clients/aviationmetGetTaf.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TafPublic } from "../models/TafPublic.js";
+import type { TafDetail } from "../models/TafDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AviationmetGetTafOptions = {
@@ -50,11 +50,11 @@ export function aviationmetGetTafQueryOptions(
 ) {
   const queryKey = aviationmetGetTafQueryKey({ path, headers });
   return queryOptions<
-    TafPublic,
+    TafDetail,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TafPublic,
+    TafDetail,
     typeof queryKey
   >({
     queryKey,
@@ -76,8 +76,8 @@ export function aviationmetGetTafQueryOptions(
  * @summary Read a TAF
  */
 export function useAviationmetGetTaf<
-  TData = TafPublic,
-  TQueryData = TafPublic,
+  TData = TafDetail,
+  TQueryData = TafDetail,
   TQueryKey extends QueryKey = AviationmetGetTafQueryKey,
 >(
   {
@@ -94,7 +94,7 @@ export function useAviationmetGetTaf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TafPublic,
+        TafDetail,
         ResponseErrorConfig<
           ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,

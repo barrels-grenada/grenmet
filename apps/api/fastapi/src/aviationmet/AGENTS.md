@@ -87,9 +87,21 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
-  and archives the CNL row. No expiry job, no integration events.
+  and archives the CNL row. A cancelled TAF that has not ended can be amended: the AMD supersedes
+  the CNL and has no `delta`. No expiry job, no integration events.
+- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left,
+  counted in whole hours as the text gives them. A TEMPO or PROB with no whole hour left is left out;
+  a BECMG with none left, or a begun FM, is complete and goes into the base in order of time (a BECMG
+  changes what it names, an FM replaces everything); any other group begins with the amendment. A
+  change without a safe place (an FM without wind or visibility, more than three codes) leaves all as
+  typed, and the coding check names what is over. `changes_taken_in_at` on the open draft makes the
+  desk say that the base forecast is another one.
+- **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
+  once another TAF for that aerodrome and end of validity was issued later. The three take one
+  advisory lock per organisation before any row (`_one_at_a_time`); keep that order.
+- **In force** (`taf_in_force.py`, the only place that decides it): messages with one `valid_to` are one TAF in its versions, begun 24 h before that end; in force is the begun one that ends last, in the version issued last, and a CNL there means none. The desk has the same rule (`placesOf`); both read the cases in `tests/fixtures/taf_in_force.json`, so change the table first.
 - **Coding findings** (`service_taf.findings_of`, #4102): a draft or checked TAF carries `findings`, what the platform's coding rules say about its text; null for any other TAF. Advice only: no finding, and no fault in the rules, may stop a check or an issue.
-- **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the one TAF in force at each aerodrome (began last; a cancellation in its place leaves none): how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing, and a fault reads as "no report", never as a failed request.
+- **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the one TAF in force at each aerodrome (`taf_in_force.py`): how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing, and a fault reads as "no report", never as a failed request.
 - **Text form**: a period that ends at midnight ends at hour 24 (`1800/1824`); TEMPO, BECMG and PROB times are whole hours, checked on input only so that a stored TAF stays readable; a cancellation reads `TAF AMD <icao> ... CNL` (rows issued before 23 Dec 2026 read `TAF CNL <icao> ...`).
 - **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification through `src/verification_sources.py`; no author, checker or issuer leaves the module.
 - **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. `iwxxm_source_text` maps the older `TAF CNL <icao>` header to `TAF AMD <icao> ... CNL`. Tests `tests/aviationmet/test_taf_iwxxm.py`.
@@ -100,7 +112,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Gate is `src.gmspro.access.GmsProReader` (restates the models-guidance rule; ADR-0077 forbids the import) (entitled `gmsdash` organisation
   member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
 - Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
-  cancelled, superseded, discarded), the current one per aerodrome (valid_to in the future; a newer CNL hides the aerodrome), from the one organisation named by
+  cancelled, superseded, discarded), the one in force per aerodrome (`taf_in_force.py`: a TAF issued ahead appears when it begins), from the one organisation named by
   `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
   Warnings, briefings and METAR are not exposed.
 

@@ -321,6 +321,8 @@ async def test_review_day_skips_records_changed_since_the_reviewer_loaded_them(
     seen = [
         {"id": str(r["id"]), "updated_at": r["updated_at"].isoformat()} for r in loaded
     ]
+    # A page opened before the update sends whole seconds.
+    seen[1]["updated_at"] = loaded[1]["updated_at"].replace(microsecond=0).isoformat()
     # One record is saved after the day was loaded; the reviewer never saw its new version.
     await register_exec(
         "UPDATE register_observations SET updated_at = updated_at + interval '5 minutes'"

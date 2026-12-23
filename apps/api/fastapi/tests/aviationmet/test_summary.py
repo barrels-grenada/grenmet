@@ -220,6 +220,33 @@ async def test_a_taf_that_ends_at_midnight_may_name_the_next_day(
 
 
 @pytest.mark.usefixtures("flag_on")
+async def test_a_taf_that_ends_with_its_month_may_name_the_first(
+    db_async: AsyncSession, model: FakeModel
+) -> None:
+    """Hour 24 of the last day is hour 00 of day 1. Only the stored end says so, and it
+    travels through the queue; day 32 is not in the text and not in the month."""
+    midnight = (utc_now().replace(day=28) + timedelta(days=5)).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    day = midnight - timedelta(days=1)
+    taf, metar = reports(
+        taf=f"TAF TGPY {day:%d}0400Z {day:%d}06/{day:%d}24 07010KT 9999="
+    )
+    taf = taf.model_copy(update={"valid_until": midnight})
+    text = "Wind of 10 knots until 00:00 UTC on day 1."
+    model.result = summary_client.Generation(
+        good_text().model_copy(update={"next_hours": [text]}), "ok"
+    )
+    await _ask(db_async, taf, metar)
+    queued = await summary_store.take()
+    assert queued is not None
+    assert queued[1]["taf_ends"] == midnight.isoformat()
+    await summary_store.queue(*queued)
+    await _work(db_async)
+    assert (await _ask(db_async, taf, metar))[0] == SummaryStatus.READY
+
+
+@pytest.mark.usefixtures("flag_on")
 async def test_a_new_report_is_summarised_again(
     db_async: AsyncSession, model: FakeModel
 ) -> None:

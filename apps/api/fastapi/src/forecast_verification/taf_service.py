@@ -1,7 +1,7 @@
 """Read issued TAFs and reports, score them, and shape the answer (#4102).
 
 Computed on request and never stored: both sides are archived where they belong, and
-a month takes well under a second.
+a month takes about two seconds.
 """
 
 import asyncio
@@ -287,14 +287,21 @@ def score_texts(
             )
             for r in reports
         ]
+        # Beside a report of the same time that does say something, it is a duplicate.
+        told = {r.observed_at for r, seen in read if seen != conditions.NOTHING}
+        kept = [
+            (r, seen)
+            for r, seen in read
+            if seen != conditions.NOTHING or r.observed_at not in told
+        ]
         sent = [
             score.SentReport(r.observed_at, r.issued_at, seen)
-            for r, seen in read
+            for r, seen in kept
             if r.issued_at is not None
         ]
         scored = score.score(
             tafs,
-            timeline.build((r.observed_at, seen) for r, seen in read),
+            timeline.build((r.observed_at, seen) for r, seen in kept),
             until=until,
             sent=sorted(sent, key=lambda r: (r.observed_at, r.issued_at)),
             start_hour=start_hour,
@@ -398,7 +405,8 @@ async def taf_verification(
 
     ``account`` is who asks: one score at a time for each. Fewer than ``MIN_TAFS``
     TAFs that a report can be held against are refused, and so is one start hour in a
-    month in which another has fewer. An element with fewer has no result."""
+    month in which another has fewer. The least also holds for each element
+    and start hour."""
     first = datetime.combine(start, time(), tzinfo=UTC)
     stop = datetime.combine(end, time(), tzinfo=UTC) + timedelta(days=1)
     with _only_one(account):
@@ -440,7 +448,7 @@ async def taf_verification(
             "One start hour is scored only in a month with at least "
             f"{MIN_TAFS} TAFs of every start hour that was used"
         )
-    result.withhold(MIN_TAFS)
+    result.withhold(MIN_TAFS, each_start=start_hour is not None)
     return summarise(
         result,
         aerodrome=aerodrome,

@@ -1783,6 +1783,7 @@ export type { TafChange } from "./TafChange.js";
 export type { TafCheck } from "./TafCheck.js";
 export type { TafCoverage } from "./TafCoverage.js";
 export type { TafCreate } from "./TafCreate.js";
+export type { TafDetail } from "./TafDetail.js";
 export type { TafDifference } from "./TafDifference.js";
 export type { TafDifferencePropertiesElementEnum } from "./TafDifferencePropertiesElementEnum.js";
 export { tafDifferencePropertiesElementEnum } from "./TafDifferencePropertiesElementEnum.js";

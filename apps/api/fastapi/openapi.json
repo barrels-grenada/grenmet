@@ -24350,7 +24350,7 @@
           "hr"
         ],
         "summary": "Update employment (admin)",
-        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+        "description": "Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
         "operationId": "hrUpdateHrEmployment",
         "security": [
           {
@@ -24385,7 +24385,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserProfilePublic"
+                  "$ref": "#/components/schemas/EmploymentRecordPublic"
                 }
               }
             }
@@ -25239,7 +25239,7 @@
           "hr-rosters"
         ],
         "summary": "List shift catalog",
-        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage) to include deactivated shift types for management screens.",
+        "description": "Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage or roster.shift_types.manage) to include deactivated shift types for management screens.",
         "operationId": "hrListShiftCatalog",
         "security": [
           {
@@ -25306,7 +25306,7 @@
           "hr-rosters"
         ],
         "summary": "Create shift type",
-        "description": "Create a shift catalog entry. Requires roster.manage permission.",
+        "description": "Create a shift catalog entry shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrCreateShift",
         "security": [
           {
@@ -25383,7 +25383,7 @@
           "hr-rosters"
         ],
         "summary": "Update or deactivate shift type",
-        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.",
+        "description": "Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Shared by every organisation. Requires roster.shift_types.manage without a scope.",
         "operationId": "hrUpdateShift",
         "security": [
           {
@@ -26548,7 +26548,7 @@
           "hr-rosters"
         ],
         "summary": "Create public holiday",
-        "description": "Add a public holiday. Requires roster.manage permission.",
+        "description": "Add a public holiday shared by every organisation. Requires roster.holidays.manage without a scope.",
         "operationId": "hrCreateHoliday",
         "security": [
           {
@@ -26703,7 +26703,7 @@
           "hr-rosters"
         ],
         "summary": "Update public holiday",
-        "description": "Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.",
+        "description": "Edit a public holiday's name, date, source or verification flag. Requires roster.holidays.manage without a scope.",
         "operationId": "hrUpdateHoliday",
         "security": [
           {
@@ -26800,7 +26800,7 @@
           "hr-rosters"
         ],
         "summary": "Delete public holiday",
-        "description": "Remove a public holiday. Requires roster.manage permission.",
+        "description": "Remove a public holiday shared by every organisation. Requires roster.holidays.remove without a scope.",
         "operationId": "hrRemoveHoliday",
         "security": [
           {
@@ -26872,7 +26872,7 @@
           "hr-rosters"
         ],
         "summary": "Load provisional public holidays",
-        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.",
+        "description": "Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires roster.holidays.manage without a scope.",
         "operationId": "hrLoadProvisionalHolidays",
         "requestBody": {
           "content": {
@@ -36609,6 +36609,16 @@
             },
             "description": "Unprocessable Content"
           },
+          "400": {
+            "description": "Not a decision, or the request is not open for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Not allowed to action this leave request",
             "content": {
@@ -37520,7 +37530,7 @@
           "hr-exchange"
         ],
         "summary": "List my shift swap requests",
-        "description": "Return shift swap requests created by the current user, newest first.",
+        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.",
         "operationId": "hrListMyShiftSwaps",
         "security": [
           {
@@ -38071,7 +38081,7 @@
           "hr-exchange"
         ],
         "summary": "Check a shift exchange against department roster rules",
-        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope.",
+        "description": "Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope; while the request is still being written (draft or returned), to its author only.",
         "operationId": "hrCheckShiftSwapRules",
         "security": [
           {
@@ -38150,7 +38160,7 @@
           "hr-dailystatus"
         ],
         "summary": "Get planned shift staffing",
-        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.",
+        "description": "Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission. Recorded arrival, departure and review status (null otherwise) are returned to holders of timesheet.read.department over the department, and to each person for their own shift.",
         "operationId": "hrGetStatusStaffing",
         "security": [
           {
@@ -62006,7 +62016,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw, or that was rejected since. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -62014,6 +62024,39 @@
           },
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expect_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft.",
+              "default": false,
+              "title": "Expect Empty"
+            },
+            "description": "Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409."
           }
         ],
         "requestBody": {
@@ -62086,7 +62129,7 @@
             }
           },
           "409": {
-            "description": "A live observation for this station and time exists",
+            "description": "A live observation for this station and time exists, or the one you saw no longer stands",
             "content": {
               "application/json": {
                 "schema": {
@@ -62104,7 +62147,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings), and an hour of about a day ago or more gets a note, except for a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -62174,7 +62217,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -62194,6 +62237,25 @@
               "format": "uuid",
               "title": "Observation Id"
             }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409.",
+              "title": "Updated At"
+            },
+            "description": "`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409."
           }
         ],
         "requestBody": {
@@ -62266,7 +62328,7 @@
             }
           },
           "409": {
-            "description": "The observation is rejected or already superseded",
+            "description": "The observation is rejected, already superseded or changed since it was opened",
             "content": {
               "application/json": {
                 "schema": {
@@ -62593,7 +62655,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62689,7 +62751,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (a time in whole seconds, as an older page sends it, is compared to the second). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -62781,7 +62843,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -62890,7 +62952,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63000,7 +63062,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -63109,7 +63171,7 @@
             }
           },
           "409": {
-            "description": "The observation is not in a state that allows this",
+            "description": "The observation has changed or its state prevents this action",
             "content": {
               "application/json": {
                 "schema": {
@@ -107802,7 +107864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TafPublic"
+                  "$ref": "#/components/schemas/TafDetail"
                 }
               }
             }
@@ -108232,7 +108294,7 @@
           "aviationmet"
         ],
         "summary": "Issue a checked TAF",
-        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period.",
         "operationId": "aviationmetIssueTaf",
         "security": [
           {
@@ -108348,7 +108410,7 @@
           "aviationmet"
         ],
         "summary": "Amend an issued TAF (AMD)",
-        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.",
+        "description": "Creates an AMD draft from the issued TAF for the hours that are left, owned by the caller, with the reason: a TEMPO or PROB that is over is left out, a BECMG or FM that is complete is part of the base forecast, and a group under way begins with the amendment. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued or cancelled TAF that has not ended and that no newer TAF for the same period follows. The amendment of a cancelled TAF replaces the cancellation.",
         "operationId": "aviationmetAmendTaf",
         "security": [
           {
@@ -108474,7 +108536,7 @@
           "aviationmet"
         ],
         "summary": "Cancel an issued TAF (CNL)",
-        "description": "Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
+        "description": "Withdraws an issued TAF that has not ended and that no newer TAF for the same period follows (409). Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
         "operationId": "aviationmetCancelTaf",
         "security": [
           {
@@ -108715,8 +108777,8 @@
         "tags": [
           "aviationmet"
         ],
-        "summary": "Latest issued TAF per aerodrome (GMS Pro)",
-        "description": "The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
+        "summary": "TAF in force per aerodrome (GMS Pro)",
+        "description": "The TAF or AMD in force at each aerodrome. One that was issued ahead appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).",
         "operationId": "aviationmetGmsProLatestTafs",
         "security": [
           {
@@ -109166,7 +109228,7 @@
           "forecast-verification"
         ],
         "summary": "TAF scores at an aerodrome",
-        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
+        "description": "The organisation's issued TAFs scored against the METARs and SPECIs that followed, in five minute steps: ceiling, visibility and flight category, wind, gusts and weather, over the whole TAF and by hours after validity began, with how the TEMPO and PROB groups fared. The period is one whole calendar month by the UTC day on which validity began, by default the last whose TAFs have all ended. Amendments are not scored. A rate is null when there was nothing to count. The scores describe a month and not a single TAF: a month with fewer than 10 TAFs that a report can be held against is refused (422), one start hour is given only in a month with at least 10 TAFs of every start hour that was used, and an element with fewer than 10 TAFs behind it counts as nothing to count, whichever filter is used. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are refused too.",
         "operationId": "forecastVerificationOrgTafs",
         "security": [
           {
@@ -161413,6 +161475,19 @@
             ],
             "title": "Reason",
             "description": "Required to reject or reopen; optional note when accepting."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "`updated_at` of the record the reviewer opened. When sent and the record changed since, the decision is refused with 409."
           }
         },
         "type": "object",
@@ -166300,7 +166375,8 @@
           "snapshot": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Snapshot"
+            "title": "Snapshot",
+            "description": "The roster as this revision left it, with any rule warnings. The reason given for saving despite them is read in the department's override log."
           },
           "created_at": {
             "type": "string",
@@ -176340,7 +176416,7 @@
               }
             ],
             "title": "Metar Text",
-            "description": "The METAR typed or copied by the observer; each element is compared with the observation (warnings only)."
+            "description": "The METAR typed or copied by the observer. An element that differs from the observation is a warning. A wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error."
           },
           "observer_initials": {
             "anyOf": [
@@ -176933,6 +177009,225 @@
           "forecast"
         ],
         "title": "TafCreate"
+      },
+      "TafDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "supersedes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AviationIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings",
+            "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
+          },
+          "report_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafReportCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force."
+          },
+          "drafted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drafted By"
+          },
+          "checked_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "lead_time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "changes_taken_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Taken In At",
+            "description": "For an open amendment: BECMG and FM changes that were complete at this time went into its base forecast, so the forecaster should check that. Null: none did, or the TAF is not an open amendment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_type",
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast",
+          "status",
+          "supersedes_id",
+          "reason",
+          "delta",
+          "revision",
+          "text",
+          "findings",
+          "report_check",
+          "drafted_by",
+          "checked_by",
+          "checked_at",
+          "issued_by",
+          "issued_at",
+          "lead_time_minutes",
+          "created_at",
+          "changes_taken_in_at"
+        ],
+        "title": "TafDetail"
       },
       "TafDifference": {
         "properties": {

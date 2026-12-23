@@ -1,0 +1,126 @@
+{
+  "about": "Which TAF is in force at TGPY. Read by the API (tests/aviationmet/test_taf_in_force.py) and by the TAF desk (gaa-admin, src/lib/aviationmet/taf-in-force.test.ts). Times are UTC. in_force: the one TAF in force, or null. amend: the TAFs the desk offers an amendment of, now or for later. A row is [id, type, status, from, to, issued, replaces].",
+  "cases": [
+    {
+      "name": "a late routine TAF replaces the one before, also when that was amended meanwhile",
+      "now": "2026-12-10T06:20Z",
+      "tafs": [
+        ["a1", "TAF", "superseded", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["a2", "AMD", "issued", "2026-12-10T06:05Z", "2026-12-11T00:00Z", "2026-12-10T06:06Z", "a1"],
+        ["b1", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T06:15Z", null]
+      ],
+      "in_force": "b1",
+      "amend": ["b1"]
+    },
+    {
+      "name": "an amendment that starts later does not bring the older TAF back",
+      "now": "2026-12-10T08:30Z",
+      "tafs": [
+        ["a1", "TAF", "issued", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "superseded", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b2", "AMD", "issued", "2026-12-10T09:00Z", "2026-12-11T06:00Z", "2026-12-10T08:00Z", "b1"]
+      ],
+      "in_force": "b2",
+      "amend": ["b2"]
+    },
+    {
+      "name": "before its start the next TAF waits, although it was issued",
+      "now": "2026-12-10T05:45Z",
+      "tafs": [
+        ["a1", "TAF", "superseded", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["a2", "AMD", "issued", "2026-12-10T05:25Z", "2026-12-11T00:00Z", "2026-12-10T05:30Z", "a1"]
+      ],
+      "in_force": "a2",
+      "amend": ["a2", "b1"]
+    },
+    {
+      "name": "from its start the next TAF is in force, although the older one was amended after it was issued",
+      "now": "2026-12-10T06:00Z",
+      "tafs": [
+        ["a1", "TAF", "superseded", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["a2", "AMD", "issued", "2026-12-10T05:25Z", "2026-12-11T00:00Z", "2026-12-10T05:30Z", "a1"]
+      ],
+      "in_force": "b1",
+      "amend": ["b1"]
+    },
+    {
+      "name": "a cancellation leaves none, and the cancelled TAF can be amended",
+      "now": "2026-12-10T08:10Z",
+      "tafs": [
+        ["a1", "TAF", "issued", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "cancelled", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b2", "CNL", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T08:00Z", "b1"]
+      ],
+      "in_force": null,
+      "amend": ["b1"]
+    },
+    {
+      "name": "an amendment after the cancellation is in force",
+      "now": "2026-12-10T09:00Z",
+      "tafs": [
+        ["a1", "TAF", "issued", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "cancelled", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b2", "CNL", "superseded", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T08:00Z", "b1"],
+        ["b3", "AMD", "issued", "2026-12-10T08:20Z", "2026-12-11T06:00Z", "2026-12-10T08:30Z", "b2"]
+      ],
+      "in_force": "b3",
+      "amend": ["b3"]
+    },
+    {
+      "name": "a TAF cancelled before its start leaves the running one until then",
+      "now": "2026-12-10T05:30Z",
+      "tafs": [
+        ["a1", "TAF", "issued", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "cancelled", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b2", "CNL", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T05:00Z", "b1"]
+      ],
+      "in_force": "a1",
+      "amend": ["a1", "b1"]
+    },
+    {
+      "name": "the next TAF ends the gap a cancellation left",
+      "now": "2026-12-10T12:00Z",
+      "tafs": [
+        ["b1", "TAF", "cancelled", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b2", "CNL", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T08:00Z", "b1"],
+        ["c1", "TAF", "issued", "2026-12-10T12:00Z", "2026-12-11T12:00Z", "2026-12-10T10:00Z", null]
+      ],
+      "in_force": "c1",
+      "amend": ["c1"]
+    },
+    {
+      "name": "of two TAFs for one period the one issued last counts",
+      "now": "2026-12-10T07:00Z",
+      "tafs": [
+        ["b1", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T05:00Z", null],
+        ["b2", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null]
+      ],
+      "in_force": "b1",
+      "amend": ["b1"]
+    },
+    {
+      "name": "of two issued in the same moment exactly one wins, in whatever order they come",
+      "now": "2026-12-10T07:00Z",
+      "tafs": [
+        ["b2", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null],
+        ["b1", "TAF", "issued", "2026-12-10T06:00Z", "2026-12-11T06:00Z", "2026-12-10T04:00Z", null]
+      ],
+      "in_force": "b1",
+      "amend": ["b1"]
+    },
+    {
+      "name": "a draft, a checked TAF and one that has ended count for nothing",
+      "now": "2026-12-10T07:00Z",
+      "tafs": [
+        ["a1", "TAF", "issued", "2026-12-10T00:00Z", "2026-12-11T00:00Z", "2026-12-09T22:00Z", null],
+        ["b1", "TAF", "draft", "2026-12-10T06:00Z", "2026-12-11T06:00Z", null, null],
+        ["b2", "TAF", "checked", "2026-12-10T06:00Z", "2026-12-11T06:00Z", null, null],
+        ["z1", "TAF", "issued", "2026-12-09T06:00Z", "2026-12-10T06:00Z", "2026-12-09T04:00Z", null]
+      ],
+      "in_force": "a1",
+      "amend": ["a1"]
+    }
+  ]
+}

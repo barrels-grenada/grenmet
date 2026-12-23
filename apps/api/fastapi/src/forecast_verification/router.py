@@ -101,7 +101,7 @@ class TafStartHour(IntEnum):
         "with fewer than 10 TAFs that a report can be held against is refused (422), "
         "one start hour is given only in a month with at least 10 TAFs of every start "
         "hour that was used, and an element with fewer than 10 TAFs behind it counts "
-        "as nothing to count. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are "
+        "as nothing to count, whichever filter is used. More than 1000 TAFs, 20,000 METARs or 20,000 SPECIs are "
         "refused too."
     ),
     operation_id="forecastVerificationOrgTafs",

@@ -1,6 +1,7 @@
 """``report_check`` on the TAF routes: the TAF in force against the newest report."""
 
 from datetime import datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -11,6 +12,7 @@ from src.aerodrome_reports import AerodromeReport
 from src.aviationmet.models import Taf
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_taf import TAFS
+from tests.aviationmet.test_taf_in_force import CASES, _store, _utc
 from tests.aviationmet.test_warning_routes import World, _world
 
 pytestmark = pytest.mark.asyncio
@@ -124,6 +126,27 @@ async def test_the_taf_in_force_is_compared_and_no_other(
     assert reports.asked == ["TGPY"]
     assert await _read(async_client, world, current) == checks[current]
     assert await _read(async_client, world, older) is None
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
+async def test_the_shared_rule_decides_which_taf_is_compared(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    reports: Reports,
+    case: dict[str, Any],
+) -> None:
+    """The table the desk, GMS Pro and the public page are tested with as well."""
+    world = await _world(db_async)
+    await _store(db_async, world, case, shift=utc_now() - _utc(case["now"]))
+    listed = await async_client.get(
+        TAFS, headers=world.h(world.forecaster), params={"status": "issued"}
+    )
+    assert listed.status_code == 200, listed.text
+    rows = listed.json()["data"]
+    assert len(rows) == sum(status == "issued" for _, _, status, *_ in case["tafs"])
+    compared = [t["id"] for t in rows if t["report_check"] is not None]
+    assert compared == ([case["in_force"]] if case["in_force"] else [])
+    assert reports.asked == ["TGPY"] * len(compared)
 
 
 async def test_agreement_no_report_and_a_report_from_before_the_taf(

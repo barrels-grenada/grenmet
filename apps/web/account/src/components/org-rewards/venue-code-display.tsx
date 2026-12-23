@@ -86,8 +86,8 @@ export function VenueCodeDisplay({
         if (!controller.signal.aborted) setProblem("retry");
       }
     }
-    // Nothing to show yet (the first fetch failed): try straight away.
-    if (!initial) refresh();
+    // Try now if the first fetch failed. Refresh handles errors and aborts.
+    if (!initial) void refresh();
     const timer = setInterval(refresh, everyMs);
     return () => {
       controller.abort();

@@ -34,7 +34,9 @@ class ActiveWarning:
     parameters: dict[str, str] = field(default_factory=dict)
 
 
-ActiveWarningSource = Callable[[AsyncSession], Awaitable[list[ActiveWarning]]]
+ActiveWarningSource = Callable[
+    [AsyncSession, datetime | None], Awaitable[list[ActiveWarning]]
+]
 
 _source: ActiveWarningSource | None = None
 
@@ -47,5 +49,8 @@ def register_source(source: ActiveWarningSource) -> None:
     _source = source
 
 
-async def active_warnings(session: AsyncSession) -> list[ActiveWarning]:
-    return [] if _source is None else await _source(session)
+async def active_warnings(
+    session: AsyncSession, until: datetime | None = None
+) -> list[ActiveWarning]:
+    """The warnings in force or to come; with ``until``, those that begin by then."""
+    return [] if _source is None else await _source(session, until)

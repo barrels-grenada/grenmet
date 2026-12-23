@@ -9090,6 +9090,7 @@ export type { TafChange } from "./models/TafChange.js";
 export type { TafCheck } from "./models/TafCheck.js";
 export type { TafCoverage } from "./models/TafCoverage.js";
 export type { TafCreate } from "./models/TafCreate.js";
+export type { TafDetail } from "./models/TafDetail.js";
 export type { TafDifference } from "./models/TafDifference.js";
 export type { TafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
 export { tafDifferencePropertiesElementEnum } from "./models/TafDifferencePropertiesElementEnum.js";
@@ -15121,6 +15122,8 @@ export {
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
   eregisterCorrectRegisterObservationPathSchema,
+  eregisterCorrectRegisterObservationQuerySchema,
+  eregisterCorrectRegisterObservationQueryUpdatedAtSchema,
   eregisterCorrectRegisterObservationResponseSchema,
   eregisterCorrectRegisterObservationStatus201Schema,
   eregisterCorrectRegisterObservationStatus401Schema,
@@ -15132,6 +15135,9 @@ export {
 export {
   eregisterCreateRegisterObservationBodySchema,
   eregisterCreateRegisterObservationErrorSchema,
+  eregisterCreateRegisterObservationQueryExpectEmptySchema,
+  eregisterCreateRegisterObservationQuerySchema,
+  eregisterCreateRegisterObservationQueryUpdatedAtSchema,
   eregisterCreateRegisterObservationResponseSchema,
   eregisterCreateRegisterObservationStatus200Schema,
   eregisterCreateRegisterObservationStatus201Schema,
@@ -16818,6 +16824,7 @@ export {
   hrActionLeaveRequestPathSchema,
   hrActionLeaveRequestResponseSchema,
   hrActionLeaveRequestStatus200Schema,
+  hrActionLeaveRequestStatus400Schema,
   hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,
@@ -23622,6 +23629,7 @@ export { tafChangeSchema } from "./zod/tafChangeSchema.js";
 export { tafCheckSchema } from "./zod/tafCheckSchema.js";
 export { tafCoverageSchema } from "./zod/tafCoverageSchema.js";
 export { tafCreateSchema } from "./zod/tafCreateSchema.js";
+export { tafDetailSchema } from "./zod/tafDetailSchema.js";
 export { tafDifferencePropertiesElementEnumSchema } from "./zod/tafDifferencePropertiesElementEnumSchema.js";
 export { tafDifferenceSchema } from "./zod/tafDifferenceSchema.js";
 export { tafEventScoreSchema } from "./zod/tafEventScoreSchema.js";

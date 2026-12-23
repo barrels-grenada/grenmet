@@ -23,7 +23,7 @@ Owner runbook, switches and cost: `docs/operations/aviation-plain-summary.md`.
 | Field | Meaning |
 | --- | --- |
 | `aerodrome` | Always `TGPY` today. |
-| `taf` | Current issued TAF or AMD, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.latest_issued_for_gmspro(aerodrome="TGPY")`: the same issuer organisation rule as GMS Pro. |
+| `taf` | TAF or AMD in force, `{text, reported_at (issue time), valid_until (valid_to)}`, or null. Source `service_taf.in_force_for_gmspro(aerodrome="TGPY")`: the same rule and issuer organisation as GMS Pro. A TAF issued ahead appears when it begins. |
 | `metar` | Current METAR or SPECI, `{text, reported_at (observed), valid_until (observed + 90 min)}`, or null. Source `src.aerodrome_reports.nearest` (wxproducts provides it; no new fetch, no module import). |
 | `summary_status` | `off`, `pending`, `ready` or `unavailable`. |
 | `summary` | `{headline, now, next_hours[], hazards[], generated_at}` or null (only with `ready`). |

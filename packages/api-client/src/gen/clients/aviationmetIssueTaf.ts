@@ -26,7 +26,7 @@ type AviationmetIssueTafResponses = {
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/issue`
- * @description Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.
+ * @description Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta. An AMD is refused (409) once a newer TAF was issued for the same aerodrome and period.
  * @summary Issue a checked TAF
  */
 export function aviationmetIssueTaf<ThrowOnError extends boolean = true>(

@@ -75,7 +75,7 @@ async def state_of(
 def shown_key(
     jobs: Sequence[CapJobEvent], *, unrecorded: str | None = None
 ) -> str | None:
-    """The key the stored picture was drawn under, or None when none was stored.
+    """The key of the latest successful picture job, or None if none succeeded.
 
     A picture drawn before the key was recorded is ``unrecorded``: unknown.
     """
@@ -94,12 +94,11 @@ _OVER = ("cancelled", "replaced", "ended")
 async def known_out_of_date(
     *, session: AsyncSession, alert_id: uuid.UUID, kind: str
 ) -> bool:
-    """Whether the stored picture of ``kind`` is known to show an old state (#4738).
+    """Whether to refuse the public picture of ``kind`` (#4738).
 
-    Known means it was stored under a key other than the warning's present one. A
-    picture with no recorded key is known to be old only once the warning is
-    cancelled, replaced or ended. No stored picture is not known to be old. At most
-    five queries, the last four only when a picture was stored.
+    A write can reach storage even if the worker never records success. Without
+    a recorded key, refuse the picture once the warning is cancelled, replaced
+    or ended. Otherwise the key must match the warning's present state.
     """
     jobs = list(
         await session.scalars(
@@ -110,8 +109,6 @@ async def known_out_of_date(
             )
         )
     )
-    if not jobs:
-        return False
     alert = await session.get(CapAlert, alert_id)
     if alert is None:
         return False

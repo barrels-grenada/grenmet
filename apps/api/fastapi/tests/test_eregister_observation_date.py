@@ -101,6 +101,28 @@ def test_the_limits_of_a_possible_date(
         assert f"{moment:%Y-%m-%d %H:%M} UTC" in issue.message
 
 
+@pytest.mark.parametrize(
+    ("ago", "shown"),
+    [
+        (timedelta(minutes=-30), None),
+        (timedelta(hours=19, minutes=59), None),
+        # The day before was typed, ten minutes before the hour.
+        (timedelta(hours=23, minutes=50), "1 day ago"),
+        # 0100 was typed at 22:30 on the last day of the month.
+        (timedelta(days=30, hours=22, minutes=30), "31 days ago"),
+    ],
+)
+def test_an_hour_long_past_gets_a_note(ago: timedelta, shown: str | None) -> None:
+    notes = observation_date.long_past(NOW - ago, now=NOW)
+    if shown is None:
+        assert notes == []
+        return
+    [note] = notes
+    assert (note.field, note.severity) == ("day", "warning")
+    assert shown in note.message
+    assert f"{NOW - ago:%Y-%m-%d %H:%M} UTC" in note.message
+
+
 # --- the form and the API -------------------------------------------------------
 
 
@@ -180,6 +202,34 @@ async def test_the_check_before_saving_says_the_same(
     result = response.json()
     assert result["valid"] is False
     assert CODE in [issue["code"] for issue in result["issues"]]
+
+
+@pytest.mark.parametrize(
+    ("days", "correction", "noted"),
+    [(30, False, True), (30, True, False), (0, False, False)],
+)
+async def test_the_check_before_saving_notes_an_hour_long_past(
+    send_client: Client, days: int, correction: bool, noted: bool
+) -> None:
+    """A note and no refusal: a missed hour is keyed late from paper."""
+    client, _ = send_client
+    moment = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    moment -= timedelta(days=days)
+    response = await client.post(
+        VALIDATE_URL,
+        json={
+            "workbook": {
+                **send_tests.FULL_ROW,
+                "day": f"{moment:%d}",
+                "time_utc": f"{moment:%H}",
+            },
+            "observed_at": _iso(moment),
+            "is_correction": correction,
+        },
+    )
+    assert response.status_code == 200, response.text
+    found = {i["code"]: i["severity"] for i in response.json()["issues"]}
+    assert found.get(observation_date.LONG_PAST) == ("warning" if noted else None)
 
 
 async def test_the_check_before_saving_still_takes_a_time_without_a_zone(

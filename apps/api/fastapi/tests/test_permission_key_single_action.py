@@ -1496,14 +1496,9 @@ UNCLASSIFIED: dict[Call, str] = {
     (
         "src/hr/roster/service.py",
         "load_provisional_holidays",
-        "roster.manage",
-    ): READ_ONLY,
+        "roster.holidays.manage",
+    ): "add the provisional calendar of a year",
     ("src/hr/roster/service.py", "require_draft_visible", "roster.manage"): GUARD,
-    (
-        "src/hr/roster/service.py",
-        "require_global_roster_manage",
-        "roster.manage",
-    ): GUARD,
     ("src/hr/roster/service.py", "validate_roster_csv", "roster.import"): READ_ONLY,
     ("src/hr/roster/service.py", "validate_roster_grid", "roster.manage"): READ_ONLY,
     (
@@ -1729,6 +1724,7 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "clock_checked",
             "admin_change_username",
             "resend_verification",
+            "load_provisional_holidays",
         ),
     ),
     (

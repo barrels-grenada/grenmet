@@ -1,6 +1,7 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -34,6 +35,8 @@ vi.mock("next/navigation", () => ({
 
 const BASE = "http://localhost";
 const NEW_USER_LABEL = /New user/u;
+const ALL_101 = /^101 people/u;
+const FIRST_100 = /^100 of 101 people loaded/u;
 
 const ROLES = {
   data: [
@@ -527,6 +530,41 @@ it("says not to create the account again when its roles are refused after the co
   error.mockRestore();
 });
 
+it("says that the account exists when its roles are refused after the page was left", async () => {
+  const error = vi.spyOn(toast, "error");
+  const info = vi.spyOn(toast, "info");
+  error.mockClear();
+  info.mockClear();
+  serveRolesNeedingCode();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  server.use(
+    http.post(`${BASE}/api/v1/auth/role-assignments`, async () => {
+      asked();
+      await held;
+      return HttpResponse.json(
+        { detail: "Step-up required", code: "step_up_required" },
+        { status: 403 }
+      );
+    })
+  );
+  await createTestPerson();
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  cleanup();
+  answer();
+  await waitFor(() =>
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("do not create it again")
+    )
+  );
+  expect(info).not.toHaveBeenCalled();
+  error.mockRestore();
+  info.mockRestore();
+});
+
 it.each(["users", "roles", "role-assignments"])(
   "explains denied %s access and hides management controls",
   async (resource) => {
@@ -571,4 +609,91 @@ it("shows a recoverable error instead of an empty directory when loading fails",
     (await screen.findAllByText("Grove Example07")).at(0)
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: NEW_USER_LABEL })).toBeEnabled();
+});
+
+/** 101 people: the last one is alone on page 2. */
+const MANY = Array.from({ length: 101 }, (_, i) => ({
+  ...USERS.data[0],
+  id: `m-${i}`,
+  email: `member${i}@example.com`,
+  username: `member${i}`,
+  first_name: "Member",
+  last_name: `Number${String(i + 1).padStart(3, "0")}`,
+}));
+
+function serveMany(secondPage: () => boolean) {
+  server.use(
+    http.get(`${BASE}/api/v1/auth/users`, ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page"));
+      if (page === 2 && !secondPage()) {
+        return HttpResponse.json({ detail: "Unavailable" }, { status: 503 });
+      }
+      return HttpResponse.json({
+        data: MANY.slice((page - 1) * 100, page * 100),
+        count: MANY.length,
+        page,
+        size: 100,
+      });
+    })
+  );
+}
+
+function search(value: string) {
+  fireEvent.change(screen.getByLabelText("Search users"), {
+    target: { value },
+  });
+}
+
+it("counts and finds the person after the first hundred", async () => {
+  serveMany(() => true);
+  renderUsers();
+  expect(await screen.findByText(ALL_101)).toBeInTheDocument();
+  search("Number101");
+  expect(screen.getAllByText("Member Number101").at(0)).toBeInTheDocument();
+});
+
+it("says the list is not whole when page 2 fails, and retries", async () => {
+  let working = false;
+  serveMany(() => working);
+  renderUsers();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Not all staff could be loaded."
+  );
+  expect(screen.getByText(FIRST_100)).toBeInTheDocument();
+  search("Number101");
+  expect(screen.queryByText("No staff match these filters")).toBeNull();
+  expect(
+    screen.getAllByText("Not everything is loaded").at(0)
+  ).toBeInTheDocument();
+  working = true;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(
+    (await screen.findAllByText("Member Number101")).at(0)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("offers every role, past the first hundred", async () => {
+  const many = Array.from({ length: 101 }, (_, i) => ({
+    ...ROLES.data[0],
+    id: `role-${i}`,
+    name: `role-${i}`,
+  }));
+  server.use(
+    http.get(`${BASE}/api/v1/auth/roles`, ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page"));
+      return HttpResponse.json({
+        data: many.slice((page - 1) * 100, page * 100),
+        count: many.length,
+      });
+    }),
+    http.get(`${BASE}/api/v1/auth/role-assignments`, () =>
+      HttpResponse.json({
+        data: [{ ...ROLE_ASSIGNMENTS.data[0], role_id: "role-100" }],
+        count: 1,
+      })
+    )
+  );
+  renderUsers();
+  expect((await screen.findAllByText("role-100")).at(0)).toBeInTheDocument();
 });

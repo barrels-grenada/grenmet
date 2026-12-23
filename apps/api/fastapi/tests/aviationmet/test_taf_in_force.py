@@ -1,0 +1,394 @@
+"""One rule for the TAF in force, for every place that shows one (#4102)."""
+
+import asyncio
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import aerodrome_reports
+from src.aviationmet import service_taf, summary_store, taf_in_force
+from src.aviationmet.config import aviationmet_settings
+from src.aviationmet.models import Taf
+from src.aviationmet.schemas_taf import TafForecast
+from src.database import async_session_factory
+from src.utils.datetime import utc_now
+from tests.auth.test_session_reuse import wait_until_blocked_by
+from tests.aviationmet.test_gmspro_tafs import _get
+from tests.aviationmet.test_taf import (
+    TAFS,
+    _body,
+    _check,
+    _draft,
+    _issue,
+    _issued,
+    _routine_start,
+)
+from tests.aviationmet.test_warning_routes import World, _world
+
+pytestmark = pytest.mark.asyncio
+
+#: Read by the TAF desk's own test too.
+TABLE = Path(__file__).parents[1] / "fixtures" / "taf_in_force.json"
+CASES: list[dict[str, Any]] = json.loads(TABLE.read_text())["cases"]
+PUBLIC = "/api/v1/aviationmet/public/aerodrome-weather"
+
+by_name = pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
+
+
+def _utc(text: str) -> datetime:
+    return datetime.fromisoformat(text).astimezone(UTC).replace(tzinfo=None)
+
+
+async def _store(
+    db: AsyncSession, world: World, case: dict[str, Any], *, shift: timedelta
+) -> None:
+    """The messages of a case, moved in time by ``shift``."""
+    for name, kind, status, begins, ends, issued, replaces in case["tafs"]:
+        db.add(
+            Taf(
+                id=name,
+                organisation_id=world.org_id,
+                message_type=kind,
+                aerodrome="TGPY",
+                valid_from=_utc(begins) + shift,
+                valid_to=_utc(ends) + shift,
+                forecast={},
+                status=status,
+                supersedes_id=replaces,
+                drafted_by=world.forecaster.id,
+                checked_by=None if status == "draft" else world.checker.id,
+                issued_by=world.forecaster.id if issued else None,
+                issued_at=_utc(issued) + shift if issued else None,
+                issued_text=f"TAF TGPY {name}=" if issued else None,
+            )
+        )
+        await db.flush()
+    await db.commit()
+
+
+@by_name
+async def test_one_taf_is_in_force(
+    db_async: AsyncSession, case: dict[str, Any]
+) -> None:
+    world = await _world(db_async)
+    await _store(db_async, world, case, shift=timedelta())
+    now = _utc(case["now"])
+    found = await taf_in_force.in_force(db_async, organisation_id=world.org_id, now=now)
+    assert [taf.id for taf in found] == ([case["in_force"]] if case["in_force"] else [])
+    assert not await taf_in_force.in_force(
+        db_async, organisation_id=world.org_id, aerodrome="TGPZ", now=now
+    )
+    assert not await taf_in_force.in_force(
+        db_async, organisation_id=f"{world.org_id}-other", now=now
+    )
+
+
+@by_name
+async def test_gms_pro_and_the_public_page_show_the_taf_in_force(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    case: dict[str, Any],
+) -> None:
+    async def no_report(_station: str, _at: datetime) -> None:
+        return None
+
+    world = await _world(db_async)
+    settings = aviationmet_settings
+    monkeypatch.setattr(settings, "AVIATIONMET_ISSUER_ORGANISATION_ID", world.org_id)
+    monkeypatch.setattr(settings, "AVIATIONMET_ANTHROPIC_API_KEY", SecretStr(""))
+    monkeypatch.setattr(aerodrome_reports, "nearest", no_report)
+    monkeypatch.setattr(summary_store, "_get_client", lambda: None)
+    await _store(db_async, world, case, shift=utc_now() - _utc(case["now"]))
+    text = f"TAF TGPY {case['in_force']}=" if case["in_force"] else None
+
+    pro = (await _get(async_client, db_async)).json()["data"]
+    assert [row["text"] for row in pro] == ([text] if text else [])
+    public = (await async_client.get(PUBLIC)).json()["taf"]
+    assert (public and public["text"]) == text
+
+
+async def _running(db: AsyncSession, world: World) -> Taf:
+    """An issued TAF whose validity began two hours ago. Of its two TEMPO groups one is
+    over and one is still to come."""
+    now = utc_now().replace(minute=0, second=0, microsecond=0)
+    body = _body()["forecast"]
+    tempo = body["changes"][0]
+    body["changes"] = [
+        {
+            **tempo,
+            "from_time": f"{now + timedelta(hours=begins):%Y-%m-%dT%H}:00:00Z",
+            "to_time": f"{now + timedelta(hours=begins + 2):%Y-%m-%dT%H}:00:00Z",
+        }
+        for begins in (-2, 6)
+    ]
+    forecast = TafForecast.model_validate(body)
+    taf = Taf(
+        organisation_id=world.org_id,
+        message_type="TAF",
+        aerodrome="TGPY",
+        valid_from=now - timedelta(hours=2),
+        valid_to=now + timedelta(hours=22),
+        forecast=forecast.model_dump(mode="json"),
+        status="issued",
+        drafted_by=world.forecaster.id,
+        checked_by=world.checker.id,
+        issued_by=world.forecaster.id,
+        issued_at=now - timedelta(hours=4),
+        issued_text="TAF TGPY=",
+    )
+    db.add(taf)
+    await db.commit()
+    return taf
+
+
+async def test_a_cancelled_taf_can_be_amended_and_is_in_force_again(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Without this an aerodrome has no TAF until the next routine one."""
+    world = await _world(db_async)
+    taf = await _running(db_async, world)
+    forecaster = world.h(world.forecaster)
+    reason = {"reason": "Runway closed"}
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel", headers=forecaster, json=reason
+    )
+    assert cnl.status_code == 201, cnl.text
+
+    async def in_force() -> list[str]:
+        found = await taf_in_force.in_force(db_async, organisation_id=world.org_id)
+        return [row.id for row in found]
+
+    assert await in_force() == []
+    made = await async_client.post(
+        f"{TAFS}/{taf.id}/amend", headers=forecaster, json={"reason": "Runway open"}
+    )
+    assert made.status_code == 201, made.text
+    draft = made.json()
+    assert (draft["message_type"], draft["status"]) == ("AMD", "draft")
+    assert draft["supersedes_id"] == cnl.json()["id"]
+    assert draft["forecast"]["base"]["wind_speed_kt"] == 12
+    # The TEMPO that is over is not taken along, the one still to come is.
+    assert draft["forecast"]["changes"] == taf.forecast["changes"][1:]
+    # One at a time, as for every TAF, and nothing changes before it is issued.
+    again = await async_client.post(
+        f"{TAFS}/{taf.id}/amend", headers=forecaster, json=reason
+    )
+    assert again.status_code == 409, again.text
+    assert await in_force() == []
+
+    # The author cannot check it alone: the same two people as for every amendment.
+    assert (await _check(async_client, world, draft["id"])).status_code == 200
+    issued = await _issue(async_client, world, draft["id"])
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["delta"] is None
+    assert issued.json()["text"].startswith("TAF AMD TGPY ")
+    assert await in_force() == [draft["id"]]
+    document = await async_client.get(
+        f"{TAFS}/{draft['id']}/iwxxm", headers=world.h(world.forecaster)
+    )
+    assert document.json()["xml"], document.json()["errors"]
+    # The cancellation is history now, and so is the TAF it cancelled.
+    late = await async_client.post(
+        f"{TAFS}/{taf.id}/amend", headers=forecaster, json=reason
+    )
+    assert late.status_code == 409, late.text
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+async def test_an_open_amendment_says_what_went_into_its_base_forecast(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, cancelled: bool
+) -> None:
+    """The forecaster and whoever checks must see that the first part is another one."""
+    world = await _world(db_async)
+    taf = await _running(db_async, world)
+    forecaster = world.h(world.forecaster)
+
+    async def told(taf_id: str) -> str | None:
+        found = await async_client.get(f"{TAFS}/{taf_id}", headers=forecaster)
+        assert found.status_code == 200, found.text
+        time: str | None = found.json()["changes_taken_in_at"]
+        return time
+
+    async def amended() -> dict[str, Any]:
+        made = await async_client.post(
+            f"{TAFS}/{taf.id}/amend", headers=forecaster, json={"reason": "Wind"}
+        )
+        assert made.status_code == 201, made.text
+        draft: dict[str, Any] = made.json()
+        return draft
+
+    if cancelled:
+        cnl = await async_client.post(
+            f"{TAFS}/{taf.id}/cancel", headers=forecaster, json={"reason": "Closed"}
+        )
+        assert cnl.status_code == 201, cnl.text
+    # Only a TEMPO is over: the base forecast is the same.
+    draft = await amended()
+    assert await told(draft["id"]) is None
+    aside = await async_client.post(f"{TAFS}/{draft['id']}/discard", headers=forecaster)
+    assert aside.status_code == 200, aside.text
+
+    over, later = taf.forecast["changes"]
+    turn = {"wind_direction_deg": 130, "wind_speed_kt": 18, "gust_kt": None}
+    turned = {**over, **turn, "indicator": "BECMG"}
+    whole = {**taf.forecast, "changes": [turned, later]}
+    await db_async.execute(update(Taf).where(Taf.id == taf.id).values(forecast=whole))
+    await db_async.commit()
+    draft = await amended()
+    assert draft["forecast"]["base"]["wind_direction_deg"] == 130
+    assert await told(draft["id"]) == draft["valid_from"]
+    assert await told(taf.id) is None
+    assert (await _check(async_client, world, draft["id"])).status_code == 200
+    assert await told(draft["id"]) == draft["valid_from"]
+    # A draft from before this rule holds the change as a group.
+    rows = update(Taf).where(Taf.id == draft["id"])
+    await db_async.execute(rows.values(forecast=whole))
+    await db_async.commit()
+    assert await told(draft["id"]) is None
+    await db_async.execute(rows.values(forecast=draft["forecast"]))
+    await db_async.commit()
+    assert (await _issue(async_client, world, draft["id"])).status_code == 200
+    assert await told(draft["id"]) is None
+
+
+async def test_two_forecasters_amend_a_cancelled_taf_at_once_and_one_wins(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    taf = await _running(db_async, world)
+    cnl = await async_client.post(
+        f"{TAFS}/{taf.id}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Runway closed"},
+    )
+    assert cnl.status_code == 201, cnl.text
+    async with async_session_factory() as first:
+        made = await service_taf.amend_taf(
+            first,
+            organisation_id=world.org_id,
+            taf_id=taf.id,
+            actor=world.forecaster,
+            reason="Runway open",
+        )
+        pid = await first.scalar(select(func.pg_backend_pid()))
+        assert pid is not None
+        second = asyncio.create_task(
+            async_client.post(
+                f"{TAFS}/{taf.id}/amend",
+                headers=world.h(world.other_forecaster),
+                json={"reason": "Runway open"},
+            )
+        )
+        await asyncio.wait_for(wait_until_blocked_by(db_async, pid), timeout=15)
+        await first.commit()
+    refused = await asyncio.wait_for(second, timeout=15)
+    assert refused.status_code == 409, refused.text
+    # The words of the check behind the lock, not those of the unique index.
+    assert "already has an amendment in progress" in refused.text
+    drafts = await db_async.execute(
+        select(Taf.id, Taf.supersedes_id).where(Taf.message_type == "AMD")
+    )
+    assert drafts.all() == [(made.id, cnl.json()["id"])]
+
+
+NEWER = "A newer TAF was issued for this period"
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+async def test_a_taf_issued_since_is_not_replaced_by_an_older_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, cancelled: bool
+) -> None:
+    """The first TAF is cancelled or not and its amendment is drafted; then another person
+    issues a new TAF for the same period."""
+    world = await _world(db_async)
+    forecaster, reason = world.h(world.forecaster), {"reason": "Runway open"}
+    old = await _issued(async_client, world)
+    if cancelled:
+        cnl = await async_client.post(
+            f"{TAFS}/{old}/cancel", headers=forecaster, json=reason
+        )
+        assert cnl.status_code == 201, cnl.text
+    draft = await async_client.post(
+        f"{TAFS}/{old}/amend", headers=forecaster, json=reason
+    )
+    assert draft.status_code == 201, draft.text
+    assert (await _check(async_client, world, draft.json()["id"])).status_code == 200
+    new = await _issued(async_client, world)
+
+    async def refused(action: str, taf_id: str) -> None:
+        answer = await async_client.post(
+            f"{TAFS}/{taf_id}/{action}", headers=forecaster, json=reason
+        )
+        assert answer.status_code == 409, answer.text
+        assert NEWER in answer.json()["detail"]
+
+    await refused("issue", draft.json()["id"])
+    if not cancelled:
+        # A cancellation would be the newest message, and no TAF in force.
+        await refused("cancel", old)
+    begun = _routine_start() + timedelta(hours=1)
+
+    async def in_force() -> list[str]:
+        found = await taf_in_force.in_force(
+            db_async, organisation_id=world.org_id, now=begun
+        )
+        return [taf.id for taf in found]
+
+    assert await in_force() == [new]
+    # The new one can be amended, and then no amendment of the old one can be begun.
+    amended = await async_client.post(
+        f"{TAFS}/{new}/amend", headers=forecaster, json=reason
+    )
+    assert amended.status_code == 201, amended.text
+    await db_async.execute(
+        update(Taf).where(Taf.id == draft.json()["id"]).values(status="discarded")
+    )
+    await db_async.commit()
+    await refused("amend", old)
+    assert await in_force() == [new]
+
+
+@pytest.mark.parametrize("action", ["issue", "amend", "cancel"])
+async def test_an_older_taf_waits_for_a_new_one_that_is_being_issued(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
+) -> None:
+    """Two people press a button at the same moment. The new TAF is a row that the older
+    one does not know, so the row locks alone would let both pass."""
+    world = await _world(db_async)
+    forecaster, reason = world.h(world.forecaster), {"reason": "Wind stronger"}
+    waiting = await _issued(async_client, world)
+    new = str((await _draft(async_client, world))["id"])
+    assert (await _check(async_client, world, new)).status_code == 200
+    if action == "issue":
+        draft = await async_client.post(
+            f"{TAFS}/{waiting}/amend", headers=forecaster, json=reason
+        )
+        waiting = draft.json()["id"]
+        assert (await _check(async_client, world, waiting)).status_code == 200
+    async with async_session_factory() as first:
+        await service_taf.issue_taf(
+            first,
+            organisation_id=world.org_id,
+            taf_id=new,
+            actor=world.other_forecaster,
+        )
+        pid = await first.scalar(select(func.pg_backend_pid()))
+        assert pid is not None
+        second = asyncio.create_task(
+            async_client.post(
+                f"{TAFS}/{waiting}/{action}", headers=forecaster, json=reason
+            )
+        )
+        await asyncio.wait_for(wait_until_blocked_by(db_async, pid), timeout=15)
+        await first.commit()
+    refused = await asyncio.wait_for(second, timeout=15)
+    assert refused.status_code == 409, refused.text
+    assert NEWER in refused.json()["detail"]

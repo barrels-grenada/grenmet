@@ -147,8 +147,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "opslog.settings.manage",
             }
         ),
-        # Incidents (ADR-0067). Responders report and work an incident; managers
-        # also close, reopen, read private notes and set up categories.
+        # Keys and vehicles (#1873). Ordinary keys; only what a key opens is grant-only,
+        # so that role stands alone.
         "fleet-driver": frozenset(
             {
                 "fleet.vehicles.read",
@@ -199,6 +199,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "fleet-team": frozenset({"fleet.team.manage"}),
+        # Incidents (ADR-0067). Responders report and work an incident. Managers
+        # also close, reopen, read private notes and set up categories.
         "incidents-responder": frozenset(
             {"incidents.incidents.read", "incidents.incidents.write"}
         ),

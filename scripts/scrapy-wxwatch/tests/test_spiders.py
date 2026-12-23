@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from app import settings
 from app.spiders.ecmwf_charts import EcmwfChartsSpider
 from app.spiders.goes19 import Goes19Spider
 from app.spiders.trackthetropics import TrackTheTropicsSpider
@@ -117,6 +118,9 @@ def test_ecmwf_chart_carries_its_valid_time_and_licence():
     (request,) = list(spider.parse(answer, "medium-wind-10m", VALID))
 
     assert request.url == href
+    # Never sent on to another place, and never past the host filter.
+    assert request.meta["dont_redirect"] is True
+    assert request.dont_filter is False
     item = request.meta["item"]
     assert item["name"] == "2026122318_medium-wind-10m.png"
     assert item["observation_time"] == "2026-12-23T18:00:00+00:00"
@@ -137,6 +141,10 @@ def test_ecmwf_answer_without_a_chart_on_its_own_host_is_skipped(payload):
     spider = EcmwfChartsSpider()
 
     assert list(spider.parse(_chart_answer(payload), "medium-wind-10m", VALID)) == []
+
+
+def test_every_source_must_prove_who_it_is():
+    assert settings.DOWNLOAD_VERIFY_CERTIFICATES is True
 
 
 def test_ecmwf_asks_for_the_map_of_the_current_three_hours():

@@ -20,6 +20,8 @@ class EcmwfChartsSpider(WeatherSpider):
 
     name = "ecmwf_charts"
     allowed_domains = [HOST]
+    # A chart is about 1.5 MB.
+    custom_settings = {"DOWNLOAD_MAXSIZE": 10 * 1024 * 1024}
 
     async def start(self):
         now = datetime.now(UTC)
@@ -71,6 +73,6 @@ class EcmwfChartsSpider(WeatherSpider):
             method="HEAD",
             callback=self.parse_headers,
             errback=self.handle_error,
-            meta={"item": item},
-            dont_filter=True,
+            # An answer that sends us to another place is not the chart we asked for.
+            meta={"item": item, "dont_redirect": True},
         )

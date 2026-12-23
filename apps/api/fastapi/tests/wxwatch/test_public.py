@@ -151,6 +151,24 @@ async def test_image_serves_local_file_or_signed_redirect(
 
 
 @pytest.mark.no_db_reset
+async def test_image_serves_the_ecmwf_map(
+    async_client, public_database, tmp_path, monkeypatch
+):
+    assert public_database is None
+    found = await async_client.get(
+        "/api/v1/wxwatch/public/latest?product=medium-wind-10m.png"
+    )
+    (tmp_path / "ec").mkdir()
+    (tmp_path / "ec/new.png").write_bytes(b"\x89PNG-map")
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", tmp_path)
+    image = await async_client.get(
+        f"/api/v1/wxwatch/public/images/{found.json()['images'][0]['id']}"
+    )
+    assert image.status_code == 200
+    assert image.content == b"\x89PNG-map"
+
+
+@pytest.mark.no_db_reset
 async def test_image_refuses_other_sources_and_unknown_ids(
     async_client, public_database
 ):

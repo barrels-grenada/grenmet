@@ -18,7 +18,7 @@ Images default to `data/images`. JSON feeds are disabled by default; enable them
 uv run --frozen --package wxwatch python run_crawlers.py goes19 --feed-dir data/feeds
 ```
 
-Run one source with `uv run --frozen --package wxwatch python run_crawlers.py <spider_name>`, or use `./run_spider.sh <spider_name>`. Available spiders are `goes19`, `sfcana`, `cimss`, `trackthetropics`, and `uwyo`. A source is required; pass `all` explicitly only for a manual run of every source.
+Run one source with `uv run --frozen --package wxwatch python run_crawlers.py <spider_name>`, or use `./run_spider.sh <spider_name>`. Available spiders are `ecmwf_charts`, `goes19`, `sfcana`, `cimss`, `trackthetropics`, and `uwyo`. A source is required; pass `all` explicitly only for a manual run of every source.
 
 ## Required archive API configuration
 

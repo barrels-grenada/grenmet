@@ -42,6 +42,7 @@ const REGISTER_DOWN = /The register is unavailable/u;
 const NO_READINGS = /No register readings for this month/u;
 const ENTER_MONTH = /Enter the month reviewed as YYYY-MM\./u;
 const NHC_FILL = /Fill empty fields from NHC/u;
+const FILLED_NOTE = /^From NHC/u;
 const LEFT_OUT = /Tide.+left out/u;
 
 interface SentProduct {
@@ -903,10 +904,10 @@ it("drops the NHC citation when the copy replaces what NHC filled", async () => 
   };
   await open("marine-forecast");
   fireEvent.click(await screen.findByRole("button", { name: NHC_FILL }));
-  expect(screen.getByText("From NHC", { exact: false })).toBeInTheDocument();
+  expect(screen.getByText(FILLED_NOTE)).toBeInTheDocument();
 
   await startFromLast();
 
-  expect(screen.queryByText("From NHC", { exact: false })).toBeNull();
+  expect(screen.queryByText(FILLED_NOTE)).toBeNull();
   expect((await saveDraft()).guidance).toBeNull();
 });

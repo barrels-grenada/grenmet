@@ -368,6 +368,8 @@ function ProductEditor({
   const [changeSummary, setChangeSummary] = useState("");
   const [period, setPeriod] = useState("");
   const [message, setMessage] = useState("");
+  // A copy replaces the values, so panels that report on them start again.
+  const [copies, setCopies] = useState(0);
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -498,6 +500,7 @@ function ProductEditor({
     replaceValues({ ...fresh, ...carried });
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
+    setCopies((count) => count + 1);
     setReviewed(false);
     setPreview(null);
     setMessage(copyNote(kind, fresh, last.values));
@@ -899,6 +902,7 @@ function ProductEditor({
                         <NhcMarineGuidancePanel
                           disabled={pending || disabled}
                           guidance={guidance}
+                          key={copies}
                           kind={kind}
                           onChange={(next, proposedValues) => {
                             setGuidance(next);

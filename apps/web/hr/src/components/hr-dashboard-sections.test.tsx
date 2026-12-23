@@ -5,6 +5,7 @@ import {
   PayrollPeriod,
   RosterGaps,
 } from "@/components/hr-dashboard-sections";
+import { coverToday } from "@/lib/hr-dashboard-model";
 
 const TWO_MORE = /2 more leave requests are waiting/u;
 const THREE_MORE = /3 more leave requests are waiting/u;
@@ -169,10 +170,52 @@ describe("RosterGaps", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `Showing ${departmentsRead} of ${departmentsTotal} departments.`
     );
-    expect(screen.queryByText("No shifts today")).not.toBeInTheDocument();
     expect(
-      screen.queryByText("No one is rostered to work today.")
+      screen.queryByText("No published shifts today")
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No one is on a published roster today.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not count a planned shift that is not published as cover", () => {
+    const rows = coverToday([
+      {
+        department: "Department 17",
+        entries: [
+          {
+            all_day: true,
+            assignment_date: "2026-12-19",
+            availability: "SCHEDULED",
+            category: "WORK",
+            display_name: "A",
+            is_draft: true,
+            label: "Day",
+            shift_code: "D",
+            user_id: "u-1",
+          },
+        ],
+      },
+    ]);
+    render(
+      <RosterGaps
+        load={{
+          ok: true,
+          value: {
+            date: "2026-12-19",
+            departmentsRead: 17,
+            departmentsTotal: 17,
+            failed: 0,
+            rows,
+          },
+        }}
+        rosterHref="/x"
+      />
+    );
+    expect(screen.queryByText("Full")).toBeNull();
+    expect(
+      screen.getByText("No one is on a published roster today.")
+    ).toBeInTheDocument();
   });
 
   it("does not call a department list that the API cut complete", () => {
@@ -214,7 +257,7 @@ describe("RosterGaps", () => {
     );
     expect(screen.getByText("No departments to show")).toBeInTheDocument();
     expect(
-      screen.queryByText("No one is rostered to work today.")
+      screen.queryByText("No one is on a published roster today.")
     ).not.toBeInTheDocument();
   });
 
@@ -234,6 +277,6 @@ describe("RosterGaps", () => {
         rosterHref="/x"
       />
     );
-    expect(screen.getByText("No shifts today")).toBeInTheDocument();
+    expect(screen.getByText("No published shifts today")).toBeInTheDocument();
   });
 });

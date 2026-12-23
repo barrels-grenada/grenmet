@@ -165,8 +165,9 @@ export interface CoverRow {
 /**
  * Today's cover per department and shift: people on a working shift, and how
  * many of them are on leave or absent. The API holds no minimum headcount, so
- * "short" means rostered colleagues who cannot work today. Rows with someone
- * away come first.
+ * "short" means rostered colleagues who cannot work today. A planned shift that
+ * is not published is no cover; only roster managers receive those. Rows with
+ * someone away come first.
  */
 export function coverToday(
   perDepartment: ReadonlyArray<{
@@ -178,7 +179,7 @@ export function coverToday(
   for (const { department, entries } of perDepartment) {
     const shifts = new Map<string, CoverRow>();
     for (const entry of entries) {
-      if (entry.category !== "WORK") {
+      if (entry.is_draft || entry.category !== "WORK") {
         continue;
       }
       const key = entry.shift_code;

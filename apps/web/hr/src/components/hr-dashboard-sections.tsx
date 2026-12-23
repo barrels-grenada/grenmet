@@ -254,12 +254,12 @@ function emptyCover({ departmentsRead, departmentsTotal }: RosterCover) {
     return {
       title: "Not every department was read",
       description:
-        "The departments that were read have no shifts today. Others may have people on duty.",
+        "The departments that were read have no published shifts today. Others may have people on duty.",
     };
   }
   return {
-    title: "No shifts today",
-    description: "No one is rostered to work today.",
+    title: "No published shifts today",
+    description: "No one is on a published roster today.",
   };
 }
 

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { tafDifferencePropertiesElementEnumSchema } from "./tafDifferencePropertiesElementEnumSchema.js";
 import { tafDifferenceSchema } from "./tafDifferenceSchema.js";
 
 /**
@@ -23,4 +24,9 @@ export const tafReportCheckSchema = z.object({
    * Differences
    */
   differences: z.array(tafDifferenceSchema),
+  /**
+   * Not Compared
+   * Elements that the report or the TAF does not say enough about. The TAF agrees with the report only when this and `differences` are both empty.
+   */
+  not_compared: z.array(tafDifferencePropertiesElementEnumSchema),
 });

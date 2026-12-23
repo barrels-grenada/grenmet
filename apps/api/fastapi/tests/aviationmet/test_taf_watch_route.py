@@ -1,5 +1,7 @@
 """``report_check`` on the TAF routes: the TAF in force against the newest report."""
 
+import asyncio
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -9,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import aerodrome_reports
 from src.aerodrome_reports import AerodromeReport
+from src.aviationmet import service_taf_watch
 from src.aviationmet.models import Taf
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_taf import TAFS
@@ -26,6 +29,7 @@ class Reports:
     def __init__(self) -> None:
         self.found: AerodromeReport | None = None
         self.fails = False
+        self.hangs = False
         self.asked: list[str] = []
 
     async def nearest(self, station: str, at: datetime) -> AerodromeReport | None:
@@ -33,6 +37,12 @@ class Reports:
         self.asked.append(station)
         if self.fails:
             raise RuntimeError("weather database")
+        if self.hangs:
+            try:
+                await asyncio.sleep(30)
+            finally:
+                # Closing the session of a stalled line takes its time as well.
+                await asyncio.sleep(3)
         return self.found
 
     def give(self, body: str, *, minutes_ago: int = 5) -> None:
@@ -154,7 +164,12 @@ async def test_agreement_no_report_and_a_report_from_before_the_taf(
 ) -> None:
     world = await _world(db_async)
     current = await _taf(db_async, world, began_hours_ago=0)
-    nothing = {"report": None, "observed_at": None, "differences": []}
+    nothing = {
+        "report": None,
+        "observed_at": None,
+        "differences": [],
+        "not_compared": [],
+    }
     assert await _read(async_client, world, current) == nothing
     reports.give("09040KT 0300 FG VV001 24/23 Q1013=", minutes_ago=75)
     assert await _read(async_client, world, current) == nothing
@@ -163,6 +178,59 @@ async def test_agreement_no_report_and_a_report_from_before_the_taf(
     assert agreed is not None
     assert agreed["report"].endswith(FAIR)
     assert agreed["differences"] == []
+    assert agreed["not_compared"] == []
+
+
+ALL = ["wind", "visibility", "weather", "cloud"]
+
+
+async def test_a_report_that_says_nothing_is_not_agreement(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    world = await _world(db_async)
+    current = await _taf(db_async, world, began_hours_ago=3)
+    for body, left in (
+        ("NIL=", ALL),
+        ("09012KT //// // FEW018=", ["visibility", "weather"]),
+    ):
+        reports.give(body)
+        check = await _read(async_client, world, current)
+        assert check is not None
+        assert check["report"].endswith(body)
+        assert check["differences"] == []
+        assert check["not_compared"] == left
+
+
+async def test_a_taf_that_cannot_be_read_still_shows_the_report(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reports: Reports
+) -> None:
+    """The desk takes ``RA NSW`` with a finding; the reader refuses it."""
+    world = await _world(db_async)
+    current = await _taf(
+        db_async, world, began_hours_ago=3, body="09012KT 9999 RA NSW FEW018"
+    )
+    reports.give(FAIR)
+    check = await _read(async_client, world, current)
+    assert check is not None
+    assert check["report"].endswith(FAIR)
+    assert check["not_compared"] == ALL
+
+
+async def test_a_database_that_never_answers_does_not_hold_the_taf_up(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    reports: Reports,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_taf_watch, "PATIENCE", 0.2)
+    world = await _world(db_async)
+    current = await _taf(db_async, world, began_hours_ago=3)
+    reports.hangs = True
+    began = time.monotonic()
+    check = await _read(async_client, world, current)
+    assert time.monotonic() - began < 2
+    assert check is not None
+    assert check["report"] is None
 
 
 async def test_weather_the_desk_accepts_is_compared(

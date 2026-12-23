@@ -3,7 +3,8 @@
 ICAO asks for a continuous watch on a TAF and names the limits at which it is amended:
 the same ones that justify a change group (Annex 3, Appendix 5, 1.3). Each element of the
 report is held against the forecast for its time. It differs when it passes a limit and no
-TEMPO, PROB or BECMG group of that time says so either.
+TEMPO, PROB or BECMG group of that time says so either. A group explains what it says and
+nothing in between: after ``TEMPO TSRA`` a shower without thunder is still a difference.
 
 Advice only. One report can be a passing shower: whether the difference will last, and so
 whether to amend, is for the forecaster. CB or TCU is left out, because the ICAO list names
@@ -26,6 +27,7 @@ WatchElement = Literal["wind", "visibility", "weather", "cloud"]
 _TIME = re.compile(r"^\d{6}Z$")
 _UNKNOWN_WEATHER = "//"
 _UNKNOWN_CLOUD = re.compile(r"^(BKN|OVC|VV|///)///")
+_CEILING = re.compile(r"^(BKN|OVC|VV)\d{3}")
 _TREND = ("NOSIG", "BECMG", "TEMPO", "RMK")
 
 
@@ -35,6 +37,13 @@ class Difference:
     #: The prevailing forecast and the report, in words.
     forecast: str
     observed: str
+
+
+@dataclass(frozen=True)
+class Comparison:
+    differences: list[Difference]
+    #: The report or the TAF does not say enough. Neither a difference nor agreement.
+    not_compared: list[WatchElement]
 
 
 def _group_state(forecast: taf_reader.Forecast) -> ChangeState:
@@ -120,7 +129,9 @@ def forecast_at(taf: taf_reader.Taf, at: datetime) -> list[ChangeState]:
         if group.start > at:
             continue
         if group.indicator == "FROM":
+            # It ends every group that is written before it.
             prevailing = _in_full(group)
+            beside.clear()
         elif group.indicator == "BECOMING" and group.end <= at:
             prevailing = _changed_by(prevailing, group)
         elif at < group.end:
@@ -139,6 +150,7 @@ def _observed(report: str) -> ChangeState:
         return ChangeState()
     if state.cloud is not None:
         state = replace(state, cloud=changes.Cloud(state.cloud.ceiling_ft))
+    ceiling = False
     for token in body:
         if token in _TREND:
             break
@@ -146,7 +158,10 @@ def _observed(report: str) -> ChangeState:
             WEATHER.match(token) and not is_allowed_weather(token)
         ):
             state = replace(state, weather=None)
-        elif _UNKNOWN_CLOUD.match(token):
+        elif _CEILING.match(token):
+            ceiling = True
+        elif _UNKNOWN_CLOUD.match(token) and not ceiling:
+            # Layers stand from the lowest up: one above a known ceiling changes nothing.
             state = replace(state, cloud=None)
     return state
 
@@ -190,17 +205,24 @@ _ELEMENTS: dict[
 }
 
 
-def differences(taf: taf_reader.Taf, report: str, at: datetime) -> list[Difference]:
-    """The elements in which a report made at ``at`` differs from the TAF."""
-    allowed = forecast_at(taf, at)
-    if not allowed:
-        return []
-    seen = _observed(report)
-    return [
-        Difference(element, words(allowed[0]), words(seen))
-        for element, (only, words) in _ELEMENTS.items()
-        if all(changes.taf_criteria(only(state), only(seen)) for state in allowed)
-    ]
+def compare(taf: taf_reader.Taf, report: str, at: datetime) -> Comparison:
+    """A report made at ``at`` against the TAF, element by element."""
+    allowed, seen = forecast_at(taf, at), _observed(report)
+    differences: list[Difference] = []
+    not_compared: list[WatchElement] = []
+    for element, (only, words) in _ELEMENTS.items():
+        report_says = only(seen)
+        taf_says = [said for s in allowed if (said := only(s)) != ChangeState()]
+        if report_says == ChangeState() or not taf_says:
+            not_compared.append(element)
+        elif not all(changes.taf_criteria(said, report_says) for said in taf_says):
+            continue
+        elif len(taf_says) < len(allowed):
+            # A group whose meaning nobody can tell may be what explains it.
+            not_compared.append(element)
+        else:
+            differences.append(Difference(element, words(allowed[0]), words(seen)))
+    return Comparison(differences, not_compared)
 
 
-__all__ = ["Difference", "WatchElement", "differences", "forecast_at"]
+__all__ = ["Comparison", "Difference", "WatchElement", "compare", "forecast_at"]

@@ -45,6 +45,8 @@ const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
 const RE_DIFFERS = /Differs from the report of/u;
 const RE_REPORT = /METAR TGPY 171300Z/u;
+const RE_LEFT_WIND = /Not compared: wind\b/u;
+const RE_LEFT_TWO = /Not compared: visibility, weather/u;
 const RE_AGREES = /The TAF agrees with this report/u;
 const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
@@ -398,6 +400,7 @@ describe("TafDesk check and issue", () => {
             observed: "BKN or OVC at 900 ft",
           },
         ],
+        not_compared: ["wind"],
         observed_at: "2026-12-17T13:00:00Z",
         report: "METAR TGPY 171300Z 09012KT 3000 SHRA BKN009 24/23 Q1013=",
       }),
@@ -414,13 +417,41 @@ describe("TafDesk check and issue", () => {
     );
     expect(list.textContent).toContain("observed BKN or OVC at 900 ft");
     expect(screen.getByText(RE_REPORT)).toBeTruthy();
+    expect(screen.getByText(RE_LEFT_WIND)).toBeTruthy();
   });
+
+  it.each([
+    [["visibility", "weather"], "What could be compared agrees.", true],
+    [
+      ["wind", "visibility", "weather", "cloud"],
+      "This report could not be compared with the TAF.",
+      false,
+    ],
+  ])(
+    "does not say that the TAF agrees when %j was not compared",
+    async (not_compared, words, named) => {
+      rows = [
+        issuedTaf({
+          differences: [],
+          not_compared,
+          observed_at: "2026-12-17T13:00:00Z",
+          report: "METAR TGPY 171300Z 09012KT //// // FEW018 28/24 Q1013=",
+        }),
+      ];
+      renderDesk();
+      await openRow(RE_ROW);
+      expect(await screen.findByText(words)).toBeTruthy();
+      expect(screen.queryByText(RE_AGREES)).toBeNull();
+      expect(screen.queryByText(RE_LEFT_TWO) !== null).toBe(named);
+    }
+  );
 
   it("says when the TAF agrees, when no report exists, and nothing for other TAFs", async () => {
     const report = "METAR TGPY 171300Z 09012KT 9999 FEW018 28/24 Q1013=";
     rows = [
       issuedTaf({
         differences: [],
+        not_compared: [],
         observed_at: "2026-12-17T13:00:00Z",
         report,
       }),
@@ -430,7 +461,14 @@ describe("TafDesk check and issue", () => {
     expect(await screen.findByText(RE_AGREES)).toBeTruthy();
     expect(screen.queryByText(RE_DIFFERS)).toBeNull();
     cleanup();
-    rows = [issuedTaf({ differences: [], observed_at: null, report: null })];
+    rows = [
+      issuedTaf({
+        differences: [],
+        not_compared: [],
+        observed_at: null,
+        report: null,
+      }),
+    ];
     renderDesk();
     await openRow(RE_ROW);
     expect(await screen.findByText(RE_NO_REPORT)).toBeTruthy();
@@ -442,7 +480,12 @@ describe("TafDesk check and issue", () => {
     expect(screen.queryByText("Against the latest report")).toBeNull();
     cleanup();
     // It was in force when it was read, and the lists say since that it is not.
-    const check = { differences: [], observed_at: null, report: null };
+    const check = {
+      differences: [],
+      not_compared: [],
+      observed_at: null,
+      report: null,
+    };
     rows = [{ ...issuedTaf(check), place: "replaced" }];
     renderDesk();
     await openRow(RE_ROW);

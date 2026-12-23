@@ -1,6 +1,7 @@
 """The TAF in force against a report (``src/iwxxm/taf_watch.py``, #4102). Pure."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -18,15 +19,19 @@ TAF = (
 )
 
 
-def _found(
+def _compare(
     hour: int, body: str, *, taf: str = TAF, day: int = 18, station: str = "TGPY"
-) -> dict[str, str]:
+) -> taf_watch.Comparison:
     read = taf_reader.parse(taf, ISSUED, any_weather=True)
     at = datetime(2026, 12, day, hour, tzinfo=UTC)
     report = f"METAR {station} {at:%d%H%M}Z {body} 28/24 Q1013 NOSIG="
+    return taf_watch.compare(read, report, at)
+
+
+def _found(hour: int, body: str, **more: Any) -> dict[str, str]:
     return {
         d.element: f"{d.forecast} | {d.observed}"
-        for d in taf_watch.differences(read, report, at)
+        for d in _compare(hour, body, **more).differences
     }
 
 
@@ -112,11 +117,70 @@ def test_from_replaces_everything() -> None:
     assert set(_found(1, "12022G34KT 9999 FEW018", day=19)) == {"wind"}
 
 
+ALL = ["wind", "visibility", "weather", "cloud"]
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        "TEMPO 1812/1818 4000 SHRA BKN014",
+        "PROB40 1812/1818 4000 SHRA BKN014",
+        "PROB30 TEMPO 1812/1818 4000 SHRA BKN014",
+        "BECMG 1812/1818 4000 SHRA BKN014",
+    ],
+)
+def test_an_fm_ends_every_group_before_it(group: str) -> None:
+    taf = (
+        "TAF TGPY 180400Z 1806/1906 09012KT 9999 FEW018 "
+        f"{group} FM181500 09012KT 9999 FEW018="
+    )
+    shower = "09012KT 4000 SHRA BKN014"
+    assert _found(14, shower, taf=taf) == {}
+    for hour in (15, 16):
+        assert set(_found(hour, shower, taf=taf)) == {"visibility", "weather", "cloud"}
+    # A group written after the FM explains the shower again.
+    again = taf.replace("=", " TEMPO 1816/1818 4000 SHRA BKN014=")
+    assert _found(16, shower, taf=again) == {}
+
+
+@pytest.mark.parametrize(
+    ("body", "left"),
+    [
+        ("09012KT 9999 FEW018", []),
+        ("CAVOK", ["wind"]),
+        ("09012KT //// FEW018", ["visibility"]),
+        ("09012KT 9999 // FEW018", ["weather"]),
+        ("09012KT 9999 MIRA FEW018", ["weather"]),
+        ("09012KT //// // BKN///", ["visibility", "weather", "cloud"]),
+        ("/////KT //// // //////", ALL),
+        ("NIL", ALL),
+    ],
+)
+def test_what_was_not_compared_is_named(body: str, left: list[str]) -> None:
+    found = _compare(7, body)
+    assert found.differences == []
+    assert found.not_compared == left
+
+
+def test_a_group_nobody_can_read_leaves_its_weather_open() -> None:
+    taf = "TAF TGPY 180400Z 1806/1906 09012KT 9999 RA FEW018 TEMPO 1808/1812 VCRA="
+    assert _compare(9, "09012KT 9999 FEW018", taf=taf).not_compared == ["weather"]
+    # The rain that the TAF forecast is there: no group is needed to explain it.
+    assert _compare(9, "09012KT 9999 RA FEW018", taf=taf).not_compared == []
+
+
+def test_a_known_low_ceiling_counts_below_an_unknown_layer() -> None:
+    low = {"cloud": "no BKN or OVC | BKN or OVC at 400 ft"}
+    assert _found(7, "09012KT 9999 BKN004 OVC///") == low
+    assert _compare(7, "09012KT 9999 BKN/// OVC020").not_compared == ["cloud"]
+
+
 def test_outside_the_validity_nothing_is_compared() -> None:
     poor = "09040KT 0300 FG VV001"
     assert _found(5, poor) == {}
     assert _found(6, poor, day=19) == {}
     assert len(_found(6, poor)) == 3
+    assert _compare(5, poor).not_compared == ALL
 
 
 @pytest.mark.parametrize(
@@ -182,9 +246,8 @@ def test_a_missing_report_and_a_cancellation_compare_with_nothing() -> None:
     rainy = taf_reader.parse(
         "TAF TGPY 180400Z 1806/1906 09012KT 4000 SHRA BKN014=", ISSUED
     )
-    assert taf_watch.differences(rainy, "METAR TGPY 180700Z NIL=", at) == []
+    nothing = taf_watch.Comparison([], ["wind", "visibility", "weather", "cloud"])
+    assert taf_watch.compare(rainy, "METAR TGPY 180700Z NIL=", at) == nothing
     cancelled = taf_reader.parse("TAF AMD TGPY 180500Z 1806/1906 CNL=", ISSUED)
-    assert (
-        taf_watch.differences(cancelled, "METAR TGPY 180700Z 09012KT 9999 FEW018=", at)
-        == []
-    )
+    fair = "METAR TGPY 180700Z 09012KT 9999 FEW018="
+    assert taf_watch.compare(cancelled, fair, at) == nothing

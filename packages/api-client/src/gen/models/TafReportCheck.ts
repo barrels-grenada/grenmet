@@ -4,6 +4,7 @@
  */
 
 import type { TafDifference } from "./TafDifference.js";
+import type { TafDifferencePropertiesElementEnum } from "./TafDifferencePropertiesElementEnum.js";
 
 /**
  * @description The TAF in force against the newest METAR or SPECI of the last 90 minutes.
@@ -12,4 +13,8 @@ export type TafReportCheck = {
   report: string | null;
   observed_at: string | null;
   differences: TafDifference[];
+  /**
+   * @description Elements that the report or the TAF does not say enough about. The TAF agrees with the report only when this and `differences` are both empty.
+   */
+  not_compared: TafDifferencePropertiesElementEnum[];
 };

@@ -239,8 +239,11 @@ class TafReportCheck(BaseModel):
     #: Null when there is no such report since the TAF began.
     report: str | None
     observed_at: UtcDateTime | None
-    #: Empty when the TAF agrees with the report.
     differences: list[TafDifference]
+    not_compared: list[WatchElement] = Field(
+        description="Elements that the report or the TAF does not say enough about. The "
+        "TAF agrees with the report only when this and `differences` are both empty."
+    )
 
 
 class TafPublic(BaseModel):

@@ -178466,13 +178466,22 @@
             },
             "type": "array",
             "title": "Differences"
+          },
+          "not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/TafDifferencePropertiesElementEnum"
+            },
+            "type": "array",
+            "title": "Not Compared",
+            "description": "Elements that the report or the TAF does not say enough about. The TAF agrees with the report only when this and `differences` are both empty."
           }
         },
         "type": "object",
         "required": [
           "report",
           "observed_at",
-          "differences"
+          "differences",
+          "not_compared"
         ],
         "title": "TafReportCheck",
         "description": "The TAF in force against the newest METAR or SPECI of the last 90 minutes."

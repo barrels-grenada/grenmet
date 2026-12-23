@@ -4,6 +4,7 @@ import type {
   TrainingMatrixPublic,
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
+import { ScrollArea, ScrollBar } from "@barrelsgd/ui/components/ui/scroll-area";
 import { statusDate, TRAINING_STATUS } from "@/lib/training-status";
 
 function Status({ cell }: { cell: TrainingMatrixCell }) {
@@ -78,57 +79,61 @@ export function TrainingMatrix({ matrix }: { matrix: TrainingMatrixPublic }) {
           </li>
         ))}
       </ul>
+      {/* The scroll area takes keyboard focus when the table is wider than it. */}
       <section
         aria-label="Training matrix"
-        className="hidden overflow-x-auto rounded-lg border md:block"
+        className="hidden rounded-lg border md:block"
       >
-        <table className="w-full text-left text-sm">
-          <thead className="bg-muted">
-            <tr>
-              <th
-                className="bg-muted sticky left-0 px-4 py-3 font-medium"
-                scope="col"
-              >
-                Employee
-              </th>
-              {matrix.courses.map((course) => (
+        <ScrollArea className="rounded-[inherit]">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted">
+              <tr>
                 <th
-                  className="min-w-36 px-4 py-3 align-bottom font-medium"
-                  key={course.key}
+                  className="bg-muted sticky left-0 px-4 py-3 font-medium"
                   scope="col"
                 >
-                  {course.name}
+                  Employee
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-border divide-y">
-            {matrix.data.map((person) => (
-              <tr key={person.user_id}>
-                <th
-                  className="bg-background sticky left-0 max-w-64 px-4 py-3 font-medium"
-                  scope="row"
-                >
-                  <span className="block break-words">{person.name}</span>
-                  <span className="text-muted-foreground block text-xs font-normal">
-                    {role(person)}
-                  </span>
-                </th>
-                {person.cells.map((cell) => (
-                  <td className="px-4 py-3" key={cell.course_key}>
-                    {cell.status === "not_needed" ? (
-                      <span className="text-muted-foreground text-xs">
-                        Not needed
-                      </span>
-                    ) : (
-                      <Status cell={cell} />
-                    )}
-                  </td>
+                {matrix.courses.map((course) => (
+                  <th
+                    className="min-w-36 px-4 py-3 align-bottom font-medium"
+                    key={course.key}
+                    scope="col"
+                  >
+                    {course.name}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-border divide-y">
+              {matrix.data.map((person) => (
+                <tr key={person.user_id}>
+                  <th
+                    className="bg-background sticky left-0 max-w-64 px-4 py-3 font-medium"
+                    scope="row"
+                  >
+                    <span className="block break-words">{person.name}</span>
+                    <span className="text-muted-foreground block text-xs font-normal">
+                      {role(person)}
+                    </span>
+                  </th>
+                  {person.cells.map((cell) => (
+                    <td className="px-4 py-3" key={cell.course_key}>
+                      {cell.status === "not_needed" ? (
+                        <span className="text-muted-foreground text-xs">
+                          Not needed
+                        </span>
+                      ) : (
+                        <Status cell={cell} />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
       </section>
     </>
   );

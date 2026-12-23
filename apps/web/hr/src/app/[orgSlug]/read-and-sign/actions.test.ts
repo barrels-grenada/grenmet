@@ -98,7 +98,12 @@ describe("publishReadSignAction", () => {
 
   it("asks everybody without naming departments", async () => {
     await expect(
-      publishReadSignAction("gaa", ID, PUBLISH_IDLE, form({ everyone: "on" }))
+      publishReadSignAction(
+        "gaa",
+        ID,
+        PUBLISH_IDLE,
+        form({ everyone: "on" }, PDF, [])
+      )
     ).rejects.toThrow("redirect");
     const [, body, documentId] = vi.mocked(publishReadSign).mock.calls[0] ?? [];
     expect(documentId).toBe(ID);
@@ -117,6 +122,7 @@ describe("publishReadSignAction", () => {
       form({}, large),
       form({ due_on: "" }),
       form({}, PDF, []),
+      form({ everyone: "on" }),
     ];
     for (const data of refused) {
       const state = await publishReadSignAction(
@@ -154,7 +160,7 @@ describe("reminders and withdrawal", () => {
     [{ reminded: 1, waiting: 1 }, "1 person was reminded."],
     [
       { reminded: 0, waiting: 2 },
-      "Everybody who is waiting was reminded within the last day.",
+      "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     ],
     [{ reminded: 0, waiting: 0 }, "Everybody has confirmed it."],
   ])("says what %o means", async (value, message) => {

@@ -13,13 +13,11 @@ outside the caller's reach answers 404 like one that never existed. The router c
 import logging
 import uuid
 from datetime import timedelta
-from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from src.audit.service import stage_entry
 from src.auth import shown_names
@@ -36,6 +34,7 @@ from src.hr.organisations import permitted_departments, resolve_organisation
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
+from .audience import in_audience, is_current
 from .models import (
     ReadSignAudience,
     ReadSignDocument,
@@ -45,6 +44,8 @@ from .models import (
 from .schemas import (
     MyReadSignList,
     MyReadSignPublic,
+    ReadSignConfirmationList,
+    ReadSignConfirmationPublic,
     ReadSignDepartment,
     ReadSignDocumentList,
     ReadSignDocumentPublic,
@@ -52,6 +53,7 @@ from .schemas import (
     ReadSignReaderList,
     ReadSignReaderPublic,
     ReadSignRemindersPublic,
+    ReadSignVersionPublic,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,36 +65,12 @@ READ_SIGN_REMIND_KEY = "hr.read_sign.remind"
 
 ENTITY = "read_sign_document"
 FILE_ENTITY = "read_sign_version"
-#: A second click on Remind within a day tells nobody twice.
+#: A second click on Remind within a day tells nobody twice about one version.
 REMIND_QUIET = timedelta(hours=20)
 
 
 def _not_found() -> NotFoundError:
     return NotFoundError("Document not found")
-
-
-def _is_current() -> sa.ColumnElement[bool]:
-    """The newest version of its document."""
-    newer = aliased(ReadSignVersion)
-    return ReadSignVersion.number == (
-        select(func.max(newer.number))
-        .where(newer.document_id == ReadSignVersion.document_id)
-        .correlate(ReadSignVersion)
-        .scalar_subquery()
-    )
-
-
-def _in_audience(department: Any) -> sa.ColumnElement[bool]:
-    return or_(
-        ReadSignVersion.everyone.is_(True),
-        select(ReadSignAudience.version_id)
-        .where(
-            ReadSignAudience.version_id == ReadSignVersion.id,
-            ReadSignAudience.department_id == department,
-        )
-        .correlate(ReadSignVersion, EmploymentRecord)
-        .exists(),
-    )
 
 
 def _reaches(departments: set[str]) -> sa.ColumnElement[bool]:
@@ -131,7 +109,8 @@ async def _audience(
 async def _counts(
     session: AsyncSession, version_ids: list[uuid.UUID], departments: set[str]
 ) -> dict[uuid.UUID, tuple[int, int]]:
-    """(must read, confirmed) per version, among people now in ``departments``."""
+    """(must read, confirmed) per version, among people now in ``departments``.
+    Always called with ``_Reach.read``, like the readers and the confirmations."""
     rows = await session.execute(
         select(
             ReadSignVersion.id,
@@ -145,7 +124,7 @@ async def _counts(
                 EmploymentRecord.organisation_id == ReadSignDocument.organisation_id,
                 EmploymentRecord.department_id.in_(departments),
                 live_employment_clause(local_today()),
-                _in_audience(EmploymentRecord.department_id),
+                in_audience(EmploymentRecord.department_id),
             ),
         )
         .outerjoin(
@@ -163,12 +142,18 @@ async def _counts(
 
 
 class _Reach:
-    """Where the caller may use each key, in one organisation."""
+    """Where the caller may use each key, in one organisation.
+
+    ``read`` alone decides whose confirmations are shown or counted, everywhere:
+    counts, readers, the list of confirmations and the change history. The other keys
+    only make the document itself visible (``sees``).
+    """
 
     def __init__(
         self,
         *,
         read: set[str],
+        read_all: bool,
         remind: set[str],
         publish: set[str],
         publish_all: bool,
@@ -176,6 +161,7 @@ class _Reach:
         withdraw_all: bool,
     ) -> None:
         self.read = read
+        self.read_all = read_all
         self.remind = remind
         self.publish = publish
         self.publish_all = publish_all
@@ -190,6 +176,9 @@ class _Reach:
 async def _reach(session: AsyncSession, actor: User, organisation_id: str) -> _Reach:
     return _Reach(
         read=await permitted_departments(
+            session, actor, organisation_id, READ_SIGN_READ_KEY
+        ),
+        read_all=await holds_organisation_wide(
             session, actor, organisation_id, READ_SIGN_READ_KEY
         ),
         remind=await permitted_departments(
@@ -208,6 +197,17 @@ async def _reach(session: AsyncSession, actor: User, organisation_id: str) -> _R
             session, actor, organisation_id, READ_SIGN_WITHDRAW_KEY
         ),
     )
+
+
+def _meets(
+    version: ReadSignVersion,
+    audience: list[ReadSignDepartment],
+    departments: set[str],
+) -> bool:
+    """The version is meant for at least one of ``departments``."""
+    if version.everyone:
+        return bool(departments)
+    return any(item.id in departments for item in audience)
 
 
 def _covers(
@@ -229,15 +229,22 @@ async def _public_documents(
 ) -> list[ReadSignDocumentPublic]:
     version_ids = [version.id for _document, version in rows]
     audiences = await _audience(session, version_ids)
-    counts = await _counts(session, version_ids, reach.sees)
+    counts = await _counts(session, version_ids, reach.read)
     result = []
     for document, version in rows:
         audience = audiences.get(version.id, [])
-        needed, confirmed = counts.get(version.id, (0, 0))
+        needed, confirmed = (
+            counts.get(version.id, (0, 0))
+            if _meets(version, audience, reach.read)
+            else (None, None)
+        )
+        # Without the counts nobody can say that all have confirmed.
+        done = needed == confirmed and reach.remind <= reach.read
         live = document.withdrawn_at is None
         result.append(
             ReadSignDocumentPublic(
                 id=document.id,
+                organisation_id=document.organisation_id,
                 title=document.title,
                 version_id=version.id,
                 version_number=version.number,
@@ -255,12 +262,8 @@ async def _public_documents(
                 can_withdraw=live
                 and _covers(version, audience, reach.withdraw, reach.withdraw_all),
                 can_remind=live
-                and confirmed < needed
-                and (
-                    bool(reach.remind)
-                    if version.everyone
-                    else any(item.id in reach.remind for item in audience)
-                ),
+                and not done
+                and _meets(version, audience, reach.remind),
             )
         )
     return result
@@ -280,7 +283,7 @@ async def _seen_document(
     version = await session.scalar(
         select(ReadSignVersion).where(
             ReadSignVersion.document_id == document.id,
-            _is_current(),
+            is_current(),
             _reaches(reach.sees),
         )
     )
@@ -298,6 +301,8 @@ async def _checked_audience(
     """The departments to ask, or none for everyone. 403 outside the caller's scope."""
     if payload.due_on < local_today():
         raise AppException("The date to confirm by cannot be in the past", 400)
+    if payload.everyone and payload.department_ids:
+        raise AppException("Choose everybody or departments, not both", 400)
     if payload.everyone:
         if not await holds_organisation_wide(
             session, actor, organisation_id, READ_SIGN_PUBLISH_KEY
@@ -349,7 +354,7 @@ async def _store_version(
     await hr_notifications.read_sign_requested(
         session,
         organisation_id=document.organisation_id,
-        document_id=document.id,
+        version_id=version.id,
         title=document.title,
         due_on=version.due_on,
         recipients=set(await _waiting_ids(session, document, version, None)),
@@ -517,7 +522,7 @@ async def list_documents(
         .join(ReadSignVersion, ReadSignVersion.document_id == ReadSignDocument.id)
         .where(
             ReadSignDocument.organisation_id == organisation_id,
-            _is_current(),
+            is_current(),
             _reaches(reach.sees),
         )
     )
@@ -588,7 +593,7 @@ async def list_readers(
             EmploymentRecord.organisation_id == document.organisation_id,
             EmploymentRecord.department_id.in_(reach.read),
             live_employment_clause(local_today()),
-            _in_audience(EmploymentRecord.department_id),
+            in_audience(EmploymentRecord.department_id),
         )
     )
     if waiting_only:
@@ -633,6 +638,89 @@ async def list_readers(
     )
 
 
+async def list_confirmations(
+    *,
+    session: AsyncSession,
+    actor: User,
+    document_id: uuid.UUID,
+    version_number: int | None,
+    page: int,
+    size: int,
+) -> ReadSignConfirmationList:
+    """The proof: who confirmed one version, by name, time and the department then.
+
+    Unlike the readers, this holds earlier versions, people who moved and people who
+    left. The caller sees the confirmations given in the departments of ``read``.
+    """
+    require_permission(current_user=actor, permission_key=READ_SIGN_READ_KEY)
+    document = await session.get(ReadSignDocument, document_id)
+    if document is None:
+        raise _not_found()
+    reach = await _reach(session, actor, document.organisation_id)
+    confirmed_here = sa.and_(
+        ReadSignReceipt.version_id == ReadSignVersion.id,
+        ReadSignReceipt.department_id.in_(reach.read),
+    )
+    versions = (
+        await session.execute(
+            select(ReadSignVersion, func.count(ReadSignReceipt.id))
+            .outerjoin(ReadSignReceipt, confirmed_here)
+            .where(
+                ReadSignVersion.document_id == document.id,
+                _reaches(reach.read),
+            )
+            .group_by(ReadSignVersion.id)
+            .order_by(ReadSignVersion.number.desc())
+        )
+    ).all()
+    chosen = next(
+        (
+            (version, count)
+            for version, count in versions
+            if version_number in (None, version.number)
+        ),
+        None,
+    )
+    if chosen is None:
+        raise _not_found()
+    version, count = chosen
+    rows = await session.execute(
+        select(ReadSignReceipt, Department.name)
+        .join(Department, Department.id == ReadSignReceipt.department_id)
+        .where(
+            ReadSignReceipt.version_id == version.id,
+            ReadSignReceipt.department_id.in_(reach.read),
+        )
+        .order_by(ReadSignReceipt.confirmed_at.desc(), ReadSignReceipt.id)
+        .offset((page - 1) * size)
+        .limit(size)
+    )
+    return ReadSignConfirmationList(
+        document_id=document.id,
+        organisation_id=document.organisation_id,
+        title=document.title,
+        versions=[
+            ReadSignVersionPublic(
+                number=item.number, published_at=item.published_at, confirmed=confirmed
+            )
+            for item, confirmed in versions
+        ],
+        version_number=version.number,
+        data=[
+            ReadSignConfirmationPublic(
+                id=receipt.id,
+                signer_name=receipt.signer_name or "",
+                department_name=department_name,
+                confirmed_at=receipt.confirmed_at or receipt.opened_at,
+            )
+            for receipt, department_name in rows
+        ],
+        count=count,
+        page=page,
+        size=size,
+    )
+
+
 async def _waiting_ids(
     session: AsyncSession,
     document: ReadSignDocument,
@@ -646,7 +734,7 @@ async def _waiting_ids(
         .where(
             EmploymentRecord.organisation_id == document.organisation_id,
             live_employment_clause(local_today()),
-            _in_audience(EmploymentRecord.department_id),
+            in_audience(EmploymentRecord.department_id),
             ~select(ReadSignReceipt.id)
             .where(
                 ReadSignReceipt.version_id == version.id,
@@ -677,7 +765,7 @@ async def create_reminders(
     reminded = await hr_notifications.read_sign_reminder(
         session,
         organisation_id=document.organisation_id,
-        document_id=document.id,
+        version_id=version.id,
         title=document.title,
         due_on=version.due_on,
         recipients=set(waiting),
@@ -690,15 +778,23 @@ async def read_file_url(
     *, session: AsyncSession, actor: User, document_id: uuid.UUID
 ) -> str:
     """The newest file for somebody who follows up on it; opens nothing for them."""
-    _document, version, _scope = await _seen_document(session, actor, document_id)
-    return await _file_url(session, version, actor)
+    document, version, _scope = await _seen_document(session, actor, document_id)
+    return await _file_url(session, document, version, actor)
 
 
 async def _file_url(
-    session: AsyncSession, version: ReadSignVersion, actor: User
+    session: AsyncSession,
+    document: ReadSignDocument,
+    version: ReadSignVersion,
+    actor: User,
 ) -> str:
     file = await session.get(EmployeeDocument, version.employee_document_id)
-    if file is None:
+    # Never a person's own document, nor another organisation's.
+    if (
+        file is None
+        or file.user_id is not None
+        or file.organisation_id != document.organisation_id
+    ):
         raise _not_found()
     return documents_service.issue_download(session, file, actor.id)
 
@@ -721,7 +817,7 @@ def _mine(actor: User) -> sa.Select[tuple[ReadSignDocument, ReadSignVersion]]:
         )
         .where(
             ReadSignDocument.withdrawn_at.is_(None),
-            _in_audience(EmploymentRecord.department_id),
+            in_audience(EmploymentRecord.department_id),
         )
     )
 
@@ -740,7 +836,7 @@ async def list_my_documents(
                 ReadSignReceipt.user_id == actor.id,
             ),
         )
-        .where(ReadSignDocument.organisation_id == organisation_id, _is_current())
+        .where(ReadSignDocument.organisation_id == organisation_id, is_current())
     )
     counted = query.with_only_columns(
         ReadSignVersion.id, ReadSignReceipt.confirmed_at.label("confirmed_at")
@@ -784,13 +880,18 @@ async def list_my_documents(
 
 async def _my_version(
     session: AsyncSession, actor: User, version_id: uuid.UUID
-) -> tuple[ReadSignDocument, ReadSignVersion]:
+) -> tuple[ReadSignDocument, ReadSignVersion, str]:
+    """The document, its version and the department the actor works in now."""
     row = (
-        await session.execute(_mine(actor).where(ReadSignVersion.id == version_id))
+        await session.execute(
+            _mine(actor)
+            .add_columns(EmploymentRecord.department_id)
+            .where(ReadSignVersion.id == version_id)
+        )
     ).one_or_none()
     if row is None:
         raise _not_found()
-    document, version = row
+    document, version, department_id = row
     newest = await session.scalar(
         select(func.max(ReadSignVersion.number)).where(
             ReadSignVersion.document_id == document.id
@@ -800,14 +901,14 @@ async def _my_version(
         raise AppException(
             "There is a newer version of this document. Read that one.", 409
         )
-    return document, version
+    return document, version, department_id
 
 
 async def open_my_file(
     *, session: AsyncSession, actor: User, version_id: uuid.UUID
 ) -> str:
     """The download link; the first time also records that the person opened it."""
-    _document, version = await _my_version(session, actor, version_id)
+    document, version, _department = await _my_version(session, actor, version_id)
     await session.execute(
         insert(ReadSignReceipt)
         .values(
@@ -818,7 +919,7 @@ async def open_my_file(
         )
         .on_conflict_do_nothing(index_elements=["version_id", "user_id"])
     )
-    return await _file_url(session, version, actor)
+    return await _file_url(session, document, version, actor)
 
 
 async def confirm_my_document(
@@ -826,7 +927,7 @@ async def confirm_my_document(
 ) -> MyReadSignPublic:
     """Record "I have read and understood it". The name comes from the account, never
     from the form; a second confirmation keeps the first name and time."""
-    document, version = await _my_version(session, actor, version_id)
+    document, version, department_id = await _my_version(session, actor, version_id)
     receipt = await session.scalar(
         select(ReadSignReceipt)
         .where(
@@ -846,6 +947,7 @@ async def confirm_my_document(
             )
         receipt.confirmed_at = utc_now()
         receipt.signer_name = name[:255]
+        receipt.department_id = department_id
         # Ids only: the name stands on the receipt, not in the change history.
         stage_entry(
             session,
@@ -879,9 +981,23 @@ async def confirm_my_document(
 
 
 async def may_read_history(session: AsyncSession, actor: User, entity_id: str) -> bool:
+    """The history names everybody who confirmed any version, so it is only for
+    somebody who may see that for the audience of every version."""
     try:
         document_id = uuid.UUID(entity_id)
-        await _seen_document(session, actor, document_id)
-    except ValueError, AppException:
+    except ValueError:
         return False
-    return True
+    document = await session.get(ReadSignDocument, document_id)
+    if document is None:
+        return False
+    reach = await _reach(session, actor, document.organisation_id)
+    versions = (
+        await session.scalars(
+            select(ReadSignVersion).where(ReadSignVersion.document_id == document.id)
+        )
+    ).all()
+    audiences = await _audience(session, [version.id for version in versions])
+    return bool(versions) and all(
+        _covers(version, audiences.get(version.id, []), reach.read, reach.read_all)
+        for version in versions
+    )

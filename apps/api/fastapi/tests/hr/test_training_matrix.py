@@ -172,6 +172,56 @@ def test_the_earlier_end_holds_and_the_longest_record_wins() -> None:
     assert (held.record, held.ends_on) == (first, date(2027, 1, 1))
 
 
+def test_an_old_record_without_an_end_gives_way_to_a_newer_one_that_ends() -> None:
+    old = TrainingRecord(completed_on=date(2019, 5, 1), result="completed")
+    renewed = TrainingRecord(
+        completed_on=date(2026, 1, 20), expires_on=date(2027, 1, 20), result="completed"
+    )
+    for records in ([old, renewed], [renewed, old]):
+        held = best_record(records, None)
+        assert held is not None
+        assert (held.record, held.ends_on) == (renewed, date(2027, 1, 20))
+    # The other way round the newer record has no end, and that one counts.
+    open_ended = TrainingRecord(completed_on=date(2026, 6, 1), result="completed")
+    held = best_record([renewed, open_ended], None)
+    assert held is not None
+    assert (held.record, held.ends_on) == (open_ended, None)
+
+
+async def test_a_renewed_certificate_that_ends_soon_shows_and_reminds(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, team: Team
+) -> None:
+    await require(async_client, team.manager, team.department, course_name="First aid")
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        course_name="First aid",
+        completed_on=date(2019, 5, 1),
+    )
+    await completed(
+        db_async,
+        team.staff,
+        team.department,
+        course_name="First aid",
+        completed_on=local_today() - timedelta(days=345),
+        expires_on=local_today() + timedelta(days=20),
+    )
+    body = await matrix(async_client, team.staff)
+    assert statuses(body)[str(team.staff.id)] == {"first aid": "ends_soon"}
+    await hr_notifications.sweep_training_expiry(db_async)
+    await db_async.commit()
+    told = await db_async.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(
+            Notification.recipient_user_id == team.staff.id,
+            Notification.event_key == "training.expiring",
+        )
+    )
+    assert told == 1
+
+
 def test_attended_or_failed_is_not_completed() -> None:
     records = [
         TrainingRecord(completed_on=date(2026, 1, 1), result=result)
@@ -229,6 +279,18 @@ async def test_the_matrix_shows_each_person_against_what_they_need(
     assert str(team.stranger.id) not in shown
     assert body["totals"] == {"valid": 1, "ends_soon": 0, "ended": 1, "missing": 5}
     assert [item["id"] for item in body["departments"]] == [team.department.id]
+
+
+async def test_the_matrix_names_the_reminder_days_of_the_organisation(
+    async_client: httpx.AsyncClient, team: Team, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (await matrix(async_client, team.staff))["reminder_days"] == [60, 30, 7]
+
+    async def leads(*_args: Any) -> list[int]:
+        return [14, 90]
+
+    monkeypatch.setattr(hr_notifications, "_leads", leads)
+    assert (await matrix(async_client, team.staff))["reminder_days"] == [90, 14]
 
 
 async def test_a_staff_member_sees_only_their_own_row(

@@ -7,7 +7,8 @@ import { OrganisationPage } from "@/components/organisation-page";
 import { PageLinks } from "@/components/page-links";
 import { loadReadSignDocuments, READ_SIGN_PAGE_SIZE } from "@/lib/hr-read-sign";
 import { formatRecordDate } from "@/lib/my-record-format";
-import { hrefWith, pickPage } from "@/lib/page-query";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, pickPage } from "@/lib/page-query";
 import { grenadaToday, progressWords } from "@/lib/read-sign-format";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 interface DocumentsProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ page?: string; withdrawn?: string }>;
+  searchParams: Promise<{ page?: QueryValue; withdrawn?: QueryValue }>;
 }
 
 /**
@@ -38,7 +39,7 @@ export default async function ReadAndSignPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const page = pickPage(query.page);
-  const withdrawn = query.withdrawn === "1";
+  const withdrawn = first(query.withdrawn) === "1";
   const load = await loadReadSignDocuments(accessToken, organisation.id, {
     page,
     withdrawn,
@@ -66,7 +67,11 @@ export default async function ReadAndSignPage({
               Put out a document
             </Link>
           ) : null}
-          <Documents documents={load.value.data} path={path} />
+          <Documents
+            count={load.value.count}
+            documents={load.value.data}
+            path={path}
+          />
           <PageLinks
             hrefFor={(next) =>
               hrefWith(path, {
@@ -97,14 +102,16 @@ export default async function ReadAndSignPage({
 }
 
 function Documents({
+  count,
   documents,
   path,
 }: {
+  count: number;
   documents: ReadSignDocumentPublic[];
   path: string;
 }) {
   if (documents.length === 0) {
-    return (
+    return count > 0 ? null : (
       <p className="text-muted-foreground">
         No document is out to read and sign.
       </p>
@@ -116,7 +123,7 @@ function Documents({
       {documents.map((item) => {
         const late =
           !item.withdrawn_at &&
-          item.confirmed < item.needed &&
+          (item.confirmed ?? 0) < (item.needed ?? 0) &&
           item.due_on < today;
         return (
           <li className="space-y-1 px-4 py-3 text-sm" key={item.id}>

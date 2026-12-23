@@ -180,3 +180,6 @@ class TrainingMatrixPublic(BaseModel):
     departments: list[TrainingMatrixDepartment] = Field(
         description="Departments whose people the caller may see."
     )
+    reminder_days: list[int] = Field(
+        description="Days before its end that training is reminded of here, longest first; empty when switched off."
+    )

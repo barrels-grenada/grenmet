@@ -10,7 +10,8 @@ import { SELECT_CLASS } from "@/components/setup-field";
 import { TrainingMatrix } from "@/components/training-matrix";
 import { TrainingTabs } from "@/components/training-tabs";
 import { loadTrainingMatrix, MATRIX_PAGE_SIZE } from "@/lib/hr-training";
-import { hrefWith, pickPage } from "@/lib/page-query";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, pickPage } from "@/lib/page-query";
 
 export const metadata: Metadata = {
   title: "Who needs what training",
@@ -21,10 +22,10 @@ export const dynamic = "force-dynamic";
 interface MatrixProps {
   params: Promise<{ orgSlug: string }>;
   searchParams: Promise<{
-    action?: string;
-    department?: string;
-    page?: string;
-    search?: string;
+    action?: QueryValue;
+    department?: QueryValue;
+    page?: QueryValue;
+    search?: QueryValue;
   }>;
 }
 
@@ -45,10 +46,10 @@ export default async function TrainingMatrixPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const filters = {
-    departmentId: (query.department ?? "").slice(0, 100),
-    needsAction: query.action === "1",
+    departmentId: (first(query.department) ?? "").slice(0, 100),
+    needsAction: first(query.action) === "1",
     page: pickPage(query.page),
-    search: (query.search ?? "").trim().slice(0, 100),
+    search: (first(query.search) ?? "").trim().slice(0, 100),
   };
   const load = await loadTrainingMatrix(accessToken, organisation.id, filters);
   const path = `/${organisation.slug}/training/matrix`;
@@ -196,7 +197,7 @@ function Result({
   slug: string;
 }) {
   if (matrix.data.length === 0) {
-    return (
+    return matrix.count > 0 ? null : (
       <p className="text-muted-foreground">
         {filtered ? (
           <>

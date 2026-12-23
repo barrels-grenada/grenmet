@@ -6,7 +6,7 @@
 export type ReadSignRemindersPublic = {
   waiting: number;
   /**
-   * @description People told now. Someone reminded within the last day is skipped.
+   * @description People told now. Nobody is told twice in 20 hours about one version.
    */
   reminded: number;
 };

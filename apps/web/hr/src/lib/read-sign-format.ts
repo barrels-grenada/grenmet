@@ -21,8 +21,14 @@ export function grenadaToday(now: Date = new Date()): string {
   }).format(now);
 }
 
-/** "12 of 30 people have confirmed". */
-export function progressWords(confirmed: number, needed: number): string {
+/** "12 of 30 people have confirmed", or nothing for whom the counts are not. */
+export function progressWords(
+  confirmed: number | null | undefined,
+  needed: number | null | undefined
+): string {
+  if (typeof confirmed !== "number" || typeof needed !== "number") {
+    return "You cannot see who has confirmed it";
+  }
   if (needed === 0) {
     return "Nobody employed now has to confirm it";
   }

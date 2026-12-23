@@ -43,4 +43,9 @@ export const trainingMatrixPublicSchema = z.object({
    * Departments whose people the caller may see.
    */
   departments: z.array(trainingMatrixDepartmentSchema),
+  /**
+   * Reminder Days
+   * Days before its end that training is reminded of here, longest first; empty when switched off.
+   */
+  reminder_days: z.array(z.int()),
 });

@@ -39,6 +39,15 @@ export function statusDate(cell: TrainingMatrixCell): string {
     : `until ${shortDate(cell.ends_on)}`;
 }
 
+/** The organisation's own reminder days, in one sentence. */
+export function reminderWords(days: number[]): string {
+  if (days.length === 0) {
+    return "No reminders are sent before training ends.";
+  }
+  const list = new Intl.ListFormat("en-GB").format(days.map(String));
+  return `You get a reminder ${list} ${days.length === 1 && days[0] === 1 ? "day" : "days"} before training ends.`;
+}
+
 /** "Counts for 24 months", or that it does not end by itself. */
 export function periodWords(months: number | null | undefined): string {
   if (!months) {

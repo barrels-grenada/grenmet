@@ -6,13 +6,15 @@
 import type { ReadSignDepartment } from "./ReadSignDepartment.js";
 
 /**
- * @description One document with its newest version. Counts cover the caller's own scope.
+ * @description One document with its newest version. Counts cover the departments where the
+ * caller may see who confirmed; they are empty when it reaches none of those.
  */
 export type ReadSignDocumentPublic = {
   /**
    * Format: `uuid`
    */
   id: string;
+  organisation_id: string;
   title: string;
   /**
    * Format: `uuid`
@@ -31,8 +33,8 @@ export type ReadSignDocumentPublic = {
    */
   published_at: string;
   withdrawn_at?: string | null;
-  needed: number;
-  confirmed: number;
+  needed?: number | null;
+  confirmed?: number | null;
   /**
    * @default false
    */

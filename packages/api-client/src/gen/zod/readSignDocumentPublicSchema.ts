@@ -8,13 +8,18 @@ import { readSignDepartmentSchema } from "./readSignDepartmentSchema.js";
 
 /**
  * ReadSignDocumentPublic
- * One document with its newest version. Counts cover the caller's own scope.
+ * One document with its newest version. Counts cover the departments where the
+ * caller may see who confirmed; they are empty when it reaches none of those.
  */
 export const readSignDocumentPublicSchema = z.object({
   /**
    * Id
    */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
   /**
    * Title
    */
@@ -54,11 +59,11 @@ export const readSignDocumentPublicSchema = z.object({
   /**
    * Needed
    */
-  needed: z.int(),
+  needed: z.union([z.int(), z.null().nullable()]).optional(),
   /**
    * Confirmed
    */
-  confirmed: z.int(),
+  confirmed: z.union([z.int(), z.null().nullable()]).optional(),
   /**
    * Can Publish
    */

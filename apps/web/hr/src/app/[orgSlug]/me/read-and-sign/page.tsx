@@ -2,11 +2,13 @@ import type { MyReadSignPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata } from "next";
 import { ConfirmReadSign } from "@/components/confirm-read-sign";
+import { DownloadNotice } from "@/components/download-notice";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { PageLinks } from "@/components/page-links";
 import { loadMyReadSign, READ_SIGN_PAGE_SIZE } from "@/lib/hr-read-sign";
 import { formatRecordDate } from "@/lib/my-record-format";
+import type { QueryValue } from "@/lib/page-query";
 import { hrefWith, pickPage } from "@/lib/page-query";
 import { grenadaTime, grenadaToday } from "@/lib/read-sign-format";
 
@@ -18,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 interface ReadAndSignProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ download?: QueryValue; page?: QueryValue }>;
 }
 
 /** Documents the person must read and confirm, at `/<orgSlug>/me/read-and-sign`. */
@@ -27,7 +29,8 @@ export default async function MyReadAndSignPage({
   searchParams,
 }: ReadAndSignProps) {
   const { orgSlug } = await params;
-  const page = pickPage((await searchParams).page);
+  const query = await searchParams;
+  const page = pickPage(query.page);
   const gate = await openMyScreen(orgSlug, "me/read-and-sign");
   if (!gate.ready) {
     return gate.page;
@@ -47,6 +50,7 @@ export default async function MyReadAndSignPage({
           Open each document, read it, then confirm it here.
         </p>
       </MyScreenHeader>
+      <DownloadNotice reason={query.download} />
       {load.ok ? (
         <>
           {load.value.waiting === 0 ? (

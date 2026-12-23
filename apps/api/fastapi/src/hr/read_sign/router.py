@@ -22,6 +22,7 @@ from . import service
 from .schemas import (
     MyReadSignList,
     MyReadSignPublic,
+    ReadSignConfirmationList,
     ReadSignDocumentList,
     ReadSignDocumentPublic,
     ReadSignPublish,
@@ -217,7 +218,7 @@ async def withdraw_read_sign_document(
     response_model=ReadSignRemindersPublic,
     status_code=status.HTTP_200_OK,
     summary="Remind the people who have not confirmed",
-    description="Requires hr.read_sign.remind; reaches only people in the caller's scope. Somebody reminded within the last day is not told twice.",
+    description="Requires hr.read_sign.remind; reaches only people in the caller's scope. Nobody is told twice in 20 hours about one version.",
     responses={**AUTHENTICATED, **NOT_FOUND, **STALE},
 )
 async def create_read_sign_reminders(
@@ -251,6 +252,32 @@ async def read_read_sign_readers(
         actor=current_user,
         document_id=document_id,
         waiting_only=waiting_only,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.get(
+    "/read-sign-documents/{document_id}/confirmations",
+    response_model=ReadSignConfirmationList,
+    status_code=status.HTTP_200_OK,
+    summary="Read the confirmations of any version",
+    description="Requires hr.read_sign.read. Name, time and the department at that time, of the newest version or of version_number, also of people who moved or left. Bounded by the departments in the caller's scope.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def read_read_sign_confirmations(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    document_id: uuid.UUID,
+    version_number: Annotated[int | None, Query(ge=1, le=1_000_000)] = None,
+) -> Any:
+    return await service.list_confirmations(
+        session=session,
+        actor=current_user,
+        document_id=document_id,
+        version_number=version_number,
         page=pagination.page,
         size=pagination.size,
     )

@@ -657,6 +657,7 @@ export { hrGetPeriod } from "./clients/hrGetPeriod.js";
 export { hrGetPeriodRevisions } from "./clients/hrGetPeriodRevisions.js";
 export { hrGetProductAccess } from "./clients/hrGetProductAccess.js";
 export { hrGetProductPolicies } from "./clients/hrGetProductPolicies.js";
+export { hrGetReadSignConfirmations } from "./clients/hrGetReadSignConfirmations.js";
 export { hrGetReadSignDocuments } from "./clients/hrGetReadSignDocuments.js";
 export { hrGetReadSignReaders } from "./clients/hrGetReadSignReaders.js";
 export { hrGetRoleConfiguration } from "./clients/hrGetRoleConfiguration.js";
@@ -4654,6 +4655,12 @@ export {
   hrGetProductPoliciesQueryOptions,
   useHrGetProductPolicies,
 } from "./hooks/useHrGetProductPolicies.js";
+export type { HrGetReadSignConfirmationsQueryKey } from "./hooks/useHrGetReadSignConfirmations.js";
+export {
+  hrGetReadSignConfirmationsQueryKey,
+  hrGetReadSignConfirmationsQueryOptions,
+  useHrGetReadSignConfirmations,
+} from "./hooks/useHrGetReadSignConfirmations.js";
 export type { HrGetReadSignDocumentsQueryKey } from "./hooks/useHrGetReadSignDocuments.js";
 export {
   hrGetReadSignDocumentsQueryKey,
@@ -8818,12 +8825,15 @@ export { rainOutcome } from "./models/RainOutcome.js";
 export type { RateKind } from "./models/RateKind.js";
 export { rateKind } from "./models/RateKind.js";
 export type { ReadinessUnavailable } from "./models/ReadinessUnavailable.js";
+export type { ReadSignConfirmationList } from "./models/ReadSignConfirmationList.js";
+export type { ReadSignConfirmationPublic } from "./models/ReadSignConfirmationPublic.js";
 export type { ReadSignDepartment } from "./models/ReadSignDepartment.js";
 export type { ReadSignDocumentList } from "./models/ReadSignDocumentList.js";
 export type { ReadSignDocumentPublic } from "./models/ReadSignDocumentPublic.js";
 export type { ReadSignReaderList } from "./models/ReadSignReaderList.js";
 export type { ReadSignReaderPublic } from "./models/ReadSignReaderPublic.js";
 export type { ReadSignRemindersPublic } from "./models/ReadSignRemindersPublic.js";
+export type { ReadSignVersionPublic } from "./models/ReadSignVersionPublic.js";
 export type { ReceivableRowPublic } from "./models/ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./models/ReceivablesPublic.js";
 export type { ReceiverAlert } from "./models/ReceiverAlert.js";
@@ -18113,6 +18123,21 @@ export {
   hrGetProductPoliciesStatus422Schema,
 } from "./zod/hrGetProductPoliciesSchema.js";
 export {
+  hrGetReadSignConfirmationsErrorSchema,
+  hrGetReadSignConfirmationsPathDocumentIdSchema,
+  hrGetReadSignConfirmationsPathSchema,
+  hrGetReadSignConfirmationsQueryPageSchema,
+  hrGetReadSignConfirmationsQuerySchema,
+  hrGetReadSignConfirmationsQuerySizeSchema,
+  hrGetReadSignConfirmationsQueryVersionNumberSchema,
+  hrGetReadSignConfirmationsResponseSchema,
+  hrGetReadSignConfirmationsStatus200Schema,
+  hrGetReadSignConfirmationsStatus401Schema,
+  hrGetReadSignConfirmationsStatus403Schema,
+  hrGetReadSignConfirmationsStatus404Schema,
+  hrGetReadSignConfirmationsStatus422Schema,
+} from "./zod/hrGetReadSignConfirmationsSchema.js";
+export {
   hrGetReadSignDocumentsErrorSchema,
   hrGetReadSignDocumentsQueryIncludeWithdrawnSchema,
   hrGetReadSignDocumentsQueryOrganisationIdSchema,
@@ -22579,12 +22604,15 @@ export { qmsMetricsSchema } from "./zod/qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./zod/rainOutcomeSchema.js";
 export { rateKindSchema } from "./zod/rateKindSchema.js";
 export { readinessUnavailableSchema } from "./zod/readinessUnavailableSchema.js";
+export { readSignConfirmationListSchema } from "./zod/readSignConfirmationListSchema.js";
+export { readSignConfirmationPublicSchema } from "./zod/readSignConfirmationPublicSchema.js";
 export { readSignDepartmentSchema } from "./zod/readSignDepartmentSchema.js";
 export { readSignDocumentListSchema } from "./zod/readSignDocumentListSchema.js";
 export { readSignDocumentPublicSchema } from "./zod/readSignDocumentPublicSchema.js";
 export { readSignReaderListSchema } from "./zod/readSignReaderListSchema.js";
 export { readSignReaderPublicSchema } from "./zod/readSignReaderPublicSchema.js";
 export { readSignRemindersPublicSchema } from "./zod/readSignRemindersPublicSchema.js";
+export { readSignVersionPublicSchema } from "./zod/readSignVersionPublicSchema.js";
 export { receivableRowPublicSchema } from "./zod/receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./zod/receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./zod/receiverAlertResultSchema.js";

@@ -1,8 +1,8 @@
 """Which training a department, or one position in it, needs (#1890).
 
 Two keys, each for one action: ``.set`` says what is needed and for how long,
-``.remove`` ends it. Both are bounded by the caller's own scope, so a department
-manager decides for that department only. The router commits.
+``.remove`` ends it. The default roles give both to HR only; each stays bounded by
+the scope of the role that holds it. The router commits.
 """
 
 import logging

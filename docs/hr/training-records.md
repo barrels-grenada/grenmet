@@ -44,8 +44,9 @@ or missed a day. People who left get none.
 
 A **requirement** says that a department, or one position in it, needs a course, and
 for how many months it counts (empty: it does not end by itself). It is ended, never
-deleted. `hr.training_requirements.set` and `hr.training_requirements.remove` are held
-beside `hr.training.manage` and reach only the departments of the holder's own scope.
+deleted. Only HR sets required training: of the default roles only `hr-admin` holds
+`hr.training_requirements.set` and `hr.training_requirements.remove`. A manager records
+training and sees what is required. Each key reaches only its holder's own scope.
 
 The **matrix** compares everybody employed today with what they need:
 
@@ -59,7 +60,8 @@ The **matrix** compares everybody employed today with what they need:
 
 - Only the result "completed" counts. The end is the date on the certificate or the
   required period after completion, whichever comes first. Of several records the one
-  that counts longest is used. When a department rule and a position rule name the same
+  that counts longest is used, but one without an end gives way to a newer one that
+  ends. When a department rule and a position rule name the same
   course, the shorter period holds.
 - Courses and positions are matched by name; letter case and extra spaces do not
   matter. A record under another name does not count, so the form for a record
@@ -75,18 +77,32 @@ Training sessions (date, place, seats, attendance) are not built yet.
 
 HR puts out a document with a date to confirm by, for everybody or for chosen
 departments. Staff open it, then confirm "I have read and understood it": the name on
-their account and the time are kept. A new version asks everybody again; earlier
+their account, the time and the department they work in then are kept. A new version asks everybody again; earlier
 confirmations stay with the earlier version. HR and managers see who has not confirmed
-within their own scope and can send a reminder (one per person a day at most).
+within their own scope and can send a reminder (per version one in 20 hours at most).
+The change history names everybody who confirmed, so it is only for somebody who may
+follow up on the whole audience of every version.
 
+- **The proof** (`/read-and-sign/<id>/confirmations`) lists who confirmed each version,
+  also of people who moved or left. A confirmation belongs to the department in which it
+  was given.
+- One rule for whose confirmations somebody sees: the departments where they hold
+  `hr.read_sign.read`. Counts, readers, the proof and the change history all use it. The
+  other keys show the document, without counts.
 - Keys: `hr.read_sign.publish`, `.withdraw`, `.read`, `.remind`. Publishing to everybody
   needs an organisation-wide assignment.
-- Who must read is worked out from today's employment: a newcomer is asked too (they
-  see it in their list, without a message), somebody who left drops out.
+- Who must read is worked out from today's employment: a newcomer is asked too, somebody
+  who left drops out.
+- A newcomer gets one message about the documents that wait for them, on the morning of
+  their first day of employment (`sweep_read_sign_newcomers`; event
+  `read_sign.newcomer`). It goes out once, also when the job runs twice; after missed
+  days it still goes out within two weeks. Withdrawn documents, confirmed ones and those
+  put out after that first day do not count: the audience of a new one is told at once.
 - The file is stored as a row of Employee Documents without a person, with the same
   checks and the same private storage. The employee document screens never show it.
 - A confirmation is a name and a time, not a drawn signature (`hr/signatures` stays the
-  store for signed forms).
+  store for signed forms). No period is set for keeping confirmations and no job removes
+  them.
 
 No course catalogue or competency assessment is included. Certificate files remain
 separately managed in Employee Documents.

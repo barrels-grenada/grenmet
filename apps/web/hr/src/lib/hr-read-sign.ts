@@ -2,6 +2,7 @@ import "server-only";
 import type {
   MyReadSignList,
   MyReadSignPublic,
+  ReadSignConfirmationList,
   ReadSignDocumentList,
   ReadSignDocumentPublic,
   ReadSignReaderList,
@@ -12,6 +13,7 @@ import {
   hrCreateReadSignDocumentStatus201Schema,
   hrCreateReadSignRemindersStatus200Schema,
   hrGetMyReadSignDocumentsStatus200Schema,
+  hrGetReadSignConfirmationsStatus200Schema,
   hrGetReadSignDocumentsStatus200Schema,
   hrGetReadSignReadersStatus200Schema,
   hrWithdrawReadSignDocumentStatus200Schema,
@@ -83,6 +85,32 @@ export function loadReadSignReaders(
       waiting_only: String(options.waiting ?? false),
     },
     (payload) => hrGetReadSignReadersStatus200Schema.parse(payload),
+    accessToken
+  );
+}
+
+/**
+ * Who confirmed one version, by name, time and department at that time
+ * (`GET /hr/read-sign-documents/{id}/confirmations`): the newest version, or
+ * `version`.
+ */
+export function loadReadSignConfirmations(
+  accessToken: string,
+  documentId: string,
+  options: { page?: number; version?: number } = {}
+): Promise<HrLoad<ReadSignConfirmationList>> {
+  const query: Record<string, string> = {
+    page: String(options.page ?? 1),
+    size: String(READ_SIGN_PAGE_SIZE),
+  };
+  if (options.version) {
+    query.version_number = String(options.version);
+  }
+  return readHr(
+    "hr-read-sign-confirmations",
+    `/hr/read-sign-documents/${encodeURIComponent(documentId)}/confirmations`,
+    query,
+    (payload) => hrGetReadSignConfirmationsStatus200Schema.parse(payload),
     accessToken
   );
 }

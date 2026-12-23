@@ -2,8 +2,8 @@
 
 Six new actions, one key each. Role seeding never adds a key to an existing role, so
 this copies each new key to every role that already holds the key beside it: who
-records training also says what is needed and reminds people, who reads training also
-sees who confirmed a document, and who manages staff documents puts documents out.
+manages staff documents (HR) says which training is needed and puts documents out, who
+records training reminds people, and who reads training sees who confirmed a document.
 No role gains anything outside the scope its holders already have. One
 ``MIGRATION_GRANT`` audit row is written per role and key; the downgrade keeps those
 rows (audit is append-only). Additive; re-running is harmless.
@@ -27,11 +27,11 @@ depends_on = None
 KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "hr.training_requirements.set": (
         "Say which training a department or position needs and how long it counts",
-        ("hr.training.manage",),
+        ("hr.document.manage",),
     ),
     "hr.training_requirements.remove": (
         "Stop requiring a training of a department or position",
-        ("hr.training.manage",),
+        ("hr.document.manage",),
     ),
     "hr.read_sign.publish": (
         "Put out a document, or a new version of one, that staff must read and confirm",

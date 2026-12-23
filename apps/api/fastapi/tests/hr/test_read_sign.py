@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -16,9 +16,12 @@ from src.auth.utils import create_access_token
 from src.hr.documents import service as documents_service
 from src.hr.documents.models import EmployeeDocument
 from src.hr.models import Department, EmploymentRecord, Organisation
+from src.hr.notifications import sweep_read_sign_newcomers
 from src.hr.read_sign import service
+from src.hr.read_sign.models import ReadSignVersion
 from src.notifications.models import Notification
 from src.storage.service import StorageNotConfiguredError
+from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
@@ -310,6 +313,196 @@ async def test_a_manager_follows_up_on_their_own_department_only(
     assert staff.status_code == 403
 
 
+async def test_the_history_is_for_whoever_follows_up_on_the_whole_audience(
+    async_client: httpx.AsyncClient, place: Place
+) -> None:
+    """It names everybody who confirmed, so a manager of one department reads it only
+    when no version ever went to another department."""
+    both = (
+        await publish(async_client, place.hr, place.department, place.elsewhere)
+    ).json()
+    everybody = (await publish(async_client, place.hr, everyone="true")).json()
+    own = (await publish(async_client, place.hr, place.department)).json()
+    narrowed = (await publish(async_client, place.hr, place.elsewhere)).json()
+    for document in (both, everybody, narrowed):
+        await open_file(async_client, place.colleague, document["version_id"])
+        confirmed = await confirm(async_client, place.colleague, document["version_id"])
+        assert confirmed.status_code == 200, confirmed.text
+    # The newest version reaches only the manager's department, the first did not.
+    again = await publish(
+        async_client,
+        place.hr,
+        place.department,
+        path=f"{DOCUMENTS}/{narrowed['id']}/versions",
+    )
+    assert again.status_code == 201, again.text
+
+    async def history(user: User, document: dict[str, Any]) -> httpx.Response:
+        return await async_client.get(
+            f"/api/v1/audit/read_sign_document/{document['id']}", headers=headers(user)
+        )
+
+    for document in (both, everybody, narrowed):
+        refused = await history(place.manager, document)
+        assert refused.status_code == 403, refused.text
+        assert str(place.colleague.id) not in refused.text
+        seen = await history(place.hr, document)
+        assert seen.status_code == 200, seen.text
+        [entry] = [e for e in seen.json()["data"] if e["action"] == "confirm"]
+        assert entry["actor_user_id"] == str(place.colleague.id)
+        assert entry["actor_name"] == "Test User"
+    assert (await history(place.manager, own)).status_code == 200
+    for user in (place.staff, place.colleague):
+        assert (await history(user, own)).status_code == 403
+
+
+async def test_counts_and_readers_follow_the_same_departments(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    """Somebody who follows up on one department and only puts documents out to another
+    counts the first one, and nothing for a document that reaches only the other."""
+    role, _ = await make_role_with_permission(
+        db_async, "hr.read_sign.publish", "hr.read_sign.withdraw"
+    )
+    await assign_role(
+        db_async,
+        user=place.manager,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=place.elsewhere.id,
+    )
+    both = (
+        await publish(async_client, place.hr, place.department, place.elsewhere)
+    ).json()
+    other = (await publish(async_client, place.hr, place.elsewhere)).json()
+    await open_file(async_client, place.colleague, both["version_id"])
+    await confirm(async_client, place.colleague, both["version_id"])
+    listed = await async_client.get(
+        DOCUMENTS, headers=headers(place.manager), params={"organisation_id": "gaa"}
+    )
+    counts = {
+        item["id"]: (item["needed"], item["confirmed"])
+        for item in listed.json()["data"]
+    }
+    assert counts == {both["id"]: (1, 0), other["id"]: (None, None)}
+    readers = await async_client.get(
+        f"{DOCUMENTS}/{both['id']}/readers", headers=headers(place.manager)
+    )
+    assert [person["user_id"] for person in readers.json()["data"]] == [
+        str(place.staff.id)
+    ]
+
+
+async def confirmations(
+    client: httpx.AsyncClient, user: User, document_id: str, **params: Any
+) -> httpx.Response:
+    return await client.get(
+        f"{DOCUMENTS}/{document_id}/confirmations",
+        headers=headers(user),
+        params=params,
+    )
+
+
+async def test_the_proof_stays_after_a_move_a_new_version_and_a_leaver(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    document = (
+        await publish(async_client, place.hr, place.department, place.elsewhere)
+    ).json()
+    for person in (place.staff, place.colleague):
+        await open_file(async_client, person, document["version_id"])
+        done = await confirm(async_client, person, document["version_id"])
+        assert done.status_code == 200, done.text
+    # A new version for the other department only; one person moves, one leaves.
+    await publish(
+        async_client,
+        place.hr,
+        place.elsewhere,
+        path=f"{DOCUMENTS}/{document['id']}/versions",
+    )
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == place.staff.id)
+        .values(department_id=place.elsewhere.id)
+    )
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == place.colleague.id)
+        .values(end_date=local_today() - timedelta(days=1))
+    )
+    await db_async.commit()
+
+    newest = await confirmations(async_client, place.hr, document["id"])
+    assert newest.status_code == 200, newest.text
+    assert (newest.json()["version_number"], newest.json()["count"]) == (2, 0)
+    assert [(v["number"], v["confirmed"]) for v in newest.json()["versions"]] == [
+        (2, 0),
+        (1, 2),
+    ]
+    first = await confirmations(
+        async_client, place.hr, document["id"], version_number=1
+    )
+    assert {(c["signer_name"], c["department_name"]) for c in first.json()["data"]} == {
+        ("Test User", place.department.name),
+        ("Test User", place.elsewhere.name),
+    }
+
+    # The manager sees what was given in their own department, and only there.
+    own = await confirmations(async_client, place.manager, document["id"])
+    assert own.status_code == 200, own.text
+    assert [v["number"] for v in own.json()["versions"]] == [1]
+    assert [c["department_name"] for c in own.json()["data"]] == [place.department.name]
+    for user, params in (
+        (place.manager, {"version_number": 2}),
+        (place.hr, {"version_number": 9}),
+    ):
+        hidden = await confirmations(async_client, user, document["id"], **params)
+        assert hidden.status_code == 404, hidden.text
+    staff = await confirmations(async_client, place.staff, document["id"])
+    assert staff.status_code == 403
+
+
+async def test_everybody_and_departments_together_are_refused(
+    async_client: httpx.AsyncClient, place: Place
+) -> None:
+    refused = await publish(async_client, place.hr, place.department, everyone="true")
+    assert refused.status_code == 400, refused.text
+    assert place.stored == []
+
+
+async def test_a_file_of_a_person_is_never_opened_as_a_document_to_sign(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    document = (await publish(async_client, place.hr, place.department)).json()
+    await db_async.execute(
+        update(EmployeeDocument)
+        .where(EmployeeDocument.object_key == place.stored[0])
+        .values(user_id=place.colleague.id)
+    )
+    await db_async.commit()
+    opened = await open_file(async_client, place.staff, document["version_id"])
+    followed = await async_client.get(
+        f"{DOCUMENTS}/{document['id']}/download", headers=headers(place.hr)
+    )
+    assert opened.status_code == followed.status_code == 404
+
+
+async def test_a_new_version_can_be_reminded_at_once(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    document = (await publish(async_client, place.hr, place.department)).json()
+    path = f"{DOCUMENTS}/{document['id']}"
+    for expected in (1, 0):
+        reminded = await async_client.post(
+            f"{path}/reminders", headers=headers(place.hr)
+        )
+        assert reminded.json() == {"waiting": 1, "reminded": expected}
+    await publish(async_client, place.hr, place.department, path=f"{path}/versions")
+    reminded = await async_client.post(f"{path}/reminders", headers=headers(place.hr))
+    assert reminded.json() == {"waiting": 1, "reminded": 1}
+    assert await told(db_async, place.staff, "read_sign.reminder") == 2
+
+
 async def test_a_department_publisher_cannot_reach_beyond_it(
     async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
 ) -> None:
@@ -371,6 +564,133 @@ async def test_a_newcomer_is_asked_and_a_leaver_drops_out(
         str(newcomer.id)
     ]
     assert (await open_file(async_client, place.staff, version_id)).status_code == 404
+
+
+NEWCOMER = "read_sign.newcomer"
+
+
+async def newcomer(
+    db: AsyncSession,
+    department: Department,
+    *,
+    entered: int = 0,
+    starts: int | None = None,
+) -> User:
+    """Somebody entered ``entered`` days ago, first day ``starts`` days from today."""
+    user = await make_user(db)
+    employment = await make_employee(db, user=user, department_id=department.id)
+    employment.created_at = utc_now() - timedelta(days=entered)
+    if starts is not None:
+        employment.start_date = local_today() + timedelta(days=starts)
+    await db.commit()
+    return user
+
+
+async def put_out(
+    client: httpx.AsyncClient, db: AsyncSession, place: Place, *, days_ago: int
+) -> dict[str, Any]:
+    response = await publish(client, place.hr, place.department)
+    assert response.status_code == 201, response.text
+    document: dict[str, Any] = response.json()
+    await db.execute(
+        update(ReadSignVersion)
+        .where(ReadSignVersion.id == uuid.UUID(document["version_id"]))
+        .values(published_at=utc_now() - timedelta(days=days_ago))
+    )
+    await db.commit()
+    return document
+
+
+async def withdraw(
+    client: httpx.AsyncClient, place: Place, document: dict[str, Any]
+) -> None:
+    response = await client.post(
+        f"{DOCUMENTS}/{document['id']}/withdraw", headers=headers(place.hr)
+    )
+    assert response.status_code == 200, response.text
+
+
+async def sweep(db: AsyncSession) -> None:
+    await sweep_read_sign_newcomers(db)
+    await db.commit()
+
+
+async def test_a_newcomer_gets_one_message_about_everything_that_waits(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    for _ in range(2):
+        await put_out(async_client, db_async, place, days_ago=5)
+    await withdraw(
+        async_client, place, await put_out(async_client, db_async, place, days_ago=5)
+    )
+    person = await newcomer(db_async, place.department, entered=10, starts=0)
+    other = await newcomer(db_async, place.elsewhere, entered=10, starts=0)
+    await sweep(db_async)
+    await sweep(db_async)
+    message = await db_async.scalar(
+        select(Notification).where(
+            Notification.recipient_user_id == person.id,
+            Notification.event_key == NEWCOMER,
+        )
+    )
+    assert message is not None
+    assert message.title == "You have 2 documents to read and sign"
+    assert await told(db_async, person, NEWCOMER) == 1
+    # Nothing waits for the other department.
+    assert await told(db_async, other, NEWCOMER) == 0
+
+    # HR corrects the start date the next day: still one message.
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == person.id)
+        .values(start_date=local_today() - timedelta(days=1))
+    )
+    await db_async.commit()
+    await sweep(db_async)
+    assert await told(db_async, person, NEWCOMER) == 1
+
+
+@pytest.mark.parametrize(
+    ("entered", "starts", "messages"),
+    [
+        pytest.param(20, 1, 0, id="starts-tomorrow"),
+        pytest.param(20, 0, 1, id="starts-today"),
+        pytest.param(20, -4, 1, id="job-missed-days"),
+        pytest.param(65, -60, 0, id="long-employed"),
+        pytest.param(0, -60, 1, id="entered-late"),
+        pytest.param(0, None, 1, id="no-start-date"),
+    ],
+)
+async def test_the_message_comes_on_the_first_day(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    place: Place,
+    entered: int,
+    starts: int | None,
+    messages: int,
+) -> None:
+    await put_out(async_client, db_async, place, days_ago=70)
+    person = await newcomer(db_async, place.department, entered=entered, starts=starts)
+    await sweep(db_async)
+    assert await told(db_async, person, NEWCOMER) == messages
+
+
+async def test_no_newcomer_message_when_nothing_waits(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, place: Place
+) -> None:
+    await withdraw(
+        async_client, place, await put_out(async_client, db_async, place, days_ago=5)
+    )
+    read = await put_out(async_client, db_async, place, days_ago=5)
+    person = await newcomer(db_async, place.department, entered=10, starts=0)
+    await open_file(async_client, person, read["version_id"])
+    confirmed = await confirm(async_client, person, read["version_id"])
+    assert confirmed.status_code == 200, confirmed.text
+    # Put out after the first day began: the audience was told of it at once.
+    await publish(async_client, place.hr, place.department)
+    await sweep(db_async)
+    assert await told(db_async, person, NEWCOMER) == 0
+    assert await told(db_async, person, "read_sign.requested") == 1
 
 
 async def test_withdrawn_asks_nobody_and_keeps_the_confirmations(

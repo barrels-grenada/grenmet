@@ -48,6 +48,9 @@ function problemWith(
   if (!DATE.test(values.dueOn)) {
     return "Choose the date to confirm by.";
   }
+  if (values.everyone && values.departments.length > 0) {
+    return "You ticked everybody and also departments. Choose one of the two.";
+  }
   if (!values.everyone && values.departments.length === 0) {
     return "Choose who must read it.";
   }
@@ -138,7 +141,7 @@ export async function remindReadSignAction(
       message:
         waiting === 0
           ? "Everybody has confirmed it."
-          : "Everybody who is waiting was reminded within the last day.",
+          : "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     };
   }
   return {

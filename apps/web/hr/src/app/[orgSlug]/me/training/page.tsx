@@ -2,9 +2,17 @@ import type { TrainingMatrixPerson } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { PageLinks } from "@/components/page-links";
 import { PersonTraining } from "@/components/training-matrix";
-import { loadTrainingMatrix, loadTrainingRecords } from "@/lib/hr-training";
+import {
+  loadTrainingMatrix,
+  loadTrainingRecords,
+  TRAINING_PAGE_SIZE,
+} from "@/lib/hr-training";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
+import type { QueryValue } from "@/lib/page-query";
+import { hrefWith, pickPage } from "@/lib/page-query";
+import { reminderWords } from "@/lib/training-status";
 
 export const metadata: Metadata = {
   title: "My training",
@@ -14,11 +22,16 @@ export const dynamic = "force-dynamic";
 
 interface MyTrainingProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ page?: QueryValue }>;
 }
 
 /** The person's own required training and history at `/<orgSlug>/me/training`. */
-export default async function MyTrainingPage({ params }: MyTrainingProps) {
+export default async function MyTrainingPage({
+  params,
+  searchParams,
+}: MyTrainingProps) {
   const { orgSlug } = await params;
+  const page = pickPage((await searchParams).page);
   const gate = await openMyScreen(orgSlug, "me/training");
   if (!gate.ready) {
     return gate.page;
@@ -36,9 +49,11 @@ export default async function MyTrainingPage({ params }: MyTrainingProps) {
         organisationName={organisation.name}
         title="My training"
       >
-        <p className="text-muted-foreground text-sm">
-          You get a reminder 60, 30 and 7 days before training ends.
-        </p>
+        {load.ok ? (
+          <p className="text-muted-foreground text-sm">
+            {reminderWords(load.value.reminder_days)}
+          </p>
+        ) : null}
       </MyScreenHeader>
       {load.ok ? null : (
         <p className="text-muted-foreground" role="alert">
@@ -62,6 +77,8 @@ export default async function MyTrainingPage({ params }: MyTrainingProps) {
           <History
             accessToken={accessToken}
             organisationId={organisation.id}
+            page={page}
+            path={`/${organisation.slug}/me/training`}
             person={me}
           />
         </>
@@ -73,17 +90,22 @@ export default async function MyTrainingPage({ params }: MyTrainingProps) {
 async function History({
   accessToken,
   organisationId,
+  page,
+  path,
   person,
 }: {
   accessToken: string;
   organisationId: string;
+  page: number;
+  path: string;
   person: TrainingMatrixPerson;
 }) {
   const records = await loadTrainingRecords(
     accessToken,
     organisationId,
     person.user_id,
-    false
+    false,
+    { page, size: TRAINING_PAGE_SIZE }
   );
   return (
     <section aria-labelledby="history-heading" className="space-y-3">
@@ -96,7 +118,7 @@ async function History({
           try again.
         </p>
       )}
-      {records.ok && records.value.data.length === 0 ? (
+      {records.ok && records.value.count === 0 ? (
         <p className="text-muted-foreground">
           HR has not recorded any training for you yet.
         </p>
@@ -116,6 +138,14 @@ async function History({
             </li>
           ))}
         </ul>
+      ) : null}
+      {records.ok ? (
+        <PageLinks
+          hrefFor={(next) => hrefWith(path, { page: String(next) })}
+          label="History pages"
+          page={page}
+          pages={Math.ceil(records.value.count / TRAINING_PAGE_SIZE)}
+        />
       ) : null}
     </section>
   );

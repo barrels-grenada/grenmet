@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select
+from sqlalchemy import DateTime, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,6 +33,8 @@ from .exchange.models import ShiftSwapRequest
 from .leave.models import LeaveRequest
 from .models import Department, EmploymentRecord, live_employment_clause
 from .parking.models import ParkingPermit
+from .read_sign.audience import in_audience, is_current
+from .read_sign.models import ReadSignDocument, ReadSignReceipt, ReadSignVersion
 from .roster.models import RosterPeriod
 from .timesheet.models import Timesheet
 from .training import validity
@@ -152,6 +154,10 @@ RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
 
 # A person hears of changes to one roster period at most this often.
 ROSTER_CHANGED_QUIET = timedelta(minutes=30)
+# How long after their first day a newcomer is still told of waiting documents, when the
+# daily job missed days; and how long a corrected start date tells nobody again.
+NEWCOMER_WINDOW = timedelta(days=14)
+NEWCOMER_QUIET = timedelta(days=60)
 
 
 def _day(value: date | datetime | None) -> str:
@@ -325,6 +331,16 @@ def register() -> None:
             receivers=HR_RECEIVERS,
         ),
         EventDef(
+            key="read_sign.newcomer",
+            label="Documents to read and sign for a newcomer",
+            description="On your first day, documents already wait for you to read and confirm.",
+            audience="Staff who start and have documents to read",
+            title="You have {{ documents }} to read and sign",
+            body="Open each one, read it, then confirm it under Read and sign.",
+            variables=("documents",),
+            receivers=HR_RECEIVERS,
+        ),
+        EventDef(
             key="read_sign.reminder",
             label="Reminder to read and sign",
             description="You have not yet confirmed a document you must read.",
@@ -352,6 +368,7 @@ def register() -> None:
         sweep_overdue_approvals,
         sweep_document_expiry,
         sweep_training_expiry,
+        sweep_read_sign_newcomers,
         sweep_parking_insurance,
     ):
         events.register_sweep(sweep)
@@ -958,6 +975,14 @@ async def sweep_document_expiry(session: AsyncSession) -> int:
     return notified
 
 
+async def training_reminder_days(
+    session: AsyncSession, organisation_id: str
+) -> list[int]:
+    """The days before its end that this organisation is reminded of training."""
+    leads = await _leads(session, organisation_id, "training.expiring")
+    return sorted(set(leads), reverse=True)
+
+
 async def sweep_training_expiry(session: AsyncSession) -> int:
     """Remind the person, their supervisor and HR before training ends (#1890).
 
@@ -1045,7 +1070,7 @@ async def read_sign_requested(
     session: AsyncSession,
     *,
     organisation_id: str,
-    document_id: uuid.UUID,
+    version_id: uuid.UUID,
     title: str,
     due_on: date,
     recipients: set[uuid.UUID],
@@ -1055,7 +1080,7 @@ async def read_sign_requested(
         session,
         event_key="read_sign.requested",
         organisation_id=organisation_id,
-        document_id=document_id,
+        version_id=version_id,
         title=title,
         due_on=due_on,
         recipients=recipients,
@@ -1066,7 +1091,7 @@ async def read_sign_reminder(
     session: AsyncSession,
     *,
     organisation_id: str,
-    document_id: uuid.UUID,
+    version_id: uuid.UUID,
     title: str,
     due_on: date,
     recipients: set[uuid.UUID],
@@ -1076,7 +1101,7 @@ async def read_sign_reminder(
         session,
         event_key="read_sign.reminder",
         organisation_id=organisation_id,
-        document_id=document_id,
+        version_id=version_id,
         title=title,
         due_on=due_on,
         recipients=recipients,
@@ -1089,7 +1114,7 @@ async def _read_sign_notify(
     *,
     event_key: str,
     organisation_id: str,
-    document_id: uuid.UUID,
+    version_id: uuid.UUID,
     title: str,
     due_on: date,
     recipients: set[uuid.UUID],
@@ -1104,11 +1129,83 @@ async def _read_sign_notify(
         link_path=await hr_link(
             session, organisation_id, "/hr", page="/me/read-and-sign"
         ),
-        entity_type="read_sign_document",
-        entity_id=str(document_id),
+        entity_type="read_sign_version",
+        entity_id=str(version_id),
         suppress_within=suppress_within,
         recipients_only=True,
     )
+
+
+async def sweep_read_sign_newcomers(session: AsyncSession) -> int:
+    """Tell a newcomer once which documents wait for them, on their first day (#1890).
+
+    The first day is the start of employment, or the day HR entered the person when
+    that was later. Only what was already out by then counts: the audience of a later
+    document is told when it is put out. After missed days the message still goes out
+    within ``NEWCOMER_WINDOW``. The dedupe key holds the start date, so somebody who
+    comes back later is told again; a corrected start date alone tells nobody twice.
+    """
+    start = today()
+    first_day = func.greatest(
+        EmploymentRecord.created_at,
+        # Midnight in Grenada as naive UTC, like every stored time.
+        func.timezone(
+            "UTC",
+            func.timezone(GRENADA.key, cast(EmploymentRecord.start_date, DateTime)),
+        ),
+    )
+    confirmed = (
+        select(ReadSignReceipt.id)
+        .where(
+            ReadSignReceipt.version_id == ReadSignVersion.id,
+            ReadSignReceipt.user_id == EmploymentRecord.user_id,
+            ReadSignReceipt.confirmed_at.is_not(None),
+        )
+        .correlate(ReadSignVersion, EmploymentRecord)
+        .exists()
+    )
+    rows = await session.execute(
+        select(EmploymentRecord, func.count(ReadSignVersion.id))
+        .join(
+            ReadSignDocument,
+            ReadSignDocument.organisation_id == EmploymentRecord.organisation_id,
+        )
+        .join(ReadSignVersion, ReadSignVersion.document_id == ReadSignDocument.id)
+        .where(
+            live_employment_clause(start),
+            or_(
+                EmploymentRecord.start_date.is_(None),
+                EmploymentRecord.start_date <= start,
+            ),
+            first_day >= utc_now() - NEWCOMER_WINDOW,
+            ReadSignDocument.withdrawn_at.is_(None),
+            is_current(),
+            ReadSignVersion.published_at < first_day,
+            in_audience(EmploymentRecord.department_id),
+            ~confirmed,
+        )
+        .group_by(EmploymentRecord.id)
+    )
+    notified = 0
+    for employment, waiting in rows.all():
+        notified += await notification_service.notify(
+            session,
+            event_key="read_sign.newcomer",
+            organisation_id=employment.organisation_id,
+            recipients={employment.user_id},
+            context={
+                "documents": "1 document" if waiting == 1 else f"{waiting} documents"
+            },
+            link_path=await hr_link(
+                session, employment.organisation_id, "/hr", page="/me/read-and-sign"
+            ),
+            entity_type="employment_record",
+            entity_id=str(employment.id),
+            dedupe_key=f"read_sign.newcomer:{employment.id}:{employment.start_date}",
+            suppress_within=NEWCOMER_QUIET,
+            recipients_only=True,
+        )
+    return notified
 
 
 async def sweep_parking_insurance(session: AsyncSession) -> int:

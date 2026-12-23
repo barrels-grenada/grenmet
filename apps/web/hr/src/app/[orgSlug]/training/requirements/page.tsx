@@ -111,11 +111,6 @@ function Departments({
   ].sort();
   return (
     <>
-      {list.count > list.data.length ? (
-        <p className="text-muted-foreground text-sm">
-          Showing the first {list.data.length} of {list.count} requirements.
-        </p>
-      ) : null}
       {groups.map((group) => {
         const editable = list.departments.find((item) => item.id === group.id);
         return (

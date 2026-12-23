@@ -185,12 +185,11 @@ EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employme
 # Held by every default role that holds the broad key; migration
 # hrprofilephotoremove20270112 copies it to existing roles.
 PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
-# Held beside hr.training.manage (#1890): HR and department managers say what
-# training is needed, and remind people who have not confirmed a document.
+# Which training is needed (#1890): HR only. Department managers record training and
+# remind people who have not confirmed a document, but do not decide what is required.
 TRAINING_PLAN_KEYS: tuple[str, ...] = (
     "hr.training_requirements.set",
     "hr.training_requirements.remove",
-    "hr.read_sign.remind",
 )
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
 # Shift types and public holidays, shared by every organisation, split from
@@ -406,6 +405,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.manage",
             "hr.training.manage",
             *TRAINING_PLAN_KEYS,
+            "hr.read_sign.remind",
             "hr.read_sign.read",
             "hr.read_sign.publish",
             "hr.read_sign.withdraw",
@@ -762,7 +762,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
-            *TRAINING_PLAN_KEYS,
+            "hr.read_sign.remind",
         )
     )
 )

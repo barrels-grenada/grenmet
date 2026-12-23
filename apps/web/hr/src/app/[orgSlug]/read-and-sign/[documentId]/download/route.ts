@@ -12,6 +12,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { orgSlug, documentId } = await params;
   return storageLinkResponse({
+    backTo: `/${encodeURIComponent(orgSlug)}/read-and-sign/${encodeURIComponent(documentId)}`,
     apiPath: (id) => `/hr/read-sign-documents/${id}/download`,
     id: documentId,
     orgSlug,

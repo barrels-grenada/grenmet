@@ -14,7 +14,8 @@ import {
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
 import { formatRecordDate } from "@/lib/my-record-format";
-import { hrefWith, isUuid, pickPage } from "@/lib/page-query";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, isUuid, pickPage } from "@/lib/page-query";
 
 export const metadata: Metadata = {
   title: "Training",
@@ -25,10 +26,10 @@ export const dynamic = "force-dynamic";
 interface TrainingProps {
   params: Promise<{ orgSlug: string }>;
   searchParams: Promise<{
-    archived?: string;
-    page?: string;
-    person?: string;
-    search?: string;
+    archived?: QueryValue;
+    page?: QueryValue;
+    person?: QueryValue;
+    search?: QueryValue;
   }>;
 }
 
@@ -53,7 +54,7 @@ export default async function TrainingPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/training");
-  const search = (query.search ?? "").trim().slice(0, 100);
+  const search = (first(query.search) ?? "").trim().slice(0, 100);
   const page = pickPage(query.page);
   const people = await loadTrainingEmployees(
     accessToken,
@@ -61,13 +62,14 @@ export default async function TrainingPage({
     search,
     page
   );
-  const personId = query.person && isUuid(query.person) ? query.person : "";
+  const person = first(query.person) ?? "";
+  const personId = isUuid(person) ? person : "";
   const records = personId
     ? await loadTrainingRecords(
         accessToken,
         organisation.id,
         personId,
-        query.archived === "1"
+        first(query.archived) === "1"
       )
     : null;
   // Only suggestions for the course name; the form works without them.
@@ -125,7 +127,7 @@ export default async function TrainingPage({
           />
           {personId && records ? (
             <History
-              archived={query.archived === "1"}
+              archived={first(query.archived) === "1"}
               canCreate={
                 people.value.data.find((p) => p.user_id === personId)
                   ?.can_create ?? false
@@ -136,7 +138,7 @@ export default async function TrainingPage({
                 people.value.data.find((p) => p.user_id === personId)?.name
               }
               portal={portal}
-              query={{ page: query.page, search: query.search }}
+              query={{ page: first(query.page), search: first(query.search) }}
               records={records}
               slug={organisation.slug}
             />

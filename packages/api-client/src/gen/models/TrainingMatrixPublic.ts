@@ -22,4 +22,8 @@ export type TrainingMatrixPublic = {
    * @description Departments whose people the caller may see.
    */
   departments: TrainingMatrixDepartment[];
+  /**
+   * @description Days before its end that training is reminded of here, longest first; empty when switched off.
+   */
+  reminder_days: number[];
 };

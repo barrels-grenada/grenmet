@@ -27,14 +27,15 @@ from tests.database_target import require_owned_database
 
 REVISION = "hrtrainingkeys20270114"
 SPLITS = {
-    "hr.training.manage": {
+    # Department managers hold this one: they must not gain the requirement keys.
+    "hr.training.manage": {"hr.read_sign.read", "hr.read_sign.remind"},
+    "hr.training.read.department": {"hr.read_sign.read"},
+    "hr.document.manage": {
         "hr.training_requirements.set",
         "hr.training_requirements.remove",
-        "hr.read_sign.read",
-        "hr.read_sign.remind",
+        "hr.read_sign.publish",
+        "hr.read_sign.withdraw",
     },
-    "hr.training.read.department": {"hr.read_sign.read"},
-    "hr.document.manage": {"hr.read_sign.publish", "hr.read_sign.withdraw"},
 }
 BYSTANDER_KEY = "calendar.view"  # unrelated to the split
 NEW_KEYS = sorted({key for keys in SPLITS.values() for key in keys})

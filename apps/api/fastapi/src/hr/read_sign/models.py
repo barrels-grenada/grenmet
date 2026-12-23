@@ -75,7 +75,8 @@ class ReadSignAudience(Base):
 
 
 class ReadSignReceipt(Base):
-    """When a person first opened a version, and when they confirmed it, by name."""
+    """When a person first opened a version, and when they confirmed it: by name, and
+    in which department they worked then, so the proof outlives a move or a leaver."""
 
     __tablename__ = "read_sign_receipt"
     __table_args__ = (
@@ -83,7 +84,7 @@ class ReadSignReceipt(Base):
             "version_id", "user_id", name="uq_read_sign_receipt_version_user"
         ),
         sa.CheckConstraint(
-            "(confirmed_at IS NULL) = (signer_name IS NULL)",
+            "num_nonnulls(confirmed_at, signer_name, department_id) IN (0, 3)",
             name="ck_read_sign_receipt_signed_by_name",
         ),
         {"schema": "hr"},
@@ -95,3 +96,6 @@ class ReadSignReceipt(Base):
     opened_at: Mapped[datetime] = mapped_column(default=utc_now)
     confirmed_at: Mapped[datetime | None]
     signer_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    department_id: Mapped[str | None] = mapped_column(
+        ForeignKey("hr.department.id"), nullable=True, index=True
+    )

@@ -7,7 +7,7 @@ interface DownloadContext {
 
 /**
  * Opens a document the person must read; the API records that they opened it.
- * When a newer version was put out meanwhile, back to the list that shows it.
+ * When it does not open, back to the list with the reason.
  */
 export async function GET(
   _request: NextRequest,
@@ -17,7 +17,7 @@ export async function GET(
   return storageLinkResponse({
     apiPath: (id) => `/hr/me/read-sign/${id}/download`,
     id: versionId,
-    onConflict: `/${encodeURIComponent(orgSlug)}/me/read-and-sign`,
+    backTo: `/${encodeURIComponent(orgSlug)}/me/read-and-sign`,
     orgSlug,
     scope: "hr-read-sign-open",
   });

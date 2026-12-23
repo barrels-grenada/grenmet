@@ -60,7 +60,8 @@ export function loadTrainingRecords(
   accessToken: string,
   organisationId: string,
   userId: string,
-  includeArchived: boolean
+  includeArchived: boolean,
+  { page = 1, size = 100 }: { page?: number; size?: number } = {}
 ): Promise<TrainingLoad<TrainingRecordList>> {
   return readHr(
     "hr-training-records",
@@ -69,7 +70,8 @@ export function loadTrainingRecords(
       organisation_id: organisationId,
       user_id: userId,
       include_archived: String(includeArchived),
-      size: "100",
+      page: String(page),
+      size: String(size),
     },
     (payload) => hrGetTrainingRecordsStatus200Schema.parse(payload),
     accessToken
@@ -162,18 +164,47 @@ export function loadTrainingMatrix(
   );
 }
 
-/** What each department and position needs (`GET /hr/training-requirements`). */
-export function loadTrainingRequirements(
+const REQUIREMENTS_PAGE_SIZE = 500;
+
+/**
+ * What each department and position needs (`GET /hr/training-requirements`),
+ * every page of it: a department on a later page must not read as "nothing is
+ * required". One page that fails fails the whole read.
+ */
+export async function loadTrainingRequirements(
   accessToken: string,
   organisationId: string
 ): Promise<TrainingLoad<TrainingRequirementList>> {
-  return readHr(
-    "hr-training-requirements",
-    "/hr/training-requirements",
-    { organisation_id: organisationId, size: "100" },
-    (payload) => hrGetTrainingRequirementsStatus200Schema.parse(payload),
-    accessToken
+  const readPage = (page: number) =>
+    readHr(
+      "hr-training-requirements",
+      "/hr/training-requirements",
+      {
+        organisation_id: organisationId,
+        page: String(page),
+        size: String(REQUIREMENTS_PAGE_SIZE),
+      },
+      (payload) => hrGetTrainingRequirementsStatus200Schema.parse(payload),
+      accessToken
+    );
+  const start = await readPage(1);
+  if (!start.ok) {
+    return start;
+  }
+  const pages = Math.ceil(start.value.count / REQUIREMENTS_PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
+      readPage(index + 2)
+    )
   );
+  const data = [...start.value.data];
+  for (const load of rest) {
+    if (!load.ok) {
+      return load;
+    }
+    data.push(...load.value.data);
+  }
+  return { ok: true, value: { ...start.value, data } };
 }
 
 /** Require a course (`POST /hr/training-requirements`). */

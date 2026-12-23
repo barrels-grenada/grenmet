@@ -6,6 +6,7 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DownloadNotice } from "@/components/download-notice";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { PageLinks } from "@/components/page-links";
@@ -20,7 +21,8 @@ import {
   READ_SIGN_PAGE_SIZE,
 } from "@/lib/hr-read-sign";
 import { formatRecordDate } from "@/lib/my-record-format";
-import { hrefWith, isUuid, pickPage } from "@/lib/page-query";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, isUuid, pickPage } from "@/lib/page-query";
 import {
   grenadaTime,
   grenadaToday,
@@ -35,7 +37,11 @@ export const dynamic = "force-dynamic";
 
 interface DocumentProps {
   params: Promise<{ documentId: string; orgSlug: string }>;
-  searchParams: Promise<{ page?: string; waiting?: string }>;
+  searchParams: Promise<{
+    download?: QueryValue;
+    page?: QueryValue;
+    waiting?: QueryValue;
+  }>;
 }
 
 /**
@@ -58,7 +64,7 @@ export default async function DocumentPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const page = pickPage(query.page);
-  const waiting = query.waiting === "1";
+  const waiting = first(query.waiting) === "1";
   const load = await loadReadSignReaders(accessToken, documentId, {
     page,
     waiting,
@@ -84,6 +90,10 @@ export default async function DocumentPage({
     );
   }
   const { document, data, count } = load.value;
+  // A document of another organisation of the same person has its own address.
+  if (document.organisation_id !== organisation.id) {
+    notFound();
+  }
   return (
     <OrganisationPage>
       <MyScreenHeader
@@ -98,6 +108,7 @@ export default async function DocumentPage({
           All documents to sign
         </Link>
       </MyScreenHeader>
+      <DownloadNotice reason={query.download} />
       <Summary document={document} path={path} />
       {document.can_remind ? (
         <RemindReadSign documentId={document.id} orgSlug={organisation.slug} />
@@ -112,7 +123,15 @@ export default async function DocumentPage({
         >
           {waiting ? "Show everybody" : "Show only who has not confirmed"}
         </Link>
-        <Readers readers={data} waiting={waiting} />
+        <p>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+            href={`${path}/confirmations` as Route}
+          >
+            All confirmations, also of earlier versions and people who left
+          </Link>
+        </p>
+        <Readers count={count} readers={data} waiting={waiting} />
         <PageLinks
           hrefFor={(next) =>
             hrefWith(path, {
@@ -197,14 +216,16 @@ function readerWords(reader: ReadSignReaderPublic): string {
 }
 
 function Readers({
+  count,
   readers,
   waiting,
 }: {
+  count: number;
   readers: ReadSignReaderPublic[];
   waiting: boolean;
 }) {
   if (readers.length === 0) {
-    return (
+    return count > 0 ? null : (
       <p className="text-muted-foreground">
         {waiting
           ? "Everybody has confirmed it."

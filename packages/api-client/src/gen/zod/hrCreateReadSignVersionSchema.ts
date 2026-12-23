@@ -16,7 +16,8 @@ export const hrCreateReadSignVersionPathDocumentIdSchema = z.uuid();
 
 /**
  * ReadSignDocumentPublic
- * One document with its newest version. Counts cover the caller's own scope.
+ * One document with its newest version. Counts cover the departments where the
+ * caller may see who confirmed; they are empty when it reaches none of those.
  */
 export const hrCreateReadSignVersionStatus201Schema =
   readSignDocumentPublicSchema;

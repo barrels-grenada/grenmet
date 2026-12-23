@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.hr import notifications as hr_notifications
 from src.hr.models import Department, EmploymentRecord, live_employment_clause
 from src.utils.timezones import local_today
 
@@ -183,4 +184,7 @@ async def read_matrix(
         departments=[
             TrainingMatrixDepartment(id=key, name=name) for key, name in departments
         ],
+        reminder_days=await hr_notifications.training_reminder_days(
+            session, access.organisation_id
+        ),
     )

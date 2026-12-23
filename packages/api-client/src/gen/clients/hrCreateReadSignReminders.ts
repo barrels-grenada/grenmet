@@ -25,7 +25,7 @@ type HrCreateReadSignRemindersResponses = {
 
 /**
  * `POST /api/v1/hr/read-sign-documents/{document_id}/reminders`
- * @description Requires hr.read_sign.remind; reaches only people in the caller's scope. Somebody reminded within the last day is not told twice.
+ * @description Requires hr.read_sign.remind; reaches only people in the caller's scope. Nobody is told twice in 20 hours about one version.
  * @summary Remind the people who have not confirmed
  */
 export function hrCreateReadSignReminders<ThrowOnError extends boolean = true>(

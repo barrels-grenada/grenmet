@@ -198,6 +198,7 @@ def upgrade() -> None:
         sa.Column("opened_at", sa.DateTime(), nullable=False),
         sa.Column("confirmed_at", sa.DateTime(), nullable=True),
         sa.Column("signer_name", sa.String(255), nullable=True),
+        sa.Column("department_id", sa.String(100), nullable=True),
         sa.ForeignKeyConstraint(
             ["version_id"],
             ["hr.read_sign_version.id"],
@@ -206,21 +207,27 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["user_id"], ["user.id"], name=op.f("read_sign_receipt_user_id_fkey")
         ),
+        sa.ForeignKeyConstraint(
+            ["department_id"],
+            ["hr.department.id"],
+            name=op.f("read_sign_receipt_department_id_fkey"),
+        ),
         sa.UniqueConstraint(
             "version_id", "user_id", name="uq_read_sign_receipt_version_user"
         ),
         sa.CheckConstraint(
-            "(confirmed_at IS NULL) = (signer_name IS NULL)",
+            "num_nonnulls(confirmed_at, signer_name, department_id) IN (0, 3)",
             name="ck_read_sign_receipt_signed_by_name",
         ),
         schema=SCHEMA,
     )
-    op.create_index(
-        op.f("hr_read_sign_receipt_user_id_idx"),
-        "read_sign_receipt",
-        ["user_id"],
-        schema=SCHEMA,
-    )
+    for column in ("user_id", "department_id"):
+        op.create_index(
+            op.f(f"hr_read_sign_receipt_{column}_idx"),
+            "read_sign_receipt",
+            [column],
+            schema=SCHEMA,
+        )
 
 
 def downgrade() -> None:

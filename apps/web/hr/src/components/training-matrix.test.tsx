@@ -30,6 +30,7 @@ const MATRIX: TrainingMatrixPublic = {
   ],
   departments: [],
   page: 1,
+  reminder_days: [60, 30, 7],
   size: 25,
   totals: { ended: 0, ends_soon: 1, missing: 1, valid: 0 },
 };

@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { DownloadReason } from "@/lib/download-reason";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
 import { reportError } from "@/lib/report-error";
@@ -12,24 +13,50 @@ const API_TIMEOUT_MS = 10_000;
 /**
  * Sends the browser to a short-lived storage link. The browser holds no API
  * token, so the route asks FastAPI with the session's token on every click;
- * FastAPI decides access and never gives out a standing link. A plain 404
- * covers a refusal or a missing document.
+ * FastAPI decides access and never gives out a standing link. A refusal and a
+ * missing document answer alike: a plain 404, or with `backTo` that page with a
+ * sentence (`DownloadNotice`), so nobody is left on a line of JSON.
  */
 export async function storageLinkResponse({
-  apiPath,
-  id,
-  onConflict,
-  orgSlug,
-  scope,
-}: {
+  backTo,
+  ...link
+}: StorageLink & {
+  /** The page the link is on: opened again with a sentence when there is no file. */
+  backTo?: string;
+}): Promise<NextResponse> {
+  const response = await openStorageLink(link);
+  if (!backTo || response.status === 307) {
+    return response;
+  }
+  return new NextResponse(null, {
+    status: 303,
+    headers: {
+      "Cache-Control": "no-store",
+      Location: `${backTo}?download=${DOWNLOAD_REASONS[response.status] ?? "unavailable"}`,
+    },
+  });
+}
+
+/** What the page says; without a session the page itself sends to sign-in. */
+const DOWNLOAD_REASONS: Record<number, DownloadReason | undefined> = {
+  404: "missing",
+  409: "replaced",
+};
+
+interface StorageLink {
   /** The API path under `/api/v1` for a checked id. */
   apiPath: (id: string) => string;
   id: string;
-  /** Path to open instead when the API answers 409 (the document moved on). */
-  onConflict?: string;
   orgSlug: string;
   scope: string;
-}): Promise<NextResponse> {
+}
+
+async function openStorageLink({
+  apiPath,
+  id,
+  orgSlug,
+  scope,
+}: StorageLink): Promise<NextResponse> {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ detail: "Not signed in" }, { status: 401 });
@@ -71,11 +98,11 @@ export async function storageLinkResponse({
   if (response.status === 404 || response.status === 403) {
     return notFound();
   }
-  if (response.status === 409 && onConflict) {
-    return new NextResponse(null, {
-      status: 303,
-      headers: { "Cache-Control": "no-store", Location: onConflict },
-    });
+  if (response.status === 409) {
+    return NextResponse.json(
+      { detail: "There is a newer version" },
+      { status: 409, headers: { "Cache-Control": "no-store" } }
+    );
   }
   if (response.status !== 503) {
     // Expired token, malformed link or a server error: not a missing document.

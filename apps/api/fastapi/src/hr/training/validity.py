@@ -76,17 +76,27 @@ def record_end(record: TrainingRecord, valid_months: int | None) -> date | None:
 def best_record(
     records: Iterable[TrainingRecord], valid_months: int | None
 ) -> Held | None:
-    """The completed record that counts longest. Attended or failed never counts."""
+    """The completed record that counts longest. Attended or failed never counts.
+
+    A record without an end gives way to a newer one that has an end: the renewed
+    certificate says when the training ends, the old one only left it out.
+    """
     held = [
         Held(record, record_end(record, valid_months))
         for record in records
         if record.result == "completed" and record.archived_at is None
     ]
-    if not held:
-        return None
+    renewed_on = max(
+        (item.record.completed_on for item in held if item.ends_on), default=date.min
+    )
     return max(
-        held,
+        (
+            item
+            for item in held
+            if item.ends_on or item.record.completed_on > renewed_on
+        ),
         key=lambda item: (item.ends_on or date.max, item.record.completed_on),
+        default=None,
     )
 
 

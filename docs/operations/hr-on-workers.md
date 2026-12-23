@@ -11,7 +11,7 @@ Sentry on workerd, known risks). This page lists what differs.
 
 ## What is in the repo
 
-- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
+- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB (9 MiB on the two pages that put out a document to read and sign) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/hr/wrangler.jsonc`: Workers `hr-web` (production) and `hr-web-staging`
   (`env.staging`); R2 cache buckets `hr-web-opennext-cache` and
   `hr-web-staging-opennext-cache`; `BARRELS_RUNTIME=workers` in both

@@ -15,7 +15,7 @@ export const readSignRemindersPublicSchema = z.object({
   waiting: z.int(),
   /**
    * Reminded
-   * People told now. Someone reminded within the last day is skipped.
+   * People told now. Nobody is told twice in 20 hours about one version.
    */
   reminded: z.int(),
 });

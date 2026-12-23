@@ -8578,6 +8578,21 @@ export {
   hrGetProductPoliciesStatus422Schema,
 } from "./hrGetProductPoliciesSchema.js";
 export {
+  hrGetReadSignConfirmationsErrorSchema,
+  hrGetReadSignConfirmationsPathDocumentIdSchema,
+  hrGetReadSignConfirmationsPathSchema,
+  hrGetReadSignConfirmationsQueryPageSchema,
+  hrGetReadSignConfirmationsQuerySchema,
+  hrGetReadSignConfirmationsQuerySizeSchema,
+  hrGetReadSignConfirmationsQueryVersionNumberSchema,
+  hrGetReadSignConfirmationsResponseSchema,
+  hrGetReadSignConfirmationsStatus200Schema,
+  hrGetReadSignConfirmationsStatus401Schema,
+  hrGetReadSignConfirmationsStatus403Schema,
+  hrGetReadSignConfirmationsStatus404Schema,
+  hrGetReadSignConfirmationsStatus422Schema,
+} from "./hrGetReadSignConfirmationsSchema.js";
+export {
   hrGetReadSignDocumentsErrorSchema,
   hrGetReadSignDocumentsQueryIncludeWithdrawnSchema,
   hrGetReadSignDocumentsQueryOrganisationIdSchema,
@@ -13044,12 +13059,15 @@ export { qmsMetricsSchema } from "./qmsMetricsSchema.js";
 export { rainOutcomeSchema } from "./rainOutcomeSchema.js";
 export { rateKindSchema } from "./rateKindSchema.js";
 export { readinessUnavailableSchema } from "./readinessUnavailableSchema.js";
+export { readSignConfirmationListSchema } from "./readSignConfirmationListSchema.js";
+export { readSignConfirmationPublicSchema } from "./readSignConfirmationPublicSchema.js";
 export { readSignDepartmentSchema } from "./readSignDepartmentSchema.js";
 export { readSignDocumentListSchema } from "./readSignDocumentListSchema.js";
 export { readSignDocumentPublicSchema } from "./readSignDocumentPublicSchema.js";
 export { readSignReaderListSchema } from "./readSignReaderListSchema.js";
 export { readSignReaderPublicSchema } from "./readSignReaderPublicSchema.js";
 export { readSignRemindersPublicSchema } from "./readSignRemindersPublicSchema.js";
+export { readSignVersionPublicSchema } from "./readSignVersionPublicSchema.js";
 export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";

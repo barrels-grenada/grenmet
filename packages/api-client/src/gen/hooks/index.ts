@@ -3492,6 +3492,12 @@ export {
   hrGetProductPoliciesQueryOptions,
   useHrGetProductPolicies,
 } from "./useHrGetProductPolicies.js";
+export type { HrGetReadSignConfirmationsQueryKey } from "./useHrGetReadSignConfirmations.js";
+export {
+  hrGetReadSignConfirmationsQueryKey,
+  hrGetReadSignConfirmationsQueryOptions,
+  useHrGetReadSignConfirmations,
+} from "./useHrGetReadSignConfirmations.js";
 export type { HrGetReadSignDocumentsQueryKey } from "./useHrGetReadSignDocuments.js";
 export {
   hrGetReadSignDocumentsQueryKey,

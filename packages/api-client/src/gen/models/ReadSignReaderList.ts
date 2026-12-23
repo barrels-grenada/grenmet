@@ -8,7 +8,8 @@ import type { ReadSignReaderPublic } from "./ReadSignReaderPublic.js";
 
 export type ReadSignReaderList = {
   /**
-   * @description One document with its newest version. Counts cover the caller's own scope.
+   * @description One document with its newest version. Counts cover the departments where the
+   * caller may see who confirmed; they are empty when it reaches none of those.
    */
   document: ReadSignDocumentPublic;
   data: ReadSignReaderPublic[];

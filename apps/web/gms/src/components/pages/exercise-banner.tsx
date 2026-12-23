@@ -35,10 +35,7 @@ export function ExerciseBanner({
   const inEffect = alertsLevel(shown) !== "none";
   if (inEffect || laterWarnings(shown).length > 0) {
     return (
-      <div
-        className="rounded-gm-card border-gm-border bg-gm-surface mb-6 border-2 p-4 lg:p-5"
-        role="status"
-      >
+      <div className="ui-note mb-6 border-2 p-4 lg:p-5" role="status">
         <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold">
           A real warning {inEffect ? "is in effect" : "starts later"}. An
           exercise is also running.

@@ -29,21 +29,37 @@ const ROLE_NOT_LOADED =
   "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
 interface AddStaffFormProps {
+  /** The name of the list where the reader can look for the person, as the screen calls it. */
+  checkIn: string;
   /** Pre-fills the grade, for a pending registration that already has one. */
   defaultGradeId?: string;
   /** A fixed address (a pending registration); otherwise the person is typed in. */
   email?: string;
   /** The pending registration's user id: the server refuses if the email no longer matches it. */
   expectedUserId?: string;
+  /** The version of the person's row the page shows: an older page is refused with a 409. */
+  expectedVersion?: string | null;
   grades: GradeSetup[];
   /** Called after a successful save with what the server did. */
   onDone?: (result: StaffAddResult) => void;
-  /** Called when the answer never came: it can have been saved all the same. */
-  onNotKnown?: () => void;
+  /** Called with what to say when the answer never came: it can have been saved all the same. */
+  onNotKnown?: (text: string) => void;
+  /** Called with what to say after a 409: the person changed after the page was read, so read it again. The form may start anew with that read, and its own message goes with it. */
+  onStale?: (text: string) => void;
   organisationId?: string;
   submitLabel?: string;
-  /** Then the person is asked to check this before they try again. */
-  whereToLook?: string;
+  /** Why nothing can be sent for now. What was chosen stays. */
+  waits?: string;
+}
+
+/** True for a 409: the API refused because the stored person is newer than the page. */
+export function isConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 409
+  );
 }
 
 /** Why nothing was saved, or null when nobody knows whether it was. */
@@ -65,15 +81,18 @@ function whyNotSaved(error: unknown): string | null {
  * approval. The same form approves a self-registered pending account.
  */
 export function AddStaffForm({
+  checkIn,
   defaultGradeId = "",
   email,
   expectedUserId,
+  expectedVersion,
   grades,
   onDone,
   onNotKnown,
+  onStale,
   organisationId,
   submitLabel = "Add staff",
-  whereToLook = "the list of staff",
+  waits,
 }: AddStaffFormProps) {
   const fieldId = useId();
   const rolesQuery = useAllRoles();
@@ -130,10 +149,13 @@ export function AddStaffForm({
     } catch (error) {
       if (!isStepUpRequired(error)) {
         const why = whyNotSaved(error);
-        fail(why ?? notKnownMessage("this was saved", whereToLook), body.email);
+        const text =
+          why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
+        fail(text, body.email);
+        if (isConflict(error)) onStale?.(`${body.email}: ${text}`);
         if (why === null) {
           reportError(error, "add-staff");
-          onNotKnown?.();
+          onNotKnown?.(`${body.email}: ${text}`);
         }
       } else if (afterCode) fail(STEP_UP_AGAIN_MESSAGE, body.email);
       else {
@@ -160,6 +182,7 @@ export function AddStaffForm({
           void send({
             email: email ?? typed,
             expected_user_id: expectedUserId,
+            expected_version: expectedVersion ?? undefined,
             organisation_id: organisationId,
             department_id: grade.department_id,
             grade_id: grade.id,
@@ -208,7 +231,8 @@ export function AddStaffForm({
             <fieldset className="grid gap-1">
               <legend className="text-sm font-medium">
                 Roles (the staff role is included; other roles apply in the
-                chosen department only)
+                chosen department, or across the organisation where a department
+                cannot limit them)
               </legend>
               {roles.map((role) => (
                 <label
@@ -240,8 +264,13 @@ export function AddStaffForm({
               }}
             />
           )}
+          {waits && (
+            <p className="text-sm" role="note">
+              {waits}
+            </p>
+          )}
           <div>
-            <Button disabled={busy || !grade} type="submit">
+            <Button disabled={busy || !grade || Boolean(waits)} type="submit">
               {busy ? "Saving…" : submitLabel}
             </Button>
           </div>

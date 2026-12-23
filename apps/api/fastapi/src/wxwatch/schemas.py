@@ -117,7 +117,7 @@ class EditionAsset(BaseModel):
 
 
 class PublicSatelliteImage(BaseModel):
-    """One ingested GOES image, with only fields that are safe to publish."""
+    """One ingested public picture, with only fields that are safe to publish."""
 
     id: int
     product: str
@@ -132,6 +132,6 @@ class PublicSatelliteImage(BaseModel):
 
 
 class PublicSatelliteLatest(BaseModel):
-    """The newest image per GOES product; empty when nothing has been ingested."""
+    """The newest picture per public product; empty when nothing has been ingested."""
 
     images: list[PublicSatelliteImage]

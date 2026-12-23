@@ -4,11 +4,13 @@ import type { TabNotes } from "@/components/home/tab-notes";
 import { NOTE_KINDS } from "@/components/home/tab-notes";
 import type { MediaItem } from "@/components/home/weather-now-panel";
 import { WeatherNowPanel } from "@/components/home/weather-now-panel";
+import { pictureStages } from "@/components/home/weather-now-stages";
 import { RelatedLinkAnchor } from "@/components/related-link-anchor";
 import { postedLabel } from "@/lib/clock";
 import type { LivePost, RelatedLink } from "@/lib/cms";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
 import { mediaEmbed } from "@/lib/media-embed";
+import { fetchSatelliteLatest } from "@/lib/satellite";
 
 /** The link to show under a live post: its main link, else the first. */
 function leadLink(post: LivePost): RelatedLink | null {
@@ -59,6 +61,32 @@ function mediaItems(posts: LivePost[], kind: "video" | "audio"): MediaItem[] {
   });
 }
 
+const LIVE_FOR_MS = 3 * 86_400_000;
+const MAX_UPDATES = 3;
+
+/**
+ * What still counts as live: a post with an end time until then (the feed drops
+ * it after that), one without for three days. Three at most; more would push the
+ * rest of the page down (owner, 23 Dec 2026).
+ */
+export function liveUpdates<
+  T extends {
+    expiresAt?: string | null;
+    kind: string;
+    publishedAt: string | null;
+  },
+>(posts: T[], now: Date = new Date()): T[] {
+  return posts
+    .filter(
+      (post) =>
+        post.kind === "update" &&
+        (Boolean(post.expiresAt) ||
+          (post.publishedAt !== null &&
+            now.getTime() - Date.parse(post.publishedAt) <= LIVE_FOR_MS))
+    )
+    .slice(0, MAX_UPDATES);
+}
+
 /**
  * The Weather now panel (imagery tabs for FastAPI data; Audio and Video tabs
  * that play CMS live posts in place) beside a blog column: the duty
@@ -67,8 +95,11 @@ function mediaItems(posts: LivePost[], kind: "video" | "audio"): MediaItem[] {
  */
 export async function WeatherNow() {
   if (await isSectionHidden("weather-now")) return null;
-  const { weatherNow, livePosts, settings } = await fetchHomeContent();
-  const updates = livePosts.posts.filter((post) => post.kind === "update");
+  const [{ weatherNow, livePosts, settings }, pictures] = await Promise.all([
+    fetchHomeContent(),
+    fetchSatelliteLatest(),
+  ]);
+  const updates = liveUpdates(livePosts.posts);
   // The live list always shows, so an empty or unreachable feed is said, not hidden.
   const updatesNotice =
     livePosts.status === "unavailable"
@@ -103,10 +134,11 @@ export async function WeatherNow() {
         <WeatherNowPanel
           audio={mediaItems(livePosts.posts, "audio")}
           notes={notes}
+          stages={pictureStages(pictures.images)}
           video={mediaItems(livePosts.posts, "video")}
         />
         <div className="border-gm-sky flex flex-col gap-3 border-l-3 pl-4">
-          <p className="text-gm-text-muted text-label leading-label font-bold tracking-wider uppercase">
+          <p className="ui-kicker text-gm-text-muted">
             From the duty forecaster
             {note?.postedAt && (
               <span className="font-normal tracking-normal normal-case">
@@ -125,7 +157,7 @@ export async function WeatherNow() {
           ) : (
             note?.alertUrl && (
               <a
-                className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
+                className="ui-tap text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
                 href={note.alertUrl}
               >
                 Read the alert
@@ -134,9 +166,7 @@ export async function WeatherNow() {
             )
           )}
           <section aria-label="Live from GMS" className="mt-2">
-            <h3 className="text-gm-text-muted text-label leading-label mb-1 font-bold tracking-wider uppercase">
-              Live from GMS
-            </h3>
+            <h3 className="ui-kicker text-gm-text-muted mb-1">Live from GMS</h3>
             {updates.length > 0 ? (
               <ul className="flex flex-col gap-3">
                 {updates.map((post) => (

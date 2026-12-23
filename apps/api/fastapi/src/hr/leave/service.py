@@ -17,7 +17,7 @@ from src.hr.constants import (
     ERROR_LEAVE_REQUEST_NOT_DRAFT,
     ERROR_LEAVE_REQUEST_NOT_SUBMITTED,
 )
-from src.hr.dependencies import get_leave_request_or_404
+from src.hr.dependencies import get_leave_request_or_404, lock_form
 from src.hr.exceptions import (
     EmploymentNotFoundError,
     HRPermissionDeniedError,
@@ -362,6 +362,20 @@ async def create_leave_request(
     return leave_request
 
 
+async def _own_request_to_change(
+    session: AsyncSession, current_user: User, leave_request_id: uuid.UUID
+) -> LeaveRequest:
+    # Every write of a person's leave waits on the person: their other requests and
+    # their balance count too. A decision takes the same lock (``ledger``).
+    await lock_person(session, current_user.id)
+    leave_request = await lock_form(
+        session, LeaveRequest, leave_request_id, LeaveRequestNotFoundError
+    )
+    if leave_request.user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    return leave_request
+
+
 async def submit_leave_request(
     *,
     session: AsyncSession,
@@ -373,15 +387,9 @@ async def submit_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
-    # Lock, then reload: the status and dates checked below are the committed
-    # ones, not a read taken before a concurrent submit of the same person.
-    await lock_person(session, leave_request.user_id)
-    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -475,15 +483,9 @@ async def update_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
-    # Lock, then reload: the status and dates checked below are the committed
-    # ones, not a read taken before a concurrent submit of the same person.
-    await lock_person(session, leave_request.user_id)
-    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -554,11 +556,9 @@ async def delete_leave_request(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    leave_request = await get_leave_request_or_404(
-        session=session, leave_request_id=leave_request_id
+    leave_request = await _own_request_to_change(
+        session, current_user, leave_request_id
     )
-    if leave_request.user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
     if leave_request.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 

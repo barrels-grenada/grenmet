@@ -1131,7 +1131,25 @@ async def update_employment_for_user(
                 # Checked above together with transfer and end date.
                 console_guard=TRUSTED,
             )
+        old_grade = (
+            await session.get(Grade, employment.grade_id)
+            if transfer and employment.grade_id
+            else None
+        )
+        old_position = employment.position
         _apply_employment_update(employment, employment_update)
+        if transfer:
+            # A grade belongs to one department: the old one does not follow the
+            # person. HR Setup writes the grade label into ``position`` and the
+            # profile shows it as the grade, so that label goes too, unless this
+            # request names a position (#2274).
+            employment.grade_id = None
+            if (
+                "position" not in employment_update.model_fields_set
+                and old_grade is not None
+                and old_position == old_grade.label
+            ):
+                employment.position = None
         session.add(employment)
         if transfer:
             await end_assignments_for_employment(

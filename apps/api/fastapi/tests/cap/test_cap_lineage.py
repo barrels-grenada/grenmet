@@ -328,7 +328,7 @@ async def _gap(
     db: AsyncSession,
     user: Any,
     old: CapAlertPublic,
-    info: dict[str, Any],
+    *info: dict[str, Any],
     msg_type: str = "Update",
 ) -> list[str]:
     """What the check of a new message says about the time before its start."""
@@ -336,7 +336,7 @@ async def _gap(
     draft = await cap_service.create_alert(
         session=db,
         current_user=user,
-        payload=payload(msg_type=msg_type, references=references, info=[info]),
+        payload=payload(msg_type=msg_type, references=references, info=list(info)),
     )
     result = await cap_service.validate_alert(
         session=db, current_user=user, alert_id=draft.id
@@ -359,6 +359,46 @@ async def test_the_check_says_when_an_update_leaves_a_time_without_a_warning(
     ]
 
 
+def _all_clear(start: timedelta | None) -> dict[str, Any]:
+    """An All Clear for another area, from now or from a time after now."""
+    return {
+        **_VALID_PAYLOAD_DICT["info"][0],
+        "areas": [{"area_desc": "Carriacou", "kind": "AREA"}],
+        "effective": None if start is None else (datetime.now(UTC) + start).isoformat(),
+        "headline": "The heavy rain is over",
+        "response_types": ["AllClear"],
+    }
+
+
+@pytest.mark.parametrize(
+    "clear_from",
+    [None, timedelta(minutes=-1), timedelta(minutes=30)],
+    ids=["from its publication", "from now", "before the warning"],
+)
+async def test_an_all_clear_does_not_hide_a_time_without_a_warning(
+    db_async: AsyncSession, clear_from: timedelta | None
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    later = _starts_later()
+    start = datetime.fromisoformat(later["effective"])
+
+    # The time in the sentence is the start of the warning, not of the All Clear.
+    assert await _gap(db_async, user, alert, _all_clear(clear_from), later) == [
+        "The warning it replaces ends when this Update is published. Until "
+        f"{start:%Y-%m-%dT%H:%MZ} neither of them is in effect."
+    ]
+
+
+async def test_an_update_that_is_only_an_all_clear_is_told_by_its_own_start(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    alert, _ = await publish_new(db_async, user)
+    assert await _gap(db_async, user, alert, _all_clear(None)) == []
+    assert len(await _gap(db_async, user, alert, _all_clear(timedelta(hours=1)))) == 1
+
+
 @pytest.mark.parametrize("start", [None, timedelta(0), timedelta(hours=-1)])
 async def test_the_check_says_nothing_of_an_update_that_starts_at_once(
     db_async: AsyncSession, start: timedelta | None
@@ -375,7 +415,8 @@ async def test_the_check_says_nothing_of_a_new_alert_that_starts_later(
 ) -> None:
     user = await make_user(db_async, superuser=True)
     alert, _ = await publish_new(db_async, user)
-    assert await _gap(db_async, user, alert, _starts_later(), "Alert") == []
+    later = _starts_later()
+    assert await _gap(db_async, user, alert, later, msg_type="Alert") == []
 
 
 @pytest.mark.parametrize(
@@ -821,6 +862,60 @@ async def test_a_copy_of_a_message_in_preparation_leaves_the_warning_in_force(
     assert await state_of(db_async, warning) == CapLifecycleState.PUBLISHED
     assert (copy.msg_type, copy.references) == (CapMessageType.ALERT, [])
     assert copy.note == (None if kind == CapMessageType.CANCEL else "Made-up reason.")
+
+
+@pytest.mark.parametrize(
+    ("hours", "copied"),
+    [
+        ((-3, -2, -1), (None, None, None)),
+        ((-3, 2, 4), (None, 2, 4)),
+    ],
+    ids=["over", "running"],
+)
+async def test_a_copy_keeps_only_the_times_that_are_still_to_come(
+    db_async: AsyncSession,
+    hours: tuple[int, int, int],
+    copied: tuple[int | None, ...],
+) -> None:
+    """The times of a warning that is over are not those of the next one. An Update goes
+    on with the same warning, so it keeps them all, and both keep the headline. The desk
+    cannot edit a second text: its times stay, or the copy could never go out."""
+    user = await make_user(db_async, superuser=True)
+    # As the service gives them: UTC without a zone.
+    now = datetime.now(UTC).replace(microsecond=0, tzinfo=None)
+    first = _VALID_PAYLOAD_DICT["info"][0]
+    warning, _ = await publish_new(db_async, user, info=[first, first])
+
+    def at(hour: int | None) -> datetime | None:
+        return None if hour is None else now + timedelta(hours=hour)
+
+    start, onset, end = (now + timedelta(hours=hour) for hour in hours)
+    # As it is some hours later: nothing that has ended can be published.
+    await db_async.execute(
+        update_rows(CapInfo)
+        .where(CapInfo.id.in_([info.id for info in warning.info]))
+        .values(effective=start, onset=onset, expires=end)
+    )
+    await db_async.commit()
+
+    copy = await cap_service.duplicate_alert(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+    update, _ = await cap_service.issue_update(
+        session=db_async, current_user=user, alert_id=warning.id
+    )
+
+    def times(alert: CapAlertPublic) -> list[tuple[datetime | None, ...]]:
+        return [(info.effective, info.onset, info.expires) for info in alert.info]
+
+    whole = (start, onset, end)
+    assert times(copy) == [tuple(at(hour) for hour in copied), whole]
+    assert times(update) == [whole, whole]
+    assert (
+        [info.headline for info in copy.info]
+        == [info.headline for info in update.info]
+        == [first["headline"]] * 2
+    )
 
 
 async def test_a_copy_names_no_incident_and_an_update_keeps_it(

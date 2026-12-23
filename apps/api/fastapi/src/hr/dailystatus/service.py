@@ -13,8 +13,12 @@ from src.hr.constants import (
     ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED,
     ERROR_STATUS_REPORT_NOT_DRAFT,
 )
-from src.hr.dependencies import get_status_report_or_404
-from src.hr.exceptions import HRPermissionDeniedError, HRValidationError
+from src.hr.dependencies import get_status_report_or_404, lock_form
+from src.hr.exceptions import (
+    HRPermissionDeniedError,
+    HRValidationError,
+    StatusReportNotFoundError,
+)
 from src.hr.models import EDITABLE_STATUSES, EmploymentRecord, RequestStatus
 from src.hr.organisations import department_for, permitted_departments
 from src.hr.roster import service as roster_service
@@ -121,6 +125,17 @@ async def create_status_report(
     return report, entries
 
 
+async def _own_report_to_change(
+    session: AsyncSession, current_user: User, report_id: uuid.UUID
+) -> StatusReport:
+    report = await lock_form(
+        session, StatusReport, report_id, StatusReportNotFoundError
+    )
+    if report.submitted_by_user_id != current_user.id:
+        raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
+    return report
+
+
 async def submit_status_report(
     *,
     session: AsyncSession,
@@ -130,9 +145,7 @@ async def submit_status_report(
 ) -> StatusReport:
     """Submit a previously-saved DRAFT status report into the approval chain."""
     require_permission(current_user=current_user, permission_key="status.report.create")
-    report = await get_status_report_or_404(session=session, report_id=status_report_id)
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, status_report_id)
     if report.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_STATUS_REPORT_NOT_DRAFT)
 
@@ -200,9 +213,7 @@ async def update_status_report(
 ) -> StatusReport:
     """Edit a still-DRAFT status report in place (no new record is created)."""
     require_permission(current_user=current_user, permission_key="status.report.create")
-    report = await get_status_report_or_404(session=session, report_id=report_id)
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, report_id)
     if report.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_STATUS_REPORT_NOT_DRAFT)
 
@@ -260,9 +271,7 @@ async def delete_status_report(
 ) -> None:
     """Delete an own DRAFT status report (and its unstarted workflow)."""
     require_permission(current_user=current_user, permission_key="status.report.create")
-    report = await get_status_report_or_404(session=session, report_id=report_id)
-    if report.submitted_by_user_id != current_user.id:
-        raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
+    report = await _own_report_to_change(session, current_user, report_id)
     if report.status != RequestStatus.DRAFT:
         raise HRValidationError(ERROR_STATUS_REPORT_NOT_DRAFT)
     # As when it is edited: the department must still be open to its author.

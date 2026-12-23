@@ -39,6 +39,7 @@ describe("MetarPanel", () => {
           kind: "METAR",
           observed_at: "2026-12-19T10:00:00Z",
           raw_tac: "METAR TGPY 191000Z 08014KT 9999 29/23 Q1014=",
+          state: "accepted",
         },
       ],
       ok: true,
@@ -64,7 +65,7 @@ describe("MetarPanel", () => {
     loadLatestMetar.mockResolvedValue({ data: [], ok: true });
     render(await MetarPanel({}));
     expect(
-      screen.getByText("No accepted METAR in the register yet.")
+      screen.getByText("No accepted METAR in the latest register entries.")
     ).toBeTruthy();
   });
 });

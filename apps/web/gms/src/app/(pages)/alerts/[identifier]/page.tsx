@@ -57,7 +57,7 @@ function WarningStrip({
         WARNING_LEVEL_SURFACE[level]
       )}
     >
-      <span className="text-body-base leading-body-base flex items-center gap-2.5 font-bold">
+      <span className="text-body-base leading-body-base flex items-center gap-3 font-bold">
         <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
         {detail.ended
           ? `${detail.ended === "cancelled" ? "Cancelled" : "Ended"}${detail.endedAt ? ` · ${detail.endedAt}` : ""}`
@@ -66,7 +66,7 @@ function WarningStrip({
       {detail.ended && !detail.cancels && (
         <span
           className={cn(
-            "text-label leading-label rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+            "ui-kicker rounded px-2 py-0.5",
             WARNING_LEVEL_SURFACE[issuedLevel]
           )}
         >
@@ -130,8 +130,11 @@ function whenItCounts(
       ["Until", detail.expires],
     ];
   }
+  // Without a start it counts since it was issued. Beside the time from which the
+  // weather is expected, "In effect now" reads as if that had begun.
+  const sinceIssued = detail.expectedFrom ? null : "In effect now";
   return [
-    ["Starts", detail.starts ?? "In effect now"],
+    ["Starts", detail.starts ?? sinceIssued],
     ["Expected from", detail.expectedFrom],
     ["Until", detail.expires ?? "Until further notice"],
     ["How likely", detail.certainty],
@@ -153,12 +156,12 @@ function OtherAreas({
             const { level } = part;
             return (
               <li
-                className="border-gm-border bg-gm-surface flex flex-col gap-2 rounded border p-4 lg:p-5"
+                className="ui-note flex flex-col gap-2 p-4 lg:p-5"
                 key={part.id}
               >
                 <span
                   className={cn(
-                    "text-label leading-label self-start rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+                    "ui-kicker self-start rounded px-2 py-0.5",
                     WARNING_LEVEL_SURFACE[level]
                   )}
                 >
@@ -203,7 +206,7 @@ function WarningFacts({
   detail: NonNullable<ReturnType<typeof toWarningDetail>>;
 }) {
   return (
-    <dl className="border-gm-border bg-gm-surface grid gap-4 rounded border p-4 lg:p-5">
+    <dl className="ui-note grid gap-4 p-4 lg:p-5">
       {[
         [
           "Where",
@@ -215,9 +218,7 @@ function WarningFacts({
       ].map(([term, value]) =>
         value ? (
           <div key={term}>
-            <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wide uppercase">
-              {term}
-            </dt>
+            <dt className="ui-kicker text-gm-text-secondary">{term}</dt>
             <dd className="text-body-base text-gm-text-primary leading-body-base">
               {value}
             </dd>
@@ -246,7 +247,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
     return (
       <>
         <PageHeader title="Warning" />
-        <p className="border-gm-risk-amber bg-gm-surface text-body text-gm-text-secondary leading-body rounded border p-4 lg:p-5">
+        <p className="ui-note border-gm-risk-amber text-body text-gm-text-secondary leading-body p-4 lg:p-5">
           This warning cannot be retrieved right now. This does not mean it has
           ended — check{" "}
           <Link className="text-gm-blue-ink underline" href="/alerts">
@@ -295,7 +296,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
       />
 
       {previousDetail && (
-        <p className="border-gm-border bg-gm-surface text-body text-gm-text-secondary leading-body mb-6 rounded border p-4 lg:p-5">
+        <p className="ui-note text-body text-gm-text-secondary leading-body mb-6 p-4 lg:p-5">
           Updated from {previousDetail.event}
           {previousDetail.issued ? `, issued ${previousDetail.issued}` : ""}.
         </p>
@@ -325,7 +326,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
       )}
 
       {detail.cancellationReason && (
-        <p className="border-gm-border bg-gm-surface text-body-base text-gm-text-primary leading-body-base mb-6 rounded border p-4 lg:p-5">
+        <p className="ui-note text-body-base text-gm-text-primary leading-body-base mb-6 p-4 lg:p-5">
           Reason: {detail.cancellationReason}
         </p>
       )}

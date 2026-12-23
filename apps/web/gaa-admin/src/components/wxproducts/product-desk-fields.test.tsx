@@ -1,6 +1,7 @@
 import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
 import {
+  act,
   render as baseRender,
   fireEvent,
   screen,
@@ -19,6 +20,9 @@ vi.mock("./eregister-access", () => ({
 }));
 
 const actions = vi.hoisted(() => ({
+  astronomy: vi.fn(),
+  tides: vi.fn(),
+  current: vi.fn(),
   loadProductsAction: vi.fn(),
   loadProductHistoryAction: vi.fn(),
   previewProductAction: vi.fn(),
@@ -28,6 +32,11 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({ unwrap: actions.astronomy }),
+  almanacGetTides: ({ query }: { query: { from: string } }) => ({
+    unwrap: () => actions.tides(query.from),
+  }),
+  eregisterPublicCurrentConditions: () => ({ unwrap: actions.current }),
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,
@@ -50,6 +59,7 @@ const ARCHIVE_REFERENCE = /Archive reference/u;
 const ALL_CLEAR_HELP = /All clear: the hazard has ended/u;
 const ISSUE_DATE = /Issue date and time/u;
 const OPEN_FLOOD = /^Open Flood/u;
+const OPEN_MARINE = /^Open Marine/u;
 const NEW_FLOOD = /^New Flood/u;
 const CONFIRM = /I have checked/u;
 
@@ -72,6 +82,9 @@ function render(ui: ReactElement) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  actions.astronomy.mockResolvedValue({ days: [], phases: [] });
+  actions.tides.mockResolvedValue({ events: [] });
+  actions.current.mockResolvedValue({ observation: null });
   actions.previewProductPdfAction.mockResolvedValue({
     ok: false,
     aborted: true,
@@ -93,6 +106,217 @@ async function open(
   });
   await waitFor(() => expect(button).toBeEnabled());
 }
+
+function tideTable(date: string, time: string) {
+  return {
+    events: [
+      {
+        event_type: "HIGH",
+        time_local: `${date}T${time}:00-04:00`,
+        height_m_mllw: 0.6,
+      },
+    ],
+  };
+}
+
+it("opens with editable sun and tide predictions without an unsaved change", async () => {
+  actions.astronomy.mockResolvedValue({
+    days: [
+      { date: "2026-11-09", sunset: { local: "2026-11-09T17:41:00-04:00" } },
+      { date: "2026-11-10", sunrise: { local: "2026-11-10T06:03:00-04:00" } },
+    ],
+    phases: [],
+  });
+  actions.tides.mockResolvedValue(tideTable("2026-11-09", "04:10"));
+  await open(["morning"]);
+
+  expect(
+    await screen.findByText("Filled from the almanac (predicted)")
+  ).toBeVisible();
+  expect(screen.getByLabelText("Sunset today")).toHaveValue("17:41");
+  expect(screen.getByLabelText("Sunrise tomorrow")).toHaveValue("06:03");
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10");
+  expect(screen.getByText("Predicted, not for navigation.")).toBeVisible();
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+  const sun = within(screen.getByRole("region", { name: "Astronomy fields" }));
+  fireEvent.click(
+    sun.getByRole("button", { name: "Fill again: sun and moon" })
+  );
+  expect(
+    await sun.findByText("Filled from the almanac (predicted)")
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Sunset today"), {
+    target: { value: "17:45" },
+  });
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(actions.astronomy).toHaveBeenCalledTimes(2);
+});
+
+it("fills every evening period before its tab opens", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["evening"]);
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledTimes(5));
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+  fireEvent.click(screen.getByRole("tab", { name: "Day 4" }));
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:13");
+  expect(actions.tides).toHaveBeenCalledTimes(5);
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+});
+
+it("replaces only the desk's tides on a change of issue date", async () => {
+  actions.tides.mockImplementation(async (date: string) =>
+    tideTable(date, `04:${date.slice(-2)}`)
+  );
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  fireEvent.change(issue, { target: { value: "2026-11-10T05:00" } });
+  await waitFor(() => expect(time).toHaveValue("04:10"));
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(issue, { target: { value: "2026-11-11T05:00" } });
+  await waitFor(() => expect(actions.tides).toHaveBeenCalledWith("2026-11-11"));
+  expect(time).toHaveValue("06:30");
+});
+
+it("leaves tides blank when the new date has no answer, even after a late reply", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides
+    .mockResolvedValueOnce(tideTable("2026-11-09", "04:09"))
+    .mockReturnValueOnce(late.promise);
+  await open(["marine"]);
+  const time = screen.getByLabelText("Tide 1 time");
+  await waitFor(() => expect(time).toHaveValue("04:09"));
+  const issue = screen.getByLabelText(ISSUE_DATE);
+  fireEvent.change(issue, { target: { value: "2026-11-10T05:00" } });
+  expect(time).toHaveValue("");
+  fireEvent.change(issue, { target: { value: "2026-11-11T05:00" } });
+  expect(
+    await screen.findByText(
+      "No tide predictions for 11 Nov 2026 in the table. Tide fields left empty."
+    )
+  ).toBeVisible();
+  await act(async () => {
+    late.resolve(tideTable("2026-11-10", "04:10"));
+    await late.promise;
+  });
+  expect(time).toHaveValue("");
+  fireEvent.change(issue, { target: { value: "" } });
+  expect(
+    screen.getByRole("button", { name: "Fill again: tides" })
+  ).toBeDisabled();
+  expect(actions.tides).toHaveBeenCalledTimes(3);
+});
+
+it("stops reading tides after the first save and keeps the saved values", async () => {
+  saveProducts();
+  actions.tides.mockResolvedValue(tideTable("2026-11-09", "04:09"));
+  await open(["marine"]);
+  expect(await screen.findByDisplayValue("04:09")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText("Draft saved.");
+  await waitFor(() => expect(screen.getByLabelText(ISSUE_DATE)).toBeEnabled());
+  fireEvent.change(screen.getByLabelText(ISSUE_DATE), {
+    target: { value: "2026-11-10T05:00" },
+  });
+  expect(actions.tides).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:09");
+});
+
+it("drops a late table after an edit, even if the typed value was cleared", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides.mockReturnValue(late.promise);
+  await open(["morning"]);
+  expect(actions.tides).toHaveBeenCalledOnce();
+  const time = screen.getByLabelText("Tide 1 time");
+  fireEvent.change(time, { target: { value: "06:30" } });
+  fireEvent.change(time, { target: { value: "" } });
+  await act(async () => {
+    late.resolve(tideTable("2026-11-09", "04:10"));
+    await late.promise;
+  });
+  expect(time).toHaveValue("");
+  expect(screen.queryByDisplayValue("04:10")).toBeNull();
+  expect(
+    screen.getByText(
+      "Not filled: the form changed while the tide table was read. Use Fill again."
+    )
+  ).toBeVisible();
+});
+
+it("still fills the tides while the forecaster writes elsewhere", async () => {
+  const late = Promise.withResolvers<ReturnType<typeof tideTable>>();
+  actions.tides.mockReturnValue(late.promise);
+  await open(["marine"]);
+  const synopsis = screen.getByLabelText("Synopsis *");
+  fireEvent.change(synopsis, { target: { value: "High seas" } });
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "First issue" },
+  });
+  await act(async () => {
+    late.resolve(tideTable("2026-11-09", "04:10"));
+    await late.promise;
+  });
+  expect(screen.getByLabelText("Tide 1 time")).toHaveValue("04:10");
+  expect(synopsis).toHaveValue("High seas");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+});
+
+it("opens an issued bulletin without filling its empty tide fields", async () => {
+  await open(["marine"], [bulletin("marine", "1", "01:00")]);
+  actions.tides.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: OPEN_MARINE }));
+  expect(screen.getByLabelText(ISSUE_DATE)).toHaveValue("2026-11-09T01:00");
+  expect(actions.tides).not.toHaveBeenCalled();
+});
+
+const noon = {
+  observation: {
+    station_id: "78958",
+    observed_at: "2026-11-09T16:00:00Z",
+    status: "accepted",
+    temperature_c: 30.4,
+  },
+};
+
+it("opens with the accepted noon temperature for that day", async () => {
+  actions.current.mockResolvedValue(noon);
+  await open(["midday"]);
+  expect(await screen.findByDisplayValue("30.4")).toBeVisible();
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+});
+
+it("offers a retry for a missing noon reading and keeps a typed temperature", async () => {
+  await open(["midday"]);
+  expect(
+    await screen.findByText(
+      "No accepted observation from the last 7 days is in the register."
+    )
+  ).toBeVisible();
+  actions.current.mockResolvedValue(noon);
+  const weather = within(
+    screen.getByRole("region", { name: "Weather fields" })
+  );
+  const retry = weather.getByRole("button", {
+    name: "Fill again: midday temperature",
+  });
+  fireEvent.click(retry);
+  const temperature = await screen.findByDisplayValue("30.4");
+  expect(screen.queryByText("Unsaved changes")).toBeNull();
+  fireEvent.change(temperature, { target: { value: "31" } });
+  fireEvent.click(retry);
+  expect(
+    await screen.findByText(
+      "Nothing to fill: the midday temperature already has a value."
+    )
+  ).toBeVisible();
+  expect(temperature).toHaveValue(31);
+});
 
 it("picks several weather types with coverage and writes an editable sentence", async () => {
   await open(["morning"]);

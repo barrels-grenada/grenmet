@@ -49,6 +49,7 @@ function StaffEditor({
   colleagues,
   onSaved,
   organisationId,
+  readAt,
 }: {
   staff: StaffSetup;
   organisationId?: string;
@@ -56,6 +57,8 @@ function StaffEditor({
   colleagues: StaffSetup[];
   /** Reads the page again. True when that worked. */
   onSaved: () => Promise<boolean>;
+  /** When the page was read last. A read that fails does not change it. */
+  readAt: number;
 }) {
   const fieldId = useId();
   // After a save the form starts anew with the read that follows. When that read fails, it
@@ -72,6 +75,17 @@ function StaffEditor({
   } | null>(null);
   const selectedDepartment =
     chosen?.over === staff.grade_id ? chosen.department : staff.department_id;
+  // What was saved is stored, also when the page cannot be read after it. Until the next good
+  // read it is the person's grade for the form for approval and for the words about a move.
+  const [saved, setSaved] = useState<{
+    department: string;
+    grade: string;
+    readAt: number;
+  } | null>(null);
+  const now =
+    saved?.readAt === readAt
+      ? saved
+      : { department: staff.department_id, grade: staff.grade_id };
   const queryClient = useQueryClient();
   // The activation panel has a status of its own, so the person's status is read again too.
   const readPerson = () => {
@@ -119,11 +133,11 @@ function StaffEditor({
           )}
           <AddStaffForm
             checkIn="HR Setup"
-            defaultGradeId={staff.grade_id}
+            defaultGradeId={now.grade}
             email={staff.email}
             expectedUserId={staff.user_id}
             grades={grades}
-            key={staff.grade_id}
+            key={now.grade}
             onDone={(result) => {
               toast.success(`${staff.name}: ${result.message}`);
               void readPerson();
@@ -140,7 +154,7 @@ function StaffEditor({
       {/* React gives a field its first value only. The stored value is therefore the key of its
           field: when an approval or a colleague changes it, that field starts anew, and what is
           typed in the others stays. An old grade on the screen would undo the move. The form for
-          approval above has the stored grade as its key for the same reason. */}
+          approval above has the grade that is stored now as its key for the same reason. */}
       <form
         className="grid gap-4 md:grid-cols-2"
         key={revision}
@@ -157,8 +171,7 @@ function StaffEditor({
           }
           // The API ends the other roles of someone moved to another department.
           const moved =
-            Boolean(staff.department_id) &&
-            staff.department_id !== grade.department_id;
+            Boolean(now.department) && now.department !== grade.department_id;
           try {
             await saveStaff(staff.user_id, {
               organisation_id: organisationId,
@@ -185,6 +198,11 @@ function StaffEditor({
                 ? `${staff.name}: saved. The department was changed. Roles in this organisation end with a move, except ordinary staff access.`
                 : `${staff.name}: saved.`
             );
+            setSaved({
+              department: grade.department_id,
+              grade: grade.id,
+              readAt,
+            });
             if (await onSaved()) {
               setChosen(null);
               setRevision((current) => current + 1);
@@ -770,6 +788,7 @@ export function StaffSetupManager({
           {...setup.data}
           onSaved={readAgain}
           organisationId={organisationId}
+          readAt={setup.dataUpdatedAt}
         />
       )}
     </div>
@@ -782,8 +801,13 @@ function SetupForms({
   onSaved,
   organisationId,
   policies,
+  readAt,
   staff,
-}: Setup & { onSaved: () => Promise<boolean>; organisationId?: string }) {
+}: Setup & {
+  onSaved: () => Promise<boolean>;
+  organisationId?: string;
+  readAt: number;
+}) {
   return (
     <>
       <OrganisationChart staff={staff} />
@@ -814,6 +838,7 @@ function SetupForms({
             key={person.user_id}
             onSaved={onSaved}
             organisationId={organisationId}
+            readAt={readAt}
             staff={person}
           />
         ))}

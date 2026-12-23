@@ -87,6 +87,7 @@ read again in the background (`hr/setup/staff-setup.tsx`): the form of a grade o
 starts anew only when what it shows has changed, and in the form of a person each field
 does so by itself; the form for approval starts anew when another grade is stored. So what
 is typed stays, and once the page was read again an old grade on it cannot undo a move.
+What was just saved counts as stored even when the page cannot be read after it.
 The private links only say that it failed: a new one can be made. A sign-in setup link counts towards 20 per
 administrator and 5 per person in an hour, an activation link towards 5 requests in a
 minute.

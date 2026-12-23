@@ -1123,6 +1123,10 @@ it("keeps what was saved in the form when the page cannot be read after it", asy
     employee_number: "MET-005",
     grade_id: "GMS_OTHER_TECH",
   });
+  // The move was the first save; the second one moves nobody.
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenLastCalledWith("Test Staff: saved.")
+  );
 });
 
 it("a read that the next one cut short does not bring the old values back", async () => {
@@ -1152,43 +1156,54 @@ it("a read that the next one cut short does not bring the old values back", asyn
   expect(screen.getByLabelText("Grade")).toHaveValue("GMS_OTHER_TECH");
 });
 
-it("the form for approval follows a grade that was stored below it", async () => {
-  let stored = { ...PLACED, registration_pending: true };
-  const approvals: unknown[] = [];
-  const saved = serveStored(() => stored);
-  server.use(
-    http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
-      approvals.push(await request.json());
-      return HttpResponse.json({ detail: "Not now" }, { status: 409 });
-    })
-  );
-  renderSetup();
-  fireEvent.click(await screen.findByText("Test Staff · draft"));
-  expect(screen.getByLabelText("Department and grade")).toHaveValue(
-    "GMS_SENIOR_TECH"
-  );
-  fireEvent.change(screen.getByLabelText("Grade"), {
-    target: { value: "GMS_OTHER_TECH" },
-  });
-  stored = {
-    ...stored,
-    department_id: "other_department",
-    grade_id: "GMS_OTHER_TECH",
-  };
-  saveSetup();
-  await waitFor(() => expect(saved).toHaveLength(1));
-  await waitFor(() =>
+it.each([
+  ["once the page was read again", true],
+  ["when the page cannot be read after it", false],
+])(
+  "the form for approval follows a grade that was stored below it, %s",
+  async (_when, readable) => {
+    const before = { ...PLACED, registration_pending: true };
+    let stored: typeof before | null = before;
+    const approvals: unknown[] = [];
+    const saved = serveStored(() => stored);
+    server.use(
+      http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+        approvals.push(await request.json());
+        return HttpResponse.json({ detail: "Not now" }, { status: 409 });
+      })
+    );
+    renderSetup();
+    fireEvent.click(await screen.findByText("Test Staff · draft"));
     expect(screen.getByLabelText("Department and grade")).toHaveValue(
-      "GMS_OTHER_TECH"
-    )
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
-  await waitFor(() => expect(approvals).toHaveLength(1));
-  expect(approvals[0]).toMatchObject({
-    department_id: "other_department",
-    grade_id: "GMS_OTHER_TECH",
-  });
-});
+      "GMS_SENIOR_TECH"
+    );
+    fireEvent.change(screen.getByLabelText("Grade"), {
+      target: { value: "GMS_OTHER_TECH" },
+    });
+    stored = readable
+      ? {
+          ...before,
+          department_id: "other_department",
+          grade_id: "GMS_OTHER_TECH",
+        }
+      : null;
+    saveSetup();
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Department and grade")).toHaveValue(
+        "GMS_OTHER_TECH"
+      )
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Approve staff access" })
+    );
+    await waitFor(() => expect(approvals).toHaveLength(1));
+    expect(approvals[0]).toMatchObject({
+      department_id: "other_department",
+      grade_id: "GMS_OTHER_TECH",
+    });
+  }
+);
 
 it("a refusal also takes away the dialog of a new account and its link", async () => {
   let refused = false;

@@ -163,26 +163,33 @@ through unchanged.
   hour over to the correction and the send row is flagged `correction`.
 - **The email carries `COR` only when it corrects a report that went out (#3041).**
   Then its subject starts `COR` and its text begins with the line of the BBB
-  indicator. `sends.count_sent` looks in the send log at every report in the chain
-  before it, also through entries that never went out. An email counts when it
-  reached one address or still can, a WIS2 file once it was delivered; what was
-  refused, stopped or given up does not count. An entry that replaced a draft nobody
-  received is the first report of its hour and carries no label.
+  indicator. `sends.email_indicator` looks in the send log at every other report of
+  the station for the same time: the ones before it in the chain, also through
+  entries that never went out, and one that was emailed and then rejected. An email
+  counts when it reached one address or still can, a WIS2 file once it was
+  delivered. A mail refused at once, or stopped, does not count; one given up after
+  several tries does, because one of them can have arrived. An entry that replaced a
+  draft nobody received is the first report of its hour and carries no label.
+- **No letter twice.** The next correction carries the letter after the highest one
+  that readers got for that time, and at least the number of reports they got. A
+  repeat of a report carries the label of its first email.
 - **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
   is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
   (`METAR COR TGPY ...`; `POST /observations/validate-synop` with
   `is_correction` returns the expected METAR with it) and, where a bulletin
   heading exists, the BBB indicator `CCA` for the first correction, `CCB` for the
   next, up to `CCZ` (`corrections.bbb_indicator`; WMO-No. 386). The sequence is the
-  number of rows the correction replaces; in the email it is the number of replaced
-  reports that went out. So the two can differ: after one entry that never went out
+  number of rows the correction replaces; the email counts what readers got (above).
+  So the two can differ: after one entry that never went out
   the email of the first correction says `CCA`, while its WIS2 row says `CCB` and the
   file carries update sequence 2, the count that the check of WMO's network looks for
   (`network_seen.py`); and a correction of a report that was only emailed is the first
   file on WIS2, so it is none there. The send log keeps it as
   `correction_indicator` (API `ObservationSend`) and the email shows it. The
   original row is kept (`superseded`, linked by `supersedes_id`) and each
-  correction is audited on both rows (`correct`).
+  correction is audited on both rows (`correct`). The `correction_indicator` in that
+  audit entry counts the replaced entries, sent or not, so it can differ from the
+  email.
 - **BUFR update sequence number (#4107).** WMO-No. 306 Vol. I.2 (BUFR edition 4
   Section 1, octet 11) defines the update sequence number: 0 for the original
   message, one more for each later update of the same data. The CSV published

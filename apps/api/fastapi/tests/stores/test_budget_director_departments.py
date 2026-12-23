@@ -12,7 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.baseline.console_guard import TRUSTED
+from src.hr import service as hr_service
 from src.hr.models import Organisation
+from src.hr.schemas import EmploymentUpdate
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from tests.factories import (
     assign_role,
@@ -214,18 +217,18 @@ async def test_a_grant_on_another_department_ends_with_the_employment(
     assert waiting.status_code in (403, 404)
 
 
-async def test_a_grant_on_another_department_stays_with_a_move_until_it_is_revoked(
+async def test_a_grant_on_another_department_ends_with_a_move(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    """Each grant names its department, so a move changes the person's own
-    department and nothing else: the extra departments stay until each grant is
-    revoked (see ``test_a_director_gets_a_grant_for_each_other_department``)."""
-    _admin, head, request_id = await _director_over(db_async, async_client)
-    await make_department(db_async, "dept_e")
-    await db_async.execute(
-        update(EmploymentRecord)
-        .where(EmploymentRecord.user_id == head.id)
-        .values(department_id="dept_e")
+    """A move ends every role except ordinary staff access, so the departments a
+    director answered for are given again on purpose, not carried along."""
+    admin, head, request_id = await _director_over(db_async, async_client)
+    destination = await make_department(db_async, "dept_e")
+    await hr_service.update_employment_for_user(
+        session=db_async,
+        current_user=admin,
+        target_user_id=head.id,
+        employment_update=EmploymentUpdate(department_id=destination.id),
+        console_guard=TRUSTED,
     )
-    await db_async.commit()
-    assert (await read(async_client, head, request_id)).status_code == 200
+    assert (await read(async_client, head, request_id)).status_code in (403, 404)

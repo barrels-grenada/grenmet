@@ -267,6 +267,9 @@ it("approves a pending registration through Add staff with department and role",
   );
 });
 
+const NOT_KNOWN =
+  "staff@example.com: It is not known whether this was saved: something went wrong. Check the list of staff before you try again.";
+
 it("reads the staff again, and keeps saying it, when the answer to an approval was lost", async () => {
   let approved = false;
   server.use(
@@ -299,15 +302,114 @@ it("reads the staff again, and keeps saying it, when the answer to an approval w
   renderSetup();
   fireEvent.click(await screen.findByText("Test Staff · draft"));
   fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
-  expect(
-    await screen.findByText(
-      "staff@example.com: It is not known whether this was saved: something went wrong. Check the list of staff before you try again."
-    )
-  ).toHaveAttribute("role", "status");
+  expect(await screen.findByText(NOT_KNOWN)).toHaveAttribute("role", "status");
   fireEvent.click(await screen.findByText("Test Staff · draft"));
   expect(
     screen.queryByRole("button", { name: "Approve staff access" })
   ).toBeNull();
+});
+
+it("keeps saying it when the staff cannot be read again either, until that works", async () => {
+  let down = false;
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      down
+        ? new HttpResponse(null, { status: 503 })
+        : HttpResponse.json([
+            {
+              ...user,
+              registration_pending: true,
+              grade_id: "GMS_SENIOR_TECH",
+            },
+          ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, () => {
+      down = true;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  const again = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  down = false;
+  fireEvent.click(again);
+  await screen.findByText("Test Staff · draft");
+  expect(screen.getByText(NOT_KNOWN)).toBeInTheDocument();
+});
+
+it("reads the list that is on the screen when an answer comes after the other one was chosen", async () => {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const asked = vi.fn();
+  const reads: string[] = [];
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, ({ request }) => {
+      const unassigned =
+        new URL(request.url).searchParams.get("unassigned") === "true";
+      reads.push(unassigned ? "unassigned" : "organisation");
+      return HttpResponse.json([
+        {
+          ...user,
+          grade_id: "GMS_SENIOR_TECH",
+          name: unassigned ? "Una Signed" : "Orla Ganised",
+          registration_pending: unassigned,
+        },
+      ]);
+    }),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+      asked();
+      await held;
+      return new HttpResponse(null, { status: 502 });
+    })
+  );
+  renderSetup("gaa");
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Show accounts awaiting employer assignment",
+    })
+  );
+  fireEvent.click(await screen.findByText("Una Signed · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show organisation staff" })
+  );
+  await screen.findByText("Orla Ganised · draft");
+  reads.length = 0;
+  answer();
+  await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+  expect(await screen.findByText("Orla Ganised · draft")).toBeInTheDocument();
+  expect(screen.queryByText("Una Signed · draft")).toBeNull();
+  expect(new Set(reads)).toEqual(new Set(["organisation"]));
 });
 
 it("keeps the refusal visible when Add staff fails", async () => {

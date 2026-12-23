@@ -15,7 +15,7 @@ export default function WaterLevelsPage() {
         description="River and coastal water level monitoring."
         title="Water level sensors"
       />
-      <PlaceholderNotice product="The water level readings on this page" />
+      <PlaceholderNotice product="The water level readings" />
       <PageSection heading="Why level sensors matter here">
         <Prose
           paragraphs={[

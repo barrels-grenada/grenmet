@@ -75,7 +75,7 @@ async def state_of(
 def shown_key(
     jobs: Sequence[CapJobEvent], *, unrecorded: str | None = None
 ) -> str | None:
-    """The key the stored picture was drawn under, or None when none was stored.
+    """The key of the latest successful picture job, or None if none succeeded.
 
     A picture drawn before the key was recorded is ``unrecorded``: unknown.
     """
@@ -85,6 +85,36 @@ def shown_key(
     result = max(done, key=lambda job: job.updated_at).result or {}
     key = result.get("standing", unrecorded)
     return None if key is None else str(key)
+
+
+#: The standings after which a warning's picture must no longer say it is in force.
+_OVER = ("cancelled", "replaced", "ended")
+
+
+async def known_out_of_date(
+    *, session: AsyncSession, alert_id: uuid.UUID, kind: str
+) -> bool:
+    """Whether to refuse the public picture of ``kind`` (#4738).
+
+    A write can reach storage even if the worker never records success. Without
+    a recorded key, refuse the picture once the warning is cancelled, replaced
+    or ended. Otherwise the key must match the warning's present state.
+    """
+    jobs = list(
+        await session.scalars(
+            select(CapJobEvent).where(
+                CapJobEvent.alert_id == alert_id,
+                CapJobEvent.kind == kind,
+                CapJobEvent.status == CapJobStatus.SUCCEEDED,
+            )
+        )
+    )
+    alert = await session.get(CapAlert, alert_id)
+    if alert is None:
+        return False
+    _, key_now = await state_of(session=session, alert=alert, now=utc_now())
+    shown = shown_key(jobs)
+    return key_now in _OVER if shown is None else shown != key_now
 
 
 def _covers(job: CapJobEvent, key: str) -> bool:

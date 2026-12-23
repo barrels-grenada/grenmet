@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import literal, select
+from sqlalchemy import literal, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -238,8 +238,11 @@ async def get_session_by_secret(
     *, session: AsyncSession, session_secret: str
 ) -> AuthSession | None:
     """Look up a persisted session by the raw opaque secret."""
-    statement = select(AuthSession).where(
-        AuthSession.session_token == hash_session_token(session_secret)
+    # A password reset in another transaction can revoke a row already loaded here.
+    statement = (
+        select(AuthSession)
+        .where(AuthSession.session_token == hash_session_token(session_secret))
+        .execution_options(populate_existing=True)
     )
     result = await session.execute(statement)
     return result.scalars().first()
@@ -397,6 +400,25 @@ async def revoke_session(
     await session.commit()
     await session.refresh(db_session)
     return db_session
+
+
+async def revoke_sessions_for_password_change(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    changed_at: datetime,
+    keep_session_id: uuid.UUID | None,
+) -> None:
+    """Revoke the other sessions in the caller's password transaction."""
+    statement = update(AuthSession).where(
+        AuthSession.user_id == user_id,
+        AuthSession.revoked_at.is_(None),
+    )
+    if keep_session_id is not None:
+        statement = statement.where(AuthSession.id != keep_session_id)
+    await session.execute(
+        statement.values(revoked_at=changed_at, updated_at=changed_at)
+    )
 
 
 async def revoke_user_sessions(

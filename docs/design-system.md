@@ -428,6 +428,8 @@ fixed-output documents use Noto Sans through `--brand-font-document` and the
 `font-document` Tailwind alias. (No `--gm-font-document` or `font-gm-document` token
 exists; document typography is a shared `@barrelsgd/ui` concern, not a GMS brand token.)
 
+End each `next/font` fallback array and CSS font stack with `sans-serif`, `serif`, or `monospace` to match the typeface.
+
 Document-specific fixed sizes and official-output typography must stay inside the Document Templates lane. Shared `@barrelsgd/ui` primitives should remain token-clean and should not gain A4, PDF, bulletin, or HR form assumptions.
 
 Apps may keep temporary compatibility aliases, but the aliases should resolve back to `--gm-*` tokens or shared semantic tokens. Product-specific visual choices should be treated as migration debt unless they still use the design-system foundation.

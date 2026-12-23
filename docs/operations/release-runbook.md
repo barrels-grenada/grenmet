@@ -527,15 +527,12 @@ Issue 1097 (production v1.0.3): `ALTER TABLE hr.employment_record ADD
 COLUMN` waited 19 minutes for a read lock held by a session that had been idle in
 a transaction for five days. Every app query on that table queued behind the
 `ALTER`. Three guards now stop a repeat from stalling a deploy silently. They cover
-the main database's Alembic migrations only (the `prestart` upgrade of the main
-history). They do not cover:
+every database whose Alembic history `prestart` runs: the main one and the weather
+(`wxproducts`, `wxwatch`), eRegister, janitorial and transport databases. They do not
+cover the Payload CMS migration (`cms-migrate`, database `gms_cms`): a lock wait there
+can still hang the deploy.
 
-- the Payload CMS migration (`cms-migrate`, database `gms_cms`), or
-- the weather, eRegister, janitorial and transport Alembic histories, which
-  `prestart` also runs. A lock wait in those is not timed out or retried, so it
-  can still hang the deploy as before.
-
-- **Migrations fail fast.** `alembic/env.py` sets `lock_timeout` on the migration
+- **Migrations fail fast.** Each history's `env.py` sets `lock_timeout` on its migration
   connection (`MIGRATION_LOCK_TIMEOUT`, default `10s`; `0` disables). The setting is
   session-level, not transaction-local, so it survives the commits that Alembic's
   `autocommit_block` makes mid-upgrade (three HR and CAP revisions use it). The
@@ -550,10 +547,13 @@ history). They do not cover:
   3) and pauses `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` (default 30) between them. Any
   other failure stops the deploy at once. A rerun is safe because each committed
   step stays committed: Alembic commits at every `autocommit_block` and its version
-  table records what finished, and Payload records each applied migration. The
+  table records what finished, and Payload records each applied migration. `prestart`
+  runs the histories one after the other, so a lock wait in a later one leaves the
+  earlier ones migrated, and the rerun passes over them. The
   previous release keeps serving until the deploy passes `migrations`.
-- **Idle transactions end, for new connections only.** The main async engine passes
-  `idle_in_transaction_session_timeout` to every connection it opens
+- **Idle transactions end, for new connections only.** The six async engines (main,
+  weather products, weather watch, eRegister, janitorial and transport) pass
+  `idle_in_transaction_session_timeout` to every connection they open
   (`DB_IDLE_IN_TRANSACTION_TIMEOUT`, default `300` seconds; `0` disables). Postgres
   sets it per connection when that connection opens, so a session left over from an
   older release never gets it. A request holds its transaction only while it runs.
@@ -561,8 +561,7 @@ history). They do not cover:
   and 3600 seconds). Those jobs are safe because they hold no transaction during
   their fetch. A connection idle in a transaction for five minutes is therefore
   almost certainly leaked. Watch for `terminating connection due to idle-in-transaction
-  timeout` in the logs. The separate weather, eRegister, janitorial and transport
-  engines do not set it. The limit can also be set on the application role in the
+  timeout` in the logs. The limit can also be set on the application role in the
   database instead.
 
 **Limit of the retry.** Three attempts with a 10-second lock wait and two 30-second
@@ -759,11 +758,15 @@ How it decides (`scripts/ci/rollback-decision.mjs`, with unit tests):
    already shipped was applied while it was live, so a later edit to it does not
    count. Rename detection is off, so a renamed (and possibly edited) migration
    counts as added and is checked.
-4. It rolls back at most once per failed release. Before it starts the rollback
+4. If the failed release added a migration to one of the other five databases
+   (weather products, wxwatch, eRegister, janitorial, transport), it stops and names
+   the database. The previous release refuses to start on it ("Main database only, for
+   the skip" above), so its deploy would fail in the `migrations` phase.
+5. It rolls back at most once per failed release. Before it starts the rollback
    it writes a marker into the `incident` issue for that release; a re-run that
    finds the marker stops instead. Only a marker written by the Actions bot
    counts.
-5. The previous release's own Deploy workflow must have the stale-rollback
+6. The previous release's own Deploy workflow must have the stale-rollback
    guard (the `expected_current_sha` input, below); an older release stops. So
    automatic rollback first works once the release that added the guard is
    itself the release being rolled back to.
@@ -803,9 +806,9 @@ What a person still does:
 - **Read the `incident` issue.** It is opened or updated for every failed
   production deploy from the pipeline, whatever the phase, and GitHub notifies the repository's watchers, on the phone through
   the GitHub app. It says whether the rollback finished, stopped (a phase
-  other than acceptance, no earlier accepted release, a contract migration, a
-  previous release without the stale-rollback guard, or already rolled back
-  once) or failed. A stale rollback shows as a failed rollback deploy in phase
+  other than acceptance, no earlier accepted release, a contract migration, a new
+  migration in another database, a previous release without the stale-rollback
+  guard, or already rolled back once) or failed. A stale rollback shows as a failed rollback deploy in phase
   `current-release`. A stop or a failure fails the pipeline
   run.
 - **Put the Workers back.** The rollback deploys the server only (API and
@@ -818,9 +821,9 @@ What a person still does:
 - **Fix forward.** The failed release stays published, but `latest` and the
   release image tags never move to it. Ship the fix in a new release.
 
-The rollback never undoes a database migration, and the older image's prestart
-can still refuse to start ("Database" above); that shows as a failed rollback
-deploy, and the incident says so.
+The rollback never undoes a database migration. If the older image's prestart still
+refuses to start ("Database" above), that shows as a failed rollback deploy, and the
+incident says so.
 
 ### Reverting pay after acceptance (bookings)
 

@@ -63,7 +63,14 @@ import {
   ABOVE_GREEN_MESSAGE,
   isAboveGreen,
 } from "@/lib/wxproducts/alert-level";
-import { emptyKeys, fillDate } from "@/lib/wxproducts/almanac-fill";
+import {
+  derivedTideTexts,
+  emptyKeys,
+  emptyTideTexts,
+  fillDate,
+  readableDate,
+  tidePeriod,
+} from "@/lib/wxproducts/almanac-fill";
 import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
@@ -398,6 +405,29 @@ function ProductEditor({
   const edits = useRef(new Map<string, number>());
   const held = useRef(0);
   const suggested = useRef(new Map<string, { date: string; value: string }>());
+  // Which date a period's tides were read for, and whether anyone changed them
+  // since. They are one unit: a change of date replaces them all.
+  const tideSource = useRef(
+    new Map<string, { corrected: boolean; date: string }>()
+  );
+  // The date of a corrected tide that a change of date replaced. The form says so for
+  // every following date, until a tide is edited: the date field can pass through
+  // other dates while somebody types.
+  const lostTides = useRef(new Map<string, string>());
+  // The date each dated value belongs to: the one it was filled for, or the one
+  // in force when it was typed ("" when there was none). A key without an entry
+  // belongs to the date the product had when it was opened.
+  const valueDates = useRef(new Map<string, string>());
+  const [openedFor] = useState(() =>
+    Object.fromEntries(
+      PERIOD_PREFIXES.map((prefix) => [
+        prefix,
+        fillDate(start, issueDate, prefix) ?? "",
+      ])
+    )
+  );
+  // Periods whose last tide read failed, was dropped or found nothing.
+  const [tideBad, setTideBad] = useState<Record<string, boolean>>({});
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [summaryFocus, setSummaryFocus] = useState(0);
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
@@ -505,6 +535,19 @@ function ProductEditor({
   function edited(key: string) {
     edits.current.set(key, (edits.current.get(key) ?? 0) + 1);
     suggested.current.delete(key);
+    valueDates.current.set(
+      key,
+      fillDate(
+        form.state.values,
+        issueDate,
+        DAY_KEY_PREFIX.exec(key)?.[1] ?? ""
+      ) ?? ""
+    );
+    const period = tidePeriod(key);
+    const source = period === null ? undefined : tideSource.current.get(period);
+    if (period !== null) lostTides.current.delete(period);
+    if (period !== null && source)
+      tideSource.current.set(period, { ...source, corrected: true });
   }
   function replaceValues(values: ProductValues) {
     setDefaultValues(values);
@@ -515,14 +558,18 @@ function ProductEditor({
   // Change only the suggested keys in the baseline. Parallel reads must not
   // absorb a forecaster's edits or undo each other's starting values.
   function writeFill(patch: ProductValues, date: string | null) {
-    for (const [key, value] of Object.entries(patch)) {
+    const texts = derivedTideTexts(patch, (key) => form.getFieldValue(key));
+    for (const [key, value] of Object.entries({ ...patch, ...texts })) {
       form.setFieldValue(key, value);
+      if (date && value) valueDates.current.set(key, date);
+      else valueDates.current.delete(key);
       if (automatic) {
         if (date && value) suggested.current.set(key, { date, value });
         else suggested.current.delete(key);
       }
     }
-    if (automatic) setBaseline((previous) => ({ ...previous, ...patch }));
+    if (automatic)
+      setBaseline((previous) => ({ ...previous, ...patch, ...texts }));
   }
   function beginFill(
     group: readonly ProductField[],
@@ -538,8 +585,31 @@ function ProductEditor({
     const current = () =>
       before === stamp() &&
       fillDate(form.state.values, issueDate, prefix) === date;
-    // A missing or failed read must never leave yesterday's predictions.
-    if (automatic) {
+    const notes: string[] = [];
+    const tides = group.some(({ fillFrom }) => fillFrom === "tides");
+    if (tides)
+      setTideBad((bad) => (bad[prefix] ? { ...bad, [prefix]: false } : bad));
+    if (automatic && tides) {
+      // The tides of a period are one unit. Only a valid date that differs from
+      // the one they were read for empties them: an empty or half typed date
+      // empties nothing, and typed tides were never read, so they stay.
+      const source = tideSource.current.get(prefix);
+      if (date && source && source.date !== date) {
+        tideSource.current.delete(prefix);
+        const filled = group.some(({ key }) => form.getFieldValue(key));
+        writeFill(Object.fromEntries(group.map(({ key }) => [key, ""])), date);
+        if (filled && source.corrected)
+          lostTides.current.set(prefix, source.date);
+      }
+      const lost = lostTides.current.get(prefix);
+      if (date && lost)
+        notes.push(
+          lost === date
+            ? `Your change to the tides for ${readableDate(lost)} was replaced by the table.`
+            : `Your change to the tides was for ${readableDate(lost)}.`
+        );
+    } else if (automatic) {
+      // A missing or failed read must never leave yesterday's predictions.
       const stale: ProductValues = {};
       for (const { key } of group) {
         const last = suggested.current.get(key);
@@ -554,20 +624,33 @@ function ProductEditor({
     }
     const hasSuggestions =
       automatic && group.some(({ key }) => suggested.current.has(key));
-    return { current, hasSuggestions, values: form.state.values };
+    return { current, hasSuggestions, notes, values: form.state.values };
   }
-  function applyFill({ patch, prefix, rows }: FillApply): string[] {
-    const keys = emptyKeys(patch, (key) => form.getFieldValue(key));
+  function applyFill({
+    patch,
+    prefix,
+    replace = [],
+    rows,
+  }: FillApply): string[] {
+    const keys = [
+      ...new Set([
+        ...emptyKeys(patch, (key) => form.getFieldValue(key)),
+        ...replace.filter((key) => key in patch),
+      ]),
+    ];
     if (!keys.length) return [];
     if (rows > 0)
       setTideRows((current) => ({
         ...current,
         [prefix]: Math.max(current[prefix] ?? 1, rows),
       }));
+    const date = fillDate(form.state.values, issueDate, prefix);
     writeFill(
       Object.fromEntries(keys.map((key) => [key, patch[key] ?? ""])),
-      fillDate(form.state.values, issueDate, prefix)
+      date
     );
+    if (automatic && date && keys.some((key) => tidePeriod(key) !== null))
+      tideSource.current.set(prefix, { corrected: false, date });
     return keys;
   }
   /**
@@ -600,6 +683,9 @@ function ProductEditor({
     replaceValues({ ...fresh, ...carried });
     // The copy starts with its dated fields empty; they are filled again.
     suggested.current.clear();
+    tideSource.current.clear();
+    lostTides.current.clear();
+    valueDates.current.clear();
     // A fill cited values that the copy has just replaced.
     setGuidance(null);
     latestCopy.current += 1;
@@ -867,6 +953,40 @@ function ProductEditor({
             </form.Field>
           );
         };
+        /** Values of these fields that belong to another date than `date`, with their dates. */
+        function olderDates(
+          group: readonly ProductField[],
+          prefix: string,
+          date: string | null
+        ) {
+          const older: Record<string, string> = {};
+          if (!date) return older;
+          for (const { key } of group) {
+            if (!(values[key] ?? "").trim()) continue;
+            const had = valueDates.current.has(key)
+              ? valueDates.current.get(key)
+              : openedFor[prefix];
+            if (had && had !== date) older[key] = had;
+          }
+          return older;
+        }
+        const tideGroup = (prefix: string) =>
+          fields.filter(
+            (f) => f.fillFrom === "tides" && tidePeriod(f.key) === prefix
+          );
+        // Periods whose tides need a look: nothing could be read for them, or
+        // what stands there belongs to another date.
+        const tidesToCheck = PERIOD_PREFIXES.filter((prefix) => {
+          const group = tideGroup(prefix);
+          const empty = !group.some(({ key }) => (values[key] ?? "").trim());
+          return (
+            group.length > 0 &&
+            ((empty && tideBad[prefix]) ||
+              Object.keys(
+                olderDates(group, prefix, fillDate(values, issueDate, prefix))
+              ).length > 0)
+          );
+        });
         function removeTide(prefix: string, n: number) {
           const key = (slot: number, part: string) =>
             parameterKey(prefix, `tide${slot}${part}`);
@@ -875,10 +995,18 @@ function ProductEditor({
               const target = key(slot, part);
               const source = key(slot + 1, part);
               const moved = suggested.current.get(source);
+              const movedDate = valueDates.current.get(source);
               edited(target);
+              if (movedDate === undefined) valueDates.current.delete(target);
+              else valueDates.current.set(target, movedDate);
               if (moved) suggested.current.set(target, moved);
               form.setFieldValue(target, values[source] ?? "");
             }
+          // The text FastAPI derives from the tides goes with them.
+          for (const [textKey, text] of Object.entries(
+            emptyTideTexts(prefix, (name) => values[name])
+          ))
+            form.setFieldValue(textKey, text);
           setTideRows((rows) => ({
             ...rows,
             [prefix]: Math.max(1, (rows[prefix] ?? 1) - 1),
@@ -892,6 +1020,16 @@ function ProductEditor({
               editor={
                 <Card className="gap-4 p-4">
                   {controls}
+                  {kind === "evening" ? (
+                    <p
+                      aria-live="polite"
+                      className={tidesToCheck.length ? "text-sm" : "sr-only"}
+                    >
+                      {tidesToCheck.length
+                        ? `Tides to check: ${tidesToCheck.map((prefix) => (prefix ? `Day ${prefix.slice(3)}` : "Tonight")).join(", ")}. Open the day and use Fill again.`
+                        : ""}
+                    </p>
+                  ) : null}
                   {kind === "evening" ? (
                     <Tabs
                       onValueChange={(value) => setPeriod(String(value))}
@@ -1198,6 +1336,13 @@ function ProductEditor({
                                     )}
                                     key={`almanac-${fillKey}`}
                                     marine={isMarineKind(kind)}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "almanac"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
                                     prefix={prefix}
                                     source="almanac"
                                     values={values}
@@ -1212,6 +1357,13 @@ function ProductEditor({
                                       (f) => f.fillFrom === "register"
                                     )}
                                     key={`register-${fillKey}`}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "register"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
                                   />
                                 ) : null}
                                 {sectionFields.some(
@@ -1224,6 +1376,19 @@ function ProductEditor({
                                     )}
                                     key={`tides-${fillKey}`}
                                     marine={isMarineKind(kind)}
+                                    older={olderDates(
+                                      sectionFields.filter(
+                                        (f) => f.fillFrom === "tides"
+                                      ),
+                                      prefix,
+                                      date
+                                    )}
+                                    onOutcome={(period, found) =>
+                                      setTideBad((bad) => ({
+                                        ...bad,
+                                        [period]: !found,
+                                      }))
+                                    }
                                     prefix={prefix}
                                     source="tides"
                                     values={values}

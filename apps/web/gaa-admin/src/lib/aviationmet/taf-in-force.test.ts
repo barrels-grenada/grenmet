@@ -52,6 +52,7 @@ function tafOf([id, type, status, from, to, issued, replaces]: Row): TafPublic {
     lead_time_minutes: null,
     message_type: type,
     reason: null,
+    report_check: null,
     revision: 1,
     status,
     supersedes_id: replaces,

@@ -16,7 +16,7 @@ export default function ArchivePage() {
         description="Past forecasts, warnings and bulletins."
         title="Product archive"
       />
-      <PlaceholderNotice product="The archive search on this page" />
+      <PlaceholderNotice product="The archive search" />
       <PageSection heading="Why the archive matters">
         <Prose
           paragraphs={[

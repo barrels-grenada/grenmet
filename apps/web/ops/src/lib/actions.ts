@@ -1,10 +1,22 @@
 import "server-only";
 
 import type {
+  IncidentCheckUpdate,
   IncidentDetail,
+  IncidentNoteCreate,
   IncidentPage,
+  IncidentReopen,
   OpsLogEntryDetail,
   OpsLogEntryPage,
+} from "@barrelsgd/api-client";
+import {
+  incidentCheckPublicSchema,
+  incidentDetailSchema,
+  incidentNotePublicSchema,
+  incidentsCreateNote,
+  incidentsReopenIncident,
+  incidentsUpdateCheck,
+  ResponseError,
 } from "@barrelsgd/api-client";
 import {
   closeIncident,
@@ -14,6 +26,7 @@ import {
   createTimelineEntry,
   getIncident,
   getLogEntry,
+  incidentClient,
   listIncidentCategories,
   listIncidents,
   listLogEntries,
@@ -21,6 +34,7 @@ import {
   listMyMemberships,
   OpsApiError,
   openIncident,
+  safeId,
 } from "@/lib/api";
 import { findMembership } from "@/lib/organisations";
 
@@ -54,7 +68,7 @@ const CONFLICT =
   "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
 
 export function failure(error: unknown): ActionResult {
-  if (error instanceof OpsApiError) {
+  if (error instanceof OpsApiError || error instanceof ResponseError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
     if (error.status === 409) return { kind: "conflict", message: CONFLICT };
@@ -237,6 +251,75 @@ export async function recordIncidentAction(
   } catch (error) {
     return failure(error);
   }
+}
+
+async function writeIncident(
+  accessToken: string,
+  slug: string,
+  run: (client: ReturnType<typeof incidentClient>) => Promise<string>
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    const message = await run(incidentClient(accessToken, orgId));
+    return { kind: "ok", message };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export function setIncidentCheck(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentCheckUpdate & { check_id: string }
+) {
+  return writeIncident(accessToken, slug, async (client) => {
+    const check = await incidentsUpdateCheck({
+      client,
+      path: {
+        incident_id: safeId(incidentId),
+        check_id: safeId(input.check_id),
+      },
+      body: { done: input.done },
+    }).unwrap();
+    incidentCheckPublicSchema.parse(check);
+    return "Checklist updated.";
+  });
+}
+
+export function addIncidentNote(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentNoteCreate
+) {
+  return writeIncident(accessToken, slug, async (client) => {
+    const note = await incidentsCreateNote({
+      client,
+      path: { incident_id: safeId(incidentId) },
+      body: input,
+    }).unwrap();
+    incidentNotePublicSchema.parse(note);
+    return "Note added.";
+  });
+}
+
+export function reopenIncidentById(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentReopen
+) {
+  return writeIncident(accessToken, slug, async (client) => {
+    const incident = await incidentsReopenIncident({
+      client,
+      path: { incident_id: safeId(incidentId) },
+      body: input,
+    }).unwrap();
+    incidentDetailSchema.parse(incident);
+    return "Incident reopened.";
+  });
 }
 
 /** Close an incident; FastAPI decides the permission and the checklist rule. */

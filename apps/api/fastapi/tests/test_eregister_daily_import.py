@@ -9,9 +9,13 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.eregister import cl1_import, daily_import
+from src.eregister import cl1_import, daily_import, entries
+from src.eregister.dependencies import get_session
+from src.eregister.schemas import RegisterObservationCreate
+from src.main import app
 from tests import test_eregister_cl1_import as hourly
 from tests import test_eregister_send
 
@@ -454,10 +458,13 @@ def test_a_gust_is_dropped_when_the_refresh_changes_the_wind_unit() -> None:
     assert kept == {"wind_indicator": "1", "s3_max_temp": "0312"}
 
 
-async def test_values_are_saved_into_the_draft_through_the_api(
-    send_client: tuple[httpx.AsyncClient, User],
+async def test_values_are_saved_into_the_draft_as_the_import_scripts_do(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
-    register_client, _user = send_client
+    # Through ``entries.create``, as the import scripts do: the routes a person uses
+    # turn the import mark into "Edited, ..." (#3041), so they are not the importer.
+    _client, user = send_client
+    register = await anext(app.dependency_overrides[get_session]())
     (hour,) = hourly.check([hourly.cells(c2=5, c3=8)])  # 08:00 local on the 5th
     assert hour.status == "ready"
     assert hour.observed_at == NOON
@@ -468,29 +475,36 @@ async def test_values_are_saved_into_the_draft_through_the_api(
         "observed_at": NOON.isoformat(),
         "body": hour.workbook.model_dump(exclude_none=True),
     }
-    first = await register_client.post("/api/v1/eregister/observations", json=record)
-    assert first.status_code == 201, first.text
+    first, created = await entries.create(
+        register=register,
+        app_session=db_async,
+        data=RegisterObservationCreate.model_validate(record),
+        user=user,
+    )
+    assert created
 
     report = row(rainfall_24h_mm="12.3", highest_temp_c="31.2", lowest_temp_c="23.9")
-    saved_body = first.json()["body"]
+    saved_body = first["body"]
     (plan,) = daily_import.plan_merge(
         [report],
         {
             NOON: daily_import.LiveRow(
-                state=first.json()["state"],
+                state=first["state"],
                 notes=saved_body.get("notes"),
-                review_outcome=first.json().get("review_outcome"),
+                review_outcome=first.get("review_outcome"),
                 body=saved_body,
             )
         },
     )
     assert plan.action == "update"
     assert plan.body is not None
-    second = await register_client.post(
-        "/api/v1/eregister/observations", json={**record, "body": plan.body}
+    stored, created = await entries.create(
+        register=register,
+        app_session=db_async,
+        data=RegisterObservationCreate.model_validate({**record, "body": plan.body}),
+        user=user,
     )
-    assert second.status_code == 200, second.text
-    stored = second.json()
+    assert not created
     assert stored["state"] == "draft"
     assert stored["body"]["s3_rainfall_24h"] == "0123"
     assert stored["body"]["s3_max_temp"] == "0312"

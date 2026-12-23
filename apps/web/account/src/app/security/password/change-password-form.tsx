@@ -7,18 +7,25 @@ import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
 import { changeAccountPassword } from "../actions";
 
+function readPassword(form: HTMLFormElement): string {
+  return String(new FormData(form).get("new_password") ?? "");
+}
+
 /**
  * Change the password (#3083). There is no "current password" box: when the API
  * wants proof it shows "Confirm it's you" on this page, then goes on with the new
- * password already typed. This device stays signed in; every other one ends.
+ * password in the field, checked and taken when the confirmation is sent. This device
+ * stays signed in; every other one ends.
  */
 export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [changed, setChanged] = useState(false);
   const hydrated = useHydrated();
   // Only an account with a password reaches this form.
-  const { gate, run } = useConfirmGate({ hasPassword: true, twoStep });
+  const { checking, gate, locked, run, running } = useConfirmGate({
+    hasPassword: true,
+    twoStep,
+  });
 
   if (changed) {
     return (
@@ -41,25 +48,32 @@ export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
         className="space-y-5"
         onSubmit={async (event) => {
           event.preventDefault();
-          const next = String(
-            new FormData(event.currentTarget).get("new_password") ?? ""
-          );
-          setBusy(true);
+          const form = event.currentTarget;
+          let password = readPassword(form);
           setError("");
-          try {
-            await run(
-              () => changeAccountPassword(next),
-              (result) => {
-                if (result.status === "ok") setChanged(true);
-                else setError(result.message);
-              }
-            );
-          } catch (caught) {
-            reportError(caught, "account-security-password");
-            setError("Password change failed. Try again.");
-          } finally {
-            setBusy(false);
-          }
+          await run(
+            () => changeAccountPassword(password),
+            (result) => {
+              if (result.status === "ok") setChanged(true);
+              else setError(result.message);
+            },
+            (caught) => {
+              reportError(caught, "account-security-password");
+              setError("Password change failed. Try again.");
+            },
+            {
+              // The field can be edited while the box is open, and is locked from here.
+              beforeCheck: () => {
+                if (!form.reportValidity()) return false;
+                password = readPassword(form);
+                return true;
+              },
+              // The person left the page: only the report is still of use.
+              onLateFailure: (caught) => {
+                if (caught) reportError(caught, "account-security-password");
+              },
+            }
+          );
         }}
       >
         {error ? (
@@ -73,14 +87,15 @@ export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
           label="New password"
           name="new_password"
           placeholder="At least 12 characters"
+          readOnly={checking || running}
           showStrength
         />
         <button
           className={primaryButtonClass}
-          disabled={busy || !hydrated}
+          disabled={locked || !hydrated}
           type="submit"
         >
-          {busy ? "Changing…" : "Change password"}
+          {running ? "Changing…" : "Change password"}
         </button>
       </form>
     </div>

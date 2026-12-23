@@ -1,5 +1,6 @@
 import type { CapAlertPublic, CapInfoPublic } from "@barrelsgd/api-client";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -27,7 +28,10 @@ const api = vi.hoisted(() => ({
   capSubmitAlert: vi.fn(),
   capValidateAlert: vi.fn(),
 }));
-vi.mock("@barrelsgd/api-client", () => api);
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  ...api,
+}));
 
 import { AlertActions } from "./alert-actions";
 
@@ -47,9 +51,12 @@ const APPROVAL_FIRST = /Needs approval first/u;
 const COLLEAGUE_MUST = /a colleague must approve it/u;
 const COLLEAGUE_LATER = /colleague reviews it afterwards/u;
 const REASON = /Why it cannot wait/u;
+const MAY_SKIP =
+  /cannot read the saved warning within 3 seconds, it publishes without/u;
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
+const REASON_AS_TYPED = /Issued in error No rain fell/u;
 const AUTHOR = "author-id";
 
 const ALL: DeskPermissions = {
@@ -217,6 +224,19 @@ describe("the check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await screen.findByText("Validation passed.");
     expect(main).toBeEnabled();
+  });
+
+  it("says a draft with the retired product cannot go out before anyone approves it", async () => {
+    const sentence =
+      "This draft still has the retired product Advisory. Open Edit draft, choose Outlook, Watch or Warning, and save, or ask a colleague who can edit.";
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: [sentence], is_valid: false, warnings: [] })
+    );
+    show(own(), ALL, AUTHOR);
+    expect(await screen.findByText(`Error: ${sentence}`)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeDisabled();
   });
 
   it("announces a check that could not run and offers it again", async () => {
@@ -682,7 +702,23 @@ describe("the dialog", () => {
     expect(value("Who will get it")).toHaveTextContent("public website");
     expect(dialog.getByText(COLLEAGUE_LATER)).toBeVisible();
     expect(dialog.getByText("Check affected areas.")).toBeVisible();
+    expect(dialog.queryByText("Public note")).toBeNull();
   });
+
+  it.each(["Approve and publish", "Emergency publish"])(
+    "%s shows the note that goes out with the warning",
+    async (button) => {
+      show(own({ note: "Copied from an earlier warning" }), ALL, AUTHOR);
+      await waitFor(() =>
+        expect(screen.getByText(button).closest("button")).toBeEnabled()
+      );
+      fireEvent.click(screen.getByText(button));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(
+        dialog.getByText("Public note").nextElementSibling
+      ).toHaveTextContent("Copied from an earlier warning");
+    }
+  );
 
   it.each([
     ["Update", "Update: replaces"],
@@ -927,6 +963,48 @@ describe("emergency publish", () => {
     }
   );
 
+  it("waits exactly 3 seconds for the read, and a late answer changes nothing", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(ok(snapshot()));
+    show(own({ status: "Exercise" }));
+    let answer: (alert: CapAlertPublic) => void = () => undefined;
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue({
+      unwrap: () =>
+        new Promise<CapAlertPublic>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(await screen.findByLabelText(REASON), {
+      target: { value: "Storm surge now" },
+    });
+    const go = screen.getByRole("button", {
+      name: "Confirm emergency publish",
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(go);
+      await act(() => vi.advanceTimersByTimeAsync(2900));
+      expect(api.capEmergencyPublishAlert).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+      answer(own({ status: "Actual" }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await screen.findByText(COULD_NOT_CHECK)).toBeVisible();
+    expect(screen.queryByText(CHANGED_AFTER)).toBeNull();
+    expect(api.capEmergencyPublishAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("says before the button that the comparison may be skipped", async () => {
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(MAY_SKIP)).toBeVisible();
+  });
+
   it("says of a drill that nobody outside the service is notified", async () => {
     show(deskAlert({ status: "Exercise" }));
     fireEvent.click(screen.getByText("Emergency publish"));
@@ -1066,6 +1144,39 @@ describe("a published alert", () => {
       body: { note: "Issued in error" },
       path: { alert_id: published.id },
     });
+  });
+
+  it("shows the reason that goes out before the cancellation is confirmed", async () => {
+    show(published);
+    fireEvent.change(screen.getByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error\nNo rain fell" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel alert" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Public reason")).toBeVisible();
+    expect(dialog.getByText(REASON_AS_TYPED)).toHaveClass(
+      "whitespace-pre-line"
+    );
+  });
+
+  it("never fills the public reason with the note for the audit history", async () => {
+    api.capSubmitAlert.mockReturnValue(refused(409, "Wrong state"));
+    const { rerender } = show(own(), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Ask the radar team" },
+    });
+    await take("Approve and publish", "Approve and publish now");
+    await screen.findByRole("alert");
+    // A colleague had published it meanwhile, and the page gets that state.
+    rerender(
+      <AlertActions
+        alert={own({ lifecycle_state: "PUBLISHED" })}
+        permissions={ALL}
+        userId={AUTHOR}
+      />
+    );
+    expect(screen.getByLabelText("Cancellation reason")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Cancel alert" })).toBeDisabled();
   });
 
   it("marks it expired without a public message", async () => {

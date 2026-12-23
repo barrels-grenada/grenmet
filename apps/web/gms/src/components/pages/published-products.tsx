@@ -1,8 +1,10 @@
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { isForecastKind, productTitle } from "@barrelsgd/gms/products";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { FreshnessNotice } from "@/components/freshness-notice";
 import { ImportedWatch } from "@/components/pages/imported-watch";
+import { PageSection } from "@/components/pages/page-section";
 import { wallClockLabel } from "@/lib/clock";
 import { validityNote } from "@/lib/freshness";
 import { fetchPublishedProducts } from "@/lib/products";
@@ -24,15 +26,29 @@ function ValidityNotice({
   return note ? <FreshnessNotice message={note} /> : null;
 }
 
+/** For a list that is no list of warnings: an empty one must never read as an all-clear. */
+export const WARNINGS_ELSEWHERE = (
+  <>
+    Yellow, orange and red warnings are not in this list. See{" "}
+    <Link className="text-gm-blue-ink underline" href="/alerts">
+      all alerts and warnings in effect
+    </Link>
+    .
+  </>
+);
+
 export async function PublishedProducts({
+  emptyHeading,
+  emptyNote,
   emptyNotice,
   kinds,
 }: {
   kinds: ProductKind[];
-  /**
-   * One message for the whole list when none of its categories has a product,
-   * instead of a line under each category. Without it each category says so.
-   */
+  /** Group all empty categories under this heading after the current issues. */
+  emptyHeading?: string;
+  /** Follows those categories: where to look for what this list does not hold. */
+  emptyNote?: ReactNode;
+  /** One message for the whole list when none of its categories has a product. */
   emptyNotice?: string;
 }) {
   const now = new Date();
@@ -62,10 +78,17 @@ export async function PublishedProducts({
       </p>
     );
   }
+  const groups = kinds.map((kind) => ({
+    kind,
+    issues: products.filter((product) => product.kind === kind),
+  }));
+  const emptyTitles = groups
+    .filter(({ issues }) => issues.length === 0)
+    .map(({ kind }) => productTitle(kind));
   return (
     <div className="space-y-6">
-      {kinds.map((kind) => {
-        const issues = products.filter((product) => product.kind === kind);
+      {groups.map(({ kind, issues }) => {
+        if (emptyHeading && issues.length === 0) return null;
         return (
           <section className="space-y-3" key={kind}>
             <h2 className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold">
@@ -114,6 +137,16 @@ export async function PublishedProducts({
           </section>
         );
       })}
+      {emptyHeading && emptyTitles.length > 0 && (
+        <PageSection heading={emptyHeading}>
+          <p className="text-body-base text-gm-text-secondary leading-body-base">
+            {new Intl.ListFormat("en-GB").format(emptyTitles)}.
+          </p>
+          {emptyNote ? (
+            <p className="text-body-base leading-body-base mt-3">{emptyNote}</p>
+          ) : null}
+        </PageSection>
+      )}
     </div>
   );
 }

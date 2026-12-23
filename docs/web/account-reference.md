@@ -189,6 +189,13 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   posts to `/auth/reauth` (`returnTo=/security`): a plain `/auth/start` would reuse
   the auth.barrels.gd session that skipped the authenticator check and loop (#2366).
 - "Confirm it's you" (#3083): email change, password change and two-step set-up, turn-off and new recovery codes call the API with no proof typed; a 403 `recent_sign_in_required` becomes a `confirm` result (`GuardedResult` in `lib/security-types.ts`), the page shows `ConfirmItsYou` inline (`useConfirmGate`) and runs the change again once `POST /auth/users/me/confirm` accepts it. A password or email change keeps this device signed in and ends the other sessions. The email change is two steps in one action (`changeEmailAction`): a code is sent to the NEW address (`POST /auth/users/me/email-change/code`), and the address switches only when the code comes back with `PATCH /auth/users/me`; then it lands on `/security?notice=email-changed`.
+- One password or two-step change at a time: the button that starts it is locked while the change runs or that
+  box is open. Closing a two-step dialog, or leaving the page, ends the change that waits.
+  If a change fails, the form shows its usual error and the person decides whether to try
+  again; the page says it for a two-step change whose dialog was already closed. New
+  recovery codes that arrive then stay behind "Show new codes". The
+  new password is checked and taken when the confirmation is sent; its field is locked
+  until the answer is there.
 - Redirects after a change are fixed paths; sign out everywhere ends every app through the
   auth signed-out page. None of them takes a path from user input.
 - The shared components (`settings-rows.tsx`, `password-field.tsx`,

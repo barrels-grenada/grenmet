@@ -224,7 +224,10 @@ async def _attach_public_replacements(
             CapAlert.scope == CapScope.PUBLIC,
             CapAlert.status == CapStatus.ACTUAL,
         )
-        .order_by(CapAlert.sent.desc())
+        # Oldest first: a later Update may name this one among several earlier
+        # messages, and the first one after it is the message that replaced it.
+        # ``sent`` holds whole seconds: the publish time decides within one.
+        .order_by(CapAlert.sent, CapAlert.published_at)
     )
     replacements: dict[tuple[str, str, datetime], str] = {}
     cancellations: dict[tuple[str, str, datetime], str] = {}

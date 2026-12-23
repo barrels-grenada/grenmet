@@ -4,12 +4,12 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import requests
 from fastapi.concurrency import run_in_threadpool
 from pywebpush import WebPushException, webpush
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,15 +66,31 @@ async def unsubscribe(*, session: AsyncSession, endpoint: str) -> None:
     await session.commit()
 
 
+@dataclass(frozen=True, repr=False)
+class PushTarget:
+    """One browser as plain values, so a send needs no open transaction. Without a
+    ``repr``, because it holds the endpoint and the keys."""
+
+    id: uuid.UUID
+    endpoint: str
+    p256dh: str
+    auth: str
+
+
 async def list_subscriptions(
     *, session: AsyncSession, list_key: str
-) -> list[PushSubscription]:
-    result = await session.scalars(
-        select(PushSubscription)
+) -> list[PushTarget]:
+    result = await session.execute(
+        select(
+            PushSubscription.id,
+            PushSubscription.endpoint,
+            PushSubscription.p256dh,
+            PushSubscription.auth,
+        )
         .where(PushSubscription.list_key == list_key)
         .order_by(PushSubscription.created_at)
     )
-    return list(result.all())
+    return [PushTarget(*row) for row in result]
 
 
 @dataclass(frozen=True)
@@ -100,7 +116,7 @@ class NoRedirectSession(requests.Session):
 
 
 def _send_blocking(
-    subscription: PushSubscription, payload: dict[str, Any]
+    subscription: PushTarget | PushSubscription, payload: dict[str, str]
 ) -> SendOutcome:
     private = push_settings.WEBPUSH_VAPID_PRIVATE_KEY
     if not (push_settings.enabled and private):
@@ -141,23 +157,42 @@ def _send_blocking(
     return SendOutcome(ok=True)
 
 
-async def send(subscription: PushSubscription, payload: dict[str, Any]) -> SendOutcome:
-    """Send one notification. Never raises; the outcome says what happened."""
+async def send(
+    subscription: PushTarget | PushSubscription, payload: dict[str, str]
+) -> SendOutcome:
+    """Send one notification; the outcome says what happened."""
     return await run_in_threadpool(_send_blocking, subscription, payload)
 
 
 async def record_outcome(
-    *, session: AsyncSession, subscription: PushSubscription, outcome: SendOutcome
-) -> str:
-    """Update delivery state; returns 'sent', 'removed' or 'failed'. Caller commits."""
+    *, session: AsyncSession, subscription: PushTarget, outcome: SendOutcome
+) -> Literal["sent", "removed", "failed"]:
+    """Update delivery state, only while the browser still has the keys the send
+    used. The caller commits."""
+    target = (
+        PushSubscription.id == subscription.id,
+        PushSubscription.p256dh == subscription.p256dh,
+        PushSubscription.auth == subscription.auth,
+    )
     if outcome.ok:
-        subscription.last_success_at = utc_now()
-        subscription.failure_count = 0
-        session.add(subscription)
+        await session.execute(
+            update(PushSubscription)
+            .where(*target)
+            .values(last_success_at=utc_now(), failure_count=0)
+        )
         return "sent"
-    subscription.failure_count += 1
-    if outcome.gone or subscription.failure_count >= push_settings.WEBPUSH_MAX_FAILURES:
-        await session.delete(subscription)
-        return "removed"
-    session.add(subscription)
-    return "failed"
+    if not outcome.gone:
+        count = await session.scalar(
+            update(PushSubscription)
+            .where(*target)
+            .values(failure_count=PushSubscription.failure_count + 1)
+            .returning(PushSubscription.failure_count)
+        )
+        if count is None or count < push_settings.WEBPUSH_MAX_FAILURES:
+            return "failed"
+    removed = await session.scalar(
+        delete(PushSubscription).where(*target).returning(PushSubscription.id)
+    )
+    # Nothing matched: the browser renewed or ended its subscription during the
+    # send. Not "removed", so that the retry reaches a renewed one.
+    return "failed" if removed is None else "removed"

@@ -16,7 +16,7 @@ observed" and decodes to missing. Pure functions only: no I/O.
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
-from . import derive, hourly, metar, value_limits
+from . import derive, hourly, metar, synop_missing, value_limits
 from .code_tables import (
     FOUR_DIGIT_GROUP as FOUR_DIGIT_GROUP,
 )
@@ -1355,6 +1355,7 @@ def validate_synop_expected(
     _check_supplementary(c, _to_int(c.raw("wind_speed")))
     _check_group_909(c)
     _check_barometer_reading(c)
+    synop_missing.check(c)
     for field, code, message in derive.pressure_mismatches(
         workbook.model_dump(), amounts
     ):

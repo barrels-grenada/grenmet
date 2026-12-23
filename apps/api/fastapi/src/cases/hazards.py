@@ -430,6 +430,9 @@ async def create_hazard(
         description=optional(payload.description),
         class_id=payload.class_id,
         place=optional(payload.place),
+        activity=optional(payload.activity),
+        equipment=optional(payload.equipment),
+        suggested_remedy=optional(payload.suggested_remedy),
         owner_user_id=payload.owner_user_id,
         review_date=payload.review_date,
         status=HazardStatus.OPEN.value,
@@ -475,6 +478,12 @@ async def update_hazard(
         hazard.description = optional(payload.description)
     if "place" in sent:
         hazard.place = optional(payload.place)
+    if "activity" in sent:
+        hazard.activity = optional(payload.activity)
+    if "equipment" in sent:
+        hazard.equipment = optional(payload.equipment)
+    if "suggested_remedy" in sent:
+        hazard.suggested_remedy = optional(payload.suggested_remedy)
     if "class_id" in sent:
         await seed_default_classes(
             session, organisation_id=organisation_id, programme=programme

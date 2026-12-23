@@ -44,7 +44,6 @@ def register() -> None:
     for model, record_type, label in (
         (Hazard, "hazard", "Hazard"),
         (HazardAssessment, "hazard_assessment", "Hazard risk assessment"),
-        (HazardControl, "hazard_control", "Hazard control"),
         (HazardControlCheck, "hazard_control_check", "Hazard control check"),
         (HazardCaseLink, "hazard_case_link", "Hazard and case link"),
         (HazardClass, "hazard_class", "Hazard class"),
@@ -60,6 +59,16 @@ def register() -> None:
             entity_id_attr="organisation_id",
             label=label,
         )
+    # The name of the person who took an action is personal data: masked for readers
+    # without ``audit.view_sensitive``, like the other names of people.
+    registry.track(
+        HazardControl,
+        record_type="hazard_control",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        sensitive=("taken_by",),
+        label="Hazard control",
+    )
     registry.track(
         CaseRiskGrid,
         record_type="case_risk_grid",

@@ -212,3 +212,58 @@ async def test_a_control_is_reached_only_through_its_own_hazard_and_organisation
     assert answers[0][0] == 404
     added = await _control(async_client, other, hazard["id"])
     assert added.status_code == 404
+
+
+async def test_an_action_taken_names_the_day_and_the_person_together(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew = await make_crew(db_async)
+    hazard = await new_hazard(async_client, crew)
+    made = await _control(
+        async_client, crew, hazard["id"], taken_on=in_days(-2), taken_by="  A. Cleaner "
+    )
+    assert made.status_code == 201, made.text
+    control = made.json()
+    assert control["taken_on"] == in_days(-2)
+    assert control["taken_by"] == "A. Cleaner"
+    plain = (await _control(async_client, crew, hazard["id"])).json()
+    assert (plain["taken_on"], plain["taken_by"]) == (None, None)
+
+    # Both or neither; never a day in the future; the name is bounded.
+    for fields in (
+        {"taken_on": in_days(-1)},
+        {"taken_by": "A. Cleaner"},
+        {"taken_on": in_days(1), "taken_by": "A. Cleaner"},
+        {"taken_on": in_days(-1), "taken_by": "x" * 121},
+        {"taken_on": in_days(-1), "taken_by": "  "},
+    ):
+        assert (
+            await _control(async_client, crew, hazard["id"], **fields)
+        ).status_code == 422, fields
+
+    url = f"{HAZARDS}/{hazard['id']}/controls/{plain['id']}"
+    officer = crew.h(crew.officer)
+    assert (
+        await async_client.patch(url, headers=officer, json={"taken_by": "Pat"})
+    ).status_code == 422
+    set_both = await async_client.patch(
+        url, headers=officer, json={"taken_on": in_days(0), "taken_by": "Pat"}
+    )
+    assert set_both.status_code == 200
+    assert set_both.json()["taken_by"] == "Pat"
+    cleared = await async_client.patch(
+        url, headers=officer, json={"taken_on": None, "taken_by": None}
+    )
+    assert cleared.status_code == 200
+    assert (cleared.json()["taken_on"], cleared.json()["taken_by"]) == (None, None)
+
+
+async def test_the_name_of_who_took_an_action_is_audited_as_sensitive() -> None:
+    from src.audit import registry
+    from src.cases import audit
+    from src.cases.hazard_models import HazardControl
+
+    audit.register()
+    tracked = registry.tracked(HazardControl)
+    assert tracked is not None
+    assert "taken_by" in tracked.sensitive

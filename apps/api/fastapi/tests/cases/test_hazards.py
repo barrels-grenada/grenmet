@@ -146,6 +146,10 @@ async def test_classes_are_suggestions_until_the_first_write_seeds_the_list(
         "Human",
         "Organisational",
         "Environmental",
+        "Physical",
+        "Chemical",
+        "Ergonomic",
+        "Biological",
     ]
     assert all(c["id"] is None and c["is_default_suggestion"] for c in listed)
     # A suggestion cannot be chosen.
@@ -166,7 +170,7 @@ async def test_classes_are_suggestions_until_the_first_write_seeds_the_list(
     stored = (
         await async_client.get(f"{API}/hazard-classes", headers=crew.h(crew.reader))
     ).json()
-    assert len(stored) == 5
+    assert len(stored) == 9
     assert all(c["id"] and not c["is_default_suggestion"] for c in stored)
 
     technical = next(c for c in stored if c["name"] == "Technical")
@@ -175,15 +179,17 @@ async def test_classes_are_suggestions_until_the_first_write_seeds_the_list(
 
     # Settings managers own the list: an officer may not change it.
     denied = await async_client.post(
-        f"{API}/hazard-classes", headers=crew.h(crew.officer), json={"name": "Chemical"}
+        f"{API}/hazard-classes",
+        headers=crew.h(crew.officer),
+        json={"name": "Radiation"},
     )
     assert denied.status_code == 403
     made = await async_client.post(
-        f"{API}/hazard-classes", headers=crew.h(crew.owner), json={"name": "chemical"}
+        f"{API}/hazard-classes", headers=crew.h(crew.owner), json={"name": "radiation"}
     )
     assert made.status_code == 201
     again = await async_client.post(
-        f"{API}/hazard-classes", headers=crew.h(crew.owner), json={"name": "Chemical"}
+        f"{API}/hazard-classes", headers=crew.h(crew.owner), json={"name": "Radiation"}
     )
     assert again.status_code == 409
 
@@ -496,3 +502,43 @@ async def test_another_programme_learns_nothing_about_a_hazard(
     )
     assert found.id == hazard_id
     assert uuid.UUID(str(crew.owner.id))
+
+
+async def test_a_hazard_keeps_what_the_paper_form_asks(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    crew = await make_crew(db_async)
+    hazard = await new_hazard(
+        async_client,
+        crew,
+        activity="  Refuelling at stand 4 ",
+        equipment="Fuel bowser",
+        suggested_remedy="  Fit a drip tray under the hose.  ",
+    )
+    assert hazard["activity"] == "Refuelling at stand 4"
+    assert hazard["equipment"] == "Fuel bowser"
+    assert hazard["suggested_remedy"] == "Fit a drip tray under the hose."
+    plain = await new_hazard(async_client, crew, title="Plain")
+    assert (plain["activity"], plain["equipment"], plain["suggested_remedy"]) == (
+        None,
+        None,
+        None,
+    )
+    one = f"{HAZARDS}/{hazard['id']}"
+    changed = await async_client.patch(
+        one,
+        headers=crew.h(crew.officer),
+        json={"equipment": "  ", "activity": "Towing"},
+    )
+    assert changed.status_code == 200
+    assert (changed.json()["activity"], changed.json()["equipment"]) == ("Towing", None)
+    # The fields are bounded.
+    for field, size in (
+        ("activity", 201),
+        ("equipment", 201),
+        ("suggested_remedy", 5001),
+    ):
+        refused = await async_client.patch(
+            one, headers=crew.h(crew.officer), json={field: "x" * size}
+        )
+        assert refused.status_code == 422, field

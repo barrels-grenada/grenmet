@@ -108,6 +108,9 @@ def upgrade() -> None:
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("class_id", sa.String(100), nullable=True),
         sa.Column("place", sa.String(200), nullable=True),
+        sa.Column("activity", sa.String(200), nullable=True),
+        sa.Column("equipment", sa.String(200), nullable=True),
+        sa.Column("suggested_remedy", sa.Text(), nullable=True),
         sa.Column("owner_user_id", sa.Uuid(), nullable=False),
         sa.Column("review_date", sa.Date(), nullable=False),
         sa.Column("status", sa.String(10), nullable=False),
@@ -238,6 +241,8 @@ def upgrade() -> None:
         sa.Column("owner_user_id", sa.Uuid(), nullable=False),
         sa.Column("next_check_date", sa.Date(), nullable=False),
         sa.Column("status", sa.String(10), nullable=False),
+        sa.Column("taken_on", sa.Date(), nullable=True),
+        sa.Column("taken_by", sa.String(120), nullable=True),
         sa.Column("end_reason", sa.String(1000), nullable=True),
         sa.Column("ended_by", sa.Uuid(), nullable=True),
         sa.Column("ended_at", sa.DateTime(), nullable=True),
@@ -281,6 +286,10 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "(ended_at IS NULL) = (ended_by IS NULL)",
             name=op.f("hazard_control_ended_pair_check"),
+        ),
+        sa.CheckConstraint(
+            "(taken_on IS NULL) = (taken_by IS NULL)",
+            name=op.f("hazard_control_taken_pair_check"),
         ),
         sa.CheckConstraint(
             "status <> 'ended' OR end_reason IS NOT NULL",

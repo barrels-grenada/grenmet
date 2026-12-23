@@ -11,7 +11,7 @@ and an ended control is locked.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -86,6 +86,21 @@ async def _writable_hazard(
     return hazard
 
 
+def _action_taken(
+    taken_on: date | None, taken_by: str | None
+) -> tuple[date | None, str | None]:
+    """The "action taken" pair: the day (never in the future) and who did it, both or
+    neither. The name is free text, trimmed."""
+    name = hazards.optional(taken_by)
+    if (taken_on is None) != (name is None):
+        raise AppValidationError(
+            "Give both the day and who took the action, or neither"
+        )
+    if taken_on is not None and taken_on > hazards.today():
+        raise AppValidationError("The day the action was taken cannot be in the future")
+    return taken_on, name
+
+
 async def add_control(
     session: AsyncSession,
     *,
@@ -106,6 +121,7 @@ async def add_control(
         session, organisation_id=organisation_id, user_id=payload.owner_user_id
     )
     hazards.require_not_past(payload.next_check_date, "The next check date")
+    taken_on, taken_by = _action_taken(payload.taken_on, payload.taken_by)
     control = HazardControl(
         hazard_id=hazard.id,
         organisation_id=organisation_id,
@@ -113,6 +129,8 @@ async def add_control(
         description=description,
         owner_user_id=payload.owner_user_id,
         next_check_date=payload.next_check_date,
+        taken_on=taken_on,
+        taken_by=taken_by,
         status=ControlStatus.IN_USE.value,
         created_by=actor.id,
     )
@@ -157,6 +175,11 @@ async def update_control(
         if payload.next_check_date != control.next_check_date:
             hazards.require_not_past(payload.next_check_date, "The next check date")
             control.next_check_date = payload.next_check_date
+    if "taken_on" in sent or "taken_by" in sent:
+        control.taken_on, control.taken_by = _action_taken(
+            payload.taken_on if "taken_on" in sent else control.taken_on,
+            payload.taken_by if "taken_by" in sent else control.taken_by,
+        )
     await session.flush()
     return control
 

@@ -75,6 +75,11 @@ class HazardCreate(BaseModel):
     description: str | None = Field(default=None, max_length=10000)
     class_id: str | None = Field(default=None, max_length=100)
     place: str | None = Field(default=None, max_length=200)
+    #: The task during which the hazard shows itself, and the equipment involved.
+    activity: str | None = Field(default=None, max_length=200)
+    equipment: str | None = Field(default=None, max_length=200)
+    #: What the person who entered it would do about it.
+    suggested_remedy: str | None = Field(default=None, max_length=5000)
     #: The responsible person, an active member of the organisation.
     owner_user_id: uuid.UUID
     #: The first review is due on this date; it may not be in the past.
@@ -91,6 +96,9 @@ class HazardUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=10000)
     class_id: str | None = Field(default=None, max_length=100)
     place: str | None = Field(default=None, max_length=200)
+    activity: str | None = Field(default=None, max_length=200)
+    equipment: str | None = Field(default=None, max_length=200)
+    suggested_remedy: str | None = Field(default=None, max_length=5000)
     owner_user_id: uuid.UUID | None = None
     review_date: date | None = None
 
@@ -119,6 +127,9 @@ class HazardPublic(BaseModel):
     class_id: str | None
     class_name: str | None
     place: str | None
+    activity: str | None
+    equipment: str | None
+    suggested_remedy: str | None
     owner_user_id: uuid.UUID
     owner_name: str | None
     review_date: date
@@ -163,6 +174,8 @@ class HazardControlPublic(BaseModel):
     owner_user_id: uuid.UUID
     owner_name: str | None
     next_check_date: date
+    taken_on: date | None
+    taken_by: str | None
     check_overdue: bool
     status: ControlStatus
     end_reason: str | None
@@ -177,14 +190,21 @@ class HazardControlCreate(BaseModel):
     description: str = Field(min_length=1, max_length=2000)
     owner_user_id: uuid.UUID
     next_check_date: date
+    #: "Action taken": the day (not in the future) and who did it, as free text. Both
+    #: or neither.
+    taken_on: date | None = None
+    taken_by: str | None = Field(default=None, max_length=120)
 
 
 class HazardControlUpdate(BaseModel):
-    """Only the fields sent change. An ended control is locked."""
+    """Only the fields sent change. An ended control is locked. ``taken_on`` and
+    ``taken_by`` are both set or both null after the change."""
 
     description: str | None = Field(default=None, min_length=1, max_length=2000)
     owner_user_id: uuid.UUID | None = None
     next_check_date: date | None = None
+    taken_on: date | None = None
+    taken_by: str | None = Field(default=None, max_length=120)
 
 
 class HazardControlEnd(BaseModel):

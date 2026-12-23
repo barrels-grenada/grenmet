@@ -50,13 +50,18 @@ class ReportStatus(str, Enum):
 
 
 #: The starting classes, after ICAO Doc 9859 (natural, technical, human,
-#: organisational and environmental hazards).
+#: organisational and environmental hazards), then the four kinds the usual paper form
+#: names. One list; the organisation changes it as it likes.
 DEFAULT_HAZARD_CLASSES: tuple[str, ...] = (
     "Natural",
     "Technical",
     "Human",
     "Organisational",
     "Environmental",
+    "Physical",
+    "Chemical",
+    "Ergonomic",
+    "Biological",
 )
 
 
@@ -239,6 +244,11 @@ class Hazard(Base):
     class_id: Mapped[str | None] = mapped_column(String(100))
     #: Where the hazard is, as text.
     place: Mapped[str | None] = mapped_column(String(200))
+    #: The task during which the hazard shows itself, and the equipment involved.
+    activity: Mapped[str | None] = mapped_column(String(200))
+    equipment: Mapped[str | None] = mapped_column(String(200))
+    #: What the person who entered it would do about it.
+    suggested_remedy: Mapped[str | None] = mapped_column(Text)
     #: The responsible person, an active member when chosen.
     owner_user_id: Mapped[uuid.UUID]
     #: The next review is due on this date; a review sets the next one.
@@ -323,6 +333,9 @@ class HazardControl(Base):
             "(ended_at IS NULL) = (ended_by IS NULL)", name="ended_pair"
         ),
         sa.CheckConstraint(
+            "(taken_on IS NULL) = (taken_by IS NULL)", name="taken_pair"
+        ),
+        sa.CheckConstraint(
             "status <> 'ended' OR end_reason IS NOT NULL", name="ended_reason"
         ),
         sa.Index("hazard_control_hazard_idx", "hazard_id"),
@@ -344,6 +357,10 @@ class HazardControl(Base):
     #: The next check is due on this date; a check sets the next one.
     next_check_date: Mapped[date]
     status: Mapped[str] = mapped_column(String(10), default=ControlStatus.IN_USE.value)
+    #: "Action taken": the day and who did it, as free text because that person often
+    #: has no account. Both or neither.
+    taken_on: Mapped[date | None]
+    taken_by: Mapped[str | None] = mapped_column(String(120))
     end_reason: Mapped[str | None] = mapped_column(String(1000))
     ended_by: Mapped[uuid.UUID | None]
     ended_at: Mapped[datetime | None]

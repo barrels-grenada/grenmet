@@ -34,6 +34,8 @@ def public_control(
         owner_user_id=control.owner_user_id,
         owner_name=names.get(control.owner_user_id),
         next_check_date=control.next_check_date,
+        taken_on=control.taken_on,
+        taken_by=control.taken_by,
         check_overdue=(
             control.status == ControlStatus.IN_USE.value
             and control.next_check_date < today()

@@ -22,6 +22,16 @@ export type FinalFocus = () => HTMLElement | null;
 
 const DRILLS = new Set<CapAlertPublic["status"]>(["Exercise", "Test"]);
 
+/** An Exercise or a Test. */
+export function isPractice(alert: CapAlertPublic): boolean {
+  return DRILLS.has(alert.status);
+}
+
+/** Whether messages about this warning leave the service. */
+export function goesPublic(alert: CapAlertPublic): boolean {
+  return alert.status === "Actual" && alert.scope === "Public";
+}
+
 /**
  * What publishing this warning does, in one line. Only Actual and Public goes
  * out: the API queues no channel for anything else and keeps it off the CAP
@@ -68,7 +78,7 @@ function ReachBanner({
   readonly emergency?: boolean;
   readonly goesOut: boolean;
 }) {
-  const live = goesOut && alert.status === "Actual" && alert.scope === "Public";
+  const live = goesOut && goesPublic(alert);
   return (
     <AlertDialogDescription
       className={
@@ -274,6 +284,53 @@ function wordsFor(steps: readonly PublishStep[]) {
   return WORDS[steps.length > 1 ? "chain" : (only ?? "publish")];
 }
 
+type Labels = Partial<Record<CapAlertPublic["msg_type"], string>>;
+
+const PRACTICE_LABEL: Labels = {
+  Alert: "Publish practice warning",
+  Cancel: "Publish practice cancellation",
+  Update: "Publish practice update",
+};
+const REAL_LABEL: Labels = {
+  Alert: "Publish real warning",
+  Cancel: "Publish real cancellation",
+  Update: "Publish real update",
+};
+
+/** The last button names what goes out: practice, or the real thing. */
+function publishLabel(alert: CapAlertPublic): string | undefined {
+  if (isPractice(alert)) return PRACTICE_LABEL[alert.msg_type];
+  return goesPublic(alert) ? REAL_LABEL[alert.msg_type] : undefined;
+}
+
+const PUBLIC_EFFECT: Labels = {
+  Cancel: "It withdraws an earlier warning.",
+  Update: "It replaces an earlier warning.",
+};
+
+function partWords(info: CapInfoPublic): string {
+  const areas = (info.areas ?? []).map((area) => area.area_desc).join(", ");
+  const from = info.effective ? grenadaTime(info.effective) : "now";
+  const until = info.expires ? grenadaTime(info.expires) : "further notice";
+  return `${levelWords(info).words}, ${areas || "no area"}, from ${from} until ${until}`;
+}
+
+/** The facts to stand for before a real warning goes out. */
+function realFacts(alert: CapAlertPublic): string {
+  // A withdrawal names no level here: it would read like a warning that starts.
+  const parts =
+    alert.msg_type === "Cancel"
+      ? ""
+      : (alert.info ?? []).map(partWords).join("; ");
+  return [
+    "This is real.",
+    PUBLIC_EFFECT[alert.msg_type],
+    parts ? `The public gets: ${parts}.` : "The public is told.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
  * The one dialog before a step: what the warning is, one tick, one button. The
  * tick lives in the open dialog, so closing it forgets the tick.
@@ -350,7 +407,9 @@ function StepForm({
   const [checked, setChecked] = useTick(alert);
   const [importChecked, setImportChecked] = useTick(alert);
   const askImport = goesOut && Boolean(alert.import_source);
-  const ready = checked && (importChecked || !askImport);
+  // Practice reaches nobody, so this dialog and its button are enough.
+  const askTick = !(goesOut && isPractice(alert));
+  const ready = (checked || !askTick) && (importChecked || !askImport);
   return (
     <>
       <ReachBanner alert={alert} goesOut={goesOut} />
@@ -361,16 +420,20 @@ function StepForm({
           You are approving your own warning. A colleague reviews it afterwards.
         </p>
       ) : null}
-      <Tick checked={checked} onChange={setChecked}>
-        I have checked this warning
-      </Tick>
+      {askTick ? (
+        <Tick checked={checked} onChange={setChecked}>
+          {goesOut && goesPublic(alert)
+            ? realFacts(alert)
+            : "I have checked this warning"}
+        </Tick>
+      ) : null}
       {askImport ? (
         <ImportTick checked={importChecked} onChange={setImportChecked} />
       ) : null}
       <Actions
-        blocked={ready ? null : tickFirst(askImport)}
+        blocked={ready ? null : tickFirst(askImport && askTick)}
         destructive={goesOut && alert.status === "Actual"}
-        label={action}
+        label={(goesOut ? publishLabel(alert) : undefined) ?? action}
         onConfirm={() => onConfirm(importChecked)}
       />
     </>
@@ -389,6 +452,7 @@ export function EmergencyDialog({
   alert,
   finalFocus,
   notice,
+  note,
   onClose,
   onConfirm,
   onReason,
@@ -400,6 +464,8 @@ export function EmergencyDialog({
   readonly finalFocus: FinalFocus;
   /** What the public loses until the start of this Update; it blocks nothing. */
   readonly notice: string | null;
+  /** Typed in the review section; this step has only its reason to record. */
+  readonly note: string;
   readonly onClose: () => void;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
@@ -424,6 +490,7 @@ export function EmergencyDialog({
         {open ? (
           <EmergencyForm
             alert={alert}
+            note={note}
             notice={notice}
             onConfirm={onConfirm}
             onReason={onReason}
@@ -440,6 +507,7 @@ export function EmergencyDialog({
 function EmergencyForm({
   alert,
   notice,
+  note,
   onConfirm,
   onReason,
   problems,
@@ -448,6 +516,7 @@ function EmergencyForm({
 }: {
   readonly alert: CapAlertPublic;
   readonly notice: string | null;
+  readonly note: string;
   readonly onConfirm: (importConfirmed: boolean) => void;
   readonly onReason: (reason: string) => void;
   readonly problems: readonly string[];
@@ -485,6 +554,17 @@ function EmergencyForm({
           value={reason}
         />
       </div>
+      {note ? (
+        <div className="text-body-sm space-y-1">
+          <p>
+            Your note is not recorded with an emergency publish. Add what
+            matters to the reason.
+          </p>
+          <dl>
+            <Fact term="Your note">{note}</Fact>
+          </dl>
+        </div>
+      ) : null}
       <p className="text-body-sm">
         If someone changed this warning after you opened it, it does not go out
         and you can read the new text. If the desk cannot read the saved warning

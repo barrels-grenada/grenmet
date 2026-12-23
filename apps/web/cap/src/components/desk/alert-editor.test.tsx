@@ -26,6 +26,7 @@ vi.mock("@barrelsgd/api-client", () => api);
 
 import { AlertEditor } from "./alert-editor";
 
+const EXPIRES = /^Expires/u;
 const PATTERN_1 = /Headline/u;
 const PATTERN_2 = /^Description/u;
 const PATTERN_3 = /^Status/u;
@@ -154,6 +155,43 @@ describe("creating a warning", () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ["Exercise", "The public site labels this message as a drill"],
+    ["Test", "The public site labels this message as a drill"],
+    ["Draft", "No public page shows it."],
+    ["System", "No public page shows it."],
+  ])("says where a warning with status %s is seen", (status, words) => {
+    render(<AlertEditor catalogs={CATALOGS} mode="create" />);
+    fireEvent.change(screen.getByLabelText(PATTERN_3), {
+      target: { value: status },
+    });
+    const notice = screen.getByText(
+      `Status: ${status}. This is not a live warning`
+    ).parentElement;
+    expect(notice).toHaveTextContent(words);
+    expect(notice).toHaveTextContent(
+      "Set the status to Actual before issuing a real warning."
+    );
+  });
+
+  it("is not ready without an expiry time, as after copying", () => {
+    render(
+      <AlertEditor
+        alert={deskAlert({
+          info: [deskInfo({ effective: null, expires: null })],
+        })}
+        catalogs={CATALOGS}
+        mode="edit"
+      />
+    );
+    const line = () => screen.getByText("Expiry time set").closest("li");
+    expect(line()?.querySelector("svg")).toBeNull();
+    fireEvent.change(screen.getByLabelText(EXPIRES), {
+      target: { value: "2099-10-18T12:00" },
+    });
+    expect(line()?.querySelector("svg")).not.toBeNull();
+  });
+
   it("names the chosen status in the ready-to-submit list", () => {
     render(<AlertEditor catalogs={CATALOGS} mode="create" />);
     expect(screen.getByText("Status is Actual: a real warning")).toBeVisible();
@@ -216,7 +254,7 @@ describe("editing a saved draft", () => {
     };
     const info = deskInfo({
       areas: [{ ...area, id: "a1", sequence: 0 }],
-      headline: "Copy of E2E exercise",
+      headline: "E2E exercise",
       parameters: [
         { value: "Warning", value_name: "GMS:product" },
         { value: "3; orange; Severe", value_name: "awareness_level" },

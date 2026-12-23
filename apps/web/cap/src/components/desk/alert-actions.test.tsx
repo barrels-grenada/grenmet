@@ -43,7 +43,8 @@ const NOT_A_CAP_VALUE = /severity Critical is not a CAP value/u;
 const IMPORT_TICK = /checked this imported alert/u;
 const SELF_APPROVED_REVIEWED = /Self-approved, then reviewed/u;
 const PATTERN_7 = /A public CAP Cancel message was issued/u;
-const CHECKED = "I have checked this warning";
+/** The tick: plain words for a step inside the service, the facts for a real one. */
+const CHECKED = /^I have checked this warning$|^This is real\. /u;
 const PRACTICE = "Practice: nobody is notified";
 const LIVE = "This goes to the public now";
 const NOT_SHOWN = "Not shown to the public";
@@ -61,6 +62,10 @@ const EMERGENCY_OUT = /Published without approval/u;
 const CHANGED_AFTER = /This warning was changed after you opened it/u;
 const COULD_NOT_CHECK = /could not check whether the warning was changed/u;
 const NOTE = /^Note/u;
+const NEXT = /^Next: /u;
+const GETS_ALL_CLEAR = /The public gets: All clear, Saint Andrew, from /u;
+const NOTE_NOT_RECORDED = /note is not recorded with an emergency publish/u;
+const PUBLIC_CANCEL = /public CAP Cancel message/u;
 const REASON_AS_TYPED = /Issued in error No rain fell/u;
 const AUTHOR = "author-id";
 const GAP_FROM_API =
@@ -210,7 +215,9 @@ describe("the check", () => {
     const dialog = await open("Publish");
     expect(dialog.getByText(GAP)).toBeVisible();
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
-    expect(dialog.getByRole("button", { name: "Publish now" })).toBeEnabled();
+    expect(
+      dialog.getByRole("button", { name: "Publish real warning" })
+    ).toBeEnabled();
   });
 
   it("runs again after the state changes", async () => {
@@ -299,7 +306,7 @@ describe("the author publishes their own warning", () => {
   it("shows one main button and makes the three calls in order", async () => {
     acceptAll();
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
 
     expect(await screen.findByText("Published.")).toBeVisible();
     const path = { alert_id: deskAlert().id };
@@ -332,7 +339,7 @@ describe("the author publishes their own warning", () => {
   it("needs the tick, and says so", async () => {
     show(own(), ALL, AUTHOR);
     const dialog = await open("Approve and publish");
-    const go = dialog.getByRole("button", { name: "Approve and publish now" });
+    const go = dialog.getByRole("button", { name: "Publish real warning" });
     expect(go).toBeDisabled();
     expect(go).toHaveAccessibleDescription("Tick the box first");
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
@@ -365,7 +372,7 @@ describe("the author publishes their own warning", () => {
     fireEvent.change(screen.getByLabelText(NOTE), {
       target: { value: "Radar at 10:00" },
     });
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     await screen.findByText("Published.");
     expect(api.capSubmitAlert.mock.calls[0]?.[0].body.note).toBe(
       "Radar at 10:00"
@@ -377,7 +384,7 @@ describe("the author publishes their own warning", () => {
   it("goes on from Awaiting approval with the two calls that are left", async () => {
     acceptAll();
     show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     await screen.findByText("Published.");
     expect(api.capSubmitAlert).not.toHaveBeenCalled();
     expect(api.capApproveAlert).toHaveBeenCalledOnce();
@@ -403,13 +410,13 @@ describe("a warning changed after the page was opened", () => {
   };
 
   it.each([
-    ["DRAFT", "Approve and publish", "Approve and publish now"],
+    ["DRAFT", "Approve and publish", "Publish practice warning"],
     ["DRAFT", "Request review", "Send for review"],
-    ["SUBMITTED", "Approve and publish", "Approve and publish now"],
+    ["SUBMITTED", "Approve and publish", "Publish practice warning"],
     ["SUBMITTED", "Approve only", "Approve now"],
-    ["APPROVED", "Publish", "Publish now"],
+    ["APPROVED", "Publish", "Publish practice warning"],
   ] as const)(
-    "%s: %s stops before the first call, shows the new text and takes the tick away",
+    "%s: %s stops before the first call, shows the new text and asks for a new tick",
     async (lifecycle_state, button, go) => {
       acceptAll();
       const drill = own({ lifecycle_state, status: "Exercise" });
@@ -421,7 +428,9 @@ describe("a warning changed after the page was opened", () => {
       const { rerender } = show(drill, ALL, AUTHOR);
       const first = await open(button);
       savedIsNow(now);
-      fireEvent.click(first.getByRole("checkbox", { name: CHECKED }));
+      // Publishing practice has no tick; the steps inside the service have one.
+      for (const tick of first.queryAllByRole("checkbox"))
+        fireEvent.click(tick);
       fireEvent.click(first.getByRole("button", { name: go }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
@@ -459,7 +468,7 @@ describe("a warning changed after the page was opened", () => {
   ])("counts a changed %s as a change", async (_name, change) => {
     show(own({ lifecycle_state: "APPROVED" }));
     savedIsNow(own({ lifecycle_state: "APPROVED", ...change }));
-    await take("Publish", "Publish now");
+    await take("Publish", "Publish real warning");
     expect(await screen.findByRole("alert")).toHaveTextContent(CHANGED_AFTER);
     nothingSent();
   });
@@ -468,7 +477,7 @@ describe("a warning changed after the page was opened", () => {
     show(own({ lifecycle_state: "APPROVED" }));
     api.capGetAlert.mockReset();
     api.capGetAlert.mockReturnValue(noAnswer());
-    await take("Publish", "Publish now");
+    await take("Publish", "Publish real warning");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The saved warning could not be read, so this step was not taken."
     );
@@ -514,7 +523,7 @@ describe("the version that goes with a call", () => {
       ok(own({ content_version: "version-2", lifecycle_state: "APPROVED" }))
     );
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     expect(await screen.findByText("Published.")).toBeVisible();
     expect(sent(api.capSubmitAlert)).toBe("version-1");
     expect(sent(api.capApproveAlert)).toBe("version-1");
@@ -524,7 +533,7 @@ describe("the version that goes with a call", () => {
   it.each([
     ["DRAFT", "Request review", "Send for review", "capSubmitAlert"],
     ["SUBMITTED", "Approve only", "Approve now", "capApproveAlert"],
-    ["APPROVED", "Publish", "Publish now", "capPublishAlert"],
+    ["APPROVED", "Publish", "Publish real warning", "capPublishAlert"],
   ] as const)(
     "%s: %s says what happened when the API finds an edit after the desk's read",
     async (lifecycle_state, button, go, call) => {
@@ -578,7 +587,7 @@ describe("a step that fails", () => {
     );
     api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "SUBMITTED" })));
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Stopped at step 2 of 3: approve.");
@@ -597,7 +606,7 @@ describe("a step that fails", () => {
     acceptAll();
     api.capSubmitAlert.mockReturnValue(refused(409, "Wrong state"));
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Stopped at step 1 of 3: request review.");
     expect(alert).toHaveTextContent("The warning is still a draft.");
@@ -610,7 +619,7 @@ describe("a step that fails", () => {
     api.capPublishAlert.mockReturnValue(noAnswer());
     api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "PUBLISHED" })));
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
       "The warning is published. Do not publish it again."
@@ -624,7 +633,7 @@ describe("a step that fails", () => {
     api.capPublishAlert.mockReturnValue(noAnswer());
     api.capGetAlert.mockReturnValue(noAnswer());
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Its state could not be read. Reload the page before you try again."
     );
@@ -642,7 +651,7 @@ describe("a step that fails", () => {
     );
     api.capGetAlert.mockReturnValue(ok(own({ lifecycle_state: "SUBMITTED" })));
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This warning was changed after you opened it."
     );
@@ -667,7 +676,7 @@ describe("a step that fails", () => {
       )
     );
     show(own(), ALL, AUTHOR);
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     expect(await screen.findByText("Published.")).toBeVisible();
   });
 });
@@ -915,7 +924,7 @@ describe("the dialog", () => {
     expect(dialog).toHaveAccessibleDescription(PRACTICE);
     await waitFor(() =>
       expect(
-        within(dialog).getByRole("checkbox", { name: CHECKED })
+        within(dialog).getByRole("button", { name: "Go back" })
       ).toHaveFocus()
     );
     await user.keyboard("{Escape}");
@@ -935,7 +944,7 @@ describe("the dialog", () => {
     const tick = await screen.findByRole("checkbox", { name: CHECKED });
     await waitFor(() => expect(tick).toHaveFocus());
     await user.keyboard(" ");
-    const go = screen.getByRole("button", { name: "Approve and publish now" });
+    const go = screen.getByRole("button", { name: "Publish real warning" });
     for (let i = 0; i < 3 && document.activeElement !== go; i += 1) {
       await user.tab();
     }
@@ -946,6 +955,234 @@ describe("the dialog", () => {
       expect(document.activeElement).toContainElement(result)
     );
     expect(document.activeElement).toHaveAttribute("role", "status");
+  });
+});
+
+describe("the last confirmation", () => {
+  const withParts = {
+    info: [
+      deskInfo(),
+      deskInfo({
+        effective: null,
+        expires: null,
+        id: "i2",
+        severity: "Moderate",
+      }),
+    ],
+  };
+
+  it.each([
+    [
+      "Alert",
+      "Publish real warning",
+      "This is real. The public gets: Orange · Be prepared, Saint Andrew, from 1 Nov 2026, 08:00 AST until 2 Nov 2026, 08:00 AST; Yellow · Be aware, Saint Andrew, from now until further notice.",
+    ],
+    [
+      "Update",
+      "Publish real update",
+      "This is real. It replaces an earlier warning. The public gets: Orange · Be prepared, Saint Andrew, from 1 Nov 2026, 08:00 AST until 2 Nov 2026, 08:00 AST; Yellow · Be aware, Saint Andrew, from now until further notice.",
+    ],
+    [
+      "Cancel",
+      "Publish real cancellation",
+      "This is real. It withdraws an earlier warning. The public is told.",
+    ],
+  ] as const)(
+    "of a real %s names the facts in the tick and the real thing on the button",
+    async (msg_type, button, facts) => {
+      show(own({ ...withParts, msg_type }), ALL, AUTHOR);
+      const dialog = await open("Approve and publish");
+      const go = dialog.getByRole("button", { name: button });
+      expect(go).toBeDisabled();
+      fireEvent.click(dialog.getByRole("checkbox", { name: facts }));
+      expect(go).toBeEnabled();
+    }
+  );
+
+  it("of a real All Clear never names the colour below it", async () => {
+    show(
+      own({ info: [deskInfo({ response_types: ["AllClear"] })] }),
+      ALL,
+      AUTHOR
+    );
+    const dialog = await open("Approve and publish");
+    expect(
+      dialog.getByRole("checkbox", { name: GETS_ALL_CLEAR })
+    ).not.toBeChecked();
+  });
+
+  it.each([
+    ["Exercise", "Alert", "Publish practice warning"],
+    ["Test", "Update", "Publish practice update"],
+    ["Exercise", "Cancel", "Publish practice cancellation"],
+  ] as const)(
+    "of a practice %s %s is one button without a tick",
+    async (status, msg_type, button) => {
+      acceptAll();
+      const practice = own({ msg_type, status });
+      show(practice, ALL, AUTHOR);
+      const dialog = await open("Approve and publish");
+      expect(dialog.queryByRole("checkbox")).toBeNull();
+      expect(api.capSubmitAlert).not.toHaveBeenCalled();
+      expect(dialog.getByRole("button", { name: button })).toBeEnabled();
+    }
+  );
+
+  it.each([
+    { scope: "Restricted" },
+    { scope: "Private" },
+    { status: "Draft" },
+    { status: "System" },
+  ] as const)("never calls %o real or practice", async (kind) => {
+    show(own(kind), ALL, AUTHOR);
+    const dialog = await open("Approve and publish");
+    expect(
+      dialog.getByRole("checkbox", { name: "I have checked this warning" })
+    ).not.toBeChecked();
+    expect(
+      dialog.getByRole("button", { name: "Approve and publish now" })
+    ).toBeDisabled();
+  });
+
+  it("of an imported practice warning still asks to compare it with its source", async () => {
+    show(
+      own({
+        import_source: "feed",
+        lifecycle_state: "APPROVED",
+        status: "Exercise",
+      })
+    );
+    const dialog = await open("Publish");
+    const go = dialog.getByRole("button", { name: "Publish practice warning" });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription("Tick the box first");
+    fireEvent.click(dialog.getByRole("checkbox", { name: IMPORT_TICK }));
+    expect(go).toBeEnabled();
+  });
+});
+
+describe("who acts next", () => {
+  const next = () => screen.queryByText(NEXT)?.textContent ?? null;
+  const NO_APPROVE = { ...ALL, approve: false };
+  const NO_SUBMIT = { ...NO_APPROVE, submit: false };
+
+  it.each([
+    [
+      "Actual",
+      "DRAFT",
+      NO_APPROVE,
+      "Next: request review. Then a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers.",
+    ],
+    [
+      "Actual",
+      "SUBMITTED",
+      NO_APPROVE,
+      "Next: a colleague who can approve opens this warning. Approvers on duty are asked; if none, all approvers.",
+    ],
+    [
+      "Exercise",
+      "DRAFT",
+      NO_APPROVE,
+      "Next: request review, then tell a colleague yourself. The desk sends no message for practice.",
+    ],
+    [
+      "Draft",
+      "SUBMITTED",
+      NO_APPROVE,
+      "Next: tell a colleague yourself. The desk sends no message for status Draft.",
+    ],
+    [
+      "Actual",
+      "DRAFT",
+      NO_SUBMIT,
+      "Next: a colleague who can request review sends this warning for approval.",
+    ],
+    ["Actual", "DRAFT", ALL, null],
+    ["Actual", "APPROVED", NO_APPROVE, null],
+  ] as const)(
+    "%s in state %s",
+    (status, lifecycle_state, permissions, words) => {
+      show(deskAlert({ lifecycle_state, status }), permissions);
+      expect(next()).toBe(words);
+    }
+  );
+
+  it("is a colleague for an author who may approve others' warnings only", () => {
+    show(own({ self_approval_allowed: false }), ALL, AUTHOR);
+    expect(next()).toContain("Next: request review.");
+  });
+
+  it.each([
+    [
+      "DRAFT",
+      NO_SUBMIT,
+      "someone-else",
+      "Needs approval first. Ask a colleague who can request review to send it.",
+    ],
+    [
+      "SUBMITTED",
+      NO_APPROVE,
+      "someone-else",
+      "Needs approval first. A colleague who can approve opens this warning.",
+    ],
+    [
+      "SUBMITTED",
+      ALL,
+      AUTHOR,
+      "Needs approval first. You wrote or edited this warning, so a colleague must approve it.",
+    ],
+  ] as const)(
+    "a grey Publish in state %s says what to do",
+    (lifecycle_state, permissions, userId, words) => {
+      show(deskAlert({ lifecycle_state }), permissions, userId);
+      const publish = screen.getByRole("button", { name: "Publish" });
+      expect(publish).toBeDisabled();
+      expect(publish).toHaveAccessibleDescription(words);
+    }
+  );
+});
+
+describe("the words beside Emergency publish", () => {
+  const NORMALLY = "You can publish normally above.";
+  const NOT_NEEDED = "Not needed for practice.";
+  const CAN_WAIT = "Practice can wait for a colleague.";
+  const beside = () =>
+    screen.getByText("Emergency").closest("details") as HTMLElement;
+  const emergency = () =>
+    screen.getByText("Emergency publish").closest("button");
+
+  it.each([
+    ["Actual", ALL, NORMALLY],
+    ["Exercise", ALL, `${NOT_NEEDED} ${NORMALLY}`],
+    ["Exercise", { ...ALL, approve: false }, `${NOT_NEEDED} ${CAN_WAIT}`],
+  ] as const)(
+    "for %s say what else this person can do",
+    async (status, permissions, words) => {
+      show(own({ status }), permissions, AUTHOR);
+      await screen.findByText("Validation passed.");
+      expect(within(beside()).getByText(words)).toBeInTheDocument();
+      expect(emergency()).toBeEnabled();
+    }
+  );
+
+  it("promise no normal way when this person has none", async () => {
+    show(own(), { ...ALL, approve: false }, AUTHOR);
+    await screen.findByText("Validation passed.");
+    for (const words of [NORMALLY, NOT_NEEDED, CAN_WAIT]) {
+      expect(beside()).not.toHaveTextContent(words);
+    }
+    expect(emergency()).toBeEnabled();
+  });
+
+  it("promise no normal way before the check has passed", async () => {
+    api.capValidateAlert.mockReturnValue(
+      ok({ errors: ["Expires is missing"], is_valid: false, warnings: [] })
+    );
+    show(own(), ALL, AUTHOR);
+    expect(beside()).not.toHaveTextContent(NORMALLY);
+    await screen.findByText("Error: Expires is missing");
+    expect(beside()).not.toHaveTextContent(NORMALLY);
+    expect(emergency()).toBeEnabled();
   });
 });
 
@@ -990,7 +1227,9 @@ describe("approval and publishing by a colleague", () => {
     const dialog = await open("Publish");
     expect(api.capPublishAlert).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
-    fireEvent.click(dialog.getByRole("button", { name: "Publish now" }));
+    fireEvent.click(
+      dialog.getByRole("button", { name: "Publish real warning" })
+    );
     await screen.findByText("Published.");
     expect(api.capPublishAlert).toHaveBeenCalledWith({
       body: {
@@ -1010,7 +1249,7 @@ describe("approval and publishing by a colleague", () => {
       )
     );
     show(deskAlert({ lifecycle_state: "APPROVED" }));
-    await take("Publish", "Publish now");
+    await take("Publish", "Publish real warning");
     expect(await screen.findByRole("alert")).toHaveTextContent(SCHEMA_REFUSED);
     expect(screen.getByText("line 4: sent is not a date")).toBeVisible();
     expect(screen.getByText("line 12: area missing")).toBeVisible();
@@ -1019,7 +1258,7 @@ describe("approval and publishing by a colleague", () => {
   it("shows the session notice with a sign-in link on 401", async () => {
     api.capPublishAlert.mockReturnValue(refused(401, "expired"));
     show(deskAlert({ lifecycle_state: "APPROVED" }));
-    await take("Publish", "Publish now");
+    await take("Publish", "Publish real warning");
     expect(
       await screen.findByRole("link", { name: "Sign in again" })
     ).toHaveAttribute("href", "/desk/signin");
@@ -1217,6 +1456,24 @@ describe("emergency publish", () => {
     expect(await screen.findByLabelText(REASON)).toHaveValue("");
   });
 
+  it("says before the button that a typed note is not recorded", async () => {
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    let dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.queryByText("Your note")).toBeNull();
+    await confirm("Go back");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Ask the radar team" },
+    });
+    fireEvent.click(screen.getByText("Emergency publish"));
+    dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Ask the radar team")).toBeVisible();
+    expect(dialog.getByText(NOTE_NOT_RECORDED)).toBeVisible();
+    // The reason stays the forecaster's own words.
+    expect(dialog.getByLabelText(REASON)).toHaveValue("");
+  });
+
   it("keeps the written reason when the call fails", async () => {
     api.capEmergencyPublishAlert.mockReturnValue(noAnswer());
     show(deskAlert());
@@ -1255,7 +1512,7 @@ describe("an imported partner alert", () => {
     expect(screen.getByText(NOT_A_CAP_VALUE)).toBeVisible();
     const dialog = await open("Publish");
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
-    const go = dialog.getByRole("button", { name: "Publish now" });
+    const go = dialog.getByRole("button", { name: "Publish real warning" });
     expect(go).toBeDisabled();
 
     fireEvent.click(dialog.getByRole("checkbox", { name: IMPORT_TICK }));
@@ -1280,7 +1537,9 @@ describe("an imported partner alert", () => {
     const dialog = await open("Publish");
     fireEvent.click(dialog.getByRole("checkbox", { name: CHECKED }));
     fireEvent.click(dialog.getByRole("checkbox", { name: IMPORT_TICK }));
-    fireEvent.click(dialog.getByRole("button", { name: "Publish now" }));
+    fireEvent.click(
+      dialog.getByRole("button", { name: "Publish real warning" })
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(IMPORTED_NOTICE);
   });
 
@@ -1357,7 +1616,7 @@ describe("a published alert", () => {
     fireEvent.change(screen.getByLabelText(NOTE), {
       target: { value: "Ask the radar team" },
     });
-    await take("Approve and publish", "Approve and publish now");
+    await take("Approve and publish", "Publish real warning");
     await screen.findByRole("alert");
     // A colleague had published it meanwhile, and the page gets that state.
     rerender(
@@ -1369,6 +1628,40 @@ describe("a published alert", () => {
     );
     expect(screen.getByLabelText("Cancellation reason")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Cancel alert" })).toBeDisabled();
+  });
+
+  it.each([{ status: "Exercise" }, { scope: "Private" }] as const)(
+    "says that the cancellation stays inside: %o",
+    async (kind) => {
+      api.capCancelAlert.mockReturnValue(ok(published));
+      show({ ...published, ...kind });
+      expect(screen.queryByText(PUBLIC_CANCEL)).toBeNull();
+      fireEvent.change(screen.getByLabelText("Cancellation reason"), {
+        target: { value: "Issued in error" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel alert" }));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText("Reason")).toBeVisible();
+      expect(dialog.queryByText(PUBLIC_CANCEL)).toBeNull();
+      await confirm("Confirm cancellation");
+      await screen.findByText(
+        "Cancelled. A CAP Cancel message was issued for this alert. It does not go to the public."
+      );
+    }
+  );
+
+  it("does not record a cancellation reason that was given up", async () => {
+    api.capExpireAlert.mockReturnValue(ok(published));
+    show(published);
+    fireEvent.change(screen.getByLabelText("Cancellation reason"), {
+      target: { value: "Issued in error" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mark expired" }));
+    await confirm("Confirm: mark expired");
+    await screen.findByText("Marked expired. No public message was sent.");
+    expect(api.capExpireAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { note: null } })
+    );
   });
 
   it("marks it expired without a public message", async () => {

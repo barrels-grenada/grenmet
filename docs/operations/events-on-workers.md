@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-events-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves events.barrels.gd (Docker `web-events` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-23  
 **Issue:** #2652 (ADR-0073 phase 2)
 
 The Events web app (`apps/web/events`) builds for Cloudflare Workers through
@@ -99,7 +99,7 @@ Do staging first, production only after staging passes the acceptance runbook ([
 ## Rollback
 
 1. Remove the Custom Domain from the Worker (Domains & Routes, delete `events.barrels.gd`).
-2. Re-create the DNS record for `events.barrels.gd` pointing at the droplet as before (proxied, the same target as the other web hosts); the Docker `web-events` service is still running and answers.
+2. The zone's wildcard record then answers for `events.barrels.gd` again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. The Docker `web-events` service is still running and answers.
 3. Sessions are host-only cookies exchanged for API tokens, so visitors stay signed in across the switch in both directions.
 4. To go back to an older Worker build instead: `pnpm exec wrangler rollback --env staging` (or no `--env` for production).
 
@@ -117,8 +117,8 @@ Do staging first, production only after staging passes the acceptance runbook ([
 
 - `events_session` and the other Events cookies are host-only and set by the server with `Secure`, `HttpOnly`, `SameSite=Lax`; nothing changes on the Worker. `/auth/start` was checked locally: it redirects to the account host and sets the one-time `events_session_sso` cookie.
 - The SSO callback (`/auth/callback`) redeems the code with `EVENTS_SSO_CLIENT_SECRET` through `AUTH_API_URL`, now the public API host. Not exercised end to end locally (needs a real code from the account host).
-- Visitor address: on Workers `visitorAddress` (`src/lib/visitor-headers.ts`) takes `CF-Connecting-IP`, which Cloudflare sets and overwrites; it is never read on Node.js, where a visitor could forge it. Without one valid value there, no visitor address is sent. The Worker sends the address to the API as `X-Visitor-IP` with `X-Visitor-Secret` (`TRUSTED_WEB_SECRET`), so the API keys its rate limit on the visitor, not on the Worker's Cloudflare address; without the secret every visitor would share one bucket. Not verified: what the API sees for a Worker-to-API call (needs staging); check that two networks get separate rate-limit buckets before cutover.
-- The origin gate ([cloudflare-proxy.md](cloudflare-proxy.md), step 5): Traefik answers 403 to a Cloudflare-address connection without `X-Barrels-Origin`. A Worker's calls to `api.barrels.gd` reach the droplet from Cloudflare addresses. If staging shows 403 from the API in Worker logs, the zone's Transform Rule is not applied to Worker subrequests; send the header from the Worker (a Worker secret and a header in `src/lib/api.ts`) before production.
+- Visitor address: on Workers `visitorAddress` (`src/lib/visitor-headers.ts`) takes `CF-Connecting-IP`, which Cloudflare sets and overwrites; it is never read on Node.js, where a visitor could forge it. Without one valid value there, no visitor address is sent. The Worker sends the address to the API as `X-Visitor-IP` with `X-Visitor-Secret` (`TRUSTED_WEB_SECRET`), so the API keys its rate limit on the visitor, not on the Worker's Cloudflare address; without the secret every visitor would share one bucket. Seen on staging on 23 Dec 2026: the connecting address the API gets for any Worker call is Cloudflare's shared Worker address (`2a06:98c0:3600::103`), also when the Worker sends `x-real-ip`; Cloudflare [documents that address](https://developers.cloudflare.com/fundamentals/reference/http-headers/) for calls that do not count as same-zone, and `global_fetch_strictly_public` routes the calls through the public front door. So only code that reads the trusted `X-Visitor-IP` pair sees the visitor. Events depends on that pair alone for its rate limits; account sessions do not read it yet (#4265). Not verified: that two networks get separate rate-limit buckets; check it before cutover.
+- The origin gate ([cloudflare-proxy.md](cloudflare-proxy.md), step 5): Traefik answers 403 to a Cloudflare-address connection without `X-Barrels-Origin`. A Worker's calls to `api.barrels.gd` reach the droplet from Cloudflare addresses. Checked on staging on 23 Dec 2026 in the proxy's log: the Ops Worker's calls, sign-in hand-off included, are answered by the API and none is refused by the gate, so the Transform Rule does apply to Worker calls. If staging ever shows 403 from the API in Worker logs, the zone's Transform Rule is not applied to Worker subrequests; send the header from the Worker (a Worker secret and a header in `src/lib/api.ts`) before production.
 
 ## Caching
 
@@ -127,7 +127,7 @@ Pages that read the member's session (every Events page, through `getViewer`) ar
 ## Known risks and what was not verified
 
 - OpenNext marks Node.js middleware (`src/proxy.ts`) as experimental on Cloudflare. It works locally (a missing event answers 404 with the not-found page, an event answers 200).
-- Not verified locally: signed-in pages and server actions (need a member session), the SSO callback, ticket claims, image upload, `X-Forwarded-For` behaviour behind Cloudflare, the origin gate, real deploy and cache population to R2, `cf-cache-status`, time to first byte from Grenada before and after.
+- Not verified locally: signed-in pages and server actions (need a member session), the SSO callback, ticket claims, image upload, `X-Forwarded-For` behaviour behind Cloudflare, cache population to R2, `cf-cache-status`, time to first byte from Grenada before and after.
 - Every Docker image build now also installs `wrangler` and `workerd` (builder stage only; nothing reaches the runtime image).
 
 ## Secret distinctness and the Worker flag (#3329)

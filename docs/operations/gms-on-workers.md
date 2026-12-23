@@ -2,7 +2,7 @@
 
 **Status:** Built, **not for the weather cutover.** `deploy-gms-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026). The owner decided on 11 Dec 2026 that `weather.barrels.gd` and the other weather hosts stay on the droplets (Docker `web-gms`), as ADR-0073's 10 Dec 2026 amendment says ("Explicitly not moving: ... the weather hosts"; #3636). Only the staff pages of `gms` may move to Workers; the public weather host does not  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23  
 **Issue:** #2653 (ADR-0073 phase 3)
 
 > **Decision (11 Dec 2026): weather stays on Docker.** Do not attach a Custom Domain
@@ -51,7 +51,7 @@ sign-in, so there is no SSO secret.
 
 ## Rollback
 
-Only relevant once the weather host has been moved (it has not). Remove the Custom Domain from the Worker and re-create the DNS record for `weather.barrels.gd` pointing at the droplet (proxied, as the other web hosts); Docker `web-gms` still answers. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Only relevant once the weather host has been moved (it has not). Remove the Custom Domain from the Worker (Settings, Domains & Routes). The zone's wildcard record then answers for `weather.barrels.gd` again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. Docker `web-gms` still answers. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Not verified
 

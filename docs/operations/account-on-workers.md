@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-account-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves account.barrels.gd (Docker `web-account` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23  
 **Issue:** #2654 (ADR-0073 phase 4), tracked with #2653
 
 `apps/web/account` builds for Workers the same way Events, gmsdash, gms and bookings do. Read
@@ -24,7 +24,7 @@ app is signed-in only and holds personal data (profile, security, deletion).
 
 ## Owner steps
 
-1. GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones if already set), optional variable `SENTRY_DSN_ACCOUNT`, existing `NEXT_PUBLIC_POSTHOG_KEY`.
+1. GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones if already set), variable `SENTRY_DSN_ACCOUNT` (without it the Worker reports no errors), existing `NEXT_PUBLIC_POSTHOG_KEY`.
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/account exec wrangler r2 bucket create account-web-opennext-cache
@@ -44,11 +44,11 @@ app is signed-in only and holds personal data (profile, security, deletion).
 
 ## Rollback
 
-Remove the Custom Domain from the Worker and re-create the DNS record for `account.barrels.gd` pointing at the droplet (proxied, as the other web hosts); Docker `web-account` still answers. Sessions are host-only cookies exchanged for API tokens, so people stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Remove the Custom Domain from the Worker (Settings, Domains & Routes). The zone's wildcard record then answers for `account.barrels.gd` again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. Docker `web-account` still answers. Sessions are host-only cookies exchanged for API tokens, so people stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Not verified
 
-A production deploy, the staging Worker behind its domain, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, the origin gate for Worker calls to the API (see the Events runbook), and that two networks get separate sign-in hand-off buckets at the API with the secret set.
+A production deploy, the staging Worker behind its domain, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, and that two networks get separate sign-in hand-off buckets at the API with the secret set.
 
 ## Secret distinctness and the Worker flag (#3329)
 

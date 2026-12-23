@@ -2,7 +2,7 @@
 
 **Status:** Built, additive and off; `deploy-admin-workers.yml` deploys the staging Worker when `staging` moves; Docker `web-admin` serves admin.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23  
 **Issue:** #2654 (ADR-0073 phase 4)
 
 `apps/web/admin` (the Barrels staff console) builds for Workers the same way
@@ -23,7 +23,7 @@ app is superuser-only and shows personal data.
 
 ## Owner steps
 
-1. GitHub environments `staging` and `production` : secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID`, optional variable `SENTRY_DSN_ADMIN`.
+1. GitHub environments `staging` and `production` : secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID`, variable `SENTRY_DSN_ADMIN` (without it the Worker reports no errors).
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/admin exec wrangler r2 bucket create admin-web-opennext-cache
@@ -44,10 +44,10 @@ app is superuser-only and shows personal data.
 
 ## Rollback
 
-Remove the Custom Domain from the Worker and re-create the DNS record for the host pointing at the droplet (proxied); the Docker service still answers and Access stays in front. Sessions are host-only cookies exchanged for API tokens. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Remove the Custom Domain from the Worker (Settings, Domains & Routes). The zone's wildcard record then answers for the host again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. The Docker service still answers and Access stays in front. Sessions are host-only cookies exchanged for API tokens. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Not verified
 
 Checked locally on 11 Dec 2026 (OpenNext 1.20.20, Next 16.5.0): `pnpm run build:cf` succeeds and `opennextjs-cloudflare preview` answers `/api/health` 200 and `/runtime-env.js` 200, sends the nonce CSP, and redirects `/` and `/organisations` to `/signin?returnTo=` (307).
 
-Not verified: a real deploy, R2 cache population, signed-in pages, step-up and passkeys on workerd, Access in front of the Worker, and the visitor address reaching the API.
+Not verified: a real deploy, R2 cache population, signed-in pages, step-up and passkeys on workerd, and Access in front of the Worker. The origin gate for Worker calls to the API passed on staging on 23 Dec 2026 with the Ops Worker (Events runbook). The address the API records for a Worker's own calls is Cloudflare's, not the visitor's (Events runbook, "Cookies, sign-in and the API").

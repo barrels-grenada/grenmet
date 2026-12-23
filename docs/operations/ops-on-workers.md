@@ -2,7 +2,7 @@
 
 **Status:** Staging Worker `ops-web-staging` is deployed and `ops.staging.barrels.gd` is attached (behind Access). The production Worker `ops-web` exists since 22 December 2026, with no public address yet; go-live is planned for Mon 28 Dec 2026 (section below). No Docker service exists for ops.  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-23  
 **Issue:** #4265 slice O1 (ADR-0073 phase 3, #2653)
 
 `apps/web/ops` (the operations picture desk, `ops.barrels.gd/<org>`) builds for
@@ -105,7 +105,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      `cloudflare-proxy.md` origin gate row). The API must not answer 403. If it does, the
      apps need the header sent from the Worker (a Worker secret and a header in
      `src/lib/api.ts`, as `events-on-workers.md` describes) before production; that is a code
-     change and a new release, so it moves the date.
+     change and a new release, so it moves the date. **Result, 23 Dec 2026:** passed for Ops;
+     HR still needs one sign-in ([hr-on-workers.md](hr-on-workers.md)).
    - In the same pass, check which address the API records. Both staging Workers must be
      running a build that contains this change (`addressHeaders` in `packages/auth`, #4265),
      or the check proves nothing. They also need their SSO secret and `TRUSTED_WEB_SECRET` first (`pnpm exec wrangler secret list --env staging` prints names only).
@@ -123,6 +124,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
         from `x-real-ip`, but does not say whether that still holds with
         `global_fetch_strictly_public`, which these Workers use. If it does not, you will see an
         address that is not yours, such as `2a06:98c0:3600::103` or another Cloudflare address.
+        **Result, 23 Dec 2026: not met.** See the same step in
+        [hr-on-workers.md](hr-on-workers.md).
      5. Also, from a computer: sign in once more with a header-editing extension adding
         `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation address).
         The new row must still show your own address.

@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-bookings-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves bookings.barrels.gd (Docker `web-bookings` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23  
 **Issue:** #2654 (ADR-0073 phase 4), tracked with #2653
 
 `apps/web/bookings` builds for Workers the same way Events, gmsdash and gms do. Read
@@ -23,7 +23,7 @@ mechanics, Sentry on workerd, known risks). This page lists what differs.
 
 ## Owner steps
 
-1. GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones if already set), optional variable `SENTRY_DSN_BOOKINGS`, existing `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_POSTHOG_KEY`.
+1. GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones if already set), variable `SENTRY_DSN_BOOKINGS` (without it the Worker reports no errors), existing `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_POSTHOG_KEY`.
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/bookings exec wrangler r2 bucket create bookings-web-opennext-cache
@@ -43,11 +43,11 @@ mechanics, Sentry on workerd, known risks). This page lists what differs.
 
 ## Rollback
 
-Remove the Custom Domain from the Worker and re-create the DNS record for `bookings.barrels.gd` pointing at the droplet (proxied, as the other web hosts); Docker `web-bookings` still answers. Sessions are host-only cookies exchanged for API tokens. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Remove the Custom Domain from the Worker (Settings, Domains & Routes). The zone's wildcard record then answers for `bookings.barrels.gd` again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. Docker `web-bookings` still answers. Sessions are host-only cookies exchanged for API tokens. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Not verified
 
-A production deploy, the staging Worker behind its domain, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, the origin gate for Worker calls to the API (see the Events runbook), and that the staging Access gate and any narrower Access application treat the private-link paths the same.
+A production deploy, the staging Worker behind its domain, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, and that the staging Access gate and any narrower Access application treat the private-link paths the same.
 
 ## Secret distinctness and the Worker flag (#3329)
 

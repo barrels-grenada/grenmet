@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-gmsdash-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves gmspro.barrels.gd (the old gmsdash.barrels.gd redirects, #4264) (Docker `web-gmsdash` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-23  
 **Issue:** #2653 (ADR-0073 phase 3, first app)
 
 `apps/web/gmsdash` builds for Workers the same way Events does. Read
@@ -16,12 +16,12 @@ only what differs for gmsdash.
 - Two Worker secrets: `GMSDASH_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
 - Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. The deploy passes `NEXT_PUBLIC_RELEASE` and, when set, `NEXT_PUBLIC_SENTRY_DSN` (variable `SENTRY_DSN_GMSDASH`).
 - Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. The four baseline headers Traefik adds on Docker (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) are now sent by the app on pages (`baselineSecurityHeaders()`) and by `public/_headers` on static files and `/_next/static/*`, which Workers Static Assets serve before the Worker runs. `src/static-headers.test.ts` pins both to the same list. Still check `curl -sI` on staging for a page and a static file before cutover.
-- Staging access and noindex (#3638): gmsdash staging (now `gmspro.staging.barrels.gd`) sits behind the wildcard Cloudflare Access application over `*.staging.barrels.gd` like every other staging host (no per-host Access application is needed); the Worker checks no password and keeps sending noindex. A Worker has no Traefik to add `X-Robots-Tag`, so `wrangler.jsonc` `env.staging` uses the entry `staging-worker.mjs` (`src/lib/staging-headers.ts`) with `assets.run_worker_first`, which sends `X-Robots-Tag: noindex, nofollow` on every path including static files. Production uses `body-limit-worker.mjs` (request bodies capped at 2 MiB, 413 above it); staging applies the same cap inside `staging-worker.mjs`. There is no staging Worker secret for access.
+- Staging access and noindex (#3638): gmsdash staging (now `gmspro.staging.barrels.gd`) sits behind the wildcard Cloudflare Access application over `*.staging.barrels.gd` like every other staging host (no per-host Access application is needed); the Worker checks no password and keeps sending noindex. A Worker has no Traefik to add `X-Robots-Tag`, so `wrangler.jsonc` `env.staging` uses the entry `staging-worker.mjs` (`src/lib/staging-headers.ts`) with `assets.run_worker_first`, which sends `X-Robots-Tag: noindex, nofollow` on every path including static files. Production uses `body-limit-worker.mjs` (request bodies capped at 2 MiB, 413 above it); staging applies the same cap inside `staging-worker.mjs`. There is no staging Worker secret for access: a `STAGING_BASIC_AUTH` secret left on `gmsdash-web-staging` is not read and can be deleted.
 - Workflow: `.github/workflows/deploy-gmsdash-workers.yml` (staging when the `staging` branch moves, production as part of the `Production Pipeline` run of a published `v*` release, behind its one `production` approval; manual run from `staging` or a tag). The staging environment has its Cloudflare token (the staging deploy succeeded on 10 Dec 2026); without a token the deploy step fails and changes nothing.
 
 ## Owner steps
 
-1. In the GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN` (Workers and R2 edit; the same token as Events is fine if it is an environment secret) and variable `CLOUDFLARE_ACCOUNT_ID`; optional variable `SENTRY_DSN_GMSDASH`.
+1. In the GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN` (Workers and R2 edit; the same token as Events is fine if it is an environment secret) and variable `CLOUDFLARE_ACCOUNT_ID`; variable `SENTRY_DSN_GMSDASH` (without it the Worker reports no errors).
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/gmsdash exec wrangler r2 bucket create gmsdash-web-opennext-cache
@@ -35,13 +35,13 @@ only what differs for gmsdash.
    pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET   # production
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET          # production
    ```
-4. Run the workflow for staging, make sure the host is covered by the staging Access gate, then add the Custom Domain to `gmsdash-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/`, `/signin`, a meteogram as an entitled member, and `/runtime-env.js`.
+4. Run the workflow for staging, make sure the host is covered by the staging Access gate, then add the Custom Domain `gmspro.staging.barrels.gd` to `gmsdash-web-staging` (a record for the exact host overrides the wildcard; Docker stops receiving traffic). Do not attach the old name `gmsdash.staging.barrels.gd`: it must stay on Docker, which redirects it. If it is attached, remove it, or the staging journeys keep testing Docker while the Worker answers only on the old name. Check `/api/health`, `/`, `/signin`, a meteogram as an entitled member, and `/runtime-env.js`.
 4a. **Request body limit check, before the production domain is attached.** Do not attach the production domain until the released version answers 413 to an oversized request (#2351). Run the check on the staging Worker, after confirming the staging deploy run built the release commit (Actions, the `staging` run of `deploy-gmsdash-workers.yml`; its sha equals the tag's). Staging is behind Cloudflare Access: send the staging service token the same way the staging smoke does (`docs/env.md`, the staging Access service token row). POST a body of 2 MiB + 1 byte (`head -c 2097153 /dev/zero`) to `https://gmspro.staging.barrels.gd/csp-report`; expect 413. Any other answer means the release is not the expected one: stop, do not attach. A 403 or an Access login page means the service token was not sent.
 5. Production: first get the production bundle onto `gmsdash-web`. `wrangler secret put` can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `gmspro.barrels.gd` to `gmsdash-web` (and keep the 301 from `gmsdash.barrels.gd`, #4264). Keep Docker `web-gmsdash` for one release.
 
 ## Rollback
 
-Remove the Custom Domain from the Worker and re-create the DNS record for the host pointing at the droplet (proxied, as the other web hosts); the Docker service still answers. Sessions are host-only cookies exchanged for API tokens, so visitors stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Remove the Custom Domain from the Worker (Settings, Domains & Routes). The zone's wildcard record then answers for the host again and points at the droplet, so there is no record to create; if a record for the exact host is left under DNS, delete it. The Docker service still answers. Sessions are host-only cookies exchanged for API tokens, so visitors stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Observability and sign-in URLs (#3638)
 
@@ -53,7 +53,7 @@ The Staging Smoke journeys reach `gmspro.staging.barrels.gd` like every other st
 
 ## Not verified
 
-A production deploy, the staging Worker behind its domain, R2 cache population, the origin gate for Worker calls to the API (see the Events runbook), signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.
+A production deploy, the staging Worker behind its domain, R2 cache population, signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.
 
 ## Secret distinctness and the Worker flag (#3329)
 

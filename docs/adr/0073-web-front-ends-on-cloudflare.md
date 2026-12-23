@@ -254,6 +254,13 @@ guidance confirmed the split above; nothing moves back. Recorded here:
   Worker-only: they are the first production Workers, ahead of phases 2 to 4
   (go-live planned 28 Dec, #4265); the dashboard attach is interim until the
   ADR-0083 production tofu root exists. Phase 5 (auth) not started.
+- **Progress on 23 Dec 2026.** Phase 1: the three staging hosts are served by
+  Pages; production projects do not exist yet. Phases 2 to 4: production Workers
+  exist for all these apps since 22 Dec, without an address, so Docker still serves
+  them. The Worker-to-API origin gate works on staging. Before a signed-in app
+  moves, the API has to take a session's address from the trusted visitor headers,
+  because every Worker call arrives from one Cloudflare address
+  (`docs/operations/events-on-workers.md`).
 - **Next, in order:** production cutovers for phases 1 to 4, one host at a
   time; CMS media from the droplet's local volume to R2 (a single-disk copy
   today, so it comes before the other storage moves); uploads and backups from

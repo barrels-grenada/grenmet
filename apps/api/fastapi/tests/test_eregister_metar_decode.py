@@ -61,6 +61,20 @@ def test_an_impossible_wind_or_gust_is_left_out() -> None:
     assert decode("070250G250KT").wind_gust_kt == 250
 
 
+@pytest.mark.parametrize("typed", ["99915G25KT", "999 15KT", "36115KT"])
+def test_a_direction_above_360_gives_no_wind(typed: str) -> None:
+    result = decode(f"METAR TGPY 221400Z {typed} 9999 BKN040 27/23 Q1014")
+    assert (result.wind_direction_deg, result.wind_variable) == (None, False)
+    assert (result.wind_speed_kt, result.wind_gust_kt) == (None, None)
+    assert (result.visibility_m, result.ceiling_ft) == (9999, 4000)
+
+
+def test_a_visibility_is_not_read_as_the_start_of_a_wind() -> None:
+    result = decode("METAR TGPY 221400Z 0800 5KT BKN040 27/23 Q1014")
+    assert (result.visibility_m, result.wind_speed_kt) == (800, None)
+    assert decode("36015KT 9999").wind_direction_deg == 360
+
+
 def test_cavok_is_clear_and_variable_wind_has_no_direction() -> None:
     result = decode("METAR TGPY 191200Z VRB02KT CAVOK 30/24 Q1013")
     assert result.wind_variable

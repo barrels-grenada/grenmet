@@ -92,6 +92,10 @@ def test_a_dew_point_that_is_left_out_is_flagged_when_it_was_observed(
     [
         ("28/19", {"metar_dew_point"}),
         ("28/21", set()),
+        # As the register writes it.
+        ("///21", set()),
+        ("///19", {"metar_dew_point"}),
+        ("/////", {"metar_temperature"}),
         ("", {"metar_temperature"}),
     ],
 )

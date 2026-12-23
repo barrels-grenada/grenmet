@@ -3075,7 +3075,7 @@ observation with the saved ones 1 and 3 hours earlier (hour-to-hour warnings).
 It returns `expected_metar`, the METAR the observation implies, and when the
 workbook carries a typed `metar_text` it warns (field `metar_text`, codes
 `metar_*`) on every element that disagrees; these never change `valid`. A typed
-wind or temperature that is not possible (`out_of_range`), or a group before any
+wind (also its direction) or temperature that is not possible (`out_of_range`), or a group before any
 trend or remark that is not one a report can have (`invalid_format`; its `message`
 names the group), is an error, also in a NIL report. A blank inside a group is
 removed first. The

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .metar import _LAYER, _VERTICAL, _VISIBILITY, _WIND, main_groups
-from .value_limits import WIND_MAX_KT
+from .value_limits import WIND_DIRECTION_MAX, WIND_MAX_KT
 
 FlightCategory = Literal["VFR", "MVFR", "IFR", "LIFR"]
 
@@ -92,6 +92,8 @@ def decode(metar_text: str) -> DecodedMetar:
     for token in main_groups(metar_text):
         if wind := _WIND.match(token):
             raw_direction, raw_speed, raw_gust = wind.groups()
+            if raw_direction != "VRB" and int(raw_direction) > WIND_DIRECTION_MAX:
+                continue  # a typing error: its speed is not sure either
             variable = raw_direction == "VRB"
             direction = None if variable else int(raw_direction)
             speed = _possible_knots(raw_speed)

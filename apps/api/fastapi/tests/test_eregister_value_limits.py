@@ -1,5 +1,8 @@
 """One table of possible values for saving, importing and reading (#3041)."""
 
+import re
+import time
+
 import httpx
 import pytest
 from sqlalchemy import text
@@ -7,6 +10,8 @@ from sqlalchemy import text
 from src.auth.models import User
 from src.eregister import awc, metar, metar_decode, public, value_limits
 from src.eregister.dependencies import get_session
+from src.eregister.schemas import SynopWorkbook
+from src.iwxxm import aviation_rules
 from src.main import app
 from tests import test_eregister_cl1_import as cl1_tests
 from tests import test_eregister_daily_import as daily_tests
@@ -20,7 +25,7 @@ LIMIT_C = "the limit is -10 to 50 °C."
 LIMIT_KT = "the limit is 250 kt."
 LIKE_A_WIND = "Type it like 09015KT or 09015G25KT."
 LIKE_A_TEMPERATURE = "Type it like 28/21, or 28/// without a dew point."
-ANOTHER_GROUP = "If it is another group, check how it is typed."
+ANOTHER_GROUP = "If it is another group, check how it is typed or type it after RMK."
 
 # The change to a good report, the field, and the sentence that is shown next to it.
 IMPOSSIBLE = [
@@ -162,6 +167,18 @@ def test_the_metar_of_a_report_without_values_is_checked_too() -> None:
             for typed in ("090300 KT", "090300 G 25KT", "090 300 KT", "0803 00KT")
         ),
         *(
+            (typed, "METAR wind direction 999° is not possible: the limit is 360°.")
+            for typed in ("99915KT", "999 15KT", "99915G25KT")
+        ),
+        *(
+            (
+                typed,
+                f"METAR wind direction ({typed}) {degrees}° is not possible: "
+                f"the limit is 360°. {LIKE_A_WIND}",
+            )
+            for typed, degrees in (("99915KTS", 999), ("361//KT", 361))
+        ),
+        *(
             (typed, f"METAR {read} is not possible: {LIMIT_KT} {LIKE_A_WIND}")
             for typed, read in (
                 ("090300KTS", "wind (090300KTS) 300 kt"),
@@ -212,8 +229,10 @@ def test_an_impossible_number_is_refused_in_any_form_of_the_group(
         "140P99GP99KT",
         "09012MPS",
         "/////KT",
+        "//////KT",
         "///15KT",
         "090//KT",
+        "36015KT",
         "8/1",
         "1/2",
         "28/",
@@ -248,10 +267,51 @@ def test_a_possible_number_in_another_form_is_not_refused(group: str) -> None:
             for word in ("RMKS", "RMK:", "REMARKS", "REMARKS:", "TEMPO", "NOSIG=")
         ),
         "METAR TGPY 191200Z 09015KT 9999 R10 RWY10L R10LL/1200 R88////// 28/21 Q1013",
+        "METAR CCA TGPY 191200Z 09015KT ////NDV FEW018 28/21 Q1013",
+        "SPECI CCB TGPY 191217Z 09015KT 9999 FEW018 28/21 Q1013 WS TKOF RWY10",
+        "METAR CC A TGPY 191200Z 09015KT 9999 FEW018 28/21 Q1013 WS LDG RWY10L",
     ],
 )
 def test_every_other_group_of_a_report_is_left_alone(report: str) -> None:
     assert errors(report) == []
+
+
+@pytest.mark.parametrize(
+    ("form", "group"),
+    [
+        (form, group)
+        for form, groups in (
+            (aviation_rules.WIND, "/////KT ///15KT 090//KT 09015G25MPS VRB02KT"),
+            (aviation_rules.WIND_VARIATION, "060V120 350V360"),
+            (aviation_rules.VISIBILITY, "//// ////NDV ////SW 9999NDV 1200NE 0800"),
+            (aviation_rules.RVR, "R10/1200 R10L/P2000 R28R/M0050V1000D"),
+            (aviation_rules.CLOUD, "FEW018TCU OVC///CB BKN008/// SCT///"),
+            (aviation_rules.VERTICAL_VIS, "VV001 VV///"),
+            (aviation_rules.WEATHER, "-RASNGSPL VCTS +FC TSRAGR BLSN UP"),
+            (aviation_rules.RECENT, "RETS RETSGR REFZDZ REBLSN"),
+            (aviation_rules.WINDSHEAR, "WS ALL RWY10 RWY28L"),
+            (aviation_rules.TEMPERATURE, "28/ 28/21 M05/M10"),
+            (aviation_rules.QNH, "Q1013 A2992"),
+            (re.compile("|".join(aviation_rules.SKY_STATES)), "NSC NCD SKC CLR //////"),
+        )
+        for group in groups.split()
+    ],
+)
+def test_every_form_the_aviation_reports_take_can_be_typed(
+    form: re.Pattern[str], group: str
+) -> None:
+    assert form.match(group)
+    assert errors(group) == []
+
+
+def test_a_very_long_text_is_read_quickly() -> None:
+    """Each step once copied all the steps before it."""
+    started = time.process_time()
+    groups = metar.main_groups("METAR TGPY 191200Z " + "09015 KT " * 10_000)
+    unread = metar.impossible(SynopWorkbook.model_construct(metar_text="HI " * 20_000))
+    assert time.process_time() - started < 5
+    assert groups[2:] == ["191200Z", *["09015KT"] * 10_000]
+    assert len(unread) == 1
 
 
 @pytest.mark.parametrize(
@@ -343,6 +403,9 @@ def test_a_temperature_that_cannot_be_read_is_refused(group: str) -> None:
         ("28/ 2I", ["2I"]),
         ("090300 KMH", ["090300", "KMH"]),
         ("28/21 /60", ["/60"]),
+        ("0800 5KT", ["5KT"]),
+        ("999V120", ["999V120"]),
+        ("METAR CCA COR TGPY", ["TGPY"]),
         ("9999 TGPY", ["TGPY"]),
     ],
 )
@@ -447,6 +510,12 @@ def test_a_blank_inside_a_group_changes_nothing(
         "99 99",
         "9999 15KT",
         "0800 30KT",
+        # A visibility, not the first digits of a wind.
+        "0800 5KT",
+        "1200 5KT",
+        "9999 5KT",
+        "0800 5G25KT",
+        "0800 5 KT",
         "15 25KT",
         "191200 KJFK",
         "K10G 222015Z",

@@ -73,7 +73,7 @@ _QNH = re.compile(r"^Q(\d{4})$")
 # Slashes are an element that was not observed. Without a direction only two or three
 # digits are a speed: 0905KT is 09005KT with a digit left out, not 905 kt.
 _ANY_WIND = re.compile(
-    r"^(?:(?:VRB|///|\d{3})(?:P?(\d{2,4})|//)|P?(\d{2,3}))"
+    r"^(?:(VRB|///|\d{3})(?:P?(\d{2,4})|///?)|P?(\d{2,3}))"
     r"(?:G(?:P?(\d{2,4})|//))?(KTS?|MPS)$"
 )
 _ANY_TEMPERATURE = re.compile(
@@ -85,33 +85,36 @@ _GROUP = re.compile(
     r"^(?:METAR|SPECI|COR|CC[A-Z]|AUTO|NIL|\d{6}Z|TEMPO|BECMG|NOSIG"
     # Wind: 09015KT, 09015G25KT, VRB02KT, and its variation 060V120.
     r"|(?:VRB|(?:[0-2]\d|3[0-6])\d)(?:\d\d|[1-9]\d\d)(?:G(?:\d\d|[1-9]\d\d))?(?:KT|MPS)"
-    r"|\d{3}V\d{3}|WS|ALL|WS\d{3}/\d{5}KT"
+    r"|(?:[0-2]\d|3[0-6])\dV(?:[0-2]\d|3[0-6])\d|WS|TKOF|LDG|ALL|WS\d{3}/\d{5}KT"
     # Visibility (1 1/2SM is joined to 11/2SM: nothing reads miles), and runways:
     # visual range, state.
-    r"|CAVOK|\d{4}(?:NDV|[NS]?[EW]?)|[PM]?\d{1,3}(?:/\d{1,2})?SM|////SM|\d{1,2}KM"
+    r"|CAVOK|(?:\d{4}|////)(?:NDV|[NS]?[EW]?)"
+    r"|[PM]?\d{1,3}(?:/\d{1,2})?SM|////SM|\d{1,2}KM"
     r"|RWY|R(?:WY)?\d\d[LCR]{0,2}(?:/(?:[PM]?\d{4}(?:V[PM]?\d{4})?(?:FT)?/?[UDN]?|/{4,5}"
     r"|[\d/]{6}|CLRD(?:[\d/]{2})?))?|(?:R/)?SNOCLO"
     # Weather, also recent; the colour of a military aerodrome.
     r"|RE//|BLU|WHT|GRN|YLO|AMB|RED"
     r"|(?:[+-]|VC|RE)?(?=[A-Z])(?:MI|BC|PR|DR|BL|SH|TS|FZ)?"
-    r"(?:DZ|RA|SN|SG|PL|IC|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS){0,3}"
+    r"(?:DZ|RA|SN|SG|PL|IC|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*"
     # Cloud.
     r"|(?:FEW|SCT|BKN|OVC)(?:\d{3}|///)(?:CB|TCU|///)?|///\d{3}(?:CB|TCU|///)?"
     r"|///(?:///)?(?:CB|TCU|///)?|VV(?:\d{3}|///)|NSC|NCD|SKC|CLR"
     # Temperature and dew point, pressure, sea; an element that was not observed.
     r"|M?\d\d/(?:M?\d\d|//)?|[QA](?:\d{4}|////)|QFE\d{3,4}(?:\.\d)?|W(?:M?\d\d|//)/[SH/][\d/]{1,3}"
-    r"|//|////|/////)$"
+    r"|//|/////)$"
 )
 _STATION = re.compile(r"^(?:[A-Z]{4}|K[A-Z\d]{3})$")
-_BEFORE_STATION = re.compile(r"^(?:METAR|SPECI)?(?:COR)?$")
+_BEFORE_STATION = re.compile(r"^(?:METAR|SPECI)?(?:COR|CC[A-Z])?$")
+LONGEST_START = 9  # METARCCA has 8 letters, so nine tokens are more than that
 LONGEST_SPLIT = 5  # VRB 05 G 15 KT
+VISIBILITY_STEP = 50  # the finest step a visibility is reported in
 # Only for the words of the message, not for what is refused.
 _LIKE_WIND = re.compile(r"^(?:VRB|K|G\d)|\d[GK]|KTS?$|MPS")
 _LIKE_TEMPERATURE = re.compile(r"\d.*[/-]|[/-].*\d|^\d\d$")
 _WIND_FORM = "Type it like 09015KT or 09015G25KT."
 _TEMPERATURE_FORM = "Type it like 28/21, or 28/// without a dew point."
-_ANOTHER_GROUP = "If it is another group, check how it is typed."
-_CHECK_GROUP = "Check how it is typed."
+_ANOTHER_GROUP = "If it is another group, check how it is typed or type it after RMK."
+_CHECK_GROUP = "Check how it is typed, or type it after RMK."
 SHOWN_GROUP = 20
 
 
@@ -448,8 +451,9 @@ def _whole_degrees(token: str) -> int:
     return -int(token[1:]) if token.startswith(("M", "-")) else int(token)
 
 
-def _is_group(token: str, before: str) -> bool:
-    """Whether a token is a whole group; ``before`` is what stands before it."""
+def _is_group(token: str, tokens: list[str], at: int) -> bool:
+    """Whether a token is a whole group; ``tokens`` up to ``at`` stand before it."""
+    before = "".join(tokens[: min(at, LONGEST_START)])
     station = _STATION.match(token) and _BEFORE_STATION.match(before)
     return bool(station or _GROUP.match(token))
 
@@ -459,29 +463,47 @@ def _is_number(token: str) -> bool:
     return bool(_ANY_WIND.match(token) or _ANY_TEMPERATURE.match(token))
 
 
-def _joined(tokens: list[str]) -> tuple[str, ...]:
+def _can_be_visibility(token: str) -> bool:
+    return bool(_VISIBILITY.match(token)) and (
+        int(token) % VISIBILITY_STEP == 0 or int(token) == VISIBILITY_METAR_TOP
+    )
+
+
+def _joined(tokens: list[str]) -> list[str]:
     """The groups that were typed, without the blanks inside them.
 
     One rule: of all ways to join neighbours, the one that leaves the fewest tokens
     unread, then the fewest in another form, then the fewest joined. Neighbours are
     joined only into a group that can be read, and never two plain numbers: 28 21 is a
-    temperature without its slash, not a visibility of 2821 m.
+    temperature without its slash, not a visibility of 2821 m. Nor a visibility and a
+    wind: 0800 5KT is not 08005KT.
     """
-    best: list[tuple[tuple[int, int, int], tuple[str, ...]]] = [((0, 0, 0), ())]
+    # For each place, the cost of the best way to it and where its last group starts.
+    best: list[tuple[tuple[int, int, int], int]] = [((0, 0, 0), 0)]
     for end in range(1, len(tokens) + 1):
         ways = []
         for start in range(max(0, end - LONGEST_SPLIT), end):
             word = "".join(tokens[start:end])
             blanks = end - start - 1
-            group = _is_group(word, "".join(tokens[:start]))
+            group = _is_group(word, tokens, start)
             read = group or _is_number(word)
-            if blanks and (not read or word.isdecimal()):
+            if blanks and (
+                not read
+                or word.isdecimal()
+                or (_can_be_visibility(tokens[start]) and _ANY_WIND.match(word))
+            ):
                 continue
-            (unread, other, joins), groups = best[start]
+            unread, other, joins = best[start][0]
             cost = (unread + (not read), other + (not group), joins + blanks)
-            ways.append((cost, (*groups, word)))
-        best.append(min(ways, key=lambda way: way[0]))
-    return best[-1][1]
+            ways.append((cost, start))
+        best.append(min(ways))
+    groups: list[str] = []
+    end = len(tokens)
+    while end:
+        start = best[end][1]
+        groups.append("".join(tokens[start:end]))
+        end = start
+    return groups[::-1]
 
 
 def main_groups(typed: str) -> list[str]:
@@ -491,7 +513,7 @@ def main_groups(typed: str) -> list[str]:
     decoder read the same groups.
     """
     tokens = main_body([t for t in re.split(r"[\s=]+", typed.upper()) if t])
-    return main_body(list(_joined(tokens)))
+    return main_body(_joined(tokens))
 
 
 def _unreadable(token: str) -> tuple[str, str]:
@@ -508,13 +530,14 @@ def _unreadable(token: str) -> tuple[str, str]:
     )
 
 
-def _group_problems(token: str, before: str) -> list[tuple[str, str]]:
-    """(code, sentence) for a typed group that cannot be saved."""
+def _group_problems(groups: list[str], at: int) -> list[tuple[str, str]]:
+    """(code, sentence) for the typed group ``at`` this place if it cannot be saved."""
+    token = groups[at]
     standard = _WIND.match(token) or _TEMPERATURE.match(token)
     named = "" if standard else f" ({token})"
     problems: list[str | None]
     if wind := _ANY_WIND.match(token):
-        directed, alone, gust, unit = wind.groups()
+        direction, directed, alone, gust, unit = wind.groups()
         indicator = "1" if unit == "MPS" else ""
         form = _WIND_FORM
         problems = [
@@ -522,6 +545,9 @@ def _group_problems(token: str, before: str) -> list[tuple[str, str]]:
             for label, typed in (("wind", directed or alone), ("gust", gust))
             if typed is not None
         ]
+        if direction and direction.isdecimal():
+            label = f"METAR wind direction{named}"
+            problems.insert(0, value_limits.direction_problem(label, int(direction)))
     elif pair := _ANY_TEMPERATURE.match(token):
         air, dew, dew_alone = pair.groups()
         form = _TEMPERATURE_FORM
@@ -533,7 +559,7 @@ def _group_problems(token: str, before: str) -> list[tuple[str, str]]:
             if typed not in (None, "//")
         ]
     else:
-        return [] if _is_group(token, before) else [_unreadable(token)]
+        return [] if _is_group(token, groups, at) else [_unreadable(token)]
     hint = "" if standard else f" {form}"
     return [("out_of_range", f"{problem}{hint}") for problem in problems if problem]
 
@@ -549,9 +575,7 @@ def impossible(workbook: SynopWorkbook) -> list[SynopValidationIssue]:
     """
     groups = main_groups(workbook.metar_text or "")
     found = [
-        problem
-        for at, group in enumerate(groups)
-        for problem in _group_problems(group, "".join(groups[:at]))
+        problem for at in range(len(groups)) for problem in _group_problems(groups, at)
     ]
     return [
         SynopValidationIssue(field=FIELD, code=code, message=message)
@@ -724,14 +748,19 @@ def _temperature_issues(
     typed = next((m for t in tokens if (m := _TEMPERATURE.match(t))), None)
     if want.temperature is None and want.dew_point is None:
         return []
-    if typed is None:
+    dew = typed.group(2) if typed else None
+    if typed is None and want.temperature is None:
+        # ///21, as ``text`` writes a dew point without an air temperature.
+        alone = (m.group(3) for t in tokens if (m := _ANY_TEMPERATURE.match(t)))
+        dew = next(filter(None, alone), None)
+    if typed is None and dew is None:
         return [
             _warn(
                 "metar_temperature", "The METAR has no temperature and dew point group."
             )
         ]
     found: list[SynopValidationIssue] = []
-    if want.temperature is not None and typed.group(1) not in want.temperature:
+    if typed and want.temperature and typed.group(1) not in want.temperature:
         shown = "/".join(sorted(want.temperature))
         found.append(
             _warn(
@@ -739,7 +768,6 @@ def _temperature_issues(
                 f"METAR temperature {typed.group(1)} differs from the observation ({shown}; 0.5 rounds up).",
             )
         )
-    dew = typed.group(2)
     if want.dew_point is not None and dew not in want.dew_point:
         shown = "/".join(sorted(want.dew_point))
         found.append(

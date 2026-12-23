@@ -222,6 +222,24 @@ describe("AlertsPanel", () => {
       "Extreme",
     ],
     [
+      "with a higher level that goes on after the next part starts",
+      [
+        part("Extreme", "Red until evening", "2026-12-23T22:00:00Z"),
+        coming("Moderate", "Yellow from two"),
+      ],
+      "Red until eveningNext part starts Wed 14:00 AST, up to Extreme",
+      "Extreme",
+    ],
+    [
+      "before it starts, with a first part that goes on",
+      [
+        part("Severe", "Orange from ten", TOMORROW, TEN),
+        coming("Moderate", "Yellow from two"),
+      ],
+      "Orange from tenStarts Wed 10:00 AST. Next part starts Wed 14:00 AST, up to Severe",
+      "Severe",
+    ],
+    [
       "with a lower level to come",
       [part("Severe", "Swells"), coming("Minor", "Swells ease")],
       "SwellsNext part starts Wed 14:00 AST, up to Minor",

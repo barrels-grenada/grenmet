@@ -17,6 +17,14 @@ import { readPages } from "@/lib/read-pages";
 // The keys start with the generated ones, so invalidating a list refreshes these.
 // readPages retries each page itself. Never replay a refused list.
 
+/** For a list that is not paged: once more after a failure, but never after a refusal. */
+export function onceMoreUnlessRefused(
+  failures: number,
+  error: ResponseError
+): boolean {
+  return error.status !== 401 && error.status !== 403 && failures < 1;
+}
+
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 
 /**

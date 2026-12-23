@@ -20,7 +20,7 @@ interface WarningLine {
   alert: CapPublicAlert;
   /** The most severe of the parts that are in effect at `moment`. */
   info: CapInfo | undefined;
-  /** What starts after `moment`: when the first of it does, and how high it goes. */
+  /** The next start after `moment`, and the highest level the warning has from then on. */
   later: { from: number; upTo: CapSeverity } | null;
   /** Now, or the start of a warning that has not begun. */
   moment: number;
@@ -28,8 +28,9 @@ interface WarningLine {
 }
 
 /** A missing or unreadable time neither ends a part nor delays it. */
-function isOver(part: CapInfo, now: number): boolean {
-  return Date.parse(part.expires ?? "") <= now;
+function endOf(part: CapInfo): number {
+  const end = Date.parse(part.expires ?? "");
+  return Number.isNaN(end) ? Number.POSITIVE_INFINITY : end;
 }
 
 function startOf(part: CapInfo): number {
@@ -56,21 +57,20 @@ const levelOf = (parts: readonly CapInfo[]): CapSeverity =>
  */
 function lineOf(alert: CapPublicAlert, now: number): WarningLine | null {
   const parts = alert.info ?? [];
-  const open = parts.filter((part) => !(isOver(part, now) || isCleared(part)));
+  const open = parts.filter((part) => endOf(part) > now && !isCleared(part));
   if (parts.length > 0 && open.length === 0) return null;
   const first = Math.min(...open.map(startOf));
   const started = open.length === 0 || first <= now;
   const moment = started ? now : first;
   const speaking = open.filter((part) => startOf(part) <= moment);
-  const later = open.filter((part) => startOf(part) > moment);
+  const from = Math.min(...open.map(startOf).filter((start) => start > moment));
   const level = levelOf(speaking);
   return {
     alert,
     info: speaking.find((part) => (part.severity ?? "Unknown") === level),
-    later:
-      later.length > 0
-        ? { from: Math.min(...later.map(startOf)), upTo: levelOf(later) }
-        : null,
+    later: Number.isFinite(from)
+      ? { from, upTo: levelOf(open.filter((part) => endOf(part) > from)) }
+      : null,
     moment,
     started,
   };

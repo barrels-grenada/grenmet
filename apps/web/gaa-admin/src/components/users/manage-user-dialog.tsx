@@ -57,7 +57,7 @@ import {
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
-import { rememberUser } from "./use-all-pages";
+import { onceMoreUnlessRefused, rememberUser } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
 import { roleNameOf } from "./users-row";
@@ -450,7 +450,7 @@ function ManageUser({
   // Read again each time Manage is opened: the table can be a minute old.
   const assignmentsQuery = useAuthGetRoleAssignments(
     { query: { user_id: user.id } },
-    { query: { enabled: open, staleTime: 0 } }
+    { query: { enabled: open, retry: onceMoreUnlessRefused, staleTime: 0 } }
   );
   const assignments = assignmentsQuery.data?.data ?? [];
   const rolesById = new Map(roles.map((r) => [r.id, r]));

@@ -55,7 +55,11 @@ import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
-import { useAllRoles, useAllUsers } from "./use-all-pages";
+import {
+  onceMoreUnlessRefused,
+  useAllRoles,
+  useAllUsers,
+} from "./use-all-pages";
 import { usersColumns } from "./users-columns";
 import {
   roleFilterOptions,
@@ -246,7 +250,10 @@ export function UsersManager() {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
-  const assignmentsQuery = useAuthGetRoleAssignments({});
+  const assignmentsQuery = useAuthGetRoleAssignments(
+    {},
+    { query: { retry: onceMoreUnlessRefused } }
+  );
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
   const rolesGap = rolesQuery.data?.gap ?? null;

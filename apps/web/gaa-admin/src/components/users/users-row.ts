@@ -74,16 +74,12 @@ export function toUserRows(
   assignments: UserRoleAssignmentPublic[]
 ): UserRow[] {
   const roleNameById = new Map(roles.map((role) => [role.id, role.name]));
-  const roleNamesByUserId = new Map<string, string[]>();
+  const roleIdsByUserId = new Map<string, Set<string>>();
   for (const assignment of assignments) {
     if (assignment.is_effective === false) continue;
-    const roleName = roleNameOf(
-      assignment.role_id,
-      roleNameById.get(assignment.role_id)
-    );
-    const list = roleNamesByUserId.get(assignment.user_id) ?? [];
-    if (!list.includes(roleName)) list.push(roleName);
-    roleNamesByUserId.set(assignment.user_id, list);
+    const held = roleIdsByUserId.get(assignment.user_id) ?? new Set();
+    held.add(assignment.role_id);
+    roleIdsByUserId.set(assignment.user_id, held);
   }
 
   return users.map((user) => {
@@ -93,7 +89,9 @@ export function toUserRows(
       name: fullName(user),
       email: user.email,
       username: user.username,
-      roles: roleNamesByUserId.get(user.id) ?? [],
+      roles: [...(roleIdsByUserId.get(user.id) ?? [])].map((id) =>
+        roleNameOf(id, roleNameById.get(id))
+      ),
       isSuperuser: user.is_superuser ?? false,
       status: user.is_active === false ? "Deactivated" : "Active",
       joinedDate,

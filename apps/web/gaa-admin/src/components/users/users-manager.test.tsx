@@ -389,6 +389,16 @@ describe("toUserRows", () => {
     ]);
   });
 
+  it("counts by the role, not by the start of its id, and each role once", () => {
+    const start = "3f2b9c1a-0000-4000-8000-00000000000";
+    const twins = ["1", "2", "2"].map((end, index) => ({
+      id: `a-${index}`,
+      role_id: `${start}${end}`,
+      user_id: "u-1",
+    })) as Parameters<typeof toUserRows>[2];
+    expect(toUserRows(users, [], twins)[0]?.roles).toHaveLength(2);
+  });
+
   it("derives filter options from the live role list", () => {
     expect(roleFilterOptions(roles)).toEqual(["All", "staff", "hr-admin"]);
     expect(statusFilterOptions).toEqual(["All", "Active", "Deactivated"]);
@@ -880,6 +890,33 @@ it("does not say that nobody matches while the list may be out of date", async (
   ).toBeInTheDocument();
   expect(screen.queryByText("No staff match these filters")).toBeNull();
   expect(screen.getByText(OUT_OF_DATE)).toBeVisible();
+});
+
+it("asks once for the roles that people have when that is refused", async () => {
+  const asked = vi.fn();
+  server.use(
+    http.get(ASSIGNMENTS, () => {
+      asked();
+      return HttpResponse.json({ detail: "Not allowed" }, { status: 403 });
+    })
+  );
+  // The settings of the portal, which try a failed query once more.
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: 1, retryDelay: 10 } },
+        })
+      }
+    >
+      <UsersManager />
+    </QueryClientProvider>
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You do not have permission to manage users."
+  );
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(asked).toHaveBeenCalledOnce();
 });
 
 it("gives the keyboard back to the row when Manage closes", async () => {

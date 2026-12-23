@@ -1,9 +1,9 @@
-import type { UserPublic } from "@barrelsgd/api-client";
+import type { ResponseError, UserPublic } from "@barrelsgd/api-client";
 import { authGetUsersQueryKey } from "@barrelsgd/api-client";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { Pages } from "@/lib/read-pages";
-import { rememberUser } from "./use-all-pages";
+import { onceMoreUnlessRefused, rememberUser } from "./use-all-pages";
 
 const KEY = [...authGetUsersQueryKey({}), "all-pages"];
 const person = (id: string, is_active = true) =>
@@ -18,6 +18,23 @@ function listOf(...items: UserPublic[]) {
   });
   return client;
 }
+
+describe("onceMoreUnlessRefused", () => {
+  it.each([
+    [401, 0, false],
+    [403, 0, false],
+    [503, 0, true],
+    [503, 1, false],
+    [undefined, 0, true],
+  ])(
+    "after status %s and %i earlier failures: %s",
+    (status, failures, again) => {
+      expect(onceMoreUnlessRefused(failures, { status } as ResponseError)).toBe(
+        again
+      );
+    }
+  );
+});
 
 describe("rememberUser", () => {
   it("changes a person in their place", () => {

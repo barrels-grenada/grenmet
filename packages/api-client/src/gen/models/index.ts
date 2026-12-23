@@ -1800,6 +1800,8 @@ export type { TafNextWindow } from "./TafNextWindow.js";
 export type { TafPage } from "./TafPage.js";
 export type { TafPhenomenon } from "./TafPhenomenon.js";
 export { tafPhenomenon } from "./TafPhenomenon.js";
+export type { TafPlace } from "./TafPlace.js";
+export { tafPlace } from "./TafPlace.js";
 export type { TafProbScore } from "./TafProbScore.js";
 export type { TafProbWeatherScore } from "./TafProbWeatherScore.js";
 export type { TafProjectionScore } from "./TafProjectionScore.js";

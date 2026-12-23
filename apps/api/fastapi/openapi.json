@@ -107485,7 +107485,7 @@
           "aviationmet"
         ],
         "summary": "List TAFs",
-        "description": "Newest first, every message (TAF, AMD, CNL) of the archive.",
+        "description": "Newest first, every message (TAF, AMD, CNL) of the archive, each with its `place` among the TAFs of its aerodrome.",
         "operationId": "aviationmetListTafs",
         "security": [
           {
@@ -107542,6 +107542,18 @@
               ],
               "title": "Aerodrome"
             }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted.",
+              "default": false,
+              "title": "Current"
+            },
+            "description": "Only the TAFs whose `place` is `in_force`, `next` or `cancelled`, whenever they were drafted."
           },
           {
             "name": "page",
@@ -177314,6 +177326,17 @@
             "title": "Findings",
             "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
+          },
           "drafted_by": {
             "type": "string",
             "format": "uuid",
@@ -177412,6 +177435,7 @@
           "revision",
           "text",
           "findings",
+          "place",
           "drafted_by",
           "checked_by",
           "checked_at",
@@ -177843,6 +177867,17 @@
         ],
         "title": "TafPhenomenon"
       },
+      "TafPlace": {
+        "type": "string",
+        "enum": [
+          "in_force",
+          "next",
+          "replaced",
+          "cancelled"
+        ],
+        "title": "TafPlace",
+        "description": "Where a TAF stands among the others of its aerodrome."
+      },
       "TafProbScore": {
         "properties": {
           "element": {
@@ -178059,6 +178094,17 @@
             "title": "Findings",
             "description": "What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation)."
+          },
           "drafted_by": {
             "type": "string",
             "format": "uuid",
@@ -178144,6 +178190,7 @@
           "revision",
           "text",
           "findings",
+          "place",
           "drafted_by",
           "checked_by",
           "checked_at",

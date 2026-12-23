@@ -42,7 +42,7 @@ import { ERegisterWorkbook } from "./eregister-workbook";
 
 const EMAIL_BUTTON = /Email observation/u;
 const WIS2_BUTTON = /Send last obs/u;
-const EMAIL_PROMPT = /Email the observation of/u;
+const EMAIL_PROMPT = /Email this observation/u;
 const WIS2_PROMPT = /through wis2box/u;
 const REPEAT_PROMPT = /already sent to this target/u;
 const OBSERVATION = "11111111-1111-4111-8111-111111111111";

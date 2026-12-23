@@ -94,16 +94,6 @@ interface Props {
   expectedMetar?: string | null;
   issues: ValidationIssue[];
   metarPreview: string;
-  /** Asked when the clock gives another month by now for the day and hour typed before. */
-  month?: {
-    /** The date by the clock. */
-    byClock: string;
-    cancel: () => void;
-    /** The readings are for the date that the form shows. */
-    keep: () => void;
-    /** They are for the date by the clock. */
-    take: () => void;
-  };
   observedAt: string;
   onBack: () => void;
   onSaveStationSettings?: (
@@ -165,14 +155,12 @@ function issueSeverity(
   return matches.length > 0 ? "warning" : undefined;
 }
 
-const CONFIRM_TEXT: Record<SendTarget, (hour: string) => string> = {
-  email: (hour) =>
-    `Email the observation of ${hour} to the configured distribution list?`,
-  wis2: (hour) =>
-    `Queue the observation of ${hour} for WIS2 publication through wis2box?`,
+const CONFIRM_TEXT: Record<SendTarget, string> = {
+  email: "Email this observation to the configured distribution list?",
+  wis2: "Queue this observation for WIS2 publication through wis2box?",
 };
 
-function SendStatus({ hour, send }: { hour: string; send: SendController }) {
+function SendStatus({ send }: { send: SendController }) {
   const summary = describeSends(send.history);
   let confirmLabel = send.repeat ? "Send again" : "Confirm";
   if (send.pending !== null) confirmLabel = "Sending…";
@@ -185,8 +173,8 @@ function SendStatus({ hour, send }: { hour: string; send: SendController }) {
         >
           <p>
             {send.repeat
-              ? `The observation of ${hour} was already sent to this target. Send it again?`
-              : CONFIRM_TEXT[send.confirming](hour)}
+              ? "This observation was already sent to this target. Send it again?"
+              : CONFIRM_TEXT[send.confirming]}
           </p>
           <Button
             disabled={send.pending !== null}
@@ -243,7 +231,6 @@ function replacementText({
 
 function SaveConfirm({
   action,
-  alternative,
   busy,
   cancel,
   children,
@@ -251,8 +238,6 @@ function SaveConfirm({
   label,
 }: {
   action: string;
-  /** A second answer beside the first one. */
-  alternative?: { action: string; confirm: () => void };
   busy: boolean;
   cancel: () => void;
   children: ReactNode;
@@ -286,16 +271,6 @@ function SaveConfirm({
             {action}
           </Button>
         ) : null}
-        {alternative ? (
-          <Button
-            disabled={busy}
-            onClick={alternative.confirm}
-            type="button"
-            variant="outline"
-          >
-            {alternative.action}
-          </Button>
-        ) : null}
         <Button onClick={cancel} ref={goBack} type="button" variant="outline">
           Go back
         </Button>
@@ -319,7 +294,6 @@ export function ERegisterWorkbook({
   saveStatus,
   send,
   metarPreview,
-  month,
   expectedMetar,
   onBack,
   onValueChange,
@@ -332,8 +306,7 @@ export function ERegisterWorkbook({
   stationSettings = null,
 }: Props) {
   const saving = saveStatus === "saving";
-  const awaitingAnswer = replacement !== undefined || month !== undefined;
-  const hour = `${observedAt.replace("T", " ")} UTC`;
+  const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
     (issue) => (issue.severity ?? "error") === "error"
   );
@@ -500,7 +473,9 @@ export function ERegisterWorkbook({
                   </div>
                   <div>
                     <dt className="text-muted-foreground">Observation hour</dt>
-                    <dd className="font-medium tabular-nums">{hour}</dd>
+                    <dd className="font-medium tabular-nums">
+                      {observedAt.replace("T", " ")} UTC
+                    </dd>
                   </div>
                 </dl>
               </SectionCard>
@@ -602,7 +577,7 @@ export function ERegisterWorkbook({
               </Button>
               {canPublish ? (
                 <Button
-                  disabled={send.pending !== null || awaitingAnswer}
+                  disabled={send.pending !== null || awaitingReplacement}
                   onClick={() => send.request("wis2")}
                   type="button"
                   variant="ghost"
@@ -618,7 +593,7 @@ export function ERegisterWorkbook({
                   }
                   disabled={
                     send.pending !== null ||
-                    awaitingAnswer ||
+                    awaitingReplacement ||
                     emailBlocked !== null
                   }
                   onClick={() => send.request("email")}
@@ -630,7 +605,7 @@ export function ERegisterWorkbook({
                 </Button>
               ) : null}
               <Button
-                disabled={saving || approval?.busy || awaitingAnswer}
+                disabled={saving || approval?.busy || awaitingReplacement}
                 type="submit"
                 variant={approval ? "outline" : "default"}
               >
@@ -641,7 +616,7 @@ export function ERegisterWorkbook({
                 <Button
                   disabled={
                     saving ||
-                    awaitingAnswer ||
+                    awaitingReplacement ||
                     validationStatus === "checking" ||
                     send.pending !== null ||
                     approval.busy ||
@@ -656,21 +631,6 @@ export function ERegisterWorkbook({
               ) : null}
             </div>
           </div>
-          {month ? (
-            <SaveConfirm
-              action={`Use ${month.byClock.replace("T", " ")} UTC`}
-              alternative={{ action: `Keep ${hour}`, confirm: month.keep }}
-              busy={saving}
-              cancel={month.cancel}
-              confirm={month.take}
-              label="Confirm the month"
-            >
-              The day and hour were typed for {hour}. By the clock they are now{" "}
-              {month.byClock.replace("T", " ")} UTC. Which one are these
-              readings for? Nothing was saved or sent. Choose, then press the
-              button again.
-            </SaveConfirm>
-          ) : null}
           {replacement && !approval?.busy && (
             <SaveConfirm
               action="Replace it with my values"
@@ -691,7 +651,7 @@ export function ERegisterWorkbook({
               confirm={approval.confirm}
               label="Confirm approval"
             >
-              The observation of {hour} has {approval.warningCount}{" "}
+              This observation has {approval.warningCount}{" "}
               {approval.warningCount === 1 ? "note" : "notes"} (listed above).
               Approving saves it and queues it for WIS2 and email.
             </SaveConfirm>
@@ -714,7 +674,7 @@ export function ERegisterWorkbook({
               {emailBlocked}
             </p>
           ) : null}
-          <SendStatus hour={hour} send={send} />
+          <SendStatus send={send} />
           {saveStatus === "saved" && approval?.status !== "approved" && (
             <p className="text-muted-foreground text-xs" role="status">
               Draft saved. Approve it to send it to WIS2 and email.
@@ -778,7 +738,8 @@ export function ERegisterWorkbook({
               validation.
             </p>
             <code className="bg-muted text-muted-foreground block rounded-lg px-3 py-3 font-mono text-xs">
-              Pending validation · {station.number} · {hour}
+              Pending validation · {station.number} ·{" "}
+              {observedAt.replace("T", " ")} UTC
             </code>
           </div>
         </SectionCard>

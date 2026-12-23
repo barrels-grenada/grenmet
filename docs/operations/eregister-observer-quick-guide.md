@@ -52,11 +52,11 @@ This guide names no person and no contact: your GMS lead gives you those.
    For the next hour go back to **Observation archive** and press **New observation**: the form is
    empty again. Do not just change the hour. If the button says **Continue** with an hour, that hour is
    not saved yet.
-   Before you save, look at the date under **Observation hour**. You can key the coming hour from one
-   hour before it, also when a new day or month starts. An hour that you key earlier than that gets
-   a date of a month ago. If the form asks later which date the readings are for, choose the right
-   one, then press the button again. If a yellow note says that the hour is a day or more ago and you
-   are not entering a missed hour, correct the day and the hour.
+   Before you save, look at the date under **Observation hour**. You can save the coming hour from one
+   hour before it, also when a new day or month starts. Before that, the check says that the date is
+   in the future and nothing is saved: press the button again when it is time. If a yellow note says
+   that the hour is a day or more ago and you are not entering a missed hour, correct the day and the
+   hour.
 2. Keying a value in the upper cell of a column (for example gust, over wind
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that

@@ -227,6 +227,32 @@ describe("public weather warnings on the Now view", () => {
     ).toHaveTextContent("Flood Warning");
   });
 
+  it("say on the wall that one is in effect behind three worse ones to come", () => {
+    const reds = [1, 2, 3].map((n) => ({
+      ...wind,
+      identifier: `test-red-${n}`,
+      severity: "Extreme" as const,
+    }));
+    show(read({ inEffect: [flood], later: reds }), true);
+    expect(
+      within(panel()).getByRole("list", { name: "In effect" })
+    ).toHaveTextContent("Flood Warning");
+    expect(within(panel()).getAllByRole("listitem")).toHaveLength(WALL_LIMIT);
+    expect(panel()).toHaveTextContent("1 more on weather.example.test");
+    expect(panel()).not.toHaveTextContent("of them in effect");
+  });
+
+  it("are in doubt when the list on the screen is old by the browser's clock", () => {
+    vi.setSystemTime(new Date("2026-12-24T16:05:01Z"));
+    show(read({ inEffect: [flood] }));
+    expect(panel()).toHaveTextContent(
+      "Public warnings cannot be read right now."
+    );
+    expect(
+      within(panel()).getByRole("list", { name: "In effect when last read" })
+    ).toHaveTextContent("Flood Warning");
+  });
+
   it("are not in doubt on a computer whose clock is two minutes fast", async () => {
     vi.stubGlobal(
       "fetch",
@@ -285,7 +311,7 @@ describe("public weather warnings on the Now view", () => {
     const { unmount } = show(warnings, true);
     expect(within(panel()).getAllByRole("listitem")).toHaveLength(WALL_LIMIT);
     const more = within(panel()).getByText(
-      "The most severe are here, 2 more on weather.example.test"
+      "2 more on weather.example.test, 1 of them in effect"
     );
     // Above the list, so that no long list pushes it below the edge of the wall.
     expect(
@@ -321,5 +347,32 @@ describe("public weather warnings on the Now view", () => {
     vi.stubEnv("TZ", "Pacific/Auckland");
     const { container } = render(view);
     expect(container.textContent).toBe(server.body.textContent);
+  });
+});
+
+describe("long public warnings", () => {
+  const area = "Low ground beside every river and gully ".repeat(8).trim();
+  const event = "Flood Warning for rivers and gullies ".repeat(4).trim();
+
+  it.each([false, true])(
+    "are cut on the wall only, the areas at two lines (wall %s)",
+    (wall) => {
+      show(read({ inEffect: [{ ...flood, areas: [area], event }] }), wall);
+      for (const [text, lines] of [
+        [area, "line-clamp-2"],
+        [event, "line-clamp-1"],
+      ] as const) {
+        const line = within(panel()).getByText(text).closest("p");
+        expect(line?.classList.contains(lines)).toBe(wall);
+      }
+    }
+  );
+
+  it("leave the areas one line on the wall while the list cannot be read", async () => {
+    answers({ status: "unavailable" });
+    show(read({ inEffect: [{ ...flood, areas: [area] }] }), true);
+    await poll();
+    const line = within(panel()).getByText(area).closest("p");
+    expect(line?.classList.contains("line-clamp-1")).toBe(true);
   });
 });

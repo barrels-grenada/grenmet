@@ -399,3 +399,82 @@ describe("desk sections", () => {
     expect(screen.getByText("Baggage belt 2 stopped")).toBeInTheDocument();
   });
 });
+
+describe("two reads under way at once", () => {
+  const calm = picture();
+  const warned = picture({
+    sections: [{ key: "aviationmet", enabled: true, items: [warning] }],
+  });
+  /** Reads that answer when the test says so. */
+  const held = () => {
+    const reads: {
+      answer: (body: OpsPicture) => void;
+      fail: () => void;
+    }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            reads.push({
+              answer: (body) =>
+                resolve(new Response(JSON.stringify(body), { status: 200 })),
+              fail: () => reject(new Error("offline")),
+            });
+          })
+      )
+    );
+    return reads;
+  };
+  const settle = (act_: () => void) =>
+    act(async () => {
+      act_();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  const twoReads = async () => {
+    const reads = held();
+    render(<NowView initialPicture={calm} org="gaa" pollMs={1000} />);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(reads).toHaveLength(2);
+    return reads;
+  };
+
+  it.each([
+    ["last", [1, 0]],
+    ["first", [0, 1]],
+  ])(
+    "keep a new warning when the older, empty answer comes %s",
+    async (_, order) => {
+      const reads = await twoReads();
+      const bodies = [calm, warned];
+      for (const turn of order) {
+        await settle(() => reads[turn]?.answer(bodies[turn] ?? calm));
+      }
+      expect(screen.getByText(warning.title)).toBeInTheDocument();
+    }
+  );
+
+  it("do not call a fresh screen stale when the older read fails after", async () => {
+    const reads = await twoReads();
+    await settle(() => reads[1]?.answer(warned));
+    await settle(() => reads[0]?.fail());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("a picture dated in the future", () => {
+  it("never says what was active at a time that has not come", () => {
+    render(
+      <NowView
+        initialPicture={picture({ generated_at: "2026-12-16T12:05:00Z" })}
+        org="gaa"
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("an unknown time");
+    const aviation = screen.getByRole("region", { name: "Aviation warnings" });
+    expect(aviation).toHaveTextContent(
+      "This does not mean that there are none."
+    );
+    expect(aviation).not.toHaveTextContent("None was active");
+  });
+});

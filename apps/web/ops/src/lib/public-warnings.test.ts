@@ -4,6 +4,7 @@ import type {
   PublicWarnings,
 } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
+import type { PublicWarningsList } from "@/lib/public-warnings";
 import { learn, mostSevere, readFeed } from "@/lib/public-warnings";
 
 const NOW = Date.parse("2026-12-24T16:00:30Z");
@@ -95,6 +96,22 @@ describe("mostSevere", () => {
       inEffect: [mild[0]],
       later: [red],
       more: 3,
+      moreInEffect: 2,
+    });
+  });
+
+  it("keeps a place for one in effect behind worse ones that start later", () => {
+    const reds = [1, 2, 3].map((n) => ({
+      ...red,
+      identifier: `test-red-${n}`,
+    }));
+    expect(
+      mostSevere({ inEffect: [flood], later: [...reds, wind] }, 3)
+    ).toEqual({
+      inEffect: [flood],
+      later: reds.slice(0, 2),
+      more: 2,
+      moreInEffect: 0,
     });
   });
 
@@ -103,6 +120,7 @@ describe("mostSevere", () => {
     expect(mostSevere(all, Number.POSITIVE_INFINITY)).toEqual({
       ...all,
       more: 0,
+      moreInEffect: 0,
     });
   });
 });
@@ -132,5 +150,73 @@ describe("learn", () => {
       current: true,
       last: none,
     });
+  });
+});
+
+describe("readFeed, for a list a moment older than the screen", () => {
+  const ends = (identifier: string, expires: string): PublicWarning => ({
+    ...flood,
+    identifier,
+    expires,
+  });
+  const begins = (identifier: string, starts: string): PublicWarningLater => ({
+    ...wind,
+    identifier,
+    starts,
+  });
+
+  it("counts a start and an end that have come since the list was made", () => {
+    const read = readFeed(
+      feed({
+        groups: [
+          {
+            name: "Flood",
+            alerts: [
+              ends("test-ends-now", "2026-12-24T16:00:30Z"),
+              ends("test-ends-next", "2026-12-24T16:00:31Z"),
+            ],
+          },
+        ],
+        later: [
+          begins("test-starts-now", "2026-12-24T16:00:30Z"),
+          begins("test-starts-next", "2026-12-24T16:00:31Z"),
+        ],
+      }),
+      NOW
+    ) as PublicWarningsList;
+
+    expect(read.inEffect.map((one) => one.identifier)).toEqual([
+      "test-ends-next",
+      "test-starts-now",
+    ]);
+    expect(read.later.map((one) => one.identifier)).toEqual([
+      "test-starts-next",
+    ]);
+    // One that has begun is told like any in effect, with its end only.
+    expect(read.inEffect.some((one) => "starts" in one)).toBe(false);
+  });
+
+  it("names a warning once, by the stronger of its parts that run", () => {
+    const stronger: PublicWarningLater = {
+      ...begins("test-flood", "2026-12-24T16:00:00Z"),
+      severity: "Extreme",
+    };
+    const weaker: PublicWarningLater = {
+      ...begins("test-storm", "2026-12-24T16:00:00Z"),
+      severity: "Minor",
+    };
+    const read = readFeed(
+      feed({
+        groups: [{ name: "Flood", alerts: [flood, storm] }],
+        later: [stronger, weaker],
+      }),
+      NOW
+    ) as PublicWarningsList;
+
+    expect(read.inEffect.map((one) => [one.identifier, one.severity])).toEqual([
+      ["test-storm", "Extreme"],
+      ["test-flood", "Extreme"],
+    ]);
+    expect(read.later).toEqual([]);
   });
 });

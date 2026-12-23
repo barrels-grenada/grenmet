@@ -31,10 +31,18 @@ const bySeverity = (a: PublicWarning, b: PublicWarning) =>
 
 const isReal = ({ status }: PublicWarning) => status === "Actual";
 
+/** A part that has begun, as it is told among those in effect: without a start. */
+const asRunning = ({
+  group,
+  starts,
+  ...warning
+}: PublicWarningLater): PublicWarning => warning;
+
 /**
  * The public feed as the Now view shows it. The API decides what is in effect, what
- * starts later and what is gone; here only practice is set apart, so that it never
- * reaches a screen as a warning.
+ * starts later and what is gone. The list can be a little older than this moment, so a
+ * start or an end that has come since counts by the warning's own times. Practice is
+ * set apart, so that it never reaches a screen as a warning.
  */
 export function readFeed(
   feed: PublicWarnings,
@@ -44,33 +52,56 @@ export function readFeed(
   if (!(age <= OLD_MS && age >= -FUTURE_SKEW_MS)) {
     return { status: "unavailable" };
   }
+  const over = ({ expires }: PublicWarning) =>
+    expires !== null && Date.parse(expires) <= now;
+  const hasBegun = ({ starts }: PublicWarningLater) =>
+    Date.parse(starts) <= now;
   const started = feed.groups.flatMap((group) => group.alerts);
   const later = feed.later ?? [];
-  const practice = [...started, ...later].filter((one) => !isReal(one));
+  const running = [...started, ...later.filter(hasBegun).map(asRunning)]
+    .filter((one) => !over(one))
+    .sort(bySeverity);
+  const toCome = later.filter((one) => !(hasBegun(one) || over(one)));
+  const practice = [...running, ...toCome].filter((one) => !isReal(one));
+  const real = running.filter(isReal);
   return {
     asOf: feed.as_of,
-    inEffect: started.filter(isReal).sort(bySeverity),
-    later: later.filter(isReal),
+    // One line for one warning: of its parts that run, the strongest, as the API picks.
+    inEffect: real.filter(
+      (one, at) =>
+        real.findIndex((other) => other.identifier === one.identifier) === at
+    ),
+    later: toCome.filter(isReal),
     practice: new Set(practice.map((one) => one.identifier)).size,
     status: "ok",
   };
 }
 
 /**
- * The warnings for a screen that has room for `limit` of them: the most severe, whether
- * they are in effect or start later, so that a red one for tomorrow is never cut behind
- * yellow ones of today. Of two that are equal, the one in effect stays.
+ * The warnings for a screen that has room for `limit` of them. The most severe one in
+ * effect always has a place: a screen never names only what is still to come while
+ * something is there now. The other places go to the most severe, in effect or later,
+ * so that a red one for tomorrow is never cut behind yellow ones of today. Of two that
+ * are equal, the one in effect stays.
  */
 export function mostSevere(
   { inEffect, later }: Pick<PublicWarningsList, "inEffect" | "later">,
   limit: number
-): Pick<PublicWarningsList, "inEffect" | "later"> & { more: number } {
-  const all = [...inEffect, ...later].sort(bySeverity);
-  const shown = new Set<PublicWarning>(all.slice(0, limit));
+): Pick<PublicWarningsList, "inEffect" | "later"> & {
+  more: number;
+  moreInEffect: number;
+} {
+  const first: PublicWarning[] = [...inEffect].sort(bySeverity).slice(0, 1);
+  const rest = [...inEffect, ...later]
+    .filter((one) => !first.includes(one))
+    .sort(bySeverity);
+  const shown = new Set([...first, ...rest].slice(0, limit));
+  const kept = inEffect.filter((one) => shown.has(one));
   return {
-    inEffect: inEffect.filter((one) => shown.has(one)),
+    inEffect: kept,
     later: later.filter((one) => shown.has(one)),
-    more: all.length - shown.size,
+    more: inEffect.length + later.length - shown.size,
+    moreInEffect: inEffect.length - kept.length,
   };
 }
 
@@ -78,6 +109,19 @@ export function mostSevere(
 export interface PublicWarningsKnown {
   current: boolean;
   last: PublicWarningsList | null;
+}
+
+/**
+ * Whether the list on the screen may not be the present one: the screen got no answer,
+ * or by this browser's clock the list itself is old. A page that comes back after a
+ * sleep, or a copy kept on the way, holds the list of then.
+ */
+export function inDoubt(
+  { last }: PublicWarningsKnown,
+  unanswered: boolean,
+  now: number
+): boolean {
+  return unanswered || (last !== null && now - Date.parse(last.asOf) > OLD_MS);
 }
 
 /** An answer without the list (an older server) counts as a failed read. */

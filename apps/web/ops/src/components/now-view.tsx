@@ -1,7 +1,7 @@
 "use client";
 
 import type { PictureItemPublic } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickActions } from "@/components/quick-actions";
 import { AviationPanel, PublicPanel } from "@/components/warning-panels";
 import type { ScreenPicture } from "@/lib/picture";
@@ -13,7 +13,7 @@ import {
   WARNINGS_SECTION,
   warningsSection,
 } from "@/lib/picture";
-import { learn, PUBLIC_SITE } from "@/lib/public-warnings";
+import { inDoubt, learn, PUBLIC_SITE } from "@/lib/public-warnings";
 
 /** The aviation warnings must show a new warning within 30 s (#3783): poll at half that. */
 export const POLL_MS = 15_000;
@@ -294,6 +294,25 @@ function OtherSections({
 }
 
 /**
+ * The timer's read and the one after a saved form can be under way together. Each takes
+ * a turn and asks, when it has its answer, whether a later one answered before it: then
+ * its news is older than what is on the screen.
+ */
+function useTurns() {
+  const asked = useRef(0);
+  const answered = useRef(0);
+  return useCallback(() => {
+    asked.current += 1;
+    const turn = asked.current;
+    return () => {
+      if (turn < answered.current) return true;
+      answered.current = turn;
+      return false;
+    };
+  }, []);
+}
+
+/**
  * The Now view: the aviation and the public warnings side by side, then one card per
  * section. It re-reads them on a timer. A failed refresh keeps the last picture and
  * says so, so a stale screen never passes for a live one, and an unread list of
@@ -324,7 +343,10 @@ export function NowView({
   // page, by the server's clock: comparing the two would call it old at once.
   const [readHere, setReadHere] = useState(now);
 
+  const takeTurn = useTurns();
+
   const refresh = useCallback(async () => {
+    const overtaken = takeTurn();
     const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
     try {
       const response = await fetch(
@@ -337,17 +359,19 @@ export function NowView({
       }
       if (!response.ok) throw new Error(`status ${response.status}`);
       const next = (await response.json()) as ScreenPicture;
+      if (overtaken()) return;
       setPicture(next);
       setPublicWarnings((known) => learn(known, next.public_warnings));
       setLastGood(new Date());
       setReadHere(Date.now());
       setFailed(false);
     } catch {
+      if (overtaken()) return;
       setFailed(true);
     } finally {
       timeout.clear();
     }
-  }, [org, wall]);
+  }, [org, takeTurn, wall]);
 
   useEffect(() => {
     const timer = setInterval(refresh, pollMs);
@@ -371,17 +395,12 @@ export function NowView({
   }, []);
   const generated = Date.parse(picture.generated_at);
   // Missing, unreadable or future-dated (over 1 minute) generation time is untrustworthy too.
-  const dataOld =
-    !Number.isFinite(generated) ||
-    now - generated > DATA_STALE_MS ||
-    generated - now > FUTURE_SKEW_MS;
+  const dated = Number.isFinite(generated) && generated - now <= FUTURE_SKEW_MS;
+  const dataOld = !dated || now - generated > DATA_STALE_MS;
   const lastGoodAt = lastGood.getTime();
-  const shownSince =
-    dataOld && Number.isFinite(generated) ? generated : lastGoodAt;
-  const shownAt =
-    dataOld && !Number.isFinite(generated)
-      ? null
-      : formatTime(new Date(shownSince).toISOString());
+  const shownSince = dataOld && dated ? generated : lastGoodAt;
+  // Without a time to trust, nothing is said about what was so at some moment.
+  const shownAt = dated ? formatTime(new Date(shownSince).toISOString()) : null;
   const unanswered = failed || now - readHere > staleMs;
   const stale = unanswered || dataOld;
 
@@ -455,7 +474,7 @@ export function NowView({
             known={publicWarnings}
             site={publicSite}
             size={size}
-            stale={unanswered}
+            stale={inDoubt(publicWarnings, unanswered, now)}
             wall={wall}
           />
         </div>

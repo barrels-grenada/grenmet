@@ -28,8 +28,9 @@ export interface PanelSize {
 }
 
 /**
- * Nobody can scroll the wall: it names the most severe, with all their areas, and says
- * how many more there are. Three with long lists of areas still fit on 1080p.
+ * Nobody can scroll the wall: it names the most severe and says how many more there
+ * are. A long name gets one line and long areas two, one while the list cannot be
+ * read and its notice takes room: so three fit on 1080p.
  */
 export const WALL_LIMIT = 3;
 
@@ -170,11 +171,13 @@ export function AviationPanel({
 
 /** One public warning in the order of the public site: level, what, where, when. */
 function PublicWarningItem({
+  current,
   site,
   size,
   wall,
   warning,
 }: {
+  current: boolean;
   site: string;
   size: PanelSize;
   wall: boolean;
@@ -189,6 +192,8 @@ function PublicWarningItem({
       ? `Starts ${formatDayTime(warning.starts)}, until ${until}`
       : `Until ${until}`;
   const text = "flex min-w-0";
+  // On the wall a long text ends in "…"; the public page has all of it.
+  const cut = (lines: string) => (wall ? `${lines} break-words` : "");
   // The wall sets two facts on a line, so that every warning it names fits the screen.
   const row = wall
     ? `${text} flex-wrap items-center gap-x-4`
@@ -203,7 +208,7 @@ function PublicWarningItem({
           >
             {warningLevelHeading(level)}
           </p>
-          <p className={size.title}>
+          <p className={`${size.title} ${cut("line-clamp-1")}`}>
             {wall ? (
               warning.event
             ) : (
@@ -223,7 +228,9 @@ function PublicWarningItem({
           </p>
         </div>
         <div className={row}>
-          <p className={size.body}>
+          <p
+            className={`${size.body} ${cut(current ? "line-clamp-2" : "line-clamp-1")}`}
+          >
             {warning.areas.length > 0 ? warning.areas.join(", ") : EVERYWHERE}
           </p>
           <p className={`font-medium ${size.body}`}>{when}</p>
@@ -234,12 +241,14 @@ function PublicWarningItem({
 }
 
 function PublicWarningList({
+  current,
   label,
   site,
   size,
   wall,
   warnings,
 }: {
+  current: boolean;
   label: string;
   site: string;
   size: PanelSize;
@@ -253,6 +262,7 @@ function PublicWarningList({
       <ul aria-label={label} className="space-y-2">
         {warnings.map((warning) => (
           <PublicWarningItem
+            current={current}
             key={`${warning.identifier} ${"starts" in warning ? warning.starts : ""}`}
             site={site}
             size={size}
@@ -263,6 +273,17 @@ function PublicWarningList({
       </ul>
     </>
   );
+}
+
+/** What did not fit on the wall, in one short line: every line takes room. */
+function moreWords(
+  { more, moreInEffect }: { more: number; moreInEffect: number },
+  host: string
+): string {
+  const words = `${more} more on ${host}`;
+  return moreInEffect > 0
+    ? `${words}, ${moreInEffect} of them in effect`
+    : words;
 }
 
 /** Why the list may not be true now, and what was known last. */
@@ -302,7 +323,7 @@ export function PublicPanel({
     { inEffect, later },
     wall ? WALL_LIMIT : Number.POSITIVE_INFINITY
   );
-  const list = { site, size, wall };
+  const list = { current, site, size, wall };
   return (
     <Panel
       size={size}
@@ -336,9 +357,7 @@ export function PublicPanel({
       ) : null}
       {/* Above the list: a long one must never push this off the wall. */}
       {shown.more > 0 ? (
-        <p className={`font-semibold ${size.body}`}>
-          The most severe are here, {shown.more} more on {host}
-        </p>
+        <p className={`font-semibold ${size.body}`}>{moreWords(shown, host)}</p>
       ) : null}
       <PublicWarningList
         label={current ? "In effect" : "In effect when last read"}

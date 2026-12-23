@@ -4,7 +4,9 @@ A corrected METAR or SPECI carries the report modifier ``COR`` (ICAO Annex 3
 Appendix 3). A corrected bulletin carries the BBB indicator ``CCA``, ``CCB`` and so
 on in its abbreviated heading (WMO-No. 386, Manual on the GTS), one letter per
 correction of the same report. The register keeps every earlier row: the chain is
-``supersedes_id``, and the sequence is the number of rows a correction replaces.
+``supersedes_id``, and the sequence is the number of rows a correction replaces. The
+email counts only the replaced reports that went out (``sends.count_sent``), so an entry
+that replaced a draft nobody received carries no label there.
 """
 
 from typing import Final

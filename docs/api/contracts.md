@@ -3349,9 +3349,12 @@ replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
 it is rejected or already superseded, or when the optional `updated_at` in the query (the
 entry the observer chose to replace) is not the stored one: then nothing changes. Accepting a replacement of an hour already
-sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
-subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
-correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
+sent to WIS2 sends a correction (`ObservationSend.is_correction`, with the BBB indicator
+`CCA` for the first correction and `CCB` for the next in
+`ObservationSend.correction_indicator`). An email is one when a report it replaces went
+out, by email or to WIS2, directly or through entries that never did: then the subject
+starts `COR` and the text carries the indicator. A replacement of a draft nobody received
+is an ordinary report. Each
 correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
 optional `observed_at` to run the same time check, and `is_correction` to get
 `expected_metar` with the `COR` modifier. An `observed_at` of 20 hours ago or more gets the

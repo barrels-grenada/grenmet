@@ -7,6 +7,7 @@ Requests only queue work: email rows go to the notifications outbox
 
 import html
 import logging
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
@@ -78,12 +79,13 @@ class SendableObservation:
         self.workbook = workbook
         self.decoded = decoded
         # How many earlier rows this one replaces: 0 for an original, 1 for the
-        # first correction (CCA), 2 for the next (CCB).
+        # first correction (CCA), 2 for the next (CCB). The WIS2 file carries it.
+        # The email counts only the ones that went out (``count_sent``).
         self.correction_sequence = correction_sequence
 
     @property
     def correction_indicator(self) -> str | None:
-        """The BBB indicator of a corrected bulletin (CCA, CCB, ...), if any."""
+        """The BBB indicator that goes with ``correction_sequence``, if any."""
         return corrections.bbb_indicator(self.correction_sequence)
 
     @property
@@ -249,17 +251,18 @@ def _celsius(kelvin: float | None) -> str:
     return "-" if kelvin is None else f"{kelvin - 273.15:.1f} °C"
 
 
-def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
+def email_content(
+    item: SendableObservation, tac: str, indicator: str | None
+) -> tuple[str, str]:
+    """Subject and text. ``indicator`` is the BBB indicator (CCA, CCB, ...) that marks a
+    corrected report in the bulletin heading (WMO-No. 386); None for a report that
+    corrects nothing anybody received."""
     state = item.row.get("state")
-    correction = bool(item.row.get("supersedes_id"))
     observed = item.observed_at.astimezone(UTC)
     subject = (
-        f"{corrections.COR_MODIFIER + ' ' if correction else ''}SYNOP "
+        f"{corrections.COR_MODIFIER + ' ' if indicator else ''}SYNOP "
         f"{item.station_id} {observed:%d %b %Y %H%M}Z"
     )
-    # The BBB indicator (CCA, CCB, ...) marks a corrected report in the bulletin
-    # heading (WMO-No. 386).
-    indicator = item.correction_indicator if correction else None
     tac = f"{indicator}\n{tac}" if indicator else tac
     decoded = item.decoded
     wind = (
@@ -301,6 +304,64 @@ def email_content(item: SendableObservation, tac: str) -> tuple[str, str]:
     return subject, body
 
 
+def _mail_waits(status: str, next_retry_at: datetime | None, attempts: int) -> bool:
+    """Whether an email is still to go: not tried yet, or with another try to come.
+
+    Failed with no retry time is final whatever the attempts: the provider refused the
+    address for good (#2727).
+    """
+    return status == OutboundEmailStatus.PENDING.value or (
+        status == OutboundEmailStatus.FAILED.value
+        and next_retry_at is not None
+        and attempts < notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
+    )
+
+
+async def count_sent(session: AsyncSession, observation_ids: Collection[UUID]) -> int:
+    """How many of these replaced reports went out, by email or to WIS2.
+
+    An email counts when it reached one of its addresses or still can; one that was
+    refused, stopped or given up does not. Its record can be cleaned up after a while:
+    then nobody can tell, and it counts, because two different reports for one hour
+    without the label are worse than a label too many. A WIS2 file counts once it was
+    delivered: one that waits is never sent after its report was replaced.
+    """
+    if not observation_ids:
+        return 0
+    rows = (
+        await session.scalars(
+            select(ERegisterSend).where(
+                ERegisterSend.observation_id.in_(observation_ids)
+            )
+        )
+    ).all()
+    mail_ids = {
+        row.id: [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
+        for row in rows
+    }
+    never_left = {
+        mail.id
+        for mail in await session.execute(
+            select(
+                OutboundEmail.id,
+                OutboundEmail.status,
+                OutboundEmail.next_retry_at,
+                OutboundEmail.attempts,
+            ).where(OutboundEmail.id.in_([i for ids in mail_ids.values() for i in ids]))
+        )
+        if mail.status != OutboundEmailStatus.SENT.value
+        and not _mail_waits(mail.status, mail.next_retry_at, mail.attempts)
+    }
+    return len(
+        {
+            row.observation_id
+            for row in rows
+            if (row.target == TARGET_WIS2 and row.status == STATUS_SENT)
+            or any(mail not in never_left for mail in mail_ids[row.id])
+        }
+    )
+
+
 async def queue_email(
     *,
     session: AsyncSession,
@@ -318,7 +379,17 @@ async def queue_email(
     if not recipients:
         raise AppException(NO_RECIPIENTS_MESSAGE, 409)
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
-    subject, body = email_content(item, encode.synop_tac(item.workbook))
+    # Only a report that corrects one that went out is a correction (#3041), however
+    # many entries nobody received lie between them. The holder of the hour, which the
+    # WIS2 path asks, cannot tell it here: after an approval WIS2 goes first and the
+    # correction holds the hour itself, and an email alone never takes one.
+    replaced = (
+        await gate.ancestors(register, observation_id)
+        if item.row.get("supersedes_id")
+        else []
+    )
+    indicator = corrections.bbb_indicator(await count_sent(session, replaced))
+    subject, body = email_content(item, encode.synop_tac(item.workbook), indicator)
     outbox: list[OutboundEmail] = [
         notification_service.enqueue_email(
             session=session,
@@ -339,8 +410,8 @@ async def queue_email(
         recipients=len(recipients),
         detail={
             "email_ids": [str(mail.id) for mail in outbox],
-            "correction": bool(item.row.get("supersedes_id")),
-            "correction_indicator": item.correction_indicator,
+            "correction": indicator is not None,
+            "correction_indicator": indicator,
         },
         created_by=user.id,
     )
@@ -890,20 +961,9 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     mails = list(
         await session.scalars(select(OutboundEmail).where(OutboundEmail.id.in_(ids)))
     )
-    max_attempts = notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
-    waiting = [
-        mail
-        for mail in mails
-        if mail.status == OutboundEmailStatus.PENDING.value
-        or (
-            # Failed with no retry time is final whatever the attempts: the
-            # provider refused the address for good (#2727).
-            mail.status == OutboundEmailStatus.FAILED.value
-            and mail.next_retry_at is not None
-            and mail.attempts < max_attempts
-        )
-    ]
-    if waiting:
+    if any(
+        _mail_waits(mail.status, mail.next_retry_at, mail.attempts) for mail in mails
+    ):
         return False
     if len(mails) < len(set(ids)):
         # The retention purge deletes final delivery-log rows after 90 days (#1629),

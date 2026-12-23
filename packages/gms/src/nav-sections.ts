@@ -593,7 +593,7 @@ export const NAV_SECTIONS: NavSection[] = [
             "/climate/temperature",
             "Highs, lows and averages"
           ),
-          coming(
+          link(
             "Historical data",
             "/climate/historical",
             "Past observations through the record"

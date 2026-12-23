@@ -316,6 +316,7 @@ describe("visibleNavSections", () => {
       "/marine/tides",
       "/marine/small-craft",
       "/climate/monthly",
+      "/climate/historical",
     ]) {
       expect(hrefs).toContain(href);
     }

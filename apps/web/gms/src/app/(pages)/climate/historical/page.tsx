@@ -32,7 +32,7 @@ export default async function HistoricalPage({
         description="Choose a year to see rainfall and temperature at the airport station. Some years have few or no readings."
         title="Historical weather data"
       />
-      <PlaceholderNotice product="The record summary" />
+      <PlaceholderNotice compact product="The record summary" />
       <ClimateIndicesSection
         currentYear={currentYear}
         result={result}

@@ -142,12 +142,16 @@ export function pressureGroup(group: string | undefined): string {
 }
 
 /** `iso` is an ISO-8601 UTC time, e.g. 2026-09-29T12:00:00.000Z. */
-export function metarFromCoded(iso: string, v: Values): string {
+export function metarFromCoded(
+  iso: string,
+  v: Values,
+  correction = false
+): string {
   const time = `${iso.slice(8, 10)}${iso.slice(11, 13)}${iso.slice(14, 16)}Z`;
   const visibility = visibilityGroup(v.visibility);
   const cloud = cloudGroups(v);
   return [
-    "METAR TGPY",
+    correction ? "METAR COR TGPY" : "METAR TGPY",
     time,
     windGroup(v),
     visibility,

@@ -147,7 +147,8 @@ def changed_since(updated_at: datetime, seen: datetime | None) -> bool:
     """Whether the row was saved after ``seen``; ``None`` says nothing was compared.
 
     The API gives the time exactly. A page from before it did sends back whole seconds,
-    so such a value is compared to the second.
+    so such a value is compared to the second, and with it the rare exact time that
+    ends in .000000. Without such pages this branch can go.
     """
     if seen is None:
         return False

@@ -146,21 +146,31 @@ function decide(
   return eregisterReopenRegisterObservation(options);
 }
 
+/** What was typed in a decision that the register refused, for the next try. */
+interface TypedDecision {
+  outcome: ReviewOutcome;
+  reason: string;
+}
+
 function DecisionDialog({
   action,
   onClose,
   onDecided,
   onRefused,
   observation,
+  typed,
 }: {
   action: QcAction;
   observation: RegisterObservationRead;
   onClose: () => void;
   onDecided: (updated: RegisterObservationRead) => void;
-  onRefused: (reason: string) => void;
+  onRefused: (message: string, typed: TypedDecision) => void;
+  typed: TypedDecision | null;
 }) {
-  const [reason, setReason] = useState("");
-  const [outcome, setOutcome] = useState<ReviewOutcome>("reviewed");
+  const [reason, setReason] = useState(typed?.reason ?? "");
+  const [outcome, setOutcome] = useState<ReviewOutcome>(
+    typed?.outcome ?? "reviewed"
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const copy = DIALOG_COPY[action];
@@ -178,7 +188,7 @@ function DecisionDialog({
           const text = decisionError(result.error, status);
           // The entry is no longer as shown: this dialog would send the same version
           // again and again.
-          if (status === 409) onRefused(text);
+          if (status === 409) onRefused(text, { outcome, reason });
           else setError(text);
           return;
         }
@@ -572,8 +582,12 @@ export function QcQueue({
   } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [typed, setTyped] = useState<(TypedDecision & { of: string }) | null>(
+    null
+  );
   const decided = useCallback(
     (updated: RegisterObservationRead) => {
+      setTyped(null);
       setRefresh((value) => value + 1);
       onDecided(updated);
     },
@@ -583,10 +597,19 @@ export function QcQueue({
     setRefusal(null);
     setActive({ action, observation });
   };
-  const refused = (observation: RegisterObservationRead, reason: string) => {
+  // The same decision about the same hour: a reason to reject is no note to accept.
+  const decisionOf = (action: QcAction, observation: RegisterObservationRead) =>
+    `${action} ${observation.observed_at}`;
+  const refused = (
+    action: QcAction,
+    observation: RegisterObservationRead,
+    message: string,
+    kept: TypedDecision
+  ) => {
     setActive(null);
+    setTyped({ ...kept, of: decisionOf(action, observation) });
     setRefusal(
-      `${utcLabel(observation.observed_at)} UTC, nothing was changed: ${reason}. The lists below are read again.`
+      `${utcLabel(observation.observed_at)} UTC, nothing was changed: ${message}. The lists below are read again.`
     );
     setRefresh((value) => value + 1);
   };
@@ -638,7 +661,14 @@ export function QcQueue({
           observation={active.observation}
           onClose={() => setActive(null)}
           onDecided={decided}
-          onRefused={(reason) => refused(active.observation, reason)}
+          onRefused={(message, kept) =>
+            refused(active.action, active.observation, message, kept)
+          }
+          typed={
+            typed?.of === decisionOf(active.action, active.observation)
+              ? typed
+              : null
+          }
         />
       ) : null}
     </SectionCard>

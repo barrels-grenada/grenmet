@@ -68,6 +68,7 @@ function observation(
 }
 
 const REASON_LABEL = /Reason \(required\)/u;
+const NOTE_OR_REASON = /Note \(optional\)|Reason \(required\)/u;
 const NOTE_LABEL = /Note \(optional\)/u;
 const RECORDED_BY = /Recorded by Pat Observer/u;
 const STANDARD_HOURS = /standard hours/u;
@@ -368,6 +369,33 @@ describe("QcQueue", () => {
     expect(screen.queryByText(CHANGED_MESSAGE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith(changed));
+  });
+
+  it("keeps the typed reason of a refused decision for the next try of the same decision", async () => {
+    mocks.reject.mockResolvedValue({
+      data: undefined,
+      error: {
+        detail: "The observation was saved or decided since you opened it",
+      },
+      response: { status: 409 },
+    });
+    serve({ awaiting: [observation({})] });
+    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Wrong station" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject observation" }));
+    await screen.findByText(CHANGED_MESSAGE);
+
+    const typed = () =>
+      (screen.getByLabelText(NOTE_OR_REASON) as HTMLTextAreaElement).value;
+    // A reason to reject is no note for an acceptance.
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(typed()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    expect(typed()).toBe("Wrong station");
   });
 
   it("needs a reason before rejecting", async () => {

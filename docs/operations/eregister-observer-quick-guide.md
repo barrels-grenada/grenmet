@@ -108,7 +108,7 @@ This guide names no person and no contact: your GMS lead gives you those.
 - Already approved: change the boxes and press **Save and approve** again. The
   register does not overwrite: it keeps the old observation struck out and saves
   your new values as a correction, which you then approve. A corrected report
-  carries a correction label.
+  carries a correction label, and the suggested METAR then starts with **METAR COR**.
 - **Look for the yellow banner on the first screen before you correct an approved hour too.** If it is
   missing, leave the correction as a draft and call your GMS lead.
 - **During the run a correction here does not reach WMO.** If eRegister shows a mistake after the
@@ -127,13 +127,16 @@ This guide names no person and no contact: your GMS lead gives you those.
   shown publicly. Nothing is deleted.
 - If somebody rejected the entry while you had it open, the form says so and saves nothing. Ask why
   first. Save again only if your values are right: that makes a new entry.
+- If the form says that a colleague or another tab changed the entry after you saved it, **your values
+  are not approved.** Look at the entry in the observation list first. Press **Save and approve** again
+  only if your values are right: the form asks before it replaces the others.
 - Never retype an hour to hide a mistake: correct it, so the trail is honest.
 
 ## If something does not work
 
 - **Cannot sign in or no register access:** go on with everything else you do for the hour today,
   and tell your GMS lead. Do not use someone else's account.
-- **"Draft could not be saved" or "could not be approved":** try once more. If it
+- **"Not saved: the checks could not run", "Draft could not be saved" or "could not be approved":** try once more. If it
   fails again, tell your GMS lead. The hour is safe in the paper register, which is always
   the record.
 - **The page or the whole app is down:** keep observing, and go on with everything else you do for

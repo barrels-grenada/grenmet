@@ -39,6 +39,8 @@ export type SaveStatus =
   | "saved"
   | "unchanged"
   | "rejected"
+  /** The check before saving gave no answer. */
+  | "unchecked"
   | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
@@ -691,6 +693,20 @@ export function ERegisterWorkbook({
               that makes a new entry.
             </p>
           )}
+          {saveStatus === "unchecked" && (
+            <p className="text-destructive text-xs" role="alert">
+              Not saved: the checks could not run. What you typed is still here.
+              Try again.
+            </p>
+          )}
+          {/* A check that was only asked for; an approval says it in its own words. */}
+          {validationStatus === "error" &&
+            saveStatus === "idle" &&
+            approval?.status !== "error" && (
+              <p className="text-destructive text-xs" role="alert">
+                The checks could not run. Try again.
+              </p>
+            )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.

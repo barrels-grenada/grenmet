@@ -24,7 +24,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
-import { holdsValues } from "./eregister-held";
+import { holdsValues, sameBody } from "./eregister-held";
 import { REGISTER_KEYS, REGISTER_SECTIONS } from "./eregister-layout";
 import { metarFromCoded } from "./eregister-metar";
 import { observerInitials } from "./eregister-observer";
@@ -154,6 +154,8 @@ function sameEntry(a: RegisterObservationRead, b: RegisterObservationRead) {
 
 /** An accept call that did not answer clearly: the observation and the values it was made for. */
 interface PendingApproval {
+  /** The values as the register gave them back when they were saved. */
+  body: RegisterObservationRead["body"];
   id: string;
   iso: string;
   key: string;
@@ -163,12 +165,20 @@ interface PendingApproval {
 type Settled =
   | { kind: "approved"; id: string }
   | { kind: "held"; state: string }
+  /** Another tab or a colleague saved other values in this entry since. */
+  | { kind: "changed"; approved: boolean }
   | { kind: "unknown" };
 
 const EMAIL_NEEDS_APPROVAL =
   "Email needs an accepted observation. Save and approve it first.";
 const EARLIER_APPROVED_MESSAGE =
   "The earlier values were approved. Your changes are not saved: save and approve again to approve them.";
+
+function changedMessage(approved: boolean): string {
+  return approved
+    ? "Your values are not approved: a colleague or another tab changed the entry after you saved it, and those values were approved. Look at the observation list, then try again."
+    : "Not approved: the entry was changed after you saved it. Look at the observation list, then try again.";
+}
 
 function heldMessage(state: string): string {
   return state === "draft" || state === "qc_pending"
@@ -474,6 +484,7 @@ export function ERegister() {
       body: {
         workbook: structuredValues,
         observed_at: at.toISOString(),
+        is_correction: correctsApproved(at),
       },
       signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
       throwOnError: false,
@@ -508,11 +519,11 @@ export function ERegister() {
     }
   }
 
-  async function runValidation(at: Date): Promise<boolean> {
-    return (await checkObservation(at))?.valid ?? false;
-  }
-
   async function validateDraft() {
+    // The question is about an earlier check: a new one can have another date.
+    setApprovalStatus((current) =>
+      current === "confirming" ? "idle" : current
+    );
     await checkObservation(dateNow(), false);
   }
 
@@ -527,11 +538,7 @@ export function ERegister() {
   // Approved observations by the values they hold, an approval still waiting
   // to be confirmed, and a guard against two approvals running at once.
   const approvedRef = useRef<Map<string, string>>(new Map());
-  const unconfirmedRef = useRef<{
-    id: string;
-    iso: string;
-    key: string;
-  } | null>(null);
+  const unconfirmedRef = useRef<PendingApproval | null>(null);
   const approvingRef = useRef(false);
 
   // An approval without an answer holds up only its own hour. Any other hour is
@@ -564,6 +571,24 @@ export function ERegister() {
         holdsValues(item.body, structuredValues, stationSettings)
     );
     return match?.id ?? null;
+  }
+
+  // Whether the values shown correct a report that was approved, so its METAR carries
+  // COR. A draft that was only changed or replaced does not; `qc_at` is the approval of
+  // an entry that was replaced after it. Only an hour that the register holds counts:
+  // the date of any other one is checked in full.
+  function correctsApproved(at: Date): boolean {
+    const hour = liveObservations.filter(
+      (item) => Date.parse(item.observed_at) === at.getTime()
+    );
+    const live = hour.find(holdsHour);
+    if (live?.state === "accepted" && !approvedAsKeyed(at)) return true;
+    const replaced = hour.filter((item) => item.state === "superseded");
+    // An entry replaced long ago may be outside the list: better one COR too many.
+    return (
+      Boolean(live?.supersedes_id) &&
+      (replaced.length === 0 || replaced.some((item) => item.qc_at))
+    );
   }
 
   // The register holds the values shown, for the hour shown. Saving does not change the
@@ -630,9 +655,11 @@ export function ERegister() {
       const now = await checkHour(at, confirmed);
       if (now.kind === "stop") return now.outcome;
     }
-    // Errors block saving; warnings only advise.
-    if (!(await runValidation(at))) {
-      setSaveState("idle");
+    // Errors block saving and are listed; warnings only advise. Without an answer
+    // nothing is listed, so the form has to say that nothing was saved.
+    const checked = await checkObservation(at);
+    if (!checked?.valid) {
+      setSaveState(checked ? "idle" : "unchecked");
       return null;
     }
     const record = {
@@ -820,6 +847,8 @@ export function ERegister() {
         setSaveState("idle");
         setApprovalStatus("idle");
         setReplacement({ action, holder: result.holder });
+        // Checked before the form knew of the approved entry: that METAR has no COR.
+        if (result.holder.state === "accepted") setExpectedMetar(null);
       } else if (
         action === "draft" &&
         (result?.kind === "saved" || result?.kind === "rejected")
@@ -904,6 +933,13 @@ export function ERegister() {
     } catch {
       held = undefined;
     }
+    // The same entry can hold other values by now: what is approved is not ours then.
+    if (held && !sameBody(held.body, pending.body)) {
+      unconfirmedRef.current = null;
+      forgetKept();
+      if (holdsHour(held)) showHolder(held);
+      return { kind: "changed", approved: held.state === "accepted" };
+    }
     if (held?.state === "accepted") {
       markApproved(held, pending.key);
       return { kind: "approved", id: pending.id };
@@ -939,7 +975,8 @@ export function ERegister() {
         setApprovalMessage(unconfirmedMessage(pending.key === key));
         return;
       }
-      // Held and not approved: the approval below goes on with the values shown.
+      // Held and not approved: the approval below goes on with the values shown, and
+      // asks first when the entry was changed.
     }
     const result = await persistDraft("approve", at, confirmed);
     if (result?.kind === "rejected") {
@@ -968,7 +1005,7 @@ export function ERegister() {
     at: Date
   ) {
     const { id } = saved;
-    const pending = { id, iso: at.toISOString(), key };
+    const pending = { body: saved.body, id, iso: at.toISOString(), key };
     // Until the register answers clearly, the outcome is not known.
     unconfirmedRef.current = pending;
     let decided: Awaited<
@@ -1002,10 +1039,11 @@ export function ERegister() {
       }
       unconfirmedRef.current = null;
       forgetKept();
+      if (held) showHolder(held);
       setSaveState("idle");
       setApprovalStatus("error");
       setApprovalMessage(
-        "Not approved: the entry was changed after you saved it. Look at the observation list, then try again."
+        changedMessage(held?.id === id && held.state === "accepted")
       );
       return;
     }
@@ -1029,6 +1067,11 @@ export function ERegister() {
       return;
     }
     setApprovalStatus("error");
+    if (settled.kind === "changed") {
+      setSaveState("idle");
+      setApprovalMessage(changedMessage(settled.approved));
+      return;
+    }
     setApprovalMessage(
       settled.kind === "held"
         ? heldMessage(settled.state)
@@ -1058,6 +1101,9 @@ export function ERegister() {
     }
   }
 
+  // The date of the check that the open question is about.
+  const askedAtRef = useRef<Date | null>(null);
+
   const startApproval = () =>
     guardedApproval(async () => {
       const at = dateNow();
@@ -1076,6 +1122,7 @@ export function ERegister() {
         (otherHour(at) ? 1 : 0);
       if (notes > 0) {
         setApprovalNotes(notes);
+        askedAtRef.current = at;
         setApprovalStatus("confirming");
         return;
       }
@@ -1085,8 +1132,11 @@ export function ERegister() {
   const approval: ApprovalController = {
     busy: approvalBusy,
     cancel: () => setApprovalStatus("idle"),
-    // The date that was checked: an edit since would have closed the question.
-    confirm: () => guardedApproval(() => runApproval(observationDate)),
+    // The date that was checked, wherever the clock is by now.
+    confirm: () => {
+      const at = askedAtRef.current;
+      if (at) guardedApproval(() => runApproval(at));
+    },
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
@@ -1158,7 +1208,8 @@ export function ERegister() {
     const iso = observationDate.toISOString();
     const metarPreview = metarFromCoded(
       iso,
-      withDerived(structuredValues, stationSettings)
+      withDerived(structuredValues, stationSettings),
+      correctsApproved(observationDate)
     );
     // The register sends only accepted observations by email (the default).
     const emailBlocked = approvedAsKeyed(observationDate)

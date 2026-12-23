@@ -822,7 +822,10 @@ const CORRECTION = {
 };
 const REPLACE = "Replace it with my values";
 const DRAFT_SAVED = /Draft saved\./u;
+const SUGGESTED_METAR = /^METAR (?:COR )?TGPY 081200Z .*=$/u;
 const ALREADY_APPROVED = /already approved with these values/u;
+const OTHERS_APPROVED =
+  "Your values are not approved: a colleague or another tab changed the entry after you saved it, and those values were approved. Look at the observation list, then try again.";
 const CHANGED_ENTRY =
   "Not approved: the entry was changed after you saved it. Look at the observation list, then try again.";
 
@@ -1126,7 +1129,7 @@ it("does not say approved when the entry was approved with other values", async 
   await openEntryForm();
   editAirTemperature();
   approve();
-  await screen.findByText(CHANGED_ENTRY);
+  await screen.findByText(OTHERS_APPROVED);
   expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
 
   // The register no longer holds these readings, so the archive keeps them.
@@ -1470,6 +1473,8 @@ const HOUR_BOX = "Date-Time GMT (YYGG)";
 const NOT_SAVED_YET = /The observation of 2026-11-08 12:00 UTC is not saved/u;
 const OTHER_HOUR = /These readings are from 2026-11-08 12:00 UTC/u;
 const NOT_STORED = /Draft could not be saved/u;
+const NOT_CHECKED =
+  "Not saved: the checks could not run. What you typed is still here. Try again.";
 const REJECTED_SINCE =
   /The entry for this hour was rejected in the meantime, so nothing was saved/u;
 
@@ -1782,6 +1787,141 @@ describe("a new observation", () => {
     timeout.mockRestore();
   });
 
+  describe("when the check before saving fails", () => {
+    const limit = { now: new AbortController() };
+    const FAILURES: [string, (call: { signal?: AbortSignal }) => unknown][] = [
+      [
+        "gives no answer in time",
+        ({ signal }) =>
+          new Promise((_answer, reject) => {
+            signal?.addEventListener("abort", () => reject(signal.reason));
+            limit.now.abort(new DOMException("No answer", "TimeoutError"));
+          }),
+      ],
+      [
+        "answers with an error",
+        () =>
+          Promise.resolve({
+            error: { detail: "x" },
+            response: { status: 500 },
+          }),
+      ],
+      [
+        "cannot be reached",
+        () => Promise.reject(new TypeError("Failed to fetch")),
+      ],
+    ];
+
+    beforeEach(() => {
+      limit.now = new AbortController();
+      vi.spyOn(AbortSignal, "timeout").mockImplementation(
+        () => limit.now.signal
+      );
+    });
+    afterEach(() => {
+      vi.mocked(AbortSignal.timeout).mockRestore();
+    });
+
+    it.each(FAILURES)(
+      "says that the draft is not saved: it %s",
+      async (_what, answer) => {
+        await keyAir();
+        mocks.validate.mockImplementation(answer);
+        press("Save draft");
+        expect(await screen.findByText(NOT_CHECKED)).toBeTruthy();
+        expect(mocks.create).not.toHaveBeenCalled();
+        expect(boxValue(AIR)).toBe("284");
+        expect(isDisabled("Save draft")).toBe(false);
+
+        // The next try saves, and the message is gone.
+        limit.now = new AbortController();
+        checked([]);
+        press("Save draft");
+        expect(await screen.findByText(DRAFT_SAVED)).toBeTruthy();
+        expect(screen.queryByText(NOT_CHECKED)).toBeNull();
+      }
+    );
+
+    it.each(FAILURES)(
+      "says so when only the check was asked for: it %s",
+      async (_what, answer) => {
+        await keyAir();
+        mocks.validate.mockImplementation(answer);
+        press("Validate observation");
+        expect(
+          await screen.findByText("The checks could not run. Try again.")
+        ).toBeTruthy();
+        expect(screen.queryByText(NOT_CHECKED)).toBeNull();
+      }
+    );
+
+    it("lists the errors of a draft that was checked, without that message", async () => {
+      await keyAir();
+      checked(
+        [{ code: "x", field: "air_temp", message: "Not a temperature" }],
+        false
+      );
+      press("Save draft");
+      expect(await screen.findByText("Error · fix before saving")).toBeTruthy();
+      expect(screen.queryByText(NOT_CHECKED)).toBeNull();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when another tab changed and approved the draft and its own answer is lost", () => {
+    const MINE = { ...SAVED, body: { air_temp: "280" } };
+    const THEIRS = {
+      ...ACCEPTED,
+      body: { air_temp: "300" },
+      updated_at: "2026-11-08T12:09:00Z",
+    };
+
+    it("does not call its own values approved, and asks before it replaces the others", async () => {
+      mocks.create.mockResolvedValue({ data: MINE });
+      unclearAccept(THEIRS);
+      await keyAir("280");
+      approve();
+      expect(await screen.findByText(OTHERS_APPROVED)).toBeTruthy();
+      expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
+      expect(screen.queryByText(DRAFT_SAVED)).toBeNull();
+
+      approve();
+      const question = await screen.findByRole("alertdialog");
+      expect(question.textContent).toContain("is approved.");
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      expect(mocks.correct).not.toHaveBeenCalled();
+      expect(mocks.accept).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["Save and approve", "Save draft"])(
+      "asks at the next %s when the register could be read only then",
+      async (button) => {
+        mocks.create.mockResolvedValue({ data: MINE });
+        mocks.accept.mockRejectedValue(new Error("network"));
+        await keyAir("280");
+        approve();
+        await screen.findByText(UNCONFIRMED);
+
+        registerHolds(THEIRS);
+        press(button);
+        const question = await screen.findByRole("alertdialog");
+        expect(question.textContent).toContain("is approved.");
+        expect(screen.queryByText(APPROVED_TEXT)).toBeNull();
+        expect(screen.queryByText(EARLIER_APPROVED)).toBeNull();
+        expect(mocks.create).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it("says that the entry was changed when the other values are a draft", async () => {
+      mocks.create.mockResolvedValue({ data: MINE });
+      unclearAccept({ ...THEIRS, state: "draft" });
+      await keyAir("280");
+      approve();
+      expect(await screen.findByText(CHANGED_ENTRY)).toBeTruthy();
+      expect(screen.queryByText(SAVED_AS_DRAFT)).toBeNull();
+    });
+  });
+
   it("asks when its own draft was saved in another tab just before the save", async () => {
     mocks.create.mockImplementationOnce(() => {
       registerHolds(SAVED);
@@ -1805,6 +1945,121 @@ describe("a new observation", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(mocks.create.mock.calls[1]?.[0].query).toEqual({
       updated_at: SAVED.updated_at,
+    });
+  });
+
+  describe("the suggested METAR", () => {
+    const PLAIN = "METAR TGPY 081200Z CHECKED=";
+    const MARKED = "METAR COR TGPY 081200Z CHECKED=";
+    const APPROVED = {
+      ...ACCEPTED,
+      body: { air_temp: "300" },
+      qc_at: "2026-11-08T12:03:00Z",
+    };
+    const DRAFT = { ...SAVED, body: { air_temp: "300" } };
+    const REPLACEMENT = { ...CORRECTION, supersedes_id: SAVED.id };
+
+    beforeEach(() => {
+      // As the API does: the mark comes only when the check says "correction".
+      mocks.validate.mockImplementation(({ body }) =>
+        Promise.resolve({
+          data: {
+            expected_metar: body.is_correction ? MARKED : PLAIN,
+            issues: [],
+            valid: true,
+          },
+        })
+      );
+      mocks.correct.mockResolvedValue({ data: REPLACEMENT });
+    });
+
+    async function keyOver(...held: object[]) {
+      await openEntryForm(held);
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "284" },
+      });
+    }
+
+    it("has COR when an approved hour is corrected, before and after the save", async () => {
+      await keyOver(APPROVED);
+      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
+        "METAR COR "
+      );
+      press("Validate observation");
+      await screen.findByText(MARKED);
+
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      press(REPLACE);
+      await screen.findByText(DRAFT_SAVED);
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "286" },
+      });
+      press("Validate observation");
+      await screen.findByText(MARKED);
+      expect(screen.queryByText(PLAIN)).toBeNull();
+    });
+
+    it("gets COR with the question when the form did not know of the approved hour", async () => {
+      await keyOver();
+      press("Validate observation");
+      await screen.findByText(PLAIN);
+
+      registerHolds(APPROVED);
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      expect(screen.queryByText(PLAIN)).toBeNull();
+      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
+        "METAR COR "
+      );
+      press(REPLACE);
+      await screen.findByText(DRAFT_SAVED);
+      expect(screen.getByText(MARKED)).toBeTruthy();
+    });
+
+    it.each([
+      ["a new hour", []],
+      ["a changed draft", [DRAFT]],
+      [
+        "another hour than the approved one",
+        [{ ...APPROVED, observed_at: "2026-11-08T11:00:00Z" }],
+      ],
+      [
+        "an hour whose entry was rejected",
+        [{ ...APPROVED, state: "rejected" }],
+      ],
+      [
+        "a draft that replaced a draft",
+        [
+          { ...REPLACEMENT, body: DRAFT.body },
+          { ...DRAFT, state: "superseded" },
+        ],
+      ],
+    ])(
+      "has no COR for %s, and its date is checked in full",
+      async (_, held) => {
+        await keyOver(...held);
+        expect(screen.getByText(SUGGESTED_METAR).textContent).not.toContain(
+          "COR"
+        );
+        press("Validate observation");
+        await screen.findByText(PLAIN);
+        const [call] = mocks.validate.mock.calls.at(-1) ?? [];
+        expect(call.body.is_correction).toBe(false);
+      }
+    );
+
+    it("has no COR when the values just approved are checked once more", async () => {
+      mocks.accept.mockResolvedValue({ data: APPROVED });
+      await keyAir();
+      approve();
+      await screen.findByText(APPROVED_TEXT);
+      press("Validate observation");
+      // The approval checks before its question and before the save.
+      await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(3));
+      expect(mocks.validate.mock.calls[2]?.[0].body.is_correction).toBe(false);
+      expect(await screen.findByText(PLAIN)).toBeTruthy();
+      expect(screen.queryByText(MARKED)).toBeNull();
     });
   });
 
@@ -2055,6 +2310,51 @@ describe("a new observation", () => {
       press("Approve anyway");
       await screen.findByText(APPROVED_TEXT);
       expect(dates()).toEqual([iso, iso, iso]);
+    });
+
+    describe("while the question of an approval is open", () => {
+      const EARLIER = "2026-12-01T00:00:00.000Z";
+      const LATER = "2027-01-01T00:00:00.000Z";
+
+      async function askAtTheEndOfTheMonth() {
+        const note = { code: "c", field: "day", message: "A note" };
+        checked([{ ...note, severity: "warning" }]);
+        mocks.create.mockImplementation(({ body }) =>
+          Promise.resolve({ data: { ...SAVED, observed_at: body.observed_at } })
+        );
+        mocks.accept.mockResolvedValue({ data: ACCEPTED });
+        await keyFirstOfTheMonth();
+        approve();
+        await screen.findByText(ONE_NOTE);
+        expect(dates()).toEqual([EARLIER]);
+        vi.setSystemTime(new Date("2026-12-31T23:01:00Z"));
+      }
+
+      it("closes it at a new check, and the next one is about the new date", async () => {
+        await askAtTheEndOfTheMonth();
+        press("Validate observation");
+        await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(2));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        approve();
+        await screen.findByText(ONE_NOTE);
+        press("Approve anyway");
+        await screen.findByText(APPROVED_TEXT);
+        expect(dates()).toEqual([EARLIER, LATER, LATER, LATER, LATER]);
+      });
+
+      it("approves the date that it was asked about", async () => {
+        await askAtTheEndOfTheMonth();
+        // Another press moves the clock of the page and leaves the question open.
+        mocks.create.mockResolvedValueOnce({ error: { detail: "down" } });
+        press("Save draft");
+        await screen.findByText(NOT_STORED);
+        press("Approve anyway");
+        await screen.findByText(APPROVED_TEXT);
+        const saved = mocks.create.mock.calls.map(
+          ([call]) => call.body.observed_at
+        );
+        expect(saved).toEqual([LATER, EARLIER]);
+      });
     });
 
     it("takes the date at the press, not at the last key", async () => {

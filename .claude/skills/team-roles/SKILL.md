@@ -32,7 +32,9 @@ Use only the roles the task needs. A small fix needs one role or none.
 
 ## Order
 
-`planner` → `architect` (if the design is open) → `integrator` (contract) → `designer` and `api-engineer` → `integrator` (join) → `code-reviewer` (+ `security-reviewer`) → `/commit`.
+`planner` → `architect` (if the design is open) → `integrator` (contract) → `designer` and `api-engineer` → `integrator` (join, opens the PR) → `code-reviewer` + `security-reviewer` → `/land`.
+
+The role that builds opens the PR. The lead starts at the review and lands it; it never opens a second one.
 
 API work goes before web work, because web types come from the generated client.
 

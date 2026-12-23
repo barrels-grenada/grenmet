@@ -45,8 +45,9 @@ Claude Code fills these in; in Codex, run the commands.
    updating the PR. Unattended scheduled runs (`docs/agents/routines.md`) do the
    same from their `agent/<n>-<slug>` branch. Then, one command per call, with
    long text written to a file first (no heredocs, no long inline `--body`):
-   1. Write the step 7 recap to a file with a `## Test plan` section, and open
-      the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
+   1. If the role that built the change already opened the PR, use that one and
+      go to 2; never open a second. Otherwise write the step 7 recap to a file
+      with a `## Test plan` section, and open the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
       --body-file <file>` (`--author codex` for Codex; extra `--label <name>`).
       It sets the computed `risk:*` label, adds `Author:` and the footer, refuses
       an empty test plan and runs `gh pr ready`; `--dry-run` previews. After a dev

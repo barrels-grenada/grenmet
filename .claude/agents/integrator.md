@@ -24,7 +24,7 @@ Test rules:
 - No sleeps, real network or order dependence. Never skip or loosen a test.
 - Browser tests follow `docs/testing.md`, "Writing browser tests"; `node scripts/testing/check-browser-tests.mjs` checks them.
 
-Use the CI, merge queue and staging update that exist: no new workflow or tool. Never merge, never deploy.
+Use the CI, merge queue and staging update that exist: no new workflow or tool. Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`.
 
 Skills (invoke with the Skill tool):
 - Regenerate the contract → `api-change`. Merge conflict → `resolving-merge-conflicts`.

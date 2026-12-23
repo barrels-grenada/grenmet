@@ -69,7 +69,9 @@ the reference (or the intent from Step 2), the screenshot paths, and
 `.claude/skills/ui-check/critique.md` to follow. Ask for the three most
 important problems, each with the screenshot file, what is visibly wrong, the
 smallest token-legal fix, and what must not change. It must judge the PNGs, not
-your description of them.
+your description of them. If you cannot start a subagent (the `designer` role),
+hand back the reference and the screenshot paths and stop here: the lead sends
+them to a reviewer and returns the findings for Step 7.
 
 **Step 7 — Repair loop**
 Fix one finding at a time with the smallest change, rerun `pnpm ui:screenshots`

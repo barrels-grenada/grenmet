@@ -159,10 +159,22 @@ test("reviewers are told never to change a checkout", () => {
   }
 });
 
-test("integrator makes one pull request and never merges or deploys", () => {
+test("integrator makes one pull request", () => {
   const brief = agents.find((a) => a.fields.name === "integrator");
   assert.ok(brief.body.includes("one branch and one pull request"));
-  assert.ok(brief.body.includes("Never merge, never deploy"));
+});
+
+// The Skill tool lets a writing role call skills that merge or release, so
+// every brief of a role that may write says where it stops.
+const STOPS_AT_PR =
+  "Stop at the open pull request; never merge, release or deploy; review goes to `code-reviewer` and `security-reviewer`.";
+
+test("every role that may write stops at the open pull request", () => {
+  const writers = agents.filter((a) => !READ_ONLY_ROLES.has(a.fields.name));
+  assert.ok(writers.length > 0);
+  for (const { fields, body } of writers) {
+    assert.ok(body.includes(STOPS_AT_PR), `${fields.name}: ${STOPS_AT_PR}`);
+  }
 });
 
 // Every tool a role may hold. A tool that sends, publishes, saves or deletes
@@ -185,12 +197,19 @@ const ALLOWED_TOOLS = new Set([
   "mcp__claude_ai_Mobbin__get_collection_contents",
 ]);
 
+// Tools that reach outside the repository, and the one that loads them.
+const DESIGNER_ONLY = /^(?:ToolSearch|WebSearch|WebFetch|mcp__.*)$/u;
+
 test("no role holds a tool that sends, publishes or deletes", () => {
   for (const { fields } of agents) {
     for (const tool of fields.tools.split(",").map((t) => t.trim())) {
       assert.ok(
         ALLOWED_TOOLS.has(tool),
         `${fields.name} must not have ${tool}`
+      );
+      assert.ok(
+        fields.name === "designer" || !DESIGNER_ONLY.test(tool),
+        `only the designer may have ${tool}, not ${fields.name}`
       );
     }
   }
@@ -241,6 +260,10 @@ test("writing roles have the Skill tool and a short Skills part; reading roles h
     const writes = WRITING_ROLES.includes(fields.name);
     assert.equal(writes, !READ_ONLY_ROLES.has(fields.name), fields.name);
     assert.equal(has, writes, `${fields.name}: Skill tool`);
+    assert.ok(
+      writes || fields.skills === undefined,
+      `${fields.name}: a reading role loads no skills in its frontmatter`
+    );
     const count = skillLines(body).length;
     assert.ok(
       writes ? count > 0 && count <= MAX_SKILL_LINES : count === 0,

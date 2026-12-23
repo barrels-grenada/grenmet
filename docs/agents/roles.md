@@ -76,9 +76,9 @@ request → planner (spec, slices)
         → architect (only if schema, API contract or several layers change)
         → integrator (contract in a few lines, when there is a page and an API)
         → designer + api-engineer (own branches, at the same time)
-        → integrator (one branch, end-to-end test, one PR)
+        → integrator (one branch, end-to-end test, opens the one PR; without one, the role that builds opens it)
         → code-reviewer + security-reviewer on every PR
-        → /commit (gates) → PR → CI + fresh-context review
+        → CI green → the lead lands that PR (`land` skill)
         → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the daily production release (morning summary, `docs/scrum.md` → Release)
 ```
 

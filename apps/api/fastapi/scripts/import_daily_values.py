@@ -44,7 +44,7 @@ SAMPLES = 3
 
 _LIVE_ROWS = text(
     "SELECT observed_at, state::text AS state, body->>'notes' AS notes,"
-    " review_outcome, body"
+    " review_outcome, body, supersedes_id"
     " FROM register_observations WHERE station_id = :station AND kind = 'SYNOP'"
     " AND observed_at >= :start AND observed_at < :stop"
     " AND state NOT IN ('rejected', 'superseded')"
@@ -140,6 +140,7 @@ async def read_live(
             notes=row["notes"],
             review_outcome=row["review_outcome"],
             body=body,
+            supersedes_id=row["supersedes_id"],
         )
     return live, bodies
 
@@ -200,6 +201,7 @@ async def save(args: argparse.Namespace, plans: list[daily_import.Planned]) -> N
                     notes=cl1_import.notes_of(row["body"]),
                     review_outcome=row["review_outcome"],
                     body=row["body"] or {},
+                    supersedes_id=row["supersedes_id"],
                 )
             )
             again = daily_import.plan_hour(

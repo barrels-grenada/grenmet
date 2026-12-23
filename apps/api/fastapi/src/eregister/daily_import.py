@@ -492,6 +492,7 @@ class LiveRow:
     notes: str | None
     review_outcome: str | None
     body: Any  # as stored, so not always an object
+    supersedes_id: object | None = None  # set on a correction
 
 
 @dataclass
@@ -544,8 +545,11 @@ def plan_hour(plan: Planned, fields: dict[str, str], row: LiveRow | None) -> Pla
     if row is None:
         plan.reason = "no hourly entry for that hour in the register"
         return plan
-    if not cl1_import.may_update(row.state, row.notes, row.review_outcome):
-        plan.reason = f"already there as {row.state} (not an unreviewed imported draft)"
+    if not cl1_import.may_update(
+        row.state, row.notes, row.review_outcome, supersedes_id=row.supersedes_id
+    ):
+        found = "a correction" if row.supersedes_id else row.state
+        plan.reason = f"already there as {found} (not an unreviewed imported draft)"
         return plan
     if not isinstance(row.body, Mapping):
         plan.reason = "its stored entry cannot be read"

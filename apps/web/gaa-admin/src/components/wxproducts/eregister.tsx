@@ -120,6 +120,13 @@ async function hourHolder(observedAt: string) {
   return result.data.observations.find(holdsHour);
 }
 
+/** An approval builds the BUFR message and sets `qc_at`. A rejection and a reopen set
+ * `qc_at` too, and a save that could not read the station's amounts stores a record
+ * without a message, so it takes both. */
+function wasApproved(item: RegisterObservationRead): boolean {
+  return Boolean(item.qc_at) && typeof item.bufr?.base64 === "string";
+}
+
 function holdsHour(item: RegisterObservationRead): boolean {
   return (
     item.state === "draft" ||
@@ -329,7 +336,11 @@ export function ERegister() {
   const [validationIssues, setValidationIssues] = useState<
     SynopValidationIssue[]
   >([]);
-  const [expectedMetar, setExpectedMetar] = useState<string | null>(null);
+  // The METAR of the last check, and whether it was asked for with COR.
+  const [checkedMetar, setCheckedMetar] = useState<{
+    correction: boolean;
+    text: string;
+  } | null>(null);
   const [validationState, setValidationState] = useState<
     "idle" | "checking" | "valid" | "invalid" | "error"
   >("idle");
@@ -477,18 +488,22 @@ export function ERegister() {
 
   // `forSave`: the save goes on with the values that were checked, also when the
   // observer edits them meanwhile. A check that was only asked for is then dropped.
-  async function requestValidation(forSave: boolean): Promise<{
+  async function requestValidation(
+    forSave: boolean,
+    again = true
+  ): Promise<{
     issues: SynopValidationIssue[];
     valid: boolean;
   } | null> {
     const form = formRef.current;
     const edit = editRef.current;
+    const correction = correctsApproved();
     setValidationState("checking");
     const result = await eregisterValidateSynopObservation({
       body: {
         workbook: structuredValues,
         observed_at: iso,
-        is_correction: correctsApproved(),
+        is_correction: correction,
       },
       signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
       throwOnError: false,
@@ -502,9 +517,17 @@ export function ERegister() {
     const { normalized, valid } = result.data;
     const issues = result.data.issues ?? [];
     if (normalized) storedRef.current.set(formKey, toBody({ ...normalized }));
+    // The stored form of the values can show that the register holds them as approved
+    // already. Then this is no correction after all, and the check is asked once more.
+    if (again && !edited && correction !== correctsApproved()) {
+      return await requestValidation(forSave, false);
+    }
     // The checks run again: that they could not is over.
     setSaveState((current) => (current === "unchecked" ? "idle" : current));
-    if (!edited) setExpectedMetar(result.data.expected_metar ?? null);
+    if (!edited) {
+      const text = result.data.expected_metar;
+      setCheckedMetar(text ? { correction, text } : null);
+    }
     // After an edit only the errors that stop the save are still shown.
     if (!(edited && valid)) {
       setValidationIssues(issues);
@@ -586,20 +609,27 @@ export function ERegister() {
   }
 
   // Whether the values shown correct a report that was approved, so its METAR carries
-  // COR. A draft that was only changed or replaced does not. An approval writes the BUFR
-  // record, so a replaced entry with one was approved (`qc_at` is set by a rejection
-  // too). Only an hour that the register holds counts: the date of any other one is
-  // checked in full.
+  // COR. A draft that was only changed or replaced does not. Only an hour that the
+  // register holds counts: the date of any other one is checked in full.
   function correctsApproved(): boolean {
     const hour = ofHour();
     const live = hour.find(holdsHour);
     if (live?.state === "accepted" && !approvedAsKeyed()) return true;
-    const replaced = hour.filter((item) => item.state === "superseded");
-    // An entry replaced long ago may be outside the list: better one COR too many.
     return (
       Boolean(live?.supersedes_id) &&
-      (replaced.length === 0 || replaced.some((item) => item.bufr))
+      hour.some((item) => item.state === "superseded" && wasApproved(item))
     );
+  }
+
+  // The entry of the hour replaced one that somebody decided on, or one that the list
+  // no longer holds. The register cannot tell whether that one was approved, so COR is
+  // left to the observer.
+  function correctionInDoubt(): boolean {
+    const hour = ofHour();
+    if (!hour.find(holdsHour)?.supersedes_id || correctsApproved())
+      return false;
+    const replaced = hour.filter((item) => item.state === "superseded");
+    return replaced.length === 0 || replaced.some((item) => item.qc_at);
   }
 
   // The register holds the values shown, for the hour shown. Saving does not change the
@@ -848,8 +878,6 @@ export function ERegister() {
         setSaveState("idle");
         setApprovalStatus("idle");
         setReplacement({ action, holder: result.holder });
-        // Checked before the form knew of the approved entry: that METAR has no COR.
-        if (result.holder.state === "accepted") setExpectedMetar(null);
       } else if (
         action === "draft" &&
         (result?.kind === "saved" || result?.kind === "rejected")
@@ -1160,7 +1188,7 @@ export function ERegister() {
     setKeptValues(null);
     setReadingsHour(null);
     setValidationIssues([]);
-    setExpectedMetar(null);
+    setCheckedMetar(null);
     setValidationState("idle");
     setSaveState("idle");
     setApprovalStatus("idle");
@@ -1195,11 +1223,15 @@ export function ERegister() {
       : {};
 
   if (view === "new") {
+    const correction = correctsApproved();
     const metarPreview = metarFromCoded(
       iso,
       withDerived(structuredValues, stationSettings),
-      correctsApproved()
+      correction
     );
+    // A check made before the answer on COR changed no longer counts.
+    const expectedMetar =
+      checkedMetar?.correction === correction ? checkedMetar.text : null;
     // The register sends only accepted observations by email (the default).
     const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
 
@@ -1208,6 +1240,7 @@ export function ERegister() {
         approval={can("eregister.observations.accept") ? approval : undefined}
         canEmail={can("eregister.observations.email")}
         canPublish={can("eregister.observations.publish")}
+        correctionInDoubt={correctionInDoubt()}
         earlierHour={earlierHour}
         emailBlocked={emailBlocked}
         expectedMetar={expectedMetar}
@@ -1231,7 +1264,7 @@ export function ERegister() {
           editRef.current += 1;
           // The checked METAR belongs to the values it was built from: editing
           // them falls back to the local preview until the next check.
-          if (key !== "metar_text") setExpectedMetar(null);
+          if (key !== "metar_text") setCheckedMetar(null);
           // Editing after a decision or a question starts the approval over, and a
           // check that still runs is dropped.
           setApprovalStatus("idle");

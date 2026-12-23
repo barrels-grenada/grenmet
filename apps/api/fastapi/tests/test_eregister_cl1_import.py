@@ -575,12 +575,14 @@ def test_a_long_text_in_a_cell_for_a_number_is_not_repeated_in_full() -> None:
 
 def test_the_importer_only_refreshes_its_own_unreviewed_drafts() -> None:
     note = f"{cl1_import.IMPORT_NOTE_PREFIX}, row 5, 2026-10-01 12:00 local time."
-    assert cl1_import.may_update("draft", note, None)
-    assert not cl1_import.may_update("draft", "typed by an observer", None)
-    assert not cl1_import.may_update("draft", None, None)
-    assert not cl1_import.may_update("draft", note, "reviewed")
-    assert not cl1_import.may_update("qc_pending", note, None)
-    assert not cl1_import.may_update("accepted", note, None)
+    assert cl1_import.may_update("draft", note, None, supersedes_id=None)
+    assert not cl1_import.may_update(
+        "draft", "typed by an observer", None, supersedes_id=None
+    )
+    assert not cl1_import.may_update("draft", None, None, supersedes_id=None)
+    assert not cl1_import.may_update("draft", note, "reviewed", supersedes_id=None)
+    assert not cl1_import.may_update("qc_pending", note, None, supersedes_id=None)
+    assert not cl1_import.may_update("accepted", note, None, supersedes_id=None)
 
 
 @pytest.mark.parametrize(

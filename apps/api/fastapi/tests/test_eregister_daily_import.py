@@ -6,6 +6,7 @@ repository.
 
 import argparse
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -567,6 +568,91 @@ async def test_two_import_scripts_in_one_hour_lose_no_value(
         " FROM register_observations"
     )
     assert (kept["air"], kept["rain"]) == ("303", "0123")
+
+
+async def _imported_draft(db: AsyncSession, user: User) -> None:
+    (hour,) = hourly.check([hourly.cells(c2=5, c3=8)])  # 08:00 local on the 5th
+    ready = hour.saveable()
+    assert ready is not None
+    async with orders._register() as register:
+        outcome = await historical.save_hours(
+            register=register,
+            app_session=db,
+            actor=user,
+            ready=[ready],
+            state="draft",
+        )
+    assert outcome.created == 1, outcome
+
+
+async def _daily_preview() -> list[daily_import.Planned]:
+    async with orders._register() as register:
+        live_rows, _bodies = await import_daily_values.read_live(
+            register, NOON, NOON + timedelta(hours=1)
+        )
+    return daily_import.plan_merge([row(rainfall_24h_mm="12.3")], live_rows)
+
+
+async def _correct_by_hand(client: httpx.AsyncClient) -> None:
+    """A person's correction whose notes still hold the import's mark.
+
+    The screens rewrite that mark; a correction saved without that still has it.
+    """
+    [original] = await test_eregister_send.register_rows(
+        "SELECT id, body FROM register_observations"
+    )
+    corrected = await client.post(
+        test_eregister_send.qc_url(str(original["id"]), "correct"),
+        json={"body": {**original["body"], "air_temp": "290"}, "reason": "typo"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    await test_eregister_send.register_exec(
+        "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"
+        " WHERE supersedes_id IS NOT NULL",
+        notes=json.dumps(original["body"]["notes"]),
+    )
+
+
+async def test_the_preview_leaves_a_persons_correction_alone(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, user = send_client
+    await _imported_draft(db_async, user)
+    await _correct_by_hand(client)
+
+    (plan,) = await _daily_preview()
+
+    assert (plan.action, plan.body) == ("skip", None)
+    assert "a correction" in plan.reason
+
+
+async def test_a_correction_made_after_the_preview_is_not_written_over(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client, user = send_client
+    await _imported_draft(db_async, user)
+    plans = await _daily_preview()
+    assert [plan.action for plan in plans] == ["update"]
+    await _correct_by_hand(client)
+
+    @asynccontextmanager
+    async def app_sessions():
+        yield db_async
+
+    monkeypatch.setattr(import_daily_values, "async_session_factory", app_sessions)
+    args = argparse.Namespace(allow_non_local=True, actor=user.username)
+    with pytest.raises(SystemExit):
+        await import_daily_values.save(args, plans)
+
+    assert "a correction" in capsys.readouterr().out
+    [kept] = await test_eregister_send.register_rows(
+        "SELECT body->>'air_temp' AS air, body->>'s3_rainfall_24h' AS rain"
+        " FROM register_observations WHERE state <> 'superseded'"
+    )
+    assert (kept["air"], kept["rain"]) == ("290", None)
 
 
 async def test_values_are_saved_into_the_draft_as_the_import_scripts_do(

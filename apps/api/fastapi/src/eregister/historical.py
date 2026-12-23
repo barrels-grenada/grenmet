@@ -246,10 +246,12 @@ async def save_hours(
             live["state"],
             notes_of(live["body"]),
             live["review_outcome"],
+            supersedes_id=live["supersedes_id"],
             historical=state == "historical",
         ):
             await register.rollback()
-            outcome.skipped.append(f"{when}: already there as {live['state']}")
+            found = "a correction" if live["supersedes_id"] else live["state"]
+            outcome.skipped.append(f"{when}: already there as {found}")
             continue
         before = (live["body"] or {}) if live is not None else {}
         data = RegisterObservationCreate(

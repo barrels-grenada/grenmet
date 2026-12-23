@@ -823,16 +823,19 @@ def may_update(
     body_notes: str | None,
     review_outcome: str | None,
     *,
+    supersedes_id: object | None,
     historical: bool = False,
 ) -> bool:
     """Whether an hour already in the register may be refreshed from the sheet.
 
     Only a draft (or, for a ``--historical`` run, a historical row) the importer
     itself made and nobody has reviewed. Anything typed by an observer, reviewed,
-    accepted or sent is left alone and listed instead.
+    accepted or sent is left alone and listed instead. So is a correction
+    (``supersedes_id``): it can keep the import's notes, and is a person's work.
     """
     return (
-        (state == "draft" or (historical and state == "historical"))
+        supersedes_id is None
+        and (state == "draft" or (historical and state == "historical"))
         and review_outcome is None
         and (body_notes or "").startswith(IMPORT_NOTE_PREFIX)
     )

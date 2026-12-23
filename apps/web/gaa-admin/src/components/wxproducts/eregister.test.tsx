@@ -2,6 +2,7 @@ import { NOT_SENT } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -848,6 +849,7 @@ const REPLACE = "Replace it with my values";
 const DRAFT_SAVED = /Draft saved\./u;
 const SUGGESTED_METAR = /^METAR (?:COR )?TGPY 081200Z .*=$/u;
 const ALREADY_APPROVED = /already approved with these values/u;
+const ADD_BY_HAND = /add COR after METAR/u;
 const OTHERS_APPROVED =
   "Your values are not approved: a colleague or another tab changed the entry after you saved it, and those values were approved. Look at the observation list, then try again.";
 const CHANGED_ENTRY =
@@ -2151,7 +2153,7 @@ describe("a new observation", () => {
     const APPROVED = {
       ...ACCEPTED,
       body: { air_temp: "300" },
-      bufr: { valid: true },
+      bufr: { base64: "QlVGUg==", valid: true },
       qc_at: "2026-11-08T12:03:00Z",
     };
     const DRAFT = { ...SAVED, body: { air_temp: "300" } };
@@ -2260,10 +2262,16 @@ describe("a new observation", () => {
         ],
       ],
       [
-        "a draft that replaced one that was only rejected and taken up again",
+        // A save that could not read the station's amounts stores a record without
+        // a message.
+        "a draft that replaced one with only a failed record",
         [
           { ...REPLACEMENT, body: DRAFT.body },
-          { ...DRAFT, qc_at: APPROVED.qc_at, state: "superseded" },
+          {
+            ...DRAFT,
+            bufr: { base64: null, valid: false },
+            state: "superseded",
+          },
         ],
       ],
     ])(
@@ -2277,8 +2285,67 @@ describe("a new observation", () => {
         await screen.findByText(PLAIN);
         const [call] = mocks.validate.mock.calls.at(-1) ?? [];
         expect(call.body.is_correction).toBe(false);
+        expect(screen.queryByText(ADD_BY_HAND)).toBeNull();
       }
     );
+
+    it.each([
+      [
+        "was rejected or taken up again, or approved before that",
+        [{ ...DRAFT, qc_at: APPROVED.qc_at, state: "superseded" }],
+      ],
+      ["is not in the list", []],
+    ])(
+      "leaves COR to the observer when the replaced entry %s",
+      async (_, replaced) => {
+        await keyOver({ ...REPLACEMENT, body: DRAFT.body }, ...replaced);
+        expect(screen.getByText(ADD_BY_HAND)).toBeTruthy();
+        expect(screen.getByText(SUGGESTED_METAR).textContent).not.toContain(
+          "COR"
+        );
+        press("Validate observation");
+        await screen.findByText(PLAIN);
+        const [call] = mocks.validate.mock.calls.at(-1) ?? [];
+        expect(call.body.is_correction).toBe(false);
+      }
+    );
+
+    it("drops the COR when the check shows that these values are the approved ones", async () => {
+      // The register works out the pressures. Without the station's amounts only the
+      // stored form of the values, which a check returns, shows that they are equal.
+      const stored = (values: object) => ({
+        ...values,
+        msl_pressure: "0138",
+        station_pressure: "0128",
+      });
+      mocks.validate.mockImplementation(({ body }) =>
+        Promise.resolve({
+          data: {
+            expected_metar: body.is_correction ? MARKED : PLAIN,
+            issues: [],
+            normalized: stored(body.workbook),
+            valid: true,
+          },
+        })
+      );
+      await keyOver();
+      press("Validate observation");
+      await screen.findByText(PLAIN);
+      const keyed = checkedValues();
+      cleanup();
+
+      // As the register holds it: what was sent, with what it worked out.
+      const body = {
+        ...stored(keyed),
+        source: "eregister-workbook",
+        validation: "pending_wmo_encoder",
+      };
+      await keyOver({ ...APPROVED, body });
+      press("Validate observation");
+
+      expect(await screen.findByText(PLAIN)).toBeTruthy();
+      expect(screen.queryByText(MARKED)).toBeNull();
+    });
 
     it("has no COR when the values just approved are checked once more", async () => {
       mocks.accept.mockResolvedValue({ data: APPROVED });

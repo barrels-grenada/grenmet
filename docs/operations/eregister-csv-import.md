@@ -115,7 +115,8 @@ own drafts can be updated.
 
 ## Re-running and idempotency
 
-- A re-run refreshes only a draft the importer made and nobody has reviewed.
+- A re-run refreshes only a draft the importer made and nobody has reviewed. A
+  correction is never refreshed, also when its notes still name the import.
 - A value that the draft had and the sheet no longer has is removed from it. The output
   lists each one ("removed, the sheet has no value there now"), right after it saved the
   hour. Daily values stay, except the gust when the sheet has another wind indicator than

@@ -695,6 +695,39 @@ async def test_a_run_never_writes_over_a_correction_saved_at_that_moment(
     assert kept["air"] == "290"
 
 
+@pytest.mark.parametrize("state", ["draft", "historical"])
+async def test_a_later_run_never_writes_over_a_persons_correction(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    state: Literal["draft", "historical"],
+) -> None:
+    """A correction is a person's work, also when its notes still hold the import's mark."""
+    client, importer = send_client
+    await import_hours(db_async, importer, cl1_tests.cells(c3=8), state=state)
+    [original] = await register_rows("SELECT id, body FROM register_observations")
+    corrected = await client.post(
+        qc_url(str(original["id"]), "correct"),
+        json={"body": {**original["body"], "air_temp": "290"}, "reason": "typo"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    # The screens rewrite the mark; a correction saved without that still has it.
+    await register_exec(
+        "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"
+        " WHERE supersedes_id IS NOT NULL",
+        notes=json.dumps(original["body"]["notes"]),
+    )
+
+    again = await import_hours(db_async, importer, cl1_tests.cells(c3=8), state=state)
+
+    assert (again.created, again.updated, len(again.skipped)) == (0, 0, 1)
+    assert "a correction" in again.skipped[0]
+    [kept] = await register_rows(
+        "SELECT body->>'air_temp' AS air FROM register_observations"
+        " WHERE state <> 'superseded'"
+    )
+    assert kept["air"] == "290"
+
+
 async def test_the_report_is_written_when_the_register_does_not_answer(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

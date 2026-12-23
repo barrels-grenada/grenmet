@@ -159,6 +159,9 @@ export async function loadProductsAction(
     );
     return { ok: true as const, products: products.map(toUiStoredProduct) };
   } catch (error) {
+    // Trying again does not help somebody who may not see them.
+    if (error instanceof ProductApiError && error.status === 403)
+      return { ok: false as const, error: error.message };
     reportError(error, "wxproducts");
     return {
       ok: false as const,

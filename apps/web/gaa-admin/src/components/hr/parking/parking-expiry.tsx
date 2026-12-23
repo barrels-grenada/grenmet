@@ -10,6 +10,7 @@ import {
   expiryState,
   grenadaToday,
 } from "@/components/hr/expiry";
+import { Pager } from "@/components/hr/pager";
 
 export function ParkingExpiry() {
   const [page, setPage] = useState(1);
@@ -21,6 +22,8 @@ export function ParkingExpiry() {
         query: { page, size: 20 },
       }).unwrap(),
   });
+  // Without an application the list above says so, and there is no date to show.
+  if (query.data?.count === 0) return null;
   const today = grenadaToday();
   const rows =
     query.data?.data.filter(
@@ -31,6 +34,7 @@ export function ParkingExpiry() {
     ) ?? [];
   return (
     <section aria-label="Parking expiry" className="space-y-4">
+      <h2 className="text-xl font-medium">Expiry dates</h2>
       <p className="text-muted-foreground">
         Your parking applications, permit validity and vehicle insurance dates.
         Expiry dates alone do not confirm approval or access.
@@ -54,9 +58,9 @@ export function ParkingExpiry() {
                 className="border-border space-y-2 rounded-lg border p-4"
                 key={permit.id}
               >
-                <h2 className="font-medium">
+                <h3 className="font-medium">
                   {permit.vehicle_registration_no}
-                </h2>
+                </h3>
                 <p className="text-sm">Application: {permit.status}</p>
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   Vehicle insurance:{" "}
@@ -78,26 +82,12 @@ export function ParkingExpiry() {
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-              variant="outline"
-            >
-              Previous
-            </Button>
-            <p className="text-sm">
-              Page {page} of {Math.max(1, Math.ceil(query.data.count / 20))} ·{" "}
-              {query.data.count} applications
-            </p>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => setPage(page + 1)}
-              variant="outline"
-            >
-              Next
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={setPage}
+            page={page}
+            what="application"
+          />
         </>
       )}
     </section>

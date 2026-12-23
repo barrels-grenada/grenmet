@@ -97,6 +97,19 @@ it("rejects invalid inputs without a request", async () => {
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("says why somebody may not see the saved products, instead of asking to try again", async () => {
+  const detail = "You need an eligible staff grade for weather products";
+  fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 403 }));
+  expect(await loadProductsAction()).toEqual({ error: detail, ok: false });
+  expect(reportError).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(Response.json({ detail }, { status: 503 }));
+  expect(await loadProductsAction()).toEqual({
+    error: "Could not load saved products. Try again.",
+    ok: false,
+  });
+  expect(reportError).toHaveBeenCalledOnce();
+});
+
 it("requests an archive page without kind or date restrictions", async () => {
   fetcher.mockResolvedValueOnce(Response.json({ products: [] }));
   expect(await loadProductsAction(undefined, undefined, 50)).toEqual({

@@ -226,7 +226,7 @@ describe("editing a saved draft", () => {
       "true"
     );
     expect(screen.getByText("4 points")).toBeInTheDocument();
-    expect(screen.getByLabelText("areaDesc")).toHaveValue(area.area_desc);
+    expect(screen.getByLabelText("Area in words")).toHaveValue(area.area_desc);
     expect(screen.queryByText(MISSING_LEVEL)).not.toBeInTheDocument();
     clickSave();
 

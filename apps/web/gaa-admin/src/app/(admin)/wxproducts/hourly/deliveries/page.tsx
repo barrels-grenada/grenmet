@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function WmoDeliveriesPage() {
-  const deliveries = await loadWmoDeliveries();
+  const read = await loadWmoDeliveries();
   return (
     <div className="space-y-5">
       <PageHeader
@@ -29,7 +29,11 @@ export default async function WmoDeliveriesPage() {
       >
         Missing hours and recovery
       </Link>
-      <WmoDeliveriesPanel deliveries={deliveries} />
+      {read.ok ? (
+        <WmoDeliveriesPanel deliveries={read.data} />
+      ) : (
+        <p role="alert">{read.message}</p>
+      )}
     </div>
   );
 }

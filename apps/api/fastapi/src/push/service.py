@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 SUBSCRIBED_MESSAGE = "Browser notifications are on for this device."
 UNSUBSCRIBED_MESSAGE = "Browser notifications are off for this device."
 _GONE = frozenset({404, 410})
+#: Request timeout and too many requests: like a 5xx, try again later.
+_BUSY = frozenset({408, 429})
 _SEND_TIMEOUT_SECONDS = 10
 #: The most one browser can take: connecting and the answer each time out.
 SEND_BUDGET_SECONDS = 2 * _SEND_TIMEOUT_SECONDS
@@ -110,6 +112,9 @@ async def get_target(
 class SendOutcome:
     ok: bool
     gone: bool = False
+    #: The failure counts against this browser. False when it says nothing about it:
+    #: the push service was slow, busy or down.
+    counts: bool = False
     error: str | None = None
 
 
@@ -164,9 +169,18 @@ def _send_blocking(
         status = getattr(exc.response, "status_code", None)
         if status in _GONE:
             return SendOutcome(ok=False, gone=True, error=f"HTTP {status}")
-        return SendOutcome(ok=False, error=f"HTTP {status}" if status else "failed")
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+        busy = status is not None and (status in _BUSY or status >= 500)
+        return SendOutcome(
+            ok=False,
+            counts=not busy,
+            error=f"HTTP {status}" if status else "failed",
+        )
+    except (requests.Timeout, TimeoutError) as exc:
         return SendOutcome(ok=False, error=type(exc).__name__)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        # No connection, or keys that cannot be used: a browser that never works has
+        # to go in the end.
+        return SendOutcome(ok=False, counts=True, error=type(exc).__name__)
     return SendOutcome(ok=True)
 
 
@@ -183,7 +197,7 @@ async def record_outcome(
     """Update delivery state, only while the browser still has the keys the send
     used. A browser that renewed them during the send counts as failed, so the retry
     reaches it with the new keys; one that ended its subscription counts as removed.
-    The caller commits."""
+    A failure that does not count never removes a browser. The caller commits."""
     target = (
         PushSubscription.id == subscription.id,
         PushSubscription.p256dh == subscription.p256dh,
@@ -203,12 +217,12 @@ async def record_outcome(
         count = await session.scalar(
             update(PushSubscription)
             .where(*target)
-            .values(failure_count=PushSubscription.failure_count + 1)
+            .values(failure_count=PushSubscription.failure_count + int(outcome.counts))
             .returning(PushSubscription.failure_count)
         )
         if count is None:
             return await _changed_during_the_send(session, subscription.id)
-        if count < push_settings.WEBPUSH_MAX_FAILURES:
+        if not outcome.counts or count < push_settings.WEBPUSH_MAX_FAILURES:
             return "failed"
     removed = await session.scalar(
         delete(PushSubscription).where(*target).returning(PushSubscription.id)

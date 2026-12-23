@@ -2,7 +2,8 @@
 
 Runs as the ``publish.push`` job. Browsers that already received the alert on an
 earlier attempt (``job.result["delivered"]``) are not pushed again. A 404/410
-removes the subscription; other failures are retried by the dispatcher. Before each
+removes the subscription; other failures are retried by the dispatcher, and one job
+counts at most one of them against a browser (``job.result["tried"]``). Before each
 browser its subscription and the state of the warning are read again. A run that is out
 of time stops and saves the browser it had reached, as the webhooks do.
 """
@@ -10,6 +11,7 @@ of time stops and saves the browser it had reached, as the webhooks do.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -26,6 +28,7 @@ from src.cap.publish.publishers import (
     PublishError,
     _prior_delivered,
     _prior_next_hook,
+    _prior_tried,
     _resolve_alert,
     _save_progress,
     batch_deadline,
@@ -44,6 +47,8 @@ _BODY_LIMIT = 140
 def build_payload(content: AlertContent) -> dict[str, str]:
     if content.msg_type == "Cancel":
         detail = f"Cancelled. {content.areas}".strip()
+    elif content.ended:
+        detail = f"Ended. {content.areas}".strip()
     else:
         detail = content.severity
         if content.starts_later:
@@ -84,6 +89,9 @@ async def publish_push(
 
     already = _prior_delivered(job.result)
     delivered: list[str] = list(already)
+    # Who had a turn in this job before: a second failure is not counted again, and
+    # does not make a run that is out of time go on for free (dispatch._moved_on).
+    tried = _prior_tried(job.result)
     removed = 0
     failures: list[dict[str, str]] = []
     stopped_at: str | None = None
@@ -118,30 +126,36 @@ async def publish_push(
             raise PublishError(
                 {
                     "delivered": delivered,
+                    "tried": sorted(tried),
                     "removed": removed,
                     "failures": failures,
                     "error": type(exc).__name__,
                 }
             ) from exc
+        if sub_id in tried:
+            outcome = replace(outcome, counts=False)
         state = await push_service.record_outcome(
             session=session, subscription=subscription, outcome=outcome
         )
         if state == "sent":
             delivered.append(sub_id)
-        elif state == "removed":
-            removed += 1
         else:
+            tried.add(sub_id)
+        if state == "removed":
+            removed += 1
+        elif state == "failed":
             error = outcome.error or "subscription renewed during the send"
             failures.append({"subscription_id": sub_id, "error": error})
 
         # commit: the outcome and who has the warning are saved together, so a run that
         # is stopped later never sends to this browser again.
         following = str(waiting[index + 1]) if index + 1 < len(waiting) else None
-        await _save_progress(session, job, delivered, following)
+        await _save_progress(session, job, delivered, following, tried)
     if failures:
         raise PublishError(
             {
                 "delivered": delivered,
+                "tried": sorted(tried),
                 "removed": removed,
                 "failures": failures,
                 "next_hook": stopped_at,

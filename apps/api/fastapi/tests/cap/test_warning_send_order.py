@@ -1,12 +1,17 @@
 """A retried warning message never goes out after a later one (#4783)."""
 
 import asyncio
+import json
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
+import requests
+from pywebpush import WebPushException
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +27,7 @@ from src.cap.models import (
     CapReference,
 )
 from src.cap.publish import content, publishers
-from src.cap.publish.dispatch import process_due_jobs
+from src.cap.publish.dispatch import DEFAULT_MAX_ATTEMPTS, process_due_jobs
 from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.push import service as push_service
@@ -562,3 +567,185 @@ async def test_a_push_run_whose_worker_stopped_is_taken_over_for_the_others(
         await process_due_jobs(session=db_async, http_client=client)
     assert (await look()).status == CapJobStatus.SUCCEEDED
     assert sorted(sent[2:]) == sorted([second, third])
+
+
+class PushService:
+    """The push service behind ``webpush``: every answer takes ten seconds."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.asked: list[str] = []
+        self.bodies: list[str] = []
+        self.answers: Callable[[str], Exception | None] = lambda _endpoint: None
+
+    def __call__(self, **sent: Any) -> None:
+        endpoint = sent["subscription_info"]["endpoint"]
+        self.asked.append(endpoint)
+        self.bodies.append(json.loads(sent["data"])["body"])
+        self.now += 10
+        failure = self.answers(endpoint)
+        if failure is not None:
+            raise failure
+
+
+@pytest.fixture
+def push_answers(push_on: None, monkeypatch: pytest.MonkeyPatch) -> PushService:
+    del push_on
+    answers = PushService()
+    monkeypatch.setattr(push_service, "webpush", answers)
+    monkeypatch.setattr(publishers, "_clock", lambda: answers.now)
+    return answers
+
+
+def _http(status: int) -> WebPushException:
+    return WebPushException("no", response=SimpleNamespace(status_code=status))
+
+
+async def _failure_counts(db: AsyncSession) -> dict[str, int]:
+    rows = await db.execute(select(PushSubscription.id, PushSubscription.failure_count))
+    return {str(browser): count for browser, count in rows}
+
+
+async def _work_until_over(db: AsyncSession, job: CapJobEvent) -> None:
+    while job.status != CapJobStatus.SUCCEEDED and job.attempts < DEFAULT_MAX_ATTEMPTS:
+        await _work(db, job)
+
+
+@pytest.mark.parametrize(
+    ("failure", "counted"),
+    [
+        (requests.ReadTimeout(), 0),
+        (_http(503), 0),
+        (_http(400), 1),
+        (requests.ConnectionError(), 1),
+    ],
+    ids=["timeout", "down", "refused", "no connection"],
+)
+async def test_one_warning_never_signs_a_browser_off(
+    db_async: AsyncSession, push_answers: PushService, failure: Exception, counted: int
+) -> None:
+    browsers = await _browsers(db_async, *(f"b{n}" for n in range(30)))
+    push_answers.answers = lambda _endpoint: failure
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+
+    await _work_until_over(db_async, job)
+
+    assert job.status == CapJobStatus.FAILED
+    assert await _failure_counts(db_async) == dict.fromkeys(browsers, counted)
+    turns = Counter(push_answers.asked)
+    assert len(turns) == len(browsers)
+    # The first turn is free; after it each run uses one of the job's attempts.
+    assert max(turns.values()) <= 1 + DEFAULT_MAX_ATTEMPTS
+
+
+async def test_a_slow_push_service_reaches_every_browser_once(
+    db_async: AsyncSession, push_answers: PushService
+) -> None:
+    browsers = await _browsers(db_async, *(f"b{n}" for n in range(100)))
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+
+    await _work_until_over(db_async, job)
+
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert job.result is not None
+    assert sorted(job.result["delivered"]) == sorted(browsers)
+    assert set(Counter(push_answers.asked).values()) == {1}
+
+
+async def test_every_browser_has_a_turn_before_an_attempt_is_used(
+    db_async: AsyncSession, push_answers: PushService
+) -> None:
+    await _browsers(db_async, *(f"b{n}" for n in range(100)))
+    push_answers.answers = lambda _endpoint: requests.ReadTimeout()
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+
+    while job.attempts == 0:
+        await _work(db_async, job)
+
+    assert job.status == CapJobStatus.FAILED
+    assert len(set(push_answers.asked)) == 100
+
+
+async def test_a_browser_that_is_gone_leaves_also_after_a_timeout(
+    db_async: AsyncSession, push_answers: PushService
+) -> None:
+    gone, stays = await _browsers(db_async, "gone", "stays")
+    push_answers.answers = lambda _endpoint: requests.ReadTimeout()
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    await _work(db_async, job)
+    assert await _failure_counts(db_async) == {gone: 0, stays: 0}
+
+    push_answers.answers = lambda endpoint: _http(410) if "gone" in endpoint else None
+    await _work(db_async, job)
+
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert await _failure_counts(db_async) == {stays: 0}
+
+
+@pytest.mark.parametrize("broken", ["send", "save", "worker"])
+async def test_a_browser_counts_once_also_when_a_run_breaks_off(
+    db_async: AsyncSession,
+    push_answers: PushService,
+    monkeypatch: pytest.MonkeyPatch,
+    broken: str,
+) -> None:
+    refused, other = await _browsers(db_async, "refused", "other")
+    push_answers.answers = lambda endpoint: (
+        _http(400) if "refused" in endpoint else None
+    )
+    name = "record_outcome" if broken == "save" else "send"
+    real = getattr(push_service, name)
+    stops = [asyncio.CancelledError() if broken == "worker" else RuntimeError("broken")]
+
+    async def breaks_once(*args: Any, **kwargs: Any) -> Any:
+        target = kwargs["subscription"] if broken == "save" else args[0]
+        if stops and str(target.id) == other:
+            raise stops.pop()
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(push_service, name, breaks_once)
+    job = await _queue(db_async, await _message(db_async), "publish.push")
+    job_id = job.id
+    if broken == "worker":
+        with pytest.raises(asyncio.CancelledError):
+            await _work(db_async, job)
+        await db_async.rollback()
+        # Its last attempt: the next run only notes that it failed.
+        await db_async.execute(
+            update(CapJobEvent)
+            .where(CapJobEvent.id == job_id)
+            .values(
+                attempts=DEFAULT_MAX_ATTEMPTS,
+                updated_at=utc_now() - timedelta(minutes=16),
+            )
+        )
+        await db_async.commit()
+        await db_async.refresh(job)
+        await _work(db_async, job)
+        assert job.status == CapJobStatus.FAILED
+        job.attempts = 0  # The desk's own retry.
+    else:
+        await _work(db_async, job)
+        assert job.status == CapJobStatus.FAILED
+    assert not stops
+    assert await _failure_counts(db_async) == {refused: 1, other: 0}
+
+    await _work(db_async, job)
+
+    assert len([one for one in push_answers.asked if "refused" in one]) == 2
+    assert await _failure_counts(db_async) == {refused: 1, other: 0}
+
+
+async def test_a_push_of_an_update_that_is_over_says_so(
+    db_async: AsyncSession, push_answers: PushService
+) -> None:
+    await _browsers(db_async, "one")
+    update_ = await _message(
+        db_async,
+        await _message(db_async),
+        msg_type=CapMessageType.UPDATE,
+        ends_in=-timedelta(minutes=1),
+    )
+    job = await _work(db_async, await _queue(db_async, update_, "publish.push"))
+    assert job.status == CapJobStatus.SUCCEEDED
+    assert push_answers.bodies == ["Ended. Grenada"]

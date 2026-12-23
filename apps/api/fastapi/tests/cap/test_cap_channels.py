@@ -738,7 +738,8 @@ async def test_push_failure_retries_only_undelivered_browsers(
     assert job.result is not None
     assert job.result["delivered"] == [str(ok.id)]
     await db_async.refresh(flaky)
-    assert flaky.failure_count == 1
+    # A push service that is down says nothing about the browser.
+    assert flaky.failure_count == 0
 
     # The browser recovers; the retry must not push to the first one again.
     _fake_webpush(monkeypatch, {})
@@ -909,10 +910,17 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
         assert current.failure_count == 0
 
 
-@pytest.mark.parametrize("prior_count", [1, 2])
+@pytest.mark.parametrize(
+    ("prior_count", "counts", "left"),
+    [(1, True, 2), (2, True, None), (2, False, 2), (3, False, 3)],
+)
 @pytest.mark.usefixtures("push_on")
 async def test_push_failure_increments_the_current_count(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, prior_count: int
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    prior_count: int,
+    counts: bool,
+    left: int | None,
 ) -> None:
     monkeypatch.setattr(push_settings, "WEBPUSH_MAX_FAILURES", 3)
     alert = await _add_published_alert(db_async)
@@ -928,17 +936,17 @@ async def test_push_failure_increments_the_current_count(
                 .values(failure_count=prior_count)
             )
             await other.commit()
-        return push_service.SendOutcome(ok=False, error="HTTP 503")
+        return push_service.SendOutcome(ok=False, counts=counts, error="no")
 
     monkeypatch.setattr(push_service, "send", send)
     job = await _run(db_async, alert, "publish.push")
 
     async with AsyncSession(bind=db_async.bind) as reader:
         current = await reader.get(PushSubscription, browser.id)
-        if prior_count == 1:
+        if left is not None:
             assert job.status == CapJobStatus.FAILED
             assert current is not None
-            assert current.failure_count == 2
+            assert current.failure_count == left
         else:
             assert job.status == CapJobStatus.SUCCEEDED
             assert current is None

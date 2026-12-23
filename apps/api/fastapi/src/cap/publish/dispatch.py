@@ -37,6 +37,7 @@ from src.cap.publish.publishers import (
     PublishError,
     _prior_delivered,
     _prior_next_hook,
+    _prior_tried,
 )
 from src.cap.tasks import MESSAGE_KINDS, PICTURE_KINDS
 from src.utils.datetime import utc_now
@@ -88,10 +89,14 @@ def _set_status(job: CapJobEvent, status: CapJobStatus) -> None:
     job.status = status
 
 
-def _keep_delivered(previous: object) -> dict[str, Any]:
-    """Recipients already served on earlier attempts, kept when a job is failed."""
-    delivered = sorted(_prior_delivered(previous))
-    return {"delivered": delivered} if delivered else {}
+def _keep_delivered(*results: object) -> dict[str, Any]:
+    """Who was served, and which browsers had a turn, on earlier attempts: kept when a
+    job is failed."""
+    kept = {
+        "delivered": sorted(set[str]().union(*map(_prior_delivered, results))),
+        "tried": sorted(set[str]().union(*map(_prior_tried, results))),
+    }
+    return {key: ids for key, ids in kept.items() if ids}
 
 
 #: A webhook or browser job whose batch ran out of time, after reaching new recipients,
@@ -111,16 +116,26 @@ def _progress_rounds(result: object) -> int:
     return rounds if isinstance(rounds, int) else 0
 
 
+def _had_a_turn(result: object) -> set[str]:
+    return _prior_delivered(result) | _prior_tried(result)
+
+
 def _moved_on(job: CapJobEvent, previous_result: object) -> bool:
     """True when this run stopped at a recipient it had not stopped at before.
 
     ``job.result`` is the failure record of this run, so its ``next_hook`` is where
     this run stopped; a run that stopped where the last one did made no progress.
+    Browsers get no free second round: their run counts only when it reached one that
+    had no turn in this job yet.
     """
     if job.kind not in _ONE_BY_ONE_KINDS:
         return False
     stopped_at = _prior_next_hook(job.result)
-    return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
+    if stopped_at is None or stopped_at == _prior_next_hook(previous_result):
+        return False
+    return job.kind != "publish.push" or bool(
+        _had_a_turn(job.result) - _had_a_turn(previous_result)
+    )
 
 
 #: Kinds that are never skipped for a finished alert: the last-known-good copy
@@ -270,11 +285,12 @@ async def dispatch_job(
         await session.refresh(job)
         in_run = job.result
         _set_status(job, CapJobStatus.FAILED)
-        job.result = {"error": str(exc), "error_class": type(exc).__name__}
         # Keep who already received it so the retry does not send to them again.
-        delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
-        if delivered:
-            job.result = {**job.result, "delivered": delivered}
+        job.result = {
+            "error": str(exc),
+            "error_class": type(exc).__name__,
+            **_keep_delivered(previous_result, in_run),
+        }
         # Where the run had got to, so the retry does not restart at the first hook.
         next_hook = _prior_next_hook(in_run)
         if next_hook is not None:

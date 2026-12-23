@@ -73,14 +73,23 @@ class PublishDeferred(PublishError):
     """Nothing was tried: the job has to wait for another one, and keeps its attempts."""
 
 
-def _prior_delivered(result: object) -> set[str]:
-    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+def _prior_ids(result: object, key: str) -> set[str]:
     if not isinstance(result, dict):
         return set()
-    delivered = result.get("delivered", [])
-    if not isinstance(delivered, list):
+    ids = result.get(key, [])
+    if not isinstance(ids, list):
         return set()
-    return {str(hook_id) for hook_id in delivered if hook_id is not None}
+    return {str(one) for one in ids if one is not None}
+
+
+def _prior_delivered(result: object) -> set[str]:
+    """IDs of webhooks already delivered on a previous attempt (from job.result)."""
+    return _prior_ids(result, "delivered")
+
+
+def _prior_tried(result: object) -> set[str]:
+    """IDs of browsers that had a turn in this job without getting the message."""
+    return _prior_ids(result, "tried")
 
 
 #: Client-level timeout for webhook POSTs; ``pinned_post`` also sets 10 s per request.
@@ -196,11 +205,14 @@ async def _save_progress(
     job: CapJobEvent,
     delivered: list[str],
     next_hook: str | None,
+    tried: set[str] | None = None,
 ) -> None:
     """Commit the hooks delivered so far and where the attempt is up to. A job cancelled
     or timed out before it ends keeps them, so its retry does not POST to those hooks
     again, and starts at ``next_hook`` (#2207)."""
     saved: dict[str, object] = {"delivered": list(delivered), "next_hook": next_hook}
+    if tried:
+        saved["tried"] = sorted(tried)
     # Keep the count of resumed runs: dropping it would reset the 40-round ceiling
     # when a later unexpected error reloads this saved result (#2295).
     previous = job.result

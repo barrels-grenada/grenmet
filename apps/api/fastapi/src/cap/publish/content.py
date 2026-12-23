@@ -61,6 +61,8 @@ class AlertContent:
     # The start, only when it is still to come.
     starts_later: str | None
     expires: str | None
+    # Its time is over, or the desk ended it.
+    ended: bool
     # That the warning has more parts than the one told here; None when it has not.
     other_parts: str | None
     instruction: str | None
@@ -143,7 +145,7 @@ def _advice(alert: CapAlert, info: CapInfo, now: datetime, *, ended: bool) -> st
     because the desk ended the message. A Cancel gives no other times, so its advice
     carries them."""
     cancelled = alert.msg_type == CapMessageType.CANCEL
-    if ended or has_ended(info, now):
+    if ended:
         return f"What the {'message' if cancelled else 'warning'} said to do"
     words = "What to do"
     if cancelled and not has_started(info, now):
@@ -181,6 +183,7 @@ async def load_content(
         return None
     areas = sorted(info.areas, key=lambda area: area.sequence)
     later = not cancelled and not has_started(info, now)
+    ended = has_ended(info, now) or await _ended_by_the_desk(session, alert)
     return AlertContent(
         identifier=alert.identifier,
         msg_type=alert.msg_type.value,
@@ -195,11 +198,10 @@ async def load_content(
         effective=None if cancelled else format_time(info.effective or alert.sent),
         starts_later=format_time(info.effective) if later else None,
         expires=None if cancelled else format_time(info.expires),
+        ended=ended,
         other_parts=note_on_other_parts(infos, info, now, cancelled=cancelled),
         instruction=None if warning else info.instruction,
-        advice=_advice(
-            alert, info, now, ended=await _ended_by_the_desk(session, alert)
-        ),
+        advice=_advice(alert, info, now, ended=ended),
         reason=alert.note if cancelled else None,
         alert_link=alert_link(page),
         cap_link=cap_link(alert.identifier),

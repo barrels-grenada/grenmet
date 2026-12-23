@@ -27,7 +27,9 @@ from tests.stores.budget_support import (
     read,
     requester,
     told,
+    with_role,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _put(client: httpx.AsyncClient, admin: User, deputy: User) -> httpx.Response:
@@ -136,7 +138,7 @@ async def test_the_deputy_is_read_fresh_when_the_request_reaches_the_last_step(
     row.user_id = second.id
     await db_async.flush()
     approval = asyncio.create_task(act(async_client, head, created["id"], "approve"))
-    await asyncio.sleep(1.5)
+    await wait_until_blocked()
     assert not approval.done()
     await db_async.commit()
     assert (await approval).status_code == 200
@@ -364,3 +366,68 @@ async def test_two_administrators_naming_the_first_deputy_at_once_both_succeed(
     assert [r.status_code for r in results] == [200, 200]
     named = await async_client.get(f"{API}/budget-deputy", headers=auth(one))
     assert named.json()["user_id"] in (str(first.id), str(second.id))
+
+
+async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_one(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    first = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, first)
+    keeper = await with_role(
+        db_async,
+        await person(db_async, "dept_hq"),
+        "stores-budget-deputy-admin",
+        scope=ALL,
+    )
+    boss = await _boss(db_async)
+    created = await asked(
+        async_client, boss, submit=True, requested_amount_minor=777_66
+    )
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == first.id)
+        .values(status=EmploymentStatus.TERMINATED)
+    )
+    await db_async.commit()
+    await _through_first_two(async_client, db_async, created["id"])
+
+    notices = await told(db_async, keeper, n.BUDGET_NEEDS_DEPUTY)
+    assert len(notices) == 1
+    text = f"{notices[0].title} {notices[0].body}"
+    assert "BUD-" in text
+    for secret in ("77766", "777", "Folding", boss.full_name):
+        assert secret not in text
+
+
+async def test_the_asker_naming_a_deputy_while_their_request_is_stuck_moves_nothing(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    first = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, first)
+    admin = await person(
+        db_async, "dept_hq", READ, WRITE, GENERAL, DEPUTY_ADMIN, scope=ALL
+    )
+    created = await asked(async_client, admin, submit=True)
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == first.id)
+        .values(status=EmploymentStatus.TERMINATED)
+    )
+    await db_async.commit()
+    await _through_first_two(async_client, db_async, created["id"])
+    assert (await read(async_client, admin, created["id"])).json()[
+        "waiting_for_deputy"
+    ] is True
+
+    candidate = await person(db_async, "dept_a", READ)
+    assert (await _put(async_client, admin, candidate)).status_code == 200
+    # Nothing moved: the asker's choice does not count for the asker's request.
+    assert (await read(async_client, candidate, created["id"])).status_code == 404
+    assert (await read(async_client, admin, created["id"])).json()[
+        "waiting_for_deputy"
+    ] is True
+    # Somebody else naming the same person takes it forward.
+    other = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
+    assert (await _put(async_client, other, candidate)).status_code == 200
+    done = await act(async_client, candidate, created["id"], "approve")
+    assert done.status_code == 200, done.text

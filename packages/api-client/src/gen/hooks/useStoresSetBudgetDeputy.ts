@@ -63,7 +63,7 @@ export function storesSetBudgetDeputyMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/stores/budget-deputy`
- * @description The deputy must be an active employee of the organisation. A change counts for requests that still wait at the last step.
+ * @description The deputy must be an active employee of the organisation. A request keeps the deputy it reached the last step with while that person can still sign; when none can, it waits for the next person named. A deputy named by the person who asks does not count for that person's own requests.
  * @summary Name the organisation's budget deputy
  */
 export function useStoresSetBudgetDeputy<TContext>(

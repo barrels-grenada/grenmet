@@ -45,6 +45,7 @@ BUDGET_REJECTED = "stores.budget_request_rejected"
 BUDGET_RETURNED = "stores.budget_request_returned"
 BUDGET_RECEIVED = "stores.budget_request_received"
 BUDGET_DEPUTY_NAMED = "stores.budget_deputy_named"
+BUDGET_NEEDS_DEPUTY = "stores.budget_request_needs_deputy"
 
 # The event that tells the holders of each step that a request waits, and the role
 # the organisation tunes it with (``default_roles``, notification settings).
@@ -144,6 +145,21 @@ def _register_budget() -> None:
             body="Open the portal to see what to change, then submit it again.",
             variables=VARIABLES,
             receivers=BUDGET_RECEIVERS,
+        ),
+        EventDef(
+            key=BUDGET_NEEDS_DEPUTY,
+            label="A budget request waits for a deputy",
+            description="A budget request reached the last step and nobody who can "
+            "sign it is named deputy.",
+            audience="Holders of the key to name the budget deputy",
+            title="{{ reference }} waits for a deputy",
+            body="A budget request waits for a deputy: name one so it can go on.",
+            variables=VARIABLES,
+            receivers=events.Audience(
+                employees=True, permissions=("stores.budget_deputy.manage",)
+            ),
+            email_mutable=False,
+            default_roles=("stores-budget-deputy-admin",),
         ),
         EventDef(
             key=BUDGET_DEPUTY_NAMED,
@@ -430,4 +446,25 @@ async def budget_deputy_named(
         dedupe_key=f"{BUDGET_DEPUTY_NAMED}:{organisation_id}:{deputy_id}:{named_at}",
         exclude=(actor_id,),
         recipients_only=True,
+    )
+
+
+async def budget_needs_deputy(
+    session: AsyncSession,
+    req: BudgetRequest,
+    reference: str,
+    *,
+    actor_id: uuid.UUID,
+) -> int:
+    """Tell whoever names the deputy that a request waits for one: the number only
+    (the body names no amount, item or person). Once for each request and round."""
+    return await _notify_budget(
+        session,
+        req,
+        event_key=BUDGET_NEEDS_DEPUTY,
+        reference=reference,
+        round_=req.round,
+        recipients=(),
+        recipients_only=False,
+        actor_id=actor_id,
     )

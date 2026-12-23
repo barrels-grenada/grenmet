@@ -3435,11 +3435,12 @@ accounts office receives it. All under `/stores`.
 - `GET` and `PUT /stores/budget-deputy` (`stores.budget_deputy.manage`, whole
   organisation): read and set the deputy, an active employee of the organisation who
   already holds a role with `stores.budget_request.read` (the seeded role
-  `stores-budget-deputy`), else 422 with that role named. Nobody names themselves (422),
-  and nobody changes the deputy while they have a request of their own that the
-  deputy signs or will sign (409). A request keeps the deputy it reached the last step
-  with; with none who can sign it says `waiting_for_deputy` and goes to the next person
-  named, who is told how many wait (additive field). Decisions in `decisions` also
+  `stores-budget-deputy`), else 422 with that role named. Nobody names themselves (422).
+  A deputy named by the person who asks does not count for that person's own requests
+  (submit answers 409; another administrator names the person again). A request keeps the deputy it reached the last step
+  with while that person can still sign; with none who can sign it says
+  `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
+  only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
   above zero and the currency is XCD, USD, EUR or GBP.
 - `GET /stores/access` also answers `can_read_budget_requests`,

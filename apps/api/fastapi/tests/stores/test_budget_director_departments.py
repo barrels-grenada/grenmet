@@ -7,12 +7,13 @@ holds. These cases go through the routes, not through rows put in by hand.
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.hr.models import Organisation
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from tests.factories import (
     assign_role,
     make_department,
@@ -179,3 +180,52 @@ async def test_a_person_with_no_employment_record_is_refused_on_both_routes(
             json=_body(nobody, role, "dept_b", organisation_id="gaa"),
         )
         assert refused.status_code == 400, (route, refused.text)
+
+
+async def _director_over(
+    db: AsyncSession, client: httpx.AsyncClient
+) -> tuple[User, User, str]:
+    role = await _role(db, "stores-budget-director")
+    admin = await _superuser(db)
+    head = await _employee(db, "dept_a")
+    await make_department(db, "dept_b")
+    granted = await client.post(
+        GRANTS, headers=auth(admin), json=_body(head, role, "dept_b")
+    )
+    assert granted.status_code == 201, granted.text
+    created = await asked(client, await requester(db, "dept_b"), submit=True)
+    await act(client, await manager(db, "dept_b"), created["id"], "approve")
+    assert (await read(client, head, created["id"])).status_code == 200
+    return admin, head, created["id"]
+
+
+async def test_a_grant_on_another_department_ends_with_the_employment(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    _admin, head, request_id = await _director_over(db_async, async_client)
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == head.id)
+        .values(status=EmploymentStatus.TERMINATED)
+    )
+    await db_async.commit()
+    assert (await read(async_client, head, request_id)).status_code in (403, 404)
+    waiting = await async_client.get(f"{API}/budget-requests", headers=auth(head))
+    assert waiting.status_code in (403, 404)
+
+
+async def test_a_grant_on_another_department_stays_with_a_move_until_it_is_revoked(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Each grant names its department, so a move changes the person's own
+    department and nothing else: the extra departments stay until each grant is
+    revoked (see ``test_a_director_gets_a_grant_for_each_other_department``)."""
+    _admin, head, request_id = await _director_over(db_async, async_client)
+    await make_department(db_async, "dept_e")
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == head.id)
+        .values(department_id="dept_e")
+    )
+    await db_async.commit()
+    assert (await read(async_client, head, request_id)).status_code == 200

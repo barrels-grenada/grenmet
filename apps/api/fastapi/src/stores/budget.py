@@ -563,6 +563,11 @@ async def _announce(
             and not await _decided_in_round(session, req, deputy_id)
         )
         req.deputy_user_id = deputy_id if usable else None
+        if req.deputy_user_id is None:
+            # Nobody who could sign: the people who name the deputy are told.
+            await notifications.budget_needs_deputy(
+                session, req, reference(req.number), actor_id=actor_id
+            )
     rule = transitions.STEP_OF_STATE.get(target)
     await notifications.budget_waiting(
         session,

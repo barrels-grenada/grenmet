@@ -18,6 +18,7 @@ import {
 } from "@barrelsgd/api-client";
 import { BULLETIN_CATEGORIES } from "@barrelsgd/gms/products";
 import type { SectorKey } from "@barrelsgd/gms/sectors";
+import { WARNING_LEVEL_LABEL } from "@barrelsgd/gms/warning-levels";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
@@ -27,6 +28,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useId, useMemo, useState } from "react";
+import { AllClearChoice } from "@/components/desk/all-clear-choice";
 import { AreaPicker } from "@/components/desk/area-picker";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { EventTermNote } from "@/components/desk/event-term-note";
@@ -50,6 +52,8 @@ import {
   buildUpdatePayload,
   emptyForm,
   formFromAlert,
+  isAllClear,
+  levelReconsidered,
 } from "@/lib/desk/alert-form";
 import {
   readSourceBulletinLink,
@@ -149,7 +153,7 @@ function levelChanged(
   colour: GmsColour | null,
   catalogue: ReturnType<typeof useGmsCatalogue>
 ): AlertFormState {
-  const next = { ...prev, colour, product };
+  const next = { ...levelReconsidered(prev), colour, product };
   if (colour) {
     return {
       ...next,
@@ -174,6 +178,28 @@ function levelChanged(
     };
   }
   return next;
+}
+
+/** The band of the preview: an All Clear warns of nothing, so it is green and names no level. */
+function previewLevel(
+  form: AlertFormState,
+  catalogue: ReturnType<typeof useGmsCatalogue>
+) {
+  const { allClear, colour, fields, product } = form;
+  if (allClear) {
+    return {
+      levelHeading: WARNING_LEVEL_LABEL["all-clear"],
+      severity: "Minor" as const,
+    };
+  }
+  return {
+    colour,
+    levelHeading: product
+      ? levelHeading(catalogue, fields.event, product, colour)
+      : undefined,
+    outlook: product === "Outlook",
+    severity: fields.severity,
+  };
 }
 
 /** What the earlier messages that this draft names mean for it. */
@@ -207,6 +233,19 @@ function ReferenceNote({ alert }: { alert: CapAlertPublic }) {
       the copy has no reference.
     </p>
   );
+}
+
+/** The later parts that carry the All Clear mark: the form cannot take it off. */
+function laterAllClears({ otherInfo }: EditCarryOver) {
+  const names = otherInfo
+    .filter(isAllClear)
+    .map((info) => `“${info.headline}”`)
+    .join(", ");
+  return names ? (
+    <strong className="block">
+      Marked as an All Clear, and saved as one: {names}.
+    </strong>
+  ) : null;
 }
 
 function EditorNotices({
@@ -249,6 +288,7 @@ function EditorNotices({
           {carryOver.removedFromOtherInfo
             ? "Saving removes Advisory from the other blocks and keeps the rest unchanged."
             : "The others are saved unchanged."}
+          {laterAllClears(carryOver)}
         </p>
       ) : null}
     </>
@@ -462,6 +502,10 @@ export function AlertEditor(props: AlertEditorProps) {
         editing={editing}
         resetsReview={resetsReview}
       />
+      <AllClearChoice
+        onChange={(allClear) => setForm((prev) => ({ ...prev, allClear }))}
+        value={form.allClear}
+      />
 
       {problem ? (
         <p
@@ -561,7 +605,12 @@ export function AlertEditor(props: AlertEditorProps) {
                 <RiskLadder
                   colored
                   label="Severity"
-                  onChange={(value) => setField("severity", value)}
+                  onChange={(severity) =>
+                    setForm((prev) => ({
+                      ...levelReconsidered(prev),
+                      fields: { ...prev.fields, severity },
+                    }))
+                  }
                   options={SEVERITY_ORDER}
                   value={fields.severity}
                 />
@@ -741,28 +790,16 @@ export function AlertEditor(props: AlertEditorProps) {
         <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <LivePreview
             areaDesc={areaDesc}
-            colour={form.colour}
             contact={fields.contact}
             description={fields.description}
             effective={fields.effective || "Not set"}
             expires={fields.expires || "Not set"}
             headline={fields.headline}
             instruction={fields.instruction}
-            levelHeading={
-              form.product
-                ? levelHeading(
-                    catalogue,
-                    fields.event,
-                    form.product,
-                    form.colour
-                  )
-                : undefined
-            }
-            outlook={form.product === "Outlook"}
             publicHost={props.publicHost}
             senderName={fields.senderName}
-            severity={fields.severity}
             urgency={fields.urgency}
+            {...previewLevel(form, catalogue)}
           />
           <ReadinessChecklist
             hasArea={form.areas.length > 0}

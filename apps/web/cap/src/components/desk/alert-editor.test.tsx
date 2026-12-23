@@ -1,5 +1,5 @@
 import type { CapAlertCreate, CapAlertUpdate } from "@barrelsgd/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
@@ -37,6 +37,12 @@ const CANNOT_BE_PUBLISHED =
   /cannot be published: a new warning cannot refer to an earlier one, and it refers to urn:original.*Duplicate as draft/u;
 const KEPT_AS_WRITTEN = /refers to urn:original\. The reference is kept/u;
 const MISSING_LEVEL = /This warning has no/u;
+const STILL_ALL_CLEAR = /Is it still one\?/u;
+const YES_ALL_CLEAR = /^Yes\. It warns of nothing/u;
+const NO_IT_WARNS = /^No, it warns/u;
+const ANSWER_FIRST = /Say whether this text is still an All Clear/u;
+const LATER_ALL_CLEAR =
+  /Marked as an All Clear, and saved as one: “Over in the south”/u;
 
 function clickSave() {
   const [button] = screen.getAllByRole("button", { name: "Save draft" });
@@ -267,6 +273,80 @@ describe("editing a saved draft", () => {
     ]);
     expect(api.capCreateAlert).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${alert.id}`);
+  });
+
+  describe("a text with the All Clear mark", () => {
+    const edit = () => {
+      const alert = deskAlert({
+        info: [deskInfo({ response_types: ["AllClear", "Prepare"] })],
+      });
+      api.capUpdateAlert.mockReturnValue(ok(alert));
+      render(<AlertEditor alert={alert} catalogs={CATALOGS} mode="edit" />);
+      const group = screen.getByRole("group", { name: STILL_ALL_CLEAR });
+      const answer = (name: RegExp) =>
+        within(group).getByRole("radio", { name });
+      return answer;
+    };
+    const sent = async () => {
+      await waitFor(() => expect(api.capUpdateAlert).toHaveBeenCalled());
+      const [{ body }] = firstCall<{ body: CapAlertUpdate }>(
+        api.capUpdateAlert.mock.calls
+      );
+      return body.info?.[0]?.response_types;
+    };
+
+    it("shows the mark, chooses nothing and is not saved before an answer", () => {
+      const answer = edit();
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      expect(answer(NO_IT_WARNS)).not.toBeChecked();
+      clickSave();
+      expect(screen.getByText(ANSWER_FIRST)).toBeVisible();
+      expect(api.capUpdateAlert).not.toHaveBeenCalled();
+    });
+
+    it("keeps the mark after a yes, and the preview names no colour", async () => {
+      const answer = edit();
+      expect(screen.queryByText("ALL CLEAR")).toBeNull();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      expect(screen.getByText("ALL CLEAR")).toBeVisible();
+      clickSave();
+      expect(await sent()).toEqual(["AllClear", "Prepare"]);
+    });
+
+    it("takes the mark off after a no", async () => {
+      const answer = edit();
+      fireEvent.click(answer(NO_IT_WARNS));
+      expect(screen.queryByText("ALL CLEAR")).toBeNull();
+      clickSave();
+      expect(await sent()).toEqual(["Prepare"]);
+    });
+
+    it("asks again when the level changes after a yes, not after a no", () => {
+      const answer = edit();
+      fireEvent.click(answer(YES_ALL_CLEAR));
+      fireEvent.click(screen.getByRole("radio", { name: "Red" }));
+      expect(answer(YES_ALL_CLEAR)).not.toBeChecked();
+      fireEvent.click(answer(NO_IT_WARNS));
+      fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
+      expect(answer(NO_IT_WARNS)).toBeChecked();
+    });
+
+    it("names a later part that has it, and asks nothing about the first", () => {
+      const later = deskInfo({
+        headline: "Over in the south",
+        id: "i2",
+        response_types: ["AllClear"],
+      });
+      render(
+        <AlertEditor
+          alert={deskAlert({ info: [deskInfo(), later] })}
+          catalogs={CATALOGS}
+          mode="edit"
+        />
+      );
+      expect(screen.getByText(LATER_ALL_CLEAR)).toBeVisible();
+      expect(screen.queryByRole("group", { name: STILL_ALL_CLEAR })).toBeNull();
+    });
   });
 
   it("says when Advisory was removed from the blocks it does not edit", () => {

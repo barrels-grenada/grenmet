@@ -18,6 +18,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { SectorKey } from "@barrelsgd/gms/sectors";
 import { parseSectors } from "@barrelsgd/gms/sectors";
+import { partLevel } from "@barrelsgd/gms/warning-parts";
 import type { GmsCatalogue, GmsProduct } from "./cap/cap-levels";
 import {
   AWARENESS_PARAMETER,
@@ -55,6 +56,12 @@ export interface AlertFields {
 }
 
 export interface AlertFormState {
+  /**
+   * Only for a saved text with the All Clear mark: does the text still say that the
+   * danger is over? Null until the forecaster answers, at every edit, because every
+   * edit can change what the text says.
+   */
+  allClear?: boolean | null;
   areas: CapAreaCreate[];
   categories: CapCategory[];
   colour: GmsColour | null;
@@ -273,14 +280,14 @@ function importedLevel(
   );
 }
 
-/**
- * The form does not show an All Clear mark, so a warning written over the text must not
- * keep it: the public list would leave the warning out. Another service's own draft is
- * kept as sent for as long as its severity says that it does not warn.
- */
-const withoutAllClear = (types: CapInfoCreate["response_types"]) =>
-  types?.filter((type) => type !== "AllClear");
-const WARNS: readonly CapSeverity[] = ["Extreme", "Severe", "Moderate"];
+/** The text carries the All Clear mark: it warns of nothing, whatever its severity. */
+export const isAllClear = (
+  info: Pick<CapInfoPublic, "response_types" | "severity">
+): boolean => partLevel(info) === "all-clear";
+
+/** An answer "still an All Clear" was given for another level, so it is asked again. */
+export const levelReconsidered = (form: AlertFormState): AlertFormState =>
+  form.allClear ? { ...form, allClear: null } : form;
 
 /** A saved draft back into the form, plus what the form must carry over untouched. */
 export function formFromAlert(
@@ -293,6 +300,7 @@ export function formFromAlert(
   const product = PRODUCTS.find((item) => item === productValue) ?? null;
   return {
     form: {
+      ...(first && isAllClear(first) && { allClear: null }),
       areas: (first?.areas ?? []).map(areaToCreate),
       categories: first?.categories ?? [],
       colour: colourFromAwareness(
@@ -331,9 +339,7 @@ export function formFromAlert(
         audience: first?.audience,
         event_codes: first?.event_codes,
         resources: first ? infoToCreate(first).resources : [],
-        response_types: alert.import_source
-          ? first?.response_types
-          : withoutAllClear(first?.response_types),
+        response_types: first?.response_types,
       },
       otherInfo: rest.map((info) =>
         carriedInfo(info, Boolean(alert.import_source))
@@ -363,6 +369,9 @@ export function blockingError(
   ) {
     return "Headline, event, and description are required.";
   }
+  if (form.allClear === null) {
+    return "Say whether this text is still an All Clear, at the top of the form.";
+  }
   if (form.categories.length === 0) {
     return "Select at least one CAP category.";
   }
@@ -387,9 +396,13 @@ function buildInfo(
   const extras = carryOver?.infoExtras;
   return {
     ...extras,
-    ...(WARNS.includes(fields.severity) && {
-      response_types: withoutAllClear(extras?.response_types),
-    }),
+    // Without a clear yes the text warns: with the mark no list of warnings would show it.
+    ...(!form.allClear &&
+      extras?.response_types && {
+        response_types: extras.response_types.filter(
+          (type) => type !== "AllClear"
+        ),
+      }),
     areas: form.areas,
     categories: form.categories,
     certainty: fields.certainty,

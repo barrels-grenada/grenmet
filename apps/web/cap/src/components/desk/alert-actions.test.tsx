@@ -38,6 +38,7 @@ import { AlertActions } from "./alert-actions";
 const IMPORTED_NOTICE = /This alert was imported/u;
 const SCHEMA_REFUSED = /Not published: the CAP XML does not follow/u;
 const NOT_A_DATE = /not a valid date/u;
+const ONLY_ALL_CLEAR = /^All clear$/u;
 const NOT_A_CAP_VALUE = /severity Critical is not a CAP value/u;
 const IMPORT_TICK = /checked this imported alert/u;
 const SELF_APPROVED_REVIEWED = /Self-approved, then reviewed/u;
@@ -804,12 +805,40 @@ describe("the dialog", () => {
     expect(value("Status")).toHaveTextContent("Actual");
     expect(value("Level")).toHaveTextContent("Orange · Be prepared");
     expect(value("Areas")).toHaveTextContent("Saint Andrew");
+    expect(value("Starts")).toHaveTextContent("1 Nov 2026, 08:00 AST");
+    expect(dialog.queryByText("Expected from")).toBeNull();
     expect(value("Expires")).toHaveTextContent("2 Nov 2026, 08:00 AST");
     expect(value("Who will get it")).toHaveTextContent("public website");
     expect(dialog.getByText(COLLEAGUE_LATER)).toBeVisible();
     expect(dialog.getByText("Check affected areas.")).toBeVisible();
     expect(dialog.queryByText("Public note")).toBeNull();
   });
+
+  it("says when the weather is expected, and that no start means at once", async () => {
+    const info = deskInfo({ effective: null, onset: "2026-11-01T18:00:00Z" });
+    show(own({ info: [info] }), ALL, AUTHOR);
+    const dialog = await open("Approve and publish");
+    const value = (term: string) =>
+      dialog.getByText(term, { selector: "dt" }).nextElementSibling;
+    expect(value("Starts")).toHaveTextContent("When it is published");
+    expect(value("Expected from")).toHaveTextContent("1 Nov 2026, 14:00 AST");
+  });
+
+  it.each(["Approve and publish", "Emergency publish"])(
+    "%s calls an All Clear an All Clear, not the colour below it",
+    async (button) => {
+      const clear = deskInfo({ response_types: ["AllClear"] });
+      show(own({ info: [clear] }), ALL, AUTHOR);
+      await waitFor(() =>
+        expect(screen.getByText(button).closest("button")).toBeEnabled()
+      );
+      fireEvent.click(screen.getByText(button));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(
+        dialog.getByText("Level", { selector: "dt" }).nextElementSibling
+      ).toHaveTextContent(ONLY_ALL_CLEAR);
+    }
+  );
 
   it.each(["Approve and publish", "Emergency publish"])(
     "%s shows the note that goes out with the warning",

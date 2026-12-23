@@ -299,6 +299,22 @@ describe("cardSeverity", () => {
     });
     expect(cardSeverity(deskAlert({ info: [] })).level).toBe("not-stated");
   });
+
+  it("never names the colour of an All Clear, which warns of nothing", () => {
+    const clear = deskInfo({ response_types: ["AllClear"] });
+    expect(cardSeverity(deskAlert({ info: [clear] }))).toEqual({
+      level: "all-clear",
+      words: "All clear",
+    });
+    const warns = deskInfo({ id: "i2", severity: "Severe" });
+    expect(cardSeverity(deskAlert({ info: [clear, warns] }))).toEqual({
+      level: "be-prepared",
+      words: "All clear; another part: Orange · Be prepared",
+    });
+    expect(cardSeverity(deskAlert({ info: [warns, clear] })).words).toBe(
+      "Orange · Be prepared"
+    );
+  });
 });
 
 describe("channelChips", () => {

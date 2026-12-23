@@ -14,7 +14,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useId, useRef, useState } from "react";
 import { grenadaTime } from "@/components/desk/desk-panels";
-import { severityWords } from "@/lib/desk/board";
+import { levelWords } from "@/lib/desk/board";
 import type { PublishStep } from "@/lib/desk/publish-steps";
 
 /** Where the focus goes when a dialog closes. */
@@ -102,10 +102,16 @@ function InfoFacts({ info }: { readonly info: CapInfoPublic }) {
   return (
     <>
       <Fact term="Warning">{info.headline}</Fact>
-      <Fact term="Level">{severityWords(info.severity).words}</Fact>
+      <Fact term="Level">{levelWords(info).words}</Fact>
       <Fact term="Areas">
         {(info.areas ?? []).map((area) => area.area_desc).join("; ") || "None"}
       </Fact>
+      <Fact term="Starts">
+        {info.effective ? grenadaTime(info.effective) : "When it is published"}
+      </Fact>
+      {info.onset && info.onset !== info.effective ? (
+        <Fact term="Expected from">{grenadaTime(info.onset)}</Fact>
+      ) : null}
       <Fact term="Expires">{grenadaTime(info.expires)}</Fact>
     </>
   );

@@ -22,6 +22,15 @@ interface OneChange {
 
 const OneChangeContext = createContext<OneChange | null>(null);
 
+/** Runs `change`, then `done`: also when it throws at once or is refused. */
+export function runToTheEnd(change: () => unknown, done?: () => void) {
+  new Promise((resolve) => {
+    resolve(change());
+  })
+    .catch((error: unknown) => reportError(error, "one-change"))
+    .finally(done);
+}
+
 /**
  * One change at a time in a dialog with several sections (#2274). A change is under way
  * from the press until its last answer, with the wait for its code in between. So there
@@ -51,10 +60,7 @@ export function OneChangeAtATime({
     (change: () => Promise<unknown>) => {
       // The count decides, not the last render: two presses in one moment start one.
       if (held.current > 0) return;
-      const release = hold();
-      change()
-        .catch((error: unknown) => reportError(error, "one-change"))
-        .finally(release);
+      runToTheEnd(change, hold());
     },
     [hold]
   );

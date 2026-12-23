@@ -13,6 +13,7 @@ import { hrApiErrorMessage } from "../hr/api-error";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -122,7 +123,8 @@ function SignInSetupDetails({
     } catch (caught) {
       if (isStepUpRequired(caught)) {
         if (afterCode) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => create(true));
+        else if (!stepUp.ask(() => create(true)))
+          toast.info(notMadeMessage(user.email));
         return;
       }
       const refusal = describeRefusal(caught);

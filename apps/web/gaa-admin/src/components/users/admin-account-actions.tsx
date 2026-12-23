@@ -10,6 +10,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import { useSecurityUrl } from "./security-url";
@@ -17,6 +18,7 @@ import type { SuperuserActionFailure } from "./superuser-action-error";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -116,8 +118,8 @@ export function AdminAccountActions({
             mfaRequired: false,
             unexpected: false,
           });
-        } else {
-          stepUp.ask(() => submitActivate(true));
+        } else if (!stepUp.ask(() => submitActivate(true))) {
+          toast.info(notMadeMessage(user.email));
         }
         return;
       }

@@ -19,6 +19,8 @@ import {
   vi,
 } from "vitest";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
+import { reportError } from "@/lib/report-error";
+import { OneChangeAtATime, useOneChange } from "./one-change";
 import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
@@ -34,7 +36,7 @@ function Host({
 }: {
   cancelled?: string;
   onCancel?: () => void;
-  retry?: () => void;
+  retry?: () => unknown;
 }) {
   const { ask, prompt } = useStepUpRetry();
   return (
@@ -61,6 +63,10 @@ function AskAgain({ delayed, run }: { delayed: boolean; run: () => void }) {
       {prompt}
     </>
   );
+}
+
+function Locked() {
+  return <p>{useOneChange().locked ? "locked" : "free"}</p>;
 }
 
 const server = setupServer();
@@ -109,6 +115,41 @@ describe("useStepUpRetry prompt", () => {
       fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
       await waitFor(() => expect(run).toHaveBeenCalledOnce());
       expect(codes).toEqual([{ code: "123456" }, { code: "654321" }]);
+      expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    }
+  );
+
+  it.each([
+    [
+      "throws at once",
+      () => {
+        throw new RangeError("Invalid time value");
+      },
+    ],
+    ["is refused", () => Promise.reject(new Error("offline"))],
+  ])(
+    "gives the lock of the dialog back when the change %s after the code",
+    async (_, retry) => {
+      vi.mocked(reportError).mockClear();
+      server.use(
+        http.post("http://localhost/api/v1/auth/sessions/me/step-up", () =>
+          HttpResponse.json({ step_up_verified_at: "2026-12-22T10:00:00Z" })
+        )
+      );
+      render(
+        <OneChangeAtATime>
+          <Host retry={retry} />
+          <Locked />
+        </OneChangeAtATime>
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(screen.getByText("locked")).toBeVisible();
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+      await waitFor(() => expect(reportError).toHaveBeenCalledOnce());
+      expect(await screen.findByText("free")).toBeVisible();
       expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     }
   );

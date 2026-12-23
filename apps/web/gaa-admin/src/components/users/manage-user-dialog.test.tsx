@@ -100,6 +100,13 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+/** The Assign button, once it is known which roles the person has already. */
+async function readyAssign() {
+  const assign = screen.getByRole("button", { name: "Assign" });
+  await waitFor(() => expect(assign).toBeEnabled());
+  return assign;
+}
+
 function renderDialog(roles: RolePublic[] = ROLES, user = USER) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -1043,7 +1050,7 @@ describe("ManageUserDialog — assigning roles", () => {
   async function assignStaff() {
     await screen.findByText("Choose a role to enable Assign.");
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
   }
 
   it("keeps the API's reason on screen, once, when the assignment is refused", async () => {
@@ -1186,7 +1193,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     const assign = await screen.findByRole("button", { name: "Assign" });
     expect(assign).toBeDisabled();
     expect(
-      screen.getByText("Choose a role to enable Assign.")
+      await screen.findByText("Choose a role to enable Assign.")
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
@@ -1209,7 +1216,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     renderDialog(MANY_ROLES);
     fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "manager" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
 
     await waitFor(() => expect(successToast).toHaveBeenCalledTimes(1));
     expect(successToast).toHaveBeenCalledWith(
@@ -1248,7 +1255,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "manager" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "manager was not assigned: Only a system administrator can appoint managers"
@@ -1274,7 +1281,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     renderDialog(MANY_ROLES);
     fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await waitFor(() => expect(posted).toHaveLength(2));
     for (const body of posted) {
       expect(body).toEqual(
@@ -1305,7 +1312,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
       .mockReturnValue(new Promise<void>(() => undefined));
     fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "manager" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
 
     // The refresh never resolves, yet the outcome is already on screen and
     // the assigned role has left the selection.
@@ -1337,7 +1344,7 @@ describe("ManageUserDialog — assigning several roles at once", () => {
     );
     fireEvent.click(await screen.findByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "manager" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
 
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(
@@ -1499,7 +1506,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       fireEvent.change(expiry, { target: { value: "2027-01-01T12:00" } });
       const role = screen.getByRole("checkbox", { name: "staff" });
       fireEvent.click(role);
-      const assign = screen.getByRole("button", { name: "Assign" });
+      const assign = await readyAssign();
       const deactivate = screen.getByRole("button", {
         name: "Deactivate account",
       });
@@ -1563,7 +1570,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await screen.findByLabelText("Authenticator code");
     verifyCode();
     await waitFor(() => expect(posts).toBe(3));
@@ -1656,6 +1663,8 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       const [one, two] = [first, second].map((name) =>
         screen.getByRole("button", { name })
       );
+      await waitFor(() => expect(one).toBeEnabled());
+      await waitFor(() => expect(two).toBeEnabled());
       // One act: nothing is drawn between the two presses.
       act(() => {
         one?.click();
@@ -1692,30 +1701,27 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(deactivate).toBeEnabled();
   });
 
-  it("does not send a role again that the list, arriving late, no longer offers", async () => {
-    const list = holdResponse();
+  it("does not send a role again that somebody else gave meanwhile", async () => {
     const posts = vi.fn();
+    let held: unknown[] = [];
     server.use(
       recordWith({}),
-      http.get(ASSIGN_URL, async () => {
-        await list.held;
-        return HttpResponse.json({
-          data: [{ id: "a-1", role_id: "r-staff", scope: "SELF" }],
-          count: 1,
-        });
-      }),
+      http.get(ASSIGN_URL, () =>
+        HttpResponse.json({ data: held, count: held.length })
+      ),
       http.post(ASSIGN_URL, () => {
         posts();
         return needsCode();
       }),
       codeAccepted()
     );
-    renderDialog(MANY_ROLES);
+    const { queryClient } = renderDialog(MANY_ROLES);
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await screen.findByLabelText("Authenticator code");
-    list.answer();
+    held = [{ id: "a-1", role_id: "r-staff", scope: "SELF" }];
+    await act(() => queryClient.invalidateQueries());
     await screen.findByRole("button", { name: "Revoke staff" });
     verifyCode();
     expect(
@@ -1727,6 +1733,74 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     expect(
       screen.getByRole("button", { name: "Deactivate account" })
     ).toBeEnabled();
+  });
+
+  it.each([
+    [200, "Checking which roles this person has already."],
+    [500, "The roles this person has could not be loaded."],
+  ])(
+    "offers Assign only when the roles of the person are known (answer %i)",
+    async (status, hint) => {
+      const { held, answer } = holdResponse();
+      server.use(
+        recordWith({}),
+        http.get(ASSIGN_URL, async () => {
+          if (status === 500) return new HttpResponse(null, { status });
+          await held;
+          return HttpResponse.json({ data: [], count: 0 });
+        })
+      );
+      renderDialog();
+      await screen.findByRole("button", { name: "Save employment" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
+      expect(await screen.findByText(hint, { exact: false })).toBeVisible();
+      const assign = screen.getByRole("button", { name: "Assign" });
+      expect(assign).toBeDisabled();
+      if (status === 500) return;
+      answer();
+      await waitFor(() => expect(assign).toBeEnabled());
+    }
+  );
+
+  it("a sign-in link refused after Manage was closed leaves nothing locked", async () => {
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
+    const { held, answer } = holdResponse();
+    const started = vi.fn();
+    server.use(
+      recordWith({}),
+      http.post(
+        `${BASE}/api/v1/auth/onboarding/u-1/sign-in-setup`,
+        async () => {
+          started();
+          await held;
+          return needsCode();
+        }
+      )
+    );
+    const { show } = renderManage();
+    await screen.findByRole("button", { name: "Save employment" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Set up sign-in for this person" })
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: IDENTITY_CONFIRMED }));
+    fireEvent.change(screen.getByLabelText(SETUP_REASON), {
+      target: { value: "Their work mailbox is not live yet." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+    await waitFor(() => expect(started).toHaveBeenCalledOnce());
+    show(false);
+    answer();
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledWith(
+        "A change for jcharles@example.com was not made: it needs a fresh two-step check. Open the person again to make it."
+      )
+    );
+    show(true);
+    expect(
+      await screen.findByRole("button", { name: "Deactivate account" })
+    ).toBeEnabled();
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
   });
 
   it("keeps the refusal of one role when the rest is sent again", async () => {
@@ -1747,7 +1821,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "manager" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "guide" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await screen.findByLabelText("Authenticator code");
     expect(screen.getByText(NOT_ASSIGNED)).toBeVisible();
     verifyCode();
@@ -1768,7 +1842,10 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     fireEvent.change(access, { target: { value: "writer" } });
     fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
     await screen.findByLabelText("Authenticator code");
+    const said = vi.spyOn(toast, "info");
+    said.mockClear();
     showUser({ ...USER, is_superuser: true });
+    expect(said).toHaveBeenCalledOnce();
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Deactivate account" })
@@ -1790,7 +1867,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     const revoke = await screen.findByRole("button", { name: "Revoke guide" });
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await screen.findByLabelText("Authenticator code");
     expect(revoke).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
@@ -1815,7 +1892,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     const { queryClient } = renderDialog();
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    fireEvent.click(await readyAssign());
     await screen.findByLabelText("Authenticator code");
     employer = "another";
     await act(() => queryClient.invalidateQueries());

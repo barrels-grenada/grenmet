@@ -77,17 +77,26 @@ function isMissingEmployment(query: {
 /** Why Assign is greyed out, or null when it is ready. */
 function assignHintFor({
   hasNoEmployment,
+  heldRoles,
   roleDepartment,
   roleScope,
   roleCount,
 }: {
   hasNoEmployment: boolean;
+  /** Whether it is known which roles the person has: until then a role could be given twice. */
+  heldRoles: "error" | "pending" | "success";
   roleDepartment: string;
   roleScope: RoleAssignmentScope;
   roleCount: number;
 }): string | null {
   if (hasNoEmployment) {
     return "Add a department record first, then assign a role.";
+  }
+  if (heldRoles === "pending") {
+    return "Checking which roles this person has already.";
+  }
+  if (heldRoles === "error") {
+    return "The roles this person has could not be loaded. Close this and open it again.";
   }
   if (roleCount === 0) return "Choose a role to enable Assign.";
   if (roleScope === "DEPARTMENT" && !roleDepartment) {
@@ -328,6 +337,7 @@ function ManageUser({
 
   const assignHint = assignHintFor({
     hasNoEmployment,
+    heldRoles: assignmentsQuery.status,
     roleDepartment,
     roleScope,
     roleCount: selectedRoles.length,
@@ -669,6 +679,7 @@ function ManageUser({
                 aria-label="Access expiry"
                 disabled={locked}
                 id="assignment-expiry"
+                max="9999-12-31T23:59"
                 onChange={(event) => setRoleExpiry(event.target.value)}
                 type="datetime-local"
                 value={roleExpiry}

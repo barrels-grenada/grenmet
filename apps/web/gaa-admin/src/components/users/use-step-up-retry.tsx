@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayrollStepUpForm } from "../hr/payroll/payroll-step-up";
-import { useHoldOneChange } from "./one-change";
+import { runToTheEnd, useHoldOneChange } from "./one-change";
 import { STEP_UP_CANCELLED_MESSAGE } from "./superuser-action-error";
 
 /** Sends the refused change again. Return its promise: the change ends with it. */
@@ -30,7 +30,8 @@ interface CancelOptions {
  * when `retry` runs, and give the form a `key` for whom or where the change is.
  */
 export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
-  ask: (retry: Retry, options?: CancelOptions) => void;
+  /** False when this screen is gone: nobody can answer, so say that nothing was made. */
+  ask: (retry: Retry, options?: CancelOptions) => boolean;
   cancel: () => void;
   /** What the Cancel button does, for a dialog that closes with the prompt open. */
   dismiss: () => void;
@@ -45,12 +46,15 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   const release = useRef<(() => void) | undefined>(undefined);
   // Each question gets a blank form, even if a retry asks again immediately.
   const current = useRef(0);
+  const gone = useRef(false);
   const ask = useCallback(
     (retry: Retry, options?: CancelOptions) => {
+      if (gone.current) return false;
       current.current += 1;
       release.current?.();
       release.current = hold?.();
       setPending({ ...options, id: current.current, retry });
+      return true;
     },
     [hold]
   );
@@ -74,7 +78,13 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
     [focusAfter]
   );
   // The change ends with the screen that asked for it.
-  useLayoutEffect(() => cancel, [cancel]);
+  useLayoutEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      cancel();
+    };
+  }, [cancel]);
   function dismiss() {
     if (!pending) return;
     cancel();
@@ -100,7 +110,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
           // Held before the prompt lets go, so nothing else can start in between.
           const done = hold?.();
           cancel();
-          Promise.resolve(pending.retry()).finally(done);
+          runToTheEnd(pending.retry, done);
         }}
       />
       <Button

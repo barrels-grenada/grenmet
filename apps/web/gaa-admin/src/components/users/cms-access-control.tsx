@@ -48,10 +48,13 @@ export function CmsAccessControl({
     if (session.current.stored === stored) return;
     session.current = { stored };
     stepUp.cancel();
-    if (!stored) return;
+    if (!stored) {
+      if (open && stepUp.waiting) toast.info(notMadeMessage(user.username));
+      return;
+    }
     setCmsAccess(stored);
     setCmsError(stepUp.waiting ? CHANGED_ELSEWHERE_MESSAGE : null);
-  }, [stored, stepUp.cancel, stepUp.waiting]);
+  }, [open, stored, stepUp.cancel, stepUp.waiting, user.username]);
   // Closing the dialog can take this section away while its request is on the way.
   useLayoutEffect(
     () => () => {

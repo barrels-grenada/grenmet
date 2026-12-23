@@ -14,11 +14,13 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
 import { AdminAccountActions } from "./admin-account-actions";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
+  notMadeMessage,
   STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -77,7 +79,8 @@ function ActivationDetails({
       // Issuing a link needs a fresh two-step check (superuser-only action).
       if (isStepUpRequired(caught)) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
-        else stepUp.ask(() => generate(true));
+        else if (!stepUp.ask(() => generate(true)))
+          toast.info(notMadeMessage(user.email));
         return;
       }
       reportError(caught, "account-activation");

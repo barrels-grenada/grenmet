@@ -132,6 +132,7 @@ def notify(session: AsyncSession, *, email: str, change: Change) -> None:
     built = card(change)
     notification_service.enqueue_email(
         session=session,
+        kind="requested",
         to_email=email,
         subject=built.subject,
         transactional=True,
@@ -149,6 +150,7 @@ def notify_staff_added(
     built = email_cards.staff_added(department=department, roles=roles)
     notification_service.enqueue_email(
         session=session,
+        kind="broadcast",
         to_email=email,
         subject=built.subject,
         transactional=True,

@@ -13,6 +13,8 @@ from jinja2 import TemplateSyntaxError
 from jinja2.sandbox import SandboxedEnvironment
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
+
 
 @dataclass(frozen=True)
 class Audience:
@@ -67,6 +69,8 @@ class EventDef:
     # What a person gets before they choose: the bell and the email.
     default_bell: bool = True
     default_email: bool = True
+    email_kind: recipients.EmailKind = "broadcast"
+    staff_broadcast: bool = False
 
 
 Sweep = Callable[[AsyncSession], Awaitable[int]]
@@ -88,6 +92,11 @@ def register_sweep(sweep: Sweep) -> None:
 
 def get(key: str) -> EventDef:
     return _events[key]
+
+
+def email_kind(key: str) -> recipients.EmailKind:
+    event = _events.get(key)
+    return event.email_kind if event else "broadcast"
 
 
 def all_events() -> list[EventDef]:

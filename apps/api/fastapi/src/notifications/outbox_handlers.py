@@ -13,9 +13,9 @@ subject, props or html, and a dead row's payload is erased (account deletion's
 confirmation, #1629: the mail must leave no copy of the deleted address).
 
 ``email.deliver`` (``service.EMAIL_DELIVER``) is queued by ``service.enqueue_email``
-and ``enqueue_email_once``: the payload is only the id of an ``OutboundEmail`` row
-that holds the content and doubles as the delivery log. The handler sends it, and
-clears the row's content when it is final (sent, skipped or dead).
+and ``enqueue_email_once``: the payload names the kind and the id of an
+``OutboundEmail`` row that holds the content and doubles as the delivery log.
+The handler sends it and clears the content once final (sent, skipped or dead).
 
 Import this module (the worker does at startup) to register the handler.
 """
@@ -27,7 +27,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.utils.datetime import utc_now
 
 from . import dispatch, service
@@ -43,6 +43,7 @@ async def enqueue_email(
     subject: str,
     dedupe_key: str,
     transactional: bool,
+    kind: recipients.EmailKind | None = None,
     html: str | None = None,
     template: str | None = None,
     props: dict[str, Any] | None = None,
@@ -67,6 +68,8 @@ async def enqueue_email(
         "template": template,
         "props": props or {},
     }
+    if kind is not None:
+        payload["kind"] = kind
     if log_as:
         payload["log_as"] = log_as
     if from_name:
@@ -140,6 +143,7 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         row,
         attempts=message.attempts + 1,
         source=EMAIL_SEND,
+        kind=message.payload.get("kind"),
         from_name=message.payload.get("from_name"),
         reply_to=message.payload.get("reply_to"),
         # Each attempt logs a new row, so the outbox message is the stable id.
@@ -183,6 +187,10 @@ async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) ->
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
         return
     await dispatch.send_outbound_row(
-        session, row, attempts=message.attempts + 1, source=service.EMAIL_DELIVER
+        session,
+        row,
+        attempts=message.attempts + 1,
+        source=service.EMAIL_DELIVER,
+        kind=message.payload.get("kind"),
     )
     await session.flush()

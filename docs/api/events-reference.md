@@ -20,6 +20,9 @@ current in the PR that changes the behaviour.
 
 ### Inventory and money
 
+- Ticket claims and paid order confirmations use the `requested` mail kind.
+  Event reminders use the [test recipient list](../env.md) outside production.
+
 - **Inventory:** sold never exceeds allocation. Claims and outlet sales lock tier rows `FOR UPDATE` in id order, count `valid` tickets plus `pending_payment` items, and take a shared lock on the listing row; cancel takes it exclusively. Lock order: listing, then order, then intent or tickets. Door admission is once per ticket (unique `admissions.ticket_id`, row locked). The QR token `BT1.<code>.<hmac>` holds no personal data.
 - **Money:** a paid order is created `pending_payment`, committed, then its intent is made (`order_payments.ensure_intent`, key `events.order:<order id>`); payments enqueues `events.order_paid` / `events.order_refunded` on the platform outbox and the handlers (`order_fulfilment.py`, `payment_handlers.py`) are idempotent under the order row lock. A cancelled event refunds its online orders in full with no fee (`refund_policy.refund_due`); outlet cash tickets are cancelled but not refunded automatically, staff record each cash refund through the manual ticket refund. Settlement discrepancies are listed, never netted away. Known gaps (restoring tickets after a failed provider refund, the refund sent inside the drain transaction #517) are in the doc.
 

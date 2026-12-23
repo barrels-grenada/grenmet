@@ -82,6 +82,7 @@ def register() -> None:
     events.register(
         EventDef(
             key=TICKET_ISSUED,
+            email_kind="requested",
             label="Tickets issued",
             description="You claimed tickets for an event.",
             audience="The member who claimed the tickets",

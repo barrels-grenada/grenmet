@@ -108,6 +108,7 @@ async def confirm_paid(
         managed,
         emails.customer_received(mail, confirmed=confirmed),
         f"booking-confirmation:{booking.id}",
+        kind="requested",
     )
     await public.queue_studio_email(
         session,

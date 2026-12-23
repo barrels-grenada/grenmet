@@ -1125,6 +1125,7 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
+        kind="requested",
         transactional=True,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(notice),

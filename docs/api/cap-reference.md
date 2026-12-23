@@ -81,6 +81,14 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
 
 ### Delivery view and retry
 
+Outside production, warning emails use [`NON_PRODUCTION_RECIPIENTS`](../env.md).
+The worker records each held email as skipped and queues the permitted copies.
+The channel label includes “Held: test environment” and the number held.
+If every copy is held, the channel is skipped. Browser and installed-app push
+and partner webhooks have no recipient mailbox, so the worker skips those
+channels with the same reason. A hold has no retry. Feed and image jobs keep
+their usual rules.
+
 - Channel publish status (#4447, `channel_status.py`): `GET /api/v1/cap/channel-status`, `cap.integrations.read`, read-only. `public_feed` last success is the newest `published_at` of a public, Actual Alert, Update or Cancel already sent whose lifecycle is in `EVER_PUBLISHED_STATES` (an expired, replaced or cancelled alert still counts; Restricted and Test never do); email, push, webhooks and social image carry the newest `updated_at` of a SUCCEEDED and of a FAILED `CapJobEvent` of that kind plus the failure's `error_class`. Queued, running and skipped jobs never count as delivered, and neither does a SUCCEEDED job with a zero `count` (webhooks, push) or zero `subscribers` (email): nobody was sent to. One grouped SQL query reads it; `cap.job_event` has no `(kind, status, updated_at)` index yet (follow-up if the table grows). Email success means handed to the mail outbox. `wmo_alert_hub`, `google_public_alerts` and `radio_ack` have no source and report `not_connected` with no time. No migration.
 - Picture channels (#4665): a redraw that stores nothing while an earlier picture is kept is recorded as failed, so it can be retried. The stale check looks at the 500 most recently changed candidates and logs a warning when it reaches that. The delivery view has `social` and `map` rows, labelled "(out of date)" while the stored picture shows an older state (no mark for a picture drawn before the state was recorded); retrying one needs `cap.delivery.retry` like the other channels and also works after the warning is cancelled or ended.
 - To leave places for messages, `process_due_jobs` skips pictures while a picture job is RUNNING and fresh (#4738). The PDF and the saved copy of active warnings also write to storage and are still claimed as messages. If the drawing worker dies, pictures wait until its job is stale (15 minutes). Two simultaneous runs can each claim a picture. Later runs skip pictures until both jobs finish or go stale. A failed picture frees its place during backoff. Redraw jobs carry the `standing` key (`cancelled`, `replaced`, `ended`), so a redraw that gave up is not queued again for that state.

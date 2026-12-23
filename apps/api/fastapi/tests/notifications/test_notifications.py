@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.config import settings
@@ -499,7 +500,8 @@ async def test_settings_require_manage_permission(db_async: AsyncSession) -> Non
 
 
 @pytest.fixture
-def email_on(monkeypatch: pytest.MonkeyPatch) -> None:
+def email_on(monkeypatch: pytest.MonkeyPatch, production_delivery: None) -> None:
+    _ = production_delivery
     monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@barrels.gd")
     monkeypatch.setattr(email_settings, "SMTP_HOST", "mailpit")
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
@@ -521,6 +523,66 @@ async def _queued(db: AsyncSession, user: User) -> NotificationDelivery:
     [notification] = await _inbox(db, user)
     [delivery] = await _deliveries(db, notification)
     return delivery
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("event_key", ["notifications.notice", "gms.warning_changed"])
+async def test_staff_broadcast_restricts_the_bell_and_email_together(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, event_key: str
+) -> None:
+    listed = await make_user(db_async)
+    other = await make_user(db_async)
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", listed.email)
+    count = await notification_service.notify(
+        db_async,
+        event_key=event_key,
+        organisation_id="gaa",
+        recipients=(listed.id, other.id),
+        context={"title": "Notice", "headline": "Warning"},
+    )
+    await db_async.commit()
+    assert count == 1
+    inbox = notification_service.list_inbox
+    assert (await inbox(session=db_async, user=listed)).count == 1
+    assert (await inbox(session=db_async, user=other)).count == 0
+    [hidden] = await _inbox(db_async, other)
+    assert hidden.title == "Held: test environment"
+    assert hidden.body == ""
+    [delivery] = await _deliveries(db_async, hidden)
+    assert delivery.status == DeliveryStatus.SKIPPED.value
+    assert delivery.last_error == "Held: test environment"
+    assert delivery.next_retry_at is None
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_unlisted_staff_mail_is_held_without_a_retry(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    delivery = await _queued(db_async, await make_user(db_async))
+    await dispatch.process_due_deliveries(session=db_async)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.SKIPPED.value
+    assert delivery.last_error == "Held: test environment"
+    assert delivery.sent_at is delivery.next_retry_at is None
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_listed_staff_address_does_not_need_a_whole_domain(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", "other.test"
+    )
+    user = await make_user(db_async)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", user.email)
+    delivery = await _queued(db_async, user)
+    await dispatch.process_due_deliveries(session=db_async)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.SENT.value
 
 
 @pytest.mark.usefixtures("email_on")

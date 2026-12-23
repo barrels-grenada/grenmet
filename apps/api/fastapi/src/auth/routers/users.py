@@ -172,6 +172,7 @@ async def _deliver_welcome_email(*, email_to: str) -> None:
         )
         await run_send(
             send_email,
+            kind="broadcast",
             email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,

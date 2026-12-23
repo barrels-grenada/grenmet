@@ -25,8 +25,8 @@ You run the cycle **twice**:
   staging weather site. **Run 1 alone proves the Sprint 4 goal.**
 - **Run 2, Actual.** Needed only to see the alert on the public feed and in the
   public CAP XML, because the public CAP feeds carry only `Actual` alerts with
-  scope `Public` (`apps/api/fastapi/src/cap/public_queries.py`). It sends real
-  messages: read the next section first, and give the alert an obviously fake
+  scope `Public` (`apps/api/fastapi/src/cap/public_queries.py`). Read the
+  next section first and give the alert an obviously fake
   headline such as `TEST ONLY staging acceptance`.
 
 Finish Run 1 before starting Run 2.
@@ -36,20 +36,18 @@ Finish Run 1 before starting Run 2.
 **Do not start Run 2 until the owner has checked the list below and agreed.**
 The same applies to **every Actual publish anywhere on this sheet**, including
 the [Later](#later-not-part-of-the-goal-cycle) items: use Exercise there.
-Publishing an `Actual`, `Public` alert on staging reaches:
+Check the expected reach of an `Actual`, `Public` test alert.
 
 | Channel | Who receives it |
 | ------- | --------------- |
-| Email | **Every confirmed `gms-alerts` subscriber on staging, on any domain** (suppressed addresses excepted). `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` limits staff notifications only; this path does not check it (`src/cap/publish/email_channel.py`; `send_outbound_row` and `_deliver_outbound` in `src/notifications/dispatch.py`). |
-| Webhooks | Every webhook whose status is Active. |
-| Browser push | Every browser subscribed to `gms-alerts`, when the push settings below are all present. |
-| Newsletter | Every confirmed `gms-newsletter` subscriber (suppressed addresses excepted), if the daily digest is on (flag `newsletter-digest`, else `NEWSLETTER_DIGEST_ENABLED`) and the alert is published and not expired at 07:30 Grenada time (`src/cap/newsletter_source.py`). |
+| Email | Only confirmed, unsuppressed subscribers on the [test recipient list](../env.md#test-recipients). Check for “Held: test environment” on the delivery list. |
+| Webhooks and browser or app push | Expect “Held: test environment”. |
+| Newsletter | Only listed, confirmed and unsuppressed subscribers if the digest includes the warning. |
 | Duty staff and the author | A notification within an hour of the warning's expiry, if it is still published (`src/cap/gms_sweeps.py`). |
-| GMS staff | A bell notification and email to GMS staff except the person who published; this email does follow the domain limit. **Request review** also notifies approvers. |
+| GMS staff | Check that only listed staff receive the warning in the bell or by email. |
 | Anyone with the address | `api.staging.barrels.gd` is open without the Cloudflare Access sign-in (`docs/deployment.md`), so the public CAP endpoints under `/api/cap/` can be read by anyone. |
 
-**Cancelling sends again** to email, push, webhooks and GMS staff, and so
-does any Issue update you publish.
+Check the same limits for cancellations and updates.
 
 Check these first:
 
@@ -60,12 +58,8 @@ Check these first:
 2. `https://cap.staging.barrels.gd/desk/integrations`: which webhooks are Active
    (needs `cap.integrations.read`; of the CAP default roles only `cap-admin`
    holds it).
-3. The staging settings, by name only (ask engineering; never copy a value
-   here): email sends when `EMAILS_FROM_EMAIL` and either `RESEND_API_KEY` or
-   `SMTP_HOST` are set; browser push when `WEBPUSH_VAPID_PUBLIC_KEY`,
-   `WEBPUSH_VAPID_PRIVATE_KEY` and `WEBPUSH_CONTACT` are all set;
-   `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` limits the staff email only; the
-   newsletter digest is on as in the table above.
+3. Verify the intended recipients with engineering before publishing.
+   Keep the value of `NON_PRODUCTION_RECIPIENTS` off this sheet.
 
 ## Before you start
 

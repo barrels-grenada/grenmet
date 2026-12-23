@@ -27,6 +27,8 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker import retention
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 
 def _address() -> str:
     return f"mail-{uuid.uuid4().hex[:10]}@example.com"

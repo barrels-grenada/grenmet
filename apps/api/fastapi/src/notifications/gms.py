@@ -92,6 +92,7 @@ def register() -> None:
         ),
         EventDef(
             key=WARNING_CHANGED,
+            staff_broadcast=True,
             label="Warning issued, updated or cancelled",
             description="A weather warning was published, replaced by an update, or cancelled.",
             audience=_AUDIENCE.format("All GMS staff"),

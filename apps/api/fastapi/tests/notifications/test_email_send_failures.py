@@ -39,6 +39,8 @@ from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # Captured before conftest swaps both for recorders that never reach the SDK.
 _real_send_email = email_module.send_email
 _real_resend_send = resend.Emails.send

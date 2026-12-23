@@ -25,6 +25,7 @@ class EmailConfig(BaseSettings):
     RESEND_API_KEY: str | None = None
     EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
     EMAIL_TEST_USER: EmailStr = "test@example.com"
+    NON_PRODUCTION_RECIPIENTS: str = ""
 
     # React Email render endpoint (web-auth Next.js app).
     # When set, FastAPI calls this URL to render HTML instead of using Jinja2.

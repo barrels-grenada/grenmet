@@ -247,6 +247,7 @@ async def subscribe(
         subject=f"Confirm your subscription to {mailing_list.name}",
         transactional=False,
         template=CONFIRMATION_TEMPLATE,
+        kind="requested",
         props={
             "projectName": email_settings.PROJECT_NAME,
             "listName": mailing_list.name,

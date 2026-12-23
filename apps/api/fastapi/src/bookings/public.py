@@ -23,7 +23,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src import rls, turnstile
+from src import recipients, rls, turnstile
 from src.audit import rls_bypass
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
@@ -619,6 +619,8 @@ async def queue_customer_email(
     managed: Managed,
     message: layout.EmailCard,
     dedupe_key: str,
+    *,
+    kind: recipients.EmailKind = "broadcast",
 ) -> None:
     if not managed.contact.email:
         return
@@ -631,6 +633,7 @@ async def queue_customer_email(
     await outbox_handlers.enqueue_email(
         session,
         to_email=managed.contact.email,
+        kind=kind,
         subject=message.subject,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(message),
@@ -674,6 +677,7 @@ async def queue_studio_email(
     await outbox_handlers.enqueue_email(
         session,
         to_email=managed.profile.notify_email,
+        kind="broadcast",
         subject=message.subject,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(message),
@@ -1275,6 +1279,7 @@ async def _create_booking(
             managed,
             emails.customer_received(mail, confirmed=confirmed),
             f"booking-confirmation:{booking.id}",
+            kind="requested",
         )
         await queue_studio_email(
             session,
@@ -1571,6 +1576,7 @@ async def cancel_booking(
         managed,
         emails.customer_cancelled(mail),
         f"booking-cancelled:{booking.id}",
+        kind="requested",
     )
     await queue_studio_email(
         session,
@@ -1684,6 +1690,7 @@ async def reschedule_booking(
         managed,
         emails.customer_rescheduled(mail, confirmed=current is BookingStatus.CONFIRMED),
         f"booking-rescheduled:{booking.id}:{move}",
+        kind="requested",
     )
     await queue_studio_email(
         session,

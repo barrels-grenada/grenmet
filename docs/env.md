@@ -301,7 +301,8 @@ the API image and the local source mount contain the same migration assets.
 | `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime |
 | `EMAIL_TEST_USER` | Recipient used by email tests and diagnostics |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains notification email may go to. Deployment reads the GitHub environment variable of this name; missing/blank staging values default to `barrels.gd`, while missing/blank production values allow all domains. Explicit values must be domain names (no wildcards, URLs or email addresses). Local development must configure its own restriction. |
+| `NON_PRODUCTION_RECIPIENTS` | Outside production, list exact email addresses or bare domains separated by commas. Matching ignores case and surrounding spaces. No wildcards or implicit subdomains. Empty holds all broadcast mail, including warning, newsletter, staff and reminder emails. Give Compose the same private value for the API and workers. Production ignores it. |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains for production notification email and event reminders. Empty permits all domains. This setting cannot grant access to test broadcasts. |
 | `NOTIFICATIONS_WEB_BASE_URL` | Staff portal base URL used for links in notification emails (local default `http://localhost:3001`). Deployment sets `https://gms.${BASE_DOMAIN}` for both API and worker. |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | Organisation whose notification settings and role grants choose who hears GMS staff events (`src/notifications/gms.py`; default `gaa`). Separate from `WXWATCH_ALERT_ORGANISATION_ID`, which only chooses who hears WxWatch collector and NHC failures. |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | Organisation whose issued TAFs GMS Pro readers see, shown as issued by Grenada Meteorological Service (`src/aviationmet/service_taf.py`; default `gaa`). Empty returns no TAFs. Other organisations' TAFs are never shown. |
@@ -384,6 +385,26 @@ the API image and the local source mount contain the same migration assets.
 `DOMAIN` and the Traefik trio `EMAIL`, `USERNAME`, `HASHED_PASSWORD` are not in the
 FastAPI example and nothing in `apps/api/fastapi` reads them; they are deployment inputs:
 see "Deploy and GitHub settings" below.
+
+### Test recipients
+
+Use `NON_PRODUCTION_RECIPIENTS` for warning and newsletter subscribers, other
+product lists, staff mail and event reminders. A domain authorizes every mailbox
+on that domain. Prefer individual addresses. Keep the list out of source control.
+On staging the same list limits in-app staff notices and warning announcements.
+Local developers can preview those notices in the bell.
+
+Sign-in, confirmation, password, email change and two-step messages requested
+by the recipient bypass this list, as do order and booking confirmations.
+Mail without a declared kind is held even for a listed address. The
+`transactional` flag governs suppression separately.
+Local SMTP capture on port 1025 still shows broadcast copies. A real mail
+provider uses the list even during local development.
+
+Web Push, live social posts and outgoing webhooks have no recipient mailbox.
+Outside production they are held even with a populated list. A hold is final
+and carries the reason “Held: test environment”. Organisation webhooks use
+their terminal `dead` state without counting a delivery failure.
 
 ### Startup secret checks
 
@@ -1396,7 +1417,7 @@ when the value is empty.
 |---|---|---|
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT` | variables | API only (#2373: only `src/contact_forms/service.py` reads them) |
 | `EREGISTER_OBS_RECIPIENTS` | variable | API and worker |
-| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker; required on staging (blank defaults to `barrels.gd`) |
+| `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker. The production domain filter is independent of the test recipient list. |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |
 | `MODELS_GUIDANCE_ENABLED`, `NASA_POWER_ENABLED` | variables | `MODELS_GUIDANCE_ENABLED`: API and worker; `NASA_POWER_ENABLED`: worker only (the NASA POWER climate fetch, #4189). `deploy.yml` passes both from GitHub environment variables, default `false` when unset. Set `true` on the staging environment only; leave unset in production |
 | `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `COPERNICUSMARINE_SERVICE_USERNAME`, `COPERNICUSMARINE_SERVICE_PASSWORD`, `CDSAPI_KEY` | secrets | API and worker |

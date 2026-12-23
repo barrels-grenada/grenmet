@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.cap import attachments, webhook_secrets
 from src.cap.images import (
     AreaShapes,
@@ -288,6 +289,12 @@ async def publish_webhooks(
     if job.id is None:
         raise ValueError("publish_webhooks needs a persisted job (job.id is None)")
     del http_client  # dispatch passes it to every publisher; this one pins its own
+    if recipients.held("webhook"):
+        return {
+            "skipped": True,
+            "reason": recipients.HELD,
+            "delivered": sorted(_prior_delivered(job.result)),
+        }
     if deadline is None:
         deadline = batch_deadline()
     result = await session.execute(

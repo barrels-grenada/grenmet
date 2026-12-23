@@ -42,6 +42,7 @@ def register() -> None:
     events.register(
         events.EventDef(
             key=NOTICE,
+            staff_broadcast=True,
             label="Notice from your organisation",
             description="A notice sent to your department or role by a colleague who may send notices.",
             audience="The department or role the notice names",

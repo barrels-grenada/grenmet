@@ -57,7 +57,7 @@ washrooms with poor signal. So:
    here, and "Done here" as wide as the phone.
 5. **Report a problem:** the area is known from the scan (from Reports it is asked
    first). Seven big tiles, a photo, words only if wanted. A report is kept on the
-   phone when it cannot be sent now; one that is too late to send says so and stays.
+   phone when it cannot be sent now and goes later with the time it was made.
 6. **Reports:** not sorted first, with those still waiting to send, then sorted ones
    with their time.
 7. **Me:** name, email, the shared Me tab (`packages/pwa-kit`, #2890) and Sign out.

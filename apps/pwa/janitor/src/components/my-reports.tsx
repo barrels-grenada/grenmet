@@ -20,9 +20,11 @@ function statusLine(report: ReportView, now: Date) {
     return (
       <>
         <TickIcon />
-        {report.sortedAt
-          ? `Sorted ${dayTimeText(report.sortedAt, now)}`
-          : "Sorted"}
+        <span className="min-w-0 break-words">
+          Sorted
+          {report.sortedAt ? ` ${dayTimeText(report.sortedAt, now)}` : ""}
+          {report.sortedBy ? ` by ${report.sortedBy}` : ""}
+        </span>
       </>
     );
   }
@@ -31,15 +33,6 @@ function statusLine(report: ReportView, now: Date) {
       <>
         <WaitingIcon />
         Waiting to send
-      </>
-    );
-  }
-  if (report.state === "late") {
-    return (
-      <>
-        <WaitingIcon />
-        Only on this phone. Your shift was over before it could send. Tell your
-        supervisor.
       </>
     );
   }
@@ -58,10 +51,7 @@ function statusLine(report: ReportView, now: Date) {
   );
 }
 
-export function ReportRow(props: {
-  readonly now: Date;
-  readonly report: ReportView;
-}) {
+function ReportRow(props: { readonly now: Date; readonly report: ReportView }) {
   const { report } = props;
   const photos =
     report.photos === 1 ? ", 1 photo" : `, ${report.photos} photos`;

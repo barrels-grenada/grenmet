@@ -631,12 +631,16 @@ export function CleanerWork(props: {
     files: readonly File[],
     key: string
   ) {
+    const made = {
+      ...report,
+      scannedAt: (clock ? clock() : new Date()).toISOString(),
+    };
     const outcome = isOffline()
       ? NO_SIGNAL
-      : await reportProblem(session, { ...report, idempotencyKey: key });
+      : await reportProblem(session, { ...made, idempotencyKey: key });
     const kept = await keep(
       outcome.ok ? null : outcome.problem,
-      { type: "report", areaName, ...report },
+      { type: "report", areaName, ...made },
       key,
       SEND_LATER
     );
@@ -649,7 +653,7 @@ export function CleanerWork(props: {
       areaName,
       outcome.ok
         ? { kind: "problem", id: outcome.value.id }
-        : { kind: "problem-key", key, report }
+        : { kind: "problem-key", key, report: made }
     );
     leaveProblem(from);
     const words = kept

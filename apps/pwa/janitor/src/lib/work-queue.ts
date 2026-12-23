@@ -53,8 +53,8 @@ export type WorkPayload =
       readonly areaName: string;
       readonly category: CleanerProblemPropertiesCategoryEnum;
       readonly description: string;
-      /** The shift was over when it could send, so the server has not taken it. */
-      readonly late?: boolean;
+      /** When "Send" was pressed. Missing on a job kept by an older version; `storedAt` stands in. */
+      readonly scannedAt?: string;
     }
   | {
       readonly type: "photo";
@@ -84,6 +84,7 @@ export type PhotoTarget =
         readonly areaId: number;
         readonly category: CleanerProblemPropertiesCategoryEnum;
         readonly description: string;
+        readonly scannedAt?: string;
       };
     };
 
@@ -124,7 +125,7 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
         typeof v.areaName === "string" &&
         typeof v.category === "string" &&
         typeof v.description === "string" &&
-        (v.late === undefined || typeof v.late === "boolean")
+        (v.scannedAt === undefined || typeof v.scannedAt === "string")
       );
     case "photo":
       return (
@@ -236,6 +237,12 @@ const SCAN_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
 ];
 const DONE_REFUSALS: readonly Problem["kind"][] = ["forbidden", "visit-gone"];
+const REPORT_REFUSALS: readonly Problem["kind"][] = [
+  "not-on-shift",
+  "report-invalid",
+  "report-too-old",
+  "forbidden",
+];
 
 /** "Done" for a visit this phone knows only by its scan: ask for its id, then finish it. */
 async function finishScannedVisit(
@@ -288,65 +295,17 @@ export function workSender(
     if (payload.type === "photo") {
       return await sendPhoto(session, photos, payload, new Date());
     }
-    return await sendReport(session, payload, job, new Date());
+    const outcome = await reportProblem(session, {
+      areaId: payload.areaId,
+      category: payload.category,
+      description: payload.description,
+      idempotencyKey: job.key,
+      scannedAt: payload.scannedAt ?? job.storedAt,
+    });
+    return outcome.ok
+      ? { outcome: "sent" }
+      : decide(outcome.problem, REPORT_REFUSALS);
   };
-}
-
-type ReportPayload = Extract<WorkPayload, { type: "report" }>;
-
-const LATE_RETRY_MS = 15 * 60 * 1000;
-/** Before the outbox drops waiting work (12 h), a late report becomes a refusal the cleaner reads. */
-const LATE_REPORT_LIMIT_MS = 11 * 60 * 60 * 1000;
-
-/**
- * Sends one report. The API takes a report only while the shift is on and has no
- * field yet for when it was made (a scan has `scannedAt`), so one that waited too
- * long is refused. It stays on the phone, says so, holds nothing up and is tried
- * again.
- */
-async function sendReport(
-  session: JanitorSession,
-  payload: ReportPayload,
-  job: WorkJobOf,
-  now: Date
-): Promise<WorkResult<WorkPayload>> {
-  const outcome = await reportProblem(session, {
-    areaId: payload.areaId,
-    category: payload.category,
-    description: payload.description,
-    idempotencyKey: job.key,
-  });
-  if (outcome.ok) {
-    return { outcome: "sent" };
-  }
-  if (outcome.problem.kind !== "not-on-shift") {
-    return decide(outcome.problem, ["report-invalid", "forbidden"]);
-  }
-  if (now.getTime() - Date.parse(job.storedAt) > LATE_REPORT_LIMIT_MS) {
-    return { outcome: "rejected", code: "report-late" };
-  }
-  return {
-    outcome: "skip",
-    payload: { ...payload, late: true },
-    retryAfterMs: LATE_RETRY_MS,
-  };
-}
-
-/** Late reports and their photos: kept here, and not "sends by itself". */
-export function heldJobs(jobs: readonly WorkJobOf[]): WorkJobOf[] {
-  const late = new Set(
-    jobs
-      .filter(({ payload }) => payload.type === "report" && payload.late)
-      .map(({ key }) => key)
-  );
-  return jobs.filter(
-    ({ key, payload, status }) =>
-      status === "pending" &&
-      (late.has(key) ||
-        (payload.type === "photo" &&
-          payload.target.kind === "problem-key" &&
-          late.has(payload.target.key)))
-  );
 }
 
 type PhotoPayload = Extract<WorkPayload, { type: "photo" }>;
@@ -358,6 +317,7 @@ const PHOTO_REFUSALS: readonly Problem["kind"][] = [
   "forbidden",
   "not-on-shift",
   "report-invalid",
+  "report-too-old",
   "label-unknown",
   "scan-too-old",
   "visit-open",
@@ -446,14 +406,6 @@ async function sendPhoto(
     return { outcome: "rejected", code: "photo-refused" };
   }
   const record = await recordOf(session, payload.target);
-  if (
-    !record.ok &&
-    payload.target.kind === "problem-key" &&
-    record.problem.kind === "not-on-shift"
-  ) {
-    // Its report is late and stays on the phone; so does the photo.
-    return { outcome: "skip", retryAfterMs: LATE_RETRY_MS };
-  }
   if (!record.ok) {
     return await photoLater(
       photos,
@@ -515,10 +467,10 @@ export function refusalMessage(code: string | undefined): string {
       return "The label was not recognised, so no visit was recorded.";
     case "scan-too-old":
       return "The scan was too old to send, so no visit was recorded. Tell your supervisor.";
-    case "report-late":
-      return "Your shift was over before this could send. Tell your supervisor.";
+    case "report-too-old":
+      return "The report was too old to send. Tell your supervisor what you saw.";
     case "not-on-shift":
-      return "The area was not on your shift when this was sent.";
+      return "The area was not on your shift then, so this was not taken. Tell your supervisor.";
     case "photo-failed":
       return "The photo could not be sent after several tries. Take it again.";
     case "photo-refused":

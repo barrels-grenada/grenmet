@@ -39,8 +39,8 @@ export interface ReportView {
   readonly photos: number;
   readonly reportedAt: string;
   readonly sortedAt: string | null;
-  /** "late": still on this phone, because the shift was over before it could send. */
-  readonly state: "waiting" | "late" | "sent" | "sorted";
+  readonly sortedBy: string | null;
+  readonly state: "waiting" | "sent" | "sorted";
   /** The cleaner's own words; null when only the kind was chosen. */
   readonly words: string | null;
 }
@@ -52,15 +52,17 @@ function handlerOf(report: CleanerProblem): string | null {
 
 export function reportView(report: CleanerProblem): ReportView {
   return {
-    answer: report.resolutionNote,
+    answer: report.resolutionNote || null,
     areaName: report.areaName,
     handledSince: report.handledSince ?? null,
     handler: handlerOf(report),
     id: report.id,
     kind: categoryLabel(report.category),
     photos: report.photos.length,
-    reportedAt: report.reportedAt,
+    // One that waited for signal shows when it was made, not when it arrived.
+    reportedAt: report.scannedAt ?? report.reportedAt,
     sortedAt: report.resolvedAt,
+    sortedBy: report.resolvedBy || null,
     state: report.status === "resolved" ? "sorted" : "sent",
     words: report.description || null,
   };
@@ -79,9 +81,10 @@ export function waitingReports(jobs: readonly WorkJobOf[]): ReportView[] {
             id: job.key,
             kind: categoryLabel(job.payload.category),
             photos: 0,
-            reportedAt: job.storedAt,
+            reportedAt: job.payload.scannedAt ?? job.storedAt,
             sortedAt: null,
-            state: job.payload.late ? ("late" as const) : ("waiting" as const),
+            sortedBy: null,
+            state: "waiting" as const,
             words: job.payload.description || null,
           },
         ]

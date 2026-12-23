@@ -145,7 +145,7 @@ export async function loadToday(
   }
 }
 
-/** The server's wording for a scan more than 12 hours old (`SCAN_TOO_OLD`). */
+/** The server's wording for a scan or report more than 12 hours old (`SCAN_TOO_OLD`). */
 const TOO_OLD = "too old";
 
 /** What a refused scan means for a cleaner, by the server's status. */
@@ -171,6 +171,9 @@ function reportFailure(error: unknown) {
   if (isHttpError(error)) {
     if (error.status === 403) {
       return { kind: "not-on-shift" } as const;
+    }
+    if (error.status === 422 && detailOf(error.data).includes(TOO_OLD)) {
+      return { kind: "report-too-old" } as const;
     }
     if ([400, 409, 422].includes(error.status)) {
       return { kind: "report-invalid" } as const;
@@ -241,7 +244,7 @@ export async function completeVisit(
   }
 }
 
-/** Reports a problem in an area of a shift that is on now (no photo yet). */
+/** Reports a problem in an area of the cleaner's own shift (no photo yet). */
 export async function reportProblem(
   session: JanitorSession,
   report: {
@@ -251,6 +254,8 @@ export async function reportProblem(
     readonly description: string;
     /** The outbox job's key: a retry of the same report returns the first one. */
     readonly idempotencyKey?: string;
+    /** When it was made: one that waited for signal counts for that shift. */
+    readonly scannedAt?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {

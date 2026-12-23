@@ -67,8 +67,8 @@ const RE_UNKNOWN = /label was not recognised/u;
 const RE_JUDGED = /late|missed|due/iu;
 const RE_OLD_LABEL = /old label/u;
 const RE_CLOCK = /date and time/u;
-const RE_LATE = /Only on this phone.*Tell your supervisor/u;
-const RE_WAITING = /waiting to send/u;
+const RE_NOT_THEN = /not on your shift then/u;
+const RE_REPORT_OLD = /too old to send/u;
 const RE_ALL_DONE = /Every area on your list is done/u;
 
 const shift = {
@@ -452,6 +452,7 @@ describe("a problem in the area", () => {
         category: "broken_fixture",
         description: "",
         idempotencyKey: expect.any(String),
+        scannedAt: NOW().toISOString(),
       },
     ]);
   });
@@ -489,19 +490,10 @@ describe("a problem in the area", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
-  it("keeps a report that was too late to send, says so, and files it when it can", async () => {
-    let taken = false;
-    const keys: unknown[] = [];
-    server({
-      [PROBLEMS]: async (request) => {
-        const body = (await request.json()) as Record<string, unknown>;
-        keys.push(body.idempotencyKey);
-        return taken
-          ? json(201, problem(body))
-          : json(403, { detail: "This area is not on one of your shifts" });
-      },
-    });
-    const { queue, switchTo } = setup();
+  /** One report made without signal at 12:00, then sent when the signal is back. */
+  async function sendLater(answer: Handler) {
+    server({ [PROBLEMS]: answer });
+    const { queue } = setup();
     await screen.findByText("Go here next");
     setOnline(false);
     await openForm();
@@ -511,51 +503,36 @@ describe("a problem in the area", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
     setOnline(true);
     await queue.flush();
-    const words = await screen.findByText(RE_LATE);
-    expect(words).toHaveTextContent("Problem report, Washroom 1");
-    // The scan before it went out, and nothing claims to send by itself.
-    expect(screen.queryByText(RE_WAITING)).toBeNull();
-    switchTo("reports");
-    expect(
-      await screen.findByRole("heading", { name: "Pests, Washroom 1" })
-    ).toBeInTheDocument();
-    taken = true;
-    await queue.flush();
+    return queue;
+  }
+
+  it("sends a report that waited with the time it was made", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const queue = await sendLater(async (request) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      return json(201, problem(body));
+    });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ scannedAt: "2026-12-10T16:00:00.000Z" });
     expect(queue.list()).toEqual([]);
-    expect(new Set(keys).size).toBe(1);
   });
 
-  it("turns a late report into a refusal to read before the phone would drop it", async () => {
-    server({
-      [PROBLEMS]: () => json(403, { detail: "x" }),
-    });
-    const session = new JanitorSession({ origin: ORIGIN, storage: null });
-    session.adopt(parseLogin(loginBody({})));
-    const hoursAgo = (hours: number) =>
-      new Date(Date.now() - hours * 3_600_000).toISOString();
-    const send = workSender(session, memoryPhotos());
-    const job = {
-      key: "report-key-1",
-      kind: "report",
-      ownerId: OWNER,
-      payload: {
-        type: "report",
-        areaId: 7,
-        areaName: "Washroom 1",
-        category: "pests",
-        description: "",
-      },
-      status: "pending",
-    } as const;
-    expect(await send({ ...job, storedAt: hoursAgo(2) })).toMatchObject({
-      outcome: "skip",
-      payload: { late: true },
-    });
-    expect(await send({ ...job, storedAt: hoursAgo(11.5) })).toEqual({
-      outcome: "rejected",
-      code: "report-late",
-    });
-  });
+  it.each([
+    [403, "This area is not on one of your shifts", RE_NOT_THEN],
+    [422, "This scan is too old to send", RE_REPORT_OLD],
+  ])(
+    "keeps a refused report (%i) on screen until it is read",
+    async (status, detail, words) => {
+      const queue = await sendLater(() => json(status, { detail }));
+      const alert = await screen.findByText(words);
+      expect(alert).toHaveTextContent("Problem report, Washroom 1");
+      expect(alert).toHaveTextContent("Tell your supervisor");
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByText(words)).toBeNull();
+      expect(queue.list()).toEqual([]);
+    }
+  );
 
   it("shows a waiting report on the Reports tab", async () => {
     server();

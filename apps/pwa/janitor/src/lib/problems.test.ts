@@ -126,6 +126,7 @@ describe("problemMessage", () => {
       { kind: "no-signal" },
       { kind: "label-old" },
       { kind: "scan-too-old" },
+      { kind: "report-too-old" },
       { kind: "failed" },
     ];
     for (const problem of kinds) {

@@ -30,6 +30,7 @@ export type Problem =
   | { readonly kind: "clock-wrong" }
   | { readonly kind: "shift-gone" }
   | { readonly kind: "report-invalid" }
+  | { readonly kind: "report-too-old" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -206,6 +207,8 @@ export function problemMessage(problem: Problem): string {
       return "Check your phone's date and time, then try again.";
     case "shift-gone":
       return "Refresh and check your shift. It may have changed.";
+    case "report-too-old":
+      return "Check your phone's date and time, then send again.";
     case "report-invalid":
       return "The report could not be sent. Check it and try again.";
     case "session-ended":

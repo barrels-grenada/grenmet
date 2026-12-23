@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MyReports, ReportRow } from "@/components/my-reports";
+import { MyReports } from "@/components/my-reports";
 import type { ReportView } from "@/lib/reports";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import { json, loginBody, ORIGIN, routeFetch } from "@/test/janitor-fetch";
@@ -21,7 +21,6 @@ const RE_TRY = /Try again/u;
 const RE_OFFLINE = /No connection/u;
 const RE_WRONG = /Something went wrong/u;
 const RE_WITH = /^With /u;
-const RE_LATE = /Only on this phone.*Tell your supervisor/u;
 
 const report = {
   id: "11111111-2222-4333-8444-555555555555",
@@ -68,6 +67,7 @@ const view: ReportView = {
   photos: 0,
   reportedAt: "2026-12-10T10:00:00Z",
   sortedAt: null,
+  sortedBy: null,
   state: "sent",
   words: "Water on the floor",
 };
@@ -132,13 +132,23 @@ describe("My reports", () => {
     ).toBeInTheDocument();
   });
 
-  it("says plainly that a late report is only on this phone", () => {
-    render(
-      <ul>
-        <ReportRow now={NOW()} report={{ ...view, state: "late" }} />
-      </ul>
-    );
-    expect(screen.getByRole("listitem")).toHaveTextContent(RE_LATE);
+  it("shows when a report was made, and who sorted it", async () => {
+    routeFetch({
+      [LIST]: () =>
+        json(200, [
+          {
+            ...sorted,
+            resolutionNote: undefined,
+            resolvedBy: "Example Supervisor",
+            scannedAt: "2026-12-09T12:00:00Z",
+          },
+        ]),
+    });
+    render(<MyReports now={NOW} session={session()} />);
+    const row = await screen.findByRole("listitem");
+    expect(row).toHaveTextContent("Reported yesterday 8:00 am");
+    expect(row).toHaveTextContent("Sorted today 8:00 am by Example Supervisor");
+    expect(row).not.toHaveTextContent("Your supervisor's answer");
   });
 
   it("says plainly when there are none", async () => {

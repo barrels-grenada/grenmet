@@ -249,6 +249,7 @@ describe("Today tab", () => {
           category: "spill",
           description: "Water on the floor",
           idempotencyKey: expect.any(String),
+          scannedAt: NOW().toISOString(),
         });
         return json(201, {
           id: VISIT_ID,

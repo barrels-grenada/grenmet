@@ -51,7 +51,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     opens `/a/<token>` (404 page), kept in sessionStorage (`janitor.label`, `pending-label.ts`, read once).
   - **Area** (`area-screen.tsx`): since when, photo, "Something is wrong here", "Done here".
   - **Report** (`problem-form.tsx`): 7 kinds, photo, words if wanted. A 5xx, 429 or lost
-    signal keeps the report. A late one (403 from the queue: the API has no time field for it yet) stays, says so and is retried.
+    signal keeps the report. It sends `scannedAt` (when "Send" was pressed); 403 and 422 are final, in plain words.
   - **Reports** (`my-reports.tsx`): open first (who has it), then sorted (the answer).
   - **No signal** (ADR-0079): scans, "done", photos and reports wait in the pwa-kit work outbox (`work-queue.ts`,
     `use-work-queue.ts`), in order, each under the key of its first try. A signed label names its area

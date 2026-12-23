@@ -11,16 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
-from src.cap.leading import is_all_clear
 from src.cap.models import (
     CapAlert,
     CapInfo,
     CapJobEvent,
-    CapJobStatus,
     CapLifecycleState,
     CapMessageType,
     CapReference,
 )
+from src.cap.tasks import FILE_KINDS, MESSAGE_KINDS
 from src.utils.datetime import utc_now
 
 
@@ -38,18 +37,17 @@ def _open() -> ColumnElement[bool]:
 
 
 async def reason_not_to_send(
-    *, session: AsyncSession, alert_id: uuid.UUID, mail: bool = False
+    *, session: AsyncSession, alert_id: uuid.UUID
 ) -> str | None:
     """Why this message must not go out any more, or None while it should.
 
     - A Cancel always goes out: a false warning must be withdrawable.
-    - A message that was cancelled, or that a later one replaced, does not.
+    - A message that was cancelled does not, nor one that a later published message
+      replaced, whatever became of that one (see ``queue_the_later_ones``).
     - An Alert that has ended does not. Ended is every info block over, also before
       ``expiry.py`` says so, or expired by hand.
     - An Update that has ended does not either, unless an earlier message it names would
       still be running: people who hold that one must hear that it ended.
-    - ``mail``: a replaced message still goes by email until the email of its Update
-      is queued (``update_not_mailed``), or its readers could get neither.
     """
     # Columns, not the mapped row: the session may still hold that row from earlier.
     alert = (
@@ -64,10 +62,7 @@ async def reason_not_to_send(
         return None
     if alert.lifecycle_state == CapLifecycleState.CANCELLED:
         return "alert is cancelled"
-    if mail and await update_not_mailed(session=session, alert_id=alert_id):
-        return "alert has expired" if await _has_ended(session, alert_id) else None
-    update = alert.msg_type == CapMessageType.UPDATE
-    if update and await _later_ones(session, alert_id):
+    if await _later_ones(session, alert_id):
         return "alert is replaced"
     if alert.lifecycle_state == CapLifecycleState.EXPIRED:
         reason = "alert is expired"
@@ -75,9 +70,36 @@ async def reason_not_to_send(
         reason = "alert has expired"
     else:
         return None
+    update = alert.msg_type == CapMessageType.UPDATE
     if update and await _an_earlier_one_would_run(session, alert_id):
         return None
     return reason
+
+
+async def queue_the_later_ones(
+    *, session: AsyncSession, alert_id: uuid.UUID, kind: str
+) -> None:
+    """A message that is not sent because a later one is out: that one has to be on its
+    way to the same readers. Publishing queued all its jobs at once, so this acts only
+    when the one of this channel is gone, and copies it from another. The caller
+    commits."""
+    for later in await _later_ones(session, alert_id):
+        found = await session.scalars(
+            select(CapJobEvent).where(
+                CapJobEvent.alert_id == later,
+                CapJobEvent.kind.in_((*MESSAGE_KINDS, *FILE_KINDS)),
+            )
+        )
+        jobs = list(found.all())
+        if jobs and all(job.kind != kind for job in jobs):
+            session.add(
+                CapJobEvent(
+                    alert_id=later,
+                    snapshot_id=jobs[0].snapshot_id,
+                    kind=kind,
+                    payload=dict(jobs[0].payload),
+                )
+            )
 
 
 async def _later_ones(session: AsyncSession, alert_id: uuid.UUID) -> list[uuid.UUID]:
@@ -102,41 +124,6 @@ async def _later_ones(session: AsyncSession, alert_id: uuid.UUID) -> list[uuid.U
         )
     )
     return list(found.all())
-
-
-async def update_not_mailed(*, session: AsyncSession, alert_id: uuid.UUID) -> bool:
-    """True when an Update replaced this message and its own email is not queued.
-
-    Its email job queues every reader's message or none, so until it succeeds nobody has
-    the Update by email, and an earlier email cannot arrive after it. This holds only
-    while that Update warns: not once it ended, was cancelled or replaced, and not for an
-    All Clear.
-    """
-    later = await _later_ones(session, alert_id)
-    if len(later) != 1:
-        return False
-    newer = (
-        await session.execute(
-            select(CapAlert.msg_type, CapAlert.lifecycle_state).where(
-                CapAlert.id == later[0]
-            )
-        )
-    ).one()
-    if tuple(newer) != (CapMessageType.UPDATE, CapLifecycleState.PUBLISHED):
-        return False
-    jobs = await session.scalars(
-        select(CapJobEvent.status).where(
-            CapJobEvent.alert_id == later[0], CapJobEvent.kind == "publish.email"
-        )
-    )
-    waiting = {CapJobStatus.QUEUED, CapJobStatus.RUNNING, CapJobStatus.FAILED}
-    statuses = set(jobs.all())
-    if not statuses or not statuses <= waiting:
-        return False
-    parts = await session.scalars(
-        select(CapInfo).where(CapInfo.alert_id == later[0], _open())
-    )
-    return any(not is_all_clear(part) for part in parts)
 
 
 async def _has_ended(session: AsyncSession, alert_id: uuid.UUID) -> bool:

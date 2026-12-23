@@ -83,7 +83,6 @@ async def publish_push(
         if nothing_to_tell(alert):
             return {"skipped": True, "reason": "no text for people", "kind": job.kind}
         raise PublishError({"error": "alert has no info block to push"})
-    payload = build_payload(content)
     if deadline is None:
         deadline = batch_deadline()
 
@@ -98,14 +97,14 @@ async def publish_push(
     browsers = await push_service.list_subscription_ids(
         session=session, list_key=CAP_ALERTS_LIST_KEY
     )
-    # Start where the last run stopped, so slow browsers do not hold up the others.
-    stopped_before = _prior_next_hook(job.result)
-    start = next((i for i, b in enumerate(browsers) if str(b) == stopped_before), 0)
-    waiting = [
-        browser
-        for browser in browsers[start:] + browsers[:start]
-        if str(browser) not in already
-    ]
+    # By id, from where the last run stopped, so slow browsers do not hold up the
+    # others and the place does not depend on that browser still being there. Those
+    # that had a turn without getting the message come last.
+    start = _prior_next_hook(job.result) or ""
+    waiting = sorted(
+        (browser for browser in browsers if str(browser) not in already),
+        key=lambda one: (str(one) in tried, str(one) < start, str(one)),
+    )
     for index, browser in enumerate(waiting):
         sub_id = str(browser)
         if time_left(deadline) < push_service.SEND_BUDGET_SECONDS:
@@ -119,9 +118,12 @@ async def publish_push(
         if subscription is None:
             removed += 1
             continue
+        # The words are read with the decision: a message can end during a run.
+        await session.refresh(alert, ["lifecycle_state"])
+        content = await load_content(session=session, alert=alert) or content
         await end_transaction(session)
         try:
-            outcome = await push_service.send(subscription, payload)
+            outcome = await push_service.send(subscription, build_payload(content))
         except Exception as exc:
             raise PublishError(
                 {

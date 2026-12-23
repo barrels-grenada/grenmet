@@ -780,8 +780,8 @@ async def test_push_retry_skips_committed_deliveries(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     alert = await _add_published_alert(db_async)
-    first = await _browser(db_async, "first")
-    second = await _browser(db_async, "second")
+    rows = [await _browser(db_async, "first"), await _browser(db_async, "second")]
+    first, second = sorted(rows, key=lambda row: str(row.id))
     first_id, second_id = str(first.id), str(second.id)
     second_endpoint = second.endpoint
     record = push_service.record_outcome
@@ -858,7 +858,7 @@ async def test_push_commits_progress_after_each_browser(
     job = await _run(db_async, alert, "publish.push")
 
     assert job.status == CapJobStatus.SUCCEEDED
-    assert sent == [str(first.id), str(second.id), str(third.id)]
+    assert sent == sorted([str(first.id), str(second.id), str(third.id)])
 
 
 @pytest.mark.parametrize("status", [404, 410, 503])
@@ -901,7 +901,11 @@ async def test_push_outcome_preserves_a_concurrent_subscription_change(
     assert job.result["delivered"] == []
     assert job.result["removed"] == 1
     assert [f["subscription_id"] for f in job.result["failures"]] == [str(renewed.id)]
-    assert sent[1]["subscription_info"]["keys"] == old_keys
+    used = {
+        kw["subscription_info"]["endpoint"]: kw["subscription_info"]["keys"]
+        for kw in sent
+    }
+    assert used[renewed.endpoint] == old_keys
     async with AsyncSession(bind=db_async.bind) as reader:
         assert await reader.get(PushSubscription, gone.id) is None
         current = await reader.get(PushSubscription, renewed.id)
@@ -1072,9 +1076,9 @@ async def test_a_held_update_is_dropped_once_it_is_withdrawn(
     monkeypatch.setattr(email_module, "send_email", refuse)
     topics = [notification_service.EMAIL_DELIVER]
     moment = utc_now() + timedelta(seconds=1)
-    # One is settled: the first warning's own mail, dropped now that its Update's is
-    # queued. The Update's is refused.
-    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 1
+    # The replaced warning was never mailed. The Update's mail is refused and held.
+    assert await outbox.drain(db_async, now=moment, only_topics=topics) == 0
+    assert await _mails(db_async, alert.identifier) == []
     [held] = await _mails(db_async, update_message.identifier)
     assert held.status == "pending"
 

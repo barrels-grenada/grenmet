@@ -29,7 +29,6 @@ from src.cap.models import (
     CapReference,
     CapScope,
 )
-from src.cap.publish.in_force import update_not_mailed
 from src.cap.transitions import EVER_PUBLISHED_STATES
 from src.config import settings
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
@@ -129,17 +128,6 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
     return warning
 
 
-async def _ended_by_the_desk(session: AsyncSession, alert: CapAlert) -> bool:
-    """True once the message was cancelled, expired or replaced; not while its email
-    stands in for that of the Update (``in_force.update_not_mailed``)."""
-    if alert.lifecycle_state == CapLifecycleState.CANCELLED:
-        return True
-    return (
-        alert.lifecycle_state == CapLifecycleState.EXPIRED
-        and not await update_not_mailed(session=session, alert_id=alert.id)
-    )
-
-
 def _advice(alert: CapAlert, info: CapInfo, now: datetime, *, ended: bool) -> str:
     """An email can go out late, so advice that is over is told as past: by its time, or
     because the desk ended the message. A Cancel gives no other times, so its advice
@@ -183,7 +171,11 @@ async def load_content(
         return None
     areas = sorted(info.areas, key=lambda area: area.sequence)
     later = not cancelled and not has_started(info, now)
-    ended = has_ended(info, now) or await _ended_by_the_desk(session, alert)
+    # Over by its time, or cancelled, expired or replaced by the desk.
+    ended = has_ended(info, now) or alert.lifecycle_state in (
+        CapLifecycleState.CANCELLED,
+        CapLifecycleState.EXPIRED,
+    )
     return AlertContent(
         identifier=alert.identifier,
         msg_type=alert.msg_type.value,

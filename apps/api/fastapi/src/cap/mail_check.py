@@ -46,9 +46,13 @@ async def _reason(
         return "No longer subscribed to this list"
     from src.cap.publish import in_force
 
-    return await in_force.reason_not_to_send(
-        session=session, alert_id=alert_id, mail=True
-    )
+    reason = await in_force.reason_not_to_send(session=session, alert_id=alert_id)
+    if reason is not None:
+        # When that fails, the mail counts as not checked and goes out.
+        await in_force.queue_the_later_ones(
+            session=session, alert_id=alert_id, kind="publish.email"
+        )
+    return reason
 
 
 async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:

@@ -161,9 +161,7 @@ async def _no_longer_in_force(
         return None
     if alert.msg_type == CapMessageType.UPDATE and job.kind not in SENDING_KINDS:
         return None
-    return await in_force.reason_not_to_send(
-        session=session, alert_id=alert.id, mail=job.kind == "publish.email"
-    )
+    return await in_force.reason_not_to_send(session=session, alert_id=alert.id)
 
 
 def _skip_result(reason: str, previous: object) -> dict[str, Any]:
@@ -303,6 +301,15 @@ async def dispatch_job(
         )
         logger.exception("CAP job errored", extra={"job_id": str(job.id)})
 
+    if (
+        job.status == CapJobStatus.SKIPPED
+        and job.kind in SENDING_KINDS
+        and job.alert_id
+    ):
+        # Not sent because a later message is out? That one has to be on its way.
+        await in_force.queue_the_later_ones(
+            session=session, alert_id=job.alert_id, kind=job.kind
+        )
     job.updated_at = utc_now()
     session.add(job)
     await session.commit()

@@ -5,6 +5,7 @@ import { AirportSign } from "@/components/airport-sign";
 import { NewsList } from "@/components/news-list";
 import { ProjectList } from "@/components/project-list";
 import { SplitSection } from "@/components/split-section";
+import { env } from "@/env";
 import { getAirports, getNews, getProjects } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
 import { AIRPORT_SITE_URL, SITE_NAME } from "@/lib/site";
@@ -17,7 +18,7 @@ export const metadata = {
   ...pageMetadata({
     title: SITE_NAME,
     description:
-      "The statutory body responsible for the management, development and oversight of Grenada’s airports: leadership, projects, news, careers and tenders.",
+      "The statutory body responsible for the management, development and oversight of Grenada’s airports.",
     path: "/",
   }),
   // The home page is the name itself, without the "| Grenada Airports Authority" tail.
@@ -132,40 +133,45 @@ export default function HomePage() {
         </SplitSection>
       </div>
 
-      <div className="bg-gaa-mist">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:px-8 lg:py-16">
-          <section aria-labelledby="work-with-us">
-            <h2
-              className="font-display text-gaa-navy text-2xl font-bold"
-              id="work-with-us"
-            >
-              Work with us
-            </h2>
-            <p className="mt-3 max-w-prose leading-relaxed">
-              Positions at Maurice Bishop International Airport and at Lauriston
-              Airport.
-            </p>
-            <Link className={TEXT_LINK} href="/careers">
-              See careers
-            </Link>
-          </section>
-          <section aria-labelledby="do-business">
-            <h2
-              className="font-display text-gaa-navy text-2xl font-bold"
-              id="do-business"
-            >
-              Tenders and notices
-            </h2>
-            <p className="mt-3 max-w-prose leading-relaxed">
-              Invitations to tender and public notices, with their opening and
-              closing dates.
-            </p>
-            <Link className={TEXT_LINK} href="/tenders">
-              See tenders and notices
-            </Link>
-          </section>
+      {env.GAA_SHOW_CAREERS || env.GAA_SHOW_TENDERS ? (
+        <div className="bg-gaa-mist">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:px-8 lg:py-16">
+            {env.GAA_SHOW_CAREERS ? (
+              <section aria-labelledby="work-with-us">
+                <h2
+                  className="font-display text-gaa-navy text-2xl font-bold"
+                  id="work-with-us"
+                >
+                  Work with us
+                </h2>
+                <p className="mt-3 max-w-prose leading-relaxed">
+                  Open positions at the airports, with their closing dates.
+                </p>
+                <Link className={TEXT_LINK} href="/careers">
+                  See careers
+                </Link>
+              </section>
+            ) : null}
+            {env.GAA_SHOW_TENDERS ? (
+              <section aria-labelledby="do-business">
+                <h2
+                  className="font-display text-gaa-navy text-2xl font-bold"
+                  id="do-business"
+                >
+                  Tenders and notices
+                </h2>
+                <p className="mt-3 max-w-prose leading-relaxed">
+                  Invitations to tender and public notices, with their opening
+                  and closing dates.
+                </p>
+                <Link className={TEXT_LINK} href="/tenders">
+                  See tenders and notices
+                </Link>
+              </section>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
     </>
   );
 }

@@ -5,8 +5,10 @@ import { env } from "@/env";
 export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
+  // Crawling stays allowed before the launch: a search engine must open a page
+  // to read its noindex.
   return {
     rules: { userAgent: "*", allow: "/" },
-    sitemap: `${env.GAA_SITE_URL}/sitemap.xml`,
+    ...(env.GAA_LAUNCHED ? { sitemap: `${env.GAA_SITE_URL}/sitemap.xml` } : {}),
   };
 }

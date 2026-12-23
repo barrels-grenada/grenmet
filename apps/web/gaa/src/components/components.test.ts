@@ -65,8 +65,15 @@ describe("NewsDate", () => {
 describe("labels", () => {
   it("names a project's status in words", () => {
     expect(
-      renderToStaticMarkup(createElement(ProjectStatus, { status: "plan" }))
+      renderToStaticMarkup(
+        createElement(ProjectStatus, { status: "long-term" })
+      )
     ).toContain("Long-term plan");
+    expect(
+      renderToStaticMarkup(
+        createElement(ProjectStatus, { status: "planned", year: 2025 })
+      )
+    ).toContain("Plan from 2025");
   });
 
   it("draws the code of an airport", () => {

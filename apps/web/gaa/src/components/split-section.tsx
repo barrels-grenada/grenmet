@@ -4,11 +4,9 @@ import { slugify } from "@/lib/headings";
 /** A heading on the left and its content on the right; stacked on a phone. */
 export function SplitSection({
   title,
-  intro,
   children,
 }: {
   readonly title: string;
-  readonly intro?: string | undefined;
   readonly children: ReactNode;
 }) {
   const id = slugify(title);
@@ -24,11 +22,6 @@ export function SplitSection({
         >
           {title}
         </h2>
-        {intro ? (
-          <p className="text-gaa-muted mt-3 max-w-prose leading-relaxed">
-            {intro}
-          </p>
-        ) : null}
       </div>
       <div className="min-w-0">{children}</div>
     </section>

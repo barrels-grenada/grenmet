@@ -30,6 +30,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   metadataBase: new URL(env.GAA_SITE_URL),
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  ...(env.GAA_LAUNCHED ? {} : { robots: { index: false, follow: false } }),
 };
 
 export default function RootLayout({

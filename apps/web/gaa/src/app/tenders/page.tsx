@@ -1,5 +1,7 @@
+import { notFound } from "next/navigation";
 import { NoticeList } from "@/components/notice-list";
 import { PageHeader } from "@/components/page-header";
+import { env } from "@/env";
 import { getNotices } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
 import { CONTACT } from "@/lib/site";
@@ -15,6 +17,9 @@ export const metadata = pageMetadata({
 });
 
 export default function TendersPage() {
+  if (!env.GAA_SHOW_TENDERS) {
+    notFound();
+  }
   return (
     <>
       <PageHeader lead={lead} title={title} />

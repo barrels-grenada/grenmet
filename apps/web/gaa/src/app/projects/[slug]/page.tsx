@@ -42,7 +42,7 @@ export default async function ProjectPage({ params }: Props) {
         title={project.title}
       >
         <div className="mt-6">
-          <ProjectStatus status={project.status} />
+          <ProjectStatus status={project.status} year={project.year} />
         </div>
       </PageHeader>
       <div className="mx-auto max-w-7xl px-4 py-10 lg:px-8 lg:py-16">

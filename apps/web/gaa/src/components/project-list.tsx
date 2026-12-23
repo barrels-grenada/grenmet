@@ -14,10 +14,10 @@ export function ProjectList({
     <ul className="divide-gaa-rule divide-y">
       {projects.map((project) => (
         <li
-          className="grid gap-x-8 gap-y-3 py-6 first:pt-0 last:pb-0 sm:grid-cols-[10rem_1fr]"
+          className="grid gap-x-8 gap-y-3 py-6 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr]"
           key={project.slug}
         >
-          <ProjectStatus status={project.status} />
+          <ProjectStatus status={project.status} year={project.year} />
           <div>
             <Heading className="font-display text-xl leading-snug font-bold">
               <Link

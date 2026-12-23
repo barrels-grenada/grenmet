@@ -736,11 +736,14 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 
 ### GAA corporate web (`apps/web/gaa`, Cloudflare Pages)
 
-Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production.
+Read through `src/env.ts` (hand-written, no schema library) when the site is built. Without any of them the site builds safe: not listed by search engines, no careers and no tenders page. A switch is on only for the exact word `true`.
 
 | Variable | Purpose |
 |---|---|
-| `GAA_SITE_URL` | Public origin for metadata, canonical links and the sitemap (default `https://gaa.barrels.gd`; only the origin of the value is kept) |
+| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap |
+| `GAA_SHOW_CAREERS` | Publishes the careers page and every link to it. Turn on when GAA confirms which positions are open |
+| `GAA_SHOW_TENDERS` | Publishes the tenders and notices page and every link to it. Turn on when GAA names who posts them |
+| `GAA_SITE_URL` | Public origin for metadata, canonical links and the sitemap (default `https://gaa.barrels.gd`; only the origin of an http or https address is kept) |
 
 ### Games web (`apps/web/games`, Cloudflare Pages)
 
@@ -855,7 +858,7 @@ example files.
 | `PORT` | Next.js, Dockerfiles | Listen port in containers; local `next dev` ports come from each app's `dev` script (docs/ports.md) |
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
-| `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
+| `GAA_LAUNCHED`, `GAA_SHOW_CAREERS`, `GAA_SHOW_TENDERS`, `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
 
 ## Turbo cache and env vars

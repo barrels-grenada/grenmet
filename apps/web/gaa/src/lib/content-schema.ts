@@ -13,32 +13,41 @@ const isoDate = z
 
 const person = z.object({ name: z.string(), role: z.string() });
 
-export const pageFrontMatter = z.object({
-  content: z.string(),
-  title: z.string(),
-  /** One or two sentences under the title; also the search description. */
-  lead: z.string(),
-  /** Groups of people, for the leadership page. */
-  groups: z
-    .array(
-      z.object({
-        name: z.string(),
-        intro: z.string().optional(),
-        people: z.array(person).min(1),
-      })
-    )
-    .default([]),
-  /** Positions, for the careers page. An empty list shows the empty state. */
-  positions: z
-    .array(
-      z.object({
-        title: z.string(),
-        areas: z.array(z.string()).min(1),
-        airport: z.string(),
-      })
-    )
-    .default([]),
-});
+export const pageFrontMatter = z
+  .object({
+    content: z.string(),
+    title: z.string(),
+    /** One or two sentences under the title; also the search description. */
+    lead: z.string(),
+    /** The day the Authority confirmed the names below. */
+    asOf: isoDate.optional(),
+    /** Bodies of the leadership page. A group without people shows its text only. */
+    groups: z
+      .array(
+        z.object({
+          name: z.string(),
+          intro: z.string(),
+          people: z.array(person).default([]),
+        })
+      )
+      .default([]),
+    /** Open positions, for the careers page. An empty list shows the empty state. */
+    positions: z
+      .array(
+        z.object({
+          title: z.string(),
+          areas: z.array(z.string()).min(1),
+          airport: z.string(),
+          /** Required: a reader must know the last day to apply. */
+          closes: isoDate,
+        })
+      )
+      .default([]),
+  })
+  .refine(
+    (page) => page.asOf || page.groups.every((group) => !group.people.length),
+    { message: "Names need the day they were confirmed.", path: ["asOf"] }
+  );
 
 export const airportFrontMatter = z.object({
   content: z.string(),
@@ -55,15 +64,22 @@ export const airportFrontMatter = z.object({
   order: z.number().int(),
 });
 
-export const PROJECT_STATUSES = ["under-way", "completed", "plan"] as const;
+export const PROJECT_STATUSES = ["completed", "planned", "long-term"] as const;
 
-export const projectFrontMatter = z.object({
-  content: z.string(),
-  title: z.string(),
-  summary: z.string(),
-  status: z.enum(PROJECT_STATUSES),
-  order: z.number().int(),
-});
+export const projectFrontMatter = z
+  .object({
+    content: z.string(),
+    title: z.string(),
+    summary: z.string(),
+    status: z.enum(PROJECT_STATUSES),
+    /** The year it was completed, or the year the plan is from. */
+    year: z.number().int().min(2000).optional(),
+    order: z.number().int(),
+  })
+  .refine((project) => project.status === "long-term" || project.year, {
+    message: "A completed or planned project needs its year.",
+    path: ["year"],
+  });
 
 export const newsFrontMatter = z.object({
   content: z.string(),

@@ -33,7 +33,7 @@ own spec: [mbia](./mbia.md). Source: `apps/web/gaa/src/app/globals.css`.
 ## Who it is for
 
 Journalists, bidders, job seekers, partners and government readers, often on a
-phone. They want a name, a date, a document or a phone number. Passengers land
+phone. They want a fact, a date, a document or a phone number. Passengers land
 here by mistake, so every page offers the airport website: in the header, the
 phone menu, the footer and a band on the home page.
 
@@ -74,6 +74,10 @@ no capital-letter labels above headings.
 - **Split section** (`split-section.tsx`): heading left, content right.
 - **Lists** (projects, news, notices, positions): rows with a line between them,
   not cards. The status or date stands left of the title.
+- **Project status** (`project-status.tsx`): "Completed in 2025", "Plan from 2025"
+  or "Long-term plan". Never "under way": the site cannot know what happened since.
+- **People** (leadership): only a list the Authority confirmed, with its "As of"
+  date. Without one the page shows the tasks of each body and no gap.
 - **Notice** (`notice-list.tsx`): opening and closing dates always; the word
   Open or Closed only in the browser, because the page is built once.
 

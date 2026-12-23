@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 const title = "Projects and development";
 const lead =
-  "Work on Grenada’s airports: what is under way, what has been completed, and the plan for the next 30 years.";
+  "Upgrades of Grenada’s airports: what has been completed, what was planned in 2025, and the long-term plan.";
 
 export const metadata = pageMetadata({
   title,

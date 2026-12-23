@@ -4,9 +4,13 @@ import Link from "next/link";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { env } from "@/env";
+import { siteSections } from "@/lib/sections";
 import { AIRPORT_SITE_URL, SITE_NAME } from "@/lib/site";
 
 export function SiteHeader() {
+  // Handed to the browser as data: the settings exist only at build time.
+  const items = siteSections(env);
   return (
     <header className="border-gaa-rule border-b">
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 lg:px-8">
@@ -31,7 +35,7 @@ export function SiteHeader() {
           />
         </Link>
         <nav aria-label="Main" className="hidden xl:block">
-          <NavLinks layout="row" />
+          <NavLinks items={items} layout="row" />
         </nav>
         <Button
           asChild
@@ -41,7 +45,7 @@ export function SiteHeader() {
           <a href={AIRPORT_SITE_URL}>Airport website</a>
         </Button>
         <ThemeToggle />
-        <MobileMenu />
+        <MobileMenu items={items} />
       </div>
     </header>
   );

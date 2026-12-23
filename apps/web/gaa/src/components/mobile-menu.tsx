@@ -3,6 +3,7 @@
 import { Menu } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import type { NavItem } from "@/lib/sections";
 
 // Fetched on the first tap, so the dialog code is not in every page's first load.
 const MobileMenuSheet = dynamic(
@@ -11,7 +12,7 @@ const MobileMenuSheet = dynamic(
 );
 
 /** Menu button for phones and tablets. Stays mounted after the first use so closing can animate and give focus back. */
-export function MobileMenu() {
+export function MobileMenu({ items }: { readonly items: readonly NavItem[] }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -33,6 +34,7 @@ export function MobileMenu() {
       </button>
       {mounted ? (
         <MobileMenuSheet
+          items={items}
           onOpenChange={setOpen}
           open={open}
           returnFocusRef={buttonRef}

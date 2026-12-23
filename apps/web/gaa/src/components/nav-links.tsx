@@ -3,13 +3,16 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isCurrentSection, NAV_ITEMS } from "@/lib/site";
+import type { NavItem } from "@/lib/sections";
+import { currentMark } from "@/lib/sections";
 
 /** The site's sections, in the header (row) and in the phone menu (stack). */
 export function NavLinks({
+  items,
   layout,
   onNavigate,
 }: {
+  readonly items: readonly NavItem[];
   readonly layout: "row" | "stack";
   readonly onNavigate?: () => void;
 }) {
@@ -20,12 +23,12 @@ export function NavLinks({
         layout === "row" ? "flex items-center" : "divide-gaa-rule divide-y"
       )}
     >
-      {NAV_ITEMS.map((item) => {
-        const current = isCurrentSection(pathname, item.href);
+      {items.map((item) => {
+        const current = currentMark(pathname, item.href);
         return (
           <li key={item.href}>
             <Link
-              aria-current={current ? "page" : undefined}
+              aria-current={current}
               className={cn(
                 "text-gaa-navy focus-visible:ring-ring flex min-h-11 items-center rounded-md outline-none focus-visible:ring-2",
                 layout === "row"

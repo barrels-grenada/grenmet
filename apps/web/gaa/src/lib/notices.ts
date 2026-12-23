@@ -44,3 +44,48 @@ export function newestNoticesFirst<
     (a, b) => b.opens.localeCompare(a.opens) || a.title.localeCompare(b.title)
   );
 }
+
+/** The next moment the state changes, or null when it never changes again. */
+export function nextChange(notice: NoticeDates, now: number): number | null {
+  const opening = startOfDay(notice.opens);
+  if (now < opening) {
+    return opening;
+  }
+  const closing = closingMoment(notice);
+  return closing !== null && now < closing ? closing : null;
+}
+
+/** The longest wait a browser timer can hold, about 24 days. */
+const LONGEST_WAIT_MS = 2_147_483_647;
+
+/**
+ * Calls `onChange` at the moment a notice opens or closes, and when the reader
+ * comes back to the page: a browser holds timers back in a hidden tab and stops
+ * them while the device sleeps. Returns the function that stops watching.
+ */
+export function watchNotice(
+  notice: NoticeDates,
+  onChange: () => void
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    clearTimeout(timer);
+    onChange();
+    schedule();
+  };
+  const schedule = () => {
+    const now = Date.now();
+    const next = nextChange(notice, now);
+    if (next !== null) {
+      timer = setTimeout(check, Math.min(next - now, LONGEST_WAIT_MS));
+    }
+  };
+  schedule();
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", check);
+    window.removeEventListener("pageshow", check);
+  };
+}

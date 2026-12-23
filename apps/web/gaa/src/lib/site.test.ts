@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { parseEnv } from "@/env";
 import { sectionHeadings, slugify } from "@/lib/headings";
 import { newestNewsFirst } from "@/lib/news";
-import { isCurrentSection, telHref } from "@/lib/site";
+import { currentMark, siteSections } from "@/lib/sections";
+import { telHref } from "@/lib/site";
 import { sitemapEntries } from "@/lib/sitemap";
 
 describe("telHref", () => {
@@ -10,11 +12,24 @@ describe("telHref", () => {
   });
 });
 
-describe("isCurrentSection", () => {
-  it("matches the page and the pages under it, not a longer name", () => {
-    expect(isCurrentSection("/news", "/news")).toBe(true);
-    expect(isCurrentSection("/news/an-article", "/news")).toBe(true);
-    expect(isCurrentSection("/newsletter", "/news")).toBe(false);
+describe("currentMark", () => {
+  it("tells the page itself from a page under it", () => {
+    expect(currentMark("/news", "/news")).toBe("page");
+    expect(currentMark("/news/an-article", "/news")).toBe("true");
+    expect(currentMark("/newsletter", "/news")).toBeUndefined();
+  });
+});
+
+describe("siteSections", () => {
+  const addresses = (source: Record<string, string>) =>
+    siteSections(parseEnv(source)).map((section) => section.href);
+
+  it("leaves careers and tenders out until each is switched on", () => {
+    expect(addresses({})).not.toContain("/careers");
+    expect(addresses({})).not.toContain("/tenders");
+    expect(addresses({ GAA_SHOW_CAREERS: "true" })).toContain("/careers");
+    expect(addresses({ GAA_SHOW_CAREERS: "true" })).not.toContain("/tenders");
+    expect(addresses({ GAA_SHOW_TENDERS: "true" })).toContain("/tenders");
   });
 });
 
@@ -52,12 +67,13 @@ describe("sitemapEntries", () => {
   it("lists the sections, projects and articles, with a date only when known", () => {
     const entries = sitemapEntries(
       "https://example.test",
+      siteSections(parseEnv({})),
       [{ slug: "a-project" }],
       [{ slug: "dated", publishedAt: "2025-02-14" }, { slug: "undated" }]
     );
     const urls = entries.map((entry) => entry.url);
     expect(urls).toContain("https://example.test/");
-    expect(urls).toContain("https://example.test/tenders");
+    expect(urls).toContain("https://example.test/about");
     expect(urls).toContain("https://example.test/projects/a-project");
     expect(new Set(urls).size).toBe(urls.length);
     expect(entries.find((e) => e.url.endsWith("/dated"))?.lastModified).toBe(

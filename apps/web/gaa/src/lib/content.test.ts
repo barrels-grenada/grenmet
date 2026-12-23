@@ -8,6 +8,7 @@ import {
   getPage,
   getProjects,
 } from "@/lib/content";
+import { pageFrontMatter, projectFrontMatter } from "@/lib/content-schema";
 import { sectionHeadings } from "@/lib/headings";
 
 const publicFile = (path: string) =>
@@ -38,5 +39,26 @@ describe("content", () => {
     const ids = sectionHeadings(getPage("about").content).map((h) => h.id);
     expect(ids.length).toBeGreaterThan(3);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("front matter", () => {
+  const page = { content: "", title: "A", lead: "B" };
+  const people = [{ name: "Example", role: "Chair" }];
+  const groups = [{ name: "Board", intro: "Text", people }];
+
+  it("takes names only with the day they were confirmed", () => {
+    expect(pageFrontMatter.safeParse({ ...page, groups }).success).toBe(false);
+    expect(
+      pageFrontMatter.safeParse({ ...page, asOf: "2030-01-01", groups }).success
+    ).toBe(true);
+  });
+
+  it("takes a planned project only with its year", () => {
+    const project = { ...page, summary: "S", status: "planned", order: 1 };
+    expect(projectFrontMatter.safeParse(project).success).toBe(false);
+    expect(
+      projectFrontMatter.safeParse({ ...project, year: 2025 }).success
+    ).toBe(true);
   });
 });

@@ -1,12 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  AIRPORT_SITE_URL,
-  CONTACT,
-  NAV_ITEMS,
-  SITE_NAME,
-  telHref,
-} from "@/lib/site";
+import { env } from "@/env";
+import { siteSections } from "@/lib/sections";
+import { AIRPORT_SITE_URL, CONTACT, SITE_NAME, telHref } from "@/lib/site";
 
 const LINK =
   "inline-flex min-h-11 items-center rounded-sm text-white/85 underline-offset-4 outline-none hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white";
@@ -40,7 +36,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer">
           <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
-            {NAV_ITEMS.map((item) => (
+            {siteSections(env).map((item) => (
               <li key={item.href}>
                 <Link className={LINK} href={item.href}>
                   {item.label}

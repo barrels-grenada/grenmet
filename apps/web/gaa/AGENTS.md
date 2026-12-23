@@ -15,21 +15,35 @@ services stay there, and this site links to it.
   and a wrong date or a tender without a closing date stops the build.
 - `pages/` (about, leadership, careers, privacy), `airports/`, `projects/`,
   `news/`, `notices/`. The file name is the address: never rename a published one.
-- Never invent a fact, figure, name, tender or position. Leave a missing fact
-  out and tell the owner. A news article whose real date is unknown has no
-  `publishedAt`: the page says "Date not confirmed".
+- The Authority answers for every word: publish only what a source or GAA
+  confirms, say when a plan was made, and write no promise and no "coming soon".
+  Leave a missing fact out and tell the owner. A news article whose real date is
+  unknown has no `publishedAt`: the page says "Date not confirmed".
+- Names in `pages/leadership.mdx` need `asOf`, the day GAA confirmed the list.
+- A project's `status` is `completed`, `planned` (both with a `year`) or
+  `long-term`.
 - The first text was taken from `apps/web/mbia/content/`. Both copies exist until
   GAA names who approves the content; then the mbia pages become redirects.
 - A tender or notice: `content/notices/<slug>.mdx` with `title`, `summary`,
   `kind` (`tender` or `notice`), `opens`, `closes`, optional `closesTime`
   (Grenada time), `reference` and `document` (a file in `public/documents/`).
   "Open" and "Closed" are worked out in the reader's browser
-  (`src/components/notice-status.tsx`), because the page is built once.
+  (`src/components/notice-status.tsx`), because the page is built once; the word
+  changes at the deadline itself.
+
+## Settings (read at build time, all off by default)
+
+`GAA_LAUNCHED` lets search engines in; `GAA_SHOW_CAREERS` and `GAA_SHOW_TENDERS`
+publish those pages and their links (`docs/env.md`). Only the word `true` turns
+one on. `src/lib/sections.ts` builds every menu from them, so never write a
+section list by hand. `scripts/finish-export.mjs` deletes the hidden pages from
+`out/` and fails when a page still links to one. Read settings in server
+components only: in the browser they are empty.
 
 ## Code
 
 - Static only: no sign-in, forms, cookies, analytics, API calls, route handlers
-  or server actions, and nothing loaded from another host (`public/_headers`).
+  or server actions, and nothing loaded from another host.
   Changing any of these also changes `content/pages/privacy.mdx`.
 - `src/env.ts` is the only reader of `process.env` (`GAA_SITE_URL`). Contact
   details, sections and the airport website's address: `src/lib/site.ts`.

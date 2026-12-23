@@ -289,7 +289,8 @@ describe("a board that is not refreshed", () => {
   it("tells an old board in the past tense, and recovers", async () => {
     await showBoard([lateRun()]);
     failRefresh();
-    await pass(17 * 60_000);
+    // A few seconds more: the first answer came shortly after the page.
+    await pass(17 * 60_000 + 10_000);
     expect(await screen.findByText("Was not started")).toBeVisible();
     expect(screen.getByText(OLD_AGE)).toBeVisible();
     expect(screen.queryByText("Not started")).not.toBeInTheDocument();

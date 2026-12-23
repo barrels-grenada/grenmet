@@ -320,6 +320,9 @@ export function NowView({
   );
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(lastGood.getTime());
+  // The browser's own clock at the last good read. The first one came with the
+  // page, by the server's clock: comparing the two would call it old at once.
+  const [readHere, setReadHere] = useState(now);
 
   const refresh = useCallback(async () => {
     const timeout = timeoutSignal(FETCH_TIMEOUT_MS);
@@ -337,6 +340,7 @@ export function NowView({
       setPicture(next);
       setPublicWarnings((known) => learn(known, next.public_warnings));
       setLastGood(new Date());
+      setReadHere(Date.now());
       setFailed(false);
     } catch {
       setFailed(true);
@@ -352,6 +356,9 @@ export function NowView({
 
   // A clock tick, so age is judged even when a poll never returns; also on waking.
   useEffect(() => {
+    const opened = Date.now();
+    setReadHere(opened);
+    setNow(opened);
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") setNow(Date.now());
@@ -375,7 +382,7 @@ export function NowView({
     dataOld && !Number.isFinite(generated)
       ? null
       : formatTime(new Date(shownSince).toISOString());
-  const unanswered = failed || now - lastGoodAt > staleMs;
+  const unanswered = failed || now - readHere > staleMs;
   const stale = unanswered || dataOld;
 
   useWakeLock(wall);

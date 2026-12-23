@@ -131,7 +131,7 @@ describe("Overview", () => {
     );
     expect(screen.getByText("MVFR")).toBeInTheDocument();
     expect(
-      screen.getByText("No GMS warnings are in effect.")
+      screen.getByText("No public GMS warnings are in effect.")
     ).toBeInTheDocument();
   });
 

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCatalogue, getMeteogram, listMyOrganisations } from "@/lib/api";
 import MeteogramPage from "./page";
 
+const READ_AT = /^This page was read at /u;
 const RUN_TIME = /run of Thu 31 Dec, 14:00/u;
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -113,12 +114,10 @@ describe("meteogram page values table", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
-  it("keeps an unsubmitted choice and focus across a refresh", async () => {
+  it("keeps an unsubmitted choice and focus when a new page arrives", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     vi.mocked(getCatalogue).mockResolvedValue({
       ...CATALOGUE,
       models: [...CATALOGUE.models, { key: "gfs", label: "GFS" }],
@@ -128,13 +127,28 @@ describe("meteogram page values table", () => {
     const picker = screen.getByRole("combobox", { name: "Model" });
     picker.focus();
     fireEvent.change(picker, { target: { value: "gfs" } });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
+    act(() => {
+      vi.advanceTimersByTime(6 * 60_000);
     });
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(READ_AT)).toBeInTheDocument();
+    expect(router.refresh).not.toHaveBeenCalled();
     rerender(await MeteogramPage(props));
+    expect(screen.queryByText(READ_AT)).toBeNull();
     expect(picker).toHaveFocus();
     expect(picker).toHaveValue("gfs");
+  });
+
+  it("says when it was read also with no stored run", async () => {
+    vi.useFakeTimers();
+    const api = await import("@/lib/api");
+    vi.mocked(getMeteogram).mockRejectedValue(
+      new api.GuidanceApiError(404, "none")
+    );
+    render(await MeteogramPage(props));
+    act(() => {
+      vi.advanceTimersByTime(6 * 60_000);
+    });
+    expect(screen.getByText(READ_AT)).toBeInTheDocument();
   });
 
   it("keeps zero apart from a missing value", async () => {

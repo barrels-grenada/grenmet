@@ -227,6 +227,27 @@ describe("public weather warnings on the Now view", () => {
     ).toHaveTextContent("Flood Warning");
   });
 
+  it("are not in doubt on a computer whose clock is two minutes fast", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    const server = Date.now();
+    vi.setSystemTime(server + 120_000);
+    render(
+      <NowView
+        initialPicture={picture(read())}
+        initialReadAt={server}
+        org="gaa"
+        pollMs={1_000_000}
+      />
+    );
+    await act(() => vi.advanceTimersByTimeAsync(55_000));
+    expect(panel()).toHaveTextContent(NONE);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(panel()).not.toHaveTextContent(NO_REAL_WARNING);
+  });
+
   it("take away a cancelled one and show its replacement with the next read", async () => {
     const replacement = { ...flood, identifier: "test-2", severity: "Extreme" };
     answers(

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MeteogramPanel } from "@/components/meteogram-chart";
 import { ModelGuidance } from "@/components/model-guidance";
-import { WeatherRefresh } from "@/components/weather-refresh";
+import { PageAge } from "@/components/page-age";
 import {
   GuidanceApiError,
   getCatalogue,
@@ -58,6 +58,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
     );
   }
 
+  const age = <PageAge readAt={Date.now()} />;
   const catalogue = await getCatalogue(session.accessToken, organisation.id);
   const point =
     catalogue.points.find((p) => p.key === firstParam(params.point)) ??
@@ -124,12 +125,16 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
         {catalogue.disclaimer}
       </p>
       {picker}
-      <WeatherRefresh key={Date.now()} />
     </div>
   );
 
   if (!(point && model)) {
-    return <div className="space-y-4">{heading}</div>;
+    return (
+      <div className="space-y-4">
+        {heading}
+        {age}
+      </div>
+    );
   }
 
   let meteogram: Awaited<ReturnType<typeof getMeteogram>> | null = null;
@@ -155,6 +160,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
             ? `No ${model.label} run has been stored for ${point.name} yet. Runs appear a few hours after each model cycle.`
             : "Model fetching is switched off at the moment, so no runs are available."}
         </p>
+        {age}
       </div>
     );
   }
@@ -293,6 +299,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
           </tbody>
         </table>
       </ModelGuidance>
+      {age}
     </div>
   );
 }

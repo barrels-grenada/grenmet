@@ -1,15 +1,13 @@
 import type { GmsProLatestMetar } from "@barrelsgd/api-client";
 import { Cloud, Eye, Plane, Wind } from "lucide-react";
+import { ObservationAge } from "@/components/observation-age";
 import { OfficialProduct } from "@/components/official-product";
 import { TAF_ISSUER } from "@/components/taf-list";
 import { WeatherTile, WeatherTiles } from "@/components/weather-tiles";
 import {
-  ageMinutes,
-  ageText,
   categoryText,
   ceilingText,
   gustText,
-  METAR_STALE_MINUTES,
   needsAttention,
   visibilityText,
   windText,
@@ -18,7 +16,7 @@ import {
 export interface CurrentConditionsProps {
   /** The latest accepted METAR; null when the call failed. */
   metar: GmsProLatestMetar | null;
-  /** Epoch ms used for the age of the observation. */
+  /** Epoch ms the page was read, for the age of the observation. */
   now: number;
 }
 
@@ -46,8 +44,6 @@ export function CurrentConditions({
       </p>
     );
   }
-  const age = ageMinutes(metar.observed_at, now);
-  const stale = age !== null && age > METAR_STALE_MINUTES;
   const category = metar.flight_category;
   return (
     <OfficialProduct
@@ -55,18 +51,11 @@ export function CurrentConditions({
       issuer={TAF_ISSUER}
       title={`Current conditions, METAR ${metar.icao}`}
     >
-      {stale ? (
-        <p className="text-destructive text-sm font-medium" role="alert">
-          This report is {ageText(age)}. It may no longer reflect conditions at{" "}
-          {metar.icao}.
-        </p>
-      ) : (
-        age !== null && (
-          <p className="text-muted-foreground text-sm">
-            Observed {ageText(age)}.
-          </p>
-        )
-      )}
+      <ObservationAge
+        icao={metar.icao}
+        observedAt={metar.observed_at}
+        readAt={now}
+      />
       <WeatherTiles>
         <WeatherTile
           icon={<Plane />}

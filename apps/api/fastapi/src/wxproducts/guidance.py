@@ -4,9 +4,8 @@ import base64
 
 from starlette.concurrency import run_in_threadpool
 
-from src import weather_archive
+from src import guidance_sources, weather_archive
 from src.guidance_schemas import ProductGuidance
-from src.nhc import service as nhc_service
 
 from .exceptions import ProductValidationError, WeatherUnavailable
 
@@ -56,12 +55,13 @@ def compose(
 async def validate(guidance: ProductGuidance | None) -> ProductGuidance | None:
     if guidance is None or not guidance.sources:
         return guidance
+    check = guidance_sources.validator()
     session = weather_archive.create_session()
-    if session is None:
+    if check is None or session is None:
         raise WeatherUnavailable()
     async with session:
         try:
-            return await nhc_service.validate_sources(session, guidance)
+            return await check(session, guidance)
         except ValueError as error:
             raise ProductValidationError([str(error)]) from error
 

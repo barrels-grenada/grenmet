@@ -1,6 +1,7 @@
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { isForecastKind, productTitle } from "@barrelsgd/gms/products";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { FreshnessNotice } from "@/components/freshness-notice";
 import { ImportedWatch } from "@/components/pages/imported-watch";
 import { PageSection } from "@/components/pages/page-section";
@@ -27,12 +28,15 @@ function ValidityNotice({
 
 export async function PublishedProducts({
   emptyHeading,
+  emptyNote,
   emptyNotice,
   kinds,
 }: {
   kinds: ProductKind[];
   /** Group all empty categories under this heading after the current issues. */
   emptyHeading?: string;
+  /** Follows those categories: where to look for what this list does not hold. */
+  emptyNote?: ReactNode;
   /** One message for the whole list when none of its categories has a product. */
   emptyNotice?: string;
 }) {
@@ -127,6 +131,9 @@ export async function PublishedProducts({
           <p className="text-body-base text-gm-text-secondary leading-body-base">
             {new Intl.ListFormat("en-GB").format(emptyTitles)}.
           </p>
+          {emptyNote ? (
+            <p className="text-body-base leading-body-base mt-3">{emptyNote}</p>
+          ) : null}
         </PageSection>
       )}
     </div>

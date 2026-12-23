@@ -42,13 +42,13 @@ describe("grouped empty categories", () => {
     });
     render(
       await PublishedProducts({
-        emptyHeading: "None in effect",
+        emptyHeading: "No green alert in effect for",
         kinds: ["heat", "wind", "tsunami"],
       })
     );
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Wind Bulletin",
-      "None in effect",
+      "No green alert in effect for",
     ]);
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
@@ -66,7 +66,7 @@ describe("grouped empty categories", () => {
     });
     render(
       await PublishedProducts({
-        emptyHeading: "None in effect",
+        emptyHeading: "No green alert in effect for",
         kinds: ["heat", "wind"],
       })
     );

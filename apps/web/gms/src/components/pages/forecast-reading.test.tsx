@@ -11,6 +11,10 @@ const helpers = {
   day1WaveHeightMax: "95.22",
 };
 
+const NOTHING_IN_FORCE = '{"complete":true,"items":[]}';
+const UNCONFIRMED =
+  "Weather alerts could not be fully confirmed when this forecast was issued.";
+
 function texts(row: Element, selector: string) {
   return Array.from(row.querySelectorAll(selector), (cell) => cell.textContent);
 }
@@ -19,6 +23,7 @@ describe("ForecastReading", () => {
   it("keeps the forecaster's lines, facts and four dated rows as issued", () => {
     const values: ProductValues = {
       ...helpers,
+      advisories: NOTHING_IN_FORCE,
       summary: "Clear at first.\nCloud later.\n\nA shower on the hills.",
       maxTemperature: "31.5",
       minTemperature: "23.00",
@@ -115,6 +120,42 @@ describe("ForecastReading", () => {
     expect(container.querySelector("dl")).toBeNull();
   });
 
+  it.each([
+    ["evening", "2026-12-27T17:00", "Tonight, Sunday 27 December"],
+    ["morning", "2026-12-28T06:00", "Today and tonight, Monday 28 December"],
+    [
+      "midday",
+      "2026-12-28T12:00",
+      "This afternoon and tonight, Monday 28 December",
+    ],
+  ] as const)(
+    "names the day of issue in the heading of the %s forecast",
+    (kind, issuedAt, heading) => {
+      render(
+        <ForecastReading
+          kind={kind}
+          values={{ issuedAt, advisories: NOTHING_IN_FORCE, summary: "Fair." }}
+        />
+      );
+      expect(screen.getByRole("heading")).toHaveTextContent(heading);
+    }
+  );
+
+  it("shows the sun times of a new morning issue under their own names", () => {
+    const { container } = render(
+      <ForecastReading
+        kind="morning"
+        values={{ sunsetToday: "17:52", sunriseTomorrow: "06:27" }}
+      />
+    );
+    expect(texts(container, "dl dt, dl dd")).toEqual([
+      "Sunset today",
+      "17:52",
+      "Sunrise tomorrow",
+      "06:27",
+    ]);
+  });
+
   it("never fills gaps with helper numbers", () => {
     const { container } = render(
       <ForecastReading
@@ -141,6 +182,52 @@ describe("ForecastReading", () => {
     for (const number of Object.values(helpers)) {
       expect(container.textContent).not.toContain(number);
     }
+  });
+
+  it.each([undefined, " ", "not JSON", '{"items":"?"}'])(
+    "says that the alerts are not known for the snapshot %j",
+    (advisories) => {
+      render(
+        <ForecastReading
+          kind="evening"
+          values={advisories === undefined ? {} : { advisories }}
+        />
+      );
+      expect(screen.getByText(UNCONFIRMED)).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Alerts in effect now" })
+      ).toHaveAttribute("href", "/alerts");
+    }
+  );
+
+  it("shows the typed words of an issue from before the snapshot", () => {
+    render(
+      <ForecastReading
+        kind="morning"
+        values={{ marineAlert: "Small craft: stay near the shore." }}
+      />
+    );
+    expect(screen.getByText("Small craft: stay near the shore.")).toBeVisible();
+    expect(screen.queryByText(UNCONFIRMED)).toBeNull();
+  });
+
+  it("tells a red warning from a green alert in words", () => {
+    const advisories = JSON.stringify({
+      complete: true,
+      items: [
+        { colour: "red", impacts: "Leave low ground.", title: "Flood" },
+        { colour: "green", title: "Small craft" },
+        { colour: "", title: "Tropical outlook" },
+      ],
+    });
+    const { container } = render(
+      <ForecastReading kind="evening" values={{ advisories }} />
+    );
+    expect(texts(container, "li")).toEqual([
+      "Flood (red level): Leave low ground.",
+      "Small craft (green level)",
+      "Tropical outlook",
+    ]);
   });
 
   it("lists each past advisory once and links to current alerts", () => {

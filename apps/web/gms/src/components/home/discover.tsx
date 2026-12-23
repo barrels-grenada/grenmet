@@ -20,7 +20,7 @@ import {
 import { sunTimes } from "@/lib/sky";
 
 /** Shown in place of the moon phase until the almanac data exists (owner, 5 Nov 2026). */
-export const MOON_COMING_SOON = "Moon phases coming soon";
+export const MOON_COMING_SOON = "Moon and tides coming soon";
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Grenada",
@@ -63,7 +63,7 @@ interface Card {
 /**
  * Tonight's sun, calculated; an editor's sky note leads if set. The moon's phase
  * is not shown until the almanac database holds its figures (owner, 5 Nov
- * 2026), so the tile says "Moon phases coming soon" and keeps the sun times.
+ * 2026), so the tile says "Moon and tides coming soon" and keeps the sun times.
  */
 export function skyCard(now: Date, note: DiscoverContent["skyNote"]): Card {
   const today = GRENADA_DAY.format(now);

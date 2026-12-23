@@ -49,7 +49,8 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
   sample figures, and alert pages never render an empty list as "no alerts in
   effect".
 - `PublishedProducts` groups empty categories under `emptyHeading` on
-  `/weather/issued` and `/alerts/bulletins`. On `/climate/historical`, a rain or
+  `/weather/issued` and `/alerts/bulletins`; `emptyNote` follows them, on the
+  alerts page the link to the warnings. On `/climate/historical`, a rain or
   temperature table needs at least one monthly or annual figure. The table and
   its cells both use `metricValue`. A zero counts.
 - Static reference data remains in `src/lib/forecast-data.ts` (tests and the
@@ -191,11 +192,7 @@ src/app/
   `/weather/sun-and-sky` use a.m./p.m. (`lib/clock.ts`). Day tabs keep the
   24-hour clock. Times use the body font. No UV, air quality or warnings here.
   The table and the homepage use `sunTimes` for Point Salines. The table starts
-  on today's Grenada date at request time. The homepage sky card says
-  "Moon phases coming soon" and the table page keeps a compact notice. Neither
-  shows a calculated moon phase (owner, 5 Nov 2026). The card said "Moon and
-  tides" until 22 Dec 2026; that was a correction of the words, because the site
-  has a tide page, and no new decision. No other hero tabs
+  on today's Grenada date at request time. The almanac API exists (`/api/v1/almanac/public/astronomy`, moon phase on `/weather/sun-and-sky`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other hero tabs
   (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,

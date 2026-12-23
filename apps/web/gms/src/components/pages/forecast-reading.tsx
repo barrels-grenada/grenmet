@@ -6,13 +6,19 @@ import Link from "next/link";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
 import { wallDateLabel } from "@/lib/clock";
-import { importedWatch } from "@/lib/weather-pages";
+import { watchWhenIssued } from "@/lib/weather-pages";
 
 const HEADINGS = {
   morning: "Today and tonight",
   midday: "This afternoon and tonight",
   evening: "Tonight",
 };
+
+/** "Tonight, Sunday 27 December": an issue stays open for days, so "tonight" needs its day. */
+function headingFor(kind: keyof typeof HEADINGS, issuedAt?: string): string {
+  const day = wallDateLabel(issuedAt ?? "", "withinYear");
+  return day ? `${HEADINGS[kind]}, ${day}` : HEADINGS[kind];
+}
 
 // This is the issued copy. Keep the original precision, units and wording. The space
 // before the unit does not break, so a narrow cell keeps "31.5 °C" on one line.
@@ -29,6 +35,9 @@ function ForecastFacts({ values }: { values: ProductValues }) {
     ["Sea", values.seaState],
     ["High tides", values.highTides],
     ["Low tides", values.lowTides],
+    // Morning issues since December 2026 hold the next two; older ones the last two.
+    ["Sunset today", values.sunsetToday],
+    ["Sunrise tomorrow", values.sunriseTomorrow],
     ["Sunrise", values.sunrise],
     ["Sunset", values.sunset],
   ].filter(([, value]) => value?.trim());
@@ -90,10 +99,10 @@ export function ForecastReading({
   kind: (typeof LAND_FORECAST_KINDS)[number];
   values: ProductValues;
 }) {
-  const watch = [...new Set(importedWatch(values.advisories) ?? [])];
+  const watch = watchWhenIssued(values);
   return (
     <div className="tabular-nums">
-      <PageSection heading={HEADINGS[kind]}>
+      <PageSection heading={headingFor(kind, values.issuedAt)}>
         {values.summary?.trim() && (
           <p className="text-body-base leading-body-base max-w-prose whitespace-pre-wrap">
             {values.summary}

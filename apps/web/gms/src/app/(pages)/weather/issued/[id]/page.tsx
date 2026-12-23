@@ -49,17 +49,11 @@ export default async function IssuedProductPage({ params }: Props) {
   const { product } = result;
   const { kind, values } = product;
   const land = kind === "morning" || kind === "midday" || kind === "evening";
+  // A printable paper: stays light in dark mode (gm-paper).
   const paper = (
-    <>
-      <p className="text-body-sm text-gm-text-secondary leading-body-sm">
-        Grenada Meteorological Service · Published{" "}
-        {stampLabel(product.publishedAt)} · Revision {product.revision}
-      </p>
-      {/* A printable paper: stays light in dark mode (gm-paper). */}
-      <div className="gm-paper rounded-gm-card">
-        <ProductContentView content={product} showTitle={false} />
-      </div>
-    </>
+    <div className="gm-paper rounded-gm-card">
+      <ProductContentView content={product} showTitle={false} />
+    </div>
   );
   return (
     <div className="space-y-6">
@@ -76,6 +70,10 @@ export default async function IssuedProductPage({ params }: Props) {
           latest issued products for current information.
         </p>
       )}
+      <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+        Grenada Meteorological Service · Published{" "}
+        {stampLabel(product.publishedAt)} · Revision {product.revision}
+      </p>
       <p className="text-body-sm leading-body-sm flex flex-wrap gap-x-4 gap-y-1">
         {/* Plain anchors: route handlers, not pages (typed routes). */}
         <a
@@ -106,7 +104,7 @@ export default async function IssuedProductPage({ params }: Props) {
           <ForecastReading kind={kind} values={values} />
           <details className="border-gm-border space-y-4 border-t">
             <summary className="text-body-base text-gm-heading leading-body-base focus-visible:shadow-gm-focus cursor-pointer py-3 font-semibold">
-              Every detail of this issue
+              Full forecast paper
             </summary>
             {paper}
           </details>

@@ -1,6 +1,10 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Discover, skyCard } from "@/components/home/discover";
+import {
+  Discover,
+  MOON_COMING_SOON,
+  skyCard,
+} from "@/components/home/discover";
 import type { HomeContent } from "@/lib/cms";
 import { fetchHomeContent } from "@/lib/cms";
 
@@ -133,9 +137,15 @@ it("keeps the sky card when the CMS is down, and hides on request", async () => 
   expect(await Discover({ now: NOW })).toBeNull();
 });
 
+// Only the owner changes these words: apps/web/gms/AGENTS.md, "The homepage sky card
+// keeps ... until the owner decides otherwise". A tide page on the site is no reason.
+it("keeps the words of the sky card that the owner chose", () => {
+  expect(MOON_COMING_SOON).toBe("Moon and tides coming soon");
+});
+
 it("shows no calculated moon phase; the tile says it is coming and keeps the sun times", () => {
   const card = skyCard(NOW, null);
-  expect(card.title).toBe("Moon phases coming soon");
+  expect(card.title).toBe("Moon and tides coming soon");
   expect(card.title).not.toMatch(MOON_PHASE_WORDS);
   expect(card.detail).toMatch(SUN_TIMES);
 });
@@ -153,7 +163,7 @@ it("keeps the Discover section with the moon tile alone when no CMS card is publ
     })
   );
   render(await Discover({ now: NOW }));
-  expect(screen.getByText("Moon phases coming soon")).toBeInTheDocument();
+  expect(screen.getByText("Moon and tides coming soon")).toBeInTheDocument();
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
 });
 

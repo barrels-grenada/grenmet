@@ -32,7 +32,7 @@ async function show(product: PublicProductDetail) {
 }
 
 describe("Issued product", () => {
-  it("introduces the forecast once and keeps its paper and revision closed", async () => {
+  it("introduces the forecast once and keeps its paper closed, not its revision", async () => {
     const page = await show(evening);
     expect(page.querySelectorAll("h1")).toHaveLength(1);
     expect(screen.getByText("Evening Forecast").tagName).toBe("H1");
@@ -41,7 +41,7 @@ describe("Issued product", () => {
         "Issued Sunday 20 December 2026, 6:00 p.m. · Valid until Friday 25 December, 7:00 a.m."
       )
     ).toBeVisible();
-    expect(screen.getByText("Tonight")).toBeVisible();
+    expect(screen.getByText("Tonight, Sunday 20 December")).toBeVisible();
     expect(page).toHaveTextContent(
       "Source: Grenada Meteorological Service forecast · Status: Verified"
     );
@@ -56,11 +56,15 @@ describe("Issued product", () => {
     const details = page.querySelector("details");
     expect(details).not.toHaveAttribute("open");
     expect(details?.querySelector("summary")).toHaveTextContent(
-      "Every detail of this issue"
+      "Full forecast paper"
     );
-    expect(details).toHaveTextContent(
-      "Published 20 Dec 2026 at 6:04 p.m. AST · Revision 2"
+    // A late or corrected forecast shows when it really went out.
+    const published = screen.getByText(
+      "Published 20 Dec 2026 at 6:04 p.m. AST · Revision 2",
+      { exact: false }
     );
+    expect(published).toBeVisible();
+    expect(details).not.toContainElement(published);
     expect(details?.querySelector(".gm-paper")).toHaveTextContent(
       "Issue date and time (Grenada)"
     );

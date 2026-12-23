@@ -10,7 +10,7 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import registry
-from src.auth.models import UserRoleAssignment
+from src.auth.models import User, UserRoleAssignment
 from src.main import app
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import audit as stores_audit  # noqa: F401  (registers the models)
@@ -187,7 +187,7 @@ async def test_a_draft_from_the_old_department_cannot_be_changed_or_sent(
 
 async def _boss_and_deputy(
     db: AsyncSession, client: httpx.AsyncClient
-) -> tuple[object, object]:
+) -> tuple[User, User]:
     deputy = await person(db, "dept_a", READ)
     await name_deputy(db, client, deputy)
     boss = await person(db, "dept_hq", READ, WRITE, GENERAL, scope=ALL)
@@ -201,7 +201,7 @@ async def test_submit_checks_that_the_deputy_is_still_employed(
     draft = await asked(async_client, boss)
     await db_async.execute(
         update(EmploymentRecord)
-        .where(EmploymentRecord.user_id == deputy.id)  # type: ignore[attr-defined]
+        .where(EmploymentRecord.user_id == deputy.id)
         .values(status=EmploymentStatus.TERMINATED)
     )
     await db_async.commit()
@@ -218,9 +218,7 @@ async def test_submit_checks_that_the_deputy_still_holds_the_role(
     boss, deputy = await _boss_and_deputy(db_async, async_client)
     draft = await asked(async_client, boss)
     await db_async.execute(
-        delete(UserRoleAssignment).where(
-            UserRoleAssignment.user_id == deputy.id  # type: ignore[attr-defined]
-        )
+        delete(UserRoleAssignment).where(UserRoleAssignment.user_id == deputy.id)
     )
     await db_async.commit()
 

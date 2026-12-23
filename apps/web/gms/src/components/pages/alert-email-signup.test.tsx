@@ -173,18 +173,30 @@ describe("AlertEmailSignup with Turnstile", () => {
   });
 });
 
+const LIST_SPECIFIC_COPY = /alerts?|weather brief|below/iu;
+
 describe("AlertSignupResult", () => {
-  it("says when the address is confirmed", () => {
-    search = "result=confirmed";
+  it.each([
+    ["confirmed", "Your email subscription is confirmed."],
+    ["unsubscribed", "You have unsubscribed from this mailing list."],
+    ["expired", "This confirmation link has expired."],
+    ["invalid", "This link is invalid."],
+  ])("announces %s for either GMS mailing list", (result, message) => {
+    search = `result=${result}`;
     render(<AlertSignupResult />);
-    expect(screen.getByRole("status")).toHaveTextContent("You are subscribed");
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(message);
+    expect(status).not.toHaveTextContent(LIST_SPECIFIC_COPY);
   });
 
-  it("renders nothing without a known result", () => {
-    search = "result=bogus";
-    const { container } = render(<AlertSignupResult />);
-    expect(container).toBeEmptyDOMElement();
-  });
+  it.each(["", "result=bogus", "result=__proto__"])(
+    "renders nothing without a known result (%s)",
+    (query) => {
+      search = query;
+      const { container } = render(<AlertSignupResult />);
+      expect(container).toBeEmptyDOMElement();
+    }
+  );
 });
 
 const BUTTON_TAG = /<button\b[^>]*>/gu;

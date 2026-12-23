@@ -1,3 +1,4 @@
+import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { blockingAxeViolations } from "../../../../tests/kit/axe";
 import { deskContext } from "./desk-session";
@@ -23,23 +24,33 @@ const PAGES = [
 ];
 
 test.describe("CAP desk accessibility", {
-  tag: "@journey-cap-desk-a11y",
+  tag: ["@journey-cap-desk-a11y", "@smoke"],
 }, () => {
+  // Sign in once per worker. Twelve separate logins would exceed the API's
+  // ten-per-minute limit before the last pages could be checked.
+  let context: BrowserContext | null = null;
+  test.beforeAll(async ({ browser }) => {
+    context = await deskContext(browser);
+  });
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  async function checkPage(path: string) {
+    test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
+    if (!context) return;
+    const page = await context.newPage();
+    try {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await blockingAxeViolations(page, test.info())).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }
+
   for (const { name, path } of PAGES) {
-    test(`${name} has no serious or critical axe violations`, async ({
-      browser,
-    }, testInfo) => {
-      const context = await deskContext(browser);
-      test.skip(!context, "Not the browser-journeys API (fails in CI, #4342).");
-      if (!context) return;
-      try {
-        const page = await context.newPage();
-        await page.goto(path, { waitUntil: "domcontentloaded" });
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        expect(await blockingAxeViolations(page, testInfo)).toEqual([]);
-      } finally {
-        await context.close();
-      }
-    });
+    test(`${name} has no serious or critical axe violations`, () =>
+      checkPage(path));
   }
 });
